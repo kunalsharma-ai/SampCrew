@@ -3,6 +3,7 @@ import { ONBOARDING_REQUIREMENT_LABEL, ONBOARDING_REQUIREMENTS, REQUEST_FILE_FOR
 import { Alert, Badge, Button, Card, CardHeader, Checkbox, Dialog, Field, Input, Select, Textarea } from '@crew/ui';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
+import { useMfaRetry } from '@/components/mfa-step-up';
 import type { ActionResult } from '@/lib/api';
 import {
   addCategoryAction, addItemAction, addTemplateAction, archiveCategoryAction, archiveItemAction, archiveTemplateAction, decideLibraryRequestAction,
@@ -13,14 +14,15 @@ import type { Library, LibraryItem, LibraryTemplate } from '../../onboarding-doc
 const EMPLOYMENT_TYPES = [['full_time', 'Full-time'], ['part_time', 'Part-time'], ['contract', 'Contract'], ['intern', 'Intern'], ['temporary', 'Temporary']] as const;
 type Dept = { id: string; name: string };
 
-/** Runs a library change and shows what happened. */
+/** Runs a library change and shows what happened. Removing from the library asks for the password first (delete actions). */
 function useRun() {
   const router = useRouter();
+  const withRetry = useMfaRetry();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const run = (fn: () => Promise<ActionResult<unknown>>, after?: () => void) => start(async () => {
     setError(null);
-    const r = await fn();
+    const r = await withRetry(fn);
     if (!r.ok) return setError(r.message);
     after?.();
     router.refresh();

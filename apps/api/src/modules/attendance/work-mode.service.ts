@@ -320,7 +320,7 @@ export class WorkModeService implements OnModuleInit {
       { sort: { captured_at: 1 } },
     )).map((c) => ({ at: (c.captured_at as Date).getTime(), zone: c.zone === 'neutral' ? 'unverified' : c.zone, place: c.place_name ?? null }));
     const r = classifyWorkMode({
-      timeZone: e.tz, punches, checkpoints, now: d.now, dayOpen: d.result.status === 'in_progress',
+      timeZone: e.tz, punches, checkpoints, now: d.now, dayOpen: d.result.status === 'in_progress' || workingOnDayOff(d),
       approvedRemote: d.remote,
       rules: {
         minOfficeMinutes: (a?.min_office_minutes as number | null) ?? s.minOfficeMinutes,
@@ -795,4 +795,12 @@ export class WorkModeService implements OnModuleInit {
     const l = toLocal(at.getTime(), tz);
     return `${String(Math.floor(l.minutes / 60)).padStart(2, '0')}:${String(l.minutes % 60).padStart(2, '0')}`;
   }
+}
+
+/**
+ * Someone checked in on a weekly off or a holiday and has not checked out yet: the day is still open, so the check-in
+ * is classified (office, home, pending) as on a working day, instead of waiting as a missing check-out.
+ */
+function workingOnDayOff(d: { punches: { direction: string }[]; window: { to: number }; result: { status: string }; now: number }) {
+  return (d.result.status === 'weekly_off' || d.result.status === 'holiday') && d.punches.at(-1)?.direction === 'in' && d.now < d.window.to;
 }
