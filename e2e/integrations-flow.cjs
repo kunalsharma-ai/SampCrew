@@ -150,7 +150,7 @@ const until = async (what, fn, ms = 30000) => {
 
     // 2. API key.
     await owner.getByTestId('connector-api_keys').click();
-    await owner.getByRole('heading', { name: 'API keys' }).waitFor();
+    await owner.getByRole('heading', { name: 'API keys', exact: true }).waitFor();
     await owner.click('button:has-text("Create key")');
     await owner.getByLabel(/^Name/).fill(`Directory sync ${stamp}`);
     await owner.getByRole('checkbox', { name: /^employees:read/ }).check();
