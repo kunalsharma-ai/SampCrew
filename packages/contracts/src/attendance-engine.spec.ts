@@ -86,6 +86,22 @@ describe('attendance engine', () => {
     expect(r).toMatchObject({ status: 'holiday', workedMinutes: 240, overtimeMinutes: 240, flags: ['off_day_work', 'overtime'] });
   });
 
+  it('a check-in on a day off with no check-out is kept and flagged, never dropped', () => {
+    const r = day({ times: [['10:00', 'in']], dayType: 'weekly_off' });
+    expect(r).toMatchObject({ status: 'weekly_off', flags: ['missing_out', 'off_day_work'], punchesUsed: 1, lastOut: null });
+  });
+
+  it('a check-in after the day has closed (late at night) stays in progress, not missing its check-out at once', () => {
+    // 01:10 the next morning is after the 09:00-18:00 day's usual close (midnight) but still in its punch window.
+    const inAt = fromLocal(D, 24 * 60 + hhmm('01:10'), IST);
+    const going = day({ punches: [{ at: inAt, direction: 'in' }], now: inAt + 60_000 });
+    expect(going).toMatchObject({ status: 'in_progress', firstIn: inAt, lastOut: null, flags: ['late'] });
+    const off = day({ punches: [{ at: inAt, direction: 'in' }], now: inAt + 60_000, dayType: 'weekly_off' });
+    expect(off).toMatchObject({ status: 'weekly_off', firstIn: inAt, lastOut: null, flags: ['off_day_work'] });
+    // Much later with still no check-out, it is missing.
+    expect(day({ punches: [{ at: inAt, direction: 'in' }] })).toMatchObject({ status: 'missing_punch', flags: ['missing_out'] });
+  });
+
   it('overtime is time beyond the scheduled shift, ignored below the minimum', () => {
     const ot = { ...general, overtimeEnabled: true };
     expect(day({ times: ['09:00', '19:30'], shift: ot })).toMatchObject({ workedMinutes: 570, overtimeMinutes: 90, flags: ['overtime'] });

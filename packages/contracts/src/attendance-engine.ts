@@ -141,7 +141,10 @@ export function computeDay(input: DayInput): DayResult {
     }
   }
   const s = input.shift;
-  const closesAt = s ? fromLocal(input.workDate, s.startMinutes, tz) + (shiftLength(s) + 6 * 60) * 60_000 : fromLocal(input.workDate, 24 * 60, tz);
+  const usualClose = s ? fromLocal(input.workDate, s.startMinutes, tz) + (shiftLength(s) + 6 * 60) * 60_000 : fromLocal(input.workDate, 24 * 60, tz);
+  // A check-in made after the day's usual close (late at night, still inside this day's punch window) is not
+  // missing its check-out the moment it is made: it stays open for a shift's length plus six hours from then.
+  const closesAt = open !== null && open >= usualClose ? open + ((s ? shiftLength(s) : 18 * 60) + 6 * 60) * 60_000 : usualClose;
   const stillGoing = input.now < closesAt;
   if (open !== null) {
     if (stillGoing) {
@@ -162,7 +165,8 @@ export function computeDay(input: DayInput): DayResult {
 
   // 3. Days that are not working days.
   const isOff = input.dayType !== 'working';
-  if (isOff && !intervals.length && !orphanOut) {
+  // A check-in on a day off without its check-out is kept (flagged missing_out), never dropped as an empty day off.
+  if (isOff && !intervals.length && !orphanOut && open === null) {
     return empty(input.dayType === 'holiday' ? 'holiday' : 'weekly_off', input.dayType === 'holiday' ? 'Holiday.' : 'Weekly off.');
   }
   if (input.leave === 'full' && !intervals.length && !orphanOut) return empty('on_leave', 'On approved leave for the full day.');
