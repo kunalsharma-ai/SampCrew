@@ -102,8 +102,9 @@ function leaveDay() {
   await joiner.fill('input[name=password]', 'Riya-Tester-2026!');
   await joiner.click('button[type=submit]');
   await joiner.waitForURL((u) => u.pathname === '/', { timeout: 15000 });
-  await joiner.goto(BASE + '/tasks');
-  const first = joiner.locator('button[aria-label^="Mark"]').first();
+  // The onboarding checklist has its own tab (a joiner may also have HR tasks, such as documents to upload, which open first).
+  await joiner.goto(BASE + '/tasks?tab=onboarding');
+  const first = joiner.locator('button[aria-label^="Mark"][aria-label$=" done"]').first();
   const label = await first.getAttribute('aria-label');
   await first.click();
   await joiner.locator(`button[aria-label='${label.replace(/'/g, "\\'")}']`).waitFor({ state: 'detached', timeout: 10000 });
