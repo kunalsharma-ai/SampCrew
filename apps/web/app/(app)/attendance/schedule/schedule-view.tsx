@@ -25,7 +25,7 @@ export function scheduleWhenText(e: Pick<WorkScheduleView, 'pattern' | 'startDat
 function TypeBadge({ type }: { type: ScheduleDayType }) {
   const i = SCHEDULE_DAY_TYPE_INFO[type];
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium" style={{ color: i.color, background: `color-mix(in srgb, ${i.color} 12%, transparent)` }}>
+    <span className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium text-fg" style={{ background: `color-mix(in srgb, ${i.color} 14%, transparent)` }}>
       <span className="size-2 rounded-full" style={{ background: i.color }} aria-hidden />{type === 'working' ? 'Special working day' : i.label}
     </span>
   );
