@@ -122,12 +122,6 @@ async function checkLoader(p, who, { prefer, motion = true, shotName }) {
   assert(href, `${who}: no menu link to open`);
   // Let the current page settle (hydrated, prefetches done) so the click is a normal in-app navigation.
   await p.waitForLoadState('networkidle').catch(() => {});
-  await p.waitForTimeout(1500);
-  // Next.js shows a page's loader straight away once it has fetched that page's loading state ahead (it does so for
-  // links on screen; a server action can clear it). Hover, so it is fetched again if needed, before holding pages back.
-  const prefetched = p.waitForResponse((r) => r.url().includes(`${href}?_rsc`) && !!r.request().headers()['next-router-prefetch'], { timeout: 4000 }).catch(() => null);
-  await a.hover();
-  await prefetched;
   const stop = await holdPages(p, HOLD_MS);
   const clicked = Date.now();
   await a.click();

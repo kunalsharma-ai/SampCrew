@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Fragment, useEffect, useMemo, useState, useTransition } from 'react';
 import { CommandSearch } from '@/components/command-search';
+import { PagePending } from '@/components/page-pending';
 import { useCrumbNames } from '@/components/crumb-name';
 import { NotificationBell, useConsoleFeed } from '@/components/console-notifications';
 import { CONSOLE_HELP } from '@/lib/help-content';
@@ -153,7 +154,7 @@ export function Shell({ me, nav, alerts, summary, live, branding, children }: { 
               ))}
             </nav>
           )}
-          <div key={pathname} className="crew-page">{children}</div>
+          <div key={pathname} className="crew-page"><PagePending>{children}</PagePending></div>
         </main>
       </div>
     </div>

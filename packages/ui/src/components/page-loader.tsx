@@ -14,7 +14,7 @@ const WORD = ['S', 'a', 'm', 'p', 'C', 'r', 'e', 'w'] as const;
  * - Screen readers hear "Loading" once (role status), not the decorative artwork.
  *
  * `page` sits inside the menu and top bar; `screen` covers the whole window (first load, before the shell exists).
- * No hooks, so it renders from server components such as Next.js loading.tsx files.
+ * No hooks, so it renders from server and client components alike (the apps show it from their PagePending).
  */
 export function PageLoader({
   variant = 'page',

@@ -32,9 +32,10 @@ Whenever a page or screen takes a moment to load, SampCrew shows its animated lo
 circle and gather inside a chasing ring, the word rises letter by letter and a bar runs underneath. It is one loader
 for every level.
 
-- Web Portal and Console: `PageLoader` in `@crew/ui` (styles under `.pl` in `packages/ui/src/styles.css`), used by
-  `apps/web/app/(app)/loading.tsx` and `apps/console/app/(console)/loading.tsx`, so it shows inside the menu and top
-  bar. It draws the mark inline (no image to download first) and has no hooks, so server components can use it.
+- Web Portal and Console: `PageLoader` in `@crew/ui` (styles under `.pl` in `packages/ui/src/styles.css`), shown by
+  `PagePending` (`apps/web/components/page-pending.tsx`, `apps/console/components/page-pending.tsx`) the moment a page
+  link is clicked, inside the menu and top bar. Not a route `loading.tsx`: that streams HTML before a page's server
+  redirect and breaks it (React #310, issue #93). It draws the mark inline (no image to download first).
 - Mobile app: `BrandLoader` in `apps/mobile/src/ui/brand-loader.tsx`, behind every screen's `Loading` and the
   starting screen; the mark's geometry and timing are in `src/lib/loader.ts`.
 - It stays invisible for the first 350 ms, so quick pages never flash it.
