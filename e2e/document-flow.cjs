@@ -40,7 +40,8 @@ const fail = async (p, e) => {
   await p.screenshot({ path: process.env.SHOT ?? '/tmp/document-flow-fail.png', fullPage: true }).catch(() => {});
   throw e;
 };
-const see = (p, text, timeout = 15000) => p.getByText(text).first().waitFor({ timeout }).catch((e) => fail(p, e));
+// Visible text only: folded menu entries stay in the page, hidden.
+const see = (p, text, timeout = 15000) => p.getByText(text).filter({ visible: true }).first().waitFor({ timeout }).catch((e) => fail(p, e));
 
 async function signIn(b, email) {
   const ctx = await b.newContext({ viewport: { width: 1360, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1 });

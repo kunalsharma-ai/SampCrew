@@ -101,6 +101,8 @@ async function setCentralAccess(p, on) {
     // 2. The recruiter adds Kunal Sharma.
     page = rec;
     await rec.goto(BASE + '/');
+    // The menu groups Recruitment's pages under one entry: open it when Candidate CRM is folded away.
+    if (!(await crmLink.first().isVisible())) await rec.locator('nav[aria-label="Main"] li[data-testid^="nav-cluster-"]:has(a[href="/recruitment/crm"]) button[aria-controls]').first().click();
     await crmLink.first().click();
     await rec.waitForURL(/\/recruitment\/crm$/);
     await rec.getByRole('heading', { name: 'Candidate CRM' }).waitFor();

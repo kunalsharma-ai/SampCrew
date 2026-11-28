@@ -46,7 +46,8 @@ const fail = async (p, e) => {
   await p.screenshot({ path: process.env.SHOT ?? '/tmp/attendance-overview-fail.png', fullPage: true }).catch(() => {});
   throw e;
 };
-const see = (p, text, timeout = 20000) => p.getByText(text).first().waitFor({ timeout }).catch((e) => fail(p, e));
+// Visible text only: folded menu entries stay in the page, hidden.
+const see = (p, text, timeout = 20000) => p.getByText(text).filter({ visible: true }).first().waitFor({ timeout }).catch((e) => fail(p, e));
 const absent = async (p, text) => {
   if (await p.getByText(text).count()) await fail(p, new Error(`"${text}" should not be on ${p.url()}`));
 };
