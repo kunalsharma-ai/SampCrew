@@ -9,6 +9,7 @@ import {
   requestToSuperAction, updateCategoryAction, updateItemAction, updateTemplateAction,
 } from '../../onboarding-documents/actions';
 import type { Library, LibraryItem, LibraryTemplate } from '../../onboarding-documents/types';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 const EMPLOYMENT_TYPES = [['full_time', 'Full-time'], ['part_time', 'Part-time'], ['contract', 'Contract'], ['intern', 'Intern'], ['temporary', 'Temporary']] as const;
 type Dept = { id: string; name: string };
@@ -272,6 +273,7 @@ function Requests({ library }: { library: Library }) {
             </span>
             <span className="flex items-center gap-2">
               <Badge tone={r.status === 'approved' ? 'success' : r.status === 'declined' ? 'danger' : 'info'} className="capitalize">{r.status === 'open' ? 'Waiting' : r.status}</Badge>
+              {library.level === 'super' && <DeleteRecordButton kind="onboarding-library-request" id={r.id} name={r.name} iconOnly />}
               {library.level === 'super' && r.status === 'open' && (
                 <>
                   <Button size="sm" loading={pending} onClick={() => run(() => decideLibraryRequestAction(r.id, 'approve'))} data-testid="library-request-approve">Approve</Button>

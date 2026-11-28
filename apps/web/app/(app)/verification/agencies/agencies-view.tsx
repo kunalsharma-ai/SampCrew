@@ -5,6 +5,7 @@ import { Building2, Plus } from 'lucide-react';
 import { useState, useTransition } from 'react';
 import { saveAgencyAction } from '../actions';
 import type { Agency } from '../types';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 export function AgenciesView({ agencies, canManage }: { agencies: Agency[]; canManage: boolean }) {
   const [editing, setEditing] = useState<Agency | 'new' | null>(null);
@@ -28,7 +29,7 @@ export function AgenciesView({ agencies, canManage }: { agencies: Agency[]; canM
                   <TD className="text-fg-muted">{a.services.map((s) => BGV_CHECK_LABEL[s as keyof typeof BGV_CHECK_LABEL]).join(', ')}</TD>
                   <TD>{a.turnaroundDays ? `${a.turnaroundDays} days` : '—'}</TD>
                   <TD><Badge tone={a.active ? 'success' : 'neutral'}>{a.active ? 'Active' : 'Switched off'}</Badge></TD>
-                  <TD className="text-right">{canManage && <Button size="sm" variant="ghost" onClick={() => setEditing(a)}>Edit</Button>}</TD>
+                  <TD className="text-right">{canManage && <Button size="sm" variant="ghost" onClick={() => setEditing(a)}>Edit</Button>}{canManage && <DeleteRecordButton kind="bgv-agency" id={a.id} name={a.name} iconOnly />}</TD>
                 </TR>
               ))}
             </TBody>

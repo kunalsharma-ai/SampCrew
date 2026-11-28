@@ -4,6 +4,7 @@ import { Alert, Badge, Button, Card, CardHeader, Dialog, Field, Input, Select, T
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { type CompOff, decideCompOffAction, requestCompOffAction } from './actions';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 const TONE: Record<string, 'info' | 'success' | 'danger' | 'neutral'> = { pending: 'info', approved: 'success', rejected: 'danger', cancelled: 'neutral' };
 const hours = (m: number | null) => (m === null ? null : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m worked`);
@@ -29,6 +30,7 @@ export function CompOffCard({ rows, team = false }: { rows: CompOff[]; team?: bo
               <span className="flex items-center gap-2">
                 <Badge tone={TONE[r.status] ?? 'neutral'} className="capitalize">{r.status}</Badge>
                 {team && r.canDecide && r.status === 'pending' && <Decide r={r} />}
+                {team && <DeleteRecordButton kind="comp-off-request" id={r.id} name={`${r.employeeName} ${r.workDate}`} iconOnly />}
               </span>
             </li>
           ))}

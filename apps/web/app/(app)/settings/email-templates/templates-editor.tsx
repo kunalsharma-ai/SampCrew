@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { previewEmailTemplateAction, resetEmailTemplateAction, saveEmailTemplateAction, testEmailTemplateAction } from './actions';
 import type { EmailTemplates } from './types';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 export function TemplatesEditor({ data }: { data: EmailTemplates }) {
   const [key, setKey] = useState(data.templates[0]!.key);
@@ -61,7 +62,7 @@ function Editor({ t, data }: { t: EmailTemplates['templates'][number]; data: Ema
         <CardHeader
           title={t.name}
           description={t.description}
-          action={t.saved ? <Badge tone={t.active ? 'success' : 'neutral'}>{t.active ? 'In use' : 'Off'}</Badge> : <Badge>Standard SampCrew email</Badge>}
+          action={t.saved ? <span className="flex items-center gap-2"><Badge tone={t.active ? 'success' : 'neutral'}>{t.active ? 'In use' : 'Off'}</Badge><DeleteRecordButton kind="email-template" id={t.key} name={t.name} label="Delete template" /></span> : <Badge>Standard SampCrew email</Badge>}
         />
         <div className="grid gap-3 px-5 pb-5">
           {msg && <Alert tone={msg.ok ? 'success' : 'danger'}>{msg.text}</Alert>}

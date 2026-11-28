@@ -1,4 +1,5 @@
 import { PageHeader } from '@crew/ui';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -135,7 +136,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
             </span>
           </span>
         }
-        actions={<span className="flex items-center gap-3"><Link className="text-sm font-medium text-accent hover:underline" href={`/profile/${e.id}`}>Full profile</Link><span className="font-mono text-xs text-fg-subtle">{e.employeeCode}</span><EmployeeStatus status={e.status} /></span>}
+        actions={<span className="flex items-center gap-3"><Link className="text-sm font-medium text-accent hover:underline" href={`/profile/${e.id}`}>Full profile</Link><span className="font-mono text-xs text-fg-subtle">{e.employeeCode}</span><EmployeeStatus status={e.status} /><DeleteRecordButton kind="employee" id={e.id} name={[e.firstName, e.lastName].filter(Boolean).join(' ')} after="/employees" /></span>}
       />
       <nav className="mb-6 flex gap-1 overflow-x-auto border-b border-border" aria-label="Employee sections">
         {tabs.map((t) => (

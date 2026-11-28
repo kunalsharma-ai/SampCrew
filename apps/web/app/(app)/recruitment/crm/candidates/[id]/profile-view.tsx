@@ -14,6 +14,7 @@ import {
 } from '../../crm-actions';
 import type { CrmContext, CrmDocument, CrmProfile, FollowUp } from '../../crm-types';
 import { FollowUpBadge, NoticeBar, PriorityBadge, StageBadge, dash, day, dueText, localInput, money, toIso, when } from '../../crm-ui';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 type DialogState =
   | { kind: 'activity' } | { kind: 'followUp' } | { kind: 'reference' } | { kind: 'document' } | { kind: 'replace'; doc: CrmDocument }
@@ -129,6 +130,7 @@ export function ProfileView({ ctx, profile, tab, saved }: { ctx: CrmContext; pro
               {can.share && <Button size="sm" variant="ghost" onClick={() => open({ kind: 'share' }, Object.fromEntries(c.sharedWith.map((s) => [`share:${s.id}`, 'yes'])))}><Share2 className="size-3.5" /> Share</Button>}
               {can.archive && <Button data-delete-area={c.archivedAt ? undefined : 'recruitment'} data-delete={c.archivedAt ? undefined : 'candidate (archive)'} size="sm" variant="ghost" onClick={() => run(() => archiveAction(id, !c.archivedAt))}><Archive className="size-3.5" /> {c.archivedAt ? 'Restore' : 'Archive'}</Button>}
               {can.archive && <Button data-delete-area="recruitment" size="sm" variant="ghost" onClick={() => open({ kind: 'erase' })}><Trash2 className="size-3.5" /> Erase personal details</Button>}
+              {can.archive && <DeleteRecordButton kind="candidate" id={id} name={`${c.firstName ?? ''} ${c.lastName ?? ''}`.trim() || undefined} after="/recruitment/crm/candidates" label="Delete candidate" />}
             </span>
           </div>
         )}
@@ -285,7 +287,7 @@ export function ProfileView({ ctx, profile, tab, saved }: { ctx: CrmContext; pro
                     {a.durationMinutes ? <span className="text-xs text-fg-muted">{a.durationMinutes} min</span> : null}
                   </span>
                   {a.remarks && <p className="whitespace-pre-line">{a.remarks}</p>}
-                  <span className="text-xs text-fg-subtle">{a.by ?? 'Someone'} · {when(a.occurredAt)}</span>
+                  <span className="flex items-center gap-2 text-xs text-fg-subtle">{a.by ?? 'Someone'} · {when(a.occurredAt)}{edit && <DeleteRecordButton kind="candidate-activity" id={a.id} name={a.subject ?? undefined} iconOnly />}</span>
                 </li>
               ))}
             </ul>
@@ -318,6 +320,7 @@ export function ProfileView({ ctx, profile, tab, saved }: { ctx: CrmContext; pro
                         <Button size="sm" variant="ghost" onClick={() => open({ kind: 'close', followUp: x, status: 'cancelled' })}>Cancel</Button>
                       </span>
                     )}
+                    {edit && <DeleteRecordButton kind="candidate-follow-up" id={x.id} name={x.typeLabel} iconOnly />}
                   </li>
                 );
               })}

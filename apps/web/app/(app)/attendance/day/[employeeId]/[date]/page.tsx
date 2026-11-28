@@ -5,6 +5,7 @@ import { load, loadOptional } from '@/lib/api';
 import { WorkModeDayPanel, type WorkModeDay } from '@/components/work-mode/day-panel';
 import { clock, dayLabel, hm, SOURCE_LABEL, RISK_FLAG_LABEL } from '@/lib/time';
 import type { AttendanceDay, Punch } from '@/lib/types';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 export const metadata: Metadata = { title: 'Attendance day' };
 
@@ -28,7 +29,7 @@ export default async function DayPage({ params }: { params: Promise<{ employeeId
         eyebrow={<Link href={`/attendance?employeeId=${employeeId}&month=${date.slice(0, 7)}`} className="hover:underline">{d.employee.name} · {d.employee.code}</Link>}
         title={dayLabel(date)}
         description={`Times in ${tz}. Punches between ${clock(d.window.from, tz)} and ${clock(d.window.to, tz)} (next day) count for this date.`}
-        actions={d.day && <StatusPill status={d.day.status} />}
+        actions={d.day ? <span className="flex flex-wrap items-center gap-2"><StatusPill status={d.day.status} /><DeleteRecordButton kind="attendance-day" id={`${employeeId}_${date}`} name={date} after="/attendance" /></span> : undefined}
       />
       <div className="grid gap-6">
         {d.locked && <Alert tone="info">This date is in a period locked for payroll. The result below is frozen until HR unlocks it.</Alert>}

@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { addFromLibraryAction, addMasterValueAction, masterLibraryAction, updateMasterValueAction } from './actions';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 type Library = { label: string; category: string; code?: string; level?: number; present: boolean }[];
 type Draft = { label: string; category: string; code: string; level: string };
@@ -101,6 +102,7 @@ export function MasterDataView({ lists, list, data, q, category, disabled }: {
                             <>
                               <Button size="sm" variant="ghost" onClick={() => setEditing(v)} aria-label={`Edit ${v.label}`}><Pencil className="size-3.5" aria-hidden /></Button>
                               <Button size="sm" variant="ghost" onClick={() => toggle(v)} disabled={pending}>{v.disabled ? 'Enable' : 'Disable'}</Button>
+                              <DeleteRecordButton kind="master-value" id={v.id} name={v.label} iconOnly />
                             </>
                           )}
                         </TD>

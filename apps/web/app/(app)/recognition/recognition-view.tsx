@@ -7,6 +7,7 @@ import { useRunner } from '../recruitment/use-runner';
 import { archiveValueAction, hideRecognitionAction, recogniseAction, saveValueAction, searchColleaguesAction } from '../talent/actions';
 import { dateTime } from '../talent/labels';
 import type { Colleague, CompanyValue, Recognition } from '../talent/types';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 export function RecognitionView({ feed, values, moderator }: { feed: Recognition[]; values: CompanyValue[]; moderator: boolean }) {
   const { pending, notice, run } = useRunner();
@@ -38,6 +39,7 @@ export function RecognitionView({ feed, values, moderator }: { feed: Recognition
                   {moderator && !r.hiddenAt && (
                     <Button size="sm" variant="ghost" className="ml-auto" loading={pending} onClick={() => { const why = prompt('Why hide this post? (kept in the audit trail)'); if (why) run(() => hideRecognitionAction(r.id, why)); }}>Hide</Button>
                   )}
+                  {moderator && <DeleteRecordButton kind="recognition" id={r.id} iconOnly />}
                 </div>
               </div>
             </CardBody>

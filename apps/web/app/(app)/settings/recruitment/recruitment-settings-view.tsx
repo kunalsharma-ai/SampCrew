@@ -7,6 +7,7 @@ import type { CareerSiteSettings, Stage } from '@/lib/types';
 import { addStageAction, archiveStageAction, renameStageAction, reorderStagesAction, saveCareerSiteAction } from '../../recruitment/actions';
 import { STAGE_KIND } from '../../recruitment/labels';
 import { useRunner } from '../../recruitment/use-runner';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 const ADDABLE = { screen: 'Screening', interview: 'Interview', offer: 'Offer' };
 
@@ -53,7 +54,7 @@ export function RecruitmentSettingsView({ stages, site }: { stages: Stage[]; sit
         <CardHeader
           title={<span className="flex items-center gap-2">Career site {site.enabled ? <Badge tone="success" dot>Live</Badge> : <Badge tone="neutral">Off</Badge>}</span>}
           description="A public page listing your published jobs, where people apply with their CV. Applicants must agree to your privacy notice; the version they agreed to is kept with their application."
-          action={<Button size="sm" variant="secondary" onClick={() => setDialog('site')}>{site.configured === false ? 'Set up' : 'Edit'}</Button>}
+          action={<span className="flex items-center gap-2"><Button size="sm" variant="secondary" onClick={() => setDialog('site')}>{site.configured === false ? 'Set up' : 'Edit'}</Button>{site.configured !== false && <DeleteRecordButton kind="career-site" id={site.slug} name={site.slug} iconOnly />}</span>}
         />
         <CardBody className="grid gap-2 text-[0.8125rem]">
           {site.configured === false ? <p className="text-fg-muted">Not set up yet.</p> : (

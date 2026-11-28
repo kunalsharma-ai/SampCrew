@@ -6,6 +6,7 @@ import { CheckCircle2, Circle, Download, Eye, FileText, Lock, Pencil, Upload } f
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMfaRetry } from '@/components/mfa-step-up';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 import { AuthorityStatus } from '../../leave/authority-status';
 import { useState, useTransition, type ReactNode } from 'react';
 import type { ActionResult } from '@/lib/api';
@@ -451,7 +452,7 @@ export function LeaveTab({ balances, requests }: { balances: { year: number; bal
       </div>
       <Card>
         <CardHeader title="Requests" />
-        <RequestsTable requests={requests} />
+        <RequestsTable requests={requests} actions={(r) => <DeleteRecordButton kind="leave-request" id={r.id} name={`${r.leaveTypeName} ${r.startDate} to ${r.endDate}`} iconOnly />} />
       </Card>
     </div>
   );

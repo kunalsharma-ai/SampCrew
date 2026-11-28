@@ -11,6 +11,7 @@ import { ICONS } from '@/lib/icons';
 import { markNotificationReadAction } from '../shell-actions';
 import { loadMoreNotificationsAction, markCategoryReadAction, markUnreadAction } from './actions';
 import type { NotificationSummary } from './page';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 const PRIORITY_BADGE: Record<string, { tone: 'neutral' | 'info' | 'warning' | 'danger'; label: string } | null> = {
   low: null,
@@ -137,6 +138,7 @@ export function NotificationCenter({ list, summary, query, filter, category, sea
                 <button className="self-start rounded-md p-1.5 text-fg-subtle hover:bg-bg-subtle hover:text-fg" aria-label={n.readAt ? 'Mark unread' : 'Mark read'} title={n.readAt ? 'Mark unread' : 'Mark read'} onClick={() => toggle(n)}>
                   {n.readAt ? <Mail className="size-4" /> : <MailOpen className="size-4" />}
                 </button>
+                <DeleteRecordButton kind="notification" id={n.id} name={n.title} iconOnly onDeleted={() => setItems((cur) => cur.filter((x) => x.id !== n.id))} />
               </div>
             ))}
           </Card>

@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { addCategoryAction, addTypeAction } from './actions';
 import type { Catalogue } from './types';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 const keyOf = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').replace(/^(\d)/, 'd$1').slice(0, 60);
 
@@ -39,7 +40,7 @@ export function CatalogueManager({ catalogue, canAddType }: { catalogue: Catalog
                 <TD className="font-medium">{t.name}</TD>
                 <TD className="text-fg-muted">{catalogue.groups.find((g) => g.key === t.category)?.name ?? t.category}</TD>
                 <TD className="text-fg-muted">{t.owners.map((o) => (o === 'employee' ? 'Employees' : 'HR Workspaces')).join(', ')}</TD>
-                <TD>{t.sensitive && <Badge tone="warning">Sensitive</Badge>} {!t.builtIn && <Badge tone="accent">Custom</Badge>}</TD>
+                <TD>{t.sensitive && <Badge tone="warning">Sensitive</Badge>} {!t.builtIn && <Badge tone="accent">Custom</Badge>}{!t.builtIn && catalogue.canManage && <DeleteRecordButton kind="document-type" id={t.key} name={t.name} iconOnly />}</TD>
               </TR>
             ))}
           </TBody>
@@ -71,6 +72,7 @@ export function CatalogueManager({ catalogue, canAddType }: { catalogue: Catalog
               <li key={g.key} className="flex items-start justify-between gap-3">
                 <span><span className="font-medium">{g.name}</span>{g.description && <span className="block text-xs text-fg-muted">{g.description}</span>}</span>
                 {!g.builtIn && <Badge tone="accent">Custom</Badge>}
+                {!g.builtIn && catalogue.canManage && <DeleteRecordButton kind="document-category" id={g.key} name={g.name} iconOnly />}
               </li>
             ))}
           </ul>
