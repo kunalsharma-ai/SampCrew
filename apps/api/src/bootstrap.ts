@@ -18,6 +18,8 @@ export function configureApp(app: INestApplication) {
   app.use('/api/v1/scim', readScimJson);
   // Payment webhooks are signed over the exact bytes sent, so keep them before JSON parsing.
   app.use('/api/v1/billing/webhooks', readRawJson);
+  // Incoming webhooks and SampConnect actions are checked against their exact bytes.
+  app.use('/api/v1/hub-in', readRawJson);
   app.use(helmet());
   app.enableCors({ origin: config.corsOrigins, credentials: false, allowedHeaders: ['authorization', 'content-type', 'idempotency-key', 'x-request-id', 'x-crew-client'] });
   const httpAdapter = app.getHttpAdapter().getInstance() as { set: (k: string, v: unknown) => void; get: (path: string, h: (req: unknown, res: { json: (b: unknown) => void }) => void) => void };

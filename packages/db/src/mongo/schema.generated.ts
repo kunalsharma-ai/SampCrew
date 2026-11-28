@@ -4537,20 +4537,33 @@ export const TABLES: Record<string, TableSpec> = {
     checks: [],
   },
   integration_connections: {
+    // A company's own connection to an outside service (API & Integrations, Super Workspace). Secret values are one
+    // encrypted JSON object in credentials_enc (never returned); settings holds the non-secret values.
     access: "tenant", grants: ["insert", "select", "update"],
     columns: {
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       created_by_membership_id: {"required": true, "type": "uuid"},
       credentials_enc: {"required": true, "type": "string"},
+      disconnected_at: {"type": "timestamp"},
       display: {"default": {"json": {}}, "required": true, "type": "json"},
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      // Incoming webhooks and SampConnect: the SHA-256 of the key the other system sends, and its last characters.
+      inbound_key_hash: {"type": "string"},
+      inbound_key_hint: {"type": "string"},
+      last_test: {"type": "json"},
       last_used_at: {"type": "timestamp"},
       name: {"required": true, "type": "string"},
       provider: {"required": true, "type": "string"},
-      status: {"default": "active", "enum": ["active", "error", "disconnected"], "required": true, "type": "string"},
+      // Last characters of each saved secret, by field.
+      secret_hints: {"default": {"json": {}}, "required": true, "type": "json"},
+      settings: {"default": {"json": {}}, "required": true, "type": "json"},
+      // Who inside the company may use it: { hr: off|use|full, hrWorkspaceIds: [...]|null, employee: off|use }.
+      share: {"default": {"json": {"hr": "off", "hrWorkspaceIds": null, "employee": "off"}}, "required": true, "type": "json"},
+      status: {"default": "active", "enum": ["active", "error", "disconnected", "paused"], "required": true, "type": "string"},
       status_reason: {"type": "string"},
       tenant_id: {"required": true, "type": "uuid"},
       updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_by_membership_id: {"type": "uuid"},
       verified_at: {"type": "timestamp"},
     },
     unique: [
@@ -4561,9 +4574,11 @@ export const TABLES: Record<string, TableSpec> = {
       {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
       {"cols": ["tenant_id", "created_by_membership_id"], "onDelete": "no_action", "ref": "memberships", "refCols": ["tenant_id", "id"]},
     ],
-    indexes: [],
+    indexes: [
+      {"cols": [{"col": "tenant_id"}, {"col": "provider"}], "name": "integration_connections_provider"},
+    ],
     checks: [
-      "CHECK ((provider = 'slack'::text))",
+      "CHECK (((length(provider) >= 2) AND (length(provider) <= 64)))",
       "CHECK (((length(name) >= 3) AND (length(name) <= 80)))",
       "CHECK ((length(status_reason) <= 500))",
     ],
@@ -4572,12 +4587,18 @@ export const TABLES: Record<string, TableSpec> = {
     access: "tenant", grants: ["insert", "select"],
     columns: {
       action: {"required": true, "type": "string"},
+      // The access level of the person who used it (super, hr, employee), or system for SampCrew itself.
+      actor_level: {"type": "string"},
       connection_id: {"required": true, "type": "uuid"},
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       detail: {"type": "string"},
       duration_ms: {"type": "int"},
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      membership_id: {"type": "uuid"},
       ok: {"required": true, "type": "bool"},
+      // Counted against the company's monthly API call limit (calls, messages, events).
+      metered: {"default": false, "required": true, "type": "bool"},
+      status_code: {"type": "int"},
       tenant_id: {"required": true, "type": "uuid"},
     },
     unique: [
@@ -4589,11 +4610,86 @@ export const TABLES: Record<string, TableSpec> = {
     ],
     indexes: [
       {"cols": [{"col": "connection_id"}, {"col": "created_at", "desc": true}], "name": "integration_logs_connection"},
+      {"cols": [{"col": "tenant_id"}, {"col": "created_at", "desc": true}], "name": "integration_logs_tenant_time"},
     ],
     checks: [
       "CHECK ((length(action) <= 60))",
       "CHECK ((length(detail) <= 1000))",
     ],
+  },
+  // Console: the master integration catalogue. One row per provider the Console switched (offered or hidden), and
+  // every provider the Console defined itself (custom, with its definition). Companies read it; never change it.
+  integration_catalogue: {
+    access: "shared", grants: ["select"],
+    columns: {
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      custom: {"default": false, "required": true, "type": "bool"},
+      definition: {"type": "json"},
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      key: {"required": true, "type": "string"},
+      state: {"default": "offered", "enum": ["offered", "hidden"], "required": true, "type": "string"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_by_admin_id: {"type": "uuid"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "integration_catalogue_pkey", "primary": true},
+      {"cols": [{"col": "key"}], "name": "integration_catalogue_key"},
+    ],
+    fks: [
+      {"cols": ["updated_by_admin_id"], "onDelete": "set_null", "ref": "platform_admins", "refCols": ["id"]},
+    ],
+    indexes: [],
+    checks: ["CHECK (((length(key) >= 2) AND (length(key) <= 64)))"],
+  },
+  // Console: which integrations each plan includes, which are paid add-ons, and its limits (-1: no limit).
+  integration_plan_rules: {
+    access: "shared", grants: ["select"],
+    columns: {
+      addon_providers: {"default": {"json": []}, "required": true, "type": "string[]"},
+      categories: {"default": {"json": []}, "required": true, "type": "string[]"},
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      max_connections: {"default": -1, "required": true, "type": "int"},
+      mode: {"default": "all", "enum": ["all", "selected"], "required": true, "type": "string"},
+      monthly_calls: {"default": -1, "required": true, "type": "int"},
+      plan_key: {"required": true, "type": "string"},
+      providers: {"default": {"json": []}, "required": true, "type": "string[]"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_by_admin_id: {"type": "uuid"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "integration_plan_rules_pkey", "primary": true},
+      {"cols": [{"col": "plan_key"}], "name": "integration_plan_rules_plan"},
+    ],
+    fks: [
+      {"cols": ["updated_by_admin_id"], "onDelete": "set_null", "ref": "platform_admins", "refCols": ["id"]},
+    ],
+    indexes: [],
+    checks: [],
+  },
+  // Console, per company: add-ons granted, providers or categories blocked, actions restricted, limits changed.
+  integration_company_access: {
+    access: "tenant", grants: ["select"],
+    columns: {
+      blocked: {"default": {"json": []}, "required": true, "type": "string[]"},
+      blocked_categories: {"default": {"json": []}, "required": true, "type": "string[]"},
+      granted: {"default": {"json": []}, "required": true, "type": "string[]"},
+      max_connections: {"type": "int"},
+      monthly_calls: {"type": "int"},
+      note: {"default": "", "required": true, "type": "string"},
+      restricted: {"default": {"json": {}}, "required": true, "type": "json"},
+      tenant_id: {"required": true, "type": "uuid"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_by_admin_id: {"type": "uuid"},
+    },
+    unique: [
+      {"cols": [{"col": "tenant_id"}], "name": "integration_company_access_pkey", "primary": true},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+      {"cols": ["updated_by_admin_id"], "onDelete": "set_null", "ref": "platform_admins", "refCols": ["id"]},
+    ],
+    indexes: [],
+    checks: ["CHECK ((length(note) <= 500))"],
   },
   interview_feedback: {
     access: "tenant", grants: ["delete", "insert", "select", "update"],

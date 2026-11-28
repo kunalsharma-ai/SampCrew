@@ -70,7 +70,7 @@ export function postJson(url: string, body: string, headers: Record<string, stri
 }
 
 /** Any method; `body` undefined sends none. Same protections as postJson. */
-export function safeRequest(method: 'GET' | 'POST', url: string, body: string | undefined, headers: Record<string, string>, opts: SafeHttpOptions): Promise<SafeHttpResult> {
+export function safeRequest(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, body: string | undefined, headers: Record<string, string>, opts: SafeHttpOptions): Promise<SafeHttpResult> {
   const u = new URL(url);
   const shape = checkUrlShape(url, opts.allowPrivate);
   if (shape) return Promise.reject(new UnsafeUrlError(shape));

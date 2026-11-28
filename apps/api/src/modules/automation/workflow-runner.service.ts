@@ -343,7 +343,7 @@ export class WorkflowRunnerService implements OnModuleInit, OnApplicationBootstr
         }
       }
       case 'slack': {
-        const conn = await this.db.tenant((tx) => tx.collection('integration_connections').findOne({ id: step.connectionId }));
+        const conn = await this.db.tenant((tx) => tx.collection('integration_connections').findOne({ id: step.connectionId, provider: 'slack' }));
         if (!conn || conn.status === 'disconnected') throw new StepError('The Slack connection no longer exists', false);
         try {
           await this.connections.post(step.connectionId, automation.render(step.text, ctx), 'workflow');

@@ -217,10 +217,22 @@ export const CONSOLE_HELP: HelpContent = {
       where: 'For Super admins. Workspaces keep settings they already saved; a pack only fills the form for entities that have not saved theirs.',
     },
     '/integrations': {
-      title: 'Integrations',
-      what: 'Every outside service SampCrew uses and its keys: Claude AI, email (SMTP), mobile push, virus scanning, mobile sign-in addresses, Razorpay, Stripe and off-site backup storage.',
+      title: 'Platform services',
+      what: 'SAMPLEDGE\'s own keys for services SampCrew runs for every company: the default Claude AI, fallback email (SMTP), mobile push, virus scanning, mobile sign-in addresses, Razorpay and Stripe for SampCrew\'s own billing, and off-site backup storage. A company\'s own integrations are not here: its Super Workspace connects them.',
       how: 'Open a service, follow its setup steps, paste the keys, test and save. Keys are kept only in the database, encrypted, never in a settings file.',
       where: 'For platform admins, at setup and when a key or server changes.',
+    },
+    '/integration-catalogue': {
+      title: 'Integration catalogue',
+      what: 'Everything a company may connect in its API & Integrations, which plans include what, and new connection types you define. You decide what is offered; each company\'s Super Workspace connects, tests and manages its own, and you never see or enter their details.',
+      how: 'Offer or hide a provider for everyone, set each plan\'s categories, providers, paid add-ons and limits, or add a new connection type (it starts hidden: offer it, then add it to plans or grant it to companies).',
+      where: 'For Console admins with plan rights; anyone who can see companies can read it.',
+    },
+    '/tenants/[id]/integrations': {
+      title: 'Company integrations',
+      what: 'What this company may connect and why (plan, add-on, blocked), how many it has connected of each and its usage. Never its keys or settings.',
+      how: 'Grant add-ons, block a provider or a whole category, switch single actions off (messages, API calls, events, incoming calls) and change its limits. Every change is in the company\'s audit trail.',
+      where: 'Opened from a Super Workspace in the Console.',
     },
     '/health': {
       title: 'System health',

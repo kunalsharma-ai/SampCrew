@@ -8,6 +8,8 @@ import { AppError, Errors } from '../../platform/http/errors';
 import { HttpStatus } from '@nestjs/common';
 import { PlatformIntegrationsService } from '../../platform/integrations/platform-integrations.service';
 import { AnthropicProvider, type AiProvider, ProviderError } from './ai-provider';
+import { HubService } from '../integration-hub/hub.service';
+import { sha256 } from '../../platform/auth/crypto';
 
 /** The start of the current calendar month in UTC, from which AI credits are counted. */
 export const monthStart = () => new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1));
@@ -46,7 +48,11 @@ export class AiGatewayService {
     private readonly entitlements: EntitlementsService,
     private readonly audit: AuditService,
     private readonly integrations: PlatformIntegrationsService,
+    private readonly hub: HubService,
   ) {}
+
+  /** Companies that connected their own Claude key (API & Integrations), by tenant: the client is rebuilt when it changes. */
+  private readonly own = new Map<string, { hash: string; provider: AiProvider }>();
 
   /** For tests: swap the provider (for example to point at a local stub server). undefined goes back to the saved settings. */
   setProvider(p: AiProvider | null | undefined) {
@@ -59,6 +65,23 @@ export class AiGatewayService {
    */
   async provider(): Promise<AiProvider | null> {
     if (this.override !== undefined) return this.override;
+    // A company's own Claude key wins over SAMPLEDGE's, so its AI runs on its own account and billing.
+    const actor = requestContext.get()?.actor;
+    if (actor?.kind === 'user') {
+      const mine = await this.db.tenant((tx) => this.hub.runtimeValues(tx, 'anthropic', 'ai')).catch(() => null);
+      if (mine?.values.apiKey) {
+        const platform = await this.integrations.ai();
+        const hash = sha256(`${mine.id}:${mine.values.apiKey}:${mine.values.model}:${platform?.hash ?? ''}`);
+        const cached = this.own.get(actor.tenantId);
+        if (cached?.hash === hash) return cached.provider;
+        const provider = new AnthropicProvider({
+          apiKey: mine.values.apiKey, baseUrl: null, model: mine.values.model || platform?.model || 'claude-opus-5-5', effort: platform?.effort ?? 'low',
+          refusalFallback: platform?.refusalFallback ?? true, timeoutMs: platform?.timeoutMs ?? 30_000,
+        });
+        this.own.set(actor.tenantId, { hash, provider });
+        return provider;
+      }
+    }
     const s = await this.integrations.ai();
     if (!s) return null;
     if (this.built?.hash !== s.hash) this.built = { hash: s.hash, provider: new AnthropicProvider(s) };

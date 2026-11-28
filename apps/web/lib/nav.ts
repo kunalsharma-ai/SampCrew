@@ -185,7 +185,7 @@ export const NAV: NavGroup[] = [
       { href: '/settings/onboarding-documents', label: 'Onboarding document library', icon: 'clipboard-list', permission: 'documents:read', feature: 'documents', adminOnly: true, keywords: 'onboarding documents library templates categories mandatory optional' },
       { href: '/settings/master-data', label: 'Master data', icon: 'list-tree', permission: 'org:read' },
       { href: '/settings/single-sign-on', label: 'Single sign-on', icon: 'lock-keyhole', permission: 'security:manage', feature: 'sso' },
-      { href: '/settings/integrations', label: 'Integrations', icon: 'plug', permission: 'integrations:manage', feature: 'integrations_advanced' },
+      { href: '/settings/integrations', label: 'API & Integrations', icon: 'plug', permission: 'integrations:manage', keywords: 'integrations api connect slack teams whatsapp sms crm hubspot zoho salesforce payroll tally storage drive sharepoint webhook zapier sampconnect claude custom api catalogue' },
       { href: '/settings/billing', label: 'Plan & billing', icon: 'credit-card', permission: 'billing:read' },
       { href: '/settings/workspace', label: 'Workspace settings', icon: 'settings', permission: 'tenant:read' },
       { href: '/settings/email', label: 'Email setup', icon: 'mail', permission: 'mail:configure', keywords: 'smtp mail server outgoing email invitation verification password reset' },
@@ -200,6 +200,7 @@ export const NAV: NavGroup[] = [
     label: 'You',
     items: [
       { href: '/notifications', label: 'Notifications', icon: 'bell' },
+      { href: '/integrations', label: 'Shared integrations', icon: 'plug', hiddenWith: 'integrations:manage', keywords: 'integrations shared send message chat api' },
       { href: '/activity', label: 'Activity log', icon: 'history', keywords: 'login sign in ip location sessions access audit what I did' },
       { href: '/settings/home', label: 'Home dashboard', icon: 'layout-grid', adminOnly: true, keywords: 'dashboard cards counts widgets home page setup' },
       { href: '/settings/notifications', label: 'Notification settings', icon: 'bell' },

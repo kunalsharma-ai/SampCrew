@@ -22,10 +22,14 @@ const PRESETS = [
   { key: 'sendgrid', label: 'SendGrid', host: 'smtp.sendgrid.net', port: 587, security: 'starttls' },
 ] as const;
 
-export function MailSetupView({ view: initial, me }: { view: TenantMailView; me: { email: string } }) {
+/** A provider picked in API & Integrations (?preset=gmail): its usual settings, filled in when nothing is saved yet. */
+export interface MailPreset { name: string; host: string; port: number; security: 'starttls' | 'tls'; username?: string; hint: string }
+
+export function MailSetupView({ view: initial, me, preset }: { view: TenantMailView; me: { email: string }; preset?: MailPreset | null }) {
   const [view, setView] = useState(initial);
+  const fill = preset && !initial.host ? preset : null;
   const [f, setF] = useState({
-    enabled: initial.enabled || !initial.host, host: initial.host ?? '', port: String(initial.port), security: initial.security, username: initial.username ?? '',
+    enabled: initial.enabled || !initial.host, host: initial.host ?? fill?.host ?? '', port: String(fill ? fill.port : initial.port), security: fill ? fill.security : initial.security, username: initial.username ?? fill?.username ?? '',
     password: '', fromName: initial.fromName, fromAddress: initial.fromAddress ?? '', replyTo: initial.replyTo,
   });
   const [errors, setErrors] = useState<Record<string, string>>({});

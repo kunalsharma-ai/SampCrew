@@ -44,7 +44,7 @@ const PAGES: Record<string, { category: string; description: string; keywords?: 
   '/settings/ai': { category: 'modules', description: 'AI assistant settings.', keywords: 'copilot assistant' },
   '/settings/ai/activity': { category: 'modules', description: 'Everything the AI assistant did.', keywords: 'copilot log' },
   '/settings/single-sign-on': { category: 'security', description: 'Sign in with your company’s identity provider.', keywords: 'sso saml oidc' },
-  '/settings/integrations': { category: 'security', description: 'API keys, webhooks and Slack.', keywords: 'api webhook slack keys' },
+  '/settings/integrations': { category: 'security', description: 'Connect your own systems from the catalogue, test them, share them and see every call.', keywords: 'api webhook slack keys integrations catalogue connect sampconnect crm payroll storage' },
   '/settings/audit': { category: 'security', description: 'Every change, who made it and when.', keywords: 'log history' },
   '/settings/password-resets': { category: 'security', description: 'Password reset requests and who handled them.', keywords: 'forgot password' },
   '/settings/home': { category: 'you', description: 'Which count cards and sections your Home dashboard shows.', keywords: 'dashboard cards widgets home' },

@@ -183,6 +183,11 @@ import { AiService } from './modules/ai/ai.service';
 import { AssistantService } from './modules/ai/assistant.service';
 import { AutomationController } from './modules/automation/automation.controller';
 import { IntegrationsController } from './modules/integrations/integrations.controller';
+import { IntegrationHubController, IntegrationInboundController, IntegrationUseController, PlatformIntegrationCatalogueController } from './modules/integration-hub/hub.controller';
+import { HubAccessService } from './modules/integration-hub/hub-access.service';
+import { HubConsoleService } from './modules/integration-hub/hub-console.service';
+import { HubService } from './modules/integration-hub/hub.service';
+import { SampConnectService } from './modules/integration-hub/sampconnect.service';
 import { IdentityController } from './modules/identity/identity.controller';
 import { ScimController } from './modules/identity/scim.controller';
 import { ScimService } from './modules/identity/scim.service';
@@ -325,6 +330,10 @@ export const CONTROLLERS = [
   AiController,
   AutomationController,
   IntegrationsController,
+  IntegrationHubController,
+  IntegrationUseController,
+  IntegrationInboundController,
+  PlatformIntegrationCatalogueController,
   IdentityController,
   ScimController,
   PrivacyController,
@@ -394,6 +403,10 @@ export const CONTROLLERS = [
     SystemStatusService,
     ViewAsService,
     PlatformIntegrationsService,
+    HubAccessService,
+    HubService,
+    HubConsoleService,
+    SampConnectService,
     FirstRunService,
     MailerService,
     StorageService,

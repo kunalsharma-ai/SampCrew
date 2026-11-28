@@ -2,7 +2,7 @@
 import type { ConsoleAlerts, ConsoleNotificationSummary, ConsoleSettings } from '@crew/contracts';
 import { Avatar, Badge, CrewLogo, HelpProvider, cn } from '@crew/ui';
 import {
-  Activity, Bell, BookOpen, Briefcase, Building2, ChartColumn, ChevronRight, Fingerprint, Gauge, Globe, Headset, KeyRound, LifeBuoy, Lock, LogOut, Menu, Moon, Palette, Plug, Receipt,
+  Activity, Bell, BookOpen, Briefcase, Building2, ChartColumn, ChevronRight, Fingerprint, Gauge, Globe, Headset, KeyRound, LayoutGrid, LifeBuoy, Lock, LogOut, Menu, Moon, Palette, Plug, Receipt,
   ScrollText, Settings, Shield, ShieldCheck, Sun, Tag, Ticket, ToggleRight, Users, X, type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -20,7 +20,7 @@ export interface NavGroup { label: string; items: NavItem[] }
 const ICONS: Record<string, LucideIcon> = {
   gauge: Gauge, bell: Bell, chart: ChartColumn, briefcase: Briefcase, building: Building2, tag: Tag, activity: Activity, scroll: ScrollText, shield: Shield, shieldCheck: ShieldCheck,
   plug: Plug, users: Users, fingerprint: Fingerprint, receipt: Receipt, globe: Globe, toggle: ToggleRight, key: KeyRound, headset: Headset, ticket: Ticket, book: BookOpen, lifebuoy: LifeBuoy,
-  lock: Lock, settings: Settings,
+  lock: Lock, settings: Settings, grid: LayoutGrid,
 };
 
 /** Path parts that are not pages of their own, named for the breadcrumb. */

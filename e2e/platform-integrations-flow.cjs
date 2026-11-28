@@ -115,9 +115,9 @@ async function switchOn(c, key) {
     await admin.fill('input[name=code]', authenticator.generate(secret));
     await admin.click('text=Turn on and continue');
     await admin.waitForURL(`${CONSOLE}/`);
-    await admin.getByRole('link', { name: 'Integrations' }).click();
+    await admin.getByRole('link', { name: 'Platform services' }).click();
     await admin.waitForURL(/\/integrations$/);
-    await admin.getByRole('heading', { name: 'Integrations' }).waitFor();
+    await admin.getByRole('heading', { name: 'Platform services' }).waitFor();
     for (const key of ['ai', 'email', 'push', 'scanning', 'mobile_sso']) await admin.getByTestId(`integration-${key}`).waitFor();
     await admin.getByTestId('integration-ai').getByText('Not set up', { exact: true }).waitFor();
     await admin.getByTestId('integration-email').getByText('Not set up', { exact: true }).waitFor();
