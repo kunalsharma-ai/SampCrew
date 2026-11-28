@@ -45,7 +45,7 @@ export function ScheduleCalendar({ days, statuses, today, title, description, te
       <div className="px-5 pb-5">
         <div className="mb-3 flex flex-wrap gap-3 text-xs text-fg-muted" aria-label="Colour key">
           {(Object.keys(KIND_STYLE) as (keyof typeof KIND_STYLE)[]).map((k) => (
-            <span key={k} className={cn('inline-flex items-center gap-1.5', !used.has(k) && 'opacity-60')}>
+            <span key={k} className={cn('inline-flex items-center gap-1.5', used.has(k) && 'font-medium text-fg')}>
               <span className="size-2.5 rounded-sm" style={{ background: KIND_STYLE[k].color }} aria-hidden />{KIND_STYLE[k].label}
             </span>
           ))}
@@ -70,7 +70,7 @@ export function ScheduleCalendar({ days, statuses, today, title, description, te
                 style={s ? { background: `color-mix(in srgb, ${s.color} 14%, transparent)`, borderColor: `color-mix(in srgb, ${s.color} 45%, transparent)` } : undefined}
               >
                 <span className="text-xs font-semibold text-fg tabular">{Number(d.date.slice(8))}</span>
-                {s && <span className="mt-0.5 font-medium" style={{ color: s.color }}>{s.label}</span>}
+                {s && <span className="mt-0.5 inline-flex items-center gap-1 font-medium text-fg"><span className="size-1.5 shrink-0 rounded-full" style={{ background: s.color }} aria-hidden />{s.label}</span>}
                 {d.label && s && <span className="line-clamp-2 text-fg-muted">{d.label}</span>}
                 {statusText && <span className={cn('mt-auto font-medium', STATUS_TONE[status!] ?? 'text-fg-muted')}>{statusText}</span>}
               </div>

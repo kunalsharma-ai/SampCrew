@@ -70,7 +70,7 @@ export function LeaveCalendar({ data, month, today, canApply }: { data: LeaveCal
               <>
                 <span aria-hidden className={cn('inline-flex size-6 items-center justify-center rounded-full tabular-nums', date === today && 'bg-accent font-semibold text-accent-fg')}>{Number(date.slice(8))}</span>
                 {hol && <span aria-hidden className={cn('mt-0.5 block truncate text-[0.6875rem]', hol.optional ? 'text-fg-muted' : 'font-medium text-fg')}>{hol.name}</span>}
-                {sched && sched.kind !== 'holiday' && <span aria-hidden className="mt-0.5 block truncate text-[0.6875rem] font-medium" style={{ color: SCHEDULE_DAY_TYPE_INFO[sched.kind].color }}>{sched.kind === 'working' ? 'Working' : SCHEDULE_DAY_TYPE_INFO[sched.kind].short}: {sched.label}</span>}
+                {sched && sched.kind !== 'holiday' && <span aria-hidden className="mt-0.5 block truncate text-[0.6875rem] font-medium text-fg-muted">{sched.kind === 'working' ? 'Working' : SCHEDULE_DAY_TYPE_INFO[sched.kind].short}: {sched.label}</span>}
                 {leave.map((r) => (
                   <span
                     key={r.id}
