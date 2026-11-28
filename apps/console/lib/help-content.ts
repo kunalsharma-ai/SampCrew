@@ -192,6 +192,12 @@ export const CONSOLE_HELP: HelpContent = {
       how: 'Search by name or email to find which workspace a person is in, then act on their login.',
       where: 'For Super admins. Account details only; HR records stay with the customer.',
     },
+    '/career-integrations': {
+      title: 'Career integrations',
+      what: 'Companies whose website sends career applications to SampCrew, with connection state, applications received and failed syncs.',
+      how: 'Use Retry to send a company’s failed CV downloads and status updates again. Open the company for more.',
+      where: 'Counts and states only: candidate details stay with the company.',
+    },
     '/devices': {
       title: 'Attendance machines',
       what: 'Every biometric, face and card machine connected to SampCrew, in every workspace, with its live status.',
@@ -249,6 +255,7 @@ export const CONSOLE_HELP: HelpContent = {
   },
 
   sections: {
+    Websites: { what: 'Each company’s connected website: status, applications, last application received and sync failures.' },
     'Delete permissions': { what: 'The areas this company\'s Super Workspace may delete in. Whatever is off here is off for its HR Workspaces and Employee Workspace too; the Super Workspace passes on only what is on.', how: 'Switch an area off to stop deletes there at every level. Every delete still asks for the person\'s own password and is written to the audit log.' },
     Growth: { what: 'New companies, Super Workspaces, HR Workspaces and users per period in the range.', how: 'Click a series name to hide or show it.' },
     'Needs action': { what: 'What a Console Admin should look at now: failed payments, overdue invoices, trials ending, waiting tickets and system warnings.', how: 'Open an item to go to the page that fixes it.' },

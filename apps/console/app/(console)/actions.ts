@@ -269,3 +269,10 @@ export async function removeStatutoryPackAction(countryCode: string) {
   revalidatePath('/statutory-packs');
   return r;
 }
+
+export async function retryCareerSyncAction(tenantId: string) {
+  const r = await act(() => api<{ retried: number; succeeded: number; stillFailing: number }>(`/platform/career-integrations/${tenantId}/retry`, { method: 'POST', body: {} }));
+  revalidatePath('/career-integrations');
+  if (!r.ok) return r;
+  return { ...r, message: `${r.data!.succeeded} of ${r.data!.retried} went through.` };
+}

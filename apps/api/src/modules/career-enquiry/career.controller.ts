@@ -30,7 +30,10 @@ function stream(res: Response, f: { stream: NodeJS.ReadableStream; size: number;
   res.setHeader('content-disposition', contentDisposition(inline && INLINE.has(f.contentType) ? 'inline' : 'attachment', f.fileName));
   res.setHeader('cache-control', 'private, no-store');
   res.setHeader('x-content-type-options', 'nosniff');
-  res.setHeader('content-security-policy', "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox");
+  // A PDF shown inline opens in the browser's PDF viewer, which a sandboxed document cannot load; it may only be framed
+  // by SampCrew itself. Everything else stays sandboxed.
+  const pdfInline = inline && f.contentType === 'application/pdf';
+  res.setHeader('content-security-policy', pdfInline ? "default-src 'none'; frame-ancestors 'self'" : "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox");
   f.stream.pipe(res);
 }
 
