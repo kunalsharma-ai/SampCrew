@@ -48,9 +48,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // Open HR and manager tasks, plus work others sent me to check.
   const tasks = taskCounts ? taskCounts.hr.open + taskCounts.manager.open + taskCounts.toReview + taskCounts.documentsToVerify : 0;
   if (tasks) counts['/tasks'] = tasks;
-  // Requests waiting for the person's decision (My Approvals), and their own requests sent back for changes (My Requests).
+  // Requests waiting for the person's decision (My Approvals), and their own requests sent back for changes (Requests).
   if (requestSummary?.toDecide) counts['/requests/approvals'] = requestSummary.toDecide;
-  if (requestSummary?.changesRequested) counts['/requests/mine'] = requestSummary.changesRequested;
+  if (requestSummary?.changesRequested) counts['/requests'] = requestSummary.changesRequested;
   // The level's design is on <html> before the first paint (the shell keeps it in step afterwards).
   const nonce = (await headers()).get('x-nonce') ?? undefined;
   // The sign-in page remembers this level, so the next sign-in on this browser opens with its own welcome.

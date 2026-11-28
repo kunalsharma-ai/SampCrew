@@ -100,14 +100,14 @@ const SETTINGS: NavItem = {
 export const NAV: NavGroup[] = [
   {
     // The main menu (28 November 2026, Kunal's spec): Dashboard, Attendance, Requests, Leave Management,
-    // My Approvals, My Requests, Employees, Reports, SampCrew Chat and Settings. My Day is not in the menu: it is a mode
+    // My Approvals, Employees, Reports, SampCrew Chat and Settings. My Day is not in the menu: it is a mode
     // of the Super and HR Workspaces, switched in the header. Each entry shows only to the people whose level and
     // permissions allow it.
     label: 'Main',
     items: [
       { href: '/', label: 'Dashboard', icon: 'home', keywords: 'home' },
       { href: '/attendance', label: 'Attendance', icon: 'clock', permission: 'attendance:punch', feature: 'attendance_basic' },
-      { href: '/requests', label: 'Requests', icon: 'send', keywords: 'wfh work from home early leave late arrival comp off attendance regularization create request' },
+      { href: '/requests', label: 'Requests', icon: 'send', keywords: 'wfh work from home early leave late arrival comp off attendance regularization create request my requests track status pending approved rejected' },
       {
         href: '', label: 'Leave Management', icon: 'calendar', children: [
           { href: '/leave', label: 'My leave', icon: 'calendar', permission: 'leave:request', feature: 'leave' },
@@ -124,7 +124,6 @@ export const NAV: NavGroup[] = [
           { href: '/approvals', label: 'All approvals', icon: 'check', keywords: 'expenses documents profile updates payroll approvals' },
         ],
       },
-      { href: '/requests/mine', label: 'My Requests', icon: 'list-checks', keywords: 'my requests status pending approved rejected' },
       { href: '/employees', label: 'Employees', icon: 'contact', permission: 'employees:read', beyondOwn: true },
       {
         href: '', label: 'Reports', icon: 'chart', children: [

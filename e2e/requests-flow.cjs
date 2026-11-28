@@ -145,10 +145,11 @@ const statusOf = async (p, id) => {
     // The main menu from the spec, and the Settings groups.
     const priya = current = await signIn(b, 'hr.admin@demo.crew.local');
     const nav = priya.getByRole('navigation', { name: 'Main' });
-    for (const label of ['Dashboard', 'Attendance', 'Requests', 'Leave Management', 'My Approvals', 'My Requests', 'Employees', 'Reports', 'SampCrew Chat', 'Settings']) {
+    for (const label of ['Dashboard', 'Attendance', 'Requests', 'Leave Management', 'My Approvals', 'Employees', 'Reports', 'SampCrew Chat', 'Settings']) {
       assert((await nav.getByText(label, { exact: true }).count()) > 0, `the main menu has no ${label}`);
     }
     assert((await nav.getByText('My Day', { exact: true }).count()) === 0, 'My Day is in the menu');
+    assert((await nav.getByText('My Requests', { exact: true }).count()) === 0, 'My Requests is still a separate menu item (it is part of Requests)');
     await shot(priya, 'menu-main');
     await priya.goto(BASE + '/settings');
     for (const k of ['organization', 'employee', 'attendance_leave', 'requests', 'access', 'communication']) await priya.getByTestId(`settings-category-${k}`).waitFor();
@@ -193,8 +194,19 @@ const statusOf = async (p, id) => {
     current = priya;
     await (await inApprovals(priya, leaveId)).waitFor();
     current = neha;
-    await neha.goto(BASE + '/requests/mine');
-    await neha.getByTestId('my-requests').getByText('Pending').first().waitFor();
+    // One Requests page: raise from it and track the request there, with its approvers and activity.
+    await neha.goto(BASE + '/requests');
+    await neha.getByTestId('raise-request').waitFor();
+    const mine = neha.locator(`[data-testid=my-requests] [data-testid=request-card][data-request-id="${leaveId}"]`);
+    await mine.getByText('Pending').first().waitFor();
+    await mine.getByTestId('request-activity').locator('summary').click();
+    await mine.getByTestId('activity-submitted').waitFor();
+    await mine.getByTestId('request-activity').getByText('Sunita', { exact: false }).first().waitFor();
+    await shot(neha, 'requests-one-page', true);
+    // The old My Requests address opens Requests, with its filter.
+    await neha.goto(BASE + '/requests/mine?status=pending');
+    await neha.waitForURL((u) => u.pathname === '/requests' && u.searchParams.get('status') === 'pending');
+    await neha.locator(`[data-testid=my-requests] [data-request-id="${leaveId}"]`).waitFor();
     // The manager approves from the row (confirmation, optional comment); still waiting for HR, nothing booked.
     current = sunita;
     await sRow.getByTestId('row-approve').click();
@@ -250,8 +262,17 @@ const statusOf = async (p, id) => {
     await neha.getByTestId('approver-comment').getByText(/Month-end audit/).first().waitFor();
     const rej = await notices('neha', { kind: 'request.rejected', link: `/requests/${wfhId}` });
     assert(rej.length === 1 && /Month-end audit/.test(rej[0].body ?? ''), 'Neha was not told the reason');
-    await neha.goto(BASE + '/requests/mine?status=rejected');
-    await neha.getByTestId('my-requests').getByText('Rejected').first().waitFor();
+    await neha.goto(BASE + '/requests?status=rejected');
+    const rejCard = neha.locator(`[data-testid=my-requests] [data-request-id="${wfhId}"]`);
+    await rejCard.getByText('Rejected').first().waitFor();
+    // The reason is in the request's activity on the Requests page.
+    await rejCard.getByTestId('request-activity').locator('summary').click();
+    await rejCard.getByTestId('activity-rejected').getByText(/Month-end audit/).waitFor();
+    // Filter by type: a work from home request shows, leave does not.
+    await neha.getByTestId('request-kind-filter').selectOption('wfh');
+    await neha.waitForURL((u) => u.searchParams.get('kind') === 'wfh' && u.searchParams.get('status') === 'rejected');
+    await neha.locator(`[data-testid=my-requests] [data-request-id="${wfhId}"]`).waitFor();
+    assert((await neha.locator(`[data-testid=my-requests] [data-request-id="${leaveId}"]`).count()) === 0, 'the type filter kept a leave request');
     current = sunita;
     await (await inApprovals(sunita, wfhId, 'rejected')).waitFor();
     assert((await (await inApprovals(sunita, wfhId, 'pending')).count()) === 0, 'the rejected request still waits for Sunita');
@@ -338,7 +359,7 @@ const statusOf = async (p, id) => {
 
     // Scenario 6: the corner chat.
     current = neha;
-    await neha.goto(BASE + '/requests/mine');
+    await neha.goto(BASE + '/requests');
     await neha.getByTestId('chat-launcher').click();
     await neha.getByTestId('chat-panel').waitFor();
     await neha.getByTestId('chat-new').click();
@@ -379,13 +400,16 @@ const statusOf = async (p, id) => {
 
     // Phone width: the forms and the chat stay on screen.
     const phone = current = await signIn(b, 'operator2@demo.crew.local', { width: 390, height: 844 });
-    for (const path of ['/requests/new', '/leave/apply', '/requests/mine']) {
+    for (const path of ['/requests/new', '/leave/apply', '/requests']) {
       await phone.goto(BASE + path);
       await phone.waitForLoadState('networkidle');
       const overflow = await phone.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       assert(overflow <= 1, `${path} scrolls sideways on a phone (${overflow}px)`);
     }
     await shot(phone, 'leave-apply-phone', true);
+    await phone.goto(BASE + '/requests');
+    await phone.getByTestId('my-requests').waitFor();
+    await shot(phone, 'requests-phone', true);
     // The switcher on a phone: icons, the chosen option named, nothing off screen.
     const hrPhone = current = await signIn(b, 'hr.admin@demo.crew.local', { width: 390, height: 844 });
     await hrPhone.getByTestId('workspace-switcher').waitFor();

@@ -60,7 +60,7 @@ export const WEB_HELP: HelpContent = {
       where: 'Everyone takes part; HR and internal communications run the management pages.',
     },
     Main: {
-      what: 'The pages you use every day: Dashboard, Attendance, Requests, Leave Management, My Approvals, My Requests, Employees, Reports, SampCrew Chat and Settings.',
+      what: 'The pages you use every day: Dashboard, Attendance, Requests, Leave Management, My Approvals, Employees, Reports, SampCrew Chat and Settings.',
       how: 'Each entry shows only when your level and permissions allow it. Entries with an arrow open their pages underneath.',
       where: 'For everyone.',
     },
@@ -153,8 +153,8 @@ export const WEB_HELP: HelpContent = {
     },
     '/requests': {
       title: 'Requests',
-      what: 'Raise a request for work from home, early leave, late coming, comp off, leave and more, and follow each one with every approver’s decision and comment.',
-      how: 'Pick a type, give the dates, times and reason, and loop in your HR, reporting manager or anyone else. Each of them gets it in Approvals.',
+      what: 'One page for your requests: raise a request for work from home, early leave, late coming, comp off, leave and more, and track every request you sent with its status, approvers, comments and history.',
+      how: 'Create a request or apply for leave, then filter your requests by status or type and open Track activity on any of them to see each approver’s decision and comment.',
       where: 'At every level: Super Workspace, HR Workspace and Employee Workspace.',
     },
     '/requests/new': {
@@ -167,12 +167,12 @@ export const WEB_HELP: HelpContent = {
       title: 'Request',
       what: 'One request with its Request ID: what was asked for, each approver’s decision and comment, the CC participants and the full history.',
       how: 'Approvers approve, reject (with a reason) or ask for changes here. The requester corrects and resends it, cancels it, or asks to cancel approved leave.',
-      where: 'Open it from My Requests, My Approvals or a notification.',
+      where: 'Open it from Requests, My Approvals or a notification.',
     },
     '/requests/mine': {
       title: 'My Requests',
-      what: 'Every request and leave application you sent, with its status: pending, changes requested, approved, rejected or cancelled.',
-      how: 'Pick a tab to filter by status, and open a request to follow each approver or to correct it.',
+      what: 'My Requests is now part of Requests: every request and leave application you sent is listed there with its status.',
+      how: 'This address opens Requests with the same status filter.',
       where: 'For everyone, at every level.',
     },
     '/requests/approvals': {

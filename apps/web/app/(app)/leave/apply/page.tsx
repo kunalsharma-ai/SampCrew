@@ -17,7 +17,7 @@ export default async function ApplyLeavePage() {
   return (
     <>
       <Link href="/leave" className="mb-3 inline-flex items-center gap-1 text-xs font-medium text-fg-muted hover:text-fg"><ArrowLeft className="size-3.5" /> Leave</Link>
-      <PageHeader title="Apply for leave" eyebrow={options.me.levelLabel} description="Choose the leave type, the days, full day, half day or hours, and your approvers. You can follow it in My Requests." />
+      <PageHeader title="Apply for leave" eyebrow={options.me.levelLabel} description="Choose the leave type, the days, full day, half day or hours, and your approvers. You can follow it in Requests." />
       {cat && !cat.enabled
         ? <p className="text-sm text-fg-muted">Leave applications are switched off for this workspace.</p>
         : <LeaveForm options={options} today={todayIn(me.tenant.timezone)} workflow={cat?.workflow ?? 'all'} attachments={cat?.attachments ?? 'optional'} />}

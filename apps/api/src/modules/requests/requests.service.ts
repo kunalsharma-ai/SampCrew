@@ -394,7 +394,7 @@ export class RequestsService implements OnModuleInit {
       requester_membership_id: r.requester, kind: r.kind, category_key: r.categoryKey, status: { $in: [...OPEN, 'approved'] },
       start_date: { $lte: r.endDate }, end_date: { $gte: r.startDate }, ...(r.except ? { id: { $ne: r.except } } : {}),
     }, { projection: { _id: 1 } });
-    if (clash) throw Errors.conflict('duplicate_request', `You already have a ${defOf(r.kind).label.toLowerCase()} request for these dates (${requestRef(clash.id as string, r.kind as RequestKind)}). Open it from My Requests instead.`);
+    if (clash) throw Errors.conflict('duplicate_request', `You already have a ${defOf(r.kind).label.toLowerCase()} request for these dates (${requestRef(clash.id as string, r.kind as RequestKind)}). Open it from Requests instead.`);
   }
 
   /** Approval steps for a workflow: everyone at once (any one or all of them), or one after another in order. */
@@ -564,7 +564,7 @@ export class RequestsService implements OnModuleInit {
       await this.checkAttachments(tx, input.attachmentIds, cat.attachments === 'required' ? 'required' : 'optional');
       // A leave request sent back for changes still covers its days until it is corrected or withdrawn.
       if (await tx.collection('staff_requests').exists({ requester_membership_id: actor.membershipId, kind: 'leave', status: 'changes_requested', start_date: { $lte: input.endDate }, end_date: { $gte: input.startDate } })) {
-        throw Errors.conflict('overlapping_leave', 'A leave request for these dates is waiting for your corrections. Correct it in My Requests, or cancel it first.');
+        throw Errors.conflict('overlapping_leave', 'A leave request for these dates is waiting for your corrections. Correct it in Requests, or cancel it first.');
       }
       const details = {
         leaveTypeId: input.leaveTypeId, duration: input.duration, startHalf: input.startHalf, endHalf: input.endHalf,
@@ -931,7 +931,8 @@ export class RequestsService implements OnModuleInit {
       const count = (s: string) => all.filter((r) => r.status === s).length;
       return {
         counts: { all: all.length, pending: count('pending'), changes_requested: count('changes_requested'), approved: count('approved'), rejected: count('rejected'), cancelled: count('cancelled') },
-        items: await this.viewsOf(tx, rows),
+        // With each request's history: the Requests page tracks every update and comment in place.
+        items: await this.viewsOf(tx, rows, { full: true }),
       };
     });
   }

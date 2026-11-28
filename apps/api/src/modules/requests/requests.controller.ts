@@ -72,7 +72,7 @@ export class RequestsController {
   }
 
   @Get()
-  @Doc({ summary: 'My Requests: your requests, newest first', query: requestListQuery })
+  @Doc({ summary: 'Requests: your own requests, newest first, each with its history', query: requestListQuery })
   mine(@Query(new ZodPipe(requestListQuery)) q: z.infer<typeof requestListQuery>) {
     return this.requests.mine(q);
   }

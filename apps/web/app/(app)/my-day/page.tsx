@@ -50,7 +50,7 @@ export default async function MyDayPage() {
             <section aria-labelledby="my-requests" className="rounded-2xl border border-border bg-surface p-5 shadow-card" data-testid="my-day-requests">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h2 id="my-requests" className="flex items-center gap-2 text-[0.9375rem] font-semibold"><ListChecks className="size-4 text-accent" /> My requests and leave applications</h2>
-                <Link href="/requests/mine" className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline">All my requests <ArrowRight className="size-3.5" /></Link>
+                <Link href="/requests" className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline">All my requests <ArrowRight className="size-3.5" /></Link>
               </div>
               <div className="mb-4 grid grid-cols-3 gap-2 text-center">
                 {[['Pending', requests.counts.pending], ['Changes asked', requests.counts.changesRequested], ['Approved', requests.counts.approved]].map(([l, n]) => (

@@ -30214,7 +30214,7 @@
         "tags": [
           "Requests"
         ],
-        "summary": "My Requests: your requests, newest first",
+        "summary": "Requests: your own requests, newest first, each with its history",
         "operationId": "Requests_mine",
         "security": [
           {
