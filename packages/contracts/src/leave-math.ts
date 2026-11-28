@@ -68,9 +68,18 @@ export interface WorkCalendar {
   weeklyOffs: readonly number[];
   /** Non-optional holiday dates. */
   holidays: ReadonlySet<string>;
+  /**
+   * Work schedule entries for the person (issue #93): true for a working (or work from home) day, false for a
+   * holiday or weekly off, undefined where no entry applies and the calendar decides.
+   */
+  dayOverride?: (date: string) => boolean | undefined;
 }
 
-export const isWorkingDay = (d: string, cal: WorkCalendar) => !cal.weeklyOffs.includes(dayOfWeek(d)) && !cal.holidays.has(d);
+export const isWorkingDay = (d: string, cal: WorkCalendar) => {
+  const o = cal.dayOverride?.(d);
+  if (o !== undefined) return o;
+  return !cal.weeklyOffs.includes(dayOfWeek(d)) && !cal.holidays.has(d);
+};
 
 /** Number of leave days a request consumes, in hundredths. */
 export function countLeaveDays(

@@ -8,10 +8,10 @@
  *
  * 1. Setup through the API as the owner: HR Workspace "Assembly Line" run by the supervisor with both operators, and
  *    "Quality Cell" run by the UK account executive with the QA lead.
- * 2. Super Workspace: own attendance first, then the dashboard, HR Workspace and Employee Workspace sections, filters,
- *    the date-wise view and an Excel download.
- * 3. HR Workspace (the supervisor): own attendance and their employees only; no Super Workspace, no other HR Workspace,
- *    not even by changing the URL.
+ * 2. Super Workspace: in My Workforce the dashboard, HR Workspace and Employee Workspace sections, filters, the
+ *    date-wise view and an Excel download; their own attendance only in My Day (issue #93).
+ * 3. HR Workspace (the supervisor): their employees only, without their own attendance; no Super Workspace, no other
+ *    HR Workspace, not even by changing the URL.
  * 4. The Super Workspace lets Assembly Line see Quality Cell from Attendance permissions; the supervisor now sees it,
  *    still never the Super Workspace. Switched off again, it is gone.
  * 5. Employee Workspace (an operator): own attendance only; the lists redirect home and the URL trick gives 404.
@@ -81,6 +81,14 @@ async function apiAs(email) {
   };
 }
 
+/** My Day or My Workforce for a Super or HR Workspace person (issue #93 keeps their own attendance in My Day). */
+async function setView(email, workView) {
+  await (await apiAs(email))('PUT', '/me/preferences/experience', { workView });
+}
+const none = async (p, testId) => {
+  if (await p.getByTestId(testId).count()) await fail(p, new Error(`${testId} should not be on ${p.url()}`));
+};
+
 /** Rows of one sheet of a downloaded workbook (inline strings and numbers, as the API writes them). */
 function sheetRows(file, n) {
   const files = unzipSync(new Uint8Array(fs.readFileSync(file)));
@@ -131,15 +139,19 @@ async function download(p, button) {
     // 2. Super Workspace.
     owner = await signIn(b, 'owner@demo.crew.local');
     await owner.goto(BASE + '/attendance');
-    await see(owner, 'My attendance');
     await see(owner, 'Attendance dashboard');
     await see(owner, 'HR Workspace Attendance');
     await see(owner, 'Employee Workspace Attendance');
-    const first = await owner.locator('[data-testid=my-attendance]').boundingBox();
-    const dash = await owner.locator('[data-testid=attendance-dashboard]').boundingBox();
-    if (!first || !dash || first.y > dash.y) throw new Error('personal attendance is not at the top');
+    await none(owner, 'my-attendance');
     await save(owner, '01-super-attendance-overview');
-    ok('Super Workspace sees their own attendance first, then the dashboard and both sections');
+    await setView('owner@demo.crew.local', 'myday');
+    await owner.goto(BASE + '/attendance');
+    await owner.getByTestId('my-attendance').waitFor({ timeout: 20000 }).catch((e) => fail(owner, e));
+    await none(owner, 'attendance-dashboard');
+    await save(owner, '01b-super-my-day-attendance');
+    await setView('owner@demo.crew.local', 'workforce');
+    await owner.goto(BASE + '/attendance');
+    ok('Super Workspace sees the dashboard and both sections in My Workforce, and only their own attendance in My Day');
 
     await owner.locator('[data-testid=section-hr-workspaces]').click();
     await owner.waitForURL(/\/attendance\/hr-workspaces/);
@@ -184,8 +196,8 @@ async function download(p, button) {
     // 3. HR Workspace (the supervisor): their employees only.
     const sup = await signIn(b, 'supervisor@demo.crew.local');
     await sup.goto(BASE + '/attendance');
-    await see(sup, 'My attendance');
     await see(sup, 'Employee Workspace Attendance');
+    await none(sup, 'my-attendance');
     await absent(sup, 'HR Workspace Attendance');
     await save(sup, '06-hr-attendance-overview');
     await sup.goto(BASE + '/attendance/employees');
@@ -254,7 +266,6 @@ async function download(p, button) {
     // Phone width: the overview stays readable.
     const phone = await signIn(b, 'owner@demo.crew.local', { width: 390, height: 844 });
     await phone.goto(BASE + '/attendance');
-    await see(phone, 'My attendance');
     await see(phone, 'Attendance trend');
     await phone.waitForLoadState('networkidle');
     const overflow = await phone.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

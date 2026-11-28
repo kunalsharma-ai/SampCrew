@@ -1,5 +1,6 @@
 'use client';
 import { DEFAULT_APPEARANCE, DELETE_AREAS, FEATURE_ACTION_KEYS, NOTIFICATION_NAV, buildTheme, designLevelOf, presetChoices, workspaceLevelLabel, type Appearance, type AppearancePatch, type MemberPreferences, type WorkView } from '@crew/contracts';
+import { PagePending } from '@/components/page-pending';
 import { AutoHelp, Avatar, Badge, CrewLogo, Dialog, HelpProvider, Kbd, cn } from '@crew/ui';
 import {
   Bell, Building2, CalendarDays, Check, ChevronDown, ChevronsUpDown, Contact, CreditCard, Home, Inbox, KeyRound, LifeBuoy, ListChecks, LogOut, Menu, Monitor, Moon, ScrollText, Search,
@@ -314,7 +315,7 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
               <HeaderUser me={me} />
             </div>
           </header>
-          <main id="main" data-tour="home" className="crew-main mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-8 sm:py-8"><div key={pathname} className="crew-page"><FeatureGate me={me} pathname={pathname}>{children}</FeatureGate></div></main>
+          <main id="main" data-tour="home" className="crew-main mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-8 sm:py-8"><div key={pathname} className="crew-page"><PagePending><FeatureGate me={me} pathname={pathname}>{children}</FeatureGate></PagePending></div></main>
         </div>
         {hasIq && !iqOpen && (
           <button type="button" onClick={() => setIqOpen(true)} aria-expanded={iqOpen} data-testid="iq-launcher" className="crew-ai-button fixed bottom-5 right-5 z-40 inline-flex h-11 items-center gap-2 rounded-full border border-border bg-surface px-4 text-[0.8125rem] font-semibold shadow-card hover:border-accent/50 print:hidden" title="SampCrew IQ, your AI HR assistant (Ctrl+J)">

@@ -452,6 +452,12 @@ export const WEB_HELP: HelpContent = {
       how: 'Pick a month, send a reminder for a late day that has none, withdraw a reminder sent in error, or waive a penalty with a reason.',
       where: 'For managers and HR, during the month and before payroll is run. The rules are in Attendance settings and Leave settings.',
     },
+    '/attendance/schedule': {
+      title: 'Work schedule & holidays',
+      what: 'Holidays, weekly offs, work from home days and special working days for everyone you look after, selected people or one person, each with a reason.',
+      how: 'Add an entry, choose the type, the dates or weekdays, the reason and who it applies to. Change or remove it at any time; attendance, leave and every calendar follow at once.',
+      where: 'For HR Workspace and the Super Workspace, before the days come. Pick a person to see their month as they see it.',
+    },
     '/attendance/team': {
       title: 'Team attendance',
       what: 'Attendance for everyone you look after, one day at a time, with exceptions like missing punches highlighted.',
@@ -1272,6 +1278,9 @@ export const WEB_HELP: HelpContent = {
   },
 
   sections: {
+    // Issue #93
+    'Schedule entries': { what: 'Every holiday, weekly off, work from home and special working day entry you or the Super Workspace made, with its reason and who it covers.', how: 'Filter by type, Add entry for new days, or Change one to edit or remove it. Attendance, leave and calendars follow at once.' },
+    "See a person's month": { what: "One person's calendar with every entry applied, exactly as their own Attendance page shows it.", how: 'Search for the person, pick them and choose the month.' },
     // Issue #89
     'Automatic sign-out': { what: 'How long anyone in the company may be inactive before SampCrew signs them out, on the web and on the phone.', how: 'Only the Super Workspace changes it. It applies from each person’s next action.' },
     'Comp-off': { what: 'Comp-off days you asked for after working on a weekly off or a holiday, and their status.', how: 'Request comp-off with the day you worked; your manager or HR approves it and the day is added to your comp-off balance.' },

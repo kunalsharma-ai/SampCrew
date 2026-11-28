@@ -1,4 +1,5 @@
 'use client';
+import { SCHEDULE_DAY_TYPE_INFO } from '@crew/contracts';
 import { Card, CardHeader, buttonClass, cn } from '@crew/ui';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
@@ -18,6 +19,7 @@ export function LeaveCalendar({ data, month, today, canApply }: { data: LeaveCal
   const router = useRouter();
   const { y, m, last, prev, next } = monthRange(month);
   const holidays = new Map(data.holidays.map((h) => [h.date, h]));
+  const scheduled = new Map((data.schedule ?? []).map((x) => [x.date, x]));
   const leaveOn = (date: string) => data.requests.filter((r) => r.startDate <= date && r.endDate >= date);
   // Monday-first grid: blanks before the 1st.
   const firstDow = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
@@ -49,14 +51,18 @@ export function LeaveCalendar({ data, month, today, canApply }: { data: LeaveCal
           {cells.map((date, i) => {
             if (!date) return <div key={`b${i}`} aria-hidden className="min-h-16 rounded-md" />;
             const dow = new Date(`${date}T00:00:00Z`).getUTCDay();
-            const off = data.weeklyOffs.includes(dow);
-            const hol = holidays.get(date);
+            // A work schedule entry (issue #93) decides first: a special working day or WFH day is a working day.
+            const sched = scheduled.get(date);
+            const working = sched?.kind === 'working' || sched?.kind === 'wfh';
+            const off = sched ? sched.kind === 'weekly_off' : data.weeklyOffs.includes(dow);
+            const hol = sched?.kind === 'holiday' ? { date, name: sched.label, optional: false } : working ? undefined : holidays.get(date);
             const leave = leaveOn(date);
             const free = canApply && !off && !(hol && !hol.optional) && !leave.length;
             // Screen readers hear the whole day; the cell shows the short form.
             const spoken = [
               new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }),
-              off ? 'weekly off' : null,
+              off ? (sched ? `weekly off: ${sched.label}` : 'weekly off') : null,
+              sched?.kind === 'wfh' ? `work from home: ${sched.label}` : sched?.kind === 'working' ? `special working day: ${sched.label}` : null,
               hol ? `${hol.name}${hol.optional ? ' (optional holiday)' : ' (public holiday)'}` : null,
               ...leave.map((r) => `${r.leaveTypeName} ${r.status}${half(r, date)}`),
             ].filter(Boolean).join(', ');
@@ -64,6 +70,7 @@ export function LeaveCalendar({ data, month, today, canApply }: { data: LeaveCal
               <>
                 <span aria-hidden className={cn('inline-flex size-6 items-center justify-center rounded-full tabular-nums', date === today && 'bg-accent font-semibold text-accent-fg')}>{Number(date.slice(8))}</span>
                 {hol && <span aria-hidden className={cn('mt-0.5 block truncate text-[0.6875rem]', hol.optional ? 'text-fg-muted' : 'font-medium text-fg')}>{hol.name}</span>}
+                {sched && sched.kind !== 'holiday' && <span aria-hidden className="mt-0.5 block truncate text-[0.6875rem] font-medium" style={{ color: SCHEDULE_DAY_TYPE_INFO[sched.kind].color }}>{sched.kind === 'working' ? 'Working' : SCHEDULE_DAY_TYPE_INFO[sched.kind].short}: {sched.label}</span>}
                 {leave.map((r) => (
                   <span
                     key={r.id}

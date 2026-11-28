@@ -118,6 +118,9 @@ export class AttendanceOverviewService {
   private async people(tx: TenantTx, v: AttendanceViewer, from: string, to: string, f: Filters): Promise<Person[]> {
     const and: Doc[] = [await this.access.visibleFilter(tx, v), { date_of_joining: { $lte: to } }, { $or: [{ last_working_day: null }, { last_working_day: { $gte: from } }] }];
     if (f.employeeId) and.push({ id: f.employeeId });
+    // Issue #93: the attendance a person looks after never includes their own, which is on its own (My Day), so the
+    // workforce counts, lists, records and reports never mix the two. Only asking for oneself by id returns oneself.
+    else if (v.employeeId) and.push({ id: { $ne: v.employeeId } });
     if (f.employeeIds?.length) and.push({ id: { $in: f.employeeIds } });
     if (f.hrWorkspaceId) and.push(this.access.groupFilter(v, [f.hrWorkspaceId]));
     const docs = await tx.collection('employees').find({ $and: and }, { limit: MAX_PEOPLE, sort: { first_name: 1, last_name: 1 } });
