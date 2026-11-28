@@ -1,4 +1,4 @@
-import { NOTIFICATION_CATEGORIES } from '@crew/contracts';
+import { NOTIFICATION_CATEGORIES, RECORD_DELETE_KIND, recordDeletePath } from '@crew/contracts';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -17,7 +17,9 @@ type Filter = 'all' | 'unread' | 'action';
  * everywhere), with unread and action-needed filters, the category each came from, and read or unread per notice.
  */
 function NotificationsBody() {
-  const { api } = useSession();
+  const { api, me } = useSession();
+  // Delete shows where the person was given the area ("Own saved items" for Employee Workspace).
+  const canDelete = (me?.deleteAreas ?? []).includes(RECORD_DELETE_KIND.notification!.area);
   const badges = useBadges();
   const router = useRouter();
   const t = useTheme();
@@ -42,6 +44,12 @@ function NotificationsBody() {
     if (route) router.push(route as never);
     else void reload();
   };
+  // Deleting your own notification: the server asks for your password first (api.delete shows the prompt).
+  const remove = (n: Notification) =>
+    api.delete(recordDeletePath('notification', n.id)).then(() => {
+      setMore((cur) => cur.filter((x) => x.id !== n.id));
+      after();
+    }, () => undefined);
   const toggle = (n: Notification) => api.post(`/notifications/${n.id}/${n.readAt ? 'unread' : 'read'}`).then(after, after);
   const loadMore = async () => {
     if (!next) return;
@@ -76,6 +84,9 @@ function NotificationsBody() {
             <Pressable accessibilityRole="button" accessibilityLabel={n.readAt ? `Mark ${n.title} unread` : `Mark ${n.title} read`} onPress={() => void toggle(n)} hitSlop={8} style={{ padding: 4 }} testID="notification-toggle">
               <Icon name={n.readAt ? 'mail-outline' : 'mail-open-outline'} size={18} color={t.muted} />
             </Pressable>
+            {canDelete && <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${n.title}`} onPress={() => void remove(n)} hitSlop={8} style={{ padding: 4 }} testID="notification-delete">
+              <Icon name="trash-outline" size={18} color={t.muted} />
+            </Pressable>}
           </View>
         ))}
         {next && <Button title="Show older" kind="secondary" onPress={() => void loadMore()} />}
