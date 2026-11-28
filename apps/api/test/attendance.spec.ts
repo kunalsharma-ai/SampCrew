@@ -230,7 +230,7 @@ describe('attendance', () => {
       const d3 = pastWeekday(5);
       const owner = (await loginWithMfa(app, pool, t.ownerEmail)).accessToken;
       const typeId = await leaveType(app, owner, { code: 'LWP', name: 'Leave without pay', paid: false, category: 'unpaid', policy: { accrualMethod: 'none', annualEntitlement: '0' }, approval: { routes: ['super'] } });
-      const req = await api(app, hrAdmin).post('/leave/requests').send({ employeeId: people.operator!.employeeId, leaveTypeId: typeId, startDate: d3, endDate: d3, reason: 'Recorded late' });
+      const req = await api(app, await token('operator')).post('/leave/requests').send({ leaveTypeId: typeId, startDate: d3, endDate: d3, reason: 'Recorded late' });
       expect(req.status, JSON.stringify(req.body)).toBe(201);
       expect((await api(app, owner).post(`/approvals/${req.body.approvalId}/approve`).send({})).body.status).toBe('approved');
       expect((await dayOf('operator', d3)).status).toBe('on_leave');

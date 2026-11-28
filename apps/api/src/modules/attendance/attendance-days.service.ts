@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { attendanceEngine, zonedTime, type DayResult, type ShiftRule } from '@crew/contracts';
 import type { TenantTx } from '../../platform/database/mongo.service';
 import { displayName } from '../employees/employee-view';
+import { loadScheduleRules, personSchedule } from './work-schedule-rules';
 
 const { computeDay, dayWindowStart, ENGINE_VERSION } = attendanceEngine;
 const { addDays, hhmm } = zonedTime;
@@ -47,6 +48,8 @@ export interface EmployeeCtx {
   legal_entity_id: string | null;
   department_id: string | null;
   location_id: string | null;
+  /** Their HR Workspace, for work schedule entries limited to an HR Workspace's people (issue #93). */
+  hr_workspace_id?: string | null;
   /** The person's own usual shift, set when they were registered for attendance; used before the policy's shift. */
   default_shift_id: string | null;
   tz: string;
@@ -120,8 +123,13 @@ export async function eventEmployees(tx: TenantTx, events: Record<string, any>[]
 export interface PlannedDay {
   shift: ShiftRow | null;
   dayType: 'working' | 'weekly_off' | 'holiday';
-  source: 'roster' | 'policy' | 'none';
+  source: 'roster' | 'policy' | 'none' | 'schedule';
   holidayName: string | null;
+  /** A work from home day from a work schedule entry (issue #93), with how attendance is recorded on it. */
+  wfh?: 'check_in' | 'auto_present' | null;
+  /** The work schedule entry that decided the day, if any, and its reason. */
+  scheduleId?: string | null;
+  scheduleReason?: string | null;
 }
 
 /**
@@ -146,7 +154,7 @@ export type DayPunch = Awaited<ReturnType<AttendanceDaysService['punches']>>[num
 export type DayClassifier = (
   tx: TenantTx,
   e: EmployeeCtx,
-  day: { workDate: string; punches: DayPunch[]; window: { from: number; to: number }; remote: 'full' | 'first_half' | 'second_half' | null; result: DayResult; now: number },
+  day: { workDate: string; punches: DayPunch[]; window: { from: number; to: number }; remote: 'full' | 'first_half' | 'second_half' | null; scheduledWfh?: boolean; result: DayResult; now: number },
 ) => Promise<Record<string, unknown>>;
 
 @Injectable()
@@ -184,6 +192,7 @@ export class AttendanceDaysService {
       legal_entity_id: e.current_legal_entity_id ?? null,
       department_id: e.current_department_id ?? null,
       location_id: e.current_location_id ?? null,
+      hr_workspace_id: e.hr_workspace_id ?? null,
       default_shift_id: e.default_shift_id ?? null,
       tz: location?.timezone ?? entity?.timezone ?? tenant?.timezone,
       fence: lat !== null && lon !== null && radius ? { lat: Number(lat), lon: Number(lon), radiusM: radius } : null,
@@ -227,16 +236,35 @@ export class AttendanceDaysService {
     const ownShift = e.default_shift_id ? shifts.get(e.default_shift_id) : undefined;
     const fallback = ownShift && !ownShift.archived_at ? ownShift : policy.default_shift_id ? shifts.get(policy.default_shift_id) ?? null : null;
     const out = new Map<string, PlannedDay>();
+    // Work schedule entries (issue #93) decide over the roster and the calendar: a holiday or weekly off for the
+    // person, a work from home day, or a special working day on what would be off.
+    const entryOn = personSchedule(await loadScheduleRules(tx, from, to), { id: e.id, hrWorkspaceId: e.hr_workspace_id ?? null });
     for (let d = from; d <= to; d = addDays(d, 1)) {
       const holidayName = holidays.get(d) ?? null;
+      let day: PlannedDay;
       if (assigned.has(d)) {
         const id = assigned.get(d);
         const shift = id ? shifts.get(id) ?? null : null;
-        out.set(d, { shift, dayType: holidayName ? 'holiday' : shift ? 'working' : 'weekly_off', source: 'roster', holidayName });
+        day = { shift, dayType: holidayName ? 'holiday' : shift ? 'working' : 'weekly_off', source: 'roster', holidayName };
       } else {
         const weekday = new Date(`${d}T00:00:00Z`).getUTCDay();
-        out.set(d, { shift: fallback, dayType: holidayName ? 'holiday' : cal.weeklyOffs.includes(weekday) ? 'weekly_off' : 'working', source: fallback ? 'policy' : 'none', holidayName });
+        day = { shift: fallback, dayType: holidayName ? 'holiday' : cal.weeklyOffs.includes(weekday) ? 'weekly_off' : 'working', source: fallback ? 'policy' : 'none', holidayName };
       }
+      const entry = entryOn(d);
+      if (entry) {
+        const working = entry.day_type === 'working' || entry.day_type === 'wfh';
+        day = {
+          // A working day keeps a rostered shift, else the person's usual one.
+          shift: working ? (day.shift ?? fallback) : day.shift,
+          dayType: working ? 'working' : entry.day_type === 'holiday' ? 'holiday' : 'weekly_off',
+          source: 'schedule',
+          holidayName: entry.day_type === 'holiday' ? entry.reason : null,
+          wfh: entry.day_type === 'wfh' ? (entry.wfh_attendance ?? 'check_in') : null,
+          scheduleId: entry.id,
+          scheduleReason: entry.reason,
+        };
+      }
+      out.set(d, day);
     }
     return out;
   }
@@ -334,17 +362,25 @@ export class AttendanceDaysService {
       const win = await this.window(tx, e, d, plan);
       const punches = await this.punches(tx, e.id, win.from, win.to);
       const employed = d >= e.date_of_joining && (!e.last_working_day || d <= e.last_working_day);
+      // A WFH day counted as present without a check-in works like approved work from home.
+      const remoteToday = remote.get(d) ?? (day.wfh === 'auto_present' ? 'full' : null);
       const r = computeDay({
-        workDate: d, timeZone: e.tz, shift: day.shift ? toRule(day.shift) : null, dayType: day.dayType, leave: leave.get(d) ?? null, remote: remote.get(d) ?? null,
+        workDate: d, timeZone: e.tz, shift: day.shift ? toRule(day.shift) : null, dayType: day.dayType, leave: leave.get(d) ?? null, remote: remoteToday,
         punches: punches.map((p) => ({ at: p.captured_at.getTime(), direction: p.direction, outsideGeofence: p.geofence_result === 'outside' })),
         now, employed,
       });
       if (day.holidayName && r.explanation[0] === 'Holiday.') r.explanation[0] = `Holiday: ${day.holidayName}.`;
+      if (day.source === 'schedule' && day.dayType === 'weekly_off' && r.explanation[0] === 'Weekly off.') r.explanation[0] = `Weekly off: ${day.scheduleReason}.`;
+      if (day.wfh) r.explanation.push(`Work from home day set by HR: ${day.scheduleReason}.`);
+      else if (day.source === 'schedule' && day.dayType === 'working') r.explanation.push(`Special working day set by HR: ${day.scheduleReason}.`);
       // Without approval rules, computed overtime counts as approved; otherwise only approved claims do.
       const approved = policy.overtime_requires_approval ? Math.min(approvedOt.get(d) ?? 0, r.overtimeMinutes) : r.overtimeMinutes;
       const values = {
         shift_template_id: day.shift?.id ?? null,
         day_type: day.dayType,
+        // What the work schedule made of the day (issue #93), for calendars: 'wfh' or 'special' working day, else null.
+        schedule_kind: day.wfh ? 'wfh' : day.source === 'schedule' && day.dayType === 'working' ? 'special' : null,
+        schedule_reason: day.source === 'schedule' ? day.scheduleReason ?? null : null,
         leave_part: leave.get(d) ?? null,
         status: r.status,
         first_in: r.firstIn ? new Date(r.firstIn) : null,
@@ -361,7 +397,7 @@ export class AttendanceDaysService {
         engine_version: ENGINE_VERSION,
         computed_at: new Date(),
       };
-      const extra = this.classifier ? await this.classifier(tx, e, { workDate: d, punches, window: win, remote: remote.get(d) ?? null, result: r, now }) : {};
+      const extra = this.classifier ? await this.classifier(tx, e, { workDate: d, punches, window: win, remote: remoteToday, scheduledWfh: day.wfh === 'check_in', result: r, now }) : {};
       Object.assign(values, extra);
       await tx.collection('attendance_days').upsert({ employee_id: e.id, work_date: d }, { employee_id: e.id, work_date: d, ...values }, { $set: values });
       for (const hook of this.hooks) await hook(tx, e, { workDate: d, shift: day.shift, result: r, now });

@@ -42,7 +42,7 @@ export const DELETE_AREA_INFO: Record<DeleteArea, DeleteAreaInfo> = {
   people: { key: 'people', label: 'Employees and profiles', description: 'Profile photos, onboarding checklists, background verification files, custom fields, skills and erasing personal data on request. For Employee Workspace: removing their own profile photo.', feature: null, levels: ['hr', 'employee'] },
   organization: { key: 'organization', label: 'Company structure', description: 'Departments, locations, business units, legal entities, job titles and archiving HR Workspaces.', feature: null, levels: ['hr'] },
   leave: { key: 'leave', label: 'Leave', description: 'Leave types, holiday calendars and holidays.', feature: 'leave', levels: ['hr'] },
-  attendance: { key: 'attendance', label: 'Attendance and shifts', description: 'Location attendance rules, shift templates, draft rosters and attendance devices. For Employee Workspace: draft rosters of their own team.', feature: 'attendance_basic', levels: ['hr', 'employee'] },
+  attendance: { key: 'attendance', label: 'Attendance and shifts', description: 'Location attendance rules, shift templates, draft rosters, work schedule and holiday entries, and attendance devices. For Employee Workspace: draft rosters of their own team.', feature: 'attendance_basic', levels: ['hr', 'employee'] },
   payroll: { key: 'payroll', label: 'Payroll and expenses', description: 'Salary components and structures, statutory settings, salary revisions, run adjustments and expense categories.', feature: 'payroll', levels: ['hr'] },
   recruitment: { key: 'recruitment', label: 'Recruitment and staffing', description: 'Pipeline stages, candidates (archive and erase), CRM documents, references, fields and import templates, staffing clients, bids and rate cards.', feature: 'recruitment', levels: ['hr'] },
   performance: { key: 'performance', label: 'Performance and engagement', description: 'Goals, review cycles, feedback requests, appraisal forms, surveys, company values and workforce scenarios.', feature: 'performance', levels: ['hr', 'employee'] },
@@ -75,6 +75,9 @@ export const WORKSPACE_DELETE_ACTIONS: readonly DeleteAction[] = [
   // people
   d('employees/*/photo', 'people', 'Profile photo'),
   d('onboarding/templates/*', 'people', 'Onboarding checklist'),
+  p('onboarding-documents/library/categories/*/archive', 'people', 'Onboarding document category (archive)'),
+  p('onboarding-documents/library/documents/*/archive', 'people', 'Onboarding document (archive)'),
+  p('onboarding-documents/library/templates/*/archive', 'people', 'Onboarding document template (archive)'),
   d('bgv/files/*', 'people', 'Background verification file'),
   d('custom-fields/*', 'people', 'Custom field'),
   p('custom-fields/*/archive', 'people', 'Custom field (archive)', { field: 'archived', values: [true] }),
@@ -98,6 +101,7 @@ export const WORKSPACE_DELETE_ACTIONS: readonly DeleteAction[] = [
   d('attendance/devices/mappings/*', 'attendance', 'Device mapping'),
   d('attendance/devices/*', 'attendance', 'Attendance device'),
   d('attendance/work-mode/sites/*', 'attendance', 'Approved work site'),
+  d('attendance/schedules/*', 'attendance', 'Work schedule or holiday entry'),
   // payroll
   d('payroll/components/*', 'payroll', 'Salary component'),
   d('payroll/structures/*', 'payroll', 'Salary structure'),

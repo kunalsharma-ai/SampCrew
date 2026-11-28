@@ -70,7 +70,7 @@ function ArchiveButton({ label, onArchive }: { label: string; onArchive: () => P
     <>
       <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>{label}</Button>
       <Dialog open={open} onClose={() => setOpen(false)} size="sm" title={`${label}?`} description="It is taken out of the library and kept in the records. Documents already asked for keep their requests and history."
-        footer={<><Button variant="secondary" onClick={() => setOpen(false)}>Back</Button><Button variant="danger" loading={pending} onClick={() => run(onArchive, () => setOpen(false))}>{label}</Button></>}>
+        footer={<><Button variant="secondary" onClick={() => setOpen(false)}>Back</Button><Button data-delete-area="people" data-delete={label.toLowerCase()} variant="danger" loading={pending} onClick={() => run(onArchive, () => setOpen(false))}>{label}</Button></>}>
         {error && <Alert tone="danger">{error}</Alert>}
       </Dialog>
     </>

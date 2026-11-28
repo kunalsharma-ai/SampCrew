@@ -138,6 +138,8 @@ import { AttendanceOverviewService } from './modules/attendance/attendance-overv
 import { AttendanceService } from './modules/attendance/attendance.service';
 import { WorkModeController } from './modules/attendance/work-mode.controller';
 import { WorkModeService } from './modules/attendance/work-mode.service';
+import { WorkSchedulesController } from './modules/attendance/work-schedules.controller';
+import { WorkSchedulesService } from './modules/attendance/work-schedules.service';
 import { WorkforceService } from './modules/attendance/workforce.service';
 import { DevicesService } from './modules/attendance/devices.service';
 import { ShiftsService } from './modules/attendance/shifts.service';
@@ -289,6 +291,7 @@ export const CONTROLLERS = [
   AttendanceController,
   AttendanceOverviewController,
   WorkModeController,
+  WorkSchedulesController,
   KioskController,
   ShiftsController,
   DevicesController,
@@ -441,6 +444,7 @@ export const CONTROLLERS = [
     DisciplineService,
     AttendanceService,
     WorkModeService,
+    WorkSchedulesService,
     WorkforceService,
     ShiftsService,
     DevicesService,
