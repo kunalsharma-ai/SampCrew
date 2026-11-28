@@ -308,15 +308,15 @@ async function seedCoreHr(
   // the demo's quantities below are entered the way HR types them, as adjustment lines labelled demo data.
   const by = { by_level: 'system', by_membership_id: null, by_name: 'SampCrew (demo data)' };
   const quantities = new Map<string, string>();
-  const type = async (code: string, name: string, paid: boolean, color: string, opts: { entity: string[]; halfDay?: boolean; category?: string; entitlement: string; notice?: number; maxRun?: string; probation?: boolean; routes?: string[]; employeeChooses?: boolean }) => {
+  const type = async (code: string, name: string, paid: boolean, color: string, opts: { entity: string[]; halfDay?: boolean; category?: string; entitlement: string; notice?: number; maxRun?: string; probation?: boolean; routes?: string[]; employeeChooses?: boolean; gender?: 'any' | 'female' | 'male'; calendarDays?: boolean; description?: string }) => {
     const policy = leaveTypePolicy.parse({
       accrualMethod: 'none', annualEntitlement: opts.entitlement, carryForwardMax: '0', minNoticeDays: opts.notice ?? 0,
       maxDaysPerRequest: opts.maxRun ?? null, availableDuringProbation: opts.probation ?? true,
     });
     const approval = leaveApprovalRules.parse({ routes: opts.routes ?? ['hr'], employeeChooses: opts.employeeChooses ?? false, managerFirst: true });
     const fields = {
-      code, name, description: 'Demo leave type', category: opts.category ?? (paid ? 'general' : 'unpaid'), paid, color, allow_half_day: opts.halfDay ?? true,
-      kind: 'standard', eligible_gender: 'any', counts_calendar_days: false, effective_from: null, hr_allocatable: true, eligibility: leaveEligibility.parse({ legalEntityIds: opts.entity }), policy, approval,
+      code, name, description: opts.description ?? 'Demo leave type', category: opts.category ?? (paid ? 'general' : 'unpaid'), paid, color, allow_half_day: opts.halfDay ?? true,
+      kind: 'standard', eligible_gender: opts.gender ?? 'any', counts_calendar_days: opts.calendarDays ?? false, effective_from: null, hr_allocatable: true, eligibility: leaveEligibility.parse({ legalEntityIds: opts.entity }), policy, approval,
       visibility: 'both', owner_level: 'super',
     };
     const id = await ws.insert('leave_types', { ...fields, version: 1, created_by_level: 'system', created_by_name: by.by_name, updated_by_level: 'system', updated_by_name: by.by_name });
@@ -329,7 +329,11 @@ async function seedCoreHr(
   const pl = await type('PL', 'Permanent Leave', true, '#0d9488', { entity: [c.indiaId], halfDay: false, entitlement: '18', notice: 7, probation: false, routes: ['both'] });
   const lwp = await type('LWP', 'Leave without pay', false, '#6b7280', { entity: [c.indiaId, c.ukId], entitlement: '0' });
   const al = await type('AL', 'Annual Leave', true, '#7c3aed', { entity: [c.ukId], entitlement: '25', notice: 3 });
-  const entityTypes = new Map<string, string[]>([[c.indiaId, [cl, sl, pl, lwp]], [c.ukId, [al, lwp]]]);
+  // The Request Center shows a card for each of these (28 November 2026): emergency, maternity and paternity leave.
+  const eml = await type('EML', 'Emergency Leave', true, '#ea580c', { entity: [c.indiaId], entitlement: '3', description: 'Urgent or unforeseen personal circumstances.' });
+  const mat = await type('ML', 'Maternity Leave', true, '#db2777', { entity: [c.indiaId], halfDay: false, entitlement: '182', gender: 'female', calendarDays: true, routes: ['both'], description: 'Leave before and after childbirth (calendar days).' });
+  const pat = await type('PTL', 'Paternity Leave', true, '#0891b2', { entity: [c.indiaId], halfDay: false, entitlement: '5', gender: 'male', description: 'Leave for a new father.' });
+  const entityTypes = new Map<string, string[]>([[c.indiaId, [cl, sl, pl, lwp, eml, mat, pat]], [c.ukId, [al, lwp]]]);
 
   // Holiday calendars. Only fixed-date national holidays are listed for India; add regional ones per location.
   const india = await ws.insert('holiday_calendars', { name: 'India offices (demo data)', legal_entity_id: c.indiaId, weekly_offs: [0, 6] });

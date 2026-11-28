@@ -9,7 +9,7 @@ export interface RequestOptions {
   hasEmployeeRecord: boolean;
   suggested: RequestPerson[];
   defaults: { primaryApproverId: string | null; additionalApproverIds: string[] };
-  leaveTypes: { id: string; name: string; code: string; color: string; available: string | null; notAssigned: boolean; allowHalfDay: boolean; kind: string }[];
+  leaveTypes: { id: string; name: string; code: string; color: string; available: string | null; notAssigned: boolean; allowHalfDay: boolean; kind: string; paid: boolean; category: string }[];
   approvedLeaveCancellation: 'approval' | 'before_start';
 }
 export type RequestCounts = { all: number; pending: number; changes_requested: number; approved: number; rejected: number; cancelled: number };

@@ -56,3 +56,24 @@
   .crew-mode-sweep, .crew-myday-banner, .crew-ws-sun { animation: none !important; }
   .crew-mode-sweep { display: none; }
 }
+
+/* Request Center cards (28 November 2026): each card takes its category's colour from --c. A glossy icon tile with a
+   soft coloured shadow, a tinted chip and action, a faint tint at the foot, and a short rise as the cards appear. */
+.crew-req-card { background-image: linear-gradient(180deg, transparent 50%, color-mix(in srgb, var(--c) 6%, transparent)); animation: crew-req-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.crew-req-icon {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--c) 62%, white) 0%, var(--c) 55%, color-mix(in srgb, var(--c) 78%, black) 100%);
+  box-shadow: 0 12px 22px -12px var(--c), inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -2px 0 rgba(0, 0, 0, 0.14);
+}
+.crew-req-chip { color: color-mix(in srgb, var(--c) 78%, black); background: color-mix(in srgb, var(--c) 12%, transparent); }
+.crew-req-action { color: color-mix(in srgb, var(--c) 88%, black); }
+:root[data-theme='dark'] .crew-req-chip { color: color-mix(in srgb, var(--c) 55%, white); background: color-mix(in srgb, var(--c) 22%, transparent); }
+:root[data-theme='dark'] .crew-req-action { color: color-mix(in srgb, var(--c) 55%, white); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .crew-req-chip { color: color-mix(in srgb, var(--c) 55%, white); background: color-mix(in srgb, var(--c) 22%, transparent); }
+  :root:not([data-theme='light']) .crew-req-action { color: color-mix(in srgb, var(--c) 55%, white); }
+}
+@keyframes crew-req-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .crew-req-card { animation: none; }
+  .crew-req-card, .crew-req-icon { transition: none !important; }
+}

@@ -107,6 +107,16 @@ export const MOBILE_MODULES = [
     ],
   },
   {
+    // The Request Center on the phone (28 November 2026): the same cards as the Web Portal, at every level.
+    key: 'requests', tabbable: true, name: 'Requests', icon: 'paper-plane', route: '/requests', entitlement: null, defaultPlacement: 'more',
+    description: 'Raise a request or apply for leave from colourful cards, and track each one with its approvers and history.',
+    features: [
+      { key: 'raise', name: 'Raise a request', description: 'Work from home, early leave, late arrival, comp off, regularization and other requests.' },
+      { key: 'leave', name: 'Apply for leave', description: 'A card for each leave type, with the balance, and half-day leave.', permissionsAny: ['leave:request'] },
+      { key: 'track', name: 'My recent requests', description: 'Each request with its Request ID, status and who it waits for.' },
+    ],
+  },
+  {
     key: 'chat', tabbable: true, name: 'Chat', icon: 'chatbubbles', route: '/chat', entitlement: 'helpdesk.communication', permissionsAny: ['helpdesk:use'], defaultPlacement: 'tab',
     description: 'One-to-one and group conversations with colleagues, with unread counts, read receipts and files.',
     features: [

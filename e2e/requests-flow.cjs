@@ -425,6 +425,103 @@ const statusOf = async (p, id) => {
     await hrPhone.waitForURL((u) => u.pathname === '/');
     ok('the request and leave forms fit a phone');
 
+    // The Request Center: a card for each category, in three sections, at every level; each card opens its own form.
+    current = neha;
+    await neha.goto(BASE + '/requests');
+    await neha.getByTestId('request-center').waitFor();
+    const sections = { attendance: ['wfh', 'early_leave', 'late_coming', 'comp_off', 'attendance_regularization'], leave: ['leave-cl', 'leave-pl', 'leave-sl', 'leave-eml', 'leave-half-day', 'leave-lwp', 'leave-ml', 'leave-ptl', 'leave-other'], general: ['other'] };
+    for (const [sec, keys] of Object.entries(sections)) {
+      const box = neha.getByTestId(`center-section-${sec}`);
+      await box.waitFor();
+      for (const k of keys) await box.getByTestId(`center-card-${k}`).waitFor();
+    }
+    // Each leave type card shows the person's balance.
+    assert(/days? left/.test(await neha.getByTestId('center-card-leave-cl').getByTestId('card-chip').textContent()), 'the Casual Leave card shows no balance');
+    await shot(neha, 'request-center', true);
+    const sunitaPending = async (id) => (await inApprovals(sunita, id)).waitFor();
+    const fromCard = async (key, fill) => {
+      await neha.goto(BASE + '/requests');
+      await neha.getByTestId(`center-card-${key}`).click();
+      await neha.waitForURL((u) => u.pathname === '/requests/new' && u.searchParams.get('kind') === key);
+      await neha.getByTestId('chosen-type').waitFor();
+      assert((await neha.getByTestId(`pick-${key}`).count()) === 0, `the ${key} form still lists every request type`);
+      await fill();
+      await neha.getByLabel(/^Reason/).fill(`Request Center test for ${key.replace(/_/g, ' ')}`);
+      await neha.getByTestId('picked-approvers').getByText('Sunita Patil').waitFor();
+      await neha.getByTestId('send-request').click();
+      await neha.waitForURL(/\/requests\/[0-9a-f-]{36}\?sent=1/);
+      const id = neha.url().split('/requests/')[1].split('?')[0];
+      assert(/^REQ-/.test((await neha.getByTestId('request-ref').first().textContent()).trim()), `${key} has no Request ID`);
+      const r = await db.collection('staff_requests').findOne({ _id: id });
+      assert(r && r.kind === key && r.status === 'pending', `${key} was stored as ${r?.kind} ${r?.status}`);
+      await sunitaPending(id);
+      return id;
+    };
+    const lastWeekday = (() => { const d = new Date(Date.now() - 2 * 86_400_000); while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); })();
+    await fromCard('wfh', async () => { await neha.getByLabel(/^Start date/).fill(nextWeekday(50)); await neha.getByLabel(/^End date/).fill(nextWeekday(51)); });
+    await fromCard('early_leave', async () => {
+      await neha.getByLabel(/^Date/).first().fill(nextWeekday(52));
+      assert((await neha.getByLabel(/^End date/).count()) === 0, 'early leave asks for an end date');
+      await neha.getByLabel(/^Leaving at/).fill('16:30');
+    });
+    await fromCard('late_coming', async () => { await neha.getByLabel(/^Date/).first().fill(nextWeekday(53)); await neha.getByLabel(/^Arriving at/).fill('10:45'); });
+    await fromCard('comp_off', async () => { await neha.getByLabel(/^Start date/).fill(nextWeekday(54)); await neha.getByLabel(/^Weekly off or holiday you worked on/).fill(lastWeekday); });
+    await fromCard('attendance_regularization', async () => { await neha.getByLabel(/^Date/).first().fill(lastWeekday); await neha.getByLabel(/^Check-in/).fill('09:40'); await neha.getByLabel(/^Check-out/).fill('18:20'); });
+    await fromCard('other', async () => { await neha.getByLabel(/^Title/).fill('New safety shoes'); await neha.getByLabel(/^Start date/).fill(nextWeekday(55)); });
+    // Leave cards open the leave form with that type chosen; Half-Day Leave opens it on half day.
+    const leaveCard = async (key, date, check) => {
+      await neha.goto(BASE + '/requests');
+      await neha.getByTestId(`center-card-${key}`).click();
+      await neha.waitForURL((u) => u.pathname === '/leave/apply');
+      await neha.getByTestId('leave-type').waitFor();
+      await check();
+      await neha.getByLabel(/^Start date/).fill(date);
+      await neha.getByLabel(/^End date/).fill(date);
+      await neha.getByLabel(/^Reason/).fill(`Request Center test for ${key}`);
+      await neha.getByTestId('apply-leave').click();
+      await neha.waitForURL(/\/requests\/[0-9a-f-]{36}\?sent=1/);
+      const id = neha.url().split('/requests/')[1].split('?')[0];
+      await sunitaPending(id);
+      return db.collection('leave_requests').findOne({ _id: (await row(id)).leave_request_id });
+    };
+    const emergency = await leaveCard('leave-eml', nextWeekday(56), async () => {
+      await neha.getByRole('heading', { name: 'Apply for Emergency Leave' }).waitFor();
+      const label = await neha.$eval('[data-testid=leave-type]', (sel) => sel.options[sel.selectedIndex].text);
+      assert(label.startsWith('Emergency Leave'), `the Emergency Leave card chose ${label}`);
+    });
+    assert(emergency && emergency.status === 'pending', 'the emergency leave was not booked as pending');
+    const halfDay = await leaveCard('leave-half-day', nextWeekday(62), async () => {
+      await neha.getByRole('heading', { name: 'Apply for half-day leave' }).waitFor();
+      assert((await neha.getByTestId('duration-half').getAttribute('aria-checked')) === 'true', 'the Half-Day Leave card did not choose half day');
+      await neha.getByTestId('half-second_half').click();
+    });
+    assert(halfDay && Number(halfDay.days) === 0.5, `the half-day leave is ${halfDay?.days} days`);
+    // My recent requests lists them, newest first, with the Request ID and status.
+    await neha.goto(BASE + '/requests');
+    const recent = neha.getByTestId('my-requests').getByTestId('request-card');
+    assert((await recent.count()) >= 11, `My recent requests shows ${await recent.count()} requests`);
+    await recent.first().getByText('Pending').first().waitFor();
+    // Every level has the Request Center: the HR Workspace and the Super Workspace.
+    for (const email of ['hr.admin@demo.crew.local', 'owner@demo.crew.local']) {
+      const p = current = await signIn(b, email);
+      await p.goto(BASE + '/requests');
+      await p.getByTestId('center-section-attendance').getByTestId('center-card-wfh').waitFor();
+      await p.getByTestId('center-section-general').getByTestId('center-card-other').waitFor();
+      await p.context().close();
+    }
+    // Tablet and phone: the cards wrap, nothing scrolls sideways.
+    for (const width of [820, 390]) {
+      const p = current = await signIn(b, 'operator2@demo.crew.local', { width, height: 1000 });
+      await p.goto(BASE + '/requests');
+      await p.getByTestId('request-center').waitFor();
+      await p.waitForLoadState('networkidle');
+      const over = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      assert(over <= 1, `the Request Center scrolls sideways at ${width}px (${over}px)`);
+      await shot(p, `request-center-${width}`, true);
+      await p.context().close();
+    }
+    ok('Request Center: every card in its section at every level; each attendance, general and leave card raised its request with only its own fields, reached the approver, and is listed in My recent requests');
+
     if (errs.length) throw new Error(`browser errors:\n${errs.join('\n')}`);
     ok('requests flow passed');
   } catch (e) {

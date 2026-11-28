@@ -314,7 +314,7 @@ export class RequestsService implements OnModuleInit {
       const additional = settings.hrAsApprover && hrManager && hrManager.membershipId !== primary?.membershipId ? [hrManager.membershipId] : [];
       const leaveTypes = c.employee
         ? (await this.leave.balancesIn(tx, c.employee.id, Number(todayUtc().slice(0, 4))).catch(() => []))
-          .map((b) => ({ id: b.leaveTypeId, name: b.name as string, code: b.code as string, color: b.color as string, available: b.available, notAssigned: b.notAssigned, allowHalfDay: Boolean(b.allowHalfDay), kind: b.kind }))
+          .map((b) => ({ id: b.leaveTypeId, name: b.name as string, code: b.code as string, color: b.color as string, available: b.available, notAssigned: b.notAssigned, allowHalfDay: Boolean(b.allowHalfDay), kind: b.kind, paid: b.paid !== false, category: b.category as string }))
         : [];
       return {
         categories: settings.categories.filter((cat) => cat.enabled && cat.levels.includes(me.level)),

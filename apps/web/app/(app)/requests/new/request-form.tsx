@@ -21,16 +21,19 @@ export function initialPicked(o: RequestOptions): Picked {
  * documents, then the primary approver, additional approvers and CC participants. The card on the side shows the
  * request as approvers will see it.
  */
-export function RequestForm({ options, categories, initial, today }: { options: RequestOptions; categories: RequestCategory[]; initial: string; today: string }) {
+export function RequestForm({ options, categories, initial, today, fromCard = false }: { options: RequestOptions; categories: RequestCategory[]; initial: string; today: string; fromCard?: boolean }) {
   const router = useRouter();
   const [key, setKey] = useState(initial);
+  // Opened from a Request Center card: only that type's form, with a way to change it.
+  const [showTypes, setShowTypes] = useState(!fromCard);
   const cat = categories.find((c) => c.key === key) ?? categories[0]!;
   const def = REQUEST_KIND_DEFS[cat.kind];
   const [title, setTitle] = useState('');
   const [startDate, setStartDate] = useState(today);
   const [endDate, setEndDate] = useState(today);
   const [withTimes, setWithTimes] = useState(false);
-  const [startTime, setStartTime] = useState('09:30');
+  const initialKind = categories.find((c) => c.key === initial)?.kind;
+  const [startTime, setStartTime] = useState(initialKind === 'late_coming' ? '11:00' : initialKind === 'early_leave' ? '16:00' : '09:30');
   const [endTime, setEndTime] = useState('18:30');
   const [workedOn, setWorkedOn] = useState('');
   const [reason, setReason] = useState('');
@@ -78,7 +81,17 @@ export function RequestForm({ options, categories, initial, today }: { options: 
         </Step>
 
         <Step n={2} title="Request type" hint="Choose what you are asking for.">
-          <div role="radiogroup" aria-label="Request type" className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          {!showTypes && (
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-accent/30 bg-accent-subtle/60 p-3" data-testid="chosen-type">
+              <KindTile kind={cat.kind} size="sm" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[0.875rem] font-semibold text-fg">{cat.label}</span>
+                <span className="block text-xs text-fg-muted">{cat.description}</span>
+              </span>
+              <button type="button" onClick={() => setShowTypes(true)} className="text-xs font-medium text-accent hover:underline" data-testid="change-type">Change type</button>
+            </div>
+          )}
+          {showTypes && <div role="radiogroup" aria-label="Request type" className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {categories.map((c) => (
               <button key={c.key} type="button" role="radio" aria-checked={key === c.key} onClick={() => choose(c)} data-testid={`pick-${c.key}`}
                 className={cn('flex min-w-0 items-center gap-3 rounded-xl border p-3 text-left transition-colors', key === c.key ? 'border-accent bg-accent-subtle ring-1 ring-accent/30' : 'border-border hover:border-border-strong hover:bg-bg-subtle')}>
@@ -89,7 +102,7 @@ export function RequestForm({ options, categories, initial, today }: { options: 
                 </span>
               </button>
             ))}
-          </div>
+          </div>}
           {needsTitle && (
             <Field label="Title" required className="mt-4" error={fieldErrors.title} help={false}>
               {(a) => <Input {...a} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder="For example: Access to the client's office" />}

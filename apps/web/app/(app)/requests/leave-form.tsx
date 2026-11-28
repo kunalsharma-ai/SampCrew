@@ -17,14 +17,18 @@ const HOURS_PER_DAY = 8;
  * balance), the dates, full day, half day or hours, and the approvers; it goes straight to them. The days are held as
  * pending and booked (balance and attendance) only when it is fully approved.
  */
-export function LeaveForm({ options, today, workflow, attachments }: { options: RequestOptions; today: string; workflow: RequestWorkflow; attachments: 'none' | 'optional' | 'required' }) {
+export function LeaveForm({ options, today, workflow, attachments, initialTypeId, initialDuration }: {
+  options: RequestOptions; today: string; workflow: RequestWorkflow; attachments: 'none' | 'optional' | 'required';
+  /** From a Request Center card: the leave type, and half day for the Half-Day Leave card. */
+  initialTypeId?: string; initialDuration?: LeaveDuration;
+}) {
   const router = useRouter();
   const types = options.leaveTypes;
-  const [leaveTypeId, setLeaveTypeId] = useState(types[0]?.id ?? '');
+  const [leaveTypeId, setLeaveTypeId] = useState((initialTypeId && types.some((t) => t.id === initialTypeId) ? initialTypeId : null) ?? types.find((t) => !t.notAssigned && (initialDuration !== 'half' || t.allowHalfDay))?.id ?? types[0]?.id ?? '');
   const type = types.find((t) => t.id === leaveTypeId);
   const [startDate, setStartDate] = useState(today);
   const [endDate, setEndDate] = useState(today);
-  const [duration, setDuration] = useState<LeaveDuration>('full');
+  const [duration, setDuration] = useState<LeaveDuration>(initialDuration ?? 'full');
   const [half, setHalf] = useState<'first_half' | 'second_half'>('first_half');
   const [startHalf, setStartHalf] = useState<'full' | 'second_half'>('full');
   const [endHalf, setEndHalf] = useState<'full' | 'first_half'>('full');

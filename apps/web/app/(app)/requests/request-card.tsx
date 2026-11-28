@@ -20,10 +20,11 @@ export function RequestCard({ r, activity = false }: { r: RequestView; activity?
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <h3 className="min-w-0 truncate text-[0.9375rem] font-semibold text-fg">{r.title}</h3>
+            {r.title !== r.kindLabel && <span className="rounded-full bg-bg-subtle px-2 py-0.5 text-[0.6875rem] font-medium text-fg-muted">{r.kindLabel}</span>}
             <StatusChip status={r.status} />
             <span className="font-mono text-[0.6875rem] text-fg-subtle" data-testid="request-card-ref">{r.ref}</span>
           </div>
-          <p className="mt-0.5 text-[0.8125rem] text-fg-muted">{r.when}{r.leave ? ` · ${r.leave.days} day(s) of ${r.leave.leaveTypeName}` : ''} · submitted {requestDateLabel(r.createdAt.slice(0, 10))}</p>
+          <p className="mt-0.5 text-[0.8125rem] text-fg-muted">{r.when}{r.leave ? ` · ${r.leave.days} day(s) of ${r.leave.leaveTypeName}` : ''} · submitted {requestDateLabel(r.createdAt.slice(0, 10))}{r.updatedAt.slice(0, 16) !== r.createdAt.slice(0, 16) ? ` · updated ${requestDateLabel(r.updatedAt.slice(0, 10))}` : ''}</p>
           <p className="mt-1.5 line-clamp-2 break-words text-[0.8125rem] text-fg">{r.reason}</p>
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <ul className="flex flex-wrap items-center gap-1.5" aria-label="Approvers">
