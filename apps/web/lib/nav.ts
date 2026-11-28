@@ -99,13 +99,13 @@ const SETTINGS: NavItem = {
  */
 export const NAV: NavGroup[] = [
   {
-    // The main menu (28 November 2026, Kunal's spec): Dashboard, My Day, Attendance, Requests, Leave Management,
-    // My Approvals, My Requests, Employees, Reports, SampCrew Chat and Settings. Each entry shows only to the people
-    // whose level and permissions allow it.
+    // The main menu (28 November 2026, Kunal's spec): Dashboard, Attendance, Requests, Leave Management,
+    // My Approvals, My Requests, Employees, Reports, SampCrew Chat and Settings. My Day is not in the menu: it is a mode
+    // of the Super and HR Workspaces, switched in the header. Each entry shows only to the people whose level and
+    // permissions allow it.
     label: 'Main',
     items: [
       { href: '/', label: 'Dashboard', icon: 'home', keywords: 'home' },
-      { href: '/my-day', label: 'My Day', icon: 'sun', keywords: 'my attendance my leave my requests personal' },
       { href: '/attendance', label: 'Attendance', icon: 'clock', permission: 'attendance:punch', feature: 'attendance_basic' },
       { href: '/requests', label: 'Requests', icon: 'send', keywords: 'wfh work from home early leave late arrival comp off attendance regularization create request' },
       {
@@ -341,13 +341,56 @@ export const MY_DAY_HREFS: ReadonlySet<string> = new Set([
 ]);
 
 /** People who look after a workforce (Super Workspace and HR Workspace with more than their own record) can switch views. */
-export const canSwitchWorkView = (me: Me) => isAdminLevel(me) && Boolean(me.employee) && (me.permissions['employees:read'] ?? 'own') !== 'own';
+/**
+ * My Day belongs to the Super and HR Workspaces only (28 November 2026): a person at one of those levels who also has an
+ * employee record switches to their own day in the header. An Employee Workspace has no My Day; its whole app is theirs.
+ */
+export const canSwitchWorkView = (me: Me) => isAdminLevel(me) && Boolean(me.employee);
+
+/** Which workspace a person with both levels is in (Super or HR); remembered in this cookie. */
+export const WORKSPACE_CONTEXT_COOKIE = 'crew_workspace';
+export type WorkspaceContext = 'super' | 'hr';
+const hasHrLevel = (me: Me) => Boolean(me.levels?.companyHr || me.levels?.hrWorkspaces?.length);
+
+/** The workspace the person is working in: the one the cookie names when they hold it, else their highest. */
+export function workspaceContextOf(me: Me, cookie: string | undefined): WorkspaceContext | null {
+  const sup = Boolean(me.levels?.super);
+  const hr = hasHrLevel(me);
+  if (!sup && !hr) return null;
+  if (cookie === 'hr' && hr) return 'hr';
+  if (cookie === 'super' && sup) return 'super';
+  return sup ? 'super' : 'hr';
+}
+
+/** One option of the header switcher: a workspace, or My Day inside it. */
+export interface WorkspaceMode { key: 'super' | 'super-myday' | 'hr' | 'hr-myday'; context: WorkspaceContext; myDay: boolean; label: string; short: string }
+
+/**
+ * The header switcher's options (28 November 2026): Super Workspace and Super My Day for the Super Workspace, HR Workspace
+ * and HR My Day for an HR Workspace, all four for someone at both levels. My Day options only with an employee record.
+ * Switching never changes the person's role or permissions: it changes the view and the menu.
+ */
+export function workspaceModes(me: Me): WorkspaceMode[] {
+  const own = canSwitchWorkView(me);
+  const out: WorkspaceMode[] = [];
+  if (me.levels?.super) {
+    out.push({ key: 'super', context: 'super', myDay: false, label: 'Super Workspace', short: 'Super' });
+    if (own) out.push({ key: 'super-myday', context: 'super', myDay: true, label: 'Super My Day', short: 'My Day' });
+  }
+  if (hasHrLevel(me)) {
+    out.push({ key: 'hr', context: 'hr', myDay: false, label: 'HR Workspace', short: 'HR' });
+    if (own) out.push({ key: 'hr-myday', context: 'hr', myDay: true, label: 'HR My Day', short: 'My Day' });
+  }
+  return out;
+}
 
 /** The menu for My Day: only the person's own pages, in the same groups (merged entries keep their own pages). */
 export function myDayNav(nav: NavGroup[]): NavGroup[] {
   return nav.map((g) => ({
     ...g,
     items: g.items.flatMap((i): NavItem[] => {
+      // Dashboard opens the person's own day (/my-day) while they are in My Day.
+      if (i.href === '/') return [{ ...i, href: '/my-day' }];
       if (!i.children) return MY_DAY_HREFS.has(i.href) ? [i] : [];
       const kids = i.children.filter((c) => MY_DAY_HREFS.has(c.href));
       if (!kids.length && !(i.ownPage && MY_DAY_HREFS.has(i.href))) return [];
@@ -358,8 +401,8 @@ export function myDayNav(nav: NavGroup[]): NavGroup[] {
 
 /**
  * The views of Home and the menu, switched at the top of the sidebar (issue #89, replacing the menu filter): the Super
- * Workspace's Organization and Workforce, an HR Workspace's My Workforce, and My Day for anyone who can switch to their
- * own work. Empty or one entry means there is nothing to switch.
+ * Workspace's Organization and Workforce, and an HR Workspace's My Workforce. My Day is switched in the header instead
+ * (workspaceModes). Empty or one entry means there is nothing to switch.
  */
 export type HomeViewKey = 'organization' | 'workforce' | 'myday';
 export const HOME_VIEW_COOKIE = 'crew_home_view';
@@ -369,7 +412,6 @@ export function homeViews(me: Me): { key: HomeViewKey; label: string }[] {
   return [
     ...(sup ? [{ key: 'organization' as const, label: 'Organization' }] : []),
     ...(seesWorkforce ? [{ key: 'workforce' as const, label: sup ? 'Workforce' : 'My Workforce' }] : []),
-    ...(canSwitchWorkView(me) ? [{ key: 'myday' as const, label: 'My Day' }] : []),
   ];
 }
 

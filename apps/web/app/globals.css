@@ -36,3 +36,23 @@
 @media (prefers-reduced-motion: reduce) {
   .wm-draw, .wm-grow, .wm-grow-x, .wm-rise, .wm-ping { animation: none !important; }
 }
+
+/* Workspace / My Day switcher (28 November 2026): the pill slides to the chosen option, a soft sweep in the mode's
+   colour crosses the page, the My Day banner drops in and its sun turns once. All of it is skipped with reduced motion. */
+.crew-ws-pill { transition: left 420ms cubic-bezier(0.34, 1.4, 0.5, 1), width 420ms cubic-bezier(0.34, 1.4, 0.5, 1), background-image 300ms; }
+.crew-ws-switch:hover .crew-ws-pill { filter: saturate(1.15) brightness(1.04); }
+@keyframes crew-mode-sweep {
+  0% { opacity: 0; background: radial-gradient(circle at 78% 0%, var(--sweep) 0%, transparent 0%); }
+  35% { opacity: 1; }
+  100% { opacity: 0; background: radial-gradient(circle at 78% 0%, var(--sweep) 0%, transparent 140%); }
+}
+.crew-mode-sweep { animation: crew-mode-sweep 650ms ease-out both; background: radial-gradient(circle at 78% 0%, var(--sweep), transparent 70%); }
+@keyframes crew-myday-drop { from { transform: translateY(-100%); opacity: 0; } to { transform: none; opacity: 1; } }
+.crew-myday-banner { animation: crew-myday-drop 380ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes crew-ws-sun { from { transform: rotate(-90deg) scale(0.6); } to { transform: none; } }
+.crew-ws-sun { animation: crew-ws-sun 600ms cubic-bezier(0.34, 1.4, 0.5, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .crew-ws-pill { transition: none; }
+  .crew-mode-sweep, .crew-myday-banner, .crew-ws-sun { animation: none !important; }
+  .crew-mode-sweep { display: none; }
+}

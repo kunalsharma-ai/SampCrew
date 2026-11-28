@@ -139,15 +139,16 @@ const statusOf = async (p, id) => {
     const inApprovals = async (p, id, view = 'pending') => {
       await p.goto(`${BASE}/requests/approvals?view=${view}`);
       await p.locator('[data-testid=approval-views]:visible').first().waitFor();
-      return p.locator(`[data-testid=approval-row][data-request-id="${id}"]`);
+      return p.locator(`[data-testid=approval-row][data-request-id="${id}"]:visible`).first();
     };
 
     // The main menu from the spec, and the Settings groups.
     const priya = current = await signIn(b, 'hr.admin@demo.crew.local');
     const nav = priya.getByRole('navigation', { name: 'Main' });
-    for (const label of ['Dashboard', 'My Day', 'Attendance', 'Requests', 'Leave Management', 'My Approvals', 'My Requests', 'Employees', 'Reports', 'SampCrew Chat', 'Settings']) {
+    for (const label of ['Dashboard', 'Attendance', 'Requests', 'Leave Management', 'My Approvals', 'My Requests', 'Employees', 'Reports', 'SampCrew Chat', 'Settings']) {
       assert((await nav.getByText(label, { exact: true }).count()) > 0, `the main menu has no ${label}`);
     }
+    assert((await nav.getByText('My Day', { exact: true }).count()) === 0, 'My Day is in the menu');
     await shot(priya, 'menu-main');
     await priya.goto(BASE + '/settings');
     for (const k of ['organization', 'employee', 'attendance_leave', 'requests', 'access', 'communication']) await priya.getByTestId(`settings-category-${k}`).waitFor();
@@ -276,19 +277,64 @@ const statusOf = async (p, id) => {
     assert((await statusOf(neha, crossId)) === 'Approved', 'Neha does not see the request approved');
     ok('scenario 4: the Super Workspace and an HR Workspace user each decided, and both see the same status');
 
-    // Scenario 5: My Day for an HR user.
+    // Scenario 5: My Day, only for the HR and Super Workspaces, switched in the header.
     current = priya;
     await priya.goto(BASE + '/');
-    await nav.getByRole('link', { name: 'My Day', exact: true }).click();
+    const switcher = priya.getByTestId('workspace-switcher');
+    await switcher.waitFor();
+    const modesOf = async (p) => p.getByTestId('workspace-switcher').locator('[role=radio]').evaluateAll((els) => els.map((e) => e.dataset.testid.replace('workspace-mode-', '')));
+    assert(JSON.stringify(await modesOf(priya)) === JSON.stringify(['hr', 'hr-myday']), `the HR switcher offers ${await modesOf(priya)}`);
+    assert((await switcher.getByTestId('workspace-mode-hr').getAttribute('aria-checked')) === 'true', 'HR Workspace is not the current mode');
+    await shot(priya, 'switcher-hr');
+    await switcher.getByTestId('workspace-mode-hr-myday').click();
     await priya.waitForURL(/\/my-day$/);
     const myDay = priya.getByTestId('my-day-page');
     await myDay.waitFor();
-    assert((await myDay.getAttribute('data-level')) === 'employee', 'My Day does not look like the personal view');
+    await priya.getByTestId('my-day-banner').getByText(/HR Workspace/).first().waitFor();
+    assert((await switcher.getByTestId('workspace-mode-hr-myday').getAttribute('aria-checked')) === 'true', 'HR My Day is not highlighted');
+    assert(await priya.evaluate(() => document.documentElement.dataset.view === 'myday' && document.documentElement.dataset.level === 'employee'), 'My Day does not wear the personal design');
+    assert((await myDay.getAttribute('data-context')) === 'hr', 'My Day lost the HR Workspace context');
+    await priya.getByRole('heading', { name: /^My Day, Priya/ }).waitFor();
     const own = await priya.getByTestId('my-day-requests').textContent();
     for (const ref of refs) assert(!own.includes(ref), `My Day lists someone else's request ${ref}`);
     for (const t of ['attendance-dashboard', 'overview-attendance', 'approvals-table']) assert((await priya.getByTestId(t).count()) === 0, `My Day shows ${t}`);
+    assert((await priya.locator('nav[aria-label="Main"] a[href="/employees"]').count()) === 0, 'My Day still lists Employees in the menu');
+    assert((await nav.getByText('My Day', { exact: true }).count()) === 0, 'My Day is named in the menu');
+    // The Dashboard opens My Day while in it; nothing reloads into the organization view.
+    await priya.goto(BASE + '/');
+    await priya.waitForURL(/\/my-day$/);
     await shot(priya, 'my-day', true);
-    ok('scenario 5: My Day showed only Priya\'s own attendance, requests, leave and activity');
+    // Back to the HR Workspace: its dashboard, the same access as before.
+    await priya.getByTestId('my-day-return').click();
+    await priya.waitForURL((u) => u.pathname === '/');
+    await priya.getByTestId('my-day-banner').waitFor({ state: 'detached' });
+    assert((await switcher.getByTestId('workspace-mode-hr').getAttribute('aria-checked')) === 'true', 'HR Workspace is not highlighted after returning');
+    await priya.locator('nav[aria-label="Main"] a[href="/employees"]').first().waitFor({ state: 'attached' });
+    await priya.goto(BASE + '/my-day');
+    await priya.waitForURL((u) => u.pathname === '/');
+    ok('scenario 5: HR switched to HR My Day in the header (own data only, not in the menu) and back to the HR Workspace dashboard with the same access');
+
+    // The Super Workspace has Super Workspace and Super My Day; switching keeps the Super Workspace's access.
+    const aaravP = current = aarav;
+    await aaravP.goto(BASE + '/');
+    const supModes = await modesOf(aaravP);
+    assert(supModes[0] === 'super' && supModes[1] === 'super-myday', `the Super Workspace switcher offers ${supModes}`);
+    await aaravP.getByTestId('workspace-mode-super-myday').click();
+    await aaravP.waitForURL(/\/my-day$/);
+    await aaravP.getByTestId('my-day-banner').getByText(/Super Workspace/).first().waitFor();
+    assert((await aaravP.getByTestId('my-day-page').getAttribute('data-context')) === 'super', 'Super My Day lost the Super Workspace context');
+    await shot(aaravP, 'my-day-super');
+    await aaravP.getByTestId('my-day-return').click();
+    await aaravP.waitForURL((u) => u.pathname === '/');
+    assert(await aaravP.evaluate(() => document.documentElement.dataset.level === 'super'), 'the Super Workspace design did not come back');
+    await shot(aaravP, 'switcher-super');
+    // An Employee Workspace has no My Day and no switcher.
+    current = neha;
+    await neha.goto(BASE + '/');
+    assert((await neha.getByTestId('workspace-switcher').count()) === 0, 'the Employee Workspace has a workspace switcher');
+    await neha.goto(BASE + '/my-day');
+    await neha.waitForURL((u) => u.pathname === '/');
+    ok('the Super Workspace switched to Super My Day and back; the Employee Workspace has no My Day');
 
     // Scenario 6: the corner chat.
     current = neha;
@@ -340,6 +386,19 @@ const statusOf = async (p, id) => {
       assert(overflow <= 1, `${path} scrolls sideways on a phone (${overflow}px)`);
     }
     await shot(phone, 'leave-apply-phone', true);
+    // The switcher on a phone: icons, the chosen option named, nothing off screen.
+    const hrPhone = current = await signIn(b, 'hr.admin@demo.crew.local', { width: 390, height: 844 });
+    await hrPhone.getByTestId('workspace-switcher').waitFor();
+    await hrPhone.getByTestId('workspace-mode-hr-myday').click();
+    await hrPhone.waitForURL(/\/my-day$/);
+    await hrPhone.getByTestId('my-day-banner').waitFor();
+    await hrPhone.getByTestId('my-day-page').waitFor();
+    await hrPhone.waitForLoadState('networkidle');
+    const phoneOverflow = await hrPhone.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert(phoneOverflow <= 1, `My Day scrolls sideways on a phone (${phoneOverflow}px)`);
+    await shot(hrPhone, 'my-day-phone');
+    await hrPhone.getByTestId('my-day-return').click();
+    await hrPhone.waitForURL((u) => u.pathname === '/');
     ok('the request and leave forms fit a phone');
 
     if (errs.length) throw new Error(`browser errors:\n${errs.join('\n')}`);

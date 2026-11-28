@@ -6,7 +6,10 @@ import Link from 'next/link';
 import { EmployeeHomeView } from '@/components/home/employee-home';
 import { RecentNotifications } from '@/components/notifications-widget';
 import { load, loadOptional } from '@/lib/api';
-import { can } from '@/lib/nav';
+import { cookies } from 'next/headers';
+import { ClientRedirect } from '@/components/client-redirect';
+import { WORKSPACE_CONTEXT_COOKIE, can, workspaceContextOf } from '@/lib/nav';
+import { inMyDay } from '@/lib/my-day';
 import type { AttendanceToday, LeaveBalance, Me, MyCalendar, MyRewards } from '@/lib/types';
 import { RequestCard } from '../requests/request-card';
 import type { MyDayRequests } from '../requests/types';
@@ -16,12 +19,16 @@ export const metadata: Metadata = { title: 'My Day' };
 const DECISION = { approved: { label: 'Approved', icon: Check, cls: 'bg-success text-white' }, rejected: { label: 'Rejected', icon: X, cls: 'bg-danger text-white' }, changes_requested: { label: 'Asked for changes', icon: RotateCcw, cls: 'bg-info text-white' } } as const;
 
 /**
- * My Day: the person's own workspace, whatever level they hold. Their attendance (check in and out, breaks, work
+ * My Day: the personal view of a Super or HR Workspace person (28 November 2026). An Employee Workspace has no My Day
+ * (its whole app is the person's own), and outside My Day the page sends the person to their workspace's dashboard. Their attendance (check in and out, breaks, work
  * location), leave balances, their requests and leave applications, the approvals they made, and their own
  * notifications. No organization data: every number here is theirs.
  */
 export default async function MyDayPage() {
   const me = await load<Me>('/me');
+  // Outside My Day (and always for an Employee Workspace, which has none) the person goes to their dashboard.
+  if (!(await inMyDay(me))) return <ClientRedirect to="/" message="My Day is part of the HR and Super Workspaces. Opening your dashboard…" />;
+  const context = workspaceContextOf(me, (await cookies()).get(WORKSPACE_CONTEXT_COOKIE)?.value);
   const has = (f: string) => me.features.includes(f);
   const renderedAt = Date.now();
   const year = new Date(renderedAt + 330 * 60_000).toISOString().slice(0, 4);
@@ -34,8 +41,8 @@ export default async function MyDayPage() {
   ]);
   const calendar = home ? await loadOptional<MyCalendar>(`/workspace/calendar?month=${home.month}`) : null;
   return (
-    <div data-testid="my-day-page" data-level="employee">
-      <PageHeader title={`My Day, ${me.user.fullName.split(' ')[0]}`} eyebrow="Employee Workspace · My Day" description="Your own attendance, leave, requests, approvals and notifications. Nothing about anyone else's work." />
+    <div data-testid="my-day-page" data-level="employee" data-context={context ?? ''}>
+      <PageHeader title={`My Day, ${me.user.fullName.split(' ')[0]}`} eyebrow={`${context === 'super' ? 'Super Workspace' : 'HR Workspace'} · My Day`} description="Your own attendance, leave, requests, approvals and notifications. Nothing about anyone else's work." />
       <div className="grid gap-5">
         {me.employee && <EmployeeHomeView home={home} today={today} balances={balances} rewards={rewards} calendar={calendar} renderedAt={renderedAt} />}
         {requests && (

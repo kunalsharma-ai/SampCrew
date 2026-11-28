@@ -9,7 +9,7 @@ import { MfaStepUpProvider } from '@/components/mfa-step-up';
 import { LiveProvider } from '@/components/live';
 import { IdleWatch } from '@/components/idle-watch';
 import { appearanceFromCookie } from '@/lib/appearance-cookie';
-import { HOME_VIEW_COOKIE, canSwitchWorkView, homeViews, quickActions, visibleNav, workflowActions } from '@/lib/nav';
+import { HOME_VIEW_COOKIE, WORKSPACE_CONTEXT_COOKIE, canSwitchWorkView, homeViews, quickActions, visibleNav, workflowActions, workspaceContextOf, workspaceModes } from '@/lib/nav';
 import type { Me, TaskCounts } from '@/lib/types';
 import { Shell, type Notifications } from './shell';
 
@@ -61,7 +61,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const nav = visibleNav(me);
   const views = homeViews(me);
   const homeView = (await cookies()).get(HOME_VIEW_COOKIE)?.value;
-  const levelScript = `document.documentElement.dataset.level=${JSON.stringify(workView === 'myday' ? 'employee' : designLevelOf(me.levels))};document.documentElement.dataset.view=${JSON.stringify(workView)}`;
+  // Super Workspace or HR Workspace for someone at both levels, and the header switcher's options (28 November 2026).
+  const context = workspaceContextOf(me, (await cookies()).get(WORKSPACE_CONTEXT_COOKIE)?.value);
+  const modes = workspaceModes(me);
+  const levelScript = `document.documentElement.dataset.level=${JSON.stringify(workView === 'myday' ? 'employee' : (context ?? designLevelOf(me.levels)))};document.documentElement.dataset.view=${JSON.stringify(workView)}`;
   return (
     <>
       <script nonce={nonce} dangerouslySetInnerHTML={{ __html: levelScript }} />
@@ -79,7 +82,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <MfaStepUpProvider mfaEnabled={me.user.mfaEnabled}>
         <DeletePasswordProvider>
         <LiveProvider initial={notifications ? { unread: notifications.unread, items: notifications.items } : null} byCategory={byCategory} actionNeeded={noticeSummary?.actionNeeded ?? 0} prefs={notificationPrefs}>
-        <Shell me={me} nav={nav} workView={switchable ? workView : null} views={views.length > 1 ? views : []} homeView={homeView === 'organization' || homeView === 'workforce' ? homeView : null} notifications={notifications} prefs={prefs} cookieAppearance={cookieAppearance} counts={counts} quick={quickActions(me)} workflows={workflowActions(me)}>
+        <Shell me={me} nav={nav} workView={switchable ? workView : null} views={views.length > 1 ? views : []} homeView={homeView === 'organization' || homeView === 'workforce' ? homeView : null} context={context} modes={modes} notifications={notifications} prefs={prefs} cookieAppearance={cookieAppearance} counts={counts} quick={quickActions(me)} workflows={workflowActions(me)}>
           {children}
         </Shell>
         </LiveProvider>

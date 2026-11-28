@@ -20,7 +20,7 @@ import { applyAppearance } from '@/lib/appearance-client';
 import { photoUrl } from '@/lib/photo';
 import { WEB_HELP } from '@/lib/help-content';
 import { ICONS } from '@/lib/icons';
-import { HOME_VIEW_COOKIE, MY_DAY_HREFS, accountLinks, flatNav, myDayNav, type HomeViewKey, type NavGroup, type NavItem, type QuickAction } from '@/lib/nav';
+import { HOME_VIEW_COOKIE, MY_DAY_HREFS, accountLinks, flatNav, myDayNav, type HomeViewKey, type NavGroup, type NavItem, type QuickAction, type WorkspaceContext, type WorkspaceMode } from '@/lib/nav';
 import type { Me, Notification } from '@/lib/types';
 import { paletteSearchAction, recordSessionLocationAction, recordVisitAction, saveExperienceAction, resetAppearanceAction, saveAppearanceAction, saveFavouritesAction, syncAppearanceCookieAction } from './experience-actions';
 import { IqPanel } from './iq-panel';
@@ -34,6 +34,7 @@ import { HeaderPunch } from '@/components/header-punch';
 import { useOptionalLive } from '@/components/live';
 import { FeatureGate } from '@/components/feature-gate';
 import { useDesignLevel } from '@/lib/design-level';
+import { ModeSweep, MyDayBanner, WorkspaceSwitcher, useWorkspaceSwitch } from '@/components/workspace-switcher';
 
 export { ICONS };
 
@@ -134,8 +135,12 @@ function useExperienceState(prefs: MemberPreferences | null, cookieAppearance: A
 const isActive = (href: string, pathname: string, allHrefs: string[]) =>
   href === '/' ? pathname === '/' : (pathname === href || pathname.startsWith(`${href}/`)) && !allHrefs.some((h) => h.length > href.length && h.startsWith(`${href}/`) && (pathname === h || pathname.startsWith(`${h}/`)));
 
-export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance, counts, quick, workflows, workView: savedView, views, homeView, children }: {
+export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance, counts, quick, workflows, workView: savedView, views, homeView, context: savedContext, modes, children }: {
   me: Me;
+  /** The workspace the person is working in (Super or HR), for someone at one of those levels. */
+  context: WorkspaceContext | null;
+  /** The header switcher's options: each workspace the person holds, and My Day inside it (28 November 2026). */
+  modes: WorkspaceMode[];
   /** My Workforce or My Day for people who can switch (issue #86); null for everyone else. */
   workView: WorkView | null;
   /** Home's views (Organization, Workforce, My Day), switched at the top of the sidebar (issue #89). */
@@ -158,6 +163,10 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
   const [workView, setWorkView] = useState(savedView);
   useEffect(() => setWorkView(savedView), [savedView]);
   const nav = useMemo(() => (workView === 'myday' ? myDayNav(fullNav) : fullNav), [workView, fullNav]);
+  const [context, setContext] = useState(savedContext);
+  useEffect(() => setContext(savedContext), [savedContext]);
+  const ws = useWorkspaceSwitch({ context, workView, savedView, onWorkView: setWorkView, onContext: setContext });
+  const currentMode = modes.find((m) => m.key === ws.current);
   const [themesOpen, setThemesOpen] = useState(false);
   const [iqOpen, setIqOpen] = useState(false);
   const hasIq = me.features.includes('crew_iq');
@@ -220,7 +229,8 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
   useEffect(() => setMobileOpen(false), [pathname]);
   // Each level has its own design system (colours, shape, motion): see data-level in @crew/ui styles.css.
   // My Day is the person's Employee Workspace, so it wears the Employee Workspace design too.
-  const designLevel = workView === 'myday' ? 'employee' : designLevelOf(me.levels);
+  // A person at both levels wears the design of the workspace they switched to.
+  const designLevel = workView === 'myday' ? 'employee' : (context ?? designLevelOf(me.levels));
   useEffect(() => {
     document.documentElement.dataset.level = designLevel;
     return () => { delete document.documentElement.dataset.level; };
@@ -276,7 +286,7 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
     ...DELETE_AREAS.filter((a) => !(me.deleteAreas ?? []).includes(a)).map((a) => `[data-delete-area="${a}"]`),
   ].join(','), [me.features, me.deleteAreas]);
 
-  const viewSwitch = views.length > 1 ? <HomeViewSwitch views={views} workView={workView} savedView={savedView} homeView={homeView} pathname={pathname} onWorkView={setWorkView} /> : null;
+  const viewSwitch = views.length > 1 && workView !== 'myday' ? <HomeViewSwitch views={views} workView={workView} savedView={savedView} homeView={homeView} pathname={pathname} onWorkView={setWorkView} /> : null;
   const sidebar = (rail: boolean) => <Sidebar me={me} nav={nav} views={rail ? null : viewSwitch} counts={counts} unread={unreadByHref} rail={rail} pathname={pathname} allHrefs={allHrefs} onCollapse={() => void update({ sidebar: rail ? 'expanded' : 'collapsed' })} />;
 
   return (
@@ -307,6 +317,7 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
               <span className="hidden flex-1 truncate text-left sm:inline">Search employees, candidates, pages…</span><span className="sr-only sm:hidden">Search</span>
               <span className="hidden sm:inline"><Kbd>Ctrl</Kbd> <Kbd>K</Kbd></span>
             </button>
+            <WorkspaceSwitcher modes={modes} current={ws.current} pending={ws.pending} onSwitch={ws.switchTo} name={me.user.fullName} photo={me.employee ? photoUrl(me.employee) : null} />
             <div className="ml-auto flex shrink-0 items-center gap-1">
               {/* The top bar keeps only check-in, notifications and theme (issue #83). Approvals, tasks, leave and help
                   live in the sidebar, Create in the search palette, the trial date in the account menu. SampCrew IQ is the
@@ -318,10 +329,16 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
                 </button>
               )}
               {notifications && <span data-tour="notifications" className="contents"><NotificationBell /></span>}
-              {!employeeLevel && <ThemeMenu />}
+              {/* On a phone the theme moves to the account menu's Appearance, so the switcher fits. */}
+              {!employeeLevel && <span className="hidden sm:contents"><ThemeMenu /></span>}
               <HeaderUser me={me} />
             </div>
           </header>
+          {workView === 'myday' && currentMode?.myDay && (
+            <MyDayBanner mode={currentMode} workspace={modes.find((m) => m.context === currentMode.context && !m.myDay)} name={me.user.fullName} photo={me.employee ? photoUrl(me.employee) : null} pending={ws.pending}
+              onReturn={() => { const back = modes.find((m) => m.context === currentMode.context && !m.myDay); if (back) ws.switchTo(back); }} />
+          )}
+          <ModeSweep sweep={ws.sweep} />
           <main id="main" data-tour="home" className={cn('crew-main mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-8 sm:py-8', hasChat && 'pb-24 sm:pb-24')}><div key={pathname} className="crew-page"><FeatureGate me={me} pathname={pathname}>{children}</FeatureGate></div></main>
         </div>
         {/* The bottom-right corner holds the small SampCrew chat (28 November 2026); SampCrew IQ moved to the top bar. */}
