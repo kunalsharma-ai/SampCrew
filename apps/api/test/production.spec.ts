@@ -203,6 +203,10 @@ describe('Phase 12 production readiness', () => {
       'POST /billing/webhooks/:provider',
       // Signed, expiring download links for verification, asset, custom field and learning files (like GET /files/:id).
       'GET /files/bgv/:id', 'GET /files/assets/:id', 'GET /files/fields/:id', 'GET /files/learning/:id',
+      // The company website sends career applications with the API key from Settings > Career Integration (hashed, checked per call).
+      'POST /public/career-intake/:id/candidates',
+      // Calls from other systems into a company's integration: each needs that connection's own key; SampConnect actions are also HMAC-signed.
+      'POST /hub-in/:id', 'GET /hub-in/sampconnect/:id/connect/health', 'POST /hub-in/sampconnect/:id/connect/actions',
       // A verification agency's private link: the token is checked against an unrevoked, unexpired link, rate limited.
       'GET /bgv-portal/:token', 'GET /bgv-portal/:token/files/:fileId', 'POST /bgv-portal/:token/findings', 'POST /bgv-portal/:token/report',
     ];
