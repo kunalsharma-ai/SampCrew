@@ -1,5 +1,6 @@
 'use client';
 import { DEFAULT_APPEARANCE, DELETE_AREAS, FEATURE_ACTION_KEYS, NOTIFICATION_NAV, buildTheme, designLevelOf, presetChoices, workspaceLevelLabel, type Appearance, type AppearancePatch, type MemberPreferences, type WorkView } from '@crew/contracts';
+import { PagePending } from '@/components/page-pending';
 import { AutoHelp, Avatar, Badge, CrewLogo, Dialog, HelpProvider, Kbd, cn } from '@crew/ui';
 import {
   Bell, Building2, CalendarDays, Check, ChevronDown, ChevronsUpDown, Contact, CreditCard, Home, Inbox, KeyRound, LifeBuoy, ListChecks, LogOut, Menu, Monitor, Moon, ScrollText, Search,
@@ -339,7 +340,7 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
               onReturn={() => { const back = modes.find((m) => m.context === currentMode.context && !m.myDay); if (back) ws.switchTo(back); }} />
           )}
           <ModeSweep sweep={ws.sweep} />
-          <main id="main" data-tour="home" className={cn('crew-main mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-8 sm:py-8', hasChat && 'pb-24 sm:pb-24')}><div key={pathname} className="crew-page"><FeatureGate me={me} pathname={pathname}>{children}</FeatureGate></div></main>
+          <main id="main" data-tour="home" className={cn('crew-main mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-8 sm:py-8', hasChat && 'pb-24 sm:pb-24')}><div key={pathname} className="crew-page"><PagePending><FeatureGate me={me} pathname={pathname}>{children}</FeatureGate></PagePending></div></main>
         </div>
         {/* The bottom-right corner holds the small SampCrew chat (28 November 2026); SampCrew IQ moved to the top bar. */}
         {hasChat && !iqOpen && <ChatWidget me={me.membership.id} />}

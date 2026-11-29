@@ -357,6 +357,12 @@ export const HELP_LIBRARY_ARTICLES: LibArticle[] = [
     ['Pick a month', 'Each late day shows whether a reminder was sent.'],
     ['Act', 'Send a reminder, withdraw one sent in error, or waive a penalty with a reason.'],
   ], { audiences: HR, feature: 'attendance_basic', permission: 'attendance:approve', keywords: ['late', 'penalty', 'deduction', 'reminder'], href: '/attendance/late' }),
+  guide('attendance', 'work-schedule', 'Mark holidays, weekly offs and work from home days', 'HR marks days for everyone, selected people or one person. Nobody is absent on a holiday or weekly off, and leave does not count them.', [
+    ['Open Work schedule & holidays', 'Attendance & time > Work schedule & holidays.', '/attendance/schedule'],
+    ['Add an entry', 'Choose Holiday, Weekly off, Work from home or Special working day, the dates or weekdays, and a reason.'],
+    ['Choose who', 'Everyone you look after, or selected people (one person is a selection of one).'],
+    ['Check a calendar', 'Pick a person to see their month with the entry applied, exactly as they see it.'],
+  ], { audiences: HR, feature: 'attendance_basic', permission: 'shifts:manage', keywords: ['holiday', 'weekly off', 'wfh', 'work from home', 'schedule', 'special working day'], href: '/attendance/schedule' }),
   guide('attendance', 'attendance-settings', 'Set attendance rules', 'Shifts, punching rules, late-coming reminders, rewards, payroll locks and kiosks are set once in Attendance settings.', [
     ['Open Attendance settings', 'Attendance & time > Attendance settings.', '/settings/attendance'],
     ['Shifts and hours', 'Set shift times, full and half day hours, grace minutes and weekly offs.'],

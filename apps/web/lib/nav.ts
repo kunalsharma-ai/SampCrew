@@ -197,6 +197,7 @@ export const NAV: NavGroup[] = [
           { href: '/attendance/hr-workspaces', label: 'HR Workspace attendance', icon: 'network', permission: 'attendance:read', feature: 'attendance_basic', superOnly: true },
           { href: '/attendance/register', label: 'All employees attendance', icon: 'calendar-range', permission: 'attendance:approve', feature: 'attendance_basic', adminOnly: true },
           { href: '/attendance/team', label: 'Team attendance', icon: 'users-round', permission: 'attendance:approve', feature: 'attendance_basic', adminOnly: true },
+          { href: '/attendance/schedule', label: 'Work schedule & holidays', icon: 'calendar', permission: 'shifts:manage', feature: 'attendance_basic', adminOnly: true },
           { href: '/attendance/late', label: 'Late coming & penalties', icon: 'alarm-clock', permission: 'attendance:approve', feature: 'attendance_basic', adminOnly: true },
         ],
       },

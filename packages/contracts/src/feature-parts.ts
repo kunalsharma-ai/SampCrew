@@ -55,6 +55,7 @@ export const FEATURE_PARTS = [
   { key: 'attendance_basic.register', feature: 'attendance_basic', name: 'All employees attendance', audience: 'hr', web: ['/attendance/register'] },
   { key: 'attendance_basic.team', feature: 'attendance_basic', name: 'Team attendance', audience: 'hr', web: ['/attendance/team'] },
   { key: 'attendance_basic.late', feature: 'attendance_basic', name: 'Late coming and penalties', audience: 'hr', web: ['/attendance/late'] },
+  { key: 'attendance_basic.schedule', feature: 'attendance_basic', name: 'Work schedule and holidays', audience: 'hr', web: ['/attendance/schedule'] },
   { key: 'attendance_basic.settings', feature: 'attendance_basic', name: 'Attendance settings', audience: 'admin', web: ['/settings/attendance'] },
   { key: 'attendance_advanced.devices', feature: 'attendance_advanced', name: 'Attendance devices', audience: 'admin', web: ['/settings/devices'] },
   { key: 'shift_scheduling.shifts', feature: 'shift_scheduling', name: 'Shifts and rosters', audience: 'hr', web: ['/shifts'] },

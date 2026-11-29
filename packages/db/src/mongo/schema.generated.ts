@@ -1112,6 +1112,8 @@ export const TABLES: Record<string, TableSpec> = {
       flags: {"default": {"json": []}, "required": true, "type": "string[]"},
       last_out: {"type": "timestamp"},
       late_minutes: {"default": 0, "required": true, "type": "int"},
+      schedule_kind: {"enum": ["wfh", "special"], "type": "string"},
+      schedule_reason: {"type": "string"},
       leave_part: {"enum": ["full", "first_half", "second_half"], "type": "string"},
       overtime_minutes: {"default": 0, "required": true, "type": "int"},
       punch_count: {"default": 0, "required": true, "type": "int"},
@@ -8876,7 +8878,7 @@ export const TABLES: Record<string, TableSpec> = {
   },
   custom_fields: {
     // HR's own fields on a module's forms (packages/contracts/src/custom-fields.ts). Never deleted while it holds values: archived instead.
-    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    access: "tenant", grants: ["insert", "select", "update", "delete"], touch: true,
     columns: {
       archived_at: {"type": "timestamp"},
       config: {"default": {"json": {}}, "required": true, "type": "json"},
@@ -8924,7 +8926,7 @@ export const TABLES: Record<string, TableSpec> = {
   },
   custom_field_values: {
     // The value of one custom field on one record (an employee, asset, verification case ...). Values outlive their field's archiving and type changes.
-    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    access: "tenant", grants: ["insert", "select", "update", "delete"], touch: true,
     columns: {
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       entity: {"required": true, "type": "string"},
@@ -9223,7 +9225,7 @@ export const TABLES: Record<string, TableSpec> = {
   },
   assets: {
     // The asset register. status follows the asset's life; the open assignment says who holds it.
-    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    access: "tenant", grants: ["insert", "select", "update", "delete"], touch: true,
     columns: {
       asset_code: {"required": true, "type": "citext"},
       brand: {"type": "string"},
@@ -9316,7 +9318,7 @@ export const TABLES: Record<string, TableSpec> = {
   },
   asset_events: {
     // Each asset's history: registered, changed, assigned, acknowledged, returned, maintenance, written off, retired.
-    access: "tenant", grants: ["insert", "select"],
+    access: "tenant", grants: ["insert", "select", "delete"],
     columns: {
       actor_membership_id: {"type": "uuid"},
       asset_id: {"required": true, "type": "uuid"},
@@ -9348,7 +9350,7 @@ export const TABLES: Record<string, TableSpec> = {
   },
   asset_files: {
     // Supporting documents of an asset (invoice, warranty card, photos).
-    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    access: "tenant", grants: ["insert", "select", "update", "delete"], touch: true,
     columns: {
       asset_id: {"required": true, "type": "uuid"},
       content_type: {"required": true, "type": "string"},
@@ -9822,6 +9824,41 @@ export const TABLES: Record<string, TableSpec> = {
     ],
     fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
     indexes: [],
+    checks: [],
+  },
+  work_schedule_rules: {
+    // Work schedule & holiday management (issue #93): a holiday, weekly off, work from home or special working day
+    // for everyone, for named people, or for the people of some HR Workspaces, on dates or on weekdays. Feeds the
+    // attendance engine and the leave day count (contracts work-schedules.ts). Removed entries are kept (removed_at).
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      day_type: {"enum": ["holiday", "weekly_off", "wfh", "working"], "required": true, "type": "string"},
+      pattern: {"default": "dates", "enum": ["dates", "weekly"], "required": true, "type": "string"},
+      start_date: {"required": true, "type": "date"},
+      end_date: {"type": "date"},
+      weekdays: {"default": {"json": []}, "required": true, "type": "int[]"},
+      reason: {"required": true, "type": "string"},
+      holiday_kind: {"enum": ["public", "company"], "type": "string"},
+      wfh_attendance: {"enum": ["check_in", "auto_present"], "type": "string"},
+      applies_to: {"default": "all", "enum": ["all", "selected"], "required": true, "type": "string"},
+      employee_ids: {"default": {"json": []}, "required": true, "type": "uuid[]"},
+      hr_workspace_ids: {"type": "uuid[]"},
+      created_by_membership_id: {"type": "uuid"},
+      updated_by_membership_id: {"type": "uuid"},
+      removed_at: {"type": "timestamp"},
+      removed_by_membership_id: {"type": "uuid"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "work_schedule_rules_pkey", "primary": true},
+    ],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
+    indexes: [
+      {"name": "work_schedule_rules_dates", "cols": [{"col": "tenant_id"}, {"col": "start_date"}]},
+    ],
     checks: [],
   },
   comp_off_requests: {

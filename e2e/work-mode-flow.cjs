@@ -20,6 +20,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { chromium } = require('playwright');
 const { unzipSync, strFromU8 } = require(require.resolve('fflate', { paths: [path.join(__dirname, '../apps/api')] }));
+const { MongoClient } = require(require.resolve('mongodb', { paths: [path.join(__dirname, '../apps/api')] }));
+const MONGODB_URL = process.env.MONGODB_URL ?? 'mongodb://localhost:27017/crew?replicaSet=rs0';
 
 const BASE = process.env.WEB_URL ?? 'http://localhost:3000';
 const API = `${process.env.CREW_API_URL ?? 'http://localhost:4000'}/api/v1`;
@@ -76,6 +78,24 @@ async function apiAs(email) {
   };
 }
 
+/**
+ * Starts the person's current work day empty: removes the demo punches already in it. The demo history fills
+ * today, and between midnight and the next day's punch window (CI often runs then) a check-in joins yesterday's
+ * finished office day, so its result would depend on the clock instead of on where this check-in was made.
+ */
+async function freshDay(email) {
+  const today = await (await apiAs(email))('GET', '/attendance/today');
+  const ids = today.punches.map((x) => x.id);
+  if (!ids.length) return today.date;
+  const client = await MongoClient.connect(MONGODB_URL);
+  try {
+    await client.db().collection('attendance_events').deleteMany({ _id: { $in: ids } });
+  } finally {
+    await client.close();
+  }
+  return today.date;
+}
+
 /** Checks in from the attendance page and waits for the status card to show the day where it counts. */
 async function checkIn(p, state) {
   await p.goto(BASE + '/attendance');
@@ -122,12 +142,14 @@ async function checkIn(p, state) {
     ok('Super Workspace renames hybrid attendance to "Flexible Attendance"');
 
     // 2. Employees check in: at the plant, from home, and with the location refused.
+    await freshDay('operator1@demo.crew.local');
     const arjun = await signIn(b, 'operator1@demo.crew.local', { geolocation: PUNE });
     await checkIn(arjun, 'office');
     await see(arjun, "You're Working From Office today");
     await save(arjun, '01-employee-working-from-office');
     ok('operator at the plant checks in: "You\'re Working From Office today"');
 
+    await freshDay('operator2@demo.crew.local');
     const neha = await signIn(b, 'operator2@demo.crew.local', { geolocation: HOME, viewport: { width: 400, height: 860 } });
     await checkIn(neha, 'remote');
     await see(neha, "You're Working From Home today");
@@ -135,6 +157,7 @@ async function checkIn(p, state) {
     await save(neha, '02-employee-working-from-home-phone');
     ok('operator at home checks in: "You\'re Working From Home today", with Update my location');
 
+    const sunitaDay = await freshDay('supervisor@demo.crew.local');
     const sunita = await signIn(b, 'supervisor@demo.crew.local'); // no location permission
     await checkIn(sunita, 'pending_verification');
     await see(sunita, 'Your location is waiting for verification');
@@ -145,7 +168,8 @@ async function checkIn(p, state) {
     await neha.getByTestId('month-work-mode').waitFor({ timeout: 15000 }).catch(() => {});
 
     // 3. Super Workspace: dashboard, people, register, verification and the report.
-    await sp.goto(BASE + '/attendance/work-mode');
+    // The supervisor's work day (after midnight it can still be yesterday's, until the next day's punch window opens).
+    await sp.goto(BASE + `/attendance/work-mode?date=${sunitaDay}`);
     await sp.getByTestId('workforce-cards').waitFor().catch((e) => fail(sp, e));
     await sp.getByTestId('mode-donut').waitFor();
     await sp.getByTestId('mode-trend').waitFor().catch((e) => fail(sp, e));
@@ -166,7 +190,7 @@ async function checkIn(p, state) {
     await v.getByTestId('verify-reason').fill('Seen at the plant by the plant head (e2e)');
     await v.getByTestId('verify-save').click();
     await sp.getByTestId('register-row').filter({ hasText: /Sunita/ }).first().waitFor({ state: 'detached', timeout: 15000 }).catch((e) => fail(sp, e));
-    await sp.goto(BASE + '/attendance/work-mode/register');
+    await sp.goto(BASE + `/attendance/work-mode/register?from=${sunitaDay}&to=${sunitaDay}`);
     await sp.getByTestId('register-row').filter({ hasText: /Sunita/ }).first().getByText(/corrected/).waitFor({ timeout: 15000 }).catch((e) => fail(sp, e));
     ok('Super Workspace verifies the pending day as office with a reason; the register shows it corrected');
 

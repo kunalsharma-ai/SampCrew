@@ -1,13 +1,14 @@
-import type { AttendanceOverview, AttendanceRecordRow, Paged } from '@crew/contracts';
+import type { AttendanceOverview, AttendanceRecordRow, Paged, ScheduleCalendarDay } from '@crew/contracts';
+import { ScheduleCalendar } from '@/components/schedule-calendar';
 import { Alert, Card, CardHeader, EmptyState, PageHeader, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { CalendarDays } from 'lucide-react';
 import type { Metadata } from 'next';
 import { ModuleNotices } from '@/components/module-notices';
 import Link from 'next/link';
+import { currentWorkView } from '@/lib/work-view';
 import { ApiError, api, load } from '@/lib/api';
 import { allowed, ModuleOverview } from '@/components/module-overview';
 import { can } from '@/lib/nav';
-import { inMyDay } from '@/lib/my-day';
 import { dateLabel, monthBounds, resolvePeriod } from '@/lib/attendance-period';
 import { hm, todayIn } from '@/lib/time';
 import type { AttendanceMonth, AttendanceToday, LateMonth, Me } from '@/lib/types';
@@ -19,6 +20,14 @@ import { BucketBadge, ExportButton, Pager, PercentRing, PeriodBar, pct, periodQu
 
 export const metadata: Metadata = { title: 'Attendance' };
 
+/** A person's planned month (holidays, weekly offs, WFH, special working days), as HR's schedule page shows it (issue #93). */
+async function scheduleMonth(month: string, employeeId?: string) {
+  const { from, to } = monthBounds(month);
+  return api<{ employeeId: string; days: ScheduleCalendarDay[] }>(`/attendance/schedules/calendar?from=${from}&to=${to}${employeeId ? `&employeeId=${employeeId}` : ''}`).catch(() => null);
+}
+const statusesOf = (m: AttendanceMonth | null) => (m ? Object.fromEntries(m.days.map((d) => [d.workDate, d.status])) : undefined);
+const monthTitle = (m: string) => new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${m}-01T00:00:00Z`));
+
 type Search = { month?: string; employeeId?: string; period?: string; from?: string; to?: string; page?: string };
 
 /** Someone else's month (opened from the register, a team list or an HR Workspace): the API checks they may see it. */
@@ -27,6 +36,7 @@ async function OtherPerson({ me, sp }: { me: Me; sp: Search }) {
   const { from, to } = monthBounds(month);
   const data = await load<AttendanceMonth>(`/attendance/days?from=${from}&to=${to}&employeeId=${sp.employeeId}`);
   const late = await api<LateMonth>(`/attendance/late/month?month=${month}&employeeId=${data.employee.id}`).catch(() => null);
+  const schedule = await scheduleMonth(month, data.employee.id);
   return (
     <>
       <PageHeader
@@ -41,6 +51,7 @@ async function OtherPerson({ me, sp }: { me: Me; sp: Search }) {
         <Tile label="Absent" value={data.totals?.absent ?? data.summary.absent} tone="danger" />
       </div>
       <div className="grid gap-6">
+        {schedule && <ScheduleCalendar days={schedule.days} statuses={statusesOf(data)} today={todayIn(me.tenant.timezone)} title={`Calendar: ${monthTitle(month)}`} description="Holidays, weekly offs, work from home and special working days, with each past day's attendance. The same calendar the person sees." />}
         {late && <LateSummary data={late} own={false} />}
         <MonthView data={data} month={month} own={false} canClaimFor={can(me, 'attendance:correct')} />
       </div>
@@ -52,7 +63,10 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
   const sp = await searchParams;
   const me = await load<Me>('/me');
   if (sp.employeeId) return <OtherPerson me={me} sp={sp} />;
-  const myDay = await inMyDay(me);
+  // Issue #93: HR's own attendance and the attendance they look after are kept apart. My Day shows only the person's
+  // own attendance (like the Employee Workspace); My Workforce only the people they look after.
+  const workView = await currentWorkView(me);
+  const showOwn = workView !== 'workforce';
   const period = resolvePeriod(sp, me.tenant.timezone);
   let today: AttendanceToday | null = null;
   let noRecord = false;
@@ -64,30 +78,33 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
   }
   const o = await load<AttendanceOverview>(`/attendance/overview?from=${period.from}&to=${period.to}`);
   const caps = o.capabilities;
+  const showTeam = workView !== 'myday' && caps.employees;
   const keep = periodQuery(period);
   const page = Math.max(1, Number(sp.page) || 1);
   // The date-wise history: the month view (with punches and corrections) for a whole month, otherwise a table.
   const month = period.month;
-  const monthData = !noRecord && month ? await load<AttendanceMonth>(`/attendance/days?from=${monthBounds(month).from}&to=${monthBounds(month).to}`) : null;
-  const history = !noRecord && !month && o.me ? await load<Paged<AttendanceRecordRow>>(`/attendance/overview/records?from=${period.from}&to=${period.to}&employeeId=${o.me.employeeId}&page=${page}&pageSize=31`) : null;
-  const late = !noRecord && o.me ? await api<LateMonth>(`/attendance/late/month?month=${(month ?? period.to).slice(0, 7)}&employeeId=${o.me.employeeId}`).catch(() => null) : null;
+  const monthData = showOwn && !noRecord && month ? await load<AttendanceMonth>(`/attendance/days?from=${monthBounds(month).from}&to=${monthBounds(month).to}`) : null;
+  const history = showOwn && !noRecord && !month && o.me ? await load<Paged<AttendanceRecordRow>>(`/attendance/overview/records?from=${period.from}&to=${period.to}&employeeId=${o.me.employeeId}&page=${page}&pageSize=31`) : null;
+  const late = showOwn && !noRecord && o.me ? await api<LateMonth>(`/attendance/late/month?month=${(month ?? period.to).slice(0, 7)}&employeeId=${o.me.employeeId}`).catch(() => null) : null;
   const level = caps.level === 'super' ? 'Super Workspace' : caps.level === 'hr' ? 'HR Workspace' : 'Employee Workspace';
+  const calMonth = (month ?? period.to).slice(0, 7);
+  const schedule = showOwn && !noRecord && o.me ? await scheduleMonth(calMonth) : null;
   const notices = await api<{ notices: { key: string; label: string; description: string; enabled: boolean }[] }>('/attendance/work-mode/notices').catch(() => null);
 
   return (
     <>
       <PageHeader
         title="Attendance"
-        eyebrow={myDay ? 'Employee Workspace · My Day' : level}
-        description={myDay ? `${period.label}. Your own attendance only. Switch to your workforce view in the menu to see the people you look after.` : `${period.label}. Your own attendance first${caps.employees ? ', then the attendance you look after' : ''}.`}
-        actions={caps.export && o.me ? <ExportButton period={period} filters={{ employeeId: o.me.employeeId }} label="Export my attendance" /> : undefined}
+        eyebrow={workView === 'myday' ? `${level} · My Day` : workView === 'workforce' ? `${level} · My Workforce` : level}
+        description={!showOwn ? `${period.label}. The attendance of the people you look after. Your own attendance is in My Day.` : `${period.label}. Your own attendance${showTeam ? ', then the attendance you look after' : ''}.`}
+        actions={showOwn && caps.export && o.me ? <ExportButton period={period} filters={{ employeeId: o.me.employeeId }} label="Export my attendance" /> : undefined}
       />
       <RealtimeRefresh />
       <PeriodBar period={period} path="/attendance" />
       <ModuleNotices category="attendance" label="Attendance" />
 
-      {/* 1. Personal attendance, always first. */}
-      <section aria-labelledby="my-attendance" className="mb-8 grid gap-6">
+      {/* 1. Personal attendance (My Day, or everyone who cannot switch views). */}
+      {showOwn && <section aria-labelledby="my-attendance" className="mb-8 grid gap-6">
         <h2 id="my-attendance" className="sr-only">My attendance</h2>
         {noRecord || !o.me ? (
           <Alert tone="info" title="Your own attendance is not tracked">
@@ -109,6 +126,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
           </Card>
         )}
         {today && <TodayCard today={today} />}
+        {schedule && <ScheduleCalendar days={schedule.days} statuses={statusesOf(monthData)} today={todayIn(me.tenant.timezone)} testId="my-schedule-calendar" title={`My calendar: ${monthTitle(calMonth)}`} description="Your holidays, weekly offs, work from home and special working days, set by HR, with your attendance on past days." />}
         {late && <LateSummary data={late} own />}
         {monthData && month && <MonthView data={monthData} month={month} own canClaimFor={false} />}
         {history && (
@@ -137,20 +155,19 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
           </Card>
         )}
         {notices && notices.notices.length > 0 && <NoticeChoices notices={notices.notices} />}
-      </section>
+      </section>}
 
-      {/* 2. The attendance this person looks after (Super and HR Workspace only). */}
-      {caps.employees && o.cards && !myDay && (
+      {/* 2. The attendance this person looks after (Super and HR Workspace only, in My Workforce). */}
+      {showTeam && o.cards && (
         <section aria-labelledby="dashboard" className="grid gap-6" data-testid="attendance-dashboard">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <h2 id="dashboard" className="text-lg font-semibold text-fg">Attendance dashboard</h2>
-              <p className="text-[0.8125rem] text-fg-muted">{caps.level === 'super' ? 'Everyone in the company.' : 'The people your HR Workspace access covers.'} {period.label}.</p>
+              <p className="text-[0.8125rem] text-fg-muted">{caps.level === 'super' ? 'Everyone in the company' : 'The people who report to you through your HR Workspace access'}, without your own attendance. {period.label}.</p>
             </div>
             {caps.export && <ExportButton period={period} />}
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-8">
-            <Tile label="My attendance" value={pct(o.me?.totals.percent)} />
             {o.cards.hrWorkspaces !== null && <Tile label="HR Workspaces" value={o.cards.hrWorkspaces} />}
             <Tile label="Employee Workspaces" value={o.cards.employees} hint="People you can see" />
             <Tile label="Overall attendance" value={pct(o.cards.totals.percent)} tone={o.cards.totals.percent !== null && o.cards.totals.percent < 75 ? 'danger' : 'success'} />
@@ -181,6 +198,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
             { label: 'One day', href: '/attendance/team', icon: 'users-round', permission: 'attendance:read' },
             { label: 'Missing punches', href: '/attendance/team?status=missing_punch', icon: 'clock', permission: 'attendance:read' },
             { label: 'Late coming & penalties', href: '/attendance/late', icon: 'alarm-clock', permission: 'attendance:approve' },
+            { label: 'Work schedule & holidays', href: '/attendance/schedule', icon: 'calendar', permission: 'shifts:manage' },
             { label: 'Shifts', href: '/shifts', icon: 'calendar-clock', permission: 'shifts:read', feature: 'shift_scheduling' },
             { label: 'Attendance settings', href: '/settings/attendance', icon: 'timer', permission: 'attendance:configure' },
             { label: 'Devices', href: '/settings/devices', icon: 'fingerprint', permission: 'devices:manage', feature: 'attendance_advanced' },

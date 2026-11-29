@@ -355,7 +355,8 @@ export class LeaveController {
 
   @Post('adjustments')
   @RequireFeature('leave')
-  @RequirePermission('leave:approve')
+  // Checked per person in the service: assigning or approving leave for them (issue #93).
+  @RequirePermission('leave:read')
   @Doc({ summary: 'Add or deduct days with a note (recorded as a ledger adjustment)', body: leaveAdjustmentInput })
   adjust(@Body(new ZodPipe(leaveAdjustmentInput)) body: z.infer<typeof leaveAdjustmentInput>) {
     return this.leave.adjust(body);

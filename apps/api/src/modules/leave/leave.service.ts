@@ -12,6 +12,7 @@ import type {
 } from '@crew/contracts';
 import { AuditService } from '../../platform/audit/audit.service';
 import { AuthzService } from '../../platform/authz/authz.service';
+import { leaveDayOverride, loadScheduleRules, personSchedule } from '../attendance/work-schedule-rules';
 import { grantCovers, grantsFor, hasPermission, type ResourceAttributes, type Subject } from '../../platform/authz/policy';
 import { requestContext } from '../../platform/context/request-context';
 import { MongoService as DatabaseService, membershipUserNames, type TenantTx, usersTable } from '../../platform/database/mongo.service';
@@ -665,7 +666,15 @@ export class LeaveService implements OnModuleInit {
   }
 
   /** The calendar for an employee: their location's, else their legal entity's, else the workspace default. */
-  private async calendarFor(tx: TenantTx, e: Pick<EmployeeLite, 'legal_entity_id' | 'location_id'>): Promise<WorkCalendar & { id: string | null }> {
+  private async calendarFor(tx: TenantTx, e: Pick<EmployeeLite, 'id' | 'legal_entity_id' | 'location_id' | 'hr_workspace_id'>): Promise<WorkCalendar & { id: string | null }> {
+    const base = await this.baseCalendarFor(tx, e);
+    // Work schedule entries (issue #93) decide first: a holiday or weekly off there is not a leave day, a special
+    // working or WFH day is one, whatever the calendar says.
+    const rules = await loadScheduleRules(tx);
+    return rules.length ? { ...base, dayOverride: leaveDayOverride(rules, { id: e.id, hrWorkspaceId: e.hr_workspace_id ?? null }) } : base;
+  }
+
+  private async baseCalendarFor(tx: TenantTx, e: Pick<EmployeeLite, 'legal_entity_id' | 'location_id'>): Promise<WorkCalendar & { id: string | null }> {
     const calendars = await tx.collection('holiday_calendars').find({
       $or: [...(e.location_id ? [{ location_id: e.location_id }] : []), ...(e.legal_entity_id ? [{ location_id: null, legal_entity_id: e.legal_entity_id }] : []), { is_default: true }],
     });
@@ -690,7 +699,15 @@ export class LeaveService implements OnModuleInit {
         ? (await tx.collection('holidays').find({ calendar_id: cal.id, holiday_date: { $gte: from, $lte: to } }, { sort: { holiday_date: 1 } })).map((h) => ({ date: h.holiday_date as string, name: h.name as string, optional: !!h.is_optional }))
         : [];
       const rows = await tx.collection('leave_requests').find({ employee_id: e.id, status: { $in: ['pending', 'approved'] }, end_date: { $gte: from }, start_date: { $lte: to } }, { sort: { start_date: 1 }, limit: 200 });
-      return { from, to, weeklyOffs: cal.weeklyOffs, holidays, requests: await this.requestViews(tx, rows) };
+      // The person's work schedule entries in the range (issue #93), so the leave calendar shows the same days off,
+      // WFH and special working days as attendance.
+      const at = personSchedule(await loadScheduleRules(tx, from, to), { id: e.id, hrWorkspaceId: e.hr_workspace_id ?? null });
+      const schedule: { date: string; kind: string; label: string }[] = [];
+      for (let d = from; d <= to && schedule.length < 400; d = addDays(d, 1)) {
+        const r = at(d);
+        if (r) schedule.push({ date: d, kind: r.day_type, label: r.reason });
+      }
+      return { from, to, weeklyOffs: cal.weeklyOffs, holidays, schedule, requests: await this.requestViews(tx, rows) };
     });
   }
 
@@ -854,8 +871,13 @@ export class LeaveService implements OnModuleInit {
     const id = employeeId ?? (await this.myEmployeeId(tx));
     const e = await this.employee(tx, id);
     const onBehalf = id !== mine;
-    // Filing for someone else needs approval rights over them (HR for their scope).
-    await this.authz.require(onBehalf ? 'leave:approve' : 'leave:request', this.attrsOf(e), tx);
+    // Issue #93: leave is applied for by the employee themselves. HR and the Super Workspace approve, allocate and
+    // adjust leave; they no longer file it for someone else (their own leave they apply for like any employee).
+    if (onBehalf) {
+      await this.authz.require('leave:read', this.attrsOf(e), tx);
+      throw Errors.forbiddenCode('leave_self_only', 'Only the employee can apply for their own leave. HR can approve it, assign leave or adjust the balance.');
+    }
+    await this.authz.require('leave:request', this.attrsOf(e), tx);
     return { e, onBehalf };
   }
 
@@ -1581,9 +1603,13 @@ export class LeaveService implements OnModuleInit {
     const actor = requestContext.tenantActor();
     return this.db.tenant(async (tx) => {
       const e = await this.employee(tx, input.employeeId);
-      await this.authz.require('leave:approve', this.attrsOf(e), tx);
       const s = await this.authz.subject(tx);
+      // Issue #93: the balances page lists everyone the person may see (leave:read), so a narrower approve scope used
+      // to answer "Resource not found" for someone shown right there. Assigning or approving leave for the person lets
+      // them adjust it; seeing a balance they may not change gets a plain answer instead of a missing record.
+      if (!grantsFor(s, 'leave:read').some((g) => grantCovers(s, g, this.attrsOf(e)))) throw Errors.notFound('Employee');
       if (s.employeeId === e.id) throw Errors.forbidden('You cannot adjust your own leave balance');
+      if (!this.mayAdjust(s, e)) throw Errors.forbidden(`You can see this person's balance but may not adjust it. Ask the Super Workspace to give you leave allocation for them.`);
       if (!(await tx.collection('leave_types').exists({ id: input.leaveTypeId }))) throw Errors.badRequest('invalid_leave_type', 'Leave type not found');
       const year = yearOf(today());
       await tx.collection('leave_ledger').insert({ employee_id: e.id, leave_type_id: input.leaveTypeId, leave_year: year, kind: 'adjustment', quantity: input.quantity, effective_on: today(), note: input.note, created_by: actor.userId });
@@ -1591,6 +1617,12 @@ export class LeaveService implements OnModuleInit {
       await this.notifications.notify(tx, { membershipIds: [e.membership_id], kind: 'leave.adjusted', title: `Your leave balance was adjusted by ${input.quantity} days`, body: input.note, link: '/leave' });
       return { employeeId: e.id, year, balances: await this.balanceRows(tx, e, year) };
     });
+  }
+
+  /** Whether the person may add or deduct days on this employee's balance (assign or approve leave for them). */
+  private mayAdjust(s: Subject, e: EmployeeLite) {
+    if (s.employeeId === e.id) return false;
+    return (['leave:allocate', 'leave:approve'] as const).some((perm) => grantsFor(s, perm).some((g) => grantCovers(s, g, this.attrsOf(e))));
   }
 
   async adjustments(q: z.infer<typeof leaveAdjustmentsQuery>) {
@@ -1617,6 +1649,7 @@ export class LeaveService implements OnModuleInit {
     const year = q.year ?? yearOf(today());
     return this.db.tenant(async (tx) => {
       const scope = await this.authz.filter('leave:read', EMPLOYEE_FIELDS, tx);
+      const subject = await this.authz.subject(tx);
       const and: Record<string, unknown>[] = [scope, { status: { $ne: 'exited' } }];
       if (q.departmentId) and.push({ current_department_id: q.departmentId });
       if (q.hrWorkspaceId) and.push({ hr_workspace_id: q.hrWorkspaceId });
@@ -1654,7 +1687,7 @@ export class LeaveService implements OnModuleInit {
           const pend = sums.get(`${k}|pending`) ?? 0;
           balances[typeId] = { balance: tracked ? fromH(bal) : null, available: tracked ? fromH(bal - pend) : null, taken: fromH(sums.get(`${k}|taken`) ?? 0), pending: fromH(pend) };
         }
-        return { employeeId: e.id, name: e.name, code: e.code, departmentId: e.department_id, departmentName: (e.department_id && departments.get(e.department_id)) || null, balances };
+        return { employeeId: e.id, name: e.name, code: e.code, departmentId: e.department_id, departmentName: (e.department_id && departments.get(e.department_id)) || null, balances, canAdjust: this.mayAdjust(subject, e) };
       });
       return {
         year, truncated,
@@ -1926,12 +1959,14 @@ export class LeaveService implements OnModuleInit {
       if (input.workDate > day) throw Errors.badRequest('future_date', 'Ask for comp-off after the day you worked');
       if (input.workDate < addDays(day, -COMP_OFF_WINDOW_DAYS)) throw Errors.badRequest('too_old', `Comp-off can be asked for within ${COMP_OFF_WINDOW_DAYS} days of the day worked`);
       if (input.workDate < e.date_of_joining) throw Errors.badRequest('before_joining', 'That day is before you joined');
-      const cal = await this.calendarFor(tx, e);
+      const cal = await this.baseCalendarFor(tx, e);
       const weekday = new Date(`${input.workDate}T00:00:00Z`).getUTCDay();
-      const holiday = cal.holidays.has(input.workDate);
-      const weeklyOff = cal.weeklyOffs.includes(weekday);
+      // A work schedule entry for the day (issue #93) decides before the calendar.
+      const entry = personSchedule(await loadScheduleRules(tx, input.workDate, input.workDate), { id: e.id, hrWorkspaceId: e.hr_workspace_id ?? null })(input.workDate);
+      const holiday = entry ? entry.day_type === 'holiday' : cal.holidays.has(input.workDate);
+      const weeklyOff = entry ? entry.day_type === 'weekly_off' : cal.weeklyOffs.includes(weekday);
       if (!holiday && !weeklyOff) throw Errors.badRequest('working_day', 'Comp-off is for working on a weekly off (such as Sunday) or a holiday; that day is a working day');
-      const holidayName = holiday && cal.id ? ((await tx.collection('holidays').findOne({ calendar_id: cal.id, holiday_date: input.workDate }))?.name as string | undefined) ?? null : null;
+      const holidayName = holiday && entry ? entry.reason : holiday && cal.id ? ((await tx.collection('holidays').findOne({ calendar_id: cal.id, holiday_date: input.workDate }))?.name as string | undefined) ?? null : null;
       const t = await this.compOffType(tx);
       const att = await tx.collection('attendance_days').findOne({ employee_id: e.id, work_date: input.workDate }, { projection: { worked_minutes: 1 } }).catch(() => undefined);
       const id = (await tx.collection('comp_off_requests').insert({

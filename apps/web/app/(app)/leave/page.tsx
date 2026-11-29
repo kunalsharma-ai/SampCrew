@@ -5,6 +5,7 @@ import { ApiError, api, load, loadOptional } from '@/lib/api';
 import { allowed, ModuleOverview } from '@/components/module-overview';
 import { inMyDay } from '@/lib/my-day';
 import { can } from '@/lib/nav';
+import { currentWorkView } from '@/lib/work-view';
 import { todayIn } from '@/lib/time';
 import type { LeaveCalendarData, LeaveMine, LeaveRequest, Me } from '@/lib/types';
 import { BalanceCards } from '../employees/[id]/tabs';
@@ -55,12 +56,17 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
     loadOptional<CompOff[]>('/leave/comp-off?scope=mine'),
   ]);
   const sent = sp.sent ? requests.find((r) => r.id === sp.sent) : undefined;
-  const canApply = can(me, 'leave:request') && balances.balances.length > 0;
+  // Issue #93: leave is applied for by employees. Super and HR Workspace people apply for their own leave from My Day,
+  // not while they are in My Workforce looking after others.
+  const inWorkforce = (await currentWorkView(me)) === 'workforce';
+  const mayRequest = can(me, 'leave:request') && !inWorkforce;
+  const canApply = mayRequest && balances.balances.length > 0;
   return (
     <>
-      <PageHeader title="Leave" description={`Your balances for ${balances.year}, your leave types and their rules, your leave calendar and applications.`} actions={can(me, 'leave:request') && <ApplyLeave balances={balances.balances} />} />
+      <PageHeader title="Leave" description={`Your balances for ${balances.year}, your leave types and their rules, your leave calendar and applications.`} actions={mayRequest && <ApplyLeave balances={balances.balances} />} />
+      {inWorkforce && can(me, 'leave:request') && <div data-testid="apply-in-my-day" className="mb-4"><Alert tone="info">Leave is applied for from <strong>My Day</strong>, your own Employee Workspace view (switch at the top of the menu). In My Workforce you approve, assign and adjust the leave of the people you look after.</Alert></div>}
       <ModuleOverview module="leave" actions={allowed(me, [
-        { label: 'Apply leave', href: '/leave/apply', icon: 'calendar', permission: 'leave:request' },
+        ...(mayRequest ? [{ label: 'Apply leave', href: '/leave/apply', icon: 'calendar' as const, permission: 'leave:request' }] : []),
         { label: 'Approve requests', href: '/approvals', icon: 'check', permission: 'leave:approve' },
         { label: 'Team balances', href: '/leave/balances', icon: 'users-round', permission: 'leave:approve' },
         { label: 'Team attendance', href: '/attendance/team?status=on_leave', icon: 'users-round', permission: 'attendance:approve', feature: 'attendance_basic' },
