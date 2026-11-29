@@ -96,10 +96,14 @@ async function menuLink(p, prefer) {
   const menu = p.locator('aside.crew-sidebar').first();
   for (const href of prefer) {
     const a = menu.locator(`a[href="${href}"]`).first();
-    if (await a.count()) return { a, href };
+    if (!(await a.count())) continue;
+    // The menu folds related pages under one entry (hidden until opened): open it first.
+    if (!(await a.isVisible())) await menu.locator(`li[data-testid^="nav-cluster-"]:has(a[href="${href}"]) button[aria-controls]`).first().click();
+    return { a, href };
   }
-  const hrefs = await menu.locator('a[href^="/"]').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
-  const href = hrefs.find((h) => h && h !== '/' && h !== new URL(location.href).pathname);
+  const here = new URL(p.url()).pathname;
+  const hrefs = await menu.locator('a[href^="/"]').evaluateAll((as) => as.filter((a) => a.offsetParent !== null).map((a) => a.getAttribute('href')));
+  const href = hrefs.find((h) => h && h !== '/' && h !== here);
   return { a: menu.locator(`a[href="${href}"]`).first(), href };
 }
 
