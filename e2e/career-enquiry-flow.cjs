@@ -187,8 +187,9 @@ async function tab(p, name) {
     await setCentralAccess(owner, false);
     const rec = await signIn(b, 'recruiter@demo.crew.local');
     page = rec;
-    await rec.getByRole('navigation').getByRole('link', { name: 'Candidates', exact: true }).waitFor();
-    expect(await rec.getByRole('navigation').getByRole('link', { name: 'Career dashboard' }).count() === 0, 'the recruiter sees Career Enquiry before it is switched on');
+    // The menu folds Recruitment's pages under one entry, so look for the links themselves (folded ones stay in the page, hidden).
+    await rec.locator('nav[aria-label="Main"] a[href="/recruitment/candidates"]').first().waitFor({ state: 'attached' });
+    expect(await rec.locator('nav[aria-label="Main"] a[href="/career-enquiry"]').count() === 0, 'the recruiter sees Career Enquiry before it is switched on');
     page = owner;
     await setCentralAccess(owner, true);
     await shot(owner, 'career-integration-access');
