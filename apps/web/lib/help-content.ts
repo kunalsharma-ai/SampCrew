@@ -59,6 +59,16 @@ export const WEB_HELP: HelpContent = {
       how: 'Thank colleagues on the recognition wall, answer surveys, and ask HR questions; HR manages the rest.',
       where: 'Everyone takes part; HR and internal communications run the management pages.',
     },
+    Main: {
+      what: 'The pages you use every day: Dashboard, Attendance, Requests, Leave Management, My Approvals, Employees, Reports, SampCrew Chat and Settings.',
+      how: 'Each entry shows only when your level and permissions allow it. Entries with an arrow open their pages underneath.',
+      where: 'For everyone.',
+    },
+    'AI & automation': {
+      what: 'Automation Studio and the AI tools.',
+      how: 'Build workflows in Automation Studio to remove repetitive work.',
+      where: 'For HR leaders and workspace admins.',
+    },
     'Analytics & AI': {
       what: 'Workforce insights, attrition risk, the Workforce Universe, Automation Studio and the AI settings.',
       how: 'Open HR analytics for live numbers; build workflows in Automation Studio to remove repetitive work.',
@@ -140,6 +150,54 @@ export const WEB_HELP: HelpContent = {
       what: 'Requests in category cards: those waiting for your decision, your own requests with their status, and what you decided.',
       how: 'Pick a view, then a card to see its requests. Approve or reject with remarks; open a request for its full history.',
       where: 'For everyone: managers and HR decide here, and everyone follows their own requests here.',
+    },
+    '/requests': {
+      title: 'Requests',
+      what: 'One page for your requests: raise a request for work from home, early leave, late coming, comp off, leave and more, and track every request you sent with its status, approvers, comments and history.',
+      how: 'Create a request or apply for leave, then filter your requests by status or type and open Track activity on any of them to see each approver’s decision and comment.',
+      where: 'At every level: Super Workspace, HR Workspace and Employee Workspace.',
+    },
+    '/requests/new': {
+      title: 'Create a request',
+      what: 'The request form: your details filled in, the type, dates and times, reason, documents, and the people who approve it or are kept informed.',
+      how: 'Choose a primary approver, any additional approvers and CC participants. CC participants are told but do not decide.',
+      where: 'Open it from Requests or a request type card.',
+    },
+    '/requests/[id]': {
+      title: 'Request',
+      what: 'One request with its Request ID: what was asked for, each approver’s decision and comment, the CC participants and the full history.',
+      how: 'Approvers approve, reject (with a reason) or ask for changes here. The requester corrects and resends it, cancels it, or asks to cancel approved leave.',
+      where: 'Open it from Requests, My Approvals or a notification.',
+    },
+    '/requests/mine': {
+      title: 'My Requests',
+      what: 'My Requests is now part of Requests: every request and leave application you sent is listed there with its status.',
+      how: 'This address opens Requests with the same status filter.',
+      where: 'For everyone, at every level.',
+    },
+    '/requests/approvals': {
+      title: 'My Approvals',
+      what: 'Requests and leave applications that name you as an approver, from any workspace, with the employee, dates, reason, approvers and status.',
+      how: 'Filter by status, type, employee, dates or workspace. Approve, reject or ask for changes on the row, or open the request.',
+      where: 'For everyone who approves requests.',
+    },
+    '/leave/apply': {
+      title: 'Apply for leave',
+      what: 'The leave application: your details filled in, the leave type, dates, full day, half day or hours, reason, documents and your approvers.',
+      how: 'Submit it and it goes straight to your approvers. Nothing comes off your balance until every approver approves.',
+      where: 'For everyone with leave.',
+    },
+    '/my-day': {
+      title: 'My Day',
+      what: 'Your own day inside the Super or HR Workspace: your attendance, leave, requests, approval history and notifications.',
+      how: 'Switch to it in the header, and switch back to your workspace the same way. Your access does not change.',
+      where: 'Only for Super Workspace and HR Workspace people with an employee record.',
+    },
+    '/settings/requests': {
+      title: 'Requests & approvals',
+      what: 'The request categories: which are on, who may raise them, documents, and whether one, all or each approver in turn decides.',
+      how: 'Change a category and save. Reminders before a request starts and the rule for cancelling approved leave are set here too.',
+      where: 'For the Super Workspace and HR Workspaces that manage the organization.',
     },
     '/approvals/[id]': {
       title: 'Approval request',

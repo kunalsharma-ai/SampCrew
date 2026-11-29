@@ -5,6 +5,7 @@ import {
 import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { ClientRedirect } from '@/components/client-redirect';
 import { Suspense } from 'react';
 import { EmployeeHomeView } from '@/components/home/employee-home';
 import { HomeRefresh } from '@/components/home/home-refresh';
@@ -42,6 +43,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   // My Workforce / My Day is switched at the top of the sidebar (issue #89); Home follows it. My Day is the person's own day.
   const switchable = canSwitchWorkView(me);
   const myDay = switchable && experience?.workView === 'myday';
+  // My Day has its own page (28 November 2026): the Dashboard opens it while the person is in My Day.
+  if (myDay) return <ClientRedirect to="/my-day" message="Opening My Day…" />;
   const views = myDay ? [{ key: 'me', label: 'My day' }] : [
     ...(level === 'super' && me.levels?.super ? [{ key: 'organization', label: 'Organization' }] : []),
     ...(seesWorkforce ? [{ key: 'workforce', label: level === 'super' ? 'Workforce' : 'My workforce' }] : []),
@@ -53,7 +56,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const view = views.some((v) => v.key === sp.view) ? sp.view! : fallback;
   const steps = myDay ? [] : await setupSteps(me);
   const trendDays = sp.trend === '7' ? 7 : sp.trend === '30' ? 30 : 14;
-  const levelLabel = workspaceLevelLabel(me.levels, { withName: true });
+  // My Day is the person's own Employee Workspace, whatever level they hold.
+  const levelLabel = myDay ? 'Employee Workspace · My Day' : workspaceLevelLabel(me.levels, { withName: true });
   const firstName = me.user.fullName.split(' ')[0] ?? me.user.fullName;
   const renderedAt = Date.now();
 

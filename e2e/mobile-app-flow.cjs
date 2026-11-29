@@ -288,7 +288,20 @@ async function moreNames(p) {
     await moreNames(p);
     await rowLink(p.getByTestId('more-list'), 'Leave').click();
     await p.getByTestId('apply-leave').waitFor();
-    ok('Login and sessions shows this sign-in; Leave opens from More');
+    // The Request Center on the phone: the same cards as the Web Portal, in three sections, and a request from a card.
+    await moreNames(p);
+    await rowLink(p.getByTestId('more-list'), 'Requests').click();
+    await p.getByTestId('center-section-attendance').waitFor();
+    await p.getByTestId('center-card-wfh').waitFor();
+    await p.getByTestId('center-section-general').getByTestId('center-card-other').waitFor();
+    await save(p, 'phone-request-center');
+    await p.getByTestId('center-card-wfh').click();
+    await p.getByText('Primary approver').waitFor();
+    await p.getByLabel('Reason').fill('Phone test: plumber visiting at home');
+    await p.getByTestId('send-request').click();
+    await p.getByTestId('request-sent').waitFor();
+    assert(/REQ-/.test(await p.getByTestId('request-sent').innerText()), 'the phone request has no Request ID');
+    ok('Login and sessions shows this sign-in; Leave opens from More; the Request Center raised a request from a card');
 
     // 8. Show Email again; History lists both versions with who published them.
     await w.reload();

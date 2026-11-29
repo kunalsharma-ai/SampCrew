@@ -75,6 +75,9 @@ export const WORKSPACE_DELETE_ACTIONS: readonly DeleteAction[] = [
   // people
   d('employees/*/photo', 'people', 'Profile photo'),
   d('onboarding/templates/*', 'people', 'Onboarding checklist'),
+  p('onboarding-documents/library/categories/*/archive', 'people', 'Onboarding document category (archive)'),
+  p('onboarding-documents/library/documents/*/archive', 'people', 'Onboarding document (archive)'),
+  p('onboarding-documents/library/templates/*/archive', 'people', 'Onboarding document template (archive)'),
   d('bgv/files/*', 'people', 'Background verification file'),
   d('custom-fields/*', 'people', 'Custom field'),
   p('custom-fields/*/archive', 'people', 'Custom field (archive)', { field: 'archived', values: [true] }),

@@ -46,7 +46,8 @@ const fail = async (p, e) => {
   await p.screenshot({ path: process.env.SHOT ?? '/tmp/attendance-overview-fail.png', fullPage: true }).catch(() => {});
   throw e;
 };
-const see = (p, text, timeout = 20000) => p.getByText(text).first().waitFor({ timeout }).catch((e) => fail(p, e));
+// Visible text only: folded menu entries stay in the page, hidden.
+const see = (p, text, timeout = 20000) => p.getByText(text).filter({ visible: true }).first().waitFor({ timeout }).catch((e) => fail(p, e));
 const absent = async (p, text) => {
   if (await p.getByText(text).count()) await fail(p, new Error(`"${text}" should not be on ${p.url()}`));
 };
@@ -238,7 +239,7 @@ async function download(p, button) {
     await see(op, 'My attendance');
     await absent(op, 'Attendance dashboard');
     await absent(op, 'Employee Workspace Attendance');
-    if (await op.getByRole('link', { name: 'Team attendance' }).count()) throw new Error('Employee Workspace sees Team attendance');
+    if (await op.locator('nav[aria-label="Main"] a[href="/attendance/team"]').count()) throw new Error('Employee Workspace sees Team attendance');
     await save(op, '10-employee-attendance');
     await op.goto(BASE + '/attendance/employees');
     await op.waitForURL((u) => u.pathname === '/attendance', { timeout: 15000 }).catch((e) => fail(op, e));
