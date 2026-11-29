@@ -3,7 +3,7 @@ import { type ErrorBoundaryProps, Stack, useRouter, useSegments } from 'expo-rou
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Platform, Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { appRoute } from '../src/lib/format';
 import { configureForeground } from '../src/lib/push';
@@ -13,7 +13,7 @@ import { DeletePasswordHost } from '../src/ui/delete-password';
 import { MobileAppProvider } from '../src/lib/mobile-app';
 import { API_URL, SessionProvider, useSession } from '../src/lib/session';
 import { hostOf } from '../src/lib/startup';
-import { screenHelp, useTheme } from '../src/ui';
+import { BrandLoader, screenHelp, useTheme } from '../src/ui';
 import { WelcomeIntro } from '../src/ui/welcome';
 import { welcomeSceneFor } from '@crew/contracts';
 
@@ -23,7 +23,6 @@ try {
   // Notifications are optional: the app must still open if they cannot be set up on this phone.
 }
 
-const LOGO = { light: require('../assets/logo-light.png'), dark: require('../assets/logo-dark.png') } as const;
 
 /**
  * Takes the native splash screen down. Expo Router only does that once a navigator has mounted, and the app shows
@@ -44,14 +43,14 @@ function Starting() {
     return () => clearTimeout(timer);
   }, []);
   return (
-    <View testID="app-starting" style={{ flex: 1, backgroundColor: t.bg, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 20 }}>
-      <Image source={LOGO[t.mode]} style={{ width: 220, height: 58 }} resizeMode="contain" accessibilityLabel="SampCrew" />
-      <ActivityIndicator color={t.accent} />
-      {slow && (
-        <Text style={{ color: t.muted, textAlign: 'center' }}>
-          Connecting to {hostOf(API_URL)}…
-        </Text>
-      )}
+    <View testID="app-starting" style={{ flex: 1, backgroundColor: t.bg }}>
+      <BrandLoader full label="Starting SampCrew">
+        {slow && (
+          <Text style={{ color: t.muted, textAlign: 'center', marginTop: 8 }}>
+            Connecting to {hostOf(API_URL)}…
+          </Text>
+        )}
+      </BrandLoader>
     </View>
   );
 }
