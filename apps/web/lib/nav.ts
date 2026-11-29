@@ -21,6 +21,8 @@ export interface NavItem {
   adminOnly?: boolean;
   /** Only when Candidate CRM is open to the person (Super Workspace, or an HR Workspace it is switched on for). */
   candidateCrm?: boolean;
+  /** Only when Career Enquiry is open to the person (Super Workspace, or an HR Workspace it is switched on for). */
+  careerEnquiry?: boolean;
   /** Shown to billing admins when the plan lacks the feature: the link opens Plan & billing to upgrade. */
   locked?: boolean;
   /** Extra words the Settings search matches. */
@@ -224,6 +226,16 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
+    // Applications, CVs and enquiries from the company website (Settings > Career Integration connects it).
+    label: 'Career Enquiry',
+    items: [
+      { href: '/career-enquiry', label: 'Career dashboard', icon: 'briefcase-business', feature: 'recruitment', careerEnquiry: true, keywords: 'careers website applications cv enquiry' },
+      { href: '/career-enquiry/applications', label: 'Applications', icon: 'inbox', feature: 'recruitment', careerEnquiry: true, keywords: 'careers website cv resume applicants pipeline board' },
+      { href: '/career-enquiry/interviews', label: 'Career interviews', icon: 'calendar-clock', feature: 'recruitment', careerEnquiry: true },
+      { href: '/settings/career-integration', label: 'Career Integration', icon: 'globe', feature: 'recruitment', careerEnquiry: true, superOnly: true, keywords: 'website careers api key webhook frequent research super admin connect sync field mapping stages' },
+    ],
+  },
+  {
     label: 'Payroll',
     items: [
       {
@@ -419,7 +431,7 @@ export const isAdminLevel = (me: Me) => Boolean(me.levels?.super || me.levels?.c
 
 export function visibleNav(me: Me): NavGroup[] {
   const allowed = (i: NavItem) =>
-    (!i.permission || (me.permissions[i.permission] && !(i.beyondOwn && me.permissions[i.permission] === 'own'))) && (!i.anyPermission || i.anyPermission.some((p) => me.permissions[p] && me.permissions[p] !== 'own')) && !(i.hiddenWith && me.permissions[i.hiddenWith]) && !(i.superOnly && !me.levels?.super) && !(i.adminOnly && !isAdminLevel(me)) && !(i.candidateCrm && !me.candidateCrm);
+    (!i.permission || (me.permissions[i.permission] && !(i.beyondOwn && me.permissions[i.permission] === 'own'))) && (!i.anyPermission || i.anyPermission.some((p) => me.permissions[p] && me.permissions[p] !== 'own')) && !(i.hiddenWith && me.permissions[i.hiddenWith]) && !(i.superOnly && !me.levels?.super) && !(i.adminOnly && !isAdminLevel(me)) && !(i.candidateCrm && !me.candidateCrm) && !(i.careerEnquiry && !me.careerEnquiry);
   // A billing admin also sees each module the plan lacks once, with a lock, so they know it exists and can upgrade.
   const upsell = me.permissions['billing:manage'] ? new Set<string>() : null;
   const keep = (i: NavItem): NavItem[] => {

@@ -23,6 +23,7 @@ const NAV: (Omit<NavGroup, 'items'> & { items: (NavGroup['items'][number] & { ca
     { href: '/users', label: 'All users', icon: 'users', cap: 'access:manage' },
     { href: '/features', label: 'Feature management', icon: 'toggle', cap: 'tenants:read' },
     { href: '/devices', label: 'Attendance machines', icon: 'fingerprint', cap: 'tenants:read' },
+    { href: '/career-integrations', label: 'Career integrations', icon: 'globe', cap: 'tenants:read' },
   ] },
   { label: 'Revenue', items: [
     { href: '/plans', label: 'Plans & pricing', icon: 'tag', cap: 'billing:read' },

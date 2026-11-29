@@ -45,6 +45,7 @@ const PAGES: Record<string, { category: string; description: string; keywords?: 
   '/settings/payroll': { category: 'modules', description: 'Pay components, statutory schemes and payroll rules.', keywords: 'salary pf esi tax' },
   '/settings/appraisals': { category: 'modules', description: 'Appraisal forms and review cycles.', keywords: 'performance review' },
   '/settings/recruitment': { category: 'modules', description: 'Pipelines, sources and recruitment rules.', keywords: 'hiring ats candidates' },
+  '/settings/career-integration': { category: 'modules', description: 'Connect the company website’s careers page: keys, test, field mapping, pipeline stages and who works on applications.', keywords: 'career enquiry website api key webhook super admin sync mapping stages access' },
   '/settings/helpdesk': { category: 'communication', description: 'Ticket categories and response targets.', keywords: 'tickets sla' },
   '/settings/document-access': { category: 'modules', description: 'Who may see which document categories.', keywords: 'documents files' },
   '/settings/ai': { category: 'modules', description: 'AI assistant settings.', keywords: 'copilot assistant' },

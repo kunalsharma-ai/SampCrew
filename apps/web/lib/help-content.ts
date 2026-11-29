@@ -34,6 +34,11 @@ export const WEB_HELP: HelpContent = {
       how: 'Create a job, get it approved, publish it, then move candidates through the pipeline.',
       where: 'Used by recruiters, hiring managers and interviewers.',
     },
+    'Career Enquiry': {
+      what: 'Applications, CVs and enquiries from your company website’s careers page, from first contact to joining.',
+      how: 'Open an application to call, email, add notes, schedule interviews, change its status or move the candidate to Candidate CRM.',
+      where: 'For Super Workspace, and HR Workspaces that Super Workspace switched it on for. Employee Workspace never sees it.',
+    },
     'Staffing & bids': {
       what: 'Pricing and sending staffing proposals to clients: bids, clients, proposal templates and rate cards.',
       how: 'Create a bid, let Finance approve it, then email the proposal; the client accepts online.',
@@ -611,6 +616,36 @@ export const WEB_HELP: HelpContent = {
       what: 'Everyone who has applied or been added, across the jobs you can see.',
       how: 'Filter, sort and save views. Select several to move, email or export them in bulk.',
       where: 'For recruiters.',
+    },
+    '/career-enquiry': {
+      title: 'Career Enquiry',
+      what: 'Everything arriving from the website: totals by status, the pipeline, applications per week, interviews and follow-ups due.',
+      how: 'Filter by date, position or department. Open a card or a stage to see those applications.',
+      where: 'Super Workspace sees every application; an HR Workspace sees its own, as Super Workspace allows.',
+    },
+    '/career-enquiry/applications': {
+      title: 'Applications',
+      what: 'Every application and enquiry from the website, as a table or as a board by stage.',
+      how: 'Search by name, email, phone or Application ID. On the board, drag a card to another stage.',
+      where: 'Career Enquiry > Applications.',
+    },
+    '/career-enquiry/applications/[id]': {
+      title: 'Career application',
+      what: 'One candidate’s application: what they entered, their CV, calls, emails, notes, interviews, follow-ups and full history.',
+      how: 'Call from the top, then log the outcome. Move the status with the stage buttons. Move to Candidate CRM when they are worth keeping.',
+      where: 'Only what the candidate gave is shown; nothing is filled in for them.',
+    },
+    '/career-enquiry/interviews': {
+      title: 'Interviews',
+      what: 'Interviews scheduled for website applicants, by day.',
+      how: 'Open one to reschedule, cancel or record feedback on the application.',
+      where: 'The interviewer and the assigned HR and recruiter are reminded an hour before.',
+    },
+    '/settings/career-integration': {
+      title: 'Career Integration',
+      what: 'The link between your website and SampCrew: keys, connection test, field mapping, pipeline stages, access per HR Workspace and the sync log.',
+      how: 'Save the website, make the keys, paste them into the website’s super admin under Connections & keys, then test.',
+      where: 'Super Workspace only. Keys are kept on the server and shown once.',
     },
     '/recruitment/crm': {
       title: 'Candidate CRM',
@@ -1984,6 +2019,36 @@ export const WEB_HELP: HelpContent = {
       sections: {
         Message: { what: 'The text that was published.' },
         People: { what: 'Who received it and whether they have read or acknowledged it.' },
+      },
+    },
+    '/career-enquiry': {
+      sections: {
+        'Application pipeline': { what: 'How many applications are at each stage. Open a stage to see them.' },
+        'Applications per week': { what: 'Applications received in each of the last 8 weeks.' },
+        'Upcoming interviews': { what: 'The next interviews scheduled from Career Enquiry.' },
+        'Follow-ups due': { what: 'Call-backs and check-ins that are overdue, due today or tomorrow.' },
+        'Top positions': { what: 'The positions with the most applications.' },
+      },
+    },
+    '/career-enquiry/applications/[id]': {
+      sections: {
+        'Personal information': { what: 'The details exactly as the candidate entered them on the website. Fields they left empty are not shown.' },
+        'Application information': { what: 'The Application ID, when they applied, the position, department and their message.' },
+        'Other applications by this candidate': { what: 'Earlier or later applications by the same person (matched by email or phone).' },
+        CV: { what: 'The CV the candidate uploaded, fetched from the website and kept in SampCrew.', how: 'Preview it here or download it. Opening it is recorded.' },
+        'Call log': { what: 'Every call with its outcome, duration and notes.', how: 'Use Call to ring from your phone or laptop, then Log a call.' },
+        'Notes and comments': { what: 'Internal notes stay with the team; recruitment comments also go to the Candidate CRM.' },
+        'Follow-ups': { what: 'Reminders to call back or check in; due ones appear in the bell.' },
+        History: { what: 'Every status change, assignment, call, email and sync, with who and when.' },
+      },
+    },
+    '/settings/career-integration': {
+      sections: {
+        Website: { what: 'The website that sends applications, where new ones go, and what happens when one arrives.' },
+        'Keys for the website': { what: 'The three keys the website needs: SAMPCREW_API_URL, SAMPCREW_API_KEY and SAMPCREW_WEBHOOK_SECRET.', how: 'Make them, copy them at once and paste them into the website’s Connections & keys.' },
+        'Field mapping': { what: 'Which website field fills each SampCrew field. The defaults match the Frequent Research website.' },
+        'Who works on applications': { what: 'Switch Career Enquiry on per HR Workspace, choose all or assigned only, and what it may do.' },
+        'Sync log': { what: 'Each application, CV and status update between the website and SampCrew, with failures to retry.' },
       },
     },
     '/recruitment/crm': {
