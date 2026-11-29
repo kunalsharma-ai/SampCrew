@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import type { Department, LeaveAdjustment, LeaveOverview, LeaveType } from '@/lib/types';
 import { adjustLeaveAction } from './actions';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 type Row = LeaveOverview['rows'][number];
 
@@ -124,7 +125,7 @@ export function AdjustmentHistory({ rows, year }: { rows: LeaveAdjustment[]; yea
                 <TD>{r.leaveTypeName ?? '—'}{r.opening && <Badge className="ml-1.5">Opening balance</Badge>}</TD>
                 <TD className={`text-right tabular-nums ${Number(r.quantity) < 0 ? 'text-danger' : 'text-success'}`}>{Number(r.quantity) > 0 ? '+' : ''}{r.quantity}</TD>
                 <TD className="max-w-md text-fg-muted">{r.note ?? '—'}</TD>
-                <TD className="text-fg-muted">{r.by ?? 'SampCrew'}</TD>
+                <TD className="text-fg-muted">{r.by ?? 'SampCrew'}<DeleteRecordButton kind="leave-adjustment" id={r.id} name={`${r.quantity} days for ${r.employeeName}`} iconOnly /></TD>
               </TR>
             ))}
           </TBody>

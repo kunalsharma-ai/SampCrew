@@ -9,6 +9,7 @@ import { cycleStepAction, deleteCycleAction } from '../../../talent/actions';
 import { CYCLE_STATUS, CYCLE_TONE, PART_STATUS } from '../../../talent/labels';
 import type { CycleDetail, Distribution } from '../../../talent/types';
 import { CycleDialog } from '../cycles-view';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 function Bars({ title, d }: { title: string; d: Distribution }) {
   const max = Math.max(1, ...d.levels.map((l) => l.count));
@@ -111,7 +112,7 @@ export function CycleView({ cycle, entities, departments }: { cycle: CycleDetail
                     <TD className="text-right tabular-nums">{label(r.managerRating)}</TD>
                     <TD className="text-right tabular-nums font-medium">{label(r.finalRating)}{r.calibrationChanges > 0 && <span className="ml-1 text-xs text-warning" title="Changed in calibration">●</span>}</TD>
                     <TD className="text-right tabular-nums">{cycle.peerFeedback ? `${r.peerSubmitted}/${r.peerRequested}` : '–'}</TD>
-                    <TD className="text-right"><Link className="text-[0.8125rem] font-medium text-accent hover:underline" href={`/reviews/${r.id}`}>Open</Link></TD>
+                    <TD className="text-right"><Link className="text-[0.8125rem] font-medium text-accent hover:underline" href={`/reviews/${r.id}`}>Open</Link><DeleteRecordButton kind="review" id={r.id} name={r.employeeName} iconOnly /></TD>
                   </TR>
                 ))}
               </TBody>

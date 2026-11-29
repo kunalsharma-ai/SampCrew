@@ -17819,6 +17819,82 @@
         }
       }
     },
+    "/api/v1/records/kinds": {
+      "get": {
+        "tags": [
+          "RecordDeletes"
+        ],
+        "summary": "The kinds of record DELETE /records/{kind}/{id} deletes, with their delete area and what goes with them",
+        "operationId": "RecordDeletes_kinds",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/records/{kind}/{id}": {
+      "delete": {
+        "tags": [
+          "RecordDeletes"
+        ],
+        "summary": "Delete one record of any kind, with what only exists because of it (needs the password and the delete area)",
+        "operationId": "RecordDeletes_remove",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/profile/me": {
       "get": {
         "tags": [

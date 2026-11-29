@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import type { INestApplication } from '@nestjs/common';
 import { RequestMethod } from '@nestjs/common';
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
-import { CONSOLE_DELETE_ACTIONS, deleteActionFor, isNotDeleteAction, WORKSPACE_DELETE_ACTIONS } from '@crew/contracts';
+import { CONSOLE_DELETE_ACTIONS, deleteActionFor, isNotDeleteAction, RECORD_DELETE_KINDS, WORKSPACE_DELETE_ACTIONS } from '@crew/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CONTROLLERS } from '../src/app.module';
 import { hashPassword } from '../src/platform/auth/crypto';
@@ -33,10 +33,19 @@ function routes() {
   return out;
 }
 
+const RECORDS_ROUTE = 'records/x/x';
+
 describe('every delete action is in the registry', () => {
+  it('every record kind of DELETE /records/:kind/:id is a delete action with its area', () => {
+    expect(RECORD_DELETE_KINDS.length).toBeGreaterThan(40);
+    for (const kind of RECORD_DELETE_KINDS) expect(deleteActionFor(WORKSPACE_DELETE_ACTIONS, `records/${kind.kind}/abc`, 'DELETE')?.area, kind.kind).toBe(kind.area);
+    expect(deleteActionFor(WORKSPACE_DELETE_ACTIONS, 'records/no-such-kind/abc', 'DELETE')).toBeNull();
+  });
   const all = routes();
   it('every DELETE route is a listed delete action, or listed as not deleting anything (with the reason)', () => {
     const unlisted = all.filter((r) => r.method === 'DELETE')
+      // DELETE /records/:kind/:id stands for every kind listed in RECORD_DELETE_KINDS (checked below).
+      .filter((r) => r.path !== RECORDS_ROUTE)
       .filter((r) => !deleteActionFor(r.realm === 'platform' ? CONSOLE_DELETE_ACTIONS : WORKSPACE_DELETE_ACTIONS, r.path, 'DELETE') && !isNotDeleteAction(r.path, 'DELETE'))
       .map((r) => `${r.name} DELETE /${r.path}`);
     expect(unlisted).toEqual([]);
@@ -49,7 +58,7 @@ describe('every delete action is in the registry', () => {
   });
   it('every listed action is a real route (nothing stale)', () => {
     const stale = [...WORKSPACE_DELETE_ACTIONS, ...CONSOLE_DELETE_ACTIONS]
-      .filter((a) => !all.some((r) => r.method === a.method && r.path === a.path.replace(/\*/g, 'x')))
+      .filter((a) => !all.some((r) => r.method === a.method && (r.path === a.path.replace(/\*/g, 'x') || (r.path === RECORDS_ROUTE && a.path.startsWith('records/')))))
       .map((a) => `${a.method} /${a.path}`);
     expect(stale).toEqual([]);
   });

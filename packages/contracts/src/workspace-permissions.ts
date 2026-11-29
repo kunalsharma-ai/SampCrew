@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CENTRAL_GROUP, EMPLOYEE_LEVEL_PERMISSIONS, HR_LEVEL_PERMISSIONS } from './attendance-overview';
-import { DELETE_AREA_LIST, deleteSwitchKey } from './delete-permissions';
+import { DELETE_AREA_LIST, deleteSwitchKey, recordKindsOfArea } from './delete-permissions';
 import { PERMISSIONS } from './permissions';
 import { SYSTEM_ROLES } from './roles';
 
@@ -153,7 +153,7 @@ const HR_CURATED: WorkspacePermissionCategory[] = [
 const deleteCategory = (level: 'hr' | 'employee'): WorkspacePermissionCategory => ({
   key: 'delete_permissions', label: 'Delete permissions', feature: null,
   description: `What ${level === 'hr' ? 'HR Workspace' : 'Employee Workspace'} people may delete. Off by default; every delete also asks for their password. Areas the Console Admin has not allowed for your company stay off.`,
-  items: DELETE_AREA_LIST.filter((a) => a.levels.includes(level)).map((a) => ({ key: deleteSwitchKey(a.key), label: `Delete: ${a.label}`, description: a.description, permissions: [], default: false, deleteArea: a.key })),
+  items: DELETE_AREA_LIST.filter((a) => a.levels.includes(level)).map((a) => ({ key: deleteSwitchKey(a.key), label: `Delete: ${a.label}`, description: withRecords(a.key, a.description), permissions: [], default: false, deleteArea: a.key })),
 });
 
 const EMPLOYEE_CURATED: WorkspacePermissionCategory[] = [
@@ -330,4 +330,10 @@ export interface WorkspacePermissionsView {
   }[];
   groups: { id: string; name: string; level: WorkspacePermissionLevel }[];
   templates: { key: PermissionTemplateKey; label: string; permissions: Record<string, boolean> | null }[];
+}
+
+/** An area's description plus the single records it covers (Settings > Workspace Permissions shows both). */
+function withRecords(area: string, description: string): string {
+  const kinds = recordKindsOfArea(area as never);
+  return kinds.length ? `${description} Also any single record: ${kinds.map((k) => k.label.toLowerCase()).join(', ')}.` : description;
 }

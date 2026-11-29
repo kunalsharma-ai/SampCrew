@@ -74,6 +74,7 @@ export interface LeaveCalendar { from: string; to: string; weeklyOffs: number[];
 export interface InboxItem {
   id: string;
   resourceType: string;
+  resourceId?: string | null;
   summary: string;
   createdAt: string;
   stepSeq: number;

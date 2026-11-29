@@ -8,6 +8,7 @@ import { assignAssetAction, deleteAssetAction, removeAssetFileAction, returnAsse
 import { AssetDialog } from '../inventory-view';
 import { dateTime, day, EVENT_LABEL, size, today } from '../labels';
 import type { AssetDetail, Category } from '../types';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 type Done = (r: { ok: boolean; message?: string }) => void;
 const cond = (c: string | null) => (c ? ASSET_CONDITION_LABEL[c as keyof typeof ASSET_CONDITION_LABEL] ?? c : '');
@@ -56,7 +57,7 @@ export function AssetView({ a, categories, currency }: { a: AssetDetail; categor
             <CardHeader title="Assignment history" description="Everyone who has held this asset, with their acknowledgement and how it came back." />
             {a.assignments.length ? (
               <Table aria-label="Assignment history">
-                <THead><tr><TH>Employee</TH><TH>Assigned</TH><TH>Acknowledged</TH><TH>Returned</TH></tr></THead>
+                <THead><tr><TH>Employee</TH><TH>Assigned</TH><TH>Acknowledged</TH><TH>Returned</TH><TH /></tr></THead>
                 <TBody>
                   {a.assignments.map((x) => (
                     <TR key={x.id}>
@@ -64,6 +65,7 @@ export function AssetView({ a, categories, currency }: { a: AssetDetail; categor
                       <TD>{day(x.assignedOn)}<div className="text-xs text-fg-muted">{cond(x.conditionAtAssignment)}</div></TD>
                       <TD>{x.acknowledgement ? dateTime(x.acknowledgement.at) : x.requiresAcknowledgement ? <Badge tone="warning">Waiting</Badge> : '—'}</TD>
                       <TD>{x.returnedOn ? <>{day(x.returnedOn)}<div className="text-xs text-fg-muted">{cond(x.conditionAtReturn)}{x.receivedBy ? ` · received by ${x.receivedBy}` : ''}{x.returnNotes ? ` · ${x.returnNotes}` : ''}</div></> : <Badge tone="info">Holding</Badge>}</TD>
+                      <TD className="text-right"><DeleteRecordButton kind="asset-assignment" id={x.id} name={x.employeeName} iconOnly /></TD>
                     </TR>
                   ))}
                 </TBody>

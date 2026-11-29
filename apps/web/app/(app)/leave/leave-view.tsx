@@ -9,6 +9,7 @@ import type { LeaveBalance, LeaveRequest } from '@/lib/types';
 import { RequestsTable } from '../employees/[id]/tabs';
 import { cancelLeaveAction, leaveFormAction, type LeaveRoute, modifyLeaveAction, type Preview, previewLeaveAction, previewModifyLeaveAction, requestLeaveAction, uploadLeaveDocumentAction } from './actions';
 import { FieldInput, RecordFieldsButton } from '@/components/custom-fields-card';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 import { checkFieldValue, type FormView } from '@crew/contracts';
 
 export function ApplyLeave({ balances }: { balances: LeaveBalance[] }) {
@@ -284,6 +285,7 @@ export function MyRequests({ requests, allRequests, balances, hasFields }: { req
                   start(async () => { const res = await cancelLeaveAction(r.id, reason || undefined); if (res.ok) router.refresh(); else setError(res.message); });
                 }}>Cancel</Button>
               )}
+              <DeleteRecordButton kind="leave-request" id={r.id} name={`${r.leaveTypeName} ${r.startDate} to ${r.endDate}`} paths={['/leave']} iconOnly />
             </div>
           );
         }}

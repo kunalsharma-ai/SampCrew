@@ -67,6 +67,111 @@ export interface DeleteAction {
   when?: { field: string; values: readonly (string | boolean | null)[] };
 }
 
+/**
+ * Delete anything (2026-11-28, Kunal): every record of the workspace can be deleted, with the same two checks
+ * (permission from the level above, and the person's own password). The records below had no delete of their own; they
+ * are deleted through one route, DELETE /records/<kind>/<id>, which removes the record and what only exists because of
+ * it (approval requests, balance entries, files, messages), and puts back what it changed (leave balances, the asset
+ * it held). Only three things are never deleted, because the law or the audit needs them: the audit trail, finalised
+ * payroll runs (and the payslips in them) and issued invoices.
+ */
+export interface RecordDeleteKind {
+  kind: string;
+  area: DeleteArea;
+  /** What is deleted, as the password prompt and the audit trail name it. */
+  label: string;
+  /** What else goes with it, for the confirmation text. */
+  alsoDeletes?: string;
+}
+
+const k = (kind: string, area: DeleteArea, label: string, alsoDeletes?: string): RecordDeleteKind => ({ kind, area, label, ...(alsoDeletes ? { alsoDeletes } : {}) });
+
+export const RECORD_DELETE_KINDS: readonly RecordDeleteKind[] = [
+  // people
+  k('employee', 'people', 'Employee', 'their profile, job history, documents, leave, attendance, tasks, requests and other records; their sign-in to this workspace is switched off'),
+  k('employee-task', 'people', 'Task'),
+  k('bgv-case', 'people', 'Background verification', 'its checks, files and agency links'),
+  k('bgv-agency', 'people', 'Verification agency'),
+  k('onboarding-checklist', 'people', 'Onboarding checklist', 'the document requests in it'),
+  k('onboarding-library-request', 'people', 'Onboarding library request'),
+  k('privacy-request', 'people', 'Privacy request', 'its export file'),
+  // organization
+  k('master-value', 'organization', 'Master data value'),
+  // leave
+  k('leave-request', 'leave', 'Leave request', 'its approval and the days it took from the balance, which come back'),
+  k('leave-adjustment', 'leave', 'Leave balance adjustment', 'the days it added or took away'),
+  k('leave-allocation', 'leave', 'Leave allocation'),
+  k('leave-policy', 'leave', 'Leave policy'),
+  k('comp-off-request', 'leave', 'Comp-off request', 'the days it credited'),
+  // attendance
+  k('attendance-day', 'attendance', 'Attendance record of a day', 'the punches of that day'),
+  k('attendance-correction', 'attendance', 'Attendance correction', 'its approval'),
+  k('overtime-claim', 'attendance', 'Overtime claim', 'its approval'),
+  k('shift-swap', 'attendance', 'Shift swap request', 'its approval'),
+  k('shift-assignment', 'attendance', 'Shift assignment'),
+  k('late-reminder', 'attendance', 'Late coming reminder'),
+  k('attendance-penalty', 'attendance', 'Attendance penalty'),
+  k('attendance-kiosk', 'attendance', 'Attendance kiosk'),
+  k('attendance-lock', 'attendance', 'Attendance period lock'),
+  // payroll
+  k('payroll-run', 'payroll', 'Payroll run (not finalised)', 'its payslip drafts and adjustments'),
+  k('expense-claim', 'payroll', 'Expense claim', 'its receipt and approval'),
+  // recruitment
+  k('requisition', 'recruitment', 'Job requisition', 'its job posting, applications, interviews and offers'),
+  k('job-posting', 'recruitment', 'Job posting'),
+  k('application', 'recruitment', 'Application', 'its interviews, feedback and offers'),
+  k('interview', 'recruitment', 'Interview', 'its feedback'),
+  k('offer', 'recruitment', 'Offer', 'its approval'),
+  k('candidate', 'recruitment', 'Candidate', 'their applications, files, notes, activities and follow-ups'),
+  k('career-site', 'recruitment', 'Career site'),
+  k('candidate-activity', 'recruitment', 'Candidate activity'),
+  k('candidate-follow-up', 'recruitment', 'Candidate follow-up'),
+  k('candidate-import', 'recruitment', 'Candidate import'),
+  // performance
+  k('appraisal-cycle', 'performance', 'Appraisal cycle', 'every appraisal in it'),
+  k('appraisal', 'performance', 'Appraisal'),
+  k('review', 'performance', 'Performance review', 'its feedback'),
+  k('recognition', 'performance', 'Recognition'),
+  k('goal-checkin', 'performance', 'Goal check-in'),
+  // learning
+  k('learning-file', 'learning', 'Learning file'),
+  k('learning-enrolment', 'learning', 'Learning enrolment', 'progress and quiz attempts'),
+  // documents
+  k('document-request', 'documents', 'Document request', 'its history'),
+  k('document-category', 'documents', 'Document category'),
+  k('document-type', 'documents', 'Document type'),
+  // communication
+  k('chat-conversation', 'communication', 'Chat conversation', 'every message and file in it'),
+  k('helpdesk-case', 'communication', 'Helpdesk case', 'its messages and history'),
+  k('help-query', 'communication', 'Help query', 'its messages'),
+  k('email-template', 'communication', 'Email template'),
+  // assets
+  k('asset-category', 'assets', 'Asset category'),
+  k('asset-assignment', 'assets', 'Asset assignment record'),
+  // settings
+  k('api-key', 'settings', 'API key'),
+  k('integration-connection', 'settings', 'Integration connection'),
+  k('workflow', 'settings', 'Automation workflow', 'its versions and run history'),
+  k('import-job', 'settings', 'Data import record'),
+  // personal
+  k('notification', 'personal', 'Notification'),
+];
+
+export const RECORD_DELETE_KIND: Record<string, RecordDeleteKind> = Object.fromEntries(RECORD_DELETE_KINDS.map((x) => [x.kind, x]));
+
+/** The records of an area deleted through DELETE /records (for the Delete permissions screens). */
+export const recordKindsOfArea = (area: DeleteArea) => RECORD_DELETE_KINDS.filter((x) => x.area === area);
+
+/** The record kind of an approval request's resource (approval_requests.resource_type), for its Delete button. */
+export const RECORD_KIND_OF_APPROVAL: Record<string, string> = {
+  leave_request: 'leave-request', attendance_correction: 'attendance-correction', overtime_claim: 'overtime-claim', shift_swap: 'shift-swap',
+  expense_claim: 'expense-claim', comp_off: 'comp-off-request', document_request: 'document-request', offer: 'offer', job_requisition: 'requisition',
+  payroll_run: 'payroll-run', onboarding_library_request: 'onboarding-library-request', review: 'review', appraisal: 'appraisal', application: 'application',
+};
+
+/** The API path of a record delete (below /api/v1). */
+export const recordDeletePath = (kind: string, id: string) => `/records/${kind}/${id}`;
+
 const d = (path: string, area: DeleteArea, label: string): DeleteAction => ({ method: 'DELETE', path, area, label });
 const p = (path: string, area: DeleteArea, label: string, when?: DeleteAction['when']): DeleteAction => ({ method: 'POST', path, area, label, ...(when ? { when } : {}) });
 
@@ -167,6 +272,8 @@ export const WORKSPACE_DELETE_ACTIONS: readonly DeleteAction[] = [
   d('me/views/*', 'personal', 'Saved view'),
   d('iq/conversations/*', 'personal', 'AI conversation'),
   d('iq/conversations', 'personal', 'All AI conversations'),
+  // every other record (RECORD_DELETE_KINDS)
+  ...RECORD_DELETE_KINDS.map((x) => d(`records/${x.kind}/*`, x.area, x.label)),
 ];
 
 /** DELETE routes that do not delete a record, with the reason. No permission or password is asked for them. */

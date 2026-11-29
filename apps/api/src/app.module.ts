@@ -95,6 +95,8 @@ import { NotificationsController } from './modules/notifications/notifications.c
 import { OnboardingController } from './modules/onboarding/onboarding.controller';
 import { OnboardingService } from './modules/onboarding/onboarding.service';
 import { TasksController } from './modules/tasks/tasks.controller';
+import { RecordDeletesController } from './modules/record-deletes/record-deletes.controller';
+import { RecordDeletesService } from './modules/record-deletes/record-deletes.service';
 import { ProfileController } from './modules/employees/profile.controller';
 import { ProfileService } from './modules/employees/profile.service';
 import { WorkspaceController } from './modules/workspace/workspace.controller';
@@ -273,6 +275,7 @@ export const CONTROLLERS = [
   WorkspacePermissionsController,
   OnboardingController,
   TasksController,
+  RecordDeletesController,
   ProfileController,
   WorkspaceController,
   AppraisalsController,
@@ -426,6 +429,7 @@ export const CONTROLLERS = [
     SkillCatalogueService,
     OnboardingService,
     TasksService,
+    RecordDeletesService,
     ProfileService,
     WorkspaceService,
     AppraisalsService,

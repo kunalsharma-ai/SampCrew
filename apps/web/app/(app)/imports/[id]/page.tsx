@@ -6,6 +6,7 @@ import { notFound } from 'next/navigation';
 import { load, loadOptional, loadSession } from '@/lib/api';
 import type { Me } from '@/lib/types';
 import { ImportWizard } from './wizard';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 export const metadata: Metadata = { title: 'Import' };
 
@@ -26,6 +27,7 @@ export default async function ImportJobPage({ params }: { params: Promise<{ id: 
         eyebrow={<Link href="/imports" className="hover:underline">Data import</Link>}
         title={`Import #${job.number}: ${what.toLowerCase()}`}
         description={`${job.fileName} · ${job.rowCount.toLocaleString('en-IN')} rows · ${job.headers.length} columns`}
+        actions={job.status !== 'importing' ? <DeleteRecordButton kind="import-job" id={job.id} name={`#${job.number}`} after="/imports" /> : undefined}
       />
       <ImportWizard initial={job} hrWorkspaces={hrWorkspaces} companyWide={companyWide} />
     </>

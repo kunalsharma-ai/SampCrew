@@ -9,6 +9,7 @@ import type { ActionResult } from '@/lib/api';
 import { cancelImportAction, checkImportAction, deleteTemplateAction, runImportAction, uploadImportAction } from '../crm-actions';
 import type { CrmContext } from '../crm-types';
 import { when } from '../crm-ui';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 export interface ImportHistory {
   imports: { id: string; fileName: string; status: string; counts: Record<string, number>; createdAt: string; completedAt: string | null; by: string | null; hrWorkspace: string; duplicateAction: string | null }[];
@@ -207,7 +208,7 @@ export function ImportWizard({ ctx, history }: { ctx: CrmContext; history: Impor
                   <TD className="font-medium">{i.fileName}</TD><TD>{i.hrWorkspace}</TD><TD><Badge tone={STATUS_TONE[i.status] ?? 'neutral'}>{i.status}</Badge></TD>
                   <TD>{i.counts.total ?? 0}</TD><TD>{i.counts.created ?? 0}</TD><TD>{i.counts.updated ?? 0}</TD><TD>{(i.counts.failed ?? 0) + (i.counts.skipped ?? 0) || (i.counts.errors ?? 0)}</TD>
                   <TD>{i.by ?? '—'}</TD><TD className="whitespace-nowrap">{when(i.createdAt)}</TD>
-                  <TD>{i.status === 'completed' && ((i.counts.failed ?? 0) + (i.counts.skipped ?? 0)) > 0 && <a className="text-accent hover:underline" href={`/crm-import/${i.id}/problems`} download>Error report</a>}</TD>
+                  <TD>{i.status === 'completed' && ((i.counts.failed ?? 0) + (i.counts.skipped ?? 0)) > 0 && <a className="text-accent hover:underline" href={`/crm-import/${i.id}/problems`} download>Error report</a>}<DeleteRecordButton kind="candidate-import" id={i.id} name={i.fileName} iconOnly /></TD>
                 </TR>
               ))}
             </TBody>

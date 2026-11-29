@@ -6,6 +6,7 @@ import { load, loadOptional } from '@/lib/api';
 import type { Department, LegalEntity, Location, Pipeline, RecruitPerson, RequisitionDetail } from '@/lib/types';
 import { JobSkills } from './job-skills';
 import { JobView } from './job-view';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 export const metadata: Metadata = { title: 'Job' };
 
@@ -29,7 +30,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
         eyebrow={<span className="font-mono">{req.code}</span>}
         title={req.title}
         description={`${req.departmentName}${req.locationName ? ` · ${req.locationName}` : ''} · Hiring manager ${req.hiringManagerName}`}
-        actions={<Link className="text-sm font-medium text-accent hover:underline" href="/recruitment">All jobs</Link>}
+        actions={<span className="flex flex-wrap items-center gap-2">{<Link className="text-sm font-medium text-accent hover:underline" href="/recruitment">All jobs</Link>}<DeleteRecordButton kind="requisition" id={req.id} name={req.title} after="/recruitment" /></span>}
       />
       <JobView req={req} pipeline={pipeline} show={status} refs={{ departments: departments ?? [], entities: entities ?? [], locations: locations ?? [], people: people ?? [] }} />
       {jobSkills && <JobSkills requisitionId={id} initial={jobSkills} catalogue={skillList?.skills ?? []} />}

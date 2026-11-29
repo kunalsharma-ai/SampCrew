@@ -7,6 +7,8 @@ import Link from 'next/link';
 import type { InboxItem, SameDayLeaveDetails } from '@/lib/types';
 import { leavePenaltyAction } from '../attendance/late/actions';
 import { decideAction } from '../leave/actions';
+import { DeleteRecordButton } from '@/components/delete-record-button';
+import { RECORD_KIND_OF_APPROVAL } from '@crew/contracts';
 
 type Result = { tone: 'success' | 'danger'; text: string };
 
@@ -66,6 +68,9 @@ function Item({ item, result: decidedResult, onDecided }: { item: InboxItem; res
             {' · '}<Link href={`/approvals/${item.id}`} className="font-medium text-accent hover:underline">Details and history</Link>
             {isDocument && <>{' · '}<Link href={`/documents/requests/${item.resourceId}`} className="font-medium text-accent hover:underline">Preview the document</Link></>}
           </p>
+          {RECORD_KIND_OF_APPROVAL[item.resourceType] && item.resourceId && (
+            <DeleteRecordButton className="mt-1 inline-block" kind={RECORD_KIND_OF_APPROVAL[item.resourceType]!} id={item.resourceId} name={item.subjectName ?? undefined} label="Delete the request" paths={['/approvals']} />
+          )}
           {needReason && !result && <Alert tone="danger" className="mt-3">Write the reason for rejecting in the comment box. It is shown to the person who uploaded the document.</Alert>}
           {result ? <Alert tone={result.tone} className="mt-3">{result.text}</Alert> : (
             <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end">

@@ -8,6 +8,7 @@ import { cancelClaimAction, submitClaimAction } from '../payroll/actions';
 import { amount, CLAIM_STATUS, CLAIM_TONE, monthLabel } from '../payroll/labels';
 import type { ExpenseCategory, ExpenseClaim } from '../payroll/types';
 import { useRunner } from '../recruitment/use-runner';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 export function ExpensesView({ view, claims, categories, canApprove, canSubmit, currency }: {
   view: 'mine' | 'approvals' | 'all'; claims: ExpenseClaim[]; categories: ExpenseCategory[]; canApprove: boolean; canSubmit: boolean; currency: string;
@@ -58,6 +59,7 @@ export function ExpensesView({ view, claims, categories, canApprove, canSubmit, 
                           <Button size="sm" loading={pending} onClick={() => run(() => decideAction(c.approvalRequestId!, 'approve'))}>Approve</Button>
                         </span>
                       )}
+                      {view !== 'mine' && <DeleteRecordButton kind="expense-claim" id={c.id} name={`${c.employeeName} ${c.spentOn}`} iconOnly />}
                     </TD>
                   </TR>
                 ))}

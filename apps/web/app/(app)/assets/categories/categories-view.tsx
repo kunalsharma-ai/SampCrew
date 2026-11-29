@@ -4,6 +4,7 @@ import { Plus } from 'lucide-react';
 import { useState, useTransition } from 'react';
 import { saveCategoryAction } from '../actions';
 import type { Category } from '../types';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 export function CategoriesView({ categories }: { categories: Category[] }) {
   const [editing, setEditing] = useState<Category | 'new' | null>(null);
@@ -26,6 +27,7 @@ export function CategoriesView({ categories }: { categories: Category[] }) {
                 <TD className="text-right">
                   <Button size="sm" variant="ghost" onClick={() => setEditing(c)}>Edit</Button>
                   <Button size="sm" variant="ghost" loading={pending} onClick={() => archive(c)}>{c.archived ? 'Restore' : 'Archive'}</Button>
+                  <DeleteRecordButton kind="asset-category" id={c.id} name={c.name} iconOnly />
                 </TD>
               </TR>
             ))}

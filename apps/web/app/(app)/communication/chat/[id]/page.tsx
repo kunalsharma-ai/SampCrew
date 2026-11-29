@@ -6,6 +6,7 @@ import type { Department, Me } from '@/lib/types';
 import { CommTabs } from '../../comm-tabs';
 import type { ConversationDetail, ConversationList } from '../../types';
 import { ChatApp } from '../chat-app';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 export const metadata: Metadata = { title: 'Chat' };
 
@@ -22,7 +23,7 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
   const support = me.levels?.super ? await loadOptional<{ unread: number; allowed: boolean }>('/support/unread') : null;
   return (
     <>
-      <PageHeader title="Communication" description="Chat one to one, in groups and departments, and with the HR team. Every message shows who sent it, their level and workspace." />
+      <PageHeader title="Communication" description="Chat one to one, in groups and departments, and with the HR team. Every message shows who sent it, their level and workspace." actions={isHr ? <DeleteRecordButton kind="chat-conversation" id={id} name={detail.conversation?.title ?? undefined} after="/communication/chat" label="Delete conversation" /> : undefined} />
       <CommTabs active="chat" isHr={isHr} unread={list.unread} superWs={!!me.levels?.super} supportUnread={support?.unread} />
       <ChatApp list={list.items} detail={detail} isHr={isHr} departments={(departments ?? []).map((d) => ({ id: d.id, name: d.name }))} startNew={false} me={me.membership.id} support={support?.allowed ? { unread: support.unread } : null} />
     </>

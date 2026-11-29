@@ -48,6 +48,7 @@ const FOUNDATION: Record<string, string> = {
   RolesController: 'Viewing roles; creating custom roles is the custom_roles module',
   PermissionsController: 'The permission catalogue',
   NotificationsController: 'In-app notifications from every module',
+  RecordDeletesController: 'Deleting single records of every module, each checked against that module\'s own permission and delete area',
   OrganizationController: 'Company structure',
   LegalentitiesController: 'Company structure (a second legal entity is the multi_entity module, enforced in OrganizationService)',
   BusinessunitsController: 'Company structure',

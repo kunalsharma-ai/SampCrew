@@ -7,6 +7,7 @@ import type { LeaveRequest, Me } from '@/lib/types';
 import { AuthorityStatus } from '../../authority-status';
 import { policyLines } from '../../manage/policy-text';
 import { CancelRequest } from './cancel';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 export const metadata: Metadata = { title: 'Leave application' };
 
@@ -28,7 +29,7 @@ export default async function LeaveRequestPage({ params }: { params: Promise<{ i
         eyebrow={r.reference}
         title={`${r.leaveTypeName}: ${dates}`}
         description={`${mine ? 'Your application' : `${r.employeeName}’s application`} for ${r.days} days, sent to ${r.approvalRouteLabel ?? 'approval'}${r.reviewerHrWorkspaceName ? ` (${r.reviewerHrWorkspaceName})` : ''}.`}
-        actions={<div className="flex items-center gap-2"><StatusPill status={r.status} />{canCancel && <CancelRequest id={r.id} />}</div>}
+        actions={<div className="flex items-center gap-2"><StatusPill status={r.status} />{canCancel && <CancelRequest id={r.id} />}<DeleteRecordButton kind="leave-request" id={r.id} name={`${r.startDate} to ${r.endDate}`} after="/leave" /></div>}
       />
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="grid gap-6 lg:col-span-2">

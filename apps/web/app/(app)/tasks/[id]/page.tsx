@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { load } from '@/lib/api';
 import type { WorkTaskDetail } from '@/lib/types';
 import { TaskDetail } from './task-detail';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 export const metadata: Metadata = { title: 'Task' };
 
@@ -17,7 +18,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         eyebrow={task.category === 'hr' ? 'HR task' : 'Manager task'}
         title={task.title}
         description={task.isMine ? `From ${task.assignedBy ?? 'HR'}` : `For ${task.employeeName ?? 'an employee'}${task.departmentName ? `, ${task.departmentName}` : ''}`}
-        actions={<Link className="text-sm font-medium text-accent hover:underline" href={back}>All tasks</Link>}
+        actions={<span className="flex flex-wrap items-center gap-2">{<Link className="text-sm font-medium text-accent hover:underline" href={back}>All tasks</Link>}<DeleteRecordButton kind="employee-task" id={task.id} name={task.title} after={back} /></span>}
       />
       <TaskDetail task={task} />
     </>

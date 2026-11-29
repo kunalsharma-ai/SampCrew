@@ -1,3 +1,4 @@
+import { RECORD_KIND_OF_APPROVAL } from '@crew/contracts';
 import { useState } from 'react';
 import { ApiError } from '../src/lib/api';
 import { useSession } from '../src/lib/session';
@@ -5,6 +6,7 @@ import type { InboxItem } from '../src/lib/types';
 import { Button, Card, Empty, Field, fmt, Loading, Notice, Row, Screen, Text, useLoad, CardTitle } from '../src/ui';
 import { ModuleGate } from '../src/ui/kit';
 import { ModuleNotices } from '../src/ui/module-notices';
+import { DeleteRecordButton } from '../src/ui/delete-record';
 
 /** Requests waiting for my decision: leave, corrections, overtime, expenses and the rest. */
 function ApprovalsBody() {
@@ -46,6 +48,7 @@ function ApprovalsBody() {
             <Button title="Approve" busy={busy === `${i.id}:approve`} onPress={() => decide(i, 'approve')} />
             <Button title="Reject" kind="secondary" busy={busy === `${i.id}:reject`} onPress={() => decide(i, 'reject')} />
           </Row>
+          {RECORD_KIND_OF_APPROVAL[i.resourceType] && i.resourceId && <DeleteRecordButton kind={RECORD_KIND_OF_APPROVAL[i.resourceType]!} id={i.resourceId} title={`Delete this ${i.label.toLowerCase()}`} onDeleted={() => { setMsg({ tone: 'ok', text: `Deleted: ${i.label.toLowerCase()} from ${i.requestedBy}.` }); void reload(); }} testID="approval-delete" />}
         </Card>
       ))}
     </Screen>

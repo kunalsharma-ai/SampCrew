@@ -6,6 +6,7 @@ import { connectSlackAction, disconnectAction, testConnectionAction } from '../a
 import { when } from '../labels';
 import type { Connection, ConnectionLog } from '../types';
 import { loadConnectionLogsAction } from './logs-action';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 const SLACK_RE = /^https:\/\/hooks\.slack\.com\/services\/T[A-Z0-9]+\/B[A-Z0-9]+\/[A-Za-z0-9]+$/;
 
@@ -38,6 +39,7 @@ export function SlackView({ connections }: { connections: Connection[] }) {
                     <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => testConnectionAction(c.id))}>Send test message</Button>
                     <Button size="sm" variant="ghost" disabled={pending} onClick={async () => { if (logs?.id === c.id) return setLogs(null); const r = await loadConnectionLogsAction(c.id); setLogs({ id: c.id, rows: r.ok ? r.data ?? [] : [] }); }}>{logs?.id === c.id ? 'Hide log' : 'Log'}</Button>
                     <Button size="sm" variant="ghost" disabled={pending} onClick={() => { if (confirm(`Disconnect "${c.name}"? The stored webhook URL is deleted.`)) run(() => disconnectAction(c.id)); }}>Disconnect</Button>
+                    <DeleteRecordButton kind="integration-connection" id={c.id} name={c.name} iconOnly />
                   </TD>
                 </TR>
               ))}
