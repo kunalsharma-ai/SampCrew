@@ -1046,7 +1046,7 @@ export const WEB_HELP: HelpContent = {
     },
     '/settings/integrations': {
       title: 'API & Integrations',
-      what: 'Your company connects its own systems here: chat, SMS and WhatsApp, CRM, payroll and accounting, storage, AI, automation and more. Each company\'s connections are its own; SampCrew staff decide what your plan offers but never see or enter your details.',
+      what: 'Your company connects its own systems here: chat, SMS and WhatsApp, CRM, payroll and accounting, storage, AI, automation and more. The connections are yours alone; SampCrew decides what your plan offers but never sees your details.',
       how: 'Browse the catalogue, press Connect and follow the three steps. Details are tested before anything is saved and keys are encrypted. Then choose which HR Workspaces and whether Employee Workspace may use it.',
       where: 'For the Super Workspace only, with two-step verification.',
     },
@@ -2157,6 +2157,28 @@ export const WEB_HELP: HelpContent = {
     },
     '/settings/ai/activity/[id]': {
       sections: { Details: { what: 'Who asked, the feature, the time and credits used.' } },
+    },
+    '/settings/integrations': {
+      sections: {
+        'This month': { what: 'Calls, messages and events your connections made this month, against your plan limits.' },
+        'Calls per day': { what: 'How many calls your connections made each day, with errors marked.' },
+        'Activity & errors': { what: 'The latest calls and events from every connection, with any error and its reason.', how: 'Open a row to see its connection.' },
+        Disconnected: { what: 'Connections that were disconnected. Their stored details are deleted.', how: 'Reconnect with new details at any time.' },
+        'Read SampCrew from your systems': { what: 'Your own systems can read SampCrew data with a REST API key.', how: 'Manage API keys makes one; give it only the scopes it needs.' },
+        'Receive SampCrew events': { what: 'SampCrew sends events, such as a new hire or approved leave, to an address you give, signed so you can check them.' },
+        'Send data into SampCrew': { what: 'Connect an Incoming webhook from the catalogue: SampCrew makes a private address and key, and checks and logs every call.' },
+        'Call any API through SampCrew': { what: 'Connect a Custom API: the key stays encrypted on the server, and the people you share it with call it without seeing the key.' },
+      },
+    },
+    '/settings/integrations/connections/[id]': {
+      sections: {
+        'At a glance': { what: 'Its status, last test, who connected it and how much it was used.' },
+        'Connection test': { what: 'The result of the last test with the stored details.', how: 'Test now checks it again.' },
+        Details: { what: 'The stored details. Secrets show their last characters only.', how: 'Changed details are tested before they are saved.' },
+        'Who may use it': { what: 'Which HR Workspaces, and whether Employee Workspace, may use this connection.' },
+        Reconnect: { what: 'Enter new details to connect it again; they are tested first.' },
+        Disconnect: { what: 'Deletes the stored details and stops every call. History is kept.' },
+      },
     },
     '/settings/integrations/webhooks/[id]': {
       sections: { Settings: { what: 'Address, events and signing secret for this endpoint.' } },
