@@ -79,7 +79,7 @@ const SETTINGS: NavItem = {
       { href: '/settings/ai/activity', label: 'AI activity', icon: 'bot', permission: 'audit:read', feature: 'ai_copilot' },
       // Security
       { href: '/settings/single-sign-on', label: 'Single sign-on', icon: 'lock-keyhole', permission: 'security:manage', feature: 'sso' },
-      { href: '/settings/integrations', label: 'Integrations', icon: 'plug', permission: 'integrations:manage', feature: 'integrations_advanced' },
+      { href: '/settings/integrations', label: 'API & Integrations', icon: 'plug', permission: 'integrations:manage', keywords: 'integrations api connect slack teams whatsapp sms crm hubspot zoho salesforce payroll tally storage drive sharepoint webhook zapier sampconnect claude custom api catalogue' },
       { href: '/settings/password-resets', label: 'Password resets', icon: 'key', permission: 'users:read', superOnly: true },
       // Your account
       { href: '/settings/home', label: 'Home dashboard', icon: 'layout-grid', adminOnly: true, keywords: 'dashboard cards counts widgets home page setup' },
@@ -146,6 +146,7 @@ export const NAV: NavGroup[] = [
       { href: '/announcements', label: 'Announcements', icon: 'megaphone', permission: 'announcements:read', feature: 'announcements' },
       { href: '/documents', label: 'Documents', icon: 'file-stack', permission: 'documents:read', feature: 'documents' },
       { href: '/notifications', label: 'Notifications', icon: 'bell' },
+      { href: '/integrations', label: 'Shared integrations', icon: 'plug', hiddenWith: 'integrations:manage', keywords: 'integrations shared send message chat api' },
       // The Super Workspace's private chat with the SampCrew Console Admin team (every plan; not a Communication part).
       { href: '/support', label: 'SampCrew Support', icon: 'headset', superOnly: true },
       // Help & Support: guides, FAQs and tutorials for what this person can use, and Raise a Query (every level).

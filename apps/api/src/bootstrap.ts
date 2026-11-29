@@ -21,6 +21,8 @@ export function configureApp(app: INestApplication) {
   // Career Enquiry intake: a website may send the CV inside the JSON (base64), so allow up to 8 MB there only.
   app.use('/api/v1/public/career-intake', (req: IncomingMessage & { body?: unknown; _body?: boolean }, res: ServerResponse, next: (err?: unknown) => void) =>
     /json/i.test(req.headers['content-type'] ?? '') ? readJsonUpTo(8 * 1024 * 1024)(req, res, next) : next());
+  // Incoming webhooks and SampConnect actions are checked against their exact bytes.
+  app.use('/api/v1/hub-in', readRawJson);
   app.use(helmet());
   app.enableCors({ origin: config.corsOrigins, credentials: false, allowedHeaders: ['authorization', 'content-type', 'idempotency-key', 'x-request-id', 'x-crew-client'] });
   const httpAdapter = app.getHttpAdapter().getInstance() as { set: (k: string, v: unknown) => void; get: (path: string, h: (req: unknown, res: { json: (b: unknown) => void }) => void) => void };

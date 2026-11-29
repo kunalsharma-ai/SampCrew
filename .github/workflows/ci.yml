@@ -388,6 +388,16 @@ jobs:
           node apps/api/dist/main.js > api.log 2>&1 &
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login http-get://localhost:3001/login
           pnpm e2e:platform-integrations
+      - name: API & Integrations hub end-to-end flow (Super Workspace connects, Console offers; local stand-in on 4050)
+        # The flow runs one local stand-in for every outside system (automation webhook, a REST API, SampConnect).
+        # Loopback addresses need INTEGRATIONS_ALLOW_PRIVATE_URLS, refused outside local and test. Fresh demo data:
+        # the owner and the console admin enrol MFA in the flow.
+        run: |
+          pkill -f "dist/main.js" || true
+          pnpm db:reset
+          INTEGRATIONS_ALLOW_PRIVATE_URLS=true node apps/api/dist/main.js > api.log 2>&1 &
+          npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login http-get://localhost:3001/login
+          pnpm e2e:integration-hub
       - name: Billing with online payment (local Razorpay stand-in, keys typed into the Console)
         # The flow starts e2e/payments-stub.cjs on 4060 itself; no real Razorpay keys, money or network are used.
         # Needs a console admin and owner without MFA, so it runs on a fresh database.

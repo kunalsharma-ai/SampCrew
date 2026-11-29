@@ -80831,6 +80831,1739 @@
         }
       }
     },
+    "/api/v1/integration-hub/catalogue": {
+      "get": {
+        "tags": [
+          "IntegrationHub"
+        ],
+        "summary": "Every integration on offer to this company: category, how far it is built, setup steps, whether the plan includes it, and how many are connected",
+        "operationId": "IntegrationHub_catalogue",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration-hub/connections": {
+      "get": {
+        "tags": [
+          "IntegrationHub"
+        ],
+        "summary": "Connected and disconnected integrations (secrets show their last characters only)",
+        "operationId": "IntegrationHub_list",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "IntegrationHub"
+        ],
+        "summary": "Connect an integration. The details are tested first; nothing is saved if the test fails. An incoming webhook's key is in this response only.",
+        "operationId": "IntegrationHub_connect",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]{1,60}$"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 80
+                  },
+                  "values": {
+                    "default": {},
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z][A-Za-z0-9_]{0,40}$"
+                    },
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 4000
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "share": {
+                    "type": "object",
+                    "properties": {
+                      "hr": {
+                        "type": "string",
+                        "enum": [
+                          "off",
+                          "use",
+                          "full"
+                        ]
+                      },
+                      "hrWorkspaceIds": {
+                        "anyOf": [
+                          {
+                            "maxItems": 200,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "employee": {
+                        "type": "string",
+                        "enum": [
+                          "off",
+                          "use"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "hr",
+                      "hrWorkspaceIds",
+                      "employee"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "provider",
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration-hub/connections/{id}": {
+      "get": {
+        "tags": [
+          "IntegrationHub"
+        ],
+        "summary": "One connection with its sharing, last test and this month's usage",
+        "operationId": "IntegrationHub_get",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "IntegrationHub"
+        ],
+        "summary": "Rename, change details or reconnect. New details are tested before they are saved; secrets left empty keep the saved ones.",
+        "operationId": "IntegrationHub_update",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 80
+                  },
+                  "values": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z][A-Za-z0-9_]{0,40}$"
+                    },
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 4000
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration-hub/test": {
+      "post": {
+        "tags": [
+          "IntegrationHub"
+        ],
+        "summary": "Test the details on screen with one small read-only request, without saving them",
+        "operationId": "IntegrationHub_test",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]{1,60}$"
+                  },
+                  "values": {
+                    "default": {},
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z][A-Za-z0-9_]{0,40}$"
+                    },
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 4000
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "connectionId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": [
+                  "provider"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration-hub/connections/{id}/test": {
+      "post": {
+        "tags": [
+          "IntegrationHub"
+        ],
+        "summary": "Test a saved connection again",
+        "operationId": "IntegrationHub_testSaved",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration-hub/connections/{id}/share": {
+      "put": {
+        "tags": [
+          "IntegrationHub"
+        ],
+        "summary": "Choose which HR Workspaces and whether Employee Workspace may use this connection (never its details)",
+        "operationId": "IntegrationHub_share",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "hr": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "use",
+                      "full"
+                    ]
+                  },
+                  "hrWorkspaceIds": {
+                    "anyOf": [
+                      {
+                        "maxItems": 200,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "employee": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "use"
+                    ]
+                  }
+                },
+                "required": [
+                  "hr",
+                  "hrWorkspaceIds",
+                  "employee"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration-hub/connections/{id}/rotate-key": {
+      "post": {
+        "tags": [
+          "IntegrationHub"
+        ],
+        "summary": "Make a new key for the other system to call SampCrew with (incoming webhook, SampConnect). Shown once; the old key stops at once.",
+        "operationId": "IntegrationHub_rotate",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration-hub/connections/{id}/disconnect": {
+      "post": {
+        "tags": [
+          "IntegrationHub"
+        ],
+        "summary": "Disconnect and delete the stored details. The connection and its history stay, ready to reconnect.",
+        "operationId": "IntegrationHub_disconnect",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration-hub/activity": {
+      "get": {
+        "tags": [
+          "IntegrationHub"
+        ],
+        "summary": "Integration activity: tests, connects, calls, messages, events and incoming calls, newest first",
+        "operationId": "IntegrationHub_activity",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "connectionId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "failedOnly",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration-hub/usage": {
+      "get": {
+        "tags": [
+          "IntegrationHub"
+        ],
+        "summary": "API usage this month against the plan limit, per day and per connection",
+        "operationId": "IntegrationHub_usage",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration-hub/use": {
+      "get": {
+        "tags": [
+          "IntegrationUse"
+        ],
+        "summary": "Integrations the signed-in person may use, and how (no details or keys)",
+        "operationId": "IntegrationUse_shared",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration-hub/use/{id}/message": {
+      "post": {
+        "tags": [
+          "IntegrationUse"
+        ],
+        "summary": "Send a message through a shared integration (chat, SMS, WhatsApp, automation webhook)",
+        "operationId": "IntegrationUse_message",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "to": {
+                    "type": "string",
+                    "maxLength": 60
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration-hub/use/{id}/call": {
+      "post": {
+        "tags": [
+          "IntegrationUse"
+        ],
+        "summary": "Call the integration's API through SampCrew's relay. Shared for \"use\": GET only.",
+        "operationId": "IntegrationUse_call",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "GET",
+                      "POST",
+                      "PUT",
+                      "PATCH",
+                      "DELETE"
+                    ]
+                  },
+                  "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000,
+                    "pattern": "^\\/(?!\\/)[^\\s]*$"
+                  },
+                  "body": {}
+                },
+                "required": [
+                  "method",
+                  "path"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hub-in/sampconnect/{id}/connect/health": {
+      "get": {
+        "tags": [
+          "IntegrationInbound"
+        ],
+        "summary": "SampConnect checks its connection to SampCrew (Authorization: Bearer <key from SampCrew>)",
+        "operationId": "IntegrationInbound_health",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hub-in/sampconnect/{id}/connect/actions": {
+      "post": {
+        "tags": [
+          "IntegrationInbound"
+        ],
+        "summary": "Actions from SampConnect (approval decided, task created), signed with Sampledge-Signature",
+        "operationId": "IntegrationInbound_action",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hub-in/{id}": {
+      "post": {
+        "tags": [
+          "IntegrationInbound"
+        ],
+        "summary": "A company's incoming webhook (Authorization: Bearer <key>). Every call is logged.",
+        "operationId": "IntegrationInbound_incoming",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/integration-catalogue": {
+      "get": {
+        "tags": [
+          "Platform: IntegrationCatalogue"
+        ],
+        "summary": "The master catalogue (built-in and Console-made providers), how many companies use each, and every plan's rule",
+        "description": "SAMPLEDGE platform realm (console token, MFA required).",
+        "operationId": "PlatformIntegrationCatalogue_catalogue",
+        "security": [
+          {
+            "platformBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/integration-catalogue/providers/{key}/state": {
+      "put": {
+        "tags": [
+          "Platform: IntegrationCatalogue"
+        ],
+        "summary": "Offer or hide a provider for every company (hidden: existing connections stop being usable)",
+        "description": "SAMPLEDGE platform realm (console token, MFA required).",
+        "operationId": "PlatformIntegrationCatalogue_state",
+        "security": [
+          {
+            "platformBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "offered",
+                      "hidden"
+                    ]
+                  }
+                },
+                "required": [
+                  "state"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/integration-catalogue/providers": {
+      "post": {
+        "tags": [
+          "Platform: IntegrationCatalogue"
+        ],
+        "summary": "Define a new provider (address, authentication, test request, instructions). It starts hidden.",
+        "description": "SAMPLEDGE platform realm (console token, MFA required).",
+        "operationId": "PlatformIntegrationCatalogue_create",
+        "security": [
+          {
+            "platformBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 60
+                  },
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "communication",
+                      "email_calendar",
+                      "video",
+                      "crm",
+                      "hr",
+                      "attendance",
+                      "recruitment",
+                      "verification",
+                      "payroll",
+                      "finance",
+                      "payments",
+                      "banking",
+                      "storage",
+                      "esign",
+                      "productivity",
+                      "identity",
+                      "analytics",
+                      "developer",
+                      "ai",
+                      "automation",
+                      "survey",
+                      "learning",
+                      "support",
+                      "maps",
+                      "website",
+                      "sampledge",
+                      "custom"
+                    ]
+                  },
+                  "description": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 300
+                  },
+                  "baseUrl": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": ""
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 300,
+                        "format": "uri"
+                      }
+                    ]
+                  },
+                  "auth": {
+                    "type": "string",
+                    "enum": [
+                      "bearer",
+                      "header",
+                      "query",
+                      "basic",
+                      "none"
+                    ]
+                  },
+                  "authName": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 60,
+                    "pattern": "^[A-Za-z0-9_-]*$"
+                  },
+                  "testPath": {
+                    "default": "",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": ""
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 300,
+                        "pattern": "^\\/[^\\s]*$"
+                      }
+                    ]
+                  },
+                  "docsUrl": {
+                    "default": "",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": ""
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 300,
+                        "format": "uri"
+                      }
+                    ]
+                  },
+                  "instructions": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 1500
+                  },
+                  "extraFields": {
+                    "default": [],
+                    "maxItems": 5,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-zA-Z0-9]{1,30}$"
+                        },
+                        "label": {
+                          "type": "string",
+                          "minLength": 2,
+                          "maxLength": 60
+                        },
+                        "secret": {
+                          "default": false,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "label"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "name",
+                  "category",
+                  "description",
+                  "baseUrl",
+                  "auth"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/integration-catalogue/providers/{key}": {
+      "put": {
+        "tags": [
+          "Platform: IntegrationCatalogue"
+        ],
+        "summary": "Change a Console-made provider",
+        "description": "SAMPLEDGE platform realm (console token, MFA required).",
+        "operationId": "PlatformIntegrationCatalogue_updateProvider",
+        "security": [
+          {
+            "platformBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 60
+                  },
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "communication",
+                      "email_calendar",
+                      "video",
+                      "crm",
+                      "hr",
+                      "attendance",
+                      "recruitment",
+                      "verification",
+                      "payroll",
+                      "finance",
+                      "payments",
+                      "banking",
+                      "storage",
+                      "esign",
+                      "productivity",
+                      "identity",
+                      "analytics",
+                      "developer",
+                      "ai",
+                      "automation",
+                      "survey",
+                      "learning",
+                      "support",
+                      "maps",
+                      "website",
+                      "sampledge",
+                      "custom"
+                    ]
+                  },
+                  "description": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 300
+                  },
+                  "baseUrl": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": ""
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 300,
+                        "format": "uri"
+                      }
+                    ]
+                  },
+                  "auth": {
+                    "type": "string",
+                    "enum": [
+                      "bearer",
+                      "header",
+                      "query",
+                      "basic",
+                      "none"
+                    ]
+                  },
+                  "authName": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 60,
+                    "pattern": "^[A-Za-z0-9_-]*$"
+                  },
+                  "testPath": {
+                    "default": "",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": ""
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 300,
+                        "pattern": "^\\/[^\\s]*$"
+                      }
+                    ]
+                  },
+                  "docsUrl": {
+                    "default": "",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": ""
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 300,
+                        "format": "uri"
+                      }
+                    ]
+                  },
+                  "instructions": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 1500
+                  },
+                  "extraFields": {
+                    "default": [],
+                    "maxItems": 5,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-zA-Z0-9]{1,30}$"
+                        },
+                        "label": {
+                          "type": "string",
+                          "minLength": 2,
+                          "maxLength": 60
+                        },
+                        "secret": {
+                          "default": false,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "label"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "name",
+                  "category",
+                  "description",
+                  "baseUrl",
+                  "auth"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/integration-catalogue/plans/{planKey}": {
+      "put": {
+        "tags": [
+          "Platform: IntegrationCatalogue"
+        ],
+        "summary": "Which categories and providers a plan includes, which are paid add-ons, and its connection and API call limits",
+        "description": "SAMPLEDGE platform realm (console token, MFA required).",
+        "operationId": "PlatformIntegrationCatalogue_plan",
+        "security": [
+          {
+            "platformBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "planKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "all",
+                      "selected"
+                    ]
+                  },
+                  "categories": {
+                    "maxItems": 27,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "communication",
+                        "email_calendar",
+                        "video",
+                        "crm",
+                        "hr",
+                        "attendance",
+                        "recruitment",
+                        "verification",
+                        "payroll",
+                        "finance",
+                        "payments",
+                        "banking",
+                        "storage",
+                        "esign",
+                        "productivity",
+                        "identity",
+                        "analytics",
+                        "developer",
+                        "ai",
+                        "automation",
+                        "survey",
+                        "learning",
+                        "support",
+                        "maps",
+                        "website",
+                        "sampledge",
+                        "custom"
+                      ]
+                    }
+                  },
+                  "providers": {
+                    "maxItems": 400,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{1,60}$"
+                    }
+                  },
+                  "addonProviders": {
+                    "maxItems": 400,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{1,60}$"
+                    }
+                  },
+                  "maxConnections": {
+                    "type": "integer",
+                    "minimum": -1,
+                    "maximum": 10000
+                  },
+                  "monthlyCalls": {
+                    "type": "integer",
+                    "minimum": -1,
+                    "maximum": 100000000
+                  }
+                },
+                "required": [
+                  "mode",
+                  "categories",
+                  "providers",
+                  "addonProviders",
+                  "maxConnections",
+                  "monthlyCalls"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/integration-catalogue/companies/{id}": {
+      "get": {
+        "tags": [
+          "Platform: IntegrationCatalogue"
+        ],
+        "summary": "One company: what it may use and why, what it has connected (no details) and its usage",
+        "description": "SAMPLEDGE platform realm (console token, MFA required).",
+        "operationId": "PlatformIntegrationCatalogue_company",
+        "security": [
+          {
+            "platformBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Platform: IntegrationCatalogue"
+        ],
+        "summary": "Grant add-ons, block providers or categories, switch actions off and change limits for one company",
+        "description": "SAMPLEDGE platform realm (console token, MFA required).",
+        "operationId": "PlatformIntegrationCatalogue_setCompany",
+        "security": [
+          {
+            "platformBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "granted": {
+                    "maxItems": 400,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{1,60}$"
+                    }
+                  },
+                  "blocked": {
+                    "maxItems": 400,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{1,60}$"
+                    }
+                  },
+                  "blockedCategories": {
+                    "maxItems": 27,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "communication",
+                        "email_calendar",
+                        "video",
+                        "crm",
+                        "hr",
+                        "attendance",
+                        "recruitment",
+                        "verification",
+                        "payroll",
+                        "finance",
+                        "payments",
+                        "banking",
+                        "storage",
+                        "esign",
+                        "productivity",
+                        "identity",
+                        "analytics",
+                        "developer",
+                        "ai",
+                        "automation",
+                        "survey",
+                        "learning",
+                        "support",
+                        "maps",
+                        "website",
+                        "sampledge",
+                        "custom"
+                      ]
+                    }
+                  },
+                  "restricted": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{1,60}$"
+                    },
+                    "additionalProperties": {
+                      "maxItems": 5,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "message",
+                          "call",
+                          "events",
+                          "inbound",
+                          "ai"
+                        ]
+                      }
+                    }
+                  },
+                  "maxConnections": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -1,
+                        "maximum": 10000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "monthlyCalls": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -1,
+                        "maximum": 100000000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "note": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "granted",
+                  "blocked",
+                  "blockedCategories",
+                  "restricted",
+                  "maxConnections",
+                  "monthlyCalls"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/security/sso": {
       "get": {
         "tags": [

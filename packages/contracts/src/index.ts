@@ -109,3 +109,4 @@ export * from './requests';
 export * from './request-center';
 export * from './career-enquiry';
 export * from './work-schedules';
+export * from './integration-hub';

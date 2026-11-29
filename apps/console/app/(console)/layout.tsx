@@ -24,6 +24,7 @@ const NAV: (Omit<NavGroup, 'items'> & { items: (NavGroup['items'][number] & { ca
     { href: '/features', label: 'Feature management', icon: 'toggle', cap: 'tenants:read' },
     { href: '/devices', label: 'Attendance machines', icon: 'fingerprint', cap: 'tenants:read' },
     { href: '/career-integrations', label: 'Career integrations', icon: 'globe', cap: 'tenants:read' },
+    { href: '/integration-catalogue', label: 'Integration catalogue', icon: 'grid', cap: 'tenants:read' },
   ] },
   { label: 'Revenue', items: [
     { href: '/plans', label: 'Plans & pricing', icon: 'tag', cap: 'billing:read' },
@@ -43,7 +44,7 @@ const NAV: (Omit<NavGroup, 'items'> & { items: (NavGroup['items'][number] & { ca
   ] },
   { label: 'Platform', items: [
     { href: '/health', label: 'System health', icon: 'activity', cap: 'health:read' },
-    { href: '/integrations', label: 'Integrations', icon: 'plug', cap: 'health:read' },
+    { href: '/integrations', label: 'Platform services', icon: 'plug', cap: 'health:read' },
     { href: '/statutory-packs', label: 'Payroll country packs', icon: 'globe', cap: 'tenants:read' },
     { href: '/settings', label: 'Settings', icon: 'settings', cap: 'tenants:read' },
     { href: '/help', label: 'Help & Support', icon: 'lifebuoy' },

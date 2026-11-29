@@ -59,6 +59,7 @@
     "e2e:leave": "node e2e/leave-flow.cjs",
     "e2e:ai": "node e2e/ai-flow.cjs",
     "e2e:integrations": "node e2e/integrations-flow.cjs",
+    "e2e:integration-hub": "node e2e/integration-hub-flow.cjs",
     "e2e:enterprise": "node e2e/enterprise-flow.cjs",
     "e2e:experience": "node e2e/experience-flow.cjs",
     "e2e:neon": "node e2e/neon-flow.cjs",

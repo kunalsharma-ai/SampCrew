@@ -1,4 +1,4 @@
-import type { TenantMailView } from '@crew/contracts';
+import { MAIL_PRESETS, type TenantMailView } from '@crew/contracts';
 import { Alert, PageHeader } from '@crew/ui';
 import type { Metadata } from 'next';
 import { load } from '@/lib/api';
@@ -13,7 +13,9 @@ export const metadata: Metadata = { title: 'Email setup' };
  * people from the company's address. Without it, SAMPLEDGE's server is used when it is set up; with neither, nothing
  * is sent and this page says so.
  */
-export default async function EmailSetupPage() {
+export default async function EmailSetupPage({ searchParams }: { searchParams: Promise<{ preset?: string }> }) {
+  const { preset } = await searchParams;
+  const chosen = preset && Object.hasOwn(MAIL_PRESETS, preset) ? MAIL_PRESETS[preset]! : null;
   const me = await load<Me>('/me');
   if (!can(me, 'mail:configure')) {
     return (
@@ -30,7 +32,8 @@ export default async function EmailSetupPage() {
         title="Email setup"
         description="Connect your company's email server so SampCrew sends invitations, verification and password reset emails, and notices from your own address."
       />
-      <MailSetupView view={view} me={{ email: me.user.email }} />
+      {chosen && <Alert tone="info" title={`Setting up ${chosen.name}`}>{chosen.hint}</Alert>}
+      <MailSetupView view={view} me={{ email: me.user.email }} preset={chosen} />
     </>
   );
 }

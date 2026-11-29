@@ -15,6 +15,8 @@ import { FEATURE_KEY, PUBLIC_KEY, REALM_KEY } from '../src/platform/authz/decora
 
 /** Workspace routes that are part of the foundation every plan includes, by controller, with the reason. */
 const FOUNDATION: Record<string, string> = {
+  IntegrationHubController: 'API & Integrations: each provider is checked against the plan rule and the Console\'s company access in HubAccessService (basic providers on every plan, the rest by plan or add-on)',
+  IntegrationUseController: 'Using a shared integration: the same per-provider plan and company check (HubService.prepareUse)',
   AuthController: 'Sign-in, sign-out, invitations and workspace switching',
   MailSetupController: 'The company email server invitations and password resets go out by, needed on every plan',
   EmailTemplatesController: 'The company email design used for invitations, password resets and notices, which every plan sends',
@@ -79,6 +81,7 @@ const FOUNDATION_ROUTES: Record<string, string> = {
 
 /** Public routes (no session). Each one checks the plan of the workspace it belongs to in its service, or needs none. */
 const PUBLIC_CHECKED_IN_SERVICE: Record<string, string> = {
+  IntegrationInboundController: 'the connection\'s own key, then the provider\'s plan and company access (SampConnectService.inboundConnection)',
   HealthController: 'none (liveness and readiness)',
   AuthController: 'none (sign-in); single sign-on checks the sso module',
   KioskController: 'attendance_advanced (AttendanceService.kioskDisplay)',

@@ -1045,10 +1045,22 @@ export const WEB_HELP: HelpContent = {
       where: 'For IT admins.',
     },
     '/settings/integrations': {
-      title: 'Integrations',
-      what: 'Connect SampCrew to other systems: API keys, webhooks and Slack.',
-      how: 'Open the integration you need. Only workspace owners can change these.',
-      where: 'For IT and workspace owners.',
+      title: 'API & Integrations',
+      what: 'Your company connects its own systems here: chat, SMS and WhatsApp, CRM, payroll and accounting, storage, AI, automation and more. Each company\'s connections are its own; SampCrew staff decide what your plan offers but never see or enter your details.',
+      how: 'Browse the catalogue, press Connect and follow the three steps. Details are tested before anything is saved and keys are encrypted. Then choose which HR Workspaces and whether Employee Workspace may use it.',
+      where: 'For the Super Workspace only, with two-step verification.',
+    },
+    '/settings/integrations/connections/[id]': {
+      title: 'Integration connection',
+      what: 'One connection: its last test, details (secrets show their last characters only), sharing, usage and every call it made.',
+      how: 'Test now checks it again. Changed details are tested before they are saved. Disconnect deletes the stored details; reconnect with new ones later.',
+      where: 'Opened from API & Integrations.',
+    },
+    '/integrations': {
+      title: 'Shared integrations',
+      what: 'Systems your Super Workspace connected and shared with you, such as a chat channel, an automation or an API.',
+      how: 'Pick one and send a message or make a call. SampCrew adds the key on its server, so you never see it.',
+      where: 'For HR Workspace and Employee Workspace people the Super Workspace shared an integration with.',
     },
     '/settings/integrations/api-keys': {
       title: 'API keys',
