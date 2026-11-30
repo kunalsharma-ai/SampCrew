@@ -181,6 +181,8 @@ async function download(p, button) {
     await owner.locator('[data-testid=attendance-filters] select[name=status]').selectOption('absent');
     await owner.getByRole('button', { name: 'Apply' }).click();
     await owner.waitForURL(/hrWorkspaceId=/);
+    // On the first of a month nobody has an absent day in it yet: look at the month before.
+    if (new Date(Date.now() + 330 * 60_000).getUTCDate() === 1) { const u = new URL(owner.url()); u.searchParams.set('period', 'previous_month'); for (const k of ['from', 'to', 'month']) u.searchParams.delete(k); await owner.goto(u.toString()); }
     await see(owner, 'Farhan Qureshi');
     await absent(owner, 'Arjun Kulkarni');
     await owner.getByRole('link', { name: 'Date-wise' }).click();
