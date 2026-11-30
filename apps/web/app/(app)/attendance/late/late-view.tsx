@@ -7,6 +7,7 @@ import { useState, useTransition } from 'react';
 import type { ActionResult } from '@/lib/api';
 import type { AttendancePenalty, LateMonth, LateTier } from '@/lib/types';
 import { sendReminderAction, waivePenaltyAction, withdrawReminderAction } from './actions';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 export const deduction = (t: Pick<LateTier, 'basis' | 'value'>) => (t.basis === 'percent' ? `${t.value}% of the month's gross pay` : `${t.value} day${t.value === '1' ? "'s" : "s'"} pay`);
 const time = (iso: string | null) => (iso ? new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Kolkata' }).format(new Date(iso)) : '—');
@@ -130,7 +131,7 @@ export function LateMonthView({ data }: { data: LateMonth }) {
                   <TD className="tabular">{r.sequence}</TD>
                   <TD className="text-[0.8125rem]">{r.source === 'auto' ? 'Automatically' : `By ${r.sentBy ?? 'a manager'}`}{r.emailed ? ', with email' : ''}</TD>
                   <TD>{r.status === 'sent' ? <Badge tone="warning">Sent</Badge> : <Badge>Withdrawn</Badge>}{r.withdrawnReason && <div className="text-xs text-fg-subtle">{r.withdrawnReason}</div>}</TD>
-                  <TD className="text-right">{r.canWithdraw && <Button size="sm" variant="ghost" disabled={pending} onClick={() => setAsk({ kind: 'withdraw', id: r.id })}>Withdraw</Button>}</TD>
+                  <TD className="text-right">{r.canWithdraw && <Button size="sm" variant="ghost" disabled={pending} onClick={() => setAsk({ kind: 'withdraw', id: r.id })}>Withdraw</Button>}{r.canWithdraw && <DeleteRecordButton kind="late-reminder" id={r.id} iconOnly />}</TD>
                 </TR>
               ))}
             </TBody>
@@ -170,7 +171,7 @@ export function PenaltiesCard({ penalties, pending, onWaive }: { penalties: (Att
                 <TD className="font-medium">{p.deduction}</TD>
                 <TD className="text-[0.8125rem]">{p.source === 'auto' ? 'Workspace rule' : `By ${p.createdBy ?? 'a manager'}`}</TD>
                 <TD><Badge tone={PENALTY_TONE[p.status] ?? 'neutral'}>{p.status === 'active' ? 'Will be deducted' : p.status === 'waived' ? 'Waived' : 'Cancelled'}</Badge>{p.statusReason && <div className="text-xs text-fg-subtle">{p.statusReason}{p.statusBy ? ` (${p.statusBy})` : ''}</div>}</TD>
-                <TD className="text-right">{p.canWaive && onWaive && <Button size="sm" variant="ghost" disabled={pending} onClick={() => onWaive(p.id)}>Waive</Button>}</TD>
+                <TD className="text-right">{p.canWaive && onWaive && <Button size="sm" variant="ghost" disabled={pending} onClick={() => onWaive(p.id)}>Waive</Button>}{p.canWaive && onWaive && <DeleteRecordButton kind="attendance-penalty" id={p.id} iconOnly />}</TD>
               </TR>
             ))}
           </TBody>

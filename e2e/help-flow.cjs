@@ -33,6 +33,15 @@ if (!PASSWORD) throw new Error('Set CREW_DEMO_PASSWORD (source .env)');
 const AXE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 
 const ok = (m) => console.log(`ok - ${m}`);
+const API = `${process.env.CREW_API_URL ?? 'http://localhost:4000'}/api/v1`;
+
+/** Chooses My Day or My Workforce for a person (HR applies for their own leave only in My Day). */
+async function setWorkView(email, workView) {
+  const r = await (await fetch(`${API}/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password: PASSWORD }) })).json();
+  if (r.status !== 'ok') throw new Error(`${email} API sign-in needs ${r.status}`);
+  const res = await fetch(`${API}/me/preferences/experience`, { method: 'PUT', headers: { authorization: `Bearer ${r.accessToken}`, 'content-type': 'application/json' }, body: JSON.stringify({ workView }) });
+  if (!res.ok) throw new Error(`work view for ${email}: ${res.status} ${await res.text()}`);
+}
 const errs = [];
 const watch = (p, who) => {
   p.on('pageerror', (e) => errs.push(`${who} PAGEERROR ${e.message}`));
@@ -153,7 +162,8 @@ async function web(b) {
   assert((await section.count()) >= 3, `expected section icons on Leave management reports, found ${await section.count()}`);
   ok(`section icons on Leave management reports (${await section.count()})`);
 
-  // 4. Field help inside a modal dialog.
+  // 4. Field help inside a modal dialog (applying for one's own leave, in My Day).
+  await setWorkView('uk.hr@demo.crew.local', 'myday');
   await p.goto(WEB + '/leave?create=leave');
   const dlg = p.locator('dialog[open]');
   await dlg.waitFor();
@@ -173,6 +183,7 @@ async function web(b) {
   assert((await openBubble(p).count()) === 0, 'Escape did not close the field help');
   assert(await dlg.isVisible(), 'Escape on the help also closed the dialog');
   ok('field help shows above a modal dialog; Escape closes only the help');
+  await setWorkView('uk.hr@demo.crew.local', 'workforce');
   await p.keyboard.press('Escape');
 
   // 5. Themes: light/dark x neon/classic, axe on the open bubble.

@@ -13,6 +13,7 @@ import {
 import { EMPLOYMENT, OFFER_STATUS, opts, range, REJECTION, REQ_STATUS, REQ_TONE, SOURCE, WORK_MODE } from '../../labels';
 import { requisitionFields, requisitionInitial, type RequisitionRefs } from '../../requisition-form';
 import { useRunner } from '../../use-runner';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 /** Up to 100 candidates can be selected for a bulk action; 2 to 4 of them can be compared. */
 const MAX_PICK = 100;
@@ -113,6 +114,7 @@ export function JobView({ req, pipeline, show, refs }: { req: RequisitionDetail;
                 <Button size="sm" variant="secondary" onClick={() => setDialog('posting')}>{req.posting ? 'Edit posting' : 'Write posting'}</Button>
                 {req.posting && !req.posting.published && <Button size="sm" loading={pending} disabled={s !== 'open'} title={s !== 'open' ? 'Open the requisition first' : undefined} onClick={() => run(() => publishPostingAction(req.id, true))}>Publish</Button>}
                 {req.posting?.published && <Button size="sm" variant="ghost" loading={pending} onClick={() => run(() => publishPostingAction(req.id, false))}>Unpublish</Button>}
+                {req.posting && <DeleteRecordButton kind="job-posting" id={req.posting.id} name={req.posting.publicTitle} iconOnly />}
               </div>
             }
           />

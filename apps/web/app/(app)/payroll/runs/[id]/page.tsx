@@ -8,6 +8,7 @@ import type { PayrollChecks } from '../../../insights/types';
 import { PayChecks } from './pay-checks';
 import { RunStepper } from './run-stepper';
 import { RunView } from './run-view';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 export const metadata: Metadata = { title: 'Payroll run' };
 
@@ -25,7 +26,7 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
         eyebrow={run.legalEntityName}
         title={`Payroll for ${monthLabel(run.month)}`}
         description={`${run.periodStart} to ${run.periodEnd} · paid on ${run.payDate}${run.statutoryEffectiveFrom ? ` · statutory settings from ${run.statutoryEffectiveFrom}` : ''}`}
-        actions={<Link className="text-sm font-medium text-accent hover:underline" href="/payroll">All runs</Link>}
+        actions={<span className="flex flex-wrap items-center gap-2">{<Link className="text-sm font-medium text-accent hover:underline" href="/payroll">All runs</Link>}{run.status !== 'finalised' && <DeleteRecordButton kind="payroll-run" id={run.id} name={monthLabel(run.month)} after="/payroll" />}</span>}
       />
       <div className="grid gap-6">
         <RunStepper run={run} checks={checks} />

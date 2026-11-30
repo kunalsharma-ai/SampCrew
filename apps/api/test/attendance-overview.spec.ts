@@ -116,16 +116,19 @@ describe('attendance overview, permissions and Excel export', () => {
     const o = await api(app, owner).get(`/attendance/overview?from=${FROM}&to=${TO}`);
     expect(o.status, JSON.stringify(o.body)).toBe(200);
     expect(o.body.capabilities).toMatchObject({ level: 'super', hrWorkspaces: true, employees: true, export: true, managePermissions: true });
-    expect(o.body.cards).toMatchObject({ hrWorkspaces: 2, employees: 7 });
+    // Issue #93: the attendance the Super Workspace looks after leaves out its own (that is in My Day): 6 people.
+    expect(o.body.cards).toMatchObject({ hrWorkspaces: 2, employees: 6 });
+    expect(o.body.me.employeeId).toBe(ids.owner);
     expect(o.body.trend).toHaveLength(5);
-    // Day 5: 3 of 7 present (owner, hrB, c1); hrA, eA1, eB1 absent, eA2 missing punch.
-    expect(o.body.trend[4]).toMatchObject({ present: 3, absent: 4, percent: 42.9 });
+    // Day 5: 2 of 6 present (hrB, c1); hrA, eA1, eB1 absent, eA2 missing punch.
+    expect(o.body.trend[4]).toMatchObject({ present: 2, absent: 4, percent: 33.3 });
 
     const all = await people(owner);
-    expect(all.total).toBe(7);
+    expect(all.total).toBe(6);
+    expect(all.rows.map((r) => r.employeeId)).not.toContain(ids.owner);
     const arun = all.rows.find((r) => r.employeeId === ids.eA1)!;
     expect(arun.totals).toMatchObject({ workingDays: 5, present: 2.5, absent: 1.5, leave: 1, percent: 50 });
-    expect(all.rows.find((r) => r.employeeId === ids.owner)!.level).toBe('super');
+    expect((await people(owner, `&employeeId=${ids.owner}`)).rows[0]!.level).toBe('super');
     expect(all.rows.find((r) => r.employeeId === ids.hrA)!.level).toBe('hr');
 
     const hr = await api(app, owner).get(`/attendance/overview/hr-workspaces?from=${FROM}&to=${TO}`);
@@ -143,7 +146,9 @@ describe('attendance overview, permissions and Excel export', () => {
   it('shows HR Workspace its own employees only: no Super Workspace, no other HR Workspace, by any route', async () => {
     const o = await api(app, tokens.hrA!).get(`/attendance/overview?from=${FROM}&to=${TO}`);
     expect(o.body.capabilities).toMatchObject({ level: 'hr', hrWorkspaces: false, employees: true, managePermissions: false });
-    expect(names((await people(tokens.hrA!)).rows)).toEqual(['Arun Test', 'Asha Test', 'Esha Test']);
+    // Their own attendance is apart from the people they look after (issue #93).
+    expect(names((await people(tokens.hrA!)).rows)).toEqual(['Arun Test', 'Esha Test']);
+    expect(o.body.me.employeeId).toBe(ids.hrA);
     expect((await api(app, tokens.hrA!).get(`/attendance/overview/hr-workspaces?from=${FROM}&to=${TO}`)).status).toBe(403);
     expect((await api(app, tokens.hrA!).get(`/attendance/overview/hr-workspaces/${wsB}?from=${FROM}&to=${TO}`)).status).toBe(404);
     // Changing ids in the URL or query does not help.
@@ -175,14 +180,14 @@ describe('attendance overview, permissions and Excel export', () => {
 
     const o = await api(app, tokens.hrA!).get(`/attendance/overview?from=${FROM}&to=${TO}`);
     expect(o.body.capabilities.hrWorkspaces).toBe(true);
-    expect(names((await people(tokens.hrA!)).rows)).toEqual(['Arun Test', 'Asha Test', 'Bala Test', 'Bina Test', 'Esha Test']);
+    expect(names((await people(tokens.hrA!)).rows)).toEqual(['Arun Test', 'Bala Test', 'Bina Test', 'Esha Test']);
     const hr = await api(app, tokens.hrA!).get(`/attendance/overview/hr-workspaces?from=${FROM}&to=${TO}`);
     expect(hr.body.rows.map((r: { id: string }) => r.id).sort()).toEqual([wsA, wsB].sort());
     expect((await api(app, tokens.hrA!).get(`/attendance/overview/hr-workspaces/central?from=${FROM}&to=${TO}`)).status).toBe(404);
     expect((await api(app, tokens.hrA!).get(`/attendance/days?employeeId=${ids.eB1}&from=${FROM}&to=${TO}`)).status).toBe(200);
     expect((await api(app, tokens.hrA!).get(`/attendance/days?employeeId=${ids.owner}&from=${FROM}&to=${TO}`)).status).toBe(404);
     // Delhi's HR Workspace was not given the same: it still sees only its own.
-    expect(names((await people(tokens.hrB!)).rows)).toEqual(['Bala Test', 'Bina Test']);
+    expect(names((await people(tokens.hrB!)).rows)).toEqual(['Bina Test']);
 
     // All HR Workspaces (the central group included): still never the Super Workspace.
     await api(app, owner).put('/attendance/access/hr-workspace').send({ hrWorkspaceId: wsA, permissions: { 'attendance.view_other_hr': true }, otherHrWorkspaceIds: null }).expect(200);
@@ -192,7 +197,7 @@ describe('attendance overview, permissions and Excel export', () => {
 
     // Switched off again: back to its own.
     await api(app, owner).put('/attendance/access/hr-workspace').send({ hrWorkspaceId: wsA, permissions: { 'attendance.view_other_hr': false }, otherHrWorkspaceIds: null }).expect(200);
-    expect(names((await people(tokens.hrA!)).rows)).toEqual(['Arun Test', 'Asha Test', 'Esha Test']);
+    expect(names((await people(tokens.hrA!)).rows)).toEqual(['Arun Test', 'Esha Test']);
     // Unknown and fixed permissions are refused.
     expect((await api(app, owner).put('/attendance/access/hr-workspace').send({ hrWorkspaceId: wsA, permissions: { 'attendance.view_own': false }, otherHrWorkspaceIds: null })).status).toBe(422);
   });
@@ -240,7 +245,7 @@ describe('attendance overview, permissions and Excel export', () => {
     const hr = await xlsx(tokens.hrA!);
     expect(hr.status).toBe(200);
     const hrRows = readXlsx(hr.body, 1000, 1);
-    expect(hrRows.slice(1).map((x) => x[2]).sort()).toEqual(['Arun Test', 'Asha Test', 'Esha Test']);
+    expect(hrRows.slice(1).map((x) => x[2]).sort()).toEqual(['Arun Test', 'Esha Test']);
     expect(() => readXlsx(hr.body, 1000, 3)).toThrow();
 
     // Employee Workspace: only their own, even when asking for someone else.

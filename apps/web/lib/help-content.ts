@@ -34,6 +34,11 @@ export const WEB_HELP: HelpContent = {
       how: 'Create a job, get it approved, publish it, then move candidates through the pipeline.',
       where: 'Used by recruiters, hiring managers and interviewers.',
     },
+    'Career Enquiry': {
+      what: 'Applications, CVs and enquiries from your company website’s careers page, from first contact to joining.',
+      how: 'Open an application to call, email, add notes, schedule interviews, change its status or move the candidate to Candidate CRM.',
+      where: 'For Super Workspace, and HR Workspaces that Super Workspace switched it on for. Employee Workspace never sees it.',
+    },
     'Staffing & bids': {
       what: 'Pricing and sending staffing proposals to clients: bids, clients, proposal templates and rate cards.',
       how: 'Create a bid, let Finance approve it, then email the proposal; the client accepts online.',
@@ -58,6 +63,16 @@ export const WEB_HELP: HelpContent = {
       what: 'Recognition, surveys, announcements and the HR helpdesk.',
       how: 'Thank colleagues on the recognition wall, answer surveys, and ask HR questions; HR manages the rest.',
       where: 'Everyone takes part; HR and internal communications run the management pages.',
+    },
+    Main: {
+      what: 'The pages you use every day: Dashboard, Attendance, Requests, Leave Management, My Approvals, Employees, Reports, SampCrew Chat and Settings.',
+      how: 'Each entry shows only when your level and permissions allow it. Entries with an arrow open their pages underneath.',
+      where: 'For everyone.',
+    },
+    'AI & automation': {
+      what: 'Automation Studio and the AI tools.',
+      how: 'Build workflows in Automation Studio to remove repetitive work.',
+      where: 'For HR leaders and workspace admins.',
     },
     'Analytics & AI': {
       what: 'Workforce insights, attrition risk, the Workforce Universe, Automation Studio and the AI settings.',
@@ -140,6 +155,54 @@ export const WEB_HELP: HelpContent = {
       what: 'Requests in category cards: those waiting for your decision, your own requests with their status, and what you decided.',
       how: 'Pick a view, then a card to see its requests. Approve or reject with remarks; open a request for its full history.',
       where: 'For everyone: managers and HR decide here, and everyone follows their own requests here.',
+    },
+    '/requests': {
+      title: 'Requests',
+      what: 'One page for your requests: raise a request for work from home, early leave, late coming, comp off, leave and more, and track every request you sent with its status, approvers, comments and history.',
+      how: 'Create a request or apply for leave, then filter your requests by status or type and open Track activity on any of them to see each approver’s decision and comment.',
+      where: 'At every level: Super Workspace, HR Workspace and Employee Workspace.',
+    },
+    '/requests/new': {
+      title: 'Create a request',
+      what: 'The request form: your details filled in, the type, dates and times, reason, documents, and the people who approve it or are kept informed.',
+      how: 'Choose a primary approver, any additional approvers and CC participants. CC participants are told but do not decide.',
+      where: 'Open it from Requests or a request type card.',
+    },
+    '/requests/[id]': {
+      title: 'Request',
+      what: 'One request with its Request ID: what was asked for, each approver’s decision and comment, the CC participants and the full history.',
+      how: 'Approvers approve, reject (with a reason) or ask for changes here. The requester corrects and resends it, cancels it, or asks to cancel approved leave.',
+      where: 'Open it from Requests, My Approvals or a notification.',
+    },
+    '/requests/mine': {
+      title: 'My Requests',
+      what: 'My Requests is now part of Requests: every request and leave application you sent is listed there with its status.',
+      how: 'This address opens Requests with the same status filter.',
+      where: 'For everyone, at every level.',
+    },
+    '/requests/approvals': {
+      title: 'My Approvals',
+      what: 'Requests and leave applications that name you as an approver, from any workspace, with the employee, dates, reason, approvers and status.',
+      how: 'Filter by status, type, employee, dates or workspace. Approve, reject or ask for changes on the row, or open the request.',
+      where: 'For everyone who approves requests.',
+    },
+    '/leave/apply': {
+      title: 'Apply for leave',
+      what: 'The leave application: your details filled in, the leave type, dates, full day, half day or hours, reason, documents and your approvers.',
+      how: 'Submit it and it goes straight to your approvers. Nothing comes off your balance until every approver approves.',
+      where: 'For everyone with leave.',
+    },
+    '/my-day': {
+      title: 'My Day',
+      what: 'Your own day inside the Super or HR Workspace: your attendance, leave, requests, approval history and notifications.',
+      how: 'Switch to it in the header, and switch back to your workspace the same way. Your access does not change.',
+      where: 'Only for Super Workspace and HR Workspace people with an employee record.',
+    },
+    '/settings/requests': {
+      title: 'Requests & approvals',
+      what: 'The request categories: which are on, who may raise them, documents, and whether one, all or each approver in turn decides.',
+      how: 'Change a category and save. Reminders before a request starts and the rule for cancelling approved leave are set here too.',
+      where: 'For the Super Workspace and HR Workspaces that manage the organization.',
     },
     '/approvals/[id]': {
       title: 'Approval request',
@@ -452,6 +515,12 @@ export const WEB_HELP: HelpContent = {
       how: 'Pick a month, send a reminder for a late day that has none, withdraw a reminder sent in error, or waive a penalty with a reason.',
       where: 'For managers and HR, during the month and before payroll is run. The rules are in Attendance settings and Leave settings.',
     },
+    '/attendance/schedule': {
+      title: 'Work schedule & holidays',
+      what: 'Holidays, weekly offs, work from home days and special working days for everyone you look after, selected people or one person, each with a reason.',
+      how: 'Add an entry, choose the type, the dates or weekdays, the reason and who it applies to. Change or remove it at any time; attendance, leave and every calendar follow at once.',
+      where: 'For HR Workspace and the Super Workspace, before the days come. Pick a person to see their month as they see it.',
+    },
     '/attendance/team': {
       title: 'Team attendance',
       what: 'Attendance for everyone you look after, one day at a time, with exceptions like missing punches highlighted.',
@@ -553,6 +622,36 @@ export const WEB_HELP: HelpContent = {
       what: 'Everyone who has applied or been added, across the jobs you can see.',
       how: 'Filter, sort and save views. Select several to move, email or export them in bulk.',
       where: 'For recruiters.',
+    },
+    '/career-enquiry': {
+      title: 'Career Enquiry',
+      what: 'Everything arriving from the website: totals by status, the pipeline, applications per week, interviews and follow-ups due.',
+      how: 'Filter by date, position or department. Open a card or a stage to see those applications.',
+      where: 'Super Workspace sees every application; an HR Workspace sees its own, as Super Workspace allows.',
+    },
+    '/career-enquiry/applications': {
+      title: 'Applications',
+      what: 'Every application and enquiry from the website, as a table or as a board by stage.',
+      how: 'Search by name, email, phone or Application ID. On the board, drag a card to another stage.',
+      where: 'Career Enquiry > Applications.',
+    },
+    '/career-enquiry/applications/[id]': {
+      title: 'Career application',
+      what: 'One candidate’s application: what they entered, their CV, calls, emails, notes, interviews, follow-ups and full history.',
+      how: 'Call from the top, then log the outcome. Move the status with the stage buttons. Move to Candidate CRM when they are worth keeping.',
+      where: 'Only what the candidate gave is shown; nothing is filled in for them.',
+    },
+    '/career-enquiry/interviews': {
+      title: 'Interviews',
+      what: 'Interviews scheduled for website applicants, by day.',
+      how: 'Open one to reschedule, cancel or record feedback on the application.',
+      where: 'The interviewer and the assigned HR and recruiter are reminded an hour before.',
+    },
+    '/settings/career-integration': {
+      title: 'Career Integration',
+      what: 'The link between your website and SampCrew: keys, connection test, field mapping, pipeline stages, access per HR Workspace and the sync log.',
+      how: 'Save the website, make the keys, paste them into the website’s super admin under Connections & keys, then test.',
+      where: 'Super Workspace only. Keys are kept on the server and shown once.',
     },
     '/recruitment/crm': {
       title: 'Candidate CRM',
@@ -946,10 +1045,22 @@ export const WEB_HELP: HelpContent = {
       where: 'For IT admins.',
     },
     '/settings/integrations': {
-      title: 'Integrations',
-      what: 'Connect SampCrew to other systems: API keys, webhooks and Slack.',
-      how: 'Open the integration you need. Only workspace owners can change these.',
-      where: 'For IT and workspace owners.',
+      title: 'API & Integrations',
+      what: 'Your company connects its own systems here: chat, SMS and WhatsApp, CRM, payroll and accounting, storage, AI, automation and more. The connections are yours alone; SampCrew decides what your plan offers but never sees your details.',
+      how: 'Browse the catalogue, press Connect and follow the three steps. Details are tested before anything is saved and keys are encrypted. Then choose which HR Workspaces and whether Employee Workspace may use it.',
+      where: 'For the Super Workspace only, with two-step verification.',
+    },
+    '/settings/integrations/connections/[id]': {
+      title: 'Integration connection',
+      what: 'One connection: its last test, details (secrets show their last characters only), sharing, usage and every call it made.',
+      how: 'Test now checks it again. Changed details are tested before they are saved. Disconnect deletes the stored details; reconnect with new ones later.',
+      where: 'Opened from API & Integrations.',
+    },
+    '/integrations': {
+      title: 'Shared integrations',
+      what: 'Systems your Super Workspace connected and shared with you, such as a chat channel, an automation or an API.',
+      how: 'Pick one and send a message or make a call. SampCrew adds the key on its server, so you never see it.',
+      where: 'For HR Workspace and Employee Workspace people the Super Workspace shared an integration with.',
     },
     '/settings/integrations/api-keys': {
       title: 'API keys',
@@ -1272,6 +1383,9 @@ export const WEB_HELP: HelpContent = {
   },
 
   sections: {
+    // Issue #93
+    'Schedule entries': { what: 'Every holiday, weekly off, work from home and special working day entry you or the Super Workspace made, with its reason and who it covers.', how: 'Filter by type, Add entry for new days, or Change one to edit or remove it. Attendance, leave and calendars follow at once.' },
+    "See a person's month": { what: "One person's calendar with every entry applied, exactly as their own Attendance page shows it.", how: 'Search for the person, pick them and choose the month.' },
     // Issue #89
     'Automatic sign-out': { what: 'How long anyone in the company may be inactive before SampCrew signs them out, on the web and on the phone.', how: 'Only the Super Workspace changes it. It applies from each person’s next action.' },
     'Comp-off': { what: 'Comp-off days you asked for after working on a weekly off or a holiday, and their status.', how: 'Request comp-off with the day you worked; your manager or HR approves it and the day is added to your comp-off balance.' },
@@ -1928,6 +2042,36 @@ export const WEB_HELP: HelpContent = {
         People: { what: 'Who received it and whether they have read or acknowledged it.' },
       },
     },
+    '/career-enquiry': {
+      sections: {
+        'Application pipeline': { what: 'How many applications are at each stage. Open a stage to see them.' },
+        'Applications per week': { what: 'Applications received in each of the last 8 weeks.' },
+        'Upcoming interviews': { what: 'The next interviews scheduled from Career Enquiry.' },
+        'Follow-ups due': { what: 'Call-backs and check-ins that are overdue, due today or tomorrow.' },
+        'Top positions': { what: 'The positions with the most applications.' },
+      },
+    },
+    '/career-enquiry/applications/[id]': {
+      sections: {
+        'Personal information': { what: 'The details exactly as the candidate entered them on the website. Fields they left empty are not shown.' },
+        'Application information': { what: 'The Application ID, when they applied, the position, department and their message.' },
+        'Other applications by this candidate': { what: 'Earlier or later applications by the same person (matched by email or phone).' },
+        CV: { what: 'The CV the candidate uploaded, fetched from the website and kept in SampCrew.', how: 'Preview it here or download it. Opening it is recorded.' },
+        'Call log': { what: 'Every call with its outcome, duration and notes.', how: 'Use Call to ring from your phone or laptop, then Log a call.' },
+        'Notes and comments': { what: 'Internal notes stay with the team; recruitment comments also go to the Candidate CRM.' },
+        'Follow-ups': { what: 'Reminders to call back or check in; due ones appear in the bell.' },
+        History: { what: 'Every status change, assignment, call, email and sync, with who and when.' },
+      },
+    },
+    '/settings/career-integration': {
+      sections: {
+        Website: { what: 'The website that sends applications, where new ones go, and what happens when one arrives.' },
+        'Keys for the website': { what: 'The three keys the website needs: SAMPCREW_API_URL, SAMPCREW_API_KEY and SAMPCREW_WEBHOOK_SECRET.', how: 'Make them, copy them at once and paste them into the website’s Connections & keys.' },
+        'Field mapping': { what: 'Which website field fills each SampCrew field. The defaults match the Frequent Research website.' },
+        'Who works on applications': { what: 'Switch Career Enquiry on per HR Workspace, choose all or assigned only, and what it may do.' },
+        'Sync log': { what: 'Each application, CV and status update between the website and SampCrew, with failures to retry.' },
+      },
+    },
     '/recruitment/crm': {
       sections: {
         'My day': { what: 'Your follow-ups that are overdue or due today.' },
@@ -2013,6 +2157,28 @@ export const WEB_HELP: HelpContent = {
     },
     '/settings/ai/activity/[id]': {
       sections: { Details: { what: 'Who asked, the feature, the time and credits used.' } },
+    },
+    '/settings/integrations': {
+      sections: {
+        'This month': { what: 'Calls, messages and events your connections made this month, against your plan limits.' },
+        'Calls per day': { what: 'How many calls your connections made each day, with errors marked.' },
+        'Activity & errors': { what: 'The latest calls and events from every connection, with any error and its reason.', how: 'Open a row to see its connection.' },
+        Disconnected: { what: 'Connections that were disconnected. Their stored details are deleted.', how: 'Reconnect with new details at any time.' },
+        'Read SampCrew from your systems': { what: 'Your own systems can read SampCrew data with a REST API key.', how: 'Manage API keys makes one; give it only the scopes it needs.' },
+        'Receive SampCrew events': { what: 'SampCrew sends events, such as a new hire or approved leave, to an address you give, signed so you can check them.' },
+        'Send data into SampCrew': { what: 'Connect an Incoming webhook from the catalogue: SampCrew makes a private address and key, and checks and logs every call.' },
+        'Call any API through SampCrew': { what: 'Connect a Custom API: the key stays encrypted on the server, and the people you share it with call it without seeing the key.' },
+      },
+    },
+    '/settings/integrations/connections/[id]': {
+      sections: {
+        'At a glance': { what: 'Its status, last test, who connected it and how much it was used.' },
+        'Connection test': { what: 'The result of the last test with the stored details.', how: 'Test now checks it again.' },
+        Details: { what: 'The stored details. Secrets show their last characters only.', how: 'Changed details are tested before they are saved.' },
+        'Who may use it': { what: 'Which HR Workspaces, and whether Employee Workspace, may use this connection.' },
+        Reconnect: { what: 'Enter new details to connect it again; they are tested first.' },
+        Disconnect: { what: 'Deletes the stored details and stops every call. History is kept.' },
+      },
     },
     '/settings/integrations/webhooks/[id]': {
       sections: { Settings: { what: 'Address, events and signing secret for this endpoint.' } },

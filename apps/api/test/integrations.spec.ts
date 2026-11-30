@@ -305,9 +305,16 @@ describe('Integrations: API keys, webhooks and Slack', () => {
 
       await pool.update('outbox_events', { tenant_id: t.id, published_at: null }, { $set: { published_at: new Date() } });
       await hire('Yara');
-      await outbox.dispatchOnce();
-      await runner.runDue();
-      const run = (await pool.one('workflow_runs', { workflow_id: w.id, mode: 'live' }))!;
+      // The app's own outbox tick may be dispatching at this moment (dispatchOnce then returns at once): retry until
+      // the hire event is delivered and the workflow run exists.
+      let run: Record<string, any> | null = null;
+      for (let i = 0; i < 40 && !run?.status?.match(/succeeded|failed/); i++) {
+        await outbox.dispatchOnce();
+        await runner.runDue();
+        run = await pool.one('workflow_runs', { workflow_id: w.id, mode: 'live' });
+        if (!run?.status?.match(/succeeded|failed/)) await new Promise((r) => setTimeout(r, 250));
+      }
+      run = run!;
       expect(run.status).toBe('succeeded');
       expect(slack.got.length).toBe(slackBefore + 1);
       expect(JSON.parse(slack.got.at(-1)!.body).text).toBe('Welcome Yara Test to the team');

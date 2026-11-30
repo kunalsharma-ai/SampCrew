@@ -36,3 +36,63 @@
 @media (prefers-reduced-motion: reduce) {
   .wm-draw, .wm-grow, .wm-grow-x, .wm-rise, .wm-ping { animation: none !important; }
 }
+
+/* Workspace / My Day switcher (28 November 2026): the pill slides to the chosen option, a soft sweep in the mode's
+   colour crosses the page, the My Day banner drops in and its sun turns once. All of it is skipped with reduced motion. */
+.crew-ws-pill { transition: left 420ms cubic-bezier(0.34, 1.4, 0.5, 1), width 420ms cubic-bezier(0.34, 1.4, 0.5, 1), background-image 300ms; }
+.crew-ws-switch:hover .crew-ws-pill { filter: saturate(1.15) brightness(1.04); }
+@keyframes crew-mode-sweep {
+  0% { opacity: 0; background: radial-gradient(circle at 78% 0%, var(--sweep) 0%, transparent 0%); }
+  35% { opacity: 1; }
+  100% { opacity: 0; background: radial-gradient(circle at 78% 0%, var(--sweep) 0%, transparent 140%); }
+}
+.crew-mode-sweep { animation: crew-mode-sweep 650ms ease-out both; background: radial-gradient(circle at 78% 0%, var(--sweep), transparent 70%); }
+@keyframes crew-myday-drop { from { transform: translateY(-100%); opacity: 0; } to { transform: none; opacity: 1; } }
+.crew-myday-banner { animation: crew-myday-drop 380ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes crew-ws-sun { from { transform: rotate(-90deg) scale(0.6); } to { transform: none; } }
+.crew-ws-sun { animation: crew-ws-sun 600ms cubic-bezier(0.34, 1.4, 0.5, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .crew-ws-pill { transition: none; }
+  .crew-mode-sweep, .crew-myday-banner, .crew-ws-sun { animation: none !important; }
+  .crew-mode-sweep { display: none; }
+}
+
+/* Request Center cards (28 November 2026): each card takes its category's colour from --c. A glossy icon tile with a
+   soft coloured shadow, a tinted chip and action, a faint tint at the foot, and a short rise as the cards appear. */
+.crew-req-card { background-image: linear-gradient(180deg, transparent 50%, color-mix(in srgb, var(--c) 6%, transparent)); animation: crew-req-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.crew-req-icon {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--c) 62%, white) 0%, var(--c) 55%, color-mix(in srgb, var(--c) 78%, black) 100%);
+  box-shadow: 0 12px 22px -12px var(--c), inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -2px 0 rgba(0, 0, 0, 0.14);
+}
+.crew-req-chip { color: color-mix(in srgb, var(--c) 78%, black); background: color-mix(in srgb, var(--c) 12%, transparent); }
+.crew-req-action { color: color-mix(in srgb, var(--c) 88%, black); }
+:root[data-theme='dark'] .crew-req-chip { color: color-mix(in srgb, var(--c) 55%, white); background: color-mix(in srgb, var(--c) 22%, transparent); }
+:root[data-theme='dark'] .crew-req-action { color: color-mix(in srgb, var(--c) 55%, white); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .crew-req-chip { color: color-mix(in srgb, var(--c) 55%, white); background: color-mix(in srgb, var(--c) 22%, transparent); }
+  :root:not([data-theme='light']) .crew-req-action { color: color-mix(in srgb, var(--c) 55%, white); }
+}
+@keyframes crew-req-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .crew-req-card { animation: none; }
+  .crew-req-card, .crew-req-icon { transition: none !important; }
+}
+
+/* Career Enquiry: a floating 3D hero, cards that rise one after another, and a CV card that drifts (motion allowed only). */
+@keyframes ce-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes ce-float-slow { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-5px) rotate(1deg); } }
+@keyframes ce-orbit { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes ce-shine { from { transform: translateX(-120%); } to { transform: translateX(220%); } }
+@keyframes ce-rise { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
+.ce-float { animation: ce-float 6s ease-in-out infinite; }
+.ce-float-slow { animation: ce-float-slow 8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.ce-orbit { animation: ce-orbit 28s linear infinite; transform-box: view-box; transform-origin: 50% 50%; }
+.ce-rise { animation: ce-rise 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.ce-shine { position: relative; overflow: hidden; }
+.ce-shine::after { content: ''; position: absolute; inset: 0; width: 40%; background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.22), transparent); animation: ce-shine 3.6s ease-in-out infinite; pointer-events: none; }
+.ce-card { transition: transform 200ms ease, box-shadow 200ms ease; }
+.ce-card:hover { transform: translateY(-3px); box-shadow: 0 14px 30px -18px rgb(15 23 42 / 0.45); }
+@media (prefers-reduced-motion: reduce) {
+  .ce-float, .ce-float-slow, .ce-orbit, .ce-rise, .ce-shine::after { animation: none !important; }
+  .ce-card:hover { transform: none; }
+}

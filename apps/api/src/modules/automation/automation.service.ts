@@ -218,7 +218,7 @@ export class AutomationService {
         return { status: 'simulated', detail: `Would assign "${c.title}"${step.dueInDays ? `, due in ${step.dueInDays} days` : ''}` };
       }
       case 'slack': {
-        const c = await tx.collection('integration_connections').findOne({ id: step.connectionId, status: { $ne: 'disconnected' } });
+        const c = await tx.collection('integration_connections').findOne({ id: step.connectionId, provider: 'slack', status: { $ne: 'disconnected' } });
         if (!c) return { status: 'failed', detail: 'Post to Slack', error: 'The Slack connection no longer exists' };
         return { status: 'simulated', detail: `Would post to Slack (${c.name}${c.status === 'error' ? ', which last failed' : ''}): "${automation.render(step.text, ctx)}"` };
       }

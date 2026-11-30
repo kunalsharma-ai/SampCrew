@@ -7,6 +7,7 @@ import { createApiKeyAction, revokeApiKeyAction } from '../actions';
 import { when } from '../labels';
 import { SecretOnce } from '../secret-once';
 import type { ApiKey } from '../types';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 const EXPIRY = [{ value: '30', label: '30 days' }, { value: '90', label: '90 days' }, { value: '180', label: '180 days' }, { value: '365', label: '1 year' }, { value: 'never', label: 'No expiry' }];
 
@@ -60,6 +61,7 @@ export function ApiKeysView({ keys, scopes }: { keys: ApiKey[]; scopes: { key: s
                     {!k.revokedAt && (
                       <Button size="sm" variant="ghost" disabled={pending} onClick={() => { if (confirm(`Revoke "${k.name}"? Systems using it stop working at once.`)) run(() => revokeApiKeyAction(k.id)); }}>Revoke</Button>
                     )}
+                    <DeleteRecordButton kind="api-key" id={k.id} name={k.name} iconOnly />
                   </TD>
                 </TR>
               ))}

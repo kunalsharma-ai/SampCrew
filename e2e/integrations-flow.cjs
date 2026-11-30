@@ -8,8 +8,8 @@
  *   pnpm --filter @crew/web start &
  *   node e2e/integrations-flow.cjs
  *
- * 1. The owner enrols two-step verification and opens Integrations: three connectors are available, the rest are
- *    marked planned with nothing to connect.
+ * 1. The owner enrols two-step verification and opens API & Integrations: webhooks, API keys and Slack are built-in
+ *    tools, and the catalogue lists the other systems.
  * 2. The owner creates a read-only API key (shown once). It reads employees through the API, is refused a route
  *    outside its scope, and stops working the moment it is revoked.
  * 3. The owner adds a webhook endpoint (secret shown once) and sends a test event: the receiver gets it, the
@@ -144,13 +144,14 @@ const until = async (what, fn, ms = 30000) => {
     await enrolMfa(owner);
     await owner.goto(BASE + '/settings/integrations');
     for (const k of ['webhooks', 'api_keys', 'slack']) await owner.getByTestId(`connector-${k}`).waitFor();
-    if ((await owner.getByText('Planned', { exact: true }).count()) < 7) throw new Error('expected the planned connectors to be marked as planned');
-    if (await owner.getByText('Microsoft Teams').locator('xpath=ancestor::a').count()) throw new Error('a planned connector should not be clickable');
-    ok('Integrations lists webhooks, API keys and Slack as available and the other connectors as planned, with nothing to connect');
+    await owner.getByTestId('hub-tab-browse').click();
+    await owner.getByTestId('hub-item-microsoft_teams').waitFor();
+    ok('API & Integrations lists webhooks, API keys and Slack as built-in tools, and the catalogue offers the rest');
+    await owner.getByTestId('hub-tab-connected').click();
 
     // 2. API key.
     await owner.getByTestId('connector-api_keys').click();
-    await owner.getByRole('heading', { name: 'API keys' }).waitFor();
+    await owner.getByRole('heading', { name: 'API keys', exact: true }).waitFor();
     await owner.click('button:has-text("Create key")');
     await owner.getByLabel(/^Name/).fill(`Directory sync ${stamp}`);
     await owner.getByRole('checkbox', { name: /^employees:read/ }).check();

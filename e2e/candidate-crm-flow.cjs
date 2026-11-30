@@ -87,9 +87,9 @@ async function setCentralAccess(p, on) {
     await setCentralAccess(owner, false);
     const rec = await signIn(b, 'recruiter@demo.crew.local');
     page = rec;
-    const nav = rec.getByRole('navigation');
-    const crmLink = nav.getByRole('link', { name: 'Candidate CRM' });
-    await nav.getByRole('link', { name: 'Candidates', exact: true }).waitFor();
+    // Both sit under Recruitment in the menu (closed until opened), so look for the links themselves.
+    const crmLink = rec.locator('nav[aria-label="Main"] a[href="/recruitment/crm"]');
+    await rec.locator('nav[aria-label="Main"] a[href="/recruitment/candidates"]').first().waitFor({ state: 'attached' });
     expect(await crmLink.count() === 0, 'the recruiter sees Candidate CRM while it is switched off');
     await rec.goto(BASE + '/recruitment/crm');
     await rec.waitForURL(/\/no-access\?reason=crm_not_enabled/);
@@ -101,6 +101,8 @@ async function setCentralAccess(p, on) {
     // 2. The recruiter adds Kunal Sharma.
     page = rec;
     await rec.goto(BASE + '/');
+    // The menu groups Recruitment's pages under one entry: open it when Candidate CRM is folded away.
+    if (!(await crmLink.first().isVisible())) await rec.locator('nav[aria-label="Main"] li[data-testid^="nav-cluster-"]:has(a[href="/recruitment/crm"]) button[aria-controls]').first().click();
     await crmLink.first().click();
     await rec.waitForURL(/\/recruitment\/crm$/);
     await rec.getByRole('heading', { name: 'Candidate CRM' }).waitFor();

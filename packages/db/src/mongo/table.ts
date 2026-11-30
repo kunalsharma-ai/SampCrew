@@ -42,6 +42,11 @@ export interface Scope {
 
 export type Op = 'select' | 'insert' | 'update' | 'delete';
 
+/** Table flag of a password-confirmed record delete (apps/api record-deletes): see Table.delete. */
+export const RECORD_DELETE_FLAG = 'record_delete';
+/** Row guards that still refuse under a record delete. */
+const KEPT_ON_RECORD_DELETE = new Set(['payroll_frozen', 'ai_interactions_guard']);
+
 /** Tables that are append-only in PostgreSQL (reject_mutation trigger): rows are never changed or removed. */
 function appendOnly(spec: TableSpec) {
   return spec.triggers?.includes('reject_mutation') ?? false;
@@ -124,15 +129,19 @@ export class Table<T extends Row = Row> {
     this.restriction = restrictionFor(name, this.spec, opts.scope);
     this.ops = opts.readOnly ? new Set<Op>(['select']) : allowedOps(this.spec, opts.scope);
     this.columns = (opts.scope || opts.workspaceColumns) && this.spec.tenantColumns ? this.spec.tenantColumns : null;
-    this.guards = (this.spec.triggers ?? []).map((t) => ROW_GUARDS[t]).filter((g): g is RowGuard => !!g);
+    this.guards = (this.spec.triggers ?? []).filter((t) => !!ROW_GUARDS[t]).map((t) => ({ name: t, run: ROW_GUARDS[t]! }));
   }
 
-  private readonly guards: RowGuard[];
+  private readonly guards: { name: string; run: RowGuard }[];
 
   private async runGuards(op: GuardOp, pairs: Array<[Document | null, Document | null]>) {
     if (!this.guards.length) return;
-    const ctx = { db: this.db, session: this.session, table: this.name, flags: new Set(this.opts.flags ?? []), pending: new Map<string, number>() };
-    for (const [before, after] of pairs) for (const g of this.guards) await g(ctx, op, before, after);
+    const flags = new Set(this.opts.flags ?? []);
+    // A record delete removes history that is otherwise kept (closed helpdesk cases, released reviews, published
+    // announcements). What the law or the audit needs stays: finalised payroll and AI interaction logs.
+    const guards = op === 'delete' && flags.has(RECORD_DELETE_FLAG) ? this.guards.filter((g) => KEPT_ON_RECORD_DELETE.has(g.name)) : this.guards;
+    const ctx = { db: this.db, session: this.session, table: this.name, flags, pending: new Map<string, number>() };
+    for (const [before, after] of pairs) for (const g of guards) await g.run(ctx, op, before, after);
   }
 
   private readonly columns: { select: string[]; update: string[] } | null;
@@ -278,11 +287,15 @@ export class Table<T extends Row = Row> {
 
   /** Deletes matching rows, applying ON DELETE rules of the tables that reference them. Returns how many. */
   async delete(filter: Document, options: { limit?: 1 } = {}): Promise<number> {
-    this.need('delete');
+    // A record delete (flag record_delete, the password-confirmed "delete anything" of record-deletes) may remove a
+    // row of any table the workspace can see, and the history rows that only exist because of it (append-only
+    // children such as leave ledger entries). Read-only tables (the audit trail) stay read-only.
+    const purge = this.opts.flags?.includes(RECORD_DELETE_FLAG) ?? false;
+    if (!purge || this.opts.readOnly) this.need('delete');
     const docs = await this.coll.find(this.filter(filter), { session: this.session, ...(options.limit === 1 ? { limit: 1 } : {}) }).toArray();
     if (!docs.length) return 0;
     await this.runGuards('delete', docs.map((d) => [d, null]));
-    await removeRows(this.db, this.session, this.name, this.spec, docs, this.tables);
+    await removeRows(this.db, this.session, this.name, this.spec, docs, this.tables, { purge });
     return docs.length;
   }
 
@@ -472,8 +485,9 @@ async function removeGuards(db: Db, session: ClientSession, name: string, spec: 
  * Deletes documents and applies the ON DELETE rule of every foreign key that points at them: CASCADE deletes the
  * referencing rows (recursively), SET NULL clears the reference, and NO ACTION / RESTRICT refuses with 23503.
  */
-export async function removeRows(db: Db, session: ClientSession, name: string, spec: TableSpec, docs: Document[], tables: Record<string, TableSpec> = TABLES): Promise<void> {
-  if (spec.triggers?.includes('reject_mutation')) throw new ConstraintError('23514', `${name} is append-only`, undefined, name);
+export async function removeRows(db: Db, session: ClientSession, name: string, spec: TableSpec, docs: Document[], tables: Record<string, TableSpec> = TABLES, opts: { purge?: boolean } = {}): Promise<void> {
+  if (opts.purge && name === 'audit_events') throw new ConstraintError('23514', 'The audit trail is append-only', undefined, name);
+  if (spec.triggers?.includes('reject_mutation') && !opts.purge) throw new ConstraintError('23514', `${name} is append-only`, undefined, name);
   const ids = new Set(docs.map((d) => d._id));
   for (const { table, fk } of referencing(name, tables)) {
     const refSpec = tableSpec(table, tables);
@@ -487,7 +501,7 @@ export async function removeRows(db: Db, session: ClientSession, name: string, s
       }
       if (fk.onDelete === 'cascade') {
         const children = await db.collection(table).find(q, { session }).toArray();
-        if (children.length) await removeRows(db, session, table, refSpec, children, tables);
+        if (children.length) await removeRows(db, session, table, refSpec, children, tables, opts);
       } else if (fk.onDelete === 'set_null') {
         const nullable = fk.cols.filter((c) => !refSpec.columns[c]?.required);
         await db.collection(table).updateMany(q, { $set: Object.fromEntries(nullable.map((c) => [c, null])) }, { session });

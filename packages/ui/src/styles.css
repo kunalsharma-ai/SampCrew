@@ -1237,3 +1237,64 @@ html:root[data-view="myday"][data-theme="dark"]:not(#crew-myday) {
 /* A file picker inside a page title (the employee photo next to the name) never shows its "No file chosen" text,
    whatever the title's styling (the HR Workspace gradient title paints clipped text too). Issue #86. */
 .crew-page-title input[type="file"] { display: none; }
+
+/* ------------------------------------------------------------------ SampCrew page loader (PageLoader, @crew/ui)
+   The logo's three people circle, gather and glow while a page loads. Invisible for the first 350 ms so fast loads
+   never flash; with reduced motion only the fade-in is kept. */
+.pl { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .35rem; text-align: center; color: var(--fg); animation: pl-in 420ms cubic-bezier(.2, .9, .3, 1) 350ms both; }
+.pl-page { min-height: min(68vh, 34rem); padding: 2rem 1rem; }
+.pl-screen { position: fixed; inset: 0; z-index: 60; padding: 1.5rem; background:
+  radial-gradient(42rem 28rem at 50% 38%, color-mix(in srgb, #F472B6 16%, transparent), transparent 70%),
+  radial-gradient(30rem 22rem at 62% 62%, color-mix(in srgb, #8B5CF6 14%, transparent), transparent 70%), var(--bg); }
+.pl-stage { position: relative; display: grid; place-items: center; width: 10rem; height: 10rem; margin-bottom: .4rem; }
+.pl-halo { position: absolute; inset: 1.6rem; border-radius: 50%; background: conic-gradient(from 0deg, #FB7185, #F472B6, #8B5CF6, #FB7185); filter: blur(28px); opacity: .38; }
+.pl-ripple { position: absolute; inset: 2.2rem; border-radius: 50%; border: 2px solid color-mix(in srgb, #F472B6 55%, transparent); opacity: 0; }
+.pl-mark { position: relative; width: 7rem; height: 7rem; overflow: visible; color: var(--fg); filter: drop-shadow(0 6px 14px rgb(244 114 182 / .35)); }
+.pl-mark g, .pl-mark circle { transform-box: view-box; }
+.pl-spin, .pl-arc, .pl-spark-orbit { transform-origin: 32px 32px; }
+.pl-p1 { --x: 0px; --y: -6px; }
+.pl-p2 { --x: -5.5px; --y: 3.5px; }
+.pl-p3 { --x: 5.5px; --y: 3.5px; }
+.pl-core { transform-origin: 32px 34px; }
+.pl-word { display: flex; font-size: 1.75rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+.pl-ch { display: inline-block; }
+.pl-ch-crew { background: linear-gradient(100deg, #FB7185, #F472B6 35%, #8B5CF6 70%, #FB7185); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; }
+.pl-tag { font-size: .75rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--fg-subtle); }
+.pl-bar { position: relative; overflow: hidden; width: 11rem; height: .25rem; margin-top: .9rem; border-radius: 999px; background: color-mix(in srgb, var(--fg) 9%, transparent); }
+.pl-bar span { position: absolute; top: 0; bottom: 0; left: 0; width: 40%; border-radius: inherit; background: linear-gradient(90deg, #FB7185, #F472B6, #8B5CF6); }
+.pl-label { margin-top: .5rem; font-size: .875rem; font-weight: 500; color: var(--fg-muted); }
+.pl-hint { font-size: .8125rem; color: var(--fg-subtle); }
+.pl-dots i { font-style: normal; }
+@keyframes pl-in { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .pl-spin { animation: pl-spin 9s linear infinite; }
+  .pl-p { animation: pl-gather 2.4s cubic-bezier(.45, 0, .25, 1) infinite; }
+  .pl-p2 { animation-delay: .16s; }
+  .pl-p3 { animation-delay: .32s; }
+  .pl-core { animation: pl-beat 1.2s ease-in-out infinite; }
+  .pl-arc { animation: pl-spin 1.5s cubic-bezier(.5, .1, .5, .9) infinite; }
+  .pl-spark-orbit { animation: pl-spin 3.2s linear infinite; }
+  .pl-spark-2 { animation-duration: 4.6s; animation-direction: reverse; }
+  .pl-halo { animation: pl-spin 6s linear infinite, pl-glow 2.4s ease-in-out infinite alternate; }
+  .pl-ripple { animation: pl-ripple 2.4s cubic-bezier(.2, .7, .3, 1) infinite; animation-delay: calc(var(--i) * 1.2s); }
+  .pl-ch { animation: pl-wave 2.4s cubic-bezier(.3, 1.4, .5, 1) infinite; animation-delay: calc(var(--i) * 70ms); }
+  .pl-ch-crew { animation: pl-wave 2.4s cubic-bezier(.3, 1.4, .5, 1) infinite, pl-shine 3s linear infinite; animation-delay: calc(var(--i) * 70ms), 0s; }
+  .pl-bar span { animation: pl-bar 1.4s cubic-bezier(.6, 0, .3, 1) infinite; }
+  .pl-dots i { animation: pl-dot 1.2s ease-in-out infinite; }
+  .pl-dots i:nth-child(2) { animation-delay: .2s; }
+  .pl-dots i:nth-child(3) { animation-delay: .4s; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pl { animation-name: pl-fade; animation-duration: 200ms; }
+  .pl-bar span { width: 100%; opacity: .6; }
+}
+@keyframes pl-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pl-spin { to { transform: rotate(360deg); } }
+@keyframes pl-gather { 0%, 100% { transform: translate(var(--x), var(--y)) scale(.94); } 45%, 60% { transform: none; } }
+@keyframes pl-beat { 0%, 100% { transform: scale(1); } 30% { transform: scale(1.35); } 55% { transform: scale(.9); } }
+@keyframes pl-glow { from { opacity: .25; } to { opacity: .5; } }
+@keyframes pl-ripple { 0% { transform: scale(.7); opacity: .7; } 100% { transform: scale(1.55); opacity: 0; } }
+@keyframes pl-wave { 0%, 40%, 100% { transform: none; } 20% { transform: translateY(-5px); } }
+@keyframes pl-shine { to { background-position: -220% 0; } }
+@keyframes pl-bar { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+@keyframes pl-dot { 0%, 100% { opacity: .2; } 40% { opacity: 1; } }

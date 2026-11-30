@@ -6,6 +6,7 @@ import { LiveDocuments } from '../../documents/ui';
 import { ChecklistView } from '../checklist-view';
 import { AssignDialog } from '../document-picker';
 import type { Checklist } from '../types';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 export const metadata: Metadata = { title: 'Onboarding checklist' };
 
@@ -24,6 +25,7 @@ export default async function OnboardingChecklistPage({ params }: { params: Prom
             {c.employee && <Link className="text-sm font-medium text-accent hover:underline" href={`/employees/${c.employee.id}`}>Profile</Link>}
             <Link className="text-sm font-medium text-accent hover:underline" href="/onboarding-documents">All onboarding</Link>
             {c.canReview && c.status === 'active' && c.employee && <AssignDialog employeeId={c.employee.id} already={[]} label="Add documents" />}
+            {c.canReview && <DeleteRecordButton kind="onboarding-checklist" id={c.id} name={c.employee?.name} after="/onboarding-documents" />}
           </div>
         }
       />

@@ -59,9 +59,19 @@ import { CrmImportService } from './modules/candidate-crm/crm-import.service';
 import { CrmJobsService } from './modules/candidate-crm/crm-jobs.service';
 import { CrmWorkService } from './modules/candidate-crm/crm-work.service';
 import { CrmService } from './modules/candidate-crm/crm.service';
+import { CareerEnquiryController, CareerIntakeController, PlatformCareerController } from './modules/career-enquiry/career.controller';
+import { CareerAccessService } from './modules/career-enquiry/career-access.service';
+import { CareerConsoleService } from './modules/career-enquiry/career-console.service';
+import { CareerCrmService } from './modules/career-enquiry/career-crm.service';
+import { CareerJobsService } from './modules/career-enquiry/career-jobs.service';
+import { CareerSettingsService } from './modules/career-enquiry/career-settings.service';
+import { CareerSyncService } from './modules/career-enquiry/career-sync.service';
+import { CareerService } from './modules/career-enquiry/career.service';
 import { LateComingController, LeavePenaltiesController } from './modules/discipline/discipline.controller';
 import { DisciplineService } from './modules/discipline/discipline.service';
 import { LeaveController } from './modules/leave/leave.controller';
+import { RequestsController } from './modules/requests/requests.controller';
+import { RequestsService } from './modules/requests/requests.service';
 import { LeaveService } from './modules/leave/leave.service';
 import { MembersController } from './modules/members/members.controller';
 import { MembersService } from './modules/members/members.service';
@@ -85,6 +95,8 @@ import { NotificationsController } from './modules/notifications/notifications.c
 import { OnboardingController } from './modules/onboarding/onboarding.controller';
 import { OnboardingService } from './modules/onboarding/onboarding.service';
 import { TasksController } from './modules/tasks/tasks.controller';
+import { RecordDeletesController } from './modules/record-deletes/record-deletes.controller';
+import { RecordDeletesService } from './modules/record-deletes/record-deletes.service';
 import { ProfileController } from './modules/employees/profile.controller';
 import { ProfileService } from './modules/employees/profile.service';
 import { WorkspaceController } from './modules/workspace/workspace.controller';
@@ -138,6 +150,8 @@ import { AttendanceOverviewService } from './modules/attendance/attendance-overv
 import { AttendanceService } from './modules/attendance/attendance.service';
 import { WorkModeController } from './modules/attendance/work-mode.controller';
 import { WorkModeService } from './modules/attendance/work-mode.service';
+import { WorkSchedulesController } from './modules/attendance/work-schedules.controller';
+import { WorkSchedulesService } from './modules/attendance/work-schedules.service';
 import { WorkforceService } from './modules/attendance/workforce.service';
 import { DevicesService } from './modules/attendance/devices.service';
 import { ShiftsService } from './modules/attendance/shifts.service';
@@ -183,6 +197,11 @@ import { AiService } from './modules/ai/ai.service';
 import { AssistantService } from './modules/ai/assistant.service';
 import { AutomationController } from './modules/automation/automation.controller';
 import { IntegrationsController } from './modules/integrations/integrations.controller';
+import { IntegrationHubController, IntegrationInboundController, IntegrationUseController, PlatformIntegrationCatalogueController } from './modules/integration-hub/hub.controller';
+import { HubAccessService } from './modules/integration-hub/hub-access.service';
+import { HubConsoleService } from './modules/integration-hub/hub-console.service';
+import { HubService } from './modules/integration-hub/hub.service';
+import { SampConnectService } from './modules/integration-hub/sampconnect.service';
 import { IdentityController } from './modules/identity/identity.controller';
 import { ScimController } from './modules/identity/scim.controller';
 import { ScimService } from './modules/identity/scim.service';
@@ -261,6 +280,7 @@ export const CONTROLLERS = [
   WorkspacePermissionsController,
   OnboardingController,
   TasksController,
+  RecordDeletesController,
   ProfileController,
   WorkspaceController,
   AppraisalsController,
@@ -273,6 +293,7 @@ export const CONTROLLERS = [
   EmployeeFormController,
   FormsController,
   LeaveController,
+  RequestsController,
   LeavePenaltiesController,
   ApprovalsController,
   NotificationsController,
@@ -289,6 +310,7 @@ export const CONTROLLERS = [
   AttendanceController,
   AttendanceOverviewController,
   WorkModeController,
+  WorkSchedulesController,
   KioskController,
   ShiftsController,
   DevicesController,
@@ -297,6 +319,9 @@ export const CONTROLLERS = [
   LateComingController,
   RecruitmentController,
   CandidateCrmController,
+  CareerEnquiryController,
+  CareerIntakeController,
+  PlatformCareerController,
   CareersPublicController,
   ResumeFilesController,
   PayrollController,
@@ -325,6 +350,10 @@ export const CONTROLLERS = [
   AiController,
   AutomationController,
   IntegrationsController,
+  IntegrationHubController,
+  IntegrationUseController,
+  IntegrationInboundController,
+  PlatformIntegrationCatalogueController,
   IdentityController,
   ScimController,
   PrivacyController,
@@ -394,6 +423,10 @@ export const CONTROLLERS = [
     SystemStatusService,
     ViewAsService,
     PlatformIntegrationsService,
+    HubAccessService,
+    HubService,
+    HubConsoleService,
+    SampConnectService,
     FirstRunService,
     MailerService,
     StorageService,
@@ -409,12 +442,14 @@ export const CONTROLLERS = [
     SkillCatalogueService,
     OnboardingService,
     TasksService,
+    RecordDeletesService,
     ProfileService,
     WorkspaceService,
     AppraisalsService,
     SetupService,
     SignaturesService,
     LeaveService,
+    RequestsService,
     EmployeesService,
     AssetsService,
     BgvService,
@@ -441,6 +476,7 @@ export const CONTROLLERS = [
     DisciplineService,
     AttendanceService,
     WorkModeService,
+    WorkSchedulesService,
     WorkforceService,
     ShiftsService,
     DevicesService,
@@ -452,6 +488,13 @@ export const CONTROLLERS = [
     CrmWorkService,
     CrmImportService,
     CrmJobsService,
+    CareerAccessService,
+    CareerService,
+    CareerSyncService,
+    CareerCrmService,
+    CareerSettingsService,
+    CareerJobsService,
+    CareerConsoleService,
     InterviewsService,
     OffersService,
     CareersService,

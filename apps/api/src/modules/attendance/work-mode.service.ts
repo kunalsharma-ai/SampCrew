@@ -311,16 +311,22 @@ export class WorkModeService implements OnModuleInit {
     if (!s.enabled || d.workDate < s.classifyFrom) return {};
     const stored = await tx.collection('attendance_days').findOne({ employee_id: e.id, work_date: d.workDate }, { projection: { work_mode: 1, work_mode_override: 1, work_mode_provisional: 1 } });
     const a = await this.assignment(tx, e.id);
+    // On a work from home day set by HR (issue #93), a punch whose location could not be verified counts as home:
+    // the person is expected away from the office, so it is not held for verification.
+    const wfhZone = <Z extends string>(zone: Z) => (d.scheduledWfh && zone === 'unverified' ? 'remote' : zone);
     const punches: ModePunch[] = d.punches.map((p) => {
       const z = zoneOfPunch(p);
-      return { at: p.captured_at.getTime(), direction: p.direction, zone: z.zone, place: z.place };
+      return { at: p.captured_at.getTime(), direction: p.direction, zone: wfhZone(z.zone), place: z.place } as ModePunch;
     });
     const checkpoints: ModeCheckpoint[] = (await tx.collection('attendance_locations').find(
       { employee_id: e.id, kind: 'checkpoint', captured_at: { $gte: new Date(d.window.from), $lt: new Date(d.window.to) } },
       { sort: { captured_at: 1 } },
-    )).map((c) => ({ at: (c.captured_at as Date).getTime(), zone: c.zone === 'neutral' ? 'unverified' : c.zone, place: c.place_name ?? null }));
+    )).map((c) => ({ at: (c.captured_at as Date).getTime(), zone: wfhZone(c.zone === 'neutral' ? 'unverified' : c.zone), place: c.place_name ?? null }));
     const r = classifyWorkMode({
-      timeZone: e.tz, punches, checkpoints, now: d.now, dayOpen: d.result.status === 'in_progress',
+      // Still at work: a working day in progress, or someone checked in on a weekly off or holiday and not out yet
+      // (the day's status stays weekly off / holiday, so it never reads "in progress").
+      timeZone: e.tz, punches, checkpoints, now: d.now,
+      dayOpen: d.result.status === 'in_progress' || (d.result.flags.includes('off_day_work') && d.result.firstIn !== null && d.result.lastOut === null && !d.result.flags.includes('missing_out')),
       approvedRemote: d.remote,
       rules: {
         minOfficeMinutes: (a?.min_office_minutes as number | null) ?? s.minOfficeMinutes,
@@ -796,3 +802,8 @@ export class WorkModeService implements OnModuleInit {
     return `${String(Math.floor(l.minutes / 60)).padStart(2, '0')}:${String(l.minutes % 60).padStart(2, '0')}`;
   }
 }
+
+/**
+ * Someone checked in on a weekly off or a holiday and has not checked out yet: the day is still open, so the check-in
+ * is classified (office, home, pending) as on a working day, instead of waiting as a missing check-out.
+ */

@@ -15,6 +15,8 @@ import { FEATURE_KEY, PUBLIC_KEY, REALM_KEY } from '../src/platform/authz/decora
 
 /** Workspace routes that are part of the foundation every plan includes, by controller, with the reason. */
 const FOUNDATION: Record<string, string> = {
+  IntegrationHubController: 'API & Integrations: each provider is checked against the plan rule and the Console\'s company access in HubAccessService (basic providers on every plan, the rest by plan or add-on)',
+  IntegrationUseController: 'Using a shared integration: the same per-provider plan and company check (HubService.prepareUse)',
   AuthController: 'Sign-in, sign-out, invitations and workspace switching',
   MailSetupController: 'The company email server invitations and password resets go out by, needed on every plan',
   EmailTemplatesController: 'The company email design used for invitations, password resets and notices, which every plan sends',
@@ -22,6 +24,7 @@ const FOUNDATION: Record<string, string> = {
   FormsController: 'Form management (issue #91): the fields of every form, set up by the Super Workspace; custom fields on a module record check that module in CustomFieldsService',
   MeController: 'The signed-in person, their sessions, password and two-step verification',
   PasswordResetsController: 'Super Workspace record of forgot-password resets, a security baseline like the audit trail',
+  RequestsController: 'Requests (work from home, early leave, late coming ...) are raised by anyone and decided in Approvals; a leave application made from one goes through the leave module and its plan check',
   ApprovalsController: 'One inbox for approvals raised by the modules; each item is created by a gated module',
   AuditController: 'Viewing and verifying the audit trail is a security baseline (the CSV export is the audit_export module)',
   BillingController: 'Plan & billing: where an admin buys or changes the subscription',
@@ -47,6 +50,7 @@ const FOUNDATION: Record<string, string> = {
   RolesController: 'Viewing roles; creating custom roles is the custom_roles module',
   PermissionsController: 'The permission catalogue',
   NotificationsController: 'In-app notifications from every module',
+  RecordDeletesController: 'Deleting single records of every module, each checked against that module\'s own permission and delete area',
   OrganizationController: 'Company structure',
   LegalentitiesController: 'Company structure (a second legal entity is the multi_entity module, enforced in OrganizationService)',
   BusinessunitsController: 'Company structure',
@@ -77,6 +81,7 @@ const FOUNDATION_ROUTES: Record<string, string> = {
 
 /** Public routes (no session). Each one checks the plan of the workspace it belongs to in its service, or needs none. */
 const PUBLIC_CHECKED_IN_SERVICE: Record<string, string> = {
+  IntegrationInboundController: 'the connection\'s own key, then the provider\'s plan and company access (SampConnectService.inboundConnection)',
   HealthController: 'none (liveness and readiness)',
   AuthController: 'none (sign-in); single sign-on checks the sso module',
   KioskController: 'attendance_advanced (AttendanceService.kioskDisplay)',
@@ -84,6 +89,7 @@ const PUBLIC_CHECKED_IN_SERVICE: Record<string, string> = {
   DeviceApiController: 'attendance_advanced (DevicesService.admit)',
   ProposalsPublicController: 'staffing_bids (ProposalsPublicService)',
   CareersPublicController: 'recruitment (CareersService)',
+  CareerIntakeController: 'recruitment (CareerSyncService.receive), with the website key of the integration',
   PublicHelpController: 'none: platform Help & Support content with the public audience, read-only (HelpContentService.publicHome)',
   ResumeFilesController: 'signed, expiring links issued by a gated module',
   ReceiptFilesController: 'signed, expiring links issued by a gated module',

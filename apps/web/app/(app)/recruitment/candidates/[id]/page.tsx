@@ -5,6 +5,7 @@ import { CustomFieldsCard, type FieldValue } from '@/components/custom-fields-ca
 import { load, loadOptional } from '@/lib/api';
 import type { CandidateDetail, Designation, Me, RecruitPerson, Requisition, Stage } from '@/lib/types';
 import { CandidateView } from './candidate-view';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 export const metadata: Metadata = { title: 'Candidate' };
 
@@ -31,6 +32,7 @@ export default async function CandidatePage({ params }: { params: Promise<{ id: 
           <>
             {me?.candidateCrm && !c.anonymizedAt && <Link className="text-sm font-medium text-accent hover:underline" href={`/recruitment/crm/candidates/${id}`}>Open in Candidate CRM</Link>}
             <Link className="text-sm font-medium text-accent hover:underline" href="/recruitment/candidates">All candidates</Link>
+            {manages && <DeleteRecordButton kind="candidate" id={id} name={name} after="/recruitment/candidates" />}
           </>
         }
       />

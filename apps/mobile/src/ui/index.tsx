@@ -25,8 +25,10 @@ import { alpha, type MobileTheme, NEON_TILES, type TileTone } from '../lib/theme
 import { money } from '../lib/format';
 import type { HelpKey } from '../lib/help';
 import { HelpTip } from './help';
+import { BrandLoader } from './brand-loader';
 
 export { HelpTip, screenHelp } from './help';
+export { BrandLoader } from './brand-loader';
 
 export type Theme = MobileTheme;
 /** The member's palette (see lib/theme): their saved preset and mode, or the default before sign-in. */
@@ -491,8 +493,9 @@ export function Empty({ children }: { children: ReactNode }) {
   );
 }
 
-export function Loading() {
-  return <ActivityIndicator style={{ marginVertical: 24 }} />;
+/** While a screen's data loads: the animated SampCrew logo (shown only if loading takes more than a moment). */
+export function Loading({ label }: { label?: string }) {
+  return <BrandLoader label={label} />;
 }
 
 export function errorText(e: unknown) {

@@ -12,6 +12,7 @@ import {
 } from '../../actions';
 import { APP_STATUS, EVENT, MODE, money, OFFER_STATUS, opts, REJECTION, SOURCE, when } from '../../labels';
 import { useRunner } from '../../use-runner';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 type App = CandidateDetail['applications'][number];
 type DialogState =
@@ -63,6 +64,7 @@ export function CandidateView({ detail, stages, people, openJobs, designations }
                     {a.status === 'active' && <Button size="sm" variant="ghost" onClick={() => setDialog({ kind: 'reject', app: a })}>Reject</Button>}
                     {a.status === 'active' && <Button size="sm" variant="ghost" loading={pending} onClick={() => confirm('Mark that the candidate withdrew from this job?') && run(() => withdrawAction(a.id, paths(a)))}>Withdrew</Button>}
                     {['rejected', 'withdrawn'].includes(a.status) && <Button size="sm" variant="secondary" loading={pending} onClick={() => run(() => reopenAction(a.id, paths(a)))}>Reopen</Button>}
+                    {a.status !== 'hired' && <DeleteRecordButton kind="application" id={a.id} name={a.requisitionTitle} paths={paths(a)} iconOnly />}
                   </div>
                 )}
               />
@@ -79,6 +81,7 @@ export function CandidateView({ detail, stages, people, openJobs, designations }
                         <Link className="text-accent hover:underline" href={`/recruitment/interviews/${i.id}`}>{i.title}</Link>
                         <span className="text-fg-muted">{when(i.startsAt)} · {MODE[i.mode]}</span>
                         {i.status === 'cancelled' ? <Badge tone="neutral">Cancelled</Badge> : (i.panel ?? []).map((p) => <Badge key={p.membershipId} tone={p.submitted ? 'success' : 'neutral'}>{p.name}{p.submitted ? ' ✓' : ''}</Badge>)}
+                        {!erased && <DeleteRecordButton kind="interview" id={i.id} name={i.title} paths={paths(a)} iconOnly />}
                       </div>
                     ))}
                     {a.averageScore && <div className="text-fg-muted">Average score {a.averageScore} out of 4 from {a.scorecards} scorecard{a.scorecards === 1 ? '' : 's'}</div>}
@@ -101,6 +104,7 @@ export function CandidateView({ detail, stages, people, openJobs, designations }
                           {['draft', 'pending_approval', 'approved', 'sent', 'accepted'].includes(o.status) && a.status === 'active' && (
                             <Button size="sm" variant="ghost" loading={pending} onClick={() => confirm('Withdraw this offer?') && run(() => offerStepAction(o.id, 'withdraw', paths(a)))}>Withdraw</Button>
                           )}
+                          <DeleteRecordButton kind="offer" id={o.id} name={o.jobTitle} paths={paths(a)} iconOnly />
                         </div>
                       )}
                     </div>

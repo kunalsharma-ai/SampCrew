@@ -10,6 +10,7 @@ import { CONFIDENCE, CONFIDENCE_TONE, dateTime, GOAL_STATUS, GOAL_TONE, num } fr
 import { Progress } from '../../talent/progress';
 import type { Alignable, GoalDetail } from '../../talent/types';
 import { GoalDialog } from '../goal-form';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 export function GoalView({ goal, alignable }: { goal: GoalDetail; alignable: Alignable[] }) {
   const router = useRouter();
@@ -70,6 +71,7 @@ export function GoalView({ goal, alignable }: { goal: GoalDetail; alignable: Ali
                     <span className="text-fg-muted">{dateTime(c.createdAt)}</span>
                     <Badge tone={CONFIDENCE_TONE[c.confidence]} dot>{CONFIDENCE[c.confidence]}</Badge>
                     <span className="ml-auto tabular-nums text-fg-muted">{c.progress}%</span>
+                    <DeleteRecordButton kind="goal-checkin" id={c.id} iconOnly />
                   </div>
                   {c.values.map((v) => <div key={v.keyResultId} className="text-xs text-fg-muted">{v.title}: {num(v.from)} → {num(v.to)}</div>)}
                   {c.note && <p className="text-fg">{c.note}</p>}

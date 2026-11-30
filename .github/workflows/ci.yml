@@ -111,6 +111,7 @@ jobs:
           pnpm e2e:recruitment
           pnpm e2e:ats
           pnpm e2e:candidate-crm
+          pnpm e2e:career-enquiry
           pnpm e2e:iq
           pnpm e2e:notifications
       - name: Payroll outside India end-to-end flow
@@ -130,6 +131,14 @@ jobs:
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
           pnpm e2e:workspace
           pnpm e2e:mobile-workspace
+      - name: Requests, leave application, menu, My Day and corner chat end-to-end flow
+        # On a fresh demo workspace: the flow raises and decides requests, books leave and starts chats.
+        run: |
+          pkill -f "dist/main.js" || true
+          pnpm db:reset
+          node apps/api/dist/main.js > api.log 2>&1 &
+          npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
+          pnpm e2e:requests
       - name: Role-based Home and notification center end-to-end flow
         # On a fresh demo workspace: the flow punches the operator in and out, assigns a course and adds an HR Workspace.
         run: |
@@ -164,6 +173,15 @@ jobs:
           node apps/api/dist/main.js > api.log 2>&1 &
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
           pnpm e2e:work-mode
+      - name: Work schedule and holiday management end-to-end flow (issue #93)
+        # On a fresh demo workspace: the flow adds a company holiday and work from home days, which change attendance
+        # and leave counts in the other flows.
+        run: |
+          pkill -f "dist/main.js" || true
+          pnpm db:reset
+          node apps/api/dist/main.js > api.log 2>&1 &
+          npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
+          pnpm e2e:work-schedule
       - name: Form management, Leave page order, attendance report templates and server clock end-to-end flow (issue #91)
         # On a fresh demo workspace: the flow changes the Leave request and Add Employee forms and adds custom fields.
         run: |
@@ -288,6 +306,14 @@ jobs:
           node apps/api/dist/main.js > api.log 2>&1 &
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login http-get://localhost:3001/login
           pnpm e2e:delete-permissions
+      - name: Delete anything (every record) with the password, HR Workspace only where the Super Workspace allows it
+        # Deletes demo leave, so it runs on a fresh database; Web Portal is still running.
+        run: |
+          pkill -f "dist/main.js" || true
+          pnpm db:reset
+          node apps/api/dist/main.js > api.log 2>&1 &
+          npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
+          pnpm e2e:delete-everything
       - name: Feature management at every level (Console, Super Workspace, HR Workspace, Employee Workspace)
         # Enrols console admin and owner MFA, so it needs a fresh database; Web Portal and Console are still running.
         run: |
@@ -320,14 +346,15 @@ jobs:
           node apps/api/dist/main.js > api.log 2>&1 &
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login http-get://localhost:3001/login
           pnpm e2e:support-chat
-      - name: Help & Support at every level (guides, Raise a Query, HR Workspace inbox, SampCrew Support, Console content)
-        # On a fresh demo workspace: the flow signs three demo people in without MFA and adds its own Console Admin.
+      - name: Help & Support at every level (guides, Raise a Query, HR Workspace inbox, SampCrew Support, Console content), then the SampCrew page loader
+        # On a fresh demo workspace: each flow signs three demo people in without MFA and adds its own Console Admin.
         run: |
           pkill -f "dist/main.js" || true
           pnpm db:reset
           node apps/api/dist/main.js > api.log 2>&1 &
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login http-get://localhost:3001/login
           pnpm e2e:help-centre
+          pnpm e2e:page-loader
       - name: Plans decide features (Console plan builder, Web Portal gating, Enterprise request)
         # Enrols console admin and owner MFA, so it needs a fresh database.
         run: |
@@ -361,6 +388,16 @@ jobs:
           node apps/api/dist/main.js > api.log 2>&1 &
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login http-get://localhost:3001/login
           pnpm e2e:platform-integrations
+      - name: API & Integrations hub end-to-end flow (Super Workspace connects, Console offers; local stand-in on 4050)
+        # The flow runs one local stand-in for every outside system (automation webhook, a REST API, SampConnect).
+        # Loopback addresses need INTEGRATIONS_ALLOW_PRIVATE_URLS, refused outside local and test. Fresh demo data:
+        # the owner and the console admin enrol MFA in the flow.
+        run: |
+          pkill -f "dist/main.js" || true
+          pnpm db:reset
+          INTEGRATIONS_ALLOW_PRIVATE_URLS=true node apps/api/dist/main.js > api.log 2>&1 &
+          npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login http-get://localhost:3001/login
+          pnpm e2e:integration-hub
       - name: Billing with online payment (local Razorpay stand-in, keys typed into the Console)
         # The flow starts e2e/payments-stub.cjs on 4060 itself; no real Razorpay keys, money or network are used.
         # Needs a console admin and owner without MFA, so it runs on a fresh database.

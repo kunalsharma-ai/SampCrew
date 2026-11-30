@@ -7,6 +7,7 @@ import type { AppraisalCycle, AppraisalForm, AppraisalSummary, Department } from
 import { day, pct, StageBadge } from '../../../../appraisal/appraisal-ui';
 import { CycleCommands, CycleDialog } from '../../admin-ui';
 import { flatDepartments } from '../../departments';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 export const metadata: Metadata = { title: 'Appraisal cycle' };
 
@@ -25,7 +26,7 @@ export default async function AppraisalCyclePage({ params }: { params: Promise<{
         eyebrow={<Link href="/settings/appraisals" className="hover:underline">Appraisal forms & cycles</Link>}
         title={cycle.name}
         description={`${cycle.formName ?? 'Form picked by rules'} · ${day(cycle.periodStart)} to ${day(cycle.periodEnd)}${cycle.departmentNames.length ? ` · ${cycle.departmentNames.join(', ')}` : ' · everyone'}`}
-        actions={forms ? <CycleDialog cycle={cycle} forms={forms.forms.filter((f) => f.active)} departments={flatDepartments(departments)} label="Edit cycle" /> : undefined}
+        actions={<span className="flex flex-wrap items-center gap-2">{forms ? <CycleDialog cycle={cycle} forms={forms.forms.filter((f) => f.active)} departments={flatDepartments(departments)} label="Edit cycle" /> : undefined}<DeleteRecordButton kind="appraisal-cycle" id={cycle.id} name={cycle.name} after="/settings/appraisals" /></span>}
       />
       <div className="grid gap-6">
         <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
@@ -53,7 +54,7 @@ export default async function AppraisalCyclePage({ params }: { params: Promise<{
                     <TD className="tabular">{pct(a.selfPercent)}</TD>
                     <TD className="tabular">{pct(a.managerPercent)}</TD>
                     <TD className="tabular">{pct(a.finalPercent)}{a.band ? <div className="text-xs text-fg-subtle">{a.band}</div> : null}</TD>
-                    <TD><Link className={buttonClass('secondary', 'sm')} href={`/appraisal/${a.id}`}>Open<span className="sr-only"> {a.employeeName}</span></Link></TD>
+                    <TD><Link className={buttonClass('secondary', 'sm')} href={`/appraisal/${a.id}`}>Open<span className="sr-only"> {a.employeeName}</span></Link><DeleteRecordButton kind="appraisal" id={a.id} name={a.employeeName} iconOnly /></TD>
                   </TR>
                 ))}
               </TBody>

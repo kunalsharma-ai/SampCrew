@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { load } from '@/lib/api';
 import { KIND, type PrivacyRequest } from '../types';
 import { PrivacyDetail } from './privacy-detail';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 export const metadata: Metadata = { title: 'Privacy request' };
 
@@ -16,7 +17,7 @@ export default async function PrivacyRequestPage({ params }: { params: Promise<{
         eyebrow={<Link className="hover:underline" href="/privacy">Privacy requests</Link>}
         title={`${KIND[r.kind]}: ${r.employeeName}`}
         description={`${r.employeeCode} · logged by ${r.requestedBy} on ${new Date(r.createdAt).toLocaleDateString()} · due ${r.dueOn}`}
-        actions={<StatusPill status={r.status} />}
+        actions={<span className="flex flex-wrap items-center gap-2">{<StatusPill status={r.status} />}<DeleteRecordButton kind="privacy-request" id={r.id} name={r.employeeName} after="/privacy" /></span>}
       />
       <PrivacyDetail r={r} />
     </>

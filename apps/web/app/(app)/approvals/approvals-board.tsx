@@ -14,8 +14,10 @@ const VIEW_LABEL = { waiting: 'Waiting for me', mine: 'My requests', decided: 'D
 export const STATUS_TONE: Record<string, 'warning' | 'success' | 'danger' | 'neutral'> = { pending: 'warning', approved: 'success', rejected: 'danger', cancelled: 'neutral' };
 export const STATUS_LABEL: Record<string, string> = { pending: 'Pending', approved: 'Approved', rejected: 'Rejected', cancelled: 'Cancelled' };
 
-export function ApprovalsBoard({ view, overview, counts, inbox, rows, category, status }: {
+export function ApprovalsBoard({ view, views = ['waiting', 'mine', 'decided'], overview, counts, inbox, rows, category, status }: {
   view: 'waiting' | 'mine' | 'decided';
+  /** The tabs shown: My Day has the person's own requests, My Workforce what they decide (issue #93). */
+  views?: readonly ('waiting' | 'mine' | 'decided')[];
   overview: ApprovalOverview;
   counts: { waiting: number; mine: number };
   inbox: InboxItem[] | null;
@@ -29,7 +31,7 @@ export function ApprovalsBoard({ view, overview, counts, inbox, rows, category, 
   const href = (patch: Record<string, string | null>) => {
     const sp = new URLSearchParams();
     const merged = { view, category, status, ...patch };
-    for (const [k, v] of Object.entries(merged)) if (v && !(k === 'view' && v === 'waiting')) sp.set(k, v);
+    for (const [k, v] of Object.entries(merged)) if (v && !(k === 'view' && v === views[0])) sp.set(k, v);
     return `/approvals${sp.size ? `?${sp}` : ''}`;
   };
   const active = overview.categories.filter((c) => c.total > 0);
@@ -41,8 +43,8 @@ export function ApprovalsBoard({ view, overview, counts, inbox, rows, category, 
   return (
     <div className="grid gap-5">
       <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Approvals view">
-        {(['waiting', 'mine', 'decided'] as const).map((v) => (
-          <Link key={v} role="tab" aria-selected={view === v} href={v === 'waiting' ? '/approvals' : `/approvals?view=${v}`} className={cn('flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[0.8125rem] font-medium', view === v ? 'border-accent bg-accent text-accent-fg' : 'border-border text-fg-muted hover:text-fg')}>
+        {views.map((v) => (
+          <Link key={v} role="tab" aria-selected={view === v} href={v === views[0] ? '/approvals' : `/approvals?view=${v}`} className={cn('flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[0.8125rem] font-medium', view === v ? 'border-accent bg-accent text-accent-fg' : 'border-border text-fg-muted hover:text-fg')}>
             {VIEW_LABEL[v]}
             {v !== 'decided' && counts[v] > 0 && <span className={cn('rounded-full px-1.5 text-[0.6875rem]', view === v ? 'bg-accent-fg/20' : 'bg-bg-subtle')}>{counts[v]}</span>}
           </Link>

@@ -51,7 +51,7 @@ export class ConnectionsService {
 
   async list() {
     return this.db.tenant(async (tx) => {
-      const list = (await tx.collection('integration_connections').find({ status: { $ne: 'disconnected' } })).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+      const list = (await tx.collection('integration_connections').find({ provider: 'slack', status: { $ne: 'disconnected' } })).sort((a, b) => String(a.name).localeCompare(String(b.name)));
       const names = await membershipNames(tx, list.map((c) => c.created_by_membership_id));
       return list.map((c) => ({
         id: c.id, provider: c.provider, name: c.name, display: c.display, status: c.status, statusReason: c.status_reason ?? null, verifiedAt: c.verified_at ?? null,
@@ -94,7 +94,7 @@ export class ConnectionsService {
 
   async disconnect(id: string) {
     await this.db.tenant(async (tx) => {
-      const c = await tx.collection('integration_connections').findOne({ id });
+      const c = await tx.collection('integration_connections').findOne({ id, provider: 'slack' });
       if (!c || c.status === 'disconnected') throw Errors.notFound('Connection');
       const used = await activeWorkflowUsing(tx, 'connectionId', id);
       if (used) throw Errors.conflict('connection_in_use', `The active workflow "${used}" posts through this connection. Pause it or change that step first.`);
@@ -110,7 +110,7 @@ export class ConnectionsService {
    * steps (which run as the workflow's owner, inside their workspace).
    */
   async post(id: string, text: string, action = 'post'): Promise<{ durationMs: number }> {
-    const c = (await this.db.tenant((tx) => tx.collection('integration_connections').findOne({ id }))) as { credentials_enc: string; status: string; provider: string } | undefined;
+    const c = (await this.db.tenant((tx) => tx.collection('integration_connections').findOne({ id, provider: 'slack' }))) as { credentials_enc: string; status: string; provider: string } | undefined;
     if (!c || c.status === 'disconnected') throw new ConnectorError('The Slack connection no longer exists', false);
     const { webhookUrl } = JSON.parse(decryptField(c.credentials_enc, this.config.fieldKeys)) as { webhookUrl: string };
     const started = Date.now();

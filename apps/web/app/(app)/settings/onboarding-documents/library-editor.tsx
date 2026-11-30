@@ -3,24 +3,27 @@ import { ONBOARDING_REQUIREMENT_LABEL, ONBOARDING_REQUIREMENTS, REQUEST_FILE_FOR
 import { Alert, Badge, Button, Card, CardHeader, Checkbox, Dialog, Field, Input, Select, Textarea } from '@crew/ui';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
+import { useMfaRetry } from '@/components/mfa-step-up';
 import type { ActionResult } from '@/lib/api';
 import {
   addCategoryAction, addItemAction, addTemplateAction, archiveCategoryAction, archiveItemAction, archiveTemplateAction, decideLibraryRequestAction,
   requestToSuperAction, updateCategoryAction, updateItemAction, updateTemplateAction,
 } from '../../onboarding-documents/actions';
 import type { Library, LibraryItem, LibraryTemplate } from '../../onboarding-documents/types';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 const EMPLOYMENT_TYPES = [['full_time', 'Full-time'], ['part_time', 'Part-time'], ['contract', 'Contract'], ['intern', 'Intern'], ['temporary', 'Temporary']] as const;
 type Dept = { id: string; name: string };
 
-/** Runs a library change and shows what happened. */
+/** Runs a library change and shows what happened. Removing from the library asks for the password first (delete actions). */
 function useRun() {
   const router = useRouter();
+  const withRetry = useMfaRetry();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const run = (fn: () => Promise<ActionResult<unknown>>, after?: () => void) => start(async () => {
     setError(null);
-    const r = await fn();
+    const r = await withRetry(fn);
     if (!r.ok) return setError(r.message);
     after?.();
     router.refresh();
@@ -70,7 +73,7 @@ function ArchiveButton({ label, onArchive }: { label: string; onArchive: () => P
     <>
       <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>{label}</Button>
       <Dialog open={open} onClose={() => setOpen(false)} size="sm" title={`${label}?`} description="It is taken out of the library and kept in the records. Documents already asked for keep their requests and history."
-        footer={<><Button variant="secondary" onClick={() => setOpen(false)}>Back</Button><Button variant="danger" loading={pending} onClick={() => run(onArchive, () => setOpen(false))}>{label}</Button></>}>
+        footer={<><Button variant="secondary" onClick={() => setOpen(false)}>Back</Button><Button data-delete-area="people" data-delete={label.toLowerCase()} variant="danger" loading={pending} onClick={() => run(onArchive, () => setOpen(false))}>{label}</Button></>}>
         {error && <Alert tone="danger">{error}</Alert>}
       </Dialog>
     </>
@@ -272,6 +275,7 @@ function Requests({ library }: { library: Library }) {
             </span>
             <span className="flex items-center gap-2">
               <Badge tone={r.status === 'approved' ? 'success' : r.status === 'declined' ? 'danger' : 'info'} className="capitalize">{r.status === 'open' ? 'Waiting' : r.status}</Badge>
+              {library.level === 'super' && <DeleteRecordButton kind="onboarding-library-request" id={r.id} name={r.name} iconOnly />}
               {library.level === 'super' && r.status === 'open' && (
                 <>
                   <Button size="sm" loading={pending} onClick={() => run(() => decideLibraryRequestAction(r.id, 'approve'))} data-testid="library-request-approve">Approve</Button>

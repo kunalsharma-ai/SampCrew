@@ -192,6 +192,12 @@ export const CONSOLE_HELP: HelpContent = {
       how: 'Search by name or email to find which workspace a person is in, then act on their login.',
       where: 'For Super admins. Account details only; HR records stay with the customer.',
     },
+    '/career-integrations': {
+      title: 'Career integrations',
+      what: 'Companies whose website sends career applications to SampCrew, with connection state, applications received and failed syncs.',
+      how: 'Use Retry to send a company’s failed CV downloads and status updates again. Open the company for more.',
+      where: 'Counts and states only: candidate details stay with the company.',
+    },
     '/devices': {
       title: 'Attendance machines',
       what: 'Every biometric, face and card machine connected to SampCrew, in every workspace, with its live status.',
@@ -217,10 +223,22 @@ export const CONSOLE_HELP: HelpContent = {
       where: 'For Super admins. Workspaces keep settings they already saved; a pack only fills the form for entities that have not saved theirs.',
     },
     '/integrations': {
-      title: 'Integrations',
-      what: 'Every outside service SampCrew uses and its keys: Claude AI, email (SMTP), mobile push, virus scanning, mobile sign-in addresses, Razorpay, Stripe and off-site backup storage.',
+      title: 'Platform services',
+      what: 'SAMPLEDGE\'s own keys for services SampCrew runs for everyone: default Claude AI, fallback email, push, virus scanning, mobile sign-in, SampCrew billing and backups. A company\'s own integrations live in its Super Workspace.',
       how: 'Open a service, follow its setup steps, paste the keys, test and save. Keys are kept only in the database, encrypted, never in a settings file.',
       where: 'For platform admins, at setup and when a key or server changes.',
+    },
+    '/integration-catalogue': {
+      title: 'Integration catalogue',
+      what: 'Everything a company may connect in its API & Integrations, which plans include what, and new connection types you define. You decide what is offered; each Super Workspace connects its own, and you never see their details.',
+      how: 'Offer or hide a provider for everyone, set each plan\'s categories, providers, paid add-ons and limits, or add a new connection type (it starts hidden: offer it, then add it to plans or grant it to companies).',
+      where: 'For Console admins with plan rights; anyone who can see companies can read it.',
+    },
+    '/tenants/[id]/integrations': {
+      title: 'Company integrations',
+      what: 'What this company may connect and why (plan, add-on, blocked), how many it has connected of each and its usage. Never its keys or settings.',
+      how: 'Grant add-ons, block a provider or a whole category, switch single actions off (messages, API calls, events, incoming calls) and change its limits. Every change is in the company\'s audit trail.',
+      where: 'Opened from a Super Workspace in the Console.',
     },
     '/health': {
       title: 'System health',
@@ -249,6 +267,7 @@ export const CONSOLE_HELP: HelpContent = {
   },
 
   sections: {
+    Websites: { what: 'Each company’s connected website: status, applications, last application received and sync failures.' },
     'Delete permissions': { what: 'The areas this company\'s Super Workspace may delete in. Whatever is off here is off for its HR Workspaces and Employee Workspace too; the Super Workspace passes on only what is on.', how: 'Switch an area off to stop deletes there at every level. Every delete still asks for the person\'s own password and is written to the audit log.' },
     Growth: { what: 'New companies, Super Workspaces, HR Workspaces and users per period in the range.', how: 'Click a series name to hide or show it.' },
     'Needs action': { what: 'What a Console Admin should look at now: failed payments, overdue invoices, trials ending, waiting tickets and system warnings.', how: 'Open an item to go to the page that fixes it.' },
@@ -276,6 +295,9 @@ export const CONSOLE_HELP: HelpContent = {
     Levels: { what: 'How many people hold each level: Super, HR and Employee Workspace.' },
     'HR Workspaces': { what: 'The HR Workspaces inside this Super Workspace.' },
     Organisation: { what: 'Legal entities, locations and departments by name.' },
+    'Master catalogue': { what: 'Every provider a company may connect, with its category and whether it is offered to everyone.', how: 'Offer or hide a provider, or add a new connection type (it starts hidden).' },
+    Providers: { what: 'Each provider this company may connect, why (plan, add-on or blocked) and how many it has connected.', how: 'Grant an add-on, block a provider or switch single actions off.' },
+    'Limits and blocked categories': { what: 'How many connections and calls this company may use, and whole categories blocked for it.', how: 'Change a limit or block a category; every change is in its audit trail.' },
     'System alerts': { what: 'Platform problems that need a Console Admin: failed backups, migrations, integrations, the audit chain, plan requests and support access waiting.', how: 'Open an alert to go to the page that fixes it. Critical items come first.' },
     'Workspace health': { what: 'How many customer workspaces are active, trialing, past due, inactive or suspended, and how many need attention.', where: 'Counts only. Console never shows employee-level information here.' },
     'Administrative activity': { what: 'Recent platform changes: workspaces created, access and permission changes, imports and security events.', how: 'Open the audit trail for the full, tamper-evident record.' },

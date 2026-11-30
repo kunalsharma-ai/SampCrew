@@ -10,6 +10,7 @@ import type { AttendancePolicy, Kiosk, LegalEntity, Location, PeriodLock, ShiftT
 import {
   archiveShiftAction, createKioskAction, lockAction, recomputeAction, removePolicyAction, revokeKioskAction, savePolicyAction, saveShiftAction, unlockAction,
 } from '../../attendance/actions';
+import { DeleteRecordButton } from '@/components/delete-record-button';
 
 const yesNo = [{ value: 'true', label: 'Yes' }, { value: 'false', label: 'No' }];
 const GEOFENCE: Record<string, string> = {
@@ -202,6 +203,7 @@ function LocksCard({ locks, entities, run }: Props & { run: Run }) {
                     const reason = prompt('Why is this period being unlocked? This is recorded in the audit log.');
                     if (reason && reason.trim().length >= 3) run(() => unlockAction(l.id, reason.trim()));
                   }}>Unlock</Button>}
+                  <DeleteRecordButton kind="attendance-lock" id={l.id} name={`${l.periodStart} to ${l.periodEnd}`} iconOnly />
                 </TD>
               </TR>
             ))}
@@ -260,7 +262,7 @@ function KiosksCard({ kiosks, locations, run }: Props & { run: Run }) {
                 <TD>{k.locationName}</TD>
                 <TD className="text-fg-muted">{k.lastSeenAt ? new Date(k.lastSeenAt).toLocaleString() : 'Never opened'}</TD>
                 <TD>{k.revokedAt ? <Badge tone="neutral">Revoked</Badge> : <Badge tone="success">Active</Badge>}</TD>
-                <TD className="text-right">{!k.revokedAt && <Button size="sm" variant="ghost" onClick={() => confirm(`Revoke ${k.name}? Its screen stops showing codes.`) && run(() => revokeKioskAction(k.id))}>Revoke</Button>}</TD>
+                <TD className="text-right">{!k.revokedAt && <Button size="sm" variant="ghost" onClick={() => confirm(`Revoke ${k.name}? Its screen stops showing codes.`) && run(() => revokeKioskAction(k.id))}>Revoke</Button>}<DeleteRecordButton kind="attendance-kiosk" id={k.id} name={k.name} iconOnly /></TD>
               </TR>
             ))}
           </TBody>

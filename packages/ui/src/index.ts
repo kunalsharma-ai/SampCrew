@@ -19,3 +19,4 @@ export * from './components/password-reset-list';
 export * from './components/help-centre';
 export * from './components/delete-password';
 export * from './components/welcome-scene';
+export * from './components/page-loader';
