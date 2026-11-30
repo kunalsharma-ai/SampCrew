@@ -69,12 +69,12 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
   prev.setUTCMonth(prev.getUTCMonth() - 1);
   const monthName = `${MONTHS[prev.getUTCMonth()]} ${prev.getUTCFullYear()}`;
 
-  // 1. The payroll lead enrols MFA, then reviews settings and salaries.
+  // 1. The payroll lead opens payroll straight after signing in (no authenticator since 30 November 2026), then reviews settings and salaries.
   const pay = await signIn(b, 'payroll@demo.crew.local');
   await pay.goto(BASE + '/payroll');
-  await pay.waitForURL(/no-access/, { timeout: 10000 }).catch((e) => shot(pay, e));
-  ok('payroll is closed until two-step verification is on');
-  await enrolMfa(pay);
+  await pay.waitForLoadState('domcontentloaded');
+  if (pay.url().includes('/no-access') || pay.url().includes('/login')) await shot(pay, new Error(`payroll did not open after sign-in: ${pay.url()}`));
+  ok('payroll opens after sign-in, with no authenticator step');
   await pay.goto(BASE + '/settings/payroll');
   await pay.locator('text=Statutory settings').first().waitFor();
   await pay.locator('text=Attendance and unpaid leave').first().waitFor();
