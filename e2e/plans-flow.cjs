@@ -52,6 +52,14 @@ async function signIn(page, email) {
 }
 
 const navLinks = async (page) => page.locator('nav[aria-label] a').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
+/** An HR user's own pages (Goals, Email signature, My learning) are in My Day's menu (30 November 2026). */
+const modeLinks = async (page, mode) => {
+  await page.getByTestId(`workspace-mode-${mode}`).click();
+  if (mode === 'hr-myday') await page.waitForURL((u) => u.pathname === '/my-day');
+  else await page.waitForURL((u) => u.pathname === '/' && u.searchParams.get('view') === 'workforce');
+  await page.waitForTimeout(500);
+  return navLinks(page);
+};
 
 async function setModules(admin, planKey, want) {
   await admin.goto(`${CONSOLE}/plans`);
@@ -95,8 +103,8 @@ async function setModules(admin, planKey, want) {
     // Baseline in the Web Portal.
     current = hr;
     await signIn(hr, 'hr.admin@demo.crew.local');
-    let links = await navLinks(hr);
-    expect(links.includes('/goals') && links.includes('/settings/signature'), `HR should start with Goals and Email signature: ${links}`);
+    let links = await modeLinks(hr, 'hr-myday');
+    expect(links.includes('/goals') && links.includes('/settings/signature'), `HR should start with Goals and Email signature in My Day: ${links}`);
 
     // 2. Business loses Goals & reviews and Email signatures.
     current = admin;
@@ -109,10 +117,12 @@ async function setModules(admin, planKey, want) {
     ok('Business no longer includes Goals & reviews or Email signatures');
 
     current = hr;
-    await hr.goto(WEB + '/');
+    await hr.goto(WEB + '/my-day');
     links = await navLinks(hr);
-    expect(!links.includes('/goals') && !links.includes('/reviews') && !links.includes('/settings/signature'), `HR should lose Goals, Reviews and Email signature: ${links}`);
+    expect(!links.includes('/goals') && !links.includes('/reviews') && !links.includes('/settings/signature'), `HR should lose Goals, Reviews and Email signature in My Day: ${links}`);
     expect(links.includes('/learning'), `Learning stays: ${links}`);
+    links = await modeLinks(hr, 'hr');
+    expect(!links.includes('/goals') && !links.includes('/reviews') && !links.includes('/settings/signature'), `HR should lose Goals, Reviews and Email signature in the HR Workspace: ${links}`);
     await hr.goto(WEB + '/goals');
     await hr.getByText('Not included in your plan').waitFor();
     await shot(hr, 'plans-web-not-in-plan');
