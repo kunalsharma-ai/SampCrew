@@ -86,6 +86,12 @@ export interface EmployeeFormSettings extends EmployeeFormSettingsInput {
   updatedAt: string | null;
   updatedBy: string | null;
   canChange: boolean;
+  /**
+   * The Super Workspace's field rules for each place (30 November 2026): 'all' for every HR Workspace (the company
+   * form with its locks), and an HR Workspace's id for one with rules of its own. Values: optional, required, hidden,
+   * locked (filled by the Super Workspace only).
+   */
+  workspaceRules?: Record<string, Record<string, 'optional' | 'required' | 'hidden' | 'locked'>>;
 }
 
 export const DEFAULT_EMPLOYEE_FORM: EmployeeFormSettingsInput = { workEmailDomains: [], enforceWorkEmailDomain: false, fields: {} };

@@ -1,22 +1,22 @@
 import { z } from 'zod';
 
 /**
- * Page access chosen when an employee is registered (issue #86): which of the everyday pages the new login opens.
- * Each choice switches one or more pages (FEATURE_PARTS keys); the ones left unticked are withheld for that person
- * only, and HR can change them later under Employee features. The pages that matter on day one are ticked by default.
+ * Page access (issue #86): the everyday pages one person's login opens. Since 30 November 2026 every new employee gets
+ * the company's predefined Employee Workspace set (workspace-sections.ts) and only the Super Workspace changes it, so
+ * each choice is a group of Employee Workspace sections: unticking one removes those sections for that person.
  */
 export const PAGE_ACCESS_CHOICES = [
-  { key: 'attendance', label: 'Attendance (own and team attendance)', parts: ['attendance_basic.mine', 'attendance_basic.team'], default: true },
-  { key: 'leave', label: 'Leave and holidays', parts: ['leave.requests'], default: true },
-  { key: 'announcements', label: 'Announcements', parts: ['announcements.read'], default: true },
-  { key: 'signature', label: 'Email signature', parts: ['email_signatures.mine'], default: true },
-  { key: 'communication', label: 'Communication and Ask HR', parts: ['helpdesk.communication'], default: false },
-  { key: 'payslips', label: 'Payslips', parts: ['payroll.payslips'], default: false },
-  { key: 'expenses', label: 'Expenses', parts: ['expenses.claims'], default: false },
-  { key: 'appraisal', label: 'Appraisal, goals and reviews', parts: ['performance.my_appraisal', 'performance.goals', 'performance.reviews'], default: false },
-  { key: 'learning', label: 'My learning', parts: ['learning.mine'], default: false },
-  { key: 'assets', label: 'My assets', parts: ['asset_management.mine'], default: false },
-  { key: 'recognition', label: 'Recognition and surveys', parts: ['engagement.recognition', 'engagement.surveys'], default: false },
+  { key: 'attendance', label: 'Attendance (own and team attendance)', parts: ['attendance_basic.mine', 'attendance_basic.team'], sections: ['attendance'], default: true },
+  { key: 'leave', label: 'Leave and holidays', parts: ['leave.requests'], sections: ['leave'], default: true },
+  { key: 'announcements', label: 'Announcements', parts: ['announcements.read'], sections: ['announcements'], default: true },
+  { key: 'signature', label: 'Email signature', parts: ['email_signatures.mine'], sections: ['signature'], default: true },
+  { key: 'communication', label: 'Communication and Ask HR', parts: ['helpdesk.communication'], sections: ['chat'], default: false },
+  { key: 'payslips', label: 'Payslips', parts: ['payroll.payslips'], sections: ['payslips'], default: false },
+  { key: 'expenses', label: 'Expenses', parts: ['expenses.claims'], sections: ['expenses'], default: false },
+  { key: 'appraisal', label: 'Appraisal, goals and reviews', parts: ['performance.my_appraisal', 'performance.goals', 'performance.reviews'], sections: ['appraisal', 'goals', 'reviews'], default: false },
+  { key: 'learning', label: 'My learning', parts: ['learning.mine'], sections: ['learning'], default: false },
+  { key: 'assets', label: 'My assets', parts: ['asset_management.mine'], sections: ['assets'], default: false },
+  { key: 'recognition', label: 'Recognition and surveys', parts: ['engagement.recognition', 'engagement.surveys'], sections: ['recognition', 'surveys'], default: false },
 ] as const;
 
 export type PageAccessKey = (typeof PAGE_ACCESS_CHOICES)[number]['key'];
@@ -27,6 +27,12 @@ export const DEFAULT_PAGE_ACCESS: PageAccessKey[] = PAGE_ACCESS_CHOICES.filter((
 export function withheldPages(given: readonly string[]): string[] {
   const on = new Set(given);
   return PAGE_ACCESS_CHOICES.filter((c) => !on.has(c.key)).flatMap((c) => [...c.parts]).sort();
+}
+
+/** The Employee Workspace sections removed when only `given` are ticked. */
+export function removedSectionsFor(given: readonly string[]): string[] {
+  const on = new Set(given);
+  return [...new Set(PAGE_ACCESS_CHOICES.filter((c) => !on.has(c.key)).flatMap((c) => [...c.sections]))].sort();
 }
 
 export const pageAccessInput = z.object({ pages: z.array(z.enum(PAGE_ACCESS_KEYS)).max(20) }).strict();

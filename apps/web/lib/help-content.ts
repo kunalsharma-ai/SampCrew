@@ -1326,6 +1326,48 @@ export const WEB_HELP: HelpContent = {
       how: 'Pick the month, then filter by department, location or name. Open a person from Team attendance to correct a day.',
       where: 'For HR and owners. You see the same people as in Employees.',
     },
+    '/workspaces': {
+      title: 'Workspaces',
+      what: 'The Super Workspace overview of every HR Workspace and Employee Workspace: how many there are, what they get, personal overrides and the latest changes.',
+      how: 'Open a card to go to that list. Switch between Organization and Workspaces in the header.',
+      where: 'Only the Super Workspace sees Workspaces.',
+    },
+    '/workspaces/hr': {
+      title: 'HR Workspaces',
+      what: 'Every HR Workspace as a card with its members, features, status and admins.',
+      how: 'Open one to see each feature it gets and change it. New HR Workspace creates one.',
+      where: 'Only the Super Workspace sees this list.',
+    },
+    '/workspaces/hr/[id]': {
+      title: 'HR Workspace',
+      what: 'One HR Workspace: its features as badges (default, added, not given), its employees, its admins with their login details, and its field rules.',
+      how: 'Switch a feature to give it or take it away. Use the tabs for employees, admins and fields.',
+      where: 'Changes apply on each person’s next page and show who made them and when.',
+    },
+    '/workspaces/employees': {
+      title: 'Employee Workspaces',
+      what: 'Every Employee Workspace with its HR Workspace, login status and how many sections are default, added or removed.',
+      how: 'Search, filter by HR Workspace or show only people with personal overrides. Open one to change it.',
+      where: 'Only the Super Workspace sees this list.',
+    },
+    '/workspaces/employees/[id]': {
+      title: 'Employee Workspace',
+      what: 'One employee: their login details and every section they get, marked default, added or removed, with who changed it and when.',
+      how: 'Switch a section to give it to this person only, or to take it away. Always-on sections cannot be removed.',
+      where: 'Passwords are never shown: send a reset link instead.',
+    },
+    '/workspaces/basics': {
+      title: 'Features & permissions',
+      what: 'The Employee Workspace basics: the sections every employee gets, and every HR Workspace person sees in My Day.',
+      how: 'Switch sections on or off and save. Reset brings back the SampCrew basics.',
+      where: 'People with personal additions or removals keep them.',
+    },
+    '/workspaces/fields': {
+      title: 'Field management',
+      what: 'Rules for the Add Employee form: each field optional, required, hidden or locked.',
+      how: 'Pick All HR Workspaces or one HR Workspace, choose a rule per field and save. Add custom fields under Custom fields & forms.',
+      where: 'A locked field is filled by the Super Workspace only.',
+    },
     '/hr-workspaces': {
       title: 'HR Workspaces',
       what: 'The parts of the company that have their own HR admins, such as a branch or a department, with the modules each one holds and its people.',
@@ -1383,6 +1425,14 @@ export const WEB_HELP: HelpContent = {
   },
 
   sections: {
+    // Workspaces (30 November 2026)
+    'Latest changes': { what: 'Who gave or took away features and sections, for which workspace, and when.', how: 'The newest change is first.' },
+    'How it works': { what: 'How features pass from the Console to the Super Workspace and on to HR and Employee Workspaces.', how: 'Open the basics to see what every employee gets.' },
+    'Employee Workspace basics': { what: 'The sections every employee gets by default, grouped like the menu.', how: 'Switch sections and save. Always-on sections stay with everyone.' },
+    Login: { what: 'Their login email, status, last sign-in and two-step sign-in. Passwords are never shown.', how: 'Send a password reset link if they cannot sign in.' },
+    Sections: { what: 'Every Employee Workspace section and where it comes from: default, added or removed by the Super Workspace.', how: 'Switch one to give it to this person or take it away.' },
+    'Features this HR Workspace gets': { what: 'Each module as a badge: default (given at setup), added later, or not given.', how: 'Switch one to give it or take it away. Its people follow at once.' },
+    'Add Employee field rules for this HR Workspace': { what: 'Field rules for this HR Workspace only; the rest follow the company form.', how: 'Choose a rule per field and save.' },
     // Issue #93
     'Schedule entries': { what: 'Every holiday, weekly off, work from home and special working day entry you or the Super Workspace made, with its reason and who it covers.', how: 'Filter by type, Add entry for new days, or Change one to edit or remove it. Attendance, leave and calendars follow at once.' },
     "See a person's month": { what: "One person's calendar with every entry applied, exactly as their own Attendance page shows it.", how: 'Search for the person, pick them and choose the month.' },

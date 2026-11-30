@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { ADMIN_ONLY_FEATURES, FEATURE_PARTS, FEATURES, featurePart, type FeaturePart, moduleOfFeature, UNLIMITED, type FeatureBlockReason, type FeatureDefinition } from '@crew/contracts';
+import { ADMIN_ONLY_FEATURES, effectiveSections, employeeDefaults, FEATURE_PARTS, partsOffFor, FEATURES, featurePart, type FeaturePart, moduleOfFeature, UNLIMITED, type FeatureBlockReason, type FeatureDefinition } from '@crew/contracts';
 import { requestContext } from '../context/request-context';
 import { MongoService as DatabaseService, type TenantTx } from '../database/mongo.service';
 import { Errors } from '../http/errors';
@@ -195,6 +195,13 @@ export async function applyHierarchy(tx: TenantTx, membershipId: string, feature
     drop([...features].filter((k) => ADMIN_ONLY_FEATURES.has(moduleOfFeature(k))), 'level_off');
     employeeLevel = true;
   }
+  const mine = await tx.collection('member_module_assignments').findOne({ membership_id: membershipId }, { projection: { withheld_features: 1, added_sections: 1, removed_sections: 1 } });
+  // Employee Workspace sections (30 November 2026): an employee gets the company's predefined set, plus what the
+  // Super Workspace added for them, minus what it removed. The pages of every other section are taken out here.
+  if (employeeLevel) {
+    const sections = effectiveSections(employeeDefaults(own?.employee_default_sections as string[] | null | undefined), (mine?.added_sections ?? []) as string[], (mine?.removed_sections ?? []) as string[]);
+    drop(partsOffFor(sections), 'hr_member_off');
+  }
   // Company-wide: Super Workspace, and HR Workspace not limited to HR Workspaces.
   if (assignments.some((a) => COMPANY_ADMIN_ROLES.has(keyOf.get(a.role_id) ?? '') && !((a.constraints?.hrWorkspaceIds ?? []) as string[]).length)) return;
   const administered = [...new Set(assignments.flatMap((a) => ((a.constraints?.hrWorkspaceIds ?? []) as string[])))];
@@ -218,7 +225,6 @@ export async function applyHierarchy(tx: TenantTx, membershipId: string, feature
     // Employee Workspace people of an HR Workspace: what its admins switched off for Employee Workspace.
     if (employeeLevel) for (const w of spaces) drop(w.employee_off_features, 'hr_level_off');
   }
-  const mine = await tx.collection('member_module_assignments').findOne({ membership_id: membershipId }, { projection: { withheld_features: 1 } });
   for (const key of (mine?.withheld_features ?? []) as string[]) {
     if (!CORE.has(key) && features.delete(key)) blocked[key] = 'hr_member_off';
   }

@@ -16690,6 +16690,765 @@
         }
       }
     },
+    "/api/v1/workspace-control/overview": {
+      "get": {
+        "tags": [
+          "WorkspaceControl"
+        ],
+        "summary": "Super Workspace: HR Workspaces, Employee Workspaces, features and overrides in numbers, with the latest changes",
+        "description": "Requires permission `hierarchy:read`.",
+        "operationId": "WorkspaceControl_overview",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspace-control/hr-workspaces": {
+      "get": {
+        "tags": [
+          "WorkspaceControl"
+        ],
+        "summary": "Super Workspace: every HR Workspace with its members, features and admins",
+        "description": "Requires permission `hierarchy:read`.",
+        "operationId": "WorkspaceControl_hrWorkspaces",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspace-control/hr-workspaces/{id}": {
+      "get": {
+        "tags": [
+          "WorkspaceControl"
+        ],
+        "summary": "Super Workspace: one HR Workspace with its admins (login details, never passwords), feature badges (default, added, off) with who and when, employees and field rules",
+        "description": "Requires permission `hierarchy:read`.",
+        "operationId": "WorkspaceControl_hrWorkspace",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspace-control/hr-workspaces/{id}/features": {
+      "put": {
+        "tags": [
+          "WorkspaceControl"
+        ],
+        "summary": "Super Workspace: the modules an HR Workspace gets (never beyond what the Console gave the company)",
+        "description": "Requires permission `hierarchy:manage`.",
+        "operationId": "WorkspaceControl_setHrFeatures",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "features": {
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    }
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "features",
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspace-control/employees": {
+      "get": {
+        "tags": [
+          "WorkspaceControl"
+        ],
+        "summary": "Super Workspace: Employee Workspaces with their HR Workspace, login status and default / added / removed section counts",
+        "description": "Requires permission `hierarchy:read`.",
+        "operationId": "WorkspaceControl_employees",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          {
+            "name": "hrWorkspaceId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                {
+                  "type": "string",
+                  "const": "central"
+                }
+              ]
+            }
+          },
+          {
+            "name": "overridden",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspace-control/employees/{employeeId}": {
+      "get": {
+        "tags": [
+          "WorkspaceControl"
+        ],
+        "summary": "Super Workspace: one Employee Workspace with login details and every section (basic, default, added, removed) with who and when",
+        "description": "Requires permission `hierarchy:read`.",
+        "operationId": "WorkspaceControl_employee",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "employeeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspace-control/employees/{employeeId}/sections": {
+      "put": {
+        "tags": [
+          "WorkspaceControl"
+        ],
+        "summary": "Super Workspace: give one person sections beyond the predefined set, or take some away",
+        "description": "Requires permission `hierarchy:read`.",
+        "operationId": "WorkspaceControl_setSections",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "employeeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "add": {
+                    "default": [],
+                    "maxItems": 40,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "dashboard",
+                        "attendance",
+                        "requests",
+                        "leave",
+                        "approvals",
+                        "chat",
+                        "notification_settings",
+                        "appearance",
+                        "signature",
+                        "security",
+                        "activity",
+                        "tasks",
+                        "announcements",
+                        "notifications",
+                        "help",
+                        "documents",
+                        "payslips",
+                        "expenses",
+                        "appraisal",
+                        "goals",
+                        "reviews",
+                        "learning",
+                        "assets",
+                        "onboarding_documents",
+                        "interviews",
+                        "recognition",
+                        "organization",
+                        "surveys"
+                      ]
+                    }
+                  },
+                  "remove": {
+                    "default": [],
+                    "maxItems": 40,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "dashboard",
+                        "attendance",
+                        "requests",
+                        "leave",
+                        "approvals",
+                        "chat",
+                        "notification_settings",
+                        "appearance",
+                        "signature",
+                        "security",
+                        "activity",
+                        "tasks",
+                        "announcements",
+                        "notifications",
+                        "help",
+                        "documents",
+                        "payslips",
+                        "expenses",
+                        "appraisal",
+                        "goals",
+                        "reviews",
+                        "learning",
+                        "assets",
+                        "onboarding_documents",
+                        "interviews",
+                        "recognition",
+                        "organization",
+                        "surveys"
+                      ]
+                    }
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspace-control/employee-defaults": {
+      "get": {
+        "tags": [
+          "WorkspaceControl"
+        ],
+        "summary": "Super Workspace: the predefined set of sections every Employee Workspace (and My Day) gets",
+        "description": "Requires permission `hierarchy:read`.",
+        "operationId": "WorkspaceControl_defaults",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "WorkspaceControl"
+        ],
+        "summary": "Super Workspace: change the predefined Employee Workspace set (null resets to SampCrew defaults)",
+        "description": "Requires permission `hierarchy:read`.",
+        "operationId": "WorkspaceControl_setDefaults",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "sections": {
+                    "anyOf": [
+                      {
+                        "maxItems": 40,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "dashboard",
+                            "attendance",
+                            "requests",
+                            "leave",
+                            "approvals",
+                            "chat",
+                            "notification_settings",
+                            "appearance",
+                            "signature",
+                            "security",
+                            "activity",
+                            "tasks",
+                            "announcements",
+                            "notifications",
+                            "help",
+                            "documents",
+                            "payslips",
+                            "expenses",
+                            "appraisal",
+                            "goals",
+                            "reviews",
+                            "learning",
+                            "assets",
+                            "onboarding_documents",
+                            "interviews",
+                            "recognition",
+                            "organization",
+                            "surveys"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "sections"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspace-control/field-rules": {
+      "get": {
+        "tags": [
+          "WorkspaceControl"
+        ],
+        "summary": "Super Workspace: Add Employee field rules for every HR Workspace (scope=all) or one",
+        "description": "Requires permission `hierarchy:read`.",
+        "operationId": "WorkspaceControl_fieldRules",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "all"
+                },
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "WorkspaceControl"
+        ],
+        "summary": "Super Workspace: hide, require or lock Add Employee fields for every HR Workspace or one (null follows the company form)",
+        "description": "Requires permission `hierarchy:read`.",
+        "operationId": "WorkspaceControl_setFieldRules",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "all"
+                },
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                }
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "fields": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "enum": [
+                        "firstName",
+                        "lastName",
+                        "preferredName",
+                        "workEmail",
+                        "personalEmail",
+                        "phone",
+                        "dateOfBirth",
+                        "gender",
+                        "dateOfJoining",
+                        "legalEntityId",
+                        "employmentType",
+                        "designationId",
+                        "grade",
+                        "departmentId",
+                        "locationId",
+                        "managerEmployeeId"
+                      ]
+                    },
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "optional",
+                            "required",
+                            "hidden",
+                            "locked"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "fields"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspace-control/logins/{membershipId}/password-reset": {
+      "post": {
+        "tags": [
+          "WorkspaceControl"
+        ],
+        "summary": "Super Workspace: email a person a link to choose a new password (passwords are never shown or set here)",
+        "description": "Requires permission `hierarchy:read`.",
+        "operationId": "WorkspaceControl_passwordReset",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "membershipId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/onboarding/templates": {
       "get": {
         "tags": [

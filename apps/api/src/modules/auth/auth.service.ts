@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import { DELETE_CONFIRMATION_TTL_MS, type LoginResponse, type MeResponse, type SignupRequest, type TokenPair } from '@crew/contracts';
+import { DELETE_CONFIRMATION_TTL_MS, effectiveSections, employeeDefaults, type LoginResponse, type MeResponse, type SignupRequest, type TokenPair } from '@crew/contracts';
 import { ConsoleSettingsService } from '../console/console-settings.service';
 import { ConsoleNotifyService } from '../../platform/notify/console-notify.service';
 import { mongo } from '@crew/db';
@@ -373,7 +373,12 @@ export class AuthService {
         const live = new Set(await tx.collection('hr_workspaces').distinct<string>('id', { id: { $in: keys }, status: 'active' }));
         careerEnquiry = (await tx.collection('career_access').find({ key: { $in: keys }, enabled: true }, { projection: { key: 1 } })).some((r) => r.key === 'central' || live.has(r.key));
       }
-      return { user, tenant, membership, roles, subject, ent, employee, levels, candidateCrm, careerEnquiry, locationTracking: ((workMode?.location_tracking as string | undefined) ?? 'punch') as 'off' | 'punch' | 'real_time', disabledPermissions: (controls?.disabled_permissions as string[]) ?? [] };
+      // Employee Workspace sections (30 November 2026): the predefined set plus what the Super Workspace added for this
+      // person, minus what it removed. An Employee Workspace's menu, and an HR Workspace person's My Day, show these.
+      const company = await tx.collection('workspace_modules').findOne({ key: 'workspace' }, { projection: { employee_default_sections: 1 } });
+      const mine = await tx.collection('member_module_assignments').findOne({ membership_id: actor.membershipId }, { projection: { added_sections: 1, removed_sections: 1 } });
+      const sections = effectiveSections(employeeDefaults(company?.employee_default_sections as string[] | null | undefined), (mine?.added_sections ?? []) as string[], (mine?.removed_sections ?? []) as string[]);
+      return { user, tenant, membership, roles, subject, ent, employee, levels, candidateCrm, careerEnquiry, sections, locationTracking: ((workMode?.location_tracking as string | undefined) ?? 'punch') as 'off' | 'punch' | 'real_time', disabledPermissions: (controls?.disabled_permissions as string[]) ?? [] };
     });
     // Workspace switcher: only this user's own active workspaces.
     const { tenants, located } = await this.db.platform(async (tx) => {
@@ -402,6 +407,7 @@ export class AuthService {
       levels: data.levels,
       candidateCrm: data.candidateCrm,
       careerEnquiry: data.careerEnquiry,
+      sections: data.sections,
       deleteAreas: [...(data.subject.deleteAreas ?? [])].sort(),
     };
   }

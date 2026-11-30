@@ -1,4 +1,4 @@
-import { partForWebPath } from '@crew/contracts';
+import { EMPLOYEE_SECTIONS, hrefsOffFor, partForWebPath, sectionForPath, type EmployeeSection } from '@crew/contracts';
 import type { Me } from './types';
 
 export interface NavItem {
@@ -19,6 +19,8 @@ export interface NavItem {
   superOnly?: boolean;
   /** Only for Super Workspace and HR Workspace (Employee Workspace sees only its own records here). */
   adminOnly?: boolean;
+  /** Not in the Super Workspace's Organization menu: it has its own place under Workspaces (30 November 2026). */
+  inWorkspaces?: boolean;
   /** Only when Candidate CRM is open to the person (Super Workspace, or an HR Workspace it is switched on for). */
   candidateCrm?: boolean;
   /** Only when Career Enquiry is open to the person (Super Workspace, or an HR Workspace it is switched on for). */
@@ -172,8 +174,8 @@ export const NAV: NavGroup[] = [
       {
         href: '', label: 'Organization', icon: 'network', children: [
           { href: '/organization', label: 'Structure', icon: 'building', permission: 'org:read' },
-          { href: '/hr-workspaces', label: 'HR Workspaces', icon: 'network', permission: 'hierarchy:read' },
-          { href: '/employee-features', label: 'Employee features', icon: 'toggle-right', permission: 'modules:assign' },
+          { href: '/hr-workspaces', label: 'HR Workspaces', icon: 'network', permission: 'hierarchy:read', inWorkspaces: true },
+          { href: '/employee-features', label: 'Employee features', icon: 'toggle-right', permission: 'modules:assign', inWorkspaces: true },
         ],
       },
       {
@@ -343,22 +345,13 @@ export function accountLinks(me: Pick<Me, 'employee'>): { key: string; label: st
   ];
 }
 
-/**
- * My Day (issue #86): the pages about the person's own work and settings. Everything else in the menu waits until
- * they switch back to My Workforce.
- */
-export const MY_DAY_HREFS: ReadonlySet<string> = new Set([
-  '/', '/my-day', '/requests', '/requests/mine', '/requests/approvals', '/requests/new', '/leave/apply', '/approvals', '/settings', '/tasks', '/announcements', '/communication', '/help', '/attendance', '/leave', '/payslips', '/expenses', '/appraisal', '/assets/mine',
-  '/goals', '/learning', '/onboarding-documents/mine', '/recognition', '/surveys', '/notifications', '/activity', '/settings/notifications', '/settings/appearance', '/settings/signature',
-  '/settings/security', '/settings/home', '/profile',
-]);
 
-/** People who look after a workforce (Super Workspace and HR Workspace with more than their own record) can switch views. */
 /**
- * My Day belongs to the Super and HR Workspaces only (28 November 2026): a person at one of those levels who also has an
- * employee record switches to their own day in the header. An Employee Workspace has no My Day; its whole app is theirs.
+ * My Day belongs to the HR Workspace only (30 November 2026, Kunal's spec): an HR Workspace person who also has an
+ * employee record switches between My Day (their own Employee Workspace) and the HR Workspace in the header. The Super
+ * Workspace switches between its Organization and its Workspaces instead; an Employee Workspace's whole app is theirs.
  */
-export const canSwitchWorkView = (me: Me) => isAdminLevel(me) && Boolean(me.employee);
+export const canSwitchWorkView = (me: Me) => hasHrLevel(me) && Boolean(me.employee);
 
 /** Which workspace a person with both levels is in (Super or HR); remembered in this cookie. */
 export const WORKSPACE_CONTEXT_COOKIE = 'crew_workspace';
@@ -375,41 +368,110 @@ export function workspaceContextOf(me: Me, cookie: string | undefined): Workspac
   return sup ? 'super' : 'hr';
 }
 
-/** One option of the header switcher: a workspace, or My Day inside it. */
-export interface WorkspaceMode { key: 'super' | 'super-myday' | 'hr' | 'hr-myday'; context: WorkspaceContext; myDay: boolean; label: string; short: string }
+/** One option of the header switcher. */
+export interface WorkspaceMode { key: 'super' | 'super-workspaces' | 'hr' | 'hr-myday'; context: WorkspaceContext; myDay: boolean; label: string; short: string; href: string }
+
+/** Where the Super Workspace's Workspaces live: the switcher shows Workspaces while one of these pages is open. */
+export const WORKSPACES_HREF = '/workspaces';
+export const inWorkspaces = (pathname: string) => pathname === WORKSPACES_HREF || pathname.startsWith(`${WORKSPACES_HREF}/`);
 
 /**
- * The header switcher's options (28 November 2026): Super Workspace and Super My Day for the Super Workspace, HR Workspace
- * and HR My Day for an HR Workspace, all four for someone at both levels. My Day options only with an employee record.
- * Switching never changes the person's role or permissions: it changes the view and the menu.
+ * The header switcher's options (30 November 2026): Organization | Workspaces for the Super Workspace, My Day | HR
+ * Workspace for an HR Workspace person with an employee record. Switching never changes the person's access level or
+ * permissions: it changes the view and the menu.
  */
 export function workspaceModes(me: Me): WorkspaceMode[] {
-  const own = canSwitchWorkView(me);
   const out: WorkspaceMode[] = [];
   if (me.levels?.super) {
-    out.push({ key: 'super', context: 'super', myDay: false, label: 'Super Workspace', short: 'Super' });
-    if (own) out.push({ key: 'super-myday', context: 'super', myDay: true, label: 'Super My Day', short: 'My Day' });
+    out.push({ key: 'super', context: 'super', myDay: false, label: 'Organization', short: 'Organization', href: '/?view=organization' });
+    if (me.permissions['hierarchy:read']) out.push({ key: 'super-workspaces', context: 'super', myDay: false, label: 'Workspaces', short: 'Workspaces', href: WORKSPACES_HREF });
   }
   if (hasHrLevel(me)) {
-    out.push({ key: 'hr', context: 'hr', myDay: false, label: 'HR Workspace', short: 'HR' });
-    if (own) out.push({ key: 'hr-myday', context: 'hr', myDay: true, label: 'HR My Day', short: 'My Day' });
+    if (canSwitchWorkView(me)) out.push({ key: 'hr-myday', context: 'hr', myDay: true, label: 'My Day', short: 'My Day', href: '/my-day' });
+    out.push({ key: 'hr', context: 'hr', myDay: false, label: 'HR Workspace', short: 'HR', href: '/?view=workforce' });
   }
   return out;
 }
 
-/** The menu for My Day: only the person's own pages, in the same groups (merged entries keep their own pages). */
-export function myDayNav(nav: NavGroup[]): NavGroup[] {
+/** The person's Employee Workspace sections (from /me), or every section when the API did not say. */
+const sectionsOf = (me: Pick<Me, 'sections'>) => new Set(me.sections ?? EMPLOYEE_SECTIONS.map((s) => s.key));
+
+/** Whether a page belongs to one of the person's own sections (My Day keeps only these). */
+export function inOwnSections(me: Pick<Me, 'sections'>, href: string): boolean {
+  const sec: EmployeeSection | undefined = sectionForPath(href);
+  return Boolean(sec && (sec.basic || sectionsOf(me).has(sec.key)));
+}
+
+/** The pages of My Day when every section is given. */
+export const MY_DAY_HREFS: ReadonlySet<string> = new Set((EMPLOYEE_SECTIONS as readonly EmployeeSection[]).flatMap((s) => [...s.hrefs]));
+
+/**
+ * The menu for My Day (30 November 2026): exactly the person's Employee Workspace sections, the same ones an Employee
+ * Workspace gets (the predefined set, plus what the Super Workspace added, minus what it removed), in the same groups.
+ */
+export function myDayNav(nav: NavGroup[], me: Pick<Me, 'sections'>): NavGroup[] {
+  const mine = (href: string) => inOwnSections(me, href);
   return nav.map((g) => ({
     ...g,
     items: g.items.flatMap((i): NavItem[] => {
       // Dashboard opens the person's own day (/my-day) while they are in My Day.
       if (i.href === '/') return [{ ...i, href: '/my-day' }];
-      if (!i.children) return MY_DAY_HREFS.has(i.href) ? [i] : [];
-      const kids = i.children.filter((c) => MY_DAY_HREFS.has(c.href));
-      if (!kids.length && !(i.ownPage && MY_DAY_HREFS.has(i.href))) return [];
+      if (!i.children) return mine(i.href) ? [i] : [];
+      const kids = i.children.filter((c) => mine(c.href));
+      if (!kids.length && !(i.ownPage && mine(i.href))) return [];
       return [{ ...i, href: i.ownPage ? i.href : kids[0]!.href, children: kids }];
     }),
   })).filter((g) => g.items.length);
+}
+
+/**
+ * The pages that are only about the person's own work. The HR Workspace view leaves them out for someone who has My
+ * Day (30 November 2026: "do not mention My Work or Engagement & relationship in the HR Workspace"); they are in My Day.
+ */
+const PERSONAL_HREFS = new Set(['/leave', '/leave/apply', '/recognition', '/surveys', '/payslips', '/expenses', '/appraisal', '/goals', '/learning', '/assets/mine', '/onboarding-documents/mine', '/recruitment/interviews', '/settings/signature']);
+
+/** The HR Workspace view's menu: everything for the organization, nothing personal (that is My Day). */
+export function hrWorkspaceNav(nav: NavGroup[]): NavGroup[] {
+  return nav.filter((g) => g.label !== 'My work').map((g) => ({
+    ...g,
+    items: g.items.flatMap((i): NavItem[] => {
+      if (!i.children) return PERSONAL_HREFS.has(i.href) ? [] : [i];
+      const kids = i.children.filter((c) => !PERSONAL_HREFS.has(c.href));
+      if (!kids.length && !i.ownPage) return [];
+      return [{ ...i, href: i.ownPage ? i.href : kids[0]!.href, children: kids }];
+    }),
+  })).filter((g) => g.items.length);
+}
+
+/**
+ * The Super Workspace's Workspaces menu: one place for HR Workspaces, Employee Workspaces, the Employee Workspace
+ * basics and field rules, with the older detailed pages under "More".
+ */
+export function workspacesNav(me: Me): NavGroup[] {
+  const can = (p: string) => Boolean(me.permissions[p]);
+  return [
+    {
+      label: 'Workspaces',
+      items: [
+        { href: '/workspaces', label: 'Overview', icon: 'layout-grid' },
+        { href: '/workspaces/hr', label: 'HR Workspaces', icon: 'network' },
+        { href: '/workspaces/employees', label: 'Employee Workspaces', icon: 'users-round' },
+        { href: '/workspaces/basics', label: 'Features & permissions', icon: 'toggle-right', keywords: 'employee workspace basics predefined default sections my day' },
+        { href: '/workspaces/fields', label: 'Field management', icon: 'text-cursor-input', keywords: 'fields hide lock required add employee form' },
+      ],
+    },
+    {
+      label: 'More',
+      items: [
+        ...(can('hierarchy:manage') ? [{ href: '/hr-workspaces', label: 'Create & set up HR Workspaces', icon: 'building' }] : []),
+        ...(can('hierarchy:read') ? [{ href: '/settings/workspace-permissions', label: 'Workspace Permissions', icon: 'shield-check' }] : []),
+        ...(can('users:read') ? [{ href: '/people', label: 'Logins & access', icon: 'users' }] : []),
+        ...(can('users:read') ? [{ href: '/settings/password-resets', label: 'Password resets', icon: 'key' }] : []),
+        ...(can('fields:manage') ? [{ href: '/settings/forms', label: 'Custom fields & forms', icon: 'list-checks' }] : []),
+        ...(can('audit:read') ? [{ href: '/settings/audit', label: 'Audit trail', icon: 'scroll' }] : []),
+      ],
+    },
+  ];
 }
 
 /**
@@ -433,7 +495,7 @@ export const isAdminLevel = (me: Me) => Boolean(me.levels?.super || me.levels?.c
 
 export function visibleNav(me: Me): NavGroup[] {
   const allowed = (i: NavItem) =>
-    (!i.permission || (me.permissions[i.permission] && !(i.beyondOwn && me.permissions[i.permission] === 'own'))) && (!i.anyPermission || i.anyPermission.some((p) => me.permissions[p] && me.permissions[p] !== 'own')) && !(i.hiddenWith && me.permissions[i.hiddenWith]) && !(i.superOnly && !me.levels?.super) && !(i.adminOnly && !isAdminLevel(me)) && !(i.candidateCrm && !me.candidateCrm) && !(i.careerEnquiry && !me.careerEnquiry);
+    (!i.permission || (me.permissions[i.permission] && !(i.beyondOwn && me.permissions[i.permission] === 'own'))) && (!i.anyPermission || i.anyPermission.some((p) => me.permissions[p] && me.permissions[p] !== 'own')) && !(i.hiddenWith && me.permissions[i.hiddenWith]) && !(i.superOnly && !me.levels?.super) && !(i.adminOnly && !isAdminLevel(me)) && !(i.inWorkspaces && me.levels?.super) && !(i.candidateCrm && !me.candidateCrm) && !(i.careerEnquiry && !me.careerEnquiry);
   // A billing admin also sees each module the plan lacks once, with a lock, so they know it exists and can upgrade.
   const upsell = me.permissions['billing:manage'] ? new Set<string>() : null;
   const keep = (i: NavItem): NavItem[] => {
@@ -452,7 +514,19 @@ export function visibleNav(me: Me): NavGroup[] {
     upsell.add(i.feature);
     return [{ ...i, href: `/settings/billing?upgrade=${i.feature}`, locked: true }];
   };
-  return NAV.map((g) => ({ ...g, items: g.items.flatMap(keep) })).filter((g) => g.items.length);
+  // An Employee Workspace sees only its own sections (30 November 2026): those the Super Workspace did not give are
+  // left out of the menu, also the ones without a page switch of their own (Documents, My onboarding documents).
+  const off = isAdminLevel(me) || !me.sections ? null : new Set(hrefsOffFor(me.sections));
+  const sectionOn = (i: NavItem): NavItem[] => {
+    if (!off) return [i];
+    if (i.children) {
+      const kids = i.children.filter((c) => !off.has(c.href));
+      if (!kids.length && !i.ownPage) return [];
+      return [{ ...i, href: i.ownPage ? i.href : kids[0]!.href, children: kids }];
+    }
+    return off.has(i.href) ? [] : [i];
+  };
+  return NAV.map((g) => ({ ...g, items: g.items.flatMap(keep).flatMap(sectionOn) })).filter((g) => g.items.length);
 }
 
 /** Modules agreed with SAMPLEDGE case by case rather than bought on Plan & billing. */
@@ -468,8 +542,8 @@ export function homeActions(me: Me, level: 'super' | 'hr'): QuickAction[] {
   const has = (p: string, f?: string) => Boolean(me.permissions[p]) && (!f || me.features.includes(f));
   const wide = (p: string) => Boolean(me.permissions[p]) && me.permissions[p] !== 'own';
   const out: QuickAction[] = [];
-  if (level === 'super' && me.levels?.super && has('hierarchy:read')) out.push({ key: 'hr-workspaces', label: 'Manage HR Workspaces', href: '/hr-workspaces', icon: 'network' });
-  if (level === 'super' && has('modules:assign')) out.push({ key: 'employee-features', label: 'Manage Employee Workspaces', href: '/employee-features', icon: 'toggle-right' });
+  if (level === 'super' && me.levels?.super && has('hierarchy:read')) out.push({ key: 'hr-workspaces', label: 'Manage HR Workspaces', href: '/workspaces/hr', icon: 'network' });
+  if (level === 'super' && me.levels?.super && has('hierarchy:read')) out.push({ key: 'employee-features', label: 'Manage Employee Workspaces', href: '/workspaces/employees', icon: 'toggle-right' });
   if (has('employees:create')) out.push({ key: 'employee', label: 'Add employee', href: '/employees?create=employee', icon: 'user-plus' });
   if (has('attendance:approve', 'attendance_basic')) out.push({ key: 'attendance', label: level === 'super' ? 'Manage attendance' : 'Mark attendance', href: '/attendance/team', icon: 'users-round' });
   if (has('leave:approve', 'leave')) out.push({ key: 'leave', label: 'Manage leave', href: '/leave/manage', icon: 'calendar' });

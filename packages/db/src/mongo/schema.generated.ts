@@ -3753,6 +3753,11 @@ export const TABLES: Record<string, TableSpec> = {
       updated_by_membership_id: {"type": "uuid"},
       version: {"default": 1, "required": true, "type": "int"},
       withheld_features: {"default": {"json": []}, "required": true, "type": "string[]"},
+      // Employee Workspace sections (EMPLOYEE_SECTIONS) the Super Workspace gave this person beyond the company's
+      // predefined set, and the ones it took away from them (30 November 2026). Only the Super Workspace writes these.
+      added_sections: {"default": {"json": []}, "type": "string[]"},
+      removed_sections: {"default": {"json": []}, "type": "string[]"},
+      sections_version: {"default": 0, "type": "int"},
     },
     unique: [
       {"cols": [{"col": "id"}], "name": "member_module_assignments_pkey", "primary": true},
@@ -8953,6 +8958,11 @@ export const TABLES: Record<string, TableSpec> = {
       employee_level_off_by_hr: {"default": {"json": []}, "required": true, "type": "string[]"},
       // Switched off by the Super Workspace for everyone at HR Workspace level.
       hr_level_off: {"default": {"json": []}, "required": true, "type": "string[]"},
+      // The predefined Employee Workspace set (EMPLOYEE_SECTIONS keys) every new and existing employee gets; null means
+      // SampCrew's own set (30 November 2026). Set by the Super Workspace only.
+      employee_default_sections: {"type": "string[]"},
+      employee_defaults_by_membership_id: {"type": "uuid"},
+      employee_defaults_at: {"type": "timestamp"},
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
       key: {"default": "workspace", "enum": ["workspace"], "required": true, "type": "string"},
       tenant_id: {"required": true, "type": "uuid"},

@@ -46,6 +46,8 @@ import { MailSetupService } from './modules/mail-setup/mail-setup.service';
 import { EmailTemplatesController, EmailTemplatesService } from './modules/mail-setup/email-templates';
 import { WorkspacePermissionsController } from './modules/workspace-permissions/workspace-permissions.controller';
 import { WorkspacePermissionsService } from './modules/workspace-permissions/workspace-permissions.service';
+import { WorkspaceControlController } from './modules/workspace-control/workspace-control.controller';
+import { WorkspaceControlService } from './modules/workspace-control/workspace-control.service';
 import { WorkspaceLimitsService } from './modules/workspace-limits/workspace-limits.service';
 import { HierarchyService } from './modules/hierarchy/hierarchy.service';
 import { FeatureLevelsService } from './modules/hierarchy/feature-levels.service';
@@ -278,6 +280,7 @@ export const CONTROLLERS = [
   MailSetupController,
   EmailTemplatesController,
   WorkspacePermissionsController,
+  WorkspaceControlController,
   OnboardingController,
   TasksController,
   RecordDeletesController,
@@ -460,6 +463,7 @@ export const CONTROLLERS = [
     MailSetupService,
     EmailTemplatesService,
     WorkspacePermissionsService,
+    WorkspaceControlService,
     FeatureLevelsService,
     EmployeeImportService,
     DataImportService,

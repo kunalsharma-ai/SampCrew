@@ -116,6 +116,8 @@ export interface MeResponse {
   candidateCrm?: boolean;
   /** Whether this person works in Career Enquiry (website applications). */
   careerEnquiry?: boolean;
+  /** Employee Workspace sections this person gets (predefined set, plus added, minus removed): their menu, and My Day. */
+  sections?: string[];
   /** Areas this person may delete in (contracts delete-permissions.ts); every delete there also asks for their password. */
   deleteAreas?: string[];
 }
