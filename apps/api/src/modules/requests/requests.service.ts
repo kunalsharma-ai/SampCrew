@@ -1,8 +1,8 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import {
-  REQUEST_KIND_DEFS, REQUEST_WORKFLOW_LABELS, defaultRequestCategories, leaveRef, requestDateLabel, requestDays, requestRef, requestSettingsInput,
+  REQUEST_KIND_DEFS, REQUEST_WORKFLOW_LABELS, defaultRequestCategories, requestDetailsProblems, requestFormKey, leaveRef, requestDateLabel, requestDays, requestRef, requestSettingsInput,
   requestStatusMessage, requestTitle, requestWhen,
-  type LeaveDuration, type LeaveRequestInput, type RequestApprovalsQuery, type RequestApproverStatus, type RequestCategory, type RequestDecisionInput,
+  type LeaveDuration, type LeaveRequestInput, type RequestDetails, type RequestApprovalsQuery, type RequestApproverStatus, type RequestCategory, type RequestDecisionInput,
   type RequestEventView, type RequestInput, type RequestKind, type RequestKindDef, type RequestLeaveInput, type RequestPerson, type RequestResubmitInput,
   type RequestSettings, type RequestSettingsInput, type RequestStatus, type RequestView, type RequestWorkflow,
 } from '@crew/contracts';
@@ -24,6 +24,7 @@ import { displayName } from '../employees/employee-view';
 import { employeeAttrs } from '../employees/employee-attrs';
 import { LeaveService } from '../leave/leave.service';
 import { leaveApplicationEmail } from './leave-application-email';
+import { syncRequestEmails } from './request-email-delivery';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Doc = Record<string, any>;
@@ -37,6 +38,16 @@ const ATTENDANCE_KINDS = new Set<string>(['wfh', 'late_coming', 'early_leave', '
 const OPEN = ['pending', 'changes_requested'];
 /** Rows from before the 28 November spec may carry the old half-day kind: it reads as leave. */
 const defOf = (kind: string): RequestKindDef => REQUEST_KIND_DEFS[kind as RequestKind] ?? REQUEST_KIND_DEFS.leave;
+/** Only the fields a request type's form asks for are kept (a work location on a late arrival means nothing). */
+function detailsFor(kind: string, d: RequestDetails | undefined): RequestDetails {
+  const v = d ?? {};
+  const out: RequestDetails = {};
+  if ((kind === 'wfh' || kind === 'on_duty') && v.workLocation?.trim()) out.workLocation = v.workLocation.trim();
+  if (kind === 'attendance_regularization' && v.correction) out.correction = v.correction;
+  if (kind === 'comp_off' && v.extraHours !== undefined) out.extraHours = Math.round(v.extraHours * 4) / 4;
+  if (v.remarks?.trim()) out.remarks = v.remarks.trim();
+  return out;
+}
 const NOBODY: RequestPerson = { membershipId: '', name: 'Unnamed', level: 'employee', levelLabel: 'Employee Workspace', workspace: null, designation: null, department: null, employeeCode: null };
 
 /**
@@ -194,7 +205,7 @@ export class RequestsService implements OnModuleInit {
   // ---------------------------------------------------------------------------------------------------------
 
   /** Name, level, workspace, designation, department and employee code of members. */
-  private async peopleOf(tx: TenantTx, membershipIds: unknown[]): Promise<Map<string, RequestPerson>> {
+  async peopleOf(tx: TenantTx, membershipIds: unknown[]): Promise<Map<string, RequestPerson>> {
     const ids = [...new Set(membershipIds.filter((x): x is string => typeof x === 'string' && !!x))];
     if (!ids.length) return new Map();
     // One query at a time: the first commands of a transaction must not run in parallel.
@@ -253,7 +264,7 @@ export class RequestsService implements OnModuleInit {
   }
 
   /** The requester's employee record and the people they would usually send to: reporting manager, HR, Super Workspace. */
-  private async circle(tx: TenantTx, membershipId: string) {
+  async circle(tx: TenantTx, membershipId: string) {
     const employee = await tx.collection('employees').findOne({ membership_id: membershipId });
     const activeMember = async (empId: string | null | undefined) => {
       if (!empId) return null;
@@ -444,7 +455,7 @@ export class RequestsService implements OnModuleInit {
     return approvalId;
   }
 
-  private async labelOf(tx: TenantTx, r: Doc): Promise<string> {
+  async labelOf(tx: TenantTx, r: Doc): Promise<string> {
     if (r.category_key && r.category_key !== r.kind) {
       const cat = (await this.settingsOf(tx)).categories.find((c) => c.key === r.category_key);
       if (cat) return cat.label;
@@ -472,7 +483,7 @@ export class RequestsService implements OnModuleInit {
       await this.checkDuplicate(tx, { requester: actor.membershipId, kind: input.kind, categoryKey: cat.key, startDate: input.startDate, endDate: end });
       const row = await tx.collection('staff_requests').insert({
         kind: input.kind, category_key: cat.key, title: input.title?.trim() || null, reason: input.reason, start_date: input.startDate, end_date: end,
-        start_time: input.startTime ?? null, end_time: input.endTime ?? null, worked_on: input.workedOn ?? null,
+        start_time: input.startTime ?? null, end_time: input.endTime ?? null, worked_on: input.workedOn ?? null, details: detailsFor(input.kind, input.details),
         requester_membership_id: actor.membershipId, employee_id: (c.employee?.id as string | undefined) ?? null,
         approver_membership_ids: approvers, cc_membership_ids: input.ccIds, workflow: cat.workflow, attachment_ids: input.attachmentIds, round: 1, approval_ids: [],
       });
@@ -566,6 +577,11 @@ export class RequestsService implements OnModuleInit {
       if (await tx.collection('staff_requests').exists({ requester_membership_id: actor.membershipId, kind: 'leave', status: 'changes_requested', start_date: { $lte: input.endDate }, end_date: { $gte: input.startDate } })) {
         throw Errors.conflict('overlapping_leave', 'A leave request for these dates is waiting for your corrections. Correct it in Requests, or cancel it first.');
       }
+      // Each leave type's own form: planned (privilege) leave needs the handover details.
+      const leaveType = await tx.collection('leave_types').findOne({ id: input.leaveTypeId }, { projection: { name: 1, code: 1, is_paid: 1 } });
+      const formKey = requestFormKey('leave', leaveType ? { name: leaveType.name as string, code: (leaveType.code as string | undefined) ?? '' } : null, input.duration);
+      const problem = requestDetailsProblems(formKey, { handover: input.handoverTo ?? null })[0];
+      if (problem && input.typedForm) throw Errors.badRequest('handover_required', problem.message);
       const details = {
         leaveTypeId: input.leaveTypeId, duration: input.duration, startHalf: input.startHalf, endHalf: input.endHalf,
         startTime: input.duration === 'hours' ? input.startTime ?? null : null, endTime: input.duration === 'hours' ? input.endTime ?? null : null,
@@ -573,7 +589,7 @@ export class RequestsService implements OnModuleInit {
       };
       const row = await tx.collection('staff_requests').insert({
         kind: 'leave', category_key: 'leave', title: null, reason: input.reason, start_date: input.startDate, end_date: input.endDate,
-        start_time: details.startTime, end_time: details.endTime, leave_type_id: input.leaveTypeId, leave_details: details,
+        start_time: details.startTime, end_time: details.endTime, leave_type_id: input.leaveTypeId, leave_details: details, details: detailsFor('leave', { remarks: input.remarks }),
         requester_membership_id: actor.membershipId, employee_id: c.employee.id, approver_membership_ids: approvers, cc_membership_ids: input.ccIds,
         workflow: cat.workflow, attachment_ids: input.attachmentIds, round: 1, approval_ids: [],
       });
@@ -710,12 +726,17 @@ export class RequestsService implements OnModuleInit {
       const set: Doc = {
         reason: input.reason, start_date: start, end_date: end, start_time: startTime, end_time: endTime, worked_on: input.workedOn ?? r.worked_on ?? null,
         title: input.title?.trim() || r.title || null, attachment_ids: attachments, round: (r.round ?? 1) + 1,
+        details: input.details ? detailsFor(kind, input.details) : (r.details ?? {}),
       };
+      if (kind !== 'leave') {
+        const problem = requestDetailsProblems(requestFormKey(kind), set.details as RequestDetails)[0];
+        if (problem) throw Errors.badRequest('details_required', problem.message);
+      }
       if (kind === 'leave') {
         const prev = (r.leave_details ?? {}) as Doc;
         const duration = (input.duration ?? prev.duration ?? 'full') as LeaveDuration;
         const details = {
-          ...prev, leaveTypeId: input.leaveTypeId ?? r.leave_type_id, duration,
+          ...prev, leaveTypeId: input.leaveTypeId ?? r.leave_type_id, duration, handoverTo: input.handoverTo ?? prev.handoverTo ?? null,
           startHalf: input.startHalf ?? prev.startHalf ?? 'full', endHalf: input.endHalf ?? prev.endHalf ?? 'full',
           startTime: duration === 'hours' ? startTime : null, endTime: duration === 'hours' ? endTime : null,
         };
@@ -834,7 +855,7 @@ export class RequestsService implements OnModuleInit {
   }
 
   /** The requester, its approvers and CC participants may open a request, and the people who oversee requests. */
-  private async visible(tx: TenantTx, id: string, membershipId: string) {
+  async visible(tx: TenantTx, id: string, membershipId: string) {
     const r = await tx.collection('staff_requests').findOne({ id });
     if (!r) throw Errors.notFound('Request');
     if (r.requester_membership_id === membershipId || (r.approver_membership_ids as string[]).includes(membershipId) || ((r.cc_membership_ids as string[] | undefined) ?? []).includes(membershipId)) return r;
@@ -843,24 +864,30 @@ export class RequestsService implements OnModuleInit {
     throw Errors.notFound('Request');
   }
 
-  private async viewOf(tx: TenantTx, r: Doc): Promise<RequestView> {
+  async viewOf(tx: TenantTx, r: Doc): Promise<RequestView> {
     return (await this.viewsOf(tx, [r], { full: true }))[0]!;
   }
 
-  private async viewsOf(tx: TenantTx, rows: Doc[], opts: { full: boolean } = { full: false }): Promise<RequestView[]> {
+  async viewsOf(tx: TenantTx, rows: Doc[], opts: { full: boolean } = { full: false }): Promise<RequestView[]> {
     if (!rows.length) return [];
     const actor = requestContext.get()?.actor?.kind === 'user' ? requestContext.tenantActor().membershipId : null;
     const events = opts.full ? await tx.collection('staff_request_events').find({ request_id: { $in: rows.map((r) => r.id) } }, { sort: { created_at: 1 }, limit: 2000 }) : [];
     const people = await this.peopleOf(tx, [...rows.flatMap((r) => [r.requester_membership_id, ...(r.approver_membership_ids as string[]), ...((r.cc_membership_ids as string[] | undefined) ?? [])]), ...events.map((e) => e.membership_id)]);
     const steps = await tx.collection('approval_steps').find({ request_id: { $in: rows.map((r) => r.approval_request_id).filter(Boolean) } }, { projection: { request_id: 1, approver_membership_id: 1, status: 1, comment: 1, decided_at: 1, decided_by_membership_id: 1, stage: 1 } });
     const leaves = await tx.collection('leave_requests').find({ id: { $in: rows.map((r) => r.leave_request_id).filter(Boolean) } }, { projection: { status: 1, days: 1, leave_type_id: 1, start_half: 1, end_half: 1, start_time: 1, end_time: 1, start_date: 1, end_date: 1 } });
-    const types = await tx.collection('leave_types').find({ id: { $in: [...new Set([...rows.map((r) => r.leave_type_id), ...leaves.map((l) => l.leave_type_id)].filter(Boolean))] } }, { projection: { name: 1 } });
+    const types = await tx.collection('leave_types').find({ id: { $in: [...new Set([...rows.map((r) => r.leave_type_id), ...leaves.map((l) => l.leave_type_id)].filter(Boolean))] } }, { projection: { name: 1, code: 1 } });
+    const approvedIds = rows.filter((r) => r.status === 'approved').map((r) => r.id as string);
+    if (approvedIds.length) await syncRequestEmails(this.db, tx, approvedIds);
+    const emails = approvedIds.length ? await tx.collection('request_emails').find({ request_id: { $in: approvedIds } }, { sort: { created_at: -1 }, projection: { request_id: 1, status: 1, sent_at: 1, created_at: 1 } }) : [];
+    const latestEmail = new Map<string, Doc>();
+    for (const e of emails) if (!latestEmail.has(e.request_id)) latestEmail.set(e.request_id, e);
     const fileIds = [...new Set(rows.flatMap((r) => (r.attachment_ids as string[] | undefined) ?? []))];
     const fileNames = new Map((fileIds.length ? await tx.collection('comm_files').find({ id: { $in: fileIds } }, { projection: { name: 1 } }) : []).map((f) => [f.id as string, f.name as string]));
     const pendingCancels = new Set((await tx.collection('staff_requests').find({ kind: 'leave_cancellation', leave_request_id: { $in: leaves.map((l) => l.id) }, status: { $in: OPEN } }, { projection: { leave_request_id: 1 } })).map((c) => c.leave_request_id as string));
     const settings = await this.settingsOf(tx);
     const catLabel = new Map(settings.categories.map((c) => [c.key, c.label]));
     const typeName = new Map(types.map((t) => [t.id as string, t.name as string]));
+    const typeCode = new Map(types.map((t) => [t.id as string, (t.code as string | undefined) ?? '']));
     const leaveOf = new Map(leaves.map((l) => [l.id as string, l]));
     const today = todayUtc();
     const person = (m: string) => people.get(m) ?? { ...NOBODY, membershipId: m };
@@ -909,6 +936,9 @@ export class RequestsService implements OnModuleInit {
           days: String(l.days), duration: (det.duration as LeaveDuration | undefined) ?? 'full', startHalf: l.start_half ?? 'full', endHalf: l.end_half ?? 'full',
           startTime: l.start_time ?? null, endTime: l.end_time ?? null, contactDuringLeave: det.contactDuringLeave ?? null, handoverTo: det.handoverTo ?? null,
         } : null,
+        details: (r.details ?? {}) as RequestDetails,
+        formKey: requestFormKey(kind, r.leave_type_id ? { name: typeName.get(r.leave_type_id) ?? '', code: typeCode.get(r.leave_type_id) ?? '' } : null, det.duration === 'half' && r.start_date === r.end_date ? 'half' : null),
+        confirmation: latestEmail.has(r.id) ? (() => { const e = latestEmail.get(r.id)!; return { id: e.id as string, status: e.status, sentAt: iso(e.sent_at), createdAt: iso(e.created_at)! }; })() : null,
         cancelsLeave: kind === 'leave_cancellation' && l ? { id: l.id as string, ref: leaveRef(l.id as string), when: requestWhen({ kind: 'leave', startDate: l.start_date, endDate: l.end_date }) } : null,
         can: {
           cancel: mine && (open || (r.status === 'approved' && !def.isLeave && kind !== 'leave_cancellation' && r.start_date >= today)),
@@ -916,6 +946,8 @@ export class RequestsService implements OnModuleInit {
           comment: actor !== null && r.status !== 'cancelled',
           decide: actor !== null && r.status === 'pending' && mySteps.some((s) => s.status === 'pending' && s.approver_membership_id === actor),
           cancelApprovedLeave: mine && kind === 'leave' && r.status === 'approved' && l?.status === 'approved' && !pendingCancels.has(l.id as string),
+          // Approved requests can be emailed as a formal record (never another approval).
+          email: mine && r.status === 'approved' && kind !== 'leave_cancellation',
         },
         createdAt: iso(r.created_at)!, updatedAt: iso(r.updated_at ?? r.created_at)!, decidedAt: iso(r.decided_at), cancelReason: r.cancel_reason ?? null,
       } satisfies RequestView;

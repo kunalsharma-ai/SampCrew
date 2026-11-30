@@ -74,6 +74,9 @@ import { DisciplineService } from './modules/discipline/discipline.service';
 import { LeaveController } from './modules/leave/leave.controller';
 import { RequestsController } from './modules/requests/requests.controller';
 import { RequestsService } from './modules/requests/requests.service';
+import { RequestEmailsService } from './modules/requests/request-emails.service';
+import { TeamStatusController } from './modules/team-status/team-status.controller';
+import { TeamStatusService } from './modules/team-status/team-status.service';
 import { LeaveService } from './modules/leave/leave.service';
 import { MembersController } from './modules/members/members.controller';
 import { MembersService } from './modules/members/members.service';
@@ -297,6 +300,7 @@ export const CONTROLLERS = [
   FormsController,
   LeaveController,
   RequestsController,
+  TeamStatusController,
   LeavePenaltiesController,
   ApprovalsController,
   NotificationsController,
@@ -453,6 +457,8 @@ export const CONTROLLERS = [
     SignaturesService,
     LeaveService,
     RequestsService,
+    RequestEmailsService,
+    TeamStatusService,
     EmployeesService,
     AssetsService,
     BgvService,

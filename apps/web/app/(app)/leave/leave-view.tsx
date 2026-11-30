@@ -6,7 +6,7 @@ import { CalendarPlus, ChevronDown, ChevronUp, Paperclip, X } from 'lucide-react
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
 import type { LeaveBalance, LeaveRequest } from '@/lib/types';
-import { RequestsTable } from '../employees/[id]/tabs';
+import { RequestsTable, type LeaveHistoryExtra } from '../employees/[id]/tabs';
 import { cancelLeaveAction, leaveFormAction, type LeaveRoute, modifyLeaveAction, type Preview, previewLeaveAction, previewModifyLeaveAction, requestLeaveAction, uploadLeaveDocumentAction } from './actions';
 import { FieldInput, RecordFieldsButton } from '@/components/custom-fields-card';
 import { DeleteRecordButton } from '@/components/delete-record-button';
@@ -217,7 +217,7 @@ export const MY_REQUESTS_PREVIEW = 5;
  * "My requests" as a card that collapses and expands. Open by default with the latest few; "Show all" lists the rest.
  * Requests still waiting are always among those shown, so nothing that needs the person is hidden.
  */
-export function MyRequestsCard({ requests, balances, hasFields }: { requests: LeaveRequest[]; balances: LeaveBalance[]; hasFields?: boolean }) {
+export function MyRequestsCard({ requests, balances, hasFields, history, who }: { requests: LeaveRequest[]; balances: LeaveBalance[]; hasFields?: boolean; history?: Record<string, LeaveHistoryExtra>; who?: string }) {
   const [open, setOpen] = useState(true);
   const [all, setAll] = useState(false);
   const waiting = requests.filter((r) => r.status === 'pending');
@@ -226,8 +226,8 @@ export function MyRequestsCard({ requests, balances, hasFields }: { requests: Le
   return (
     <Card data-testid="my-requests">
       <CardHeader
-        title="My requests"
-        description="A request waiting for approval can be changed or cancelled. Approved leave that has not started can be changed too: the change goes for approval and replaces it once approved."
+        title={history ? 'Leave history' : 'My requests'}
+        description={history ? 'Every leave you applied for, who approved it and when, and whether the approved-request email went out. A request waiting for approval can be changed or cancelled.' : 'A request waiting for approval can be changed or cancelled. Approved leave that has not started can be changed too: the change goes for approval and replaces it once approved.'}
         action={
           <div className="flex items-center gap-2">
           {requests.length > 0 && <span className="text-xs text-fg-muted tabular-nums" data-testid="my-requests-count">{requests.length} {requests.length === 1 ? 'request' : 'requests'}</span>}
@@ -239,7 +239,7 @@ export function MyRequestsCard({ requests, balances, hasFields }: { requests: Le
       />
       {open && (
         <>
-          <MyRequests requests={shown} allRequests={requests} balances={balances} hasFields={hasFields} />
+          <MyRequests requests={shown} allRequests={requests} balances={balances} hasFields={hasFields} history={history} who={who} />
           {(hidden > 0 || all) && requests.length > MY_REQUESTS_PREVIEW && (
             <div className="flex justify-center border-t border-border px-5 py-3">
               <Button size="sm" variant="secondary" data-testid="my-requests-more" onClick={() => setAll((a) => !a)}>
@@ -253,7 +253,7 @@ export function MyRequestsCard({ requests, balances, hasFields }: { requests: Le
   );
 }
 
-export function MyRequests({ requests, allRequests, balances, hasFields }: { requests: LeaveRequest[]; allRequests?: LeaveRequest[]; balances: LeaveBalance[]; hasFields?: boolean }) {
+export function MyRequests({ requests, allRequests, balances, hasFields, history, who }: { requests: LeaveRequest[]; allRequests?: LeaveRequest[]; balances: LeaveBalance[]; hasFields?: boolean; history?: Record<string, LeaveHistoryExtra>; who?: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -268,6 +268,8 @@ export function MyRequests({ requests, allRequests, balances, hasFields }: { req
       {error && <div className="px-5"><Alert tone="danger">{error}</Alert></div>}
       <RequestsTable
         requests={requests}
+        history={history}
+        who={who}
         actions={(r) => {
           const open = r.status === 'pending' || (r.status === 'approved' && r.startDate > today);
           const replaces = r.replacesRequestId ? byId.get(r.replacesRequestId) : undefined;

@@ -1,6 +1,6 @@
 import {
   FEATURES, PERMISSIONS, designLevelOf, workspaceLevelLabel,
-  type EmployeeHome, type HomeCountCard, type HomeSection, type MemberPreferences, type OrganizationHome, type WorkforceHome, type WorkforceTrend,
+  type EmployeeHome, type HomeCountCard, type TeamStatusView, type HomeSection, type MemberPreferences, type OrganizationHome, type WorkforceHome, type WorkforceTrend,
 } from '@crew/contracts';
 import { cookies } from 'next/headers';
 import Link from 'next/link';
@@ -17,6 +17,7 @@ import { HOME_VIEW_COOKIE, can, canSwitchWorkView, homeActions, quickActions, wo
 import { SetupPrompt } from '@/components/home/setup-prompt';
 import type { AttendanceToday, LeaveBalance, LeaveDashboard, Me, MyCalendar, MyRewards } from '@/lib/types';
 import type { Announcement, Summary } from './helpdesk/types';
+import type { RequestSummary } from './requests/types';
 import { HomeDashboard, type Dashboard } from './home-dashboard';
 
 interface Overview { legalEntities: number; businessUnits: number; locations: number; departments: number; activeMembers: number; pendingInvites: number; countries: number; shiftTemplates?: number; leaveTypes?: number; paidLeaveTypes?: number; employees?: number }
@@ -60,11 +61,26 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const levelLabel = myDay ? 'Employee Workspace · My Day' : workspaceLevelLabel(me.levels, { withName: true });
   const firstName = me.user.fullName.split(' ')[0] ?? me.user.fullName;
   const renderedAt = Date.now();
+  // The Super and HR Workspace dashboards open with a hero: who is in today and what waits for the person.
+  const hero = view !== 'me';
+  const [pulse, reqSummary] = hero ? await Promise.all([
+    me.features.includes('attendance_basic') ? loadOptional<TeamStatusView>('/team-status') : null,
+    loadOptional<RequestSummary>('/requests/summary'),
+  ]) : [null, null];
+  const heroStats = hero ? [
+    ...(pulse ? [
+      { label: 'available now', value: `${pulse.counts.available}/${pulse.counts.total}`, href: '/team-status' },
+      { label: 'on leave', value: pulse.counts.on_leave, href: '/team-status?status=on_leave' },
+      { label: 'not in yet', value: pulse.counts.not_checked_in, href: '/team-status?status=not_checked_in' },
+      { label: 'absent', value: pulse.counts.absent, href: '/team-status?status=absent' },
+    ] : []),
+    ...(reqSummary ? [{ label: 'waiting for you', value: reqSummary.toDecide, href: '/requests/approvals?tab=decide' }] : []),
+  ] : undefined;
 
   return (
     <>
       <HomeRefresh poll={view !== 'me'} />
-      <HomeHeader name={me.user.fullName} level={levelLabel} workspace={me.tenant.name} timeZone={me.tenant.timezone} renderedAt={renderedAt} />
+      <HomeHeader name={me.user.fullName} level={levelLabel} workspace={me.tenant.name} timeZone={me.tenant.timezone} renderedAt={renderedAt} hero={hero} stats={heroStats} />
       {steps.length > 0 && !steps.every((s) => s.done) && !experience?.setupPromptSeenAt && <SetupPrompt steps={steps} />}
       {level !== 'employee' && !myDay && (
         <Suspense fallback={null}>
@@ -156,7 +172,7 @@ async function MySection({ me, month, renderedAt }: { me: Me; month?: string; re
   ]);
   // Deadlines and holidays for the calendar, for the month the attendance calendar shows.
   const calendar = home ? await loadOptional<MyCalendar>(`/workspace/calendar?month=${home.month}`) : null;
-  return <EmployeeHomeView home={home} today={today} balances={balances} rewards={rewards} calendar={calendar} renderedAt={renderedAt} />;
+  return <EmployeeHomeView home={home} today={today} balances={balances} rewards={rewards} calendar={calendar} renderedAt={renderedAt} firstName={me.user.fullName.split(" ")[0]} />;
 }
 
 /** The steps of "Set up your workspace" for the people who set it up (shown on top of Home until done or opened). */

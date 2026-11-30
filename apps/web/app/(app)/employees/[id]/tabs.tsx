@@ -413,31 +413,70 @@ const range = (r: LeaveRequest) => {
   return `${s} to ${r.endDate}${r.endHalf === 'first_half' ? ' (1st half)' : ''}`;
 };
 
-export function RequestsTable({ requests, actions }: { requests: LeaveRequest[]; actions?: (r: LeaveRequest) => ReactNode }) {
+/** Leave history extras (Leave Management): the matching request and its approved-request email. */
+export interface LeaveHistoryExtra { requestId: string; emailStatus: 'sending' | 'sent' | 'failed' | 'not_sent' | null; canEmail: boolean }
+
+const shortDay = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : null);
+const longDay = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+/** "Kunal Sharma has applied for 2 days of Casual Leave from 3 Dec 2026 to 4 Dec 2026." */
+export function leaveSentence(r: LeaveRequest, who?: string) {
+  const name = who ?? r.employeeName;
+  const days = Number(r.days);
+  const span = r.startDate === r.endDate ? `on ${longDay(r.startDate)}` : `from ${longDay(r.startDate)} to ${longDay(r.endDate)}`;
+  const verb = r.status === 'approved' ? 'has been approved for' : r.status === 'rejected' ? 'was not approved for' : r.status === 'cancelled' ? 'cancelled' : 'has applied for';
+  const what = days === 0.5 ? `half a day of ${r.leaveTypeName}` : `${days} day${days === 1 ? '' : 's'} of ${r.leaveTypeName}`;
+  return `${name} ${verb} ${what} ${span}.`;
+}
+
+const EMAIL_LABEL: Record<string, string> = { sent: 'Emailed', sending: 'Sending', failed: 'Email failed', not_sent: 'Not sent' };
+const EMAIL_TONE: Record<string, string> = { sent: 'text-success', sending: 'text-accent', failed: 'text-danger', not_sent: 'text-fg-subtle' };
+
+export function RequestsTable({ requests, actions, history, who }: { requests: LeaveRequest[]; actions?: (r: LeaveRequest) => ReactNode; history?: Record<string, LeaveHistoryExtra>; who?: string }) {
   if (!requests.length) return <EmptyState title="No leave requests" />;
   return (
     <Table>
-      <THead><tr><TH>Type</TH><TH>Dates</TH><TH>Days</TH><TH>Reason</TH><TH>Status</TH>{actions && <TH />}</tr></THead>
+      <THead><tr><TH>Type</TH><TH>Dates</TH><TH>Days</TH>{history ? <TH>Approval</TH> : <TH>Reason</TH>}<TH>Status</TH>{history && <TH>Email</TH>}{actions && <TH />}</tr></THead>
       <TBody>
-        {requests.map((r) => (
-          <TR key={r.id}>
-            <TD>
-              <Link href={`/leave/requests/${r.id}`} className="flex items-center gap-2 font-medium hover:underline"><span className="size-2 rounded-full" style={{ background: r.color }} />{r.leaveTypeName}</Link>
-              {r.reference && <span className="block text-xs text-fg-subtle">{r.reference}{r.approvalRouteLabel ? ` · to ${r.approvalRouteLabel}` : ''}</span>}
-            </TD>
-            <TD className="whitespace-nowrap">{range(r)}</TD>
-            <TD className="tabular-nums">{r.days}</TD>
-            <TD className="max-w-xs truncate text-fg-muted">{r.reason ?? '—'}{r.cancelReason && <span className="block text-xs">Cancelled: {r.cancelReason}</span>}</TD>
-            <TD>
-              <StatusPill status={r.status} />
-              {r.status === 'pending' && r.waitingOn && <span className="mt-1 block text-xs text-fg-muted" data-testid="leave-waiting-on">Waiting for {r.waitingOn}</span>}
-              {(r.authorities?.length ?? 0) > 1 && <AuthorityStatus authorities={r.authorities} className="mt-1" />}
-              {r.sameDay && <span className="mt-1 block text-xs text-warning">Same-day leave</span>}
-              {r.penalty && <span className={`block text-xs ${r.penalty.status === 'active' ? 'text-danger' : 'text-fg-subtle'}`}>Penalty {r.penalty.days} day(s) of pay{r.penalty.status === 'active' ? '' : `, ${r.penalty.status}`}</span>}
-            </TD>
-            {actions && <TD className="text-right">{actions(r)}</TD>}
-          </TR>
-        ))}
+        {requests.map((r) => {
+          const decided = (r.approvalTrail ?? []).filter((s) => s.decidedAt && (s.status === 'approved' || s.status === 'rejected'));
+          const by = [...new Set(decided.map((s) => s.decidedBy ?? s.approver).filter(Boolean))].join(', ');
+          const at = decided.map((s) => s.decidedAt!).sort().at(-1) ?? r.decidedAt;
+          const extra = history?.[r.id];
+          return (
+            <TR key={r.id} data-testid="leave-history-row" data-status={r.status}>
+              <TD>
+                <Link href={extra ? `/requests/${extra.requestId}` : `/leave/requests/${r.id}`} className="flex items-center gap-2 font-medium hover:underline"><span className="size-2 rounded-full" style={{ background: r.color }} />{r.leaveTypeName}</Link>
+                {r.reference && <span className="block text-xs text-fg-subtle">{r.reference}{r.approvalRouteLabel ? ` · to ${r.approvalRouteLabel}` : ''}</span>}
+                {history && <span className="mt-0.5 block max-w-sm text-xs text-fg-muted" data-testid="leave-sentence">{leaveSentence(r, who)}</span>}
+              </TD>
+              <TD className="whitespace-nowrap">{range(r)}</TD>
+              <TD className="tabular-nums">{r.days}</TD>
+              {history ? (
+                <TD className="text-xs" data-testid="leave-approval">
+                  {r.status === 'pending' ? <span className="text-fg-muted" data-testid={r.waitingOn ? 'leave-waiting-on' : undefined}>{r.waitingOn ? `Waiting for ${r.waitingOn}` : 'Waiting for approval'}</span> : by ? <><span className="block font-medium text-fg">{by}</span><span className="text-fg-subtle">{shortDay(at)}</span></> : <span className="text-fg-subtle">{shortDay(at) ?? '—'}</span>}
+                </TD>
+              ) : (
+                <TD className="max-w-xs truncate text-fg-muted">{r.reason ?? '—'}{r.cancelReason && <span className="block text-xs">Cancelled: {r.cancelReason}</span>}</TD>
+              )}
+              <TD>
+                <StatusPill status={r.status} />
+                {!history && r.status === 'pending' && r.waitingOn && <span className="mt-1 block text-xs text-fg-muted" data-testid="leave-waiting-on">Waiting for {r.waitingOn}</span>}
+                {(r.authorities?.length ?? 0) > 1 && <AuthorityStatus authorities={r.authorities} className="mt-1" />}
+                {r.sameDay && <span className="mt-1 block text-xs text-warning">Same-day leave</span>}
+                {r.penalty && <span className={`block text-xs ${r.penalty.status === 'active' ? 'text-danger' : 'text-fg-subtle'}`}>Penalty {r.penalty.days} day(s) of pay{r.penalty.status === 'active' ? '' : `, ${r.penalty.status}`}</span>}
+              </TD>
+              {history && (
+                <TD className="whitespace-nowrap text-xs" data-testid="leave-email-status">
+                  {extra?.emailStatus ? <span className={`font-semibold ${EMAIL_TONE[extra.emailStatus]}`}>{EMAIL_LABEL[extra.emailStatus]}</span>
+                    : extra?.canEmail ? <Link href={`/requests/${extra.requestId}`} className="font-medium text-accent hover:underline">Email record</Link>
+                    : <span className="text-fg-subtle">—</span>}
+                </TD>
+              )}
+              {actions && <TD className="text-right">{actions(r)}</TD>}
+            </TR>
+          );
+        })}
       </TBody>
     </Table>
   );

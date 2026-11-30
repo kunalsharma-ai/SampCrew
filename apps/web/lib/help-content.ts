@@ -528,10 +528,22 @@ export const WEB_HELP: HelpContent = {
       where: 'For managers and HR operations, ideally every morning before payroll locks the month.',
     },
     '/leave': {
-      title: 'Leave',
-      what: 'Your leave balances, your month or year calendar, your requests and who is away soon.',
-      how: 'Press Apply for leave, choose the type, dates and, where the type allows it, who it goes to. Attach a document if asked. Change or cancel while it waits. Year view shows all twelve months.',
+      title: 'Leave Management',
+      what: 'All your leave in one page: totals (allocated, used, remaining, pending), a card per leave type, your full history with approvers and emails, the calendar and the rules.',
+      how: 'Apply from Requests or with Apply for leave. Pending days are shown on their own and never taken off what remains. Change or cancel a request while it waits.',
       where: 'For every employee. Managers also see their team’s requests here, and Team balances shows what their people have left.',
+    },
+    '/team-status': {
+      title: 'Team Status',
+      what: 'Who is checked in, on a break, working from home, on leave, not in yet, absent or checked out today, updated live.',
+      how: 'An Employee Workspace sees its own department. HR and Super Workspace open a department card for its people, filter by status or search by name.',
+      where: 'Someone counts as absent only after their shift, grace period, holidays and weekly offs say so. Until then they are not checked in yet.',
+    },
+    '/holidays': {
+      title: 'Holidays',
+      what: 'Your holidays for the year from your holiday calendar and work schedule, the next one up front, and your weekly offs.',
+      how: 'Use the arrows to see another year. Past holidays are dimmed.',
+      where: 'Your HR Workspace keeps the holiday calendar under Work schedule & holidays.',
     },
     '/leave/manage': {
       title: 'Leave management',

@@ -3130,6 +3130,10 @@ export const TABLES: Record<string, TableSpec> = {
       template: {"required": true, "type": "string"},
       tenant_id: {"type": "uuid"},
       text_body: {"required": true, "type": "string"},
+      // People copied in (30 November 2026: approved-request emails go To one person with others in CC).
+      cc_emails: {"default": {"json": []}, "required": true, "type": "string[]"},
+      // Replies go to this address (the employee who sent an approved-request email).
+      reply_to: {"type": "citext"},
       to_email: {"required": true, "type": "citext"},
     },
     unique: [
@@ -10043,6 +10047,8 @@ export const TABLES: Record<string, TableSpec> = {
       leave_request_id: {"type": "uuid"},
       // Leave: the application form details (duration, halves, hours, contact, handover).
       leave_details: {"type": "json"},
+      // The type's own form fields (30 November 2026): work location, correction, extra hours, remarks.
+      details: {"default": {"json": {}}, "required": true, "type": "json"},
       // Approvers were reminded that it starts soon (Request settings: reminder days).
       reminded_at: {"type": "timestamp"},
       decided_at: {"type": "timestamp"},
@@ -10066,6 +10072,47 @@ export const TABLES: Record<string, TableSpec> = {
     ],
     checks: [],
   },
+  request_emails: {
+    // Approved-request emails (30 November 2026): after a request is fully approved, its requester emails the
+    // approval to their HR manager (To) and reporting manager (CC) as a formal record. It never starts another
+    // approval. One row per email sent; its delivery status is copied from email_messages and is "sent" only once the
+    // mail server accepted it.
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      request_id: {"required": true, "type": "uuid"},
+      sender_membership_id: {"required": true, "type": "uuid"},
+      // Which type's email it was (wfh, leave_pl, leave_cl, ...).
+      form_key: {"required": true, "type": "string"},
+      to_membership_ids: {"default": {"json": []}, "required": true, "type": "uuid[]"},
+      cc_membership_ids: {"default": {"json": []}, "required": true, "type": "uuid[]"},
+      // The addresses as they were when it was sent.
+      to_emails: {"default": {"json": []}, "required": true, "type": "string[]"},
+      cc_emails: {"default": {"json": []}, "required": true, "type": "string[]"},
+      subject: {"required": true, "type": "string"},
+      body: {"required": true, "type": "string"},
+      email_message_id: {"type": "uuid"},
+      status: {"default": "sending", "enum": ["sending", "sent", "failed", "not_sent"], "required": true, "type": "string"},
+      error: {"type": "string"},
+      attempts: {"default": 0, "required": true, "type": "int"},
+      sent_at: {"type": "timestamp"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "request_emails_pkey", "primary": true},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+    ],
+    indexes: [
+      {"cols": [{"col": "tenant_id"}, {"col": "request_id"}, {"col": "created_at", "desc": true}], "name": "request_emails_by_request"},
+      {"cols": [{"col": "tenant_id"}, {"col": "sender_membership_id"}, {"col": "created_at", "desc": true}], "name": "request_emails_by_sender"},
+      {"cols": [{"col": "status"}], "name": "request_emails_sending", "where": [{"col": "status", "op": "eq", "value": "sending"}]},
+    ],
+    checks: [],
+  },
   staff_request_events: {
     // The history of a request (28 November 2026): submitted, each approver's decision, changes asked, corrected,
     // comments, reminders, cancelled. Never changed afterwards.
@@ -10074,7 +10121,7 @@ export const TABLES: Record<string, TableSpec> = {
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
       tenant_id: {"required": true, "type": "uuid"},
       request_id: {"required": true, "type": "uuid"},
-      action: {"enum": ["submitted", "approved", "rejected", "changes_requested", "resubmitted", "commented", "cancelled", "completed", "reminded", "cancellation_requested"], "required": true, "type": "string"},
+      action: {"enum": ["submitted", "approved", "rejected", "changes_requested", "resubmitted", "commented", "cancelled", "completed", "reminded", "cancellation_requested", "emailed"], "required": true, "type": "string"},
       membership_id: {"type": "uuid"},
       comment: {"type": "string"},
       round: {"type": "int"},

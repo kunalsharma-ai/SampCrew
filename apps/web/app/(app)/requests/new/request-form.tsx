@@ -1,6 +1,6 @@
 'use client';
-import { REQUEST_KIND_DEFS, REQUEST_WORKFLOW_LABELS, requestDays, requestWhen, type RequestCategory } from '@crew/contracts';
-import { Alert, Button, DatePicker, Field, Input, Textarea, cn } from '@crew/ui';
+import { REQUEST_CORRECTIONS, REQUEST_CORRECTION_LABELS, REQUEST_FORM_PROFILES, REQUEST_KIND_DEFS, REQUEST_WORKFLOW_LABELS, requestDays, requestFormKey, requestWhen, type RequestCategory, type RequestCorrection } from '@crew/contracts';
+import { Alert, Button, DatePicker, Field, Input, Select, Textarea, cn } from '@crew/ui';
 import { Send } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
@@ -37,6 +37,11 @@ export function RequestForm({ options, categories, initial, today, fromCard = fa
   const [endTime, setEndTime] = useState('18:30');
   const [workedOn, setWorkedOn] = useState('');
   const [reason, setReason] = useState('');
+  // The type's own fields (30 November 2026): work location, correction, extra hours worked, remarks.
+  const [workLocation, setWorkLocation] = useState('');
+  const [correction, setCorrection] = useState<RequestCorrection | ''>('');
+  const [extraHours, setExtraHours] = useState('');
+  const [remarks, setRemarks] = useState('');
   const [docs, setDocs] = useState<UploadedDoc[]>([]);
   const [picked, setPicked] = useState<Picked>(() => initialPicked(options));
   const [error, setError] = useState<string | null>(null);
@@ -57,6 +62,9 @@ export function RequestForm({ options, categories, initial, today, fromCard = fa
   const end = single ? startDate : endDate || startDate;
   const when = useMemo(() => (startDate ? requestWhen({ kind: cat.kind, startDate, endDate: end, startTime: times ? startTime : null, endTime: times && hasEnd ? endTime : null }) : ''), [cat.kind, startDate, end, times, startTime, endTime, hasEnd]);
   const needsTitle = cat.kind === 'other' && !cat.custom;
+  const profile = REQUEST_FORM_PROFILES[requestFormKey(cat.kind)];
+  const wants = (k: string) => profile.fields.find((f) => f.key === k);
+  const detailsOk = (!wants('workLocation')?.required || workLocation.trim().length >= 2) && (!wants('correction')?.required || correction) && (!wants('extraHours')?.required || Number(extraHours) > 0);
 
   const submit = () => start(async () => {
     setError(null);
@@ -67,6 +75,13 @@ export function RequestForm({ options, categories, initial, today, fromCard = fa
       ...(times ? { startTime } : {}),
       ...(times && hasEnd ? { endTime } : {}),
       ...(cat.kind === 'comp_off' && workedOn ? { workedOn } : {}),
+      details: {
+        ...(wants('workLocation') && workLocation.trim() ? { workLocation: workLocation.trim() } : {}),
+        ...(wants('correction') && correction ? { correction } : {}),
+        ...(wants('extraHours') && extraHours ? { extraHours: Number(extraHours) } : {}),
+        ...(remarks.trim() ? { remarks: remarks.trim() } : {}),
+      },
+      typedForm: true,
     };
     const r = await createRequestAction(body);
     if (!r.ok) { setError(r.message); setFieldErrors(r.fieldErrors ?? {}); return; }
@@ -110,13 +125,13 @@ export function RequestForm({ options, categories, initial, today, fromCard = fa
           )}
         </Step>
 
-        <Step n={3} title="Request details" hint={single ? 'The day and the time.' : 'The days it covers, and the times if they matter.'}>
+        <Step n={3} title={profile.title} hint={profile.intro}>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={single ? 'Date' : 'Start date'} required error={fieldErrors.startDate} help={false}>
+            <Field label={single ? 'Date' : 'Start date'} hint={profile.dateLabels.start} required error={fieldErrors.startDate} help={false}>
               {(a) => <DatePicker {...a} value={startDate} onChange={(v) => { setStartDate(v); if (!endDate || endDate < v) setEndDate(v); }} max={cat.kind === 'attendance_regularization' ? today : undefined} calendarLabel="Choose the start date" />}
             </Field>
             {!single && (
-              <Field label="End date" required error={fieldErrors.endDate} hint={startDate && end ? `${requestDays(startDate, end)} day${requestDays(startDate, end) === 1 ? '' : 's'}` : undefined} help={false}>
+              <Field label="End date" required error={fieldErrors.endDate} hint={startDate && end ? `${profile.dateLabels.end ?? 'Until'}: ${requestDays(startDate, end)} day${requestDays(startDate, end) === 1 ? '' : 's'}` : profile.dateLabels.end} help={false}>
                 {(a) => <DatePicker {...a} value={endDate} onChange={setEndDate} min={startDate || undefined} calendarLabel="Choose the end date" />}
               </Field>
             )}
@@ -131,7 +146,7 @@ export function RequestForm({ options, categories, initial, today, fromCard = fa
               </Field>
             )}
             {cat.kind === 'comp_off' && (
-              <Field label="Weekly off or holiday you worked on" required error={fieldErrors.workedOn} help={false}>
+              <Field label="Weekly off or holiday you worked on" hint="The date on which the extra work was performed" required error={fieldErrors.workedOn} help={false}>
                 {(a) => <DatePicker {...a} value={workedOn} onChange={setWorkedOn} max={startDate || undefined} calendarLabel="Choose the day you worked" />}
               </Field>
             )}
@@ -141,9 +156,38 @@ export function RequestForm({ options, categories, initial, today, fromCard = fa
               <input type="checkbox" className="size-4 accent-[var(--accent)]" checked={withTimes} onChange={(e) => setWithTimes(e.target.checked)} /> Add start and end times
             </label>
           )}
-          <Field label="Reason" required className="mt-4" error={fieldErrors.reason} help={false}>
+          {(wants('workLocation') || wants('correction') || wants('extraHours')) && (
+            <div className="mt-4 grid gap-4 sm:grid-cols-2" data-testid="type-fields">
+              {wants('workLocation') && (
+                <Field label={wants('workLocation')!.label} required={wants('workLocation')!.required} error={fieldErrors['details.workLocation']} help={false} className="sm:col-span-2">
+                  {(a) => <Input {...a} value={workLocation} onChange={(e) => setWorkLocation(e.target.value)} maxLength={160} placeholder={wants('workLocation')!.placeholder} data-testid="work-location" />}
+                </Field>
+              )}
+              {wants('correction') && (
+                <Field label="Requested correction" required error={fieldErrors['details.correction']} help={false} className="sm:col-span-2">
+                  {(a) => (
+                    <Select {...a} value={correction} onChange={(e) => setCorrection(e.target.value as RequestCorrection)} data-testid="correction">
+                      <option value="">Choose what needs correcting</option>
+                      {REQUEST_CORRECTIONS.map((c) => <option key={c} value={c}>{REQUEST_CORRECTION_LABELS[c]}</option>)}
+                    </Select>
+                  )}
+                </Field>
+              )}
+              {wants('extraHours') && (
+                <Field label="Extra working hours" required error={fieldErrors['details.extraHours']} hint="Hours worked on the weekly off or holiday" help={false}>
+                  {(a) => <Input {...a} type="number" min={0.5} max={24} step={0.5} value={extraHours} onChange={(e) => setExtraHours(e.target.value)} placeholder="8" data-testid="extra-hours" />}
+                </Field>
+              )}
+            </div>
+          )}
+          <Field label={cat.kind === 'wfh' ? 'Reason for WFH' : 'Reason'} required className="mt-4" error={fieldErrors.reason} help={false}>
             {(a) => <Textarea {...a} rows={4} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={def.placeholder} />}
           </Field>
+          {wants('remarks') && (
+            <Field label={wants('remarks')!.label} className="mt-4" error={fieldErrors['details.remarks']} help={false}>
+              {(a) => <Textarea {...a} rows={2} maxLength={500} value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder={wants('remarks')!.placeholder} data-testid="remarks" />}
+            </Field>
+          )}
           <div className="mt-4"><Attachments value={docs} onChange={setDocs} mode={cat.attachments} /></div>
         </Step>
 
@@ -158,20 +202,23 @@ export function RequestForm({ options, categories, initial, today, fromCard = fa
             <div className="flex items-center gap-3">
               <KindTile kind={cat.kind} size="lg" />
               <div className="min-w-0">
-                <div className="text-[0.6875rem] font-semibold uppercase tracking-wide text-fg-subtle">Your request</div>
+                <div className="text-[0.6875rem] font-semibold uppercase tracking-wide text-fg-subtle" data-testid="form-title">{profile.title}</div>
                 <div className="truncate text-base font-semibold text-fg">{needsTitle && title.trim() ? title : cat.label}</div>
               </div>
             </div>
           </div>
           <dl className="grid gap-3 p-4 text-[0.8125rem]">
             <div><dt className="text-xs text-fg-subtle">When</dt><dd className="font-medium text-fg" data-testid="request-when">{when || 'Choose the date'}</dd></div>
+            {cat.kind === 'wfh' && workLocation.trim() && <div><dt className="text-xs text-fg-subtle">Work location</dt><dd className="break-words font-medium text-fg">{workLocation}</dd></div>}
+            {cat.kind === 'comp_off' && extraHours && <div><dt className="text-xs text-fg-subtle">Extra hours worked</dt><dd className="font-medium text-fg">{extraHours} h</dd></div>}
+            {correction && <div><dt className="text-xs text-fg-subtle">Correction</dt><dd className="font-medium text-fg">{REQUEST_CORRECTION_LABELS[correction]}</dd></div>}
             <div><dt className="text-xs text-fg-subtle">Reason</dt><dd className="line-clamp-3 break-words text-fg">{reason || <span className="text-fg-subtle">Not written yet</span>}</dd></div>
             <div><dt className="text-xs text-fg-subtle">How it is approved</dt><dd className="text-fg">{REQUEST_WORKFLOW_LABELS[cat.workflow]}</dd></div>
             <div><dt className="mb-1.5 text-xs text-fg-subtle">Goes to</dt><dd><PickedSummary value={picked} onChange={setPicked} /></dd></div>
           </dl>
           <div className="grid gap-2 border-t border-border p-4">
             {error && <Alert tone="danger">{error}</Alert>}
-            <Button size="lg" onClick={submit} loading={pending} disabled={!picked.primary || reason.trim().length < 5 || !startDate || (cat.attachments === 'required' && !docs.length)} data-testid="send-request"><Send className="size-4" /> Submit request</Button>
+            <Button size="lg" onClick={submit} loading={pending} disabled={!picked.primary || reason.trim().length < 5 || !startDate || !detailsOk || (cat.attachments === 'required' && !docs.length)} data-testid="send-request"><Send className="size-4" /> Submit request</Button>
             <p className="text-center text-[0.6875rem] text-fg-subtle">Each request gets its own Request ID. You are told as it is decided.</p>
           </div>
         </div>

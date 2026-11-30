@@ -8,7 +8,9 @@ import { can } from '@/lib/nav';
 import { currentWorkView } from '@/lib/work-view';
 import { todayIn } from '@/lib/time';
 import type { LeaveCalendarData, LeaveMine, LeaveRequest, Me } from '@/lib/types';
-import { BalanceCards } from '../employees/[id]/tabs';
+import type { LeaveHistoryExtra } from '../employees/[id]/tabs';
+import type { RequestList } from '../requests/types';
+import { LeaveTotals, LeaveTypeCards } from './leave-overview';
 import { LeaveCalendar } from './leave-calendar';
 import { LeaveYear } from './leave-year';
 import { monthRange } from './month';
@@ -17,7 +19,7 @@ import type { CompOff } from './actions';
 import { CompOffCard } from './comp-off';
 import { MyLeaveTypes } from './my-types';
 
-export const metadata: Metadata = { title: 'Leave' };
+export const metadata: Metadata = { title: 'Leave Management' };
 
 export default async function LeavePage({ searchParams }: { searchParams: Promise<{ month?: string; sent?: string; view?: string; year?: string }> }) {
   const sp = await searchParams;
@@ -33,7 +35,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
   if (!mine) {
     return (
       <>
-        <PageHeader title="Leave" />
+        <PageHeader title="Leave Management" />
         <Alert tone="info" title="No employee record linked">Your login is not linked to an employee record yet, so there is no leave balance to show. Ask your HR Workspace to link it from your employee profile.</Alert>
         {admin && <Alert tone="info" className="mt-4">Leave types, quantities and approvals are on <a className="underline" href="/leave/manage">Leave management</a>.</Alert>}
       </>
@@ -48,13 +50,19 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
   const year = sp.year && /^\d{4}$/.test(sp.year) ? Number(sp.year) : Number(today.slice(0, 4));
   const { from, to } = yearView ? { from: `${year}-01-01`, to: `${year}-12-31` } : monthRange(month);
   const in30 = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
-  const [requests, away, calendar, leaveFields, compOffs] = await Promise.all([
+  const [requests, away, calendar, leaveFields, compOffs, leaveRequests] = await Promise.all([
     load<LeaveRequest[]>('/leave/requests?scope=mine&limit=100'),
     scope && scope !== 'own' ? load<LeaveRequest[]>(`/leave/away?from=${today}&to=${in30}`) : Promise.resolve(null),
     load<LeaveCalendarData>(`/leave/calendar?from=${from}&to=${to}`),
     loadOptional<{ id: string; enabled: boolean }[]>('/custom-fields?entity=leave_request'),
     loadOptional<CompOff[]>('/leave/comp-off?scope=mine'),
+    loadOptional<RequestList>('/requests?kind=leave&limit=200'),
   ]);
+  // Leave Management: each leave's request (when it was raised from Requests) gives its approved-request email status.
+  const history: Record<string, LeaveHistoryExtra> = {};
+  for (const r of leaveRequests?.items ?? []) {
+    if (r.leave) history[r.leave.id] = { requestId: r.id, emailStatus: r.confirmation?.status ?? null, canEmail: r.can.email };
+  }
   const sent = sp.sent ? requests.find((r) => r.id === sp.sent) : undefined;
   // Issue #93: leave is applied for by employees. Super and HR Workspace people apply for their own leave from My Day,
   // not while they are in My Workforce looking after others.
@@ -63,7 +71,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
   const canApply = mayRequest && balances.balances.length > 0;
   return (
     <>
-      <PageHeader title="Leave" description={`Your balances for ${balances.year}, your leave types and their rules, your leave calendar and applications.`} actions={mayRequest && <ApplyLeave balances={balances.balances} />} />
+      <PageHeader title="Leave Management" eyebrow="Leave" description={`Everything about your leave for ${balances.year} in one place: totals, a card per leave type, your full history with approvals and emails, the calendar and the rules of each type. Pending days are shown but never deducted.`} actions={mayRequest && <ApplyLeave balances={balances.balances} />} />
       {inWorkforce && can(me, 'leave:request') && <div data-testid="apply-in-my-day" className="mb-4"><Alert tone="info">Leave is applied for from <strong>My Day</strong>, your own Employee Workspace view (switch at the top of the menu). In My Workforce you approve, assign and adjust the leave of the people you look after.</Alert></div>}
       <ModuleOverview module="leave" actions={allowed(me, [
         ...(mayRequest ? [{ label: 'Apply leave', href: '/leave/apply', icon: 'calendar' as const, permission: 'leave:request' }] : []),
@@ -91,8 +99,9 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
           </Alert>
         )}
         {/* Issue #91 point 2: the count cards, then My requests (collapsible), then the calendar, then My leave types last. */}
-        <BalanceCards balances={balances.balances} />
-        <MyRequestsCard requests={requests} balances={balances.balances} hasFields={Boolean(leaveFields?.some((f) => f.enabled))} />
+        {mine.types.length > 0 && <LeaveTotals types={mine.types} year={balances.year} />}
+        <LeaveTypeCards types={mine.types} />
+        <MyRequestsCard requests={requests} balances={balances.balances} hasFields={Boolean(leaveFields?.some((f) => f.enabled))} history={history} />
         {yearView ? <LeaveYear data={calendar} year={year} today={today} /> : <LeaveCalendar data={calendar} month={month} today={today} canApply={canApply} />}
         {compOffs && (compOffs.length > 0 || mine.types.some((t) => t.kind === 'comp_off')) && <CompOffCard rows={compOffs} />}
         {away && <TeamAway rows={away} />}

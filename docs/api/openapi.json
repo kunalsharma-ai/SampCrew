@@ -17034,6 +17034,7 @@
                       "type": "string",
                       "enum": [
                         "dashboard",
+                        "profile",
                         "attendance",
                         "requests",
                         "leave",
@@ -17072,6 +17073,7 @@
                       "type": "string",
                       "enum": [
                         "dashboard",
+                        "profile",
                         "attendance",
                         "requests",
                         "leave",
@@ -17191,6 +17193,7 @@
                           "type": "string",
                           "enum": [
                             "dashboard",
+                            "profile",
                             "attendance",
                             "requests",
                             "leave",
@@ -31189,6 +31192,39 @@
                     "format": "date",
                     "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                   },
+                  "details": {
+                    "default": {},
+                    "type": "object",
+                    "properties": {
+                      "workLocation": {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 160
+                      },
+                      "correction": {
+                        "type": "string",
+                        "enum": [
+                          "missed_check_in",
+                          "missed_check_out",
+                          "missed_both",
+                          "wrong_times"
+                        ]
+                      },
+                      "extraHours": {
+                        "type": "number",
+                        "minimum": 0.5,
+                        "maximum": 24
+                      },
+                      "remarks": {
+                        "type": "string",
+                        "maxLength": 500
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "typedForm": {
+                    "type": "boolean"
+                  },
                   "primaryApproverId": {
                     "type": "string",
                     "format": "uuid",
@@ -31333,7 +31369,14 @@
                   },
                   "handoverTo": {
                     "type": "string",
-                    "maxLength": 120
+                    "maxLength": 500
+                  },
+                  "remarks": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "typedForm": {
+                    "type": "boolean"
                   },
                   "primaryApproverId": {
                     "type": "string",
@@ -31667,6 +31710,39 @@
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     }
                   },
+                  "details": {
+                    "type": "object",
+                    "properties": {
+                      "workLocation": {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 160
+                      },
+                      "correction": {
+                        "type": "string",
+                        "enum": [
+                          "missed_check_in",
+                          "missed_check_out",
+                          "missed_both",
+                          "wrong_times"
+                        ]
+                      },
+                      "extraHours": {
+                        "type": "number",
+                        "minimum": 0.5,
+                        "maximum": 24
+                      },
+                      "remarks": {
+                        "type": "string",
+                        "maxLength": 500
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "handoverTo": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
                   "note": {
                     "type": "string",
                     "maxLength": 500
@@ -31816,6 +31892,217 @@
         }
       }
     },
+    "/api/v1/requests/{id}/confirmation": {
+      "get": {
+        "tags": [
+          "Requests"
+        ],
+        "summary": "Email an approved request: the email for its type (subject, message, formal record), HR manager in To and reporting manager in CC by default, and earlier sends",
+        "operationId": "Requests_confirmation",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Requests"
+        ],
+        "summary": "Send the approved-request email (documentation only: it never starts another approval). Sent only once the mail server accepts it.",
+        "operationId": "Requests_sendConfirmation",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "toIds": {
+                    "minItems": 1,
+                    "maxItems": 5,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
+                  "ccIds": {
+                    "default": [],
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
+                  "subject": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 200
+                  },
+                  "body": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 5000
+                  }
+                },
+                "required": [
+                  "toIds",
+                  "subject",
+                  "body"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/requests/{id}/confirmation/{emailId}/retry": {
+      "post": {
+        "tags": [
+          "Requests"
+        ],
+        "summary": "Send a failed or unsent approved-request email again",
+        "operationId": "Requests_retryConfirmation",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "emailId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/requests/{id}/emails": {
+      "get": {
+        "tags": [
+          "Requests"
+        ],
+        "summary": "Approved-request emails sent for a request, with their delivery status",
+        "operationId": "Requests_emailsOf",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/requests/{id}/files/{fileId}/link": {
       "post": {
         "tags": [
@@ -31843,6 +32130,83 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/team-status": {
+      "get": {
+        "tags": [
+          "TeamStatus"
+        ],
+        "summary": "Team Status: live availability by department (your own department in an Employee Workspace; every department you may see in an HR or Super Workspace)",
+        "description": "Requires plan feature `attendance_basic`.",
+        "operationId": "TeamStatus_read",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "department",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                {
+                  "type": "string",
+                  "const": "none"
+                }
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "checked_in",
+                "on_break",
+                "wfh",
+                "on_leave",
+                "not_checked_in",
+                "absent",
+                "checked_out",
+                "day_off"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 80
             }
           }
         ],

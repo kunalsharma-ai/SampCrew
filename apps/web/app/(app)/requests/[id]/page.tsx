@@ -1,5 +1,5 @@
 import type { RequestView } from '@crew/contracts';
-import { REQUEST_WORKFLOW_LABELS, requestDateLabel, requestTimeLabel } from '@crew/contracts';
+import { REQUEST_CORRECTION_LABELS, REQUEST_FORM_PROFILES, REQUEST_WORKFLOW_LABELS, confirmationLabel, requestDateLabel, requestTimeLabel, type RequestFormKey } from '@crew/contracts';
 import { Alert, Avatar, cn } from '@crew/ui';
 import { ArrowLeft, ArrowRight, Check, Clock3, Eye, Paperclip, X } from 'lucide-react';
 import type { Metadata } from 'next';
@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { load } from '@/lib/api';
 import { KindTile, StatusChip } from '../kind-visual';
 import { at, EVENT, Progress } from '../request-timeline';
+import { EmailApprovalButton, EmailStatusChip } from '../approvals/email-approval';
 import { AddComment, CancelApprovedLeave, CancelRequest, DecisionBar, LiveRefresh, ResubmitRequest } from './request-actions';
 
 export const metadata: Metadata = { title: 'Request' };
@@ -34,12 +35,22 @@ export default async function RequestPage({ params, searchParams }: { params: Pr
           {r.can.resubmit && <ResubmitRequest r={r} />}
           {r.can.cancelApprovedLeave && <CancelApprovedLeave id={r.id} direct={false} />}
           {r.can.cancel && <CancelRequest id={r.id} />}
+          {r.can.email && <EmailApprovalButton requestId={r.id} latest={r.confirmation} size="md" />}
         </div>
       </header>
 
       <div className="mb-5 grid gap-4 rounded-2xl border border-border bg-surface p-4 shadow-card sm:p-5">
         <Progress r={r} />
         <div className={cn('rounded-xl p-3 text-[0.8125rem]', r.status === 'approved' ? 'bg-success-subtle text-success' : r.status === 'rejected' ? 'bg-danger-subtle text-danger' : r.status === 'changes_requested' ? 'bg-info-subtle text-info' : r.status === 'pending' ? 'bg-warning-subtle text-warning' : 'bg-bg-subtle text-fg-muted')} data-testid="request-status-message">{r.statusMessage}</div>
+        {r.can.email && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#7c3aed]/30 bg-[#7c3aed]/5 p-3" data-testid="email-panel">
+            <p className="flex flex-wrap items-center gap-2 text-[0.8125rem] text-fg">
+              {r.confirmation && <EmailStatusChip status={r.confirmation.status} />}
+              <span>{r.confirmation ? confirmationLabel(r.confirmation) : 'Approved. Send the formal record to your HR manager, with your reporting manager in CC.'}</span>
+            </p>
+            <span className="text-xs text-fg-muted">{REQUEST_FORM_PROFILES[r.formKey as RequestFormKey]?.email.title ?? 'Approval confirmation'} · documentation only</span>
+          </div>
+        )}
         {r.can.decide && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent/30 bg-accent-subtle/50 p-3">
             <p className="text-[0.8125rem] font-medium text-fg">This request is waiting for your decision.</p>
@@ -63,13 +74,17 @@ export default async function RequestPage({ params, searchParams }: { params: Pr
               <Item label="Submitted" value={at(r.createdAt)} />
               {r.decidedAt && <Item label="Decided" value={at(r.decidedAt)} />}
               {r.workedOn && <Item label="Worked on" value={requestDateLabel(r.workedOn)} />}
+              {r.details.workLocation && <Item label={r.kind === 'wfh' ? 'Work location' : 'Location'} value={r.details.workLocation} />}
+              {r.details.correction && <Item label="Requested correction" value={REQUEST_CORRECTION_LABELS[r.details.correction]} />}
+              {r.details.extraHours !== undefined && <Item label="Extra working hours" value={`${r.details.extraHours} h`} />}
               {r.leave && <Item label="Leave type" value={r.leave.leaveTypeName} />}
               {r.leave && <Item label="Duration" value={`${r.leave.duration === 'hours' ? `Hours${r.leave.startTime && r.leave.endTime ? `, ${requestTimeLabel(r.leave.startTime)} to ${requestTimeLabel(r.leave.endTime)}` : ''}` : r.leave.duration === 'half' ? 'Half day' : 'Full day'} · ${r.leave.days} day(s)`} />}
               {r.leave && <Item label="Leave status" value={<span className="capitalize">{r.leave.status}</span>} />}
               {r.leave?.contactDuringLeave && <Item label="Contact while on leave" value={r.leave.contactDuringLeave} />}
-              {r.leave?.handoverTo && <Item label="Work handed over to" value={r.leave.handoverTo} />}
+              {r.leave?.handoverTo && <Item label="Handover details" value={r.leave.handoverTo} />}
               {r.cancelsLeave && <Item label="Cancels leave" value={`${r.cancelsLeave.ref}, ${r.cancelsLeave.when}`} />}
               <div className="sm:col-span-2 lg:col-span-3"><dt className="text-xs text-fg-subtle">Reason</dt><dd className="mt-0.5 whitespace-pre-line break-words font-medium text-fg">{r.reason}</dd></div>
+              {r.details.remarks && <div className="sm:col-span-2 lg:col-span-3"><dt className="text-xs text-fg-subtle">Additional remarks</dt><dd className="mt-0.5 whitespace-pre-line break-words text-fg">{r.details.remarks}</dd></div>}
               {r.cancelReason && <div className="sm:col-span-2 lg:col-span-3"><dt className="text-xs text-fg-subtle">Why it was cancelled</dt><dd className="font-medium">{r.cancelReason}</dd></div>}
             </dl>
             {r.attachments.length > 0 && (

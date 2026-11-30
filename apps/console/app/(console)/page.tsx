@@ -11,6 +11,7 @@ import { api, load } from '@/lib/api';
 import { hasCap } from '@/lib/caps';
 import type { Admin } from '@/lib/types';
 import { CustomRange } from './command-center-range';
+import { ConsoleHeroClock } from '@/components/console-hero-clock';
 
 export const metadata: Metadata = { title: 'Command center' };
 
@@ -47,11 +48,38 @@ export default async function CommandCenterPage({ searchParams }: { searchParams
 
   return (
     <>
-      <PageHeader
-        title="Command center"
-        description="Everything happening across SampCrew: companies, workspaces, revenue, subscriptions, support and system health."
-        actions={hasCap(me, 'tenants:manage') ? <Link href="/clients/new" className="inline-flex h-9 items-center gap-2 rounded-lg bg-accent px-3.5 text-sm font-medium text-accent-fg hover:bg-accent-hover"><Plus className="size-4" aria-hidden />New company</Link> : undefined}
-      />
+      {/* The Console dashboard (30 November 2026): a hero with the admin's day, system status and the headline numbers. */}
+      <section className="relative mb-5 overflow-hidden rounded-3xl p-5 text-white shadow-pop sm:p-6" style={{ background: 'linear-gradient(125deg, #0f172a 0%, #1e1b4b 35%, #4c1d95 70%, #0e7490 100%)' }} data-testid="console-hero">
+        <span aria-hidden className="absolute -right-16 -top-24 size-72 rounded-full bg-violet-500/30 blur-3xl" />
+        <span aria-hidden className="absolute -bottom-24 left-6 size-60 rounded-full bg-cyan-400/20 blur-3xl" />
+        <div className="relative grid gap-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+          <div className="min-w-0">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[0.6875rem] font-semibold uppercase tracking-wide">SampCrew Console · {me.roleName ?? 'Console Admin'}</span>
+            <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">Command center</h1>
+            <p className="mt-1 max-w-2xl text-sm text-white/85">Welcome back, {me.fullName.split(' ')[0]}. Companies, workspaces, revenue, subscriptions, support and system health across SampCrew.</p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {[
+                ['Companies', w.companies.toLocaleString(), '/clients'],
+                ['HR Workspaces', w.hrWorkspaces.toLocaleString(), '/tenants'],
+                ['Active users', w.activeUsers.toLocaleString(), '/users'],
+                ...(money ? [['MRR', fmtMoney(r.mrr, cur), '/billing']] : []),
+                ['Needs action', String(cc.attention.length), '#console-alerts'],
+              ].map(([label, value, href]) => (
+                <Link key={label} href={href!} className="flex min-w-24 flex-col rounded-xl bg-white/12 px-3 py-2 ring-1 ring-white/20 backdrop-blur transition-colors hover:bg-white/20">
+                  <span className="text-lg font-bold tabular">{value}</span><span className="text-[0.6875rem] text-white/80">{label}</span>
+                </Link>
+              ))}
+            </div>
+          </div>
+          <div className="flex flex-col items-stretch gap-3 lg:items-end">
+            <ConsoleHeroClock />
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <Link href="/health" className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold"><span className={cn('size-2 rounded-full', cc.system.status === 'operational' ? 'bg-emerald-400' : cc.system.status === 'warning' ? 'bg-amber-400' : 'bg-rose-500')} />System {SYSTEM[cc.system.status].label.toLowerCase()}</Link>
+              {hasCap(me, 'tenants:manage') && <Link href="/clients/new" className="inline-flex h-9 items-center gap-2 rounded-lg bg-white px-3.5 text-sm font-semibold text-indigo-900 hover:bg-white/90"><Plus className="size-4" aria-hidden />New company</Link>}
+            </div>
+          </div>
+        </div>
+      </section>
 
       <div className="mb-5 flex flex-wrap items-center gap-2" data-testid="range-picker">
         <div role="group" aria-label="Range" className="flex flex-wrap gap-1 rounded-xl border border-border bg-surface p-1">
@@ -92,7 +120,7 @@ export default async function CommandCenterPage({ searchParams }: { searchParams
           <CardHeader title="Growth" description={`New companies, workspaces and users per ${cc.range.bucket}`} />
           <CardBody><TrendChart testId="chart-growth" points={cc.series.growth} keys={[{ key: 'companies', label: 'Companies' }, { key: 'superWorkspaces', label: 'Super Workspaces' }, { key: 'hrWorkspaces', label: 'HR Workspaces' }, { key: 'users', label: 'Users' }]} /></CardBody>
         </Card>
-        <Card data-testid="console-alerts">
+        <Card data-testid="console-alerts" id="console-alerts">
           <CardHeader title="Needs action" description={cc.attention.length ? `${cc.attention.length} item(s), most urgent first` : 'Nothing needs you right now.'} />
           {cc.attention.length === 0 ? <CardBody className="flex items-center gap-2 text-sm text-fg-muted"><CheckCircle2 className="size-4 text-success" aria-hidden />All clear.</CardBody> : (
             <ul className="divide-y divide-border border-t border-border">

@@ -12,7 +12,7 @@ import { WORKSPACE_CONTEXT_COOKIE, can, workspaceContextOf } from '@/lib/nav';
 import { inMyDay } from '@/lib/my-day';
 import type { AttendanceToday, LeaveBalance, Me, MyCalendar, MyRewards } from '@/lib/types';
 import { RequestCard } from '../requests/request-card';
-import type { MyDayRequests } from '../requests/types';
+import type { MyDayRequests, RequestSummary } from '../requests/types';
 
 export const metadata: Metadata = { title: 'My Day' };
 
@@ -39,12 +39,23 @@ export default async function MyDayPage() {
     me.employee && has('attendance_basic') ? loadOptional<MyRewards>('/workspace/rewards?history=0') : null,
     loadOptional<MyDayRequests>('/requests/my-day'),
   ]);
+  // HR My Day (30 November 2026): the same day as an Employee Workspace, plus the approvals waiting for the person.
+  const summary = await loadOptional<RequestSummary>('/requests/summary');
   const calendar = home ? await loadOptional<MyCalendar>(`/workspace/calendar?month=${home.month}`) : null;
   return (
     <div data-testid="my-day-page" data-level="employee" data-context={context ?? ''}>
       <PageHeader title={`My Day, ${me.user.fullName.split(' ')[0]}`} eyebrow={`${context === 'super' ? 'Super Workspace' : 'HR Workspace'} · My Day`} description="Your own attendance, leave, requests, approvals and notifications. Nothing about anyone else's work." />
       <div className="grid gap-5">
-        {me.employee && <EmployeeHomeView home={home} today={today} balances={balances} rewards={rewards} calendar={calendar} renderedAt={renderedAt} />}
+        {summary && summary.toDecide > 0 && (
+          <Link href="/requests/approvals?tab=decide" className="group flex items-center justify-between gap-3 rounded-2xl border border-warning/40 bg-warning/10 px-4 py-3 shadow-card transition-transform hover:-translate-y-0.5" data-testid="my-day-pending-approvals">
+            <span className="flex items-center gap-3">
+              <span className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-card"><Inbox className="size-5" /></span>
+              <span><span className="block text-[0.9375rem] font-semibold text-fg">{summary.toDecide} approval{summary.toDecide === 1 ? '' : 's'} waiting for you</span><span className="text-xs text-fg-muted">Requests and leave from the people you approve for.</span></span>
+            </span>
+            <span className="inline-flex items-center gap-1 text-[0.8125rem] font-semibold text-accent">Review <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" /></span>
+          </Link>
+        )}
+        {me.employee && <EmployeeHomeView home={home} today={today} balances={balances} rewards={rewards} calendar={calendar} renderedAt={renderedAt} firstName={me.user.fullName.split(" ")[0]} />}
         {requests && (
           <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
             <section aria-labelledby="my-requests" className="rounded-2xl border border-border bg-surface p-5 shadow-card" data-testid="my-day-requests">

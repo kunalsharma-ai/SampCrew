@@ -1,0 +1,203 @@
+import { Injectable } from '@nestjs/common';
+import {
+  TEAM_STATUS_META, TEAM_STATUSES, teamCounts, teamMemberStatus, zonedTime,
+  type TeamDepartmentView, type TeamMemberView, type TeamPunch, type TeamStatus, type TeamStatusView,
+} from '@crew/contracts';
+import { MongoService as DatabaseService, type TenantTx } from '../../platform/database/mongo.service';
+import { Errors } from '../../platform/http/errors';
+import { AttendanceAccessService } from '../attendance/attendance-access.service';
+import { toRule, eventEmployees, type ShiftRow } from '../attendance/attendance-days.service';
+import { AttendanceService } from '../attendance/attendance.service';
+import { displayName } from '../employees/employee-view';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type Doc = Record<string, any>;
+const { localToday, toLocal, fromLocal } = zonedTime;
+
+/** Most people one Team Status read works out (a bigger company opens one department at a time). */
+const MAX_PEOPLE = 3000;
+/** Days older than this are recomputed before they are shown (a person's leave or shift may have changed). */
+const REFRESH_LIMIT = 1500;
+const NO_DEPARTMENT = 'none';
+
+export interface TeamStatusQuery {
+  /** HR and Super Workspace: open one department (its id, or "none" for people without one). */
+  department?: string;
+  status?: TeamStatus;
+  q?: string;
+}
+
+const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '?';
+
+/**
+ * Team Status (30 November 2026, Kunal's spec): who is working right now, by department.
+ *
+ * - Employee Workspace: their own department's people (colleagues' status only; times are theirs alone).
+ * - HR Workspace: every department it may see (the same rule as attendance: its own HR Workspaces, or the whole
+ *   company), as cards with live counts; one department opens its people, with search and status filters.
+ * - Super Workspace: the whole organization the same way.
+ *
+ * Statuses come from today's facts (punches, breaks, approved leave and work from home, shift and grace period,
+ * holidays and weekly offs), worked out by `teamMemberStatus` in @crew/contracts, so "not checked in yet" never shows
+ * as absent before the shift and its grace period say so.
+ */
+@Injectable()
+export class TeamStatusService {
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly access: AttendanceAccessService,
+    private readonly attendance: AttendanceService,
+  ) {}
+
+  read(q: TeamStatusQuery): Promise<TeamStatusView> {
+    return this.db.tenant(async (tx) => {
+      const viewer = await this.access.viewer(tx);
+      const tenant = await tx.collection('tenants').findOne({}, { projection: { timezone: 1 } });
+      const tz = (tenant?.timezone as string | undefined) ?? 'UTC';
+      const now = Date.now();
+      const today = localToday(tz, now);
+      const nowMinutes = toLocal(now, tz).minutes;
+      const employed = [{ date_of_joining: { $lte: today } }, { $or: [{ last_working_day: null }, { last_working_day: { $exists: false } }, { last_working_day: { $gte: today } }] }, { status: { $nin: ['pre_boarding', 'exited', 'terminated'] } }];
+
+      let scope: Doc;
+      let orgScope: 'department' | 'organization';
+      let myEmployee: Doc | null = null;
+      if (viewer.level === 'employee') {
+        // An Employee Workspace sees its own department (everyone in it, whatever their level).
+        myEmployee = (viewer.employeeId ? await tx.collection('employees').findOne({ id: viewer.employeeId }, { projection: { current_department_id: 1 } }) : null) ?? null;
+        if (!myEmployee) throw Errors.forbidden('Team Status needs an employee record. Ask HR to link your login.');
+        scope = { current_department_id: myEmployee.current_department_id ?? null };
+        orgScope = 'department';
+      } else {
+        // HR and Super Workspace: everyone they may see in attendance.
+        scope = await this.access.visibleFilter(tx, viewer);
+        orgScope = 'organization';
+      }
+      const docs = await tx.collection('employees').find({ $and: [scope, ...employed] }, {
+        limit: MAX_PEOPLE, sort: { first_name: 1, last_name: 1 },
+        projection: { first_name: 1, last_name: 1, preferred_name: 1, employee_code: 1, current_department_id: 1, current_designation_id: 1, membership_id: 1, photo_updated_at: 1, date_of_joining: 1, last_working_day: 1, current_location_id: 1, current_legal_entity_id: 1, status: 1 },
+      });
+
+      const deptIds = [...new Set(docs.map((e) => e.current_department_id).filter(Boolean))] as string[];
+      const departments = deptIds.length ? await tx.collection('departments').find({ id: { $in: deptIds } }, { projection: { name: 1, head_membership_id: 1 } }) : [];
+      const deptName = new Map(departments.map((d) => [d.id as string, d.name as string]));
+
+      // Which people need their status worked out: for an organization view without a department chosen, everyone
+      // (for the cards); with one chosen, still everyone (the cards stay), but only that department is listed.
+      const people = docs;
+      if (people.length && people.length <= REFRESH_LIMIT) await this.attendance.refreshDate(tx, people, today);
+      const ids = people.map((e) => e.id as string);
+      const days = new Map((ids.length ? await tx.collection('attendance_days').find({ employee_id: { $in: ids }, work_date: today }, { projection: { employee_id: 1, day_type: 1, leave_part: 1, schedule_kind: 1, shift_template_id: 1, work_mode: 1 } }) : []).map((d) => [d.employee_id as string, d]));
+      const shiftIds = [...new Set([...days.values()].map((d) => d.shift_template_id).filter(Boolean))];
+      const shifts = new Map((shiftIds.length ? await tx.collection<ShiftRow>('shift_templates').find({ id: { $in: shiftIds } }) : []).map((s) => [s.id, toRule(s)]));
+
+      // Today's punches (from a few hours before local midnight, for night shifts), with machine punches mapped to people.
+      const from = new Date(fromLocal(today, 0, tz) - 4 * 3_600_000);
+      const numbers = ids.length ? await tx.collection('device_user_mappings').find({ employee_id: { $in: ids } }, { projection: { device_user_id: 1 } }) : [];
+      const events = ids.length ? await tx.collection('attendance_events').find({
+        captured_at: { $gte: from, $lte: new Date(now) },
+        $or: [{ employee_id: { $in: ids } }, ...(numbers.length ? [{ employee_id: null, device_user_id: { $in: [...new Set(numbers.map((n) => n.device_user_id))] } }] : [])],
+      }, { sort: { captured_at: 1 }, projection: { employee_id: 1, device_user_id: 1, device_id: 1, captured_at: 1, direction: 1, note: 1, raw: 1 } }) : [];
+      const owner = await eventEmployees(tx, events);
+      const punches = new Map<string, TeamPunch[]>();
+      for (const ev of events) {
+        const who = owner.get(ev.id);
+        if (!who) continue;
+        const isBreak = (ev.raw as { purpose?: string } | null | undefined)?.purpose === 'break' && ev.direction === 'out';
+        const list = punches.get(who) ?? [];
+        list.push({ at: new Date(ev.captured_at).getTime(), direction: ev.direction, note: isBreak ? 'Break' : (ev.note as string | null) ?? null });
+        punches.set(who, list);
+      }
+
+      // Approved leave and work from home today.
+      const leaves = ids.length ? await tx.collection('leave_requests').find({ employee_id: { $in: ids }, status: 'approved', start_date: { $lte: today }, end_date: { $gte: today } }, { projection: { employee_id: 1, leave_type_id: 1, start_date: 1, end_date: 1, start_half: 1, end_half: 1 } }) : [];
+      const leaveTypes = new Map((leaves.length ? await tx.collection('leave_types').find({ id: { $in: [...new Set(leaves.map((l) => l.leave_type_id))] } }, { projection: { name: 1 } }) : []).map((t) => [t.id as string, t.name as string]));
+      const leaveOf = new Map<string, { part: 'full' | 'first_half' | 'second_half'; name: string | null }>();
+      for (const l of leaves) {
+        const part = l.start_date === today && l.start_half === 'second_half' ? 'second_half' : l.end_date === today && l.end_half === 'first_half' ? 'first_half' : 'full';
+        leaveOf.set(l.employee_id, { part, name: leaveTypes.get(l.leave_type_id) ?? null });
+      }
+      const wfh = new Set((ids.length ? await tx.collection('staff_requests').find({ employee_id: { $in: ids }, kind: 'wfh', status: 'approved', start_date: { $lte: today }, end_date: { $gte: today } }, { projection: { employee_id: 1 } }) : []).map((r) => r.employee_id as string));
+      const holiday = await tx.collection('holidays').findOne({ holiday_date: today, is_optional: false }, { projection: { name: 1 } });
+      const designations = new Map((await tx.collection('designations').find({ id: { $in: [...new Set(people.map((e) => e.current_designation_id).filter(Boolean))] } }, { projection: { name: 1 } })).map((d) => [d.id as string, d.name as string]));
+
+      const showsTimes = viewer.level !== 'employee';
+      const members: TeamMemberView[] = people.map((e) => {
+        const day = days.get(e.id);
+        const leave = leaveOf.get(e.id) ?? (day?.leave_part ? { part: day.leave_part, name: null } : null);
+        const r = teamMemberStatus({
+          now, nowMinutes, dayType: (day?.day_type as 'working' | 'weekly_off' | 'holiday' | undefined) ?? 'working', holidayName: (holiday?.name as string | undefined) ?? null,
+          leave: leave?.part ?? null, leaveTypeName: leave?.name ?? null,
+          wfh: wfh.has(e.id) || day?.schedule_kind === 'wfh',
+          shift: day?.shift_template_id && shifts.has(day.shift_template_id) ? shifts.get(day.shift_template_id)! : null,
+          punches: punches.get(e.id) ?? [],
+        });
+        const name = displayName(e as never);
+        const isMe = e.id === viewer.employeeId;
+        const times = showsTimes || isMe;
+        return {
+          employeeId: e.id, name, initials: initials(name),
+          photoUrl: e.photo_updated_at ? `/employee-photos/${e.id}?v=${new Date(e.photo_updated_at).getTime()}` : null,
+          designation: designations.get(e.current_designation_id) ?? null,
+          department: deptName.get(e.current_department_id) ?? null, departmentId: (e.current_department_id as string | null) ?? null,
+          employeeCode: showsTimes ? (e.employee_code as string | null) ?? null : null,
+          status: r.status,
+          // Colleagues see the status, not the times (they are the person's own and HR's).
+          detail: times ? r.detail + (r.checkedInAt && r.status !== 'checked_out' ? ` · since ${clockOf(r.since ?? r.checkedInAt, tz)}` : '') : TEAM_STATUS_META[r.status].label,
+          checkedInAt: times && r.checkedInAt ? new Date(r.checkedInAt).toISOString() : null,
+          since: times && r.since ? new Date(r.since).toISOString() : null,
+          late: times ? r.late : false,
+          workMode: (day?.work_mode === 'office' || day?.work_mode === 'remote' || day?.work_mode === 'hybrid' ? day.work_mode : null),
+          isMe,
+        };
+      });
+
+      const groups = new Map<string, TeamMemberView[]>();
+      for (const m of members) {
+        const k = m.departmentId ?? NO_DEPARTMENT;
+        groups.set(k, [...(groups.get(k) ?? []), m]);
+      }
+      const heads = new Map(departments.map((d) => [d.id as string, d.head_membership_id as string | null]));
+      const headNames = new Map((await tx.collection('employees').find({ membership_id: { $in: [...heads.values()].filter(Boolean) } }, { projection: { membership_id: 1, first_name: 1, last_name: 1, preferred_name: 1 } })).map((e) => [e.membership_id as string, displayName(e as never)]));
+      const deptView = (k: string, list: TeamMemberView[]): TeamDepartmentView => {
+        const counts = teamCounts(list.map((m) => m.status));
+        const head = k !== NO_DEPARTMENT ? heads.get(k) : null;
+        return { id: k === NO_DEPARTMENT ? null : k, name: k === NO_DEPARTMENT ? 'No department' : deptName.get(k) ?? 'Department', head: head ? headNames.get(head) ?? null : null, counts, availablePercent: counts.total ? Math.round((counts.available / counts.total) * 100) : 0 };
+      };
+      const cards = [...groups.entries()].map(([k, list]) => deptView(k, list)).sort((a, b) => (a.id === null ? 1 : b.id === null ? -1 : a.name.localeCompare(b.name)));
+
+      let chosen: string | null = null;
+      if (orgScope === 'department') chosen = (myEmployee?.current_department_id as string | null) ?? NO_DEPARTMENT;
+      else if (q.department) {
+        if (q.department !== NO_DEPARTMENT && !groups.has(q.department)) throw Errors.notFound('Department');
+        chosen = q.department;
+      }
+      const needle = q.q?.trim().toLowerCase();
+      // A search without a department looks across everyone the viewer may see.
+      let listed = chosen ? groups.get(chosen) ?? [] : needle || q.status ? members : [];
+      if (needle) listed = listed.filter((m) => [m.name, m.designation, m.department, m.employeeCode].some((f) => (f ?? '').toLowerCase().includes(needle)));
+      if (q.status) listed = listed.filter((m) => m.status === q.status);
+      listed = [...listed].sort((a, b) => Number(b.isMe) - Number(a.isMe) || TEAM_STATUS_META[a.status].order - TEAM_STATUS_META[b.status].order || a.name.localeCompare(b.name));
+
+      return {
+        scope: orgScope,
+        date: today,
+        timeZone: tz,
+        serverTime: new Date(now).toISOString(),
+        counts: teamCounts(members.map((m) => m.status)),
+        departments: orgScope === 'organization' ? cards : [],
+        members: listed,
+        department: chosen ? deptView(chosen, groups.get(chosen) ?? []) : null,
+        showsTimes,
+      };
+    });
+  }
+}
+
+function clockOf(ms: number, tz: string): string {
+  const m = toLocal(ms, tz).minutes;
+  const h = Math.floor(m / 60);
+  return `${((h + 11) % 12) + 1}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+export const TEAM_STATUS_KEYS = TEAM_STATUSES;

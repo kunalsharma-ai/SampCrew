@@ -82,6 +82,8 @@ async function raise(p, { kind, start, end, reason, primary, additional = [], cc
   await p.getByLabel(/^(Start date|Date)\b/).first().fill(start);
   if (end) await p.getByLabel(/^End date/).fill(end);
   await p.getByLabel(/^Reason/).fill(reason);
+  // Each type's own fields (30 November 2026): WFH asks where the person works from.
+  if (kind === 'wfh') await p.getByTestId('work-location').fill('Home, Pune');
   await p.getByTestId('picked-approvers').waitFor();
   if (primary) await role(p, primary, 'Primary approver');
   for (const a of additional) await role(p, a, 'Additional approver');
@@ -457,15 +459,15 @@ const statusOf = async (p, id) => {
       return id;
     };
     const lastWeekday = (() => { const d = new Date(Date.now() - 2 * 86_400_000); while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); })();
-    await fromCard('wfh', async () => { await neha.getByLabel(/^Start date/).fill(nextWeekday(50)); await neha.getByLabel(/^End date/).fill(nextWeekday(51)); });
+    await fromCard('wfh', async () => { await neha.getByLabel(/^Start date/).fill(nextWeekday(50)); await neha.getByLabel(/^End date/).fill(nextWeekday(51)); await neha.getByTestId('work-location').fill('Home, Pune'); });
     await fromCard('early_leave', async () => {
       await neha.getByLabel(/^Date/).first().fill(nextWeekday(52));
       assert((await neha.getByLabel(/^End date/).count()) === 0, 'early leave asks for an end date');
       await neha.getByLabel(/^Leaving at/).fill('16:30');
     });
     await fromCard('late_coming', async () => { await neha.getByLabel(/^Date/).first().fill(nextWeekday(53)); await neha.getByLabel(/^Arriving at/).fill('10:45'); });
-    await fromCard('comp_off', async () => { await neha.getByLabel(/^Start date/).fill(nextWeekday(54)); await neha.getByLabel(/^Weekly off or holiday you worked on/).fill(lastWeekday); });
-    await fromCard('attendance_regularization', async () => { await neha.getByLabel(/^Date/).first().fill(lastWeekday); await neha.getByLabel(/^Check-in/).fill('09:40'); await neha.getByLabel(/^Check-out/).fill('18:20'); });
+    await fromCard('comp_off', async () => { await neha.getByLabel(/^Start date/).fill(nextWeekday(54)); await neha.getByLabel(/^Weekly off or holiday you worked on/).fill(lastWeekday); await neha.getByTestId('extra-hours').fill('6'); });
+    await fromCard('attendance_regularization', async () => { await neha.getByLabel(/^Date/).first().fill(lastWeekday); await neha.getByLabel(/^Check-in/).fill('09:40'); await neha.getByLabel(/^Check-out/).fill('18:20'); await neha.selectOption('[data-testid=correction]', 'wrong_times'); });
     await fromCard('other', async () => { await neha.getByLabel(/^Title/).fill('New safety shoes'); await neha.getByLabel(/^Start date/).fill(nextWeekday(55)); });
     // Leave cards open the leave form with that type chosen; Half-Day Leave opens it on half day.
     const leaveCard = async (key, date, check) => {

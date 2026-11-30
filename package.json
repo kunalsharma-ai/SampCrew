@@ -73,6 +73,7 @@
     "e2e:candidate-crm": "node e2e/candidate-crm-flow.cjs",
     "e2e:career-enquiry": "node e2e/career-enquiry-flow.cjs",
     "e2e:requests": "node e2e/requests-flow.cjs",
+    "e2e:workspace-redesign": "node e2e/workspace-redesign-flow.cjs",
     "e2e:hardening": "node e2e/hardening-flow.cjs",
     "e2e:delete-permissions": "node e2e/delete-permissions-flow.cjs",
     "e2e:delete-everything": "node e2e/delete-everything-flow.cjs",

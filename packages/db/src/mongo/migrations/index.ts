@@ -27,6 +27,7 @@ import { m0210OnboardingDocuments } from './0210_onboarding_documents';
 import { m0230CareerEnquiry } from './0230_career_enquiry';
 import { m0260IntegrationHub } from './0260_integration_hub';
 import { m0270WorkspaceSections } from './0270_workspace_sections';
+import { m0280RequestEmailsTeamStatus } from './0280_request_emails_team_status';
 
 /** Every MongoDB migration, in order. Append new ones; never edit or reorder one that has shipped. */
 export const MONGO_MIGRATIONS: MongoMigration[] = [
@@ -58,4 +59,5 @@ export const MONGO_MIGRATIONS: MongoMigration[] = [
   m0230CareerEnquiry,
   m0260IntegrationHub,
   m0270WorkspaceSections,
+  m0280RequestEmailsTeamStatus,
 ];

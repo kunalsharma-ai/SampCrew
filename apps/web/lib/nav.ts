@@ -36,6 +36,14 @@ export interface NavItem {
   children?: NavItem[];
   /** The entry is a page itself (Settings: the hub), as well as the parent of its children. */
   ownPage?: boolean;
+  /** A merged entry with one page left for the person shows as that page, under the entry's own name. */
+  collapseSingle?: boolean;
+  /** The person's own pages: for an Employee Workspace, and for an HR Workspace person's My Day (never its HR view). */
+  employeeOnly?: boolean;
+  /** The name an Employee Workspace sees (Dashboard is "My Day" for them). */
+  employeeLabel?: string;
+  /** Hidden from the Employee Workspace (30 November 2026: no recruitment, ATS, admin or integrations there). */
+  notForEmployees?: boolean;
 }
 
 export interface NavGroup {
@@ -109,25 +117,31 @@ export const NAV: NavGroup[] = [
     // permissions allow it.
     label: 'Main',
     items: [
-      { href: '/', label: 'Dashboard', icon: 'home', keywords: 'home' },
-      { href: '/attendance', label: 'Attendance', icon: 'clock', permission: 'attendance:punch', feature: 'attendance_basic' },
-      { href: '/requests', label: 'Requests', icon: 'send', keywords: 'wfh work from home early leave late arrival comp off attendance regularization create request my requests track status pending approved rejected' },
+      { href: '/', label: 'Dashboard', icon: 'home', keywords: 'home my day', employeeLabel: 'My Day' },
+      // The Employee Workspace menu (30 November 2026, Kunal's spec): My Day, My Profile, Request, My Approvals, Leave
+      // Management, Attendance, Team Status and Holidays. HR and Super Workspace keep their own profile behind the avatar.
+      { href: '/profile', label: 'My Profile', icon: 'user', employeeOnly: true, keywords: 'my profile personal details' },
+      { href: '/requests', label: 'Requests', icon: 'send', keywords: 'wfh work from home early leave late arrival comp off attendance regularization create request my requests track status pending approved rejected apply leave' },
       {
-        href: '', label: 'Leave Management', icon: 'calendar', children: [
-          { href: '/leave', label: 'My leave', icon: 'calendar', permission: 'leave:request', feature: 'leave' },
-          { href: '/leave/apply', label: 'Apply for leave', icon: 'plane', permission: 'leave:request', feature: 'leave', keywords: 'apply leave half day hourly' },
+        // One entry for an Employee Workspace (Approvals I received and, for approvers, Waiting for my decision).
+        href: '', label: 'My Approvals', icon: 'inbox', collapseSingle: true, children: [
+          { href: '/requests/approvals', label: 'Requests & leave', icon: 'inbox', keywords: 'approve reject request changes pending my approval approved rejected email approved request' },
+          { href: '/approvals', label: 'All approvals', icon: 'check', adminOnly: true, keywords: 'expenses documents profile updates payroll approvals' },
+        ],
+      },
+      {
+        // Leave Management is one page for the person's own leave; applying goes through Requests.
+        href: '', label: 'Leave Management', icon: 'calendar', collapseSingle: true, children: [
+          { href: '/leave', label: 'My leave', icon: 'calendar', permission: 'leave:request', feature: 'leave', keywords: 'leave balances history apply' },
           // Any of the leave jobs opens it: an HR Workspace the Super Workspace allowed to create leave types, assign
           // or assign quantities finds Leave management even without the calendars and reports switch.
           { href: '/leave/manage', label: 'Leave administration', icon: 'sliders', anyPermission: ['leave:allocate', 'leave:assign', 'leavetypes:create'], feature: 'leave' },
           { href: '/leave/balances', label: 'Leave balances', icon: 'calendar-range', permission: 'leave:approve', feature: 'leave' },
         ],
       },
-      {
-        href: '', label: 'My Approvals', icon: 'inbox', children: [
-          { href: '/requests/approvals', label: 'Requests & leave', icon: 'inbox', keywords: 'approve reject request changes pending my approval' },
-          { href: '/approvals', label: 'All approvals', icon: 'check', keywords: 'expenses documents profile updates payroll approvals' },
-        ],
-      },
+      { href: '/attendance', label: 'Attendance', icon: 'clock', permission: 'attendance:punch', feature: 'attendance_basic' },
+      { href: '/team-status', label: 'Team Status', icon: 'users-round', feature: 'attendance_basic', keywords: 'who is in checked in break wfh on leave absent department live' },
+      { href: '/holidays', label: 'Holidays', icon: 'calendar-heart', employeeOnly: true, keywords: 'holiday calendar weekly off' },
       { href: '/employees', label: 'Employees', icon: 'contact', permission: 'employees:read', beyondOwn: true },
       {
         href: '', label: 'Reports', icon: 'chart', children: [
@@ -148,7 +162,7 @@ export const NAV: NavGroup[] = [
       { href: '/announcements', label: 'Announcements', icon: 'megaphone', permission: 'announcements:read', feature: 'announcements' },
       { href: '/documents', label: 'Documents', icon: 'file-stack', permission: 'documents:read', feature: 'documents' },
       { href: '/notifications', label: 'Notifications', icon: 'bell' },
-      { href: '/integrations', label: 'Shared integrations', icon: 'plug', hiddenWith: 'integrations:manage', keywords: 'integrations shared send message chat api' },
+      { href: '/integrations', label: 'Shared integrations', icon: 'plug', hiddenWith: 'integrations:manage', notForEmployees: true, keywords: 'integrations shared send message chat api' },
       // The Super Workspace's private chat with the SampCrew Console Admin team (every plan; not a Communication part).
       { href: '/support', label: 'SampCrew Support', icon: 'headset', superOnly: true },
       // Help & Support: guides, FAQs and tutorials for what this person can use, and Raise a Query (every level).
@@ -430,7 +444,7 @@ export function myDayNav(nav: NavGroup[], me: Pick<Me, 'sections'>): NavGroup[] 
  * The pages that are only about the person's own work. The HR Workspace view leaves them out for someone who has My
  * Day (30 November 2026: "do not mention My Work or Engagement & relationship in the HR Workspace"); they are in My Day.
  */
-const PERSONAL_HREFS = new Set(['/leave', '/leave/apply', '/recognition', '/surveys', '/payslips', '/expenses', '/appraisal', '/goals', '/learning', '/assets/mine', '/onboarding-documents/mine', '/recruitment/interviews', '/settings/signature']);
+const PERSONAL_HREFS = new Set(['/leave', '/leave/apply', '/holidays', '/profile', '/recognition', '/surveys', '/payslips', '/expenses', '/appraisal', '/goals', '/learning', '/assets/mine', '/onboarding-documents/mine', '/recruitment/interviews', '/settings/signature']);
 
 /** The HR Workspace view's menu: everything for the organization, nothing personal (that is My Day). */
 export function hrWorkspaceNav(nav: NavGroup[]): NavGroup[] {
@@ -496,7 +510,9 @@ export function homeViews(me: Me): { key: HomeViewKey; label: string }[] {
 export const isAdminLevel = (me: Me) => Boolean(me.levels?.super || me.levels?.companyHr || me.levels?.hrWorkspaces?.length);
 
 export function visibleNav(me: Me): NavGroup[] {
+  const employeeLevel = !isAdminLevel(me);
   const allowed = (i: NavItem) =>
+    !(i.employeeOnly && !(me.employee && (employeeLevel || canSwitchWorkView(me)))) && !(i.notForEmployees && employeeLevel) &&
     (!i.permission || (me.permissions[i.permission] && !(i.beyondOwn && me.permissions[i.permission] === 'own'))) && (!i.anyPermission || i.anyPermission.some((p) => me.permissions[p] && me.permissions[p] !== 'own')) && !(i.hiddenWith && me.permissions[i.hiddenWith]) && !(i.superOnly && !me.levels?.super) && !(i.adminOnly && !isAdminLevel(me)) && !(i.inWorkspaces && me.levels?.super) && !(i.candidateCrm && !me.candidateCrm) && !(i.careerEnquiry && !me.careerEnquiry);
   // A billing admin also sees each module the plan lacks once, with a lock, so they know it exists and can upgrade.
   const upsell = me.permissions['billing:manage'] ? new Set<string>() : null;
@@ -504,10 +520,12 @@ export function visibleNav(me: Me): NavGroup[] {
     if (i.children) {
       const kids = i.children.flatMap(keep);
       if (!kids.length && !i.ownPage) return [];
+      if (i.collapseSingle && kids.length === 1 && !i.ownPage) return [{ ...kids[0]!, label: i.label, icon: i.icon }];
       // A merged entry opens its first page the person may open (or its own page).
       return [{ ...i, href: i.ownPage ? i.href : (kids.find((k) => !k.locked) ?? kids[0]!).href, children: kids }];
     }
     if (!allowed(i)) return [];
+    if (employeeLevel && i.employeeLabel) i = { ...i, label: i.employeeLabel };
     // Feature management: a page switched off at any level (Console, Super Workspace, HR Workspace) leaves the menu.
     const part = partForWebPath(i.href);
     if (part && me.features.includes(part.feature) && !me.features.includes(part.key)) return [];

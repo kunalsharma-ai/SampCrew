@@ -1,14 +1,15 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put, Query, UploadedFile as File, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
-  COMM_FILE_MAX_BYTES, leaveCancellationInput, requestApprovalsQuery, requestCancelInput, requestCommentInput, requestDecisionInput, requestInput, requestLeaveInput,
+  COMM_FILE_MAX_BYTES, confirmationEmailInput, leaveCancellationInput, requestApprovalsQuery, requestCancelInput, requestCommentInput, requestDecisionInput, requestInput, requestLeaveInput,
   requestListQuery, requestResubmitInput, requestSettingsInput,
-  type RequestApprovalsQuery, type RequestDecisionInput, type RequestInput, type RequestLeaveInput, type RequestResubmitInput, type RequestSettingsInput,
+  type ConfirmationEmailInput, type RequestApprovalsQuery, type RequestDecisionInput, type RequestInput, type RequestLeaveInput, type RequestResubmitInput, type RequestSettingsInput,
 } from '@crew/contracts';
 import { z } from 'zod';
 import { UuidPipe, ZodPipe } from '../../platform/http/zod';
 import { Doc } from '../../platform/openapi/openapi';
 import type { UploadedFile } from '../documents/documents.service';
+import { RequestEmailsService } from './request-emails.service';
 import { RequestsService } from './requests.service';
 
 const peopleQuery = z.object({ q: z.string().trim().max(100).optional() });
@@ -20,7 +21,7 @@ const peopleQuery = z.object({ q: z.string().trim().max(100).optional() });
  */
 @Controller('requests')
 export class RequestsController {
-  constructor(private readonly requests: RequestsService) {}
+  constructor(private readonly requests: RequestsService, private readonly emails: RequestEmailsService) {}
 
   @Get('options')
   @Doc({ summary: 'What the Create Request and Apply for Leave forms fill in: you, your manager and HR, categories, suggested approvers, leave types and balances' })
@@ -127,6 +128,32 @@ export class RequestsController {
   @Doc({ summary: 'Cancel approved leave: through your approvers, or straight away before it starts when the settings allow', body: leaveCancellationInput })
   cancelLeave(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(leaveCancellationInput)) body: z.infer<typeof leaveCancellationInput>) {
     return this.requests.cancelLeave(id, body.reason);
+  }
+
+  @Get(':id/confirmation')
+  @Doc({ summary: 'Email an approved request: the email for its type (subject, message, formal record), HR manager in To and reporting manager in CC by default, and earlier sends' })
+  confirmation(@Param('id', UuidPipe) id: string) {
+    return this.emails.draft(id);
+  }
+
+  @Post(':id/confirmation')
+  @HttpCode(200)
+  @Doc({ summary: 'Send the approved-request email (documentation only: it never starts another approval). Sent only once the mail server accepts it.', body: confirmationEmailInput })
+  sendConfirmation(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(confirmationEmailInput)) body: ConfirmationEmailInput) {
+    return this.emails.send(id, body);
+  }
+
+  @Post(':id/confirmation/:emailId/retry')
+  @HttpCode(200)
+  @Doc({ summary: 'Send a failed or unsent approved-request email again' })
+  retryConfirmation(@Param('id', UuidPipe) id: string, @Param('emailId', UuidPipe) emailId: string) {
+    return this.emails.retry(id, emailId);
+  }
+
+  @Get(':id/emails')
+  @Doc({ summary: 'Approved-request emails sent for a request, with their delivery status' })
+  emailsOf(@Param('id', UuidPipe) id: string) {
+    return this.emails.history(id);
   }
 
   @Post(':id/files/:fileId/link')
