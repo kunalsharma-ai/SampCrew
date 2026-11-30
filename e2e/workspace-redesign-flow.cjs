@@ -70,8 +70,13 @@ function nextWeekday(after = 1) {
     await neha.goto(BASE + '/requests/new?kind=wfh');
     await neha.getByTestId('form-title').getByText('Work From Home Form').waitFor();
     const start = nextWeekday(40);
-    await neha.getByLabel(/^Start date/).fill(start);
-    await neha.getByLabel(/^End date/).fill(start);
+    // The form fills today in by default: set the day and check it held (the form may still be hydrating).
+    for (let i = 0; i < 5; i++) {
+      await neha.getByLabel(/^Start date/).fill(start);
+      await neha.getByLabel(/^End date/).fill(start);
+      if ((await neha.getByLabel(/^Start date/).inputValue()) === start && (await neha.getByLabel(/^End date/).inputValue()) === start) break;
+      await neha.waitForTimeout(500);
+    }
     await neha.getByLabel(/^Reason/).fill('Broadband engineer installing the new line at home');
     await neha.getByTestId('picked-approvers').getByText('Sunita Patil').waitFor();
     // Priya is suggested as an additional approver: only Sunita decides this one.
@@ -85,6 +90,7 @@ function nextWeekday(after = 1) {
     await neha.waitForURL(/\/requests\/[0-9a-f-]{36}\?sent=1/);
     const id = neha.url().split('/requests/')[1].split('?')[0];
     const row = await db.collection('staff_requests').findOne({ _id: id });
+    assert(row && row.start_date === start && row.end_date === start, `the WFH dates were not kept: ${row?.start_date} to ${row?.end_date}`);
     assert(row && row.details?.workLocation === 'Home, Kothrud, Pune' && row.details?.remarks === 'Reachable on phone all day', `the WFH fields were not stored: ${JSON.stringify(row?.details)}`);
     ok('Work From Home has its own form; the work location is required and stored with the remarks');
 
@@ -127,8 +133,8 @@ function nextWeekday(after = 1) {
     const body = dialog.getByTestId('confirmation-body');
     assert(/no further approval is needed/.test(await body.inputValue()), 'the message does not say it is a record only');
     await shot(neha, '03-email-dialog');
-    await dialog.getByTestId('send-confirmation').click();
-    await dialog.getByTestId('confirmation-sent').waitFor();
+    await neha.getByTestId('send-confirmation').click();
+    await neha.getByTestId('confirmation-sent').waitFor();
     const mail = await db.collection('email_messages').findOne({ template: 'request.confirmation.wfh', subject: 'Approved WFH record: Neha Deshmukh' });
     assert(mail && mail.cc_emails?.length >= 1 && mail.reply_to, `the email was not queued with CC and Reply-To: ${JSON.stringify(mail && { cc: mail.cc_emails, replyTo: mail.reply_to })}`);
     const record = await db.collection('request_emails').findOne({ request_id: id });
