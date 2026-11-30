@@ -38,6 +38,8 @@ export interface NavItem {
   ownPage?: boolean;
   /** A merged entry with one page left for the person shows as that page, under the entry's own name. */
   collapseSingle?: boolean;
+  /** A collapsed entry's waiting count also covers its hidden pages (the largest of their counts, never added twice). */
+  countHrefs?: string[];
   /** The person's own pages: for an Employee Workspace, and for an HR Workspace person's My Day (never its HR view). */
   employeeOnly?: boolean;
   /** The name an Employee Workspace sees (Dashboard is "My Day" for them). */
@@ -520,7 +522,7 @@ export function visibleNav(me: Me): NavGroup[] {
     if (i.children) {
       const kids = i.children.flatMap(keep);
       if (!kids.length && !i.ownPage) return [];
-      if (i.collapseSingle && kids.length === 1 && !i.ownPage) return [{ ...kids[0]!, label: i.label, icon: i.icon }];
+      if (i.collapseSingle && kids.length === 1 && !i.ownPage) return [{ ...kids[0]!, label: i.label, icon: i.icon, countHrefs: i.children.map((c) => c.href) }];
       // A merged entry opens its first page the person may open (or its own page).
       return [{ ...i, href: i.ownPage ? i.href : (kids.find((k) => !k.locked) ?? kids[0]!).href, children: kids }];
     }

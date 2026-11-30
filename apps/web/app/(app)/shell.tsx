@@ -390,7 +390,8 @@ function Sidebar({ me, nav, views, counts, unread, rail, pathname, allHrefs, onC
   const link = (item: NavItem, key: string, star: boolean) => {
     const Icon = ICONS[item.icon] ?? Home;
     const active = isActive(item.href, pathname, allHrefs);
-    const count = counts[item.href];
+    // A collapsed My Approvals still shows what waits in the approvals inbox (leave, expenses ...), not only requests.
+    const count = item.countHrefs ? Math.max(0, ...item.countHrefs.map((h) => counts[h] ?? 0)) : counts[item.href];
     const fresh = count ? 0 : (unread[item.href] ?? 0);
     const fav = favourites.includes(item.href);
     return (
