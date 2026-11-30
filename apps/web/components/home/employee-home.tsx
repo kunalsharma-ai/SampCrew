@@ -14,7 +14,7 @@ import { punchLocation } from '@/lib/locate';
 import { hm } from '@/lib/time';
 import { serverNow, syncServerClock, useServerNow } from '@/lib/server-clock';
 import type { AttendanceToday, LeaveBalance, MyCalendar, MyRewards } from '@/lib/types';
-import { ActionCenter, Empty, Progress, relative, SectionError, shortDate, StatCard } from './ui';
+import { ActionCenter, Empty, MoodOrb, MoodStrip, Progress, relative, SectionError, shortDate, StatCard, type MoodCount } from './ui';
 
 const toMin = (t: string) => { const [h, m] = t.split(':').map(Number); return (h ?? 0) * 60 + (m ?? 0); };
 /** The punch note that marks a check-out as the start of a break (the next check-in ends it). */
@@ -61,6 +61,11 @@ const MOOD_TONE: Record<GreetingMood, { from: string; to: string; accent: string
   off: { from: '#0d9488', to: '#16a34a', accent: '#99f6e4', icon: PartyPopper },
   leave: { from: '#9333ea', to: '#db2777', accent: '#f0abfc', icon: Plane },
   welcome: { from: '#4f46e5', to: '#7c3aed', accent: '#c4b5fd', icon: Sparkles },
+};
+
+/** The face for the day (30 November 2026, Kunal): late is worried, leaving early is a concerned face. */
+const MOOD_FACE: Record<GreetingMood, string> = {
+  early: '🤩', on_time: '😄', late: '😟', waiting: '🙂', reminder: '😬', working: '💪', break: '☕', done: '😌', off: '🏖️', leave: '🌴', welcome: '👋',
 };
 
 /** Local minutes after midnight of an instant, in a time zone. */
@@ -125,6 +130,8 @@ export function AttendanceHero({ today, renderedAt, firstName = '' }: { today: A
   });
   const tone = MOOD_TONE[greeting.mood];
   const MoodIcon = tone.icon;
+  const face = early ? '😕' : MOOD_FACE[greeting.mood];
+  const faceLabel = early ? 'Concerned: you left early' : greeting.mood === 'late' ? 'Worried: you came in late' : greeting.mood === 'reminder' ? 'Worried: you have not checked in' : 'Your mood today';
 
   const punch = (direction: 'in' | 'out', note?: string, done?: string) => start(async () => {
     setNotice(null);
@@ -193,6 +200,8 @@ export function AttendanceHero({ today, renderedAt, firstName = '' }: { today: A
               {missing && <span className="rounded-full bg-white/20 px-2 py-0.5 font-semibold">Missing punch</span>}
             </div>
           </div>
+          <div className="flex items-center gap-4">
+          <MoodOrb emoji={face} color={tone.accent} size={88} worry={early || greeting.mood === 'late' || greeting.mood === 'reminder'} label={faceLabel} className="hidden sm:grid" />
           <div className="rounded-2xl bg-white/12 px-5 py-4 text-center ring-1 ring-white/25 backdrop-blur lg:min-w-64" data-testid="live-clock" aria-label={`Time now ${part('hour')}:${part('minute')} ${part('dayPeriod')}`}>
             <div className="flex items-baseline justify-center gap-1 font-bold tabular tracking-tight">
               <span className="text-4xl sm:text-5xl">{part('hour')}<span className="md-tick">:</span>{part('minute')}</span>
@@ -201,6 +210,7 @@ export function AttendanceHero({ today, renderedAt, firstName = '' }: { today: A
             </div>
             <div className="mt-1 text-[0.8125rem] font-medium text-white/90" data-testid="clock-date">{dateLine}</div>
             <div className="text-[0.6875rem] text-white/70">{tz.replaceAll('_', ' ')}</div>
+          </div>
           </div>
         </div>
       </div>
@@ -579,7 +589,7 @@ export function ActivityCard({ items }: { items: EmployeeHome['activity'] }) {
  * The Employee Workspace Home, in the order an employee needs it: today's attendance, what needs them, the month and
  * calendar, leave, learning, announcements, notifications and recent activity.
  */
-export function EmployeeHomeView({ home, today, balances, rewards, calendar, renderedAt, firstName }: { home: EmployeeHome | null; today: AttendanceToday | null; balances: LeaveBalance[] | null; rewards?: MyRewards | null; calendar?: MyCalendar | null; renderedAt: number; firstName?: string }) {
+export function EmployeeHomeView({ home, today, balances, rewards, calendar, renderedAt, firstName, teamMoods, teamName }: { home: EmployeeHome | null; today: AttendanceToday | null; balances: LeaveBalance[] | null; rewards?: MyRewards | null; calendar?: MyCalendar | null; renderedAt: number; firstName?: string; teamMoods?: MoodCount[]; teamName?: string }) {
   // A check-in that is due shows first among the actions.
   const actions = home ? [...home.actions] : [];
   if (today && today.dayType === 'working' && !today.punches.length && today.allowed.web && today.shift && !today.locked) {
@@ -591,6 +601,15 @@ export function EmployeeHomeView({ home, today, balances, rewards, calendar, ren
     <section data-testid="employee-home" aria-label="My day" className="grid grid-cols-1 gap-5 animate-fade-in">
       {today ? <AttendanceHero today={today} renderedAt={renderedAt} firstName={firstName} /> : null}
       {home && home.attendance && <TodayStatus home={home} today={today} />}
+      {teamMoods && teamMoods.length > 0 && (
+        <div className="md-rise relative overflow-hidden rounded-2xl border border-border p-4 shadow-card" style={{ background: 'linear-gradient(120deg, color-mix(in srgb, #f97316 10%, var(--color-surface)) 0%, var(--color-surface) 45%, color-mix(in srgb, #ec4899 10%, var(--color-surface)) 100%)' }} data-testid="my-team-mood">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <span className="flex items-center gap-2"><MoodOrb emoji="👥" color="#f97316" size={36} /><span><span className="block text-[0.9375rem] font-semibold">{teamName ? `${teamName} today` : 'Your department today'}</span><span className="text-xs text-fg-muted">How your colleagues&apos; day is going</span></span></span>
+            <a href="/team-status" className="text-[0.75rem] font-semibold text-accent hover:underline">Team Status</a>
+          </div>
+          <MoodStrip moods={teamMoods} />
+        </div>
+      )}
       {!home ? <SectionError title="My day" what="Your attendance, leave and learning" /> : (
         <>
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">

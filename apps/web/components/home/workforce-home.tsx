@@ -66,14 +66,14 @@ export function WorkforceCards({ w, hidden = [] }: { w: WorkforceHome; hidden?: 
   const qs = (patch: Record<string, string>) => `/attendance/team?${new URLSearchParams({ date: w.date, ...(w.filters.applied.departmentId ? { departmentId: w.filters.applied.departmentId } : {}), ...(w.filters.applied.locationId ? { locationId: w.filters.applied.locationId } : {}), ...patch })}`;
   return (
     <section aria-label="Today's workforce" className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-8" data-testid="workforce-cards">
-      {show('employees') && <StatCard label="Employees" value={t.employees} hint={`${t.expected} expected today`} href="/employees" icon={<Users className="size-4" />} tone="bg-accent-subtle text-accent" testId="wf-employees" />}
-      {show('present') && <StatCard label="Present" value={t.present} hint={t.rate === null ? 'Nobody expected' : `${t.rate}% of expected`} href={qs({ status: 'present' })} icon={<UserCheck className="size-4" />} tone="bg-success-subtle text-success" testId="wf-present" />}
-      {show('working') && <StatCard label="Working now" value={t.workingNow} hint={`${t.notInYet} not in yet`} href={qs({ filter: 'working_now' })} icon={<CircleDot className="size-4" />} tone="bg-success-subtle text-success" testId="wf-working" />}
-      {show('absent') && <StatCard label="Absent" value={t.absent} level={t.absent ? 'attention' : 'normal'} href={qs({ status: 'absent' })} icon={<UserX className="size-4" />} testId="wf-absent" />}
-      {show('leave') && <StatCard label="On leave" value={t.onLeave} href={qs({ status: 'on_leave' })} icon={<Plane className="size-4" />} tone="bg-info-subtle text-info" testId="wf-leave" />}
-      {show('late') && <StatCard label="Late" value={t.late} level={t.late ? 'attention' : 'normal'} href={qs({ filter: 'late' })} icon={<AlarmClock className="size-4" />} testId="wf-late" />}
-      {show('missing') && <StatCard label="Missing punch" value={t.missingPunch} level={t.missingPunch ? 'warning' : 'normal'} href={qs({ status: 'missing_punch' })} icon={<TriangleAlert className="size-4" />} testId="wf-missing" />}
-      {show('wfh') && <StatCard label="Work from home" value={t.wfh} href={qs({ filter: 'wfh' })} icon={<HomeIcon className="size-4" />} tone="bg-accent-subtle text-accent" testId="wf-wfh" />}
+      {show('employees') && <StatCard label="Employees" value={t.employees} hint={`${t.expected} expected today`} href="/employees" icon={<Users className="size-4" />} tone="bg-accent-subtle text-accent" testId="wf-employees" color="#0d9488" />}
+      {show('present') && <StatCard label="Present" value={t.present} hint={t.rate === null ? 'Nobody expected' : `${t.rate}% of expected`} href={qs({ status: 'present' })} icon={<UserCheck className="size-4" />} tone="bg-success-subtle text-success" testId="wf-present" color="#16a34a" emoji="😄" />}
+      {show('working') && <StatCard label="Working now" value={t.workingNow} hint={`${t.notInYet} not in yet`} href={qs({ filter: 'working_now' })} icon={<CircleDot className="size-4" />} tone="bg-success-subtle text-success" testId="wf-working" color="#0891b2" emoji="💪" />}
+      {show('absent') && <StatCard label="Absent" value={t.absent} level={t.absent ? 'attention' : 'normal'} href={qs({ status: 'absent' })} icon={<UserX className="size-4" />} testId="wf-absent" color="#e11d48" emoji="😶" />}
+      {show('leave') && <StatCard label="On leave" value={t.onLeave} href={qs({ status: 'on_leave' })} icon={<Plane className="size-4" />} tone="bg-info-subtle text-info" testId="wf-leave" color="#8b5cf6" emoji="🌴" />}
+      {show('late') && <StatCard label="Late" value={t.late} level={t.late ? 'attention' : 'normal'} href={qs({ filter: 'late' })} icon={<AlarmClock className="size-4" />} testId="wf-late" color="#f59e0b" emoji="😟" />}
+      {show('missing') && <StatCard label="Missing punch" value={t.missingPunch} level={t.missingPunch ? 'warning' : 'normal'} href={qs({ status: 'missing_punch' })} icon={<TriangleAlert className="size-4" />} testId="wf-missing" color="#ea580c" emoji="🤔" />}
+      {show('wfh') && <StatCard label="Work from home" value={t.wfh} href={qs({ filter: 'wfh' })} icon={<HomeIcon className="size-4" />} tone="bg-accent-subtle text-accent" testId="wf-wfh" color="#2563eb" emoji="🏡" />}
     </section>
   );
 }

@@ -15,6 +15,7 @@ import { WorkforceHomeView } from '@/components/home/workforce-home';
 import { load, loadOptional } from '@/lib/api';
 import { HOME_VIEW_COOKIE, can, canSwitchWorkView, homeActions, quickActions, workflowActions } from '@/lib/nav';
 import { SetupPrompt } from '@/components/home/setup-prompt';
+import { teamMoods } from '@/components/home/moods';
 import type { AttendanceToday, LeaveBalance, LeaveDashboard, Me, MyCalendar, MyRewards } from '@/lib/types';
 import type { Announcement, Summary } from './helpdesk/types';
 import type { RequestSummary } from './requests/types';
@@ -55,7 +56,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const remembered = (await cookies()).get(HOME_VIEW_COOKIE)?.value;
   const fallback = sp.hrWorkspace && views.some((v) => v.key === 'workforce') ? 'workforce' : views.some((v) => v.key === remembered) ? remembered! : (views[0]?.key ?? 'me');
   const view = views.some((v) => v.key === sp.view) ? sp.view! : fallback;
-  const steps = myDay ? [] : await setupSteps(me);
+
   const trendDays = sp.trend === '7' ? 7 : sp.trend === '30' ? 30 : 14;
   // My Day is the person's own Employee Workspace, whatever level they hold.
   const levelLabel = myDay ? 'Employee Workspace · My Day' : workspaceLevelLabel(me.levels, { withName: true });
@@ -63,10 +64,12 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const renderedAt = Date.now();
   // The Super and HR Workspace dashboards open with a hero: who is in today and what waits for the person.
   const hero = view !== 'me';
-  const [pulse, reqSummary] = hero ? await Promise.all([
-    me.features.includes('attendance_basic') ? loadOptional<TeamStatusView>('/team-status') : null,
-    loadOptional<RequestSummary>('/requests/summary'),
-  ]) : [null, null];
+  // Speed (30 November 2026): the setup steps, today's pulse and the approvals count load together, not one after another.
+  const [steps, pulse, reqSummary] = await Promise.all([
+    myDay ? [] : setupSteps(me),
+    hero && me.features.includes('attendance_basic') ? loadOptional<TeamStatusView>('/team-status') : null,
+    hero ? loadOptional<RequestSummary>('/requests/summary') : null,
+  ]);
   const heroStats = hero ? [
     ...(pulse ? [
       { label: 'available now', value: `${pulse.counts.available}/${pulse.counts.total}`, href: '/team-status' },
@@ -76,11 +79,12 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     ] : []),
     ...(reqSummary ? [{ label: 'waiting for you', value: reqSummary.toDecide, href: '/requests/approvals?tab=decide' }] : []),
   ] : undefined;
+  const moods = teamMoods(pulse);
 
   return (
     <>
       <HomeRefresh poll={view !== 'me'} />
-      <HomeHeader name={me.user.fullName} level={levelLabel} workspace={me.tenant.name} timeZone={me.tenant.timezone} renderedAt={renderedAt} hero={hero} stats={heroStats} />
+      <HomeHeader name={me.user.fullName} level={levelLabel} workspace={me.tenant.name} timeZone={me.tenant.timezone} renderedAt={renderedAt} hero={hero} stats={heroStats} theme={level === 'super' ? 'super' : 'hr'} moods={moods} />
       {steps.length > 0 && !steps.every((s) => s.done) && !experience?.setupPromptSeenAt && <SetupPrompt steps={steps} />}
       {level !== 'employee' && !myDay && (
         <Suspense fallback={null}>
@@ -164,15 +168,16 @@ async function MySection({ me, month, renderedAt }: { me: Me; month?: string; re
   const has = (f: string) => me.features.includes(f);
   const m = month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : undefined;
   const year = new Date(renderedAt + 330 * 60_000).toISOString().slice(0, 4);
-  const [home, today, balances, rewards] = await Promise.all([
+  const [home, today, balances, rewards, team] = await Promise.all([
     loadOptional<EmployeeHome>(`/home/employee${m ? `?month=${m}` : ''}`),
     has('attendance_basic') && can(me, 'attendance:punch') ? loadOptional<AttendanceToday>('/attendance/today') : null,
     has('leave') && can(me, 'leave:read') ? loadOptional<{ balances: LeaveBalance[] }>(`/leave/balances?year=${year}`).then((b) => b?.balances ?? null) : null,
     has('attendance_basic') ? loadOptional<MyRewards>('/workspace/rewards?history=0') : null,
+    has('attendance_basic') ? loadOptional<TeamStatusView>('/team-status?mine=1') : null,
   ]);
   // Deadlines and holidays for the calendar, for the month the attendance calendar shows.
   const calendar = home ? await loadOptional<MyCalendar>(`/workspace/calendar?month=${home.month}`) : null;
-  return <EmployeeHomeView home={home} today={today} balances={balances} rewards={rewards} calendar={calendar} renderedAt={renderedAt} firstName={me.user.fullName.split(" ")[0]} />;
+  return <EmployeeHomeView home={home} today={today} balances={balances} rewards={rewards} calendar={calendar} renderedAt={renderedAt} firstName={me.user.fullName.split(" ")[0]} teamMoods={teamMoods(team, true)} teamName={team?.departments[0]?.name} />;
 }
 
 /** The steps of "Set up your workspace" for the people who set it up (shown on top of Home until done or opened). */
