@@ -264,7 +264,7 @@ function serveMobile() {
     await c.click('button[type=submit]');
     // No authenticator to set up any more (retired 30 November 2026): sign-in goes straight to the Console.
     await c.waitForURL(`${CONSOLE}/`);
-    ok('Console Admin reset their password from the Console sign-in page and signed in (two-step verification still asked)');
+    ok('Console Admin reset their password from the Console sign-in page and signed in with the new password');
 
     await c.goto(`${CONSOLE}/password-resets`);
     await c.getByTestId('password-resets').waitFor();
