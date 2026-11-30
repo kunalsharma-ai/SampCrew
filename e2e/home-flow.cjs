@@ -121,6 +121,11 @@ async function waitPhase(p, want) {
     ok('employee checked in, took a break and checked out from Home; the punches are stored');
 
     const cell = e.locator('[data-testid^="cal-"][data-status]:not([data-status=""])').first();
+    // On the first day of a month nothing is counted yet: the days with a status are in the month before.
+    await cell.waitFor({ timeout: 5000 }).catch(async () => {
+      await e.getByRole('link', { name: 'Previous month' }).first().click();
+      await e.waitForURL(/month=\d{4}-\d{2}/);
+    });
     await cell.click();
     await e.getByTestId('calendar-detail').waitFor();
     ok('clicking a calendar day opens its detail');

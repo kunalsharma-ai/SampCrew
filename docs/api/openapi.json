@@ -89994,7 +89994,7 @@
         "tags": [
           "Platform: "
         ],
-        "summary": "Create a platform admin (they must enrol MFA at first sign-in)",
+        "summary": "Create a platform admin (they sign in with email and password)",
         "description": "SAMPLEDGE platform realm (console token, MFA required).",
         "operationId": "Platform_createAdmin",
         "security": [

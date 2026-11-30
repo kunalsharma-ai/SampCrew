@@ -616,7 +616,7 @@ export class PlatformController {
 
   @PlatformRealm('admins:manage')
   @Post('admins')
-  @Doc({ summary: 'Create a platform admin (they must enrol MFA at first sign-in)', body: createAdmin })
+  @Doc({ summary: 'Create a platform admin (they sign in with email and password)', body: createAdmin })
   createAdmin(@Body(new ZodPipe(createAdmin)) body: z.infer<typeof createAdmin>) {
     return this.platform.createAdmin(body);
   }
