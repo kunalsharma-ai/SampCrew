@@ -91,7 +91,15 @@ async function setModules(admin, planKey, want) {
     // Baseline in the Web Portal.
     current = hr;
     await signIn(hr, 'hr.admin@demo.crew.local');
-    let links = await navLinks(hr);
+    // Goals, Email signature and My learning are HR's own pages: they are in My Day's menu (30 November 2026).
+    const myDayLinks = async () => {
+      await hr.goto(WEB + '/');
+      const toggle = hr.getByTestId('workspace-mode-hr-myday');
+      if ((await toggle.getAttribute('aria-checked')) !== 'true') await toggle.click();
+      await hr.waitForURL((u) => u.pathname === '/my-day');
+      return navLinks(hr);
+    };
+    let links = await myDayLinks();
     expect(links.includes('/goals') && links.includes('/settings/signature'), `HR should start with Goals and Email signature: ${links}`);
 
     // 2. Business loses Goals & reviews and Email signatures.
@@ -105,8 +113,7 @@ async function setModules(admin, planKey, want) {
     ok('Business no longer includes Goals & reviews or Email signatures');
 
     current = hr;
-    await hr.goto(WEB + '/');
-    links = await navLinks(hr);
+    links = await myDayLinks();
     expect(!links.includes('/goals') && !links.includes('/reviews') && !links.includes('/settings/signature'), `HR should lose Goals, Reviews and Email signature: ${links}`);
     expect(links.includes('/learning'), `Learning stays: ${links}`);
     await hr.goto(WEB + '/goals');
