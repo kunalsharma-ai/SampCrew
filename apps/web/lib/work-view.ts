@@ -10,7 +10,8 @@ import type { Me } from '@/lib/types';
  * own view ('own').
  */
 export async function currentWorkView(me: Me): Promise<'myday' | 'workforce' | 'own'> {
-  if (!canSwitchWorkView(me)) return 'own';
+  // The Super Workspace has no My Day (30 November 2026: it switches Organization and Workspaces): it sees the workforce.
+  if (!canSwitchWorkView(me)) return me.levels?.super ? 'workforce' : 'own';
   const prefs = await loadOptional<MemberPreferences>('/me/preferences');
   return prefs?.experience?.workView === 'myday' ? 'myday' : 'workforce';
 }

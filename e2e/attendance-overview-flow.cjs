@@ -145,11 +145,11 @@ async function download(p, button) {
     await see(owner, 'Employee Workspace Attendance');
     await none(owner, 'my-attendance');
     await save(owner, '01-super-attendance-overview');
+    // The Super Workspace has no My Day (30 November 2026): a saved My Day choice does not hide the dashboard.
     await setView('owner@demo.crew.local', 'myday');
     await owner.goto(BASE + '/attendance');
-    await owner.getByTestId('my-attendance').waitFor({ timeout: 20000 }).catch((e) => fail(owner, e));
-    await none(owner, 'attendance-dashboard');
-    await save(owner, '01b-super-my-day-attendance');
+    await see(owner, 'Attendance dashboard');
+    await none(owner, 'my-attendance');
     await setView('owner@demo.crew.local', 'workforce');
     await owner.goto(BASE + '/attendance');
     ok('Super Workspace sees the dashboard and both sections in My Workforce, and only their own attendance in My Day');
