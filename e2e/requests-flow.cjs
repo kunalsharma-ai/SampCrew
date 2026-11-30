@@ -346,6 +346,15 @@ const statusOf = async (p, id) => {
     await aaravP.waitForURL((u) => u.pathname === '/workspaces');
     await aaravP.getByTestId('workspaces-overview').waitFor();
     assert((await aaravP.getByTestId('workspace-mode-super-workspaces').getAttribute('aria-checked')) === 'true', 'Workspaces is not highlighted');
+    // Every Workspaces tab renders (the server pages once called a helper from the client module and failed).
+    for (const tab of ['/workspaces/hr', '/workspaces/employees', '/workspaces/basics', '/workspaces/fields']) {
+      await aaravP.goto(BASE + tab);
+      await aaravP.getByTestId('workspaces-tabs').waitFor();
+    }
+    await aaravP.goto(BASE + '/workspaces/hr');
+    await aaravP.locator('main a[href^="/workspaces/hr/"]').first().click();
+    await aaravP.waitForURL(/\/workspaces\/hr\/[0-9a-f-]{36}/);
+    await aaravP.getByTestId('workspaces-tabs').waitFor();
     await aaravP.getByTestId('workspace-mode-super').click();
     await aaravP.waitForURL((u) => u.pathname === '/');
     assert(await aaravP.evaluate(() => document.documentElement.dataset.level === 'super'), 'the Super Workspace design did not come back');

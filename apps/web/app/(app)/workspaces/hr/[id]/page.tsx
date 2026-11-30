@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { load } from '@/lib/api';
 import type { Me } from '@/lib/types';
 import { superOnly, WorkspacesTabs } from '../../guard';
-import { FeatureBoard, FieldRulesEditor, LoginCard, loginLabel, loginTone } from '../../ui';
+import { loginLabel, loginTone } from '../../login-status';
+import { FeatureBoard, FieldRulesEditor, LoginCard } from '../../ui';
 
 export const metadata: Metadata = { title: 'HR Workspace' };
 

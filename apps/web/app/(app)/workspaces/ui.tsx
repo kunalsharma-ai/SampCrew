@@ -5,6 +5,7 @@ import { CheckCircle2, ChevronDown, KeyRound, Lock, Mail, MinusCircle, PlusCircl
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
+import { loginLabel, loginTone } from './login-status';
 import { sendPasswordResetAction, setDefaultsAction, setFieldRulesAction, setHrFeaturesAction, setSectionsAction } from './actions';
 
 type Flash = { tone: 'success' | 'danger'; text: string } | null;
@@ -129,10 +130,6 @@ export function FeatureBoard({ id, features, version, editable }: { id: string; 
   );
 }
 
-const LOGIN_TONE: Record<LoginInfo['status'], 'success' | 'warning' | 'danger' | 'neutral'> = { active: 'success', invited: 'warning', suspended: 'danger', deactivated: 'danger', none: 'neutral' };
-const LOGIN_LABEL: Record<LoginInfo['status'], string> = { active: 'Active', invited: 'Invited, not accepted yet', suspended: 'Suspended', deactivated: 'Deactivated', none: 'No login' };
-export const loginLabel = (s: LoginInfo['status']) => LOGIN_LABEL[s];
-export const loginTone = (s: LoginInfo['status']) => LOGIN_TONE[s];
 
 /** Login details: email, status, last sign-in, two-step sign-in, and a reset link. Passwords are never shown. */
 export function LoginCard({ membershipId, login, name }: { membershipId: string | null; login: LoginInfo; name: string }) {
@@ -142,7 +139,7 @@ export function LoginCard({ membershipId, login, name }: { membershipId: string 
     <div className="space-y-2 text-[0.8125rem]" data-testid="login-card">
       <div className="flex items-center gap-2"><Mail className="size-4 text-fg-subtle" aria-hidden /><span className="truncate" data-testid="login-email">{login.email ?? 'No login email'}</span></div>
       <div className="flex flex-wrap gap-1.5">
-        <Badge tone={LOGIN_TONE[login.status]} dot>{LOGIN_LABEL[login.status]}</Badge>
+        <Badge tone={loginTone(login.status)} dot>{loginLabel(login.status)}</Badge>
         {login.status !== 'none' && <Badge tone={login.mfaEnabled ? 'success' : 'neutral'}>{login.mfaEnabled ? 'Two-step sign-in on' : 'Two-step sign-in off'}</Badge>}
       </div>
       {login.status !== 'none' && <p className="text-[0.75rem] text-fg-muted">Last sign-in: {login.lastLoginAt ? new Date(login.lastLoginAt).toLocaleString() : 'never'}</p>}
