@@ -314,10 +314,10 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
               onClick={() => setPaletteOpen(true)}
               data-tour="search"
               data-testid="header-search"
-              aria-label="Search (Ctrl K)"
               className="crew-search flex h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-full border border-border bg-surface/70 text-[0.8125rem] text-fg-subtle shadow-card transition-[width,border-color] duration-300 hover:border-border-strong sm:w-44 sm:justify-start sm:px-3 lg:w-52"
             >
               <Search className="size-4 shrink-0" aria-hidden />
+              <span className="sr-only sm:hidden">Search</span>
               <span className="hidden flex-1 truncate text-left sm:inline">Search…</span>
               <span className="hidden lg:inline"><Kbd>Ctrl</Kbd> <Kbd>K</Kbd></span>
             </button>
