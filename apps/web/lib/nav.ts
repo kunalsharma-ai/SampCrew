@@ -410,7 +410,8 @@ export const MY_DAY_HREFS: ReadonlySet<string> = new Set((EMPLOYEE_SECTIONS as r
  * Workspace gets (the predefined set, plus what the Super Workspace added, minus what it removed), in the same groups.
  */
 export function myDayNav(nav: NavGroup[], me: Pick<Me, 'sections'>): NavGroup[] {
-  const mine = (href: string) => inOwnSections(me, href);
+  // Only a section's own pages count, never an HR page under the same path (/attendance/overview is not /attendance).
+  const mine = (href: string) => MY_DAY_HREFS.has(href.split('?')[0] ?? href) && inOwnSections(me, href);
   return nav.map((g) => ({
     ...g,
     items: g.items.flatMap((i): NavItem[] => {
@@ -418,7 +419,8 @@ export function myDayNav(nav: NavGroup[], me: Pick<Me, 'sections'>): NavGroup[] 
       if (i.href === '/') return [{ ...i, href: '/my-day' }];
       if (!i.children) return mine(i.href) ? [i] : [];
       const kids = i.children.filter((c) => mine(c.href));
-      if (!kids.length && !(i.ownPage && mine(i.href))) return [];
+      // An HR parent (Recruitment, Learning administration) never shows in My Day: its personal pages stand alone.
+      if (!(i.ownPage ? mine(i.href) : kids.length && i.children.every((c) => mine(c.href)))) return kids;
       return [{ ...i, href: i.ownPage ? i.href : kids[0]!.href, children: kids }];
     }),
   })).filter((g) => g.items.length);
