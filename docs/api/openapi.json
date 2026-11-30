@@ -580,7 +580,7 @@
         "tags": [
           "Auth"
         ],
-        "summary": "Sign in with email and password. May return an MFA challenge or a workspace picker.",
+        "summary": "Sign in with email and password (Remember me keeps the Web Portal signed in for the day). May return a workspace picker.",
         "operationId": "Auth_login",
         "security": [],
         "requestBody": {
@@ -604,6 +604,10 @@
                     "minLength": 3,
                     "maxLength": 40,
                     "pattern": "^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$"
+                  },
+                  "remember": {
+                    "default": true,
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -32207,6 +32211,31 @@
             "schema": {
               "type": "string",
               "maxLength": 80
+            }
+          },
+          {
+            "name": "mine",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1",
+                "true"
+              ]
+            }
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "hr",
+                "employee"
+              ]
             }
           }
         ],
@@ -85882,7 +85911,7 @@
         "tags": [
           "PlatformAuth"
         ],
-        "summary": "SAMPLEDGE staff sign-in (include the authenticator code once MFA is enrolled)",
+        "summary": "SAMPLEDGE staff sign-in with email and password (Remember me keeps the Console signed in for the day)",
         "operationId": "PlatformAuth_login",
         "security": [],
         "requestBody": {
@@ -85904,6 +85933,10 @@
                   "code": {
                     "type": "string",
                     "pattern": "^\\d{6}$"
+                  },
+                  "remember": {
+                    "default": true,
+                    "type": "boolean"
                   }
                 },
                 "required": [

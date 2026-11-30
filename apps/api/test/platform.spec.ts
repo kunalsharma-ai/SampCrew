@@ -1,7 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashPassword } from '../src/platform/auth/crypto';
-import { currentTotp } from '../src/platform/auth/mfa';
 import { adminPool, api, createApp, createTenant, login, loginWithMfa, PASSWORD, type TestDb, type TestTenant, clearIntegration, setIntegration } from './helpers';
 
 describe('SAMPLEDGE Super Admin Console API', () => {
@@ -27,20 +26,11 @@ describe('SAMPLEDGE Super Admin Console API', () => {
     expect((await api(app, tenant.accessToken).get('/platform/metrics')).status).toBe(401);
   });
 
-  it('forces MFA enrolment before any platform action', async () => {
+  it('signs in with email and password only (the authenticator is retired)', async () => {
     const res = await api(app).post('/platform/auth/login').send({ email, password: PASSWORD });
-    expect(res.body).toMatchObject({ status: 'ok', mfaEnrolmentRequired: true });
-    expect((await api(app, res.body.accessToken).get('/platform/metrics')).body.error.code).toBe('mfa_required');
-    const setup = await api(app, res.body.accessToken).post('/platform/auth/mfa/setup');
-    const enabled = await api(app, res.body.accessToken).post('/platform/auth/mfa/enable').send({ code: currentTotp(setup.body.secret) });
-    expect(enabled.status).toBe(200);
-    token = enabled.body.accessToken;
+    expect(res.body).toMatchObject({ status: 'ok', mfaEnrolmentRequired: false });
+    token = res.body.accessToken;
     expect((await api(app, token).get('/platform/metrics')).status).toBe(200);
-    // Next sign-in requires the code.
-    expect((await api(app).post('/platform/auth/login').send({ email, password: PASSWORD })).body.status).toBe('mfa_required');
-    const withCode = await api(app).post('/platform/auth/login').send({ email, password: PASSWORD, code: currentTotp(setup.body.secret) });
-    expect(withCode.body.status).toBe('ok');
-    token = withCode.body.accessToken;
   });
 
   it('lists tenants and shows detail without tenant HR data', async () => {

@@ -186,7 +186,7 @@ export function LoginForm({ title = 'Sign in to SampCrew', next, expired, worksp
         const bad = emailProblem(lastEmail.current);
         if (bad) { setFieldErrors({ email: bad }); setVerdict(null); feedback.set('fail'); return; }
         if (!String(f.get('password') ?? '')) { setFieldErrors({ password: 'Enter your password' }); feedback.set('fail'); return; }
-        submit(() => loginAction({ email: String(f.get('email')), password: String(f.get('password')), tenantSlug: String(f.get('tenantSlug') ?? '') }));
+        submit(() => loginAction({ email: String(f.get('email')), password: String(f.get('password')), tenantSlug: String(f.get('tenantSlug') ?? ''), remember: f.get('remember') === 'on' }));
       }}
       className="flex flex-col gap-5"
     >
@@ -204,7 +204,11 @@ export function LoginForm({ title = 'Sign in to SampCrew', next, expired, worksp
       <Field label="Password" error={fieldErrors.password} required>
         {(p) => <PasswordInput {...p} name="password" autoComplete="current-password" required check={verdict} onChange={() => { if (verdict === 'bad') { setVerdict(null); feedback.set('idle'); } }} />}
       </Field>
-      <div className="-mt-3 text-right">
+      <div className="-mt-3 flex items-center justify-between gap-2">
+        <label className="inline-flex cursor-pointer select-none items-center gap-2 text-[0.8125rem] font-medium text-fg" data-testid="remember-me" title="Stay signed in for the day, even after closing the browser">
+          <input type="checkbox" name="remember" defaultChecked className="size-4 rounded border-border accent-[var(--color-accent,#6366f1)]" data-testid="remember-me-box" />
+          Remember me
+        </label>
         <Link href="/forgot-password" className="text-[0.8125rem] font-medium text-accent hover:underline" data-testid="forgot-password-link">Forgot password?</Link>
       </div>
       {workspace && <input type="hidden" name="tenantSlug" value={workspace} />}

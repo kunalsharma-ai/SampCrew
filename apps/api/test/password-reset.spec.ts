@@ -141,12 +141,12 @@ describe('forgot password', () => {
     expect((await api(app).post('/auth/login').send({ email: m.email, password: NEW_PASSWORD })).body.status).toBe('ok');
   });
 
-  it('a reset keeps two-step verification: the code is still asked at sign-in', async () => {
+  it('after a reset the new password signs straight in (no authenticator since 30 November 2026)', async () => {
     const m = await addMember(pool, t);
     await pool.update('users', { id: m.userId }, { $set: { mfa_enabled: true } });
     await api(app).post('/auth/password-reset/request').send({ email: m.email });
     await api(app).post('/auth/password-reset/complete').send({ token: (await inbox(m.email)).token, newPassword: NEW_PASSWORD });
-    expect((await api(app).post('/auth/login').send({ email: m.email, password: NEW_PASSWORD })).body.status).toBe('mfa_required');
+    expect((await api(app).post('/auth/login').send({ email: m.email, password: NEW_PASSWORD })).body.status).toBe('ok');
   });
 
   it('an expired link does not work, and a suspended person gets no email', async () => {
@@ -201,9 +201,8 @@ describe('forgot password', () => {
     expect((await api(app).post('/platform/auth/password-reset/check').send({ token: mail.token })).body.valid).toBe(true);
     const done = await api(app).post('/platform/auth/password-reset/complete').send({ token: mail.token, newPassword: NEW_PASSWORD });
     expect(done.status).toBe(200);
-    // Two-step verification is still asked.
-    expect((await api(app).post('/platform/auth/login').send({ email: admin.email, password: NEW_PASSWORD })).body.status).toBe('mfa_required');
-    expect((await api(app).post('/platform/auth/login').send({ email: admin.email, password: NEW_PASSWORD, code: currentTotp(admin.secret) })).body.status).toBe('ok');
+    // The new password signs straight in.
+    expect((await api(app).post('/platform/auth/login').send({ email: admin.email, password: NEW_PASSWORD })).body.status).toBe('ok');
 
     const all = await api(app, consoleToken).get('/platform/password-resets?limit=200');
     expect(all.status).toBe(200);

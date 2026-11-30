@@ -1,5 +1,5 @@
 import 'server-only';
-import { secureCookieProblem } from '@crew/contracts';
+import { secureCookieProblem, sessionCookieMaxAge } from '@crew/contracts';
 import { cookies, headers } from 'next/headers';
 
 /** Console cookies are separate from the Web Portal's, and the console is served from its own origin. */
@@ -12,13 +12,16 @@ export interface TokenPair {
   accessToken: string;
   refreshToken: string;
   expiresIn: number;
+  sessionExpiresAt?: string;
+  remember?: boolean;
 }
 
 export async function setSession(tokens: TokenPair) {
   const jar = await cookies();
-  jar.set(ACCESS_COOKIE, tokens.accessToken, { httpOnly: true, secure, sameSite: 'strict', path: '/', maxAge: tokens.expiresIn });
-  // Console sessions last at most 12 hours on the server; the cookie matches.
-  jar.set(REFRESH_COOKIE, tokens.refreshToken, { httpOnly: true, secure, sameSite: 'strict', path: '/', maxAge: 60 * 60 * 12 });
+  // A Console session lasts one day from sign-in; with "Remember me" the cookies last as long, otherwise until the browser closes.
+  const maxAge = sessionCookieMaxAge(tokens);
+  jar.set(ACCESS_COOKIE, tokens.accessToken, { httpOnly: true, secure, sameSite: 'strict', path: '/', maxAge });
+  jar.set(REFRESH_COOKIE, tokens.refreshToken, { httpOnly: true, secure, sameSite: 'strict', path: '/', maxAge });
 }
 
 export async function clearSession() {

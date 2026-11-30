@@ -1,6 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { currentTotp } from '../src/platform/auth/mfa';
+import { sha256 } from '../src/platform/auth/crypto';
 import { addMember, adminPool, type TestDb, api, createApp, createTenant, login, loginWithMfa, PASSWORD, type TestTenant } from './helpers';
 
 describe('authentication', () => {
@@ -58,7 +58,8 @@ describe('authentication', () => {
     const first = await login(app, t.ownerEmail);
     const second = await api(app).post('/auth/refresh').send({ refreshToken: first.refreshToken });
     expect(second.status).toBe(200);
-    // Replaying the old refresh token signals theft.
+    // Replaying the old refresh token after the one-minute grace for tabs refreshing together signals theft.
+    await pool.update('sessions', { refresh_token_hash: sha256(first.refreshToken) }, { $set: { rotated_at: new Date(Date.now() - 5 * 60_000) } });
     expect((await api(app).post('/auth/refresh').send({ refreshToken: first.refreshToken })).status).toBe(401);
     // The legitimately rotated token is now revoked too.
     expect((await api(app).post('/auth/refresh').send({ refreshToken: second.body.refreshToken })).status).toBe(401);
@@ -71,29 +72,16 @@ describe('authentication', () => {
     expect((await api(app, s.accessToken).get('/me')).status).toBe(401);
   });
 
-  it('enrols TOTP MFA, then requires it at sign-in, and unlocks MFA-only permissions', async () => {
+  it('signs in without an authenticator code, even after one was turned on (retired 30 November 2026)', async () => {
     const m = await addMember(pool, t, { roles: ['org_admin'] });
-    let s = await login(app, m.email);
-    // roles:manage requires an MFA session.
-    const denied = await api(app, s.accessToken).post('/roles').send({ key: 'custom_x', name: 'X', grants: [{ permission: 'org:read', scope: 'tenant' }] });
-    expect(denied.body.error.code).toBe('mfa_required');
-
-    const setup = await api(app, s.accessToken).post('/me/mfa/setup');
-    expect(setup.body.otpauthUri).toMatch(/^otpauth:\/\/totp\//);
-    expect((await api(app, s.accessToken).post('/me/mfa/enable').send({ code: '000000' })).status).toBe(400);
-    const enabled = await api(app, s.accessToken).post('/me/mfa/enable').send({ code: currentTotp(setup.body.secret) });
-    expect(enabled.status).toBe(200);
-    expect((await api(app, enabled.body.accessToken).get('/me')).body.session.mfa).toBe(true);
-
-    const challenge = await api(app).post('/auth/login').send({ email: m.email, password: PASSWORD });
-    expect(challenge.body.status).toBe('mfa_required');
-    expect((await api(app).post('/auth/mfa/verify').send({ mfaToken: challenge.body.mfaToken, code: '123456' })).status).toBe(401);
-    const ok = await api(app).post('/auth/mfa/verify').send({ mfaToken: challenge.body.mfaToken, code: currentTotp(setup.body.secret) });
-    expect(ok.body.status).toBe('ok');
-    s = ok.body;
-    // Past the MFA check now: the request itself is answered (custom roles gave way to the access levels).
+    const s = await login(app, m.email);
+    // Nothing waits for a code: the request itself is answered (custom roles gave way to the access levels).
     const allowed = await api(app, s.accessToken).post('/roles').send({ key: 'custom_x', name: 'X', grants: [{ permission: 'org:read', scope: 'tenant' }] });
     expect(allowed.body.error.code).toBe('access_levels_only');
+    await pool.update('users', { email: m.email }, { $set: { mfa_enabled: true } });
+    const again = await api(app).post('/auth/login').send({ email: m.email, password: PASSWORD });
+    expect(again.body.status).toBe('ok');
+    expect((await api(app, again.body.accessToken).get('/me')).body.session.mfa).toBe(true);
   });
 
   it('offers a workspace picker to people in several tenants', async () => {
@@ -115,8 +103,8 @@ describe('authentication', () => {
 
   it('invites a member who accepts and signs in with the roles they were given', async () => {
     const plain = await login(app, t.ownerEmail, PASSWORD, t.slug);
-    const noMfa = await api(app, plain.accessToken).post('/members/invite').send({ email: `x.${Date.now()}@example.test`, fullName: 'X', roleKeys: ['recruiter'] });
-    expect(noMfa.body.error.code).toBe('mfa_required');
+    const noCode = await api(app, plain.accessToken).post('/members/invite').send({ email: `x.${Date.now()}@example.test`, fullName: 'X', roleKeys: ['recruiter'] });
+    expect(noCode.status).toBe(201);
     const owner = await loginWithMfa(app, pool, t.ownerEmail, t.slug);
     const inv = await api(app, owner.accessToken).post('/members/invite').send({ email: `new.hire.${Date.now()}@example.test`, fullName: 'New Hire', roleKeys: ['recruiter'] });
     expect(inv.status).toBe(201);

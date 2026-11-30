@@ -81,7 +81,7 @@ describe('Console admins', () => {
     expect((await api(app, token).post('/platform/auth/password').send({ currentPassword: temp, newPassword: 'Own-Secret-Pass-77' })).status).toBe(204);
 
     expect((await api(app, token).get('/platform/tenants')).status).toBe(200);
-    expect((await api(app).post('/platform/auth/login').send({ email, password: temp, code: currentTotp(secrets.get(email)!) })).status).toBe(401);
+    expect((await api(app).post('/platform/auth/login').send({ email, password: temp, })).status).toBe(401);
     expect((await signIn(email, 'Own-Secret-Pass-77')).body.passwordChangeRequired).toBe(false);
     const audit = await pool.find('audit_events', { action: 'platform.password_changed', resource_id: created.body.id });
     expect(audit[0]?.metadata).toMatchObject({ wasTemporary: true });
@@ -117,7 +117,7 @@ describe('Console admins', () => {
     const token = (await signIn(a.email)).body.accessToken as string;
     expect((await api(app, superToken).patch(`/platform/admins/${a.id}`).send({ status: 'disabled' })).status).toBe(200);
     expect((await api(app, token).get('/platform/metrics')).status).toBe(401);
-    expect((await api(app).post('/platform/auth/login').send({ email: a.email, password: PASSWORD, code: currentTotp(secrets.get(a.email)!) })).status).toBe(401);
+    expect((await api(app).post('/platform/auth/login').send({ email: a.email, password: PASSWORD, })).status).toBe(401);
     expect((await api(app, superToken).patch(`/platform/admins/${a.id}`).send({ status: 'active' })).status).toBe(200);
     expect((await signIn(a.email)).status).toBe(200);
     const actions = (await pool.find('audit_events', { resource_id: a.id })).map((e) => e.action);
@@ -161,7 +161,7 @@ describe('Console admins', () => {
     for (let i = 0; i < 5; i++) await api(app).post('/platform/auth/login').send({ email: a.email, password: 'not-it' });
     expect((await api(app).post('/platform/auth/login').send({ email: a.email, password: PASSWORD })).status).toBe(429);
     const list = await api(app, superToken).get('/platform/admins');
-    expect(list.body.find((x: { id: string }) => x.id === a.id)).toMatchObject({ locked: true, mfaEnabled: true });
+    expect(list.body.find((x: { id: string }) => x.id === a.id)).toMatchObject({ locked: true });
 
     expect((await api(app, superToken).post(`/platform/admins/${a.id}/unlock`)).status).toBe(200);
     expect((await signIn(a.email)).status).toBe(200);
@@ -175,8 +175,8 @@ describe('Console admins', () => {
     expect((await api(app, superToken).post(`/platform/admins/${a.id}/reset-mfa`)).status).toBe(200);
     secrets.delete(a.email);
     const again = await api(app).post('/platform/auth/login').send({ email: a.email, password: 'Reset-By-Chief-31' });
-    expect(again.body).toMatchObject({ status: 'ok', mfaEnrolmentRequired: true });
-    expect((await api(app, again.body.accessToken).get('/platform/metrics')).body.error.code).toBe('mfa_required');
+    // No authenticator any more: signed in, nothing to enrol (only the temporary password still has to be replaced).
+    expect(again.body).toMatchObject({ status: 'ok', mfaEnrolmentRequired: false });
 
     expect((await api(app, superToken).post(`/platform/admins/${superId}/reset-mfa`)).body.error.code).toBe('own_account');
     expect((await api(app, superToken).post(`/platform/admins/${superId}/reset-password`).send({ password: 'Reset-By-Chief-31' })).body.error.code).toBe('own_account');
@@ -222,7 +222,7 @@ describe('Console admins', () => {
       expect(mfa.code).toBe(0);
       expect((await api(app, token).get('/platform/metrics')).status).toBe(401);
       const relogin = await api(app).post('/platform/auth/login').send({ email: a.email, password: PASSWORD });
-      expect(relogin.body).toMatchObject({ status: 'ok', mfaEnrolmentRequired: true });
+      expect(relogin.body).toMatchObject({ status: 'ok', mfaEnrolmentRequired: false });
 
       const pw = await recovery(['reset-password', '--email', a.email], { CREW_ADMIN_PASSWORD: 'Given-By-Operator-88' });
       expect(pw.code).toBe(0);

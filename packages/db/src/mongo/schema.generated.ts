@@ -7003,6 +7003,8 @@ export const TABLES: Record<string, TableSpec> = {
       ip: {"type": "string"},
       mfa_verified: {"default": false, "required": true, "type": "bool"},
       refresh_token_hash: {"required": true, "type": "string"},
+      // "Remember me" (30 November 2026): keep the cookies for the day even when the browser closes.
+      remember: {"default": true, "required": true, "type": "bool"},
       revoked_at: {"type": "timestamp"},
       user_agent: {"type": "string"},
     },
@@ -7724,6 +7726,8 @@ export const TABLES: Record<string, TableSpec> = {
       // Password-confirmed deletion: until when this session may run one delete (set by POST /me/delete-confirmation).
       delete_confirmed_until: {"type": "timestamp"},
       expires_at: {"required": true, "type": "timestamp"},
+      // Web Portal (30 November 2026): when the whole sign-in ends, one day after it began; refreshing never moves it.
+      family_expires_at: {"type": "timestamp"},
       family_id: {"required": true, "type": "uuid"},
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
       ip: {"type": "string"},
@@ -7739,6 +7743,8 @@ export const TABLES: Record<string, TableSpec> = {
       location_status: {"enum": ["shared", "denied", "unavailable"], "type": "string"},
       mfa_verified: {"default": false, "required": true, "type": "bool"},
       refresh_token_hash: {"required": true, "type": "string"},
+      // "Remember me" (30 November 2026): keep the cookies for the day even when the browser closes.
+      remember: {"default": true, "required": true, "type": "bool"},
       revoked_at: {"type": "timestamp"},
       revoked_reason: {"type": "string"},
       rotated_at: {"type": "timestamp"},

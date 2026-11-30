@@ -42,14 +42,7 @@ const watch = (p) => {
   await admin.fill('input[name=email]', ADMIN_EMAIL);
   await admin.fill('input[name=password]', ADMIN_PASSWORD);
   await admin.click('button[type=submit]');
-  await admin.waitForURL(/\/enrol$/);
-  await admin.goto(`${CONSOLE}/tenants`);
-  if (!admin.url().endsWith('/enrol')) throw new Error('reached console without MFA');
-  ok('un-enrolled admin is held at MFA enrolment');
-  await admin.click('text=Show QR code');
-  const secret = (await admin.locator('code').first().textContent()).trim();
-  await admin.fill('input[name=code]', authenticator.generate(secret));
-  await admin.click('text=Turn on and continue');
+  // No authenticator to set up any more (retired 30 November 2026): sign-in goes straight to the Console.
   await admin.waitForURL(`${CONSOLE}/`);
   await admin.getByRole('heading', { name: 'Command center' }).waitFor();
   for (const id of ['home-customers', 'home-hr-workspaces', 'home-users', 'home-new', 'console-alerts', 'console-activity']) await admin.getByTestId(id).first().waitFor();
@@ -209,11 +202,7 @@ const watch = (p) => {
   await owner.click('button[type=submit]');
   await owner.waitForURL(`${WEB}/`);
   await owner.goto(`${WEB}/settings/security`);
-  await owner.click('text=Set up two-step verification');
-  const ownerSecret = (await owner.locator('code').first().textContent()).trim();
-  await owner.fill('input[name=code]', authenticator.generate(ownerSecret));
-  await owner.click('text=Turn on');
-  await owner.waitForSelector('text=/two-step verification is on/i');
+  // No authenticator to set up any more (retired 30 November 2026).
   await owner.goto(`${WEB}/settings/support`);
   await owner.click('button:has-text("Approve")');
   await owner.waitForSelector('text=End access');
@@ -257,11 +246,7 @@ const watch = (p) => {
   await helper.fill('input[name=email]', helperEmail);
   await helper.fill('input[name=password]', tempPassword);
   await helper.click('button[type=submit]');
-  await helper.waitForURL(/\/enrol$/);
-  await helper.click('text=Show QR code');
-  const helperSecret = (await helper.locator('code').first().textContent()).trim();
-  await helper.fill('input[name=code]', authenticator.generate(helperSecret));
-  await helper.click('text=Turn on and continue');
+  // No authenticator to set up any more (retired 30 November 2026): sign-in goes straight to the Console.
   await helper.waitForURL(/\/change-password$/);
   await helper.goto(`${CONSOLE}/tenants`);
   if (!helper.url().endsWith('/change-password')) throw new Error('reached console with a temporary password');
@@ -273,7 +258,7 @@ const watch = (p) => {
   await helper.fill('input[name=confirm]', 'Helper-Own-Choice-58');
   await helper.click('text=Save new password');
   await helper.waitForURL(`${CONSOLE}/`);
-  ok('new admin enrolled MFA and replaced the temporary password before reaching the console');
+  ok('new admin replaced the temporary password before reaching the console');
 
   // The Super admin changes the role, disables (signing them out), re-enables and resets two-step verification.
   await admin.goto(`${CONSOLE}/admins`);
@@ -292,16 +277,12 @@ const watch = (p) => {
   await admin.click('[aria-label="Manage Helper Person"]');
   await admin.click('dialog >> text=Re-enable access');
   await admin.waitForSelector('text=Admin can sign in again.');
-  await admin.click('[aria-label="Manage Helper Person"]');
-  await admin.click('dialog >> text=Reset two-step verification');
-  await admin.click('dialog >> text=Yes, remove two-step verification');
-  await admin.waitForSelector('text=Two-step verification removed.');
   await helper.goto(`${CONSOLE}/login`);
   await helper.fill('input[name=email]', helperEmail);
   await helper.fill('input[name=password]', 'Helper-Own-Choice-58');
   await helper.click('button[type=submit]');
-  await helper.waitForURL(/\/enrol$/);
-  ok('re-enabled; after a two-step reset the admin signs in with a password and enrols again');
+  await helper.waitForURL(`${CONSOLE}/`);
+  ok('re-enabled; the admin signs in again with a password only (no authenticator since 30 November 2026)');
 
   // Your own password, from the key button by your name.
   await admin.click('[aria-label="Change your password"] >> visible=true');

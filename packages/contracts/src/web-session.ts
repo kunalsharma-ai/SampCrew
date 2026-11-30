@@ -36,6 +36,8 @@ export interface RefreshedTokens {
   accessToken: string;
   refreshToken: string;
   expiresIn: number;
+  sessionExpiresAt?: string;
+  remember?: boolean;
 }
 
 /**

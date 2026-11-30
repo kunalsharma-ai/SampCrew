@@ -431,15 +431,12 @@ function futureWeekday(taken) {
     await p.getByTestId('me-message').getByText('The neon design is on.').waitFor();
     ok('neon Home tiles match live approvals, notifications and leave; a template, background and style save to the account');
 
-    // 7. Two-step sign-in with an authenticator code.
+    // 7. Sign-in needs no authenticator code any more (retired 30 November 2026).
     const ukSales = 'uk.sales@demo.crew.local';
-    const us = await apiLogin(ukSales);
-    const { secret } = await api(us, 'POST', '/me/mfa/setup');
-    await api(us, 'POST', '/me/mfa/enable', { code: authenticator.generate(secret) });
     const two = await phone(b, 'uk.sales');
-    await signIn(two.p, ukSales, { code: () => authenticator.generate(secret) });
+    await signIn(two.p, ukSales);
     await two.p.getByText(/^Good (morning|afternoon|evening), Oliver$/).waitFor();
-    ok('an employee with two-step sign-in signed in with an authenticator code');
+    ok('an employee signed in on the phone with email and password only');
     await two.ctx.close();
     await mgr.ctx.close();
 

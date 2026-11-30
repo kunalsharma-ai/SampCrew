@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { teamCounts, teamMemberStatus, type TeamStatusInput } from './team-status';
+import { TEAM_MOOD, teamCounts, teamHighlights, teamMemberStatus, teamMood, type TeamStatusInput } from './team-status';
 
 const DAY = Date.UTC(2026, 10, 30, 0, 0);
 /** Now at a local clock time (the time zone is UTC here, so minutes and instants agree). */
@@ -54,5 +54,54 @@ describe('Team Status', () => {
     expect(c.total).toBe(5);
     expect(c.available).toBe(3);
     expect(c.absent).toBe(1);
+  });
+});
+
+describe('team status: breaks, early out and mood (30 November 2026 follow-up)', () => {
+  const shift = { startMinutes: 9 * 60, endMinutes: 18 * 60, graceLateMinutes: 10, halfDayMinutes: 240 };
+  const day = Date.UTC(2026, 10, 30);
+  const at = (h: number, m = 0) => day + (h * 60 + m) * 60_000;
+  const base = { dayType: 'working' as const, leave: null, wfh: false, shift };
+
+  it('adds up breaks, counts a running one and knows when it started', () => {
+    const r = teamMemberStatus({ ...base, now: at(13, 40), nowMinutes: 13 * 60 + 40, punches: [
+      { at: at(9, 2), direction: 'in' }, { at: at(11, 0), direction: 'out', note: 'Break' }, { at: at(11, 15), direction: 'in' }, { at: at(13, 30), direction: 'out', note: 'Break' },
+    ] });
+    expect(r.status).toBe('on_break');
+    expect(r.breaks).toBe(2);
+    expect(r.breakMinutes).toBe(25);
+    expect(r.breakStartedAt).toBe(at(13, 30));
+    expect(r.checkedOutAt).toBeNull();
+  });
+
+  it('a check-out before the shift ends is early, and the mood says so', () => {
+    const r = teamMemberStatus({ ...base, now: at(17, 0), nowMinutes: 17 * 60, punches: [{ at: at(9, 0), direction: 'in' }, { at: at(16, 30), direction: 'out' }] });
+    expect(r.status).toBe('checked_out');
+    expect(r.checkedOutAt).toBe(at(16, 30));
+    expect(r.earlyOutMinutes).toBe(90);
+    expect(teamMood({ status: r.status, late: r.late, earlyOutMinutes: r.earlyOutMinutes })).toBe('early_out');
+  });
+
+  it('late is worried, on time is happy, half-day leave is marked', () => {
+    const late = teamMemberStatus({ ...base, now: at(10, 0), nowMinutes: 600, punches: [{ at: at(9, 40), direction: 'in' }] });
+    expect(teamMood({ status: late.status, late: late.late, earlyOutMinutes: 0 })).toBe('late');
+    expect(TEAM_MOOD.late.emoji).toBe('😟');
+    const ok = teamMemberStatus({ ...base, now: at(10, 0), nowMinutes: 600, punches: [{ at: at(9, 5), direction: 'in' }] });
+    expect(teamMood({ status: ok.status, late: ok.late, earlyOutMinutes: 0 })).toBe('great');
+    const half = teamMemberStatus({ ...base, leave: 'first_half', leaveTypeName: 'Casual Leave', now: at(10, 0), nowMinutes: 600, punches: [] });
+    expect(half.halfDay).toBe(true);
+  });
+
+  it('highlights count late, early out, half days and leave by type', () => {
+    const h = teamHighlights([
+      { status: 'checked_in', late: true, earlyOutMinutes: 0, halfDay: false, leave: null, checkedInAt: 'x' },
+      { status: 'checked_in', late: false, earlyOutMinutes: 0, halfDay: false, leave: null, checkedInAt: 'x' },
+      { status: 'on_leave', late: false, earlyOutMinutes: 0, halfDay: false, leave: { code: 'CL', name: 'Casual Leave', color: null }, checkedInAt: null },
+      { status: 'on_leave', late: false, earlyOutMinutes: 0, halfDay: true, leave: { code: 'PL', name: 'Privilege Leave', color: null }, checkedInAt: null },
+      { status: 'on_leave', late: false, earlyOutMinutes: 0, halfDay: false, leave: { code: 'CL', name: 'Casual Leave', color: null }, checkedInAt: null },
+      { status: 'checked_out', late: false, earlyOutMinutes: 30, halfDay: false, leave: null, checkedInAt: 'x' },
+    ]);
+    expect(h).toMatchObject({ late: 1, earlyOut: 1, halfDay: 1, onTime: 2 });
+    expect(h.leaveTypes.map((t) => `${t.count} ${t.code}`)).toEqual(['2 CL', '1 PL']);
   });
 });

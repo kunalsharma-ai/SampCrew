@@ -15,7 +15,7 @@ export default async function SecurityPage() {
   const devices = me.features.includes('self_service') ? await loadOptional<MobileDevice[]>('/mobile/devices') : null;
   return (
     <>
-      <PageHeader title="Security" description="Protect your account with two-step verification and keep an eye on where you are signed in." />
+      <PageHeader title="Security" description="Change your password and keep an eye on where you are signed in. A sign-in lasts one day." />
       <SecurityView mfaEnabled={me.user.mfaEnabled} sessionMfa={me.session.mfa} sessions={sessions} />
       {devices && <div className="mt-6"><MobileDevices devices={devices} /></div>}
     </>

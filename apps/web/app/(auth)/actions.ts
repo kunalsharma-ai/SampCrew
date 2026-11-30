@@ -19,7 +19,7 @@ async function addressProblem(): Promise<ActionResult<never> | null> {
   return problem ? { ok: false, code: 'insecure_address', message: problem } : null;
 }
 
-export async function loginAction(input: { email: string; password: string; tenantSlug?: string }) {
+export async function loginAction(input: { email: string; password: string; tenantSlug?: string; remember?: boolean }) {
   const blocked = await addressProblem();
   if (blocked) return blocked;
   const r = await act(() => api<LoginStep>('/auth/login', { method: 'POST', body: { ...input, tenantSlug: input.tenantSlug || undefined }, auth: false }));

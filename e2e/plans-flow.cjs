@@ -81,11 +81,7 @@ async function setModules(admin, planKey, want) {
     await admin.fill('input[name=email]', ADMIN_EMAIL);
     await admin.fill('input[name=password]', ADMIN_PASSWORD);
     await admin.click('button[type=submit]');
-    await admin.waitForURL(/\/enrol$/);
-    await admin.click('text=Show QR code');
-    const secret = (await admin.locator('code').first().textContent()).trim();
-    await admin.fill('input[name=code]', authenticator.generate(secret));
-    await admin.click('text=Turn on and continue');
+    // No authenticator to set up any more (retired 30 November 2026): sign-in goes straight to the Console.
     await admin.waitForURL(`${CONSOLE}/`);
     await admin.goto(`${CONSOLE}/plans`);
     await admin.getByTestId('plan-business').waitFor();
@@ -145,11 +141,7 @@ async function setModules(admin, planKey, want) {
 
     // 4. Enterprise is requested by the owner and approved in the Console.
     await owner.goto(WEB + '/settings/security');
-    await owner.click('text=Set up two-step verification');
-    const ownerSecret = (await owner.locator('code').first().textContent()).trim();
-    await owner.fill('input[name=code]', authenticator.generate(ownerSecret));
-    await owner.click('text=Turn on');
-    await owner.waitForSelector('text=/two-step verification is on/i', { timeout: 8000 });
+    // No authenticator to set up any more (retired 30 November 2026).
     await owner.goto(WEB + '/settings/billing');
     await owner.getByTestId('plan-request-enterprise').click();
     await owner.locator('dialog input[type=number]').fill('300');

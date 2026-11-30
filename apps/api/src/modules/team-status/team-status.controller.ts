@@ -1,5 +1,5 @@
 import { Controller, Get, Query } from '@nestjs/common';
-import { TEAM_STATUSES } from '@crew/contracts';
+import { TEAM_GROUPS, TEAM_STATUSES } from '@crew/contracts';
 import { z } from 'zod';
 import { RequireFeature } from '../../platform/authz/decorators';
 import { ZodPipe } from '../../platform/http/zod';
@@ -10,6 +10,8 @@ const teamStatusQuery = z.object({
   department: z.union([z.uuid(), z.literal('none')]).optional(),
   status: z.enum(TEAM_STATUSES).optional(),
   q: z.string().trim().max(80).optional(),
+  mine: z.enum(['1', 'true']).optional().transform((v) => Boolean(v)),
+  group: z.enum(TEAM_GROUPS).optional(),
 });
 
 /**

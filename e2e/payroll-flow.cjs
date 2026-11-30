@@ -52,11 +52,7 @@ async function signIn(b, email) {
 
 async function enrolMfa(p) {
   await p.goto(BASE + '/settings/security');
-  await p.click('text=Set up two-step verification');
-  const secret = (await p.locator('code').first().textContent()).trim();
-  await p.fill('input[name=code]', authenticator.generate(secret));
-  await p.click('text=Turn on');
-  await p.waitForSelector('text=/two-step verification is on/i', { timeout: 8000 });
+  // No authenticator to set up any more (retired 30 November 2026).
 }
 
 const shot = async (p, e) => {

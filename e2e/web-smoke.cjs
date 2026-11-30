@@ -30,11 +30,7 @@ async function adminFlow() {
 
   // 0. Enrol MFA through the Security page (session is upgraded to MFA on success)
   await p.goto(BASE + '/settings/security');
-  await p.click('text=Set up two-step verification');
-  const secret = (await p.locator('code').first().textContent()).trim(); 
-  await p.fill('input[name=code]', authenticator.generate(secret));
-  await p.click('text=Turn on');
-  await p.waitForSelector('text=/two-step verification is on/i', { timeout: 8000 });
+  // No authenticator to set up any more (retired 30 November 2026).
   console.log('mfa enrol: OK');
   // 1. Workspace: change brand colour
   await p.goto(BASE + '/settings/workspace');
@@ -91,7 +87,7 @@ async function adminFlow() {
   console.log('errors:', errs.join('\n') || 'none');
   await b.close();
   if (errs.length) throw new Error('browser errors:\n' + errs.join('\n'));
-  return secret;
+  return null;
 }
 
 async function memberFlow(secret) {
@@ -104,16 +100,8 @@ async function memberFlow(secret) {
   await p.fill('input[name=email]', 'owner@demo.crew.local');
   await p.fill('input[name=password]', PASSWORD);
   await p.click('button[type=submit]');
-  await p.waitForSelector('input[name=code]', { timeout: 8000 });
-  await p.fill('input[name=code]', '000000');
-  await p.click('text=Verify');
-  await p.waitForTimeout(1200);
-  if (!(await p.locator('input[name=code]').count())) throw new Error('wrong MFA code lost the verification step');
-  console.log('wrong MFA code rejected, step kept: OK'); 
-  await p.fill('input[name=code]', authenticator.generate(secret));
-  await p.click('text=Verify');
   await p.waitForURL(BASE + '/', { timeout: 8000 });
-  console.log('mfa login: OK');
+  console.log('password-only login (no authenticator): OK');
 
   await p.goto(BASE + '/people');
   await p.click('text=Invite people');

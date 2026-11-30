@@ -13,7 +13,7 @@ import { AuthShell } from './welcome';
  */
 export default async function AuthLayout({ children }: { children: React.ReactNode }) {
   const remembered = (await cookies()).get(WELCOME_SCENE_COOKIE)?.value ?? null;
-  const footer = <>© {new Date().getFullYear()} SAMPLEDGE · Isolated per company, multi-factor sign-in, tamper-evident audit trail</>;
+  const footer = <>© {new Date().getFullYear()} SAMPLEDGE · Isolated per company, one-day sign-in, tamper-evident audit trail</>;
   return (
     <AuthShell remembered={remembered} footer={footer}>{children}</AuthShell>
   );

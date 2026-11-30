@@ -117,7 +117,7 @@ export class AuthGuard implements CanActivate {
 
     requestContext.setActor({ kind: 'user', userId: claims.sub, tenantId: claims.tid, membershipId: claims.mid, sessionId: claims.sid, mfa: claims.mfa, client: row.client, label: `${row.full_name} <${row.email}>` });
 
-    if (row.require_mfa && !claims.mfa && !allowWithoutMfa) throw Errors.mfaRequired();
+    // The authenticator is retired (Kunal, 30 November 2026): no request is turned away for want of a code.
     if (row.locked) this.readOnly(req, ctx);
 
     const feature = this.meta<string>(FEATURE_KEY, ctx);
@@ -274,8 +274,7 @@ export class AuthGuard implements CanActivate {
     });
     if (!row?.ok) throw Errors.unauthorized('Your console session is no longer valid.');
     requestContext.setActor({ kind: 'platform_admin', adminId: claims.sub, role: row.role, permissions: row.permissions, sessionId: claims.sid, mfa: claims.mfa, label: `SAMPLEDGE ${row.email}` });
-    // MFA is mandatory for every platform action except enrolling MFA itself.
-    if (!claims.mfa && !allowWithoutMfa) throw Errors.mfaRequired();
+    // The authenticator is retired (Kunal, 30 November 2026): the Console needs only email and password.
     // A temporary password (set by another admin or the recovery command) is replaced before anything else.
     if (row.mustChangePassword && !allowWithoutMfa && !allowPendingPassword) throw Errors.passwordChangeRequired();
     if (capability && !row.permissions.includes(capability)) {

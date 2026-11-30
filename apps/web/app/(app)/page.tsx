@@ -187,7 +187,6 @@ async function setupSteps(me: Me) {
     { done: overview.locations > 0, label: 'Add offices, plants or sites', href: '/organization?tab=locations' },
     { done: overview.departments > 0, label: 'Build your department structure', href: '/organization?tab=departments' },
     { done: overview.activeMembers + overview.pendingInvites > 1, label: 'Invite your HR team', href: '/people' },
-    { done: me.user.mfaEnabled, label: 'Turn on two-step verification', href: '/settings/security' },
   ];
 }
 

@@ -53,8 +53,6 @@ const NAV: (Omit<NavGroup, 'items'> & { items: (NavGroup['items'][number] & { ca
 
 export default async function ConsoleLayout({ children }: { children: React.ReactNode }) {
   const me = await load<Admin>('/platform/auth/me');
-  // Every console page needs an MFA-verified session; the API enforces it too.
-  if (!me.session.mfa) redirect('/enrol');
   // A temporary password set by another admin is replaced before anything else (the API refuses other actions too).
   if (me.mustChangePassword) redirect('/change-password');
   const [support, help, alerts, summary, settings] = await Promise.all([

@@ -18,8 +18,8 @@ export function TeamLive({ serverTime }: { serverTime: string }) {
     return () => clearInterval(t);
   }, [serverTime]);
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-success/30 bg-success/10 px-2.5 py-1 text-[0.6875rem] font-semibold text-success" data-testid="team-live">
-      <span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60" /><span className="relative inline-flex size-2 rounded-full bg-success" /></span>
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/40 bg-white/20 px-2.5 py-1 text-[0.6875rem] font-semibold text-white shadow-sm backdrop-blur" data-testid="team-live">
+      <span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-300 opacity-70" /><span className="relative inline-flex size-2 rounded-full bg-emerald-300" /></span>
       Live{ago > 5 ? ` · updated ${ago < 60 ? `${ago}s` : `${Math.floor(ago / 60)}m`} ago` : ''}
     </span>
   );

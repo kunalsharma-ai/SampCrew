@@ -57,6 +57,16 @@ export interface TeamStatusResult {
   /** Checked in after the shift start and the grace period. */
   late: boolean;
   lateMinutes: number;
+  /** The check-out for the day (epoch ms), once checked out (not a break). */
+  checkedOutAt: number | null;
+  /** Checked out before the shift ended: by how many minutes (0 when not early). */
+  earlyOutMinutes: number;
+  /** Breaks today: how many, minutes in all (a running break counts up to now), and when the current one started. */
+  breaks: number;
+  breakMinutes: number;
+  breakStartedAt: number | null;
+  /** Approved leave for half the day today. */
+  halfDay: boolean;
 }
 
 export const BREAK_PUNCH_NOTE = 'Break';
@@ -75,19 +85,29 @@ export function teamMemberStatus(i: TeamStatusInput): TeamStatusResult {
   let lastOutIsBreak = false;
   let firstIn: number | null = null;
   let since: number | null = null;
+  let lastOut: number | null = null;
+  let breaks = 0;
+  let breakMs = 0;
   for (const p of punches) {
     const dir = p.direction === 'unknown' ? (open ? 'out' : 'in') : p.direction;
     if (dir === 'in') {
-      if (!open) since = p.at;
+      if (!open) {
+        if (lastOutIsBreak && lastOut !== null) breakMs += p.at - lastOut;
+        since = p.at;
+      }
       open = true;
       lastOutIsBreak = false;
       firstIn ??= p.at;
     } else {
       if (open) since = p.at;
       open = false;
+      lastOut = p.at;
       lastOutIsBreak = (p.note ?? '').trim().toLowerCase() === BREAK_PUNCH_NOTE.toLowerCase();
+      if (lastOutIsBreak) breaks++;
     }
   }
+  const onBreak = firstIn !== null && !open && lastOutIsBreak;
+  if (onBreak && lastOut !== null) breakMs += Math.max(0, i.now - lastOut);
   const shift = i.shift;
   const lateBy = (at: number | null) => {
     if (!shift || at === null) return 0;
@@ -95,13 +115,22 @@ export function teamMemberStatus(i: TeamStatusInput): TeamStatusResult {
     return Math.max(0, atMinutes - (shift.startMinutes + shift.graceLateMinutes));
   };
   const late = lateBy(firstIn);
-  const base = { checkedInAt: firstIn, since, late: late > 0, lateMinutes: late };
+  const halfDay = i.leave === 'first_half' || i.leave === 'second_half';
+  const checkedOutAt = firstIn !== null && !open && !lastOutIsBreak ? lastOut : null;
+  let earlyOutMinutes = 0;
+  if (checkedOutAt !== null && shift && !halfDay) {
+    const outMinutes = i.nowMinutes - Math.round((i.now - checkedOutAt) / 60_000);
+    const end = shift.endMinutes > shift.startMinutes ? shift.endMinutes : shift.endMinutes + 1440;
+    earlyOutMinutes = Math.max(0, end - outMinutes);
+  }
+  const extra = { checkedOutAt, earlyOutMinutes, breaks, breakMinutes: Math.round(breakMs / 60_000), breakStartedAt: onBreak ? lastOut : null, halfDay };
+  const base = { checkedInAt: firstIn, since, late: late > 0, lateMinutes: late, ...extra };
   if (firstIn !== null) {
     if (open) return { ...base, status: i.wfh ? 'wfh' : 'checked_in', detail: i.wfh ? 'Working from home, checked in' : late > 0 ? `Checked in, ${hm(late)} late` : 'Checked in' };
     if (lastOutIsBreak) return { ...base, status: 'on_break', detail: 'On a break' };
-    return { ...base, status: 'checked_out', detail: 'Checked out for the day' };
+    return { ...base, status: 'checked_out', detail: earlyOutMinutes > 0 ? `Checked out ${hm(earlyOutMinutes)} early` : 'Checked out for the day' };
   }
-  const none = { checkedInAt: null, since: null, late: false, lateMinutes: 0 };
+  const none = { checkedInAt: null, since: null, late: false, lateMinutes: 0, ...extra };
   if (i.employed === false) return { ...none, status: 'day_off', detail: 'Not working today' };
   if (i.leave === 'full') return { ...none, status: 'on_leave', detail: i.leaveTypeName ? `${i.leaveTypeName}, full day` : 'On approved leave' };
   if (i.dayType === 'holiday') return { ...none, status: 'day_off', detail: i.holidayName ? `Holiday: ${i.holidayName}` : 'Holiday' };
@@ -164,8 +193,75 @@ export interface TeamMemberView {
   checkedInAt: string | null;
   since: string | null;
   late: boolean;
+  lateMinutes: number;
+  /** Check-out for the day, and how early it was against the shift end. */
+  checkedOutAt: string | null;
+  earlyOutMinutes: number;
+  /** Breaks today, minutes on break in all, and when the current break started. */
+  breaks: number;
+  breakMinutes: number;
+  breakStartedAt: string | null;
+  /** Approved leave today: half a day or the whole day, with its type (CL, PL ...). */
+  halfDay: boolean;
+  leave: { code: string; name: string; color: string | null } | null;
   workMode: 'office' | 'remote' | 'hybrid' | null;
+  /** Their workspace level: Super, HR or Employee Workspace. */
+  level: 'super' | 'hr' | 'employee';
   isMe: boolean;
+}
+
+/** What a group of people looks like today beyond the statuses: late, early out, half days, leave by type. */
+export interface TeamHighlights {
+  late: number;
+  earlyOut: number;
+  halfDay: number;
+  onTime: number;
+  leaveTypes: { code: string; name: string; color: string | null; count: number }[];
+}
+
+/** Highlights for a group of people. */
+export function teamHighlights(members: Pick<TeamMemberView, 'late' | 'earlyOutMinutes' | 'halfDay' | 'leave' | 'checkedInAt' | 'status'>[]): TeamHighlights {
+  const types = new Map<string, { code: string; name: string; color: string | null; count: number }>();
+  let late = 0, earlyOut = 0, halfDay = 0, onTime = 0;
+  for (const m of members) {
+    if (m.late) late++;
+    if (m.earlyOutMinutes > 0) earlyOut++;
+    if (m.halfDay) halfDay++;
+    if (m.checkedInAt && !m.late) onTime++;
+    if (m.leave) {
+      const t = types.get(m.leave.code) ?? { ...m.leave, count: 0 };
+      t.count++;
+      types.set(m.leave.code, t);
+    }
+  }
+  return { late, earlyOut, halfDay, onTime, leaveTypes: [...types.values()].sort((a, b) => b.count - a.count || a.code.localeCompare(b.code)) };
+}
+
+/** The mood of a person's day, shown as an emoji: on time, late, early out, on a break, at home, away. */
+export type TeamMood = 'great' | 'late' | 'early_out' | 'break' | 'home' | 'leave' | 'waiting' | 'absent' | 'done' | 'off';
+export const TEAM_MOOD: Record<TeamMood, { emoji: string; label: string }> = {
+  great: { emoji: '😄', label: 'On time' },
+  late: { emoji: '😟', label: 'Came in late' },
+  early_out: { emoji: '😕', label: 'Left early' },
+  break: { emoji: '☕', label: 'On a break' },
+  home: { emoji: '🏡', label: 'Working from home' },
+  leave: { emoji: '🌴', label: 'On leave' },
+  waiting: { emoji: '⏳', label: 'Not in yet' },
+  absent: { emoji: '😶', label: 'Absent' },
+  done: { emoji: '👋', label: 'Done for the day' },
+  off: { emoji: '🛋️', label: 'Day off' },
+};
+export function teamMood(m: Pick<TeamMemberView, 'status' | 'late' | 'earlyOutMinutes'>): TeamMood {
+  switch (m.status) {
+    case 'checked_in': return m.late ? 'late' : 'great';
+    case 'wfh': return 'home';
+    case 'on_break': return 'break';
+    case 'on_leave': return 'leave';
+    case 'not_checked_in': return m.late ? 'late' : 'waiting';
+    case 'absent': return 'absent';
+    case 'checked_out': return m.earlyOutMinutes > 0 ? 'early_out' : m.late ? 'late' : 'done';
+    default: return 'off';
+  }
 }
 
 export interface TeamDepartmentView {
@@ -173,9 +269,16 @@ export interface TeamDepartmentView {
   name: string;
   head: string | null;
   counts: TeamCounts;
+  highlights: TeamHighlights;
   /** Share of the department available now (0-100). */
   availablePercent: number;
+  /** A few faces for the card (the first people by status). */
+  faces: { name: string; initials: string; photoUrl: string | null; status: TeamStatus }[];
 }
+
+/** Super Workspace, Workspaces view: people by the workspace level they are in. */
+export const TEAM_GROUPS = ['all', 'hr', 'employee'] as const;
+export type TeamGroup = (typeof TEAM_GROUPS)[number];
 
 export interface TeamStatusView {
   scope: 'department' | 'organization';
@@ -184,11 +287,18 @@ export interface TeamStatusView {
   serverTime: string;
   /** Whole-organization (or own department) counts. */
   counts: TeamCounts;
+  highlights: TeamHighlights;
   departments: TeamDepartmentView[];
+  /** Super Workspace: which people the view covers (everyone, HR Workspaces or Employee Workspaces), with counts. */
+  group: TeamGroup;
+  groups: { key: TeamGroup; total: number; available: number }[] | null;
+  /** HR in My Day: only their own department, like an Employee Workspace. */
+  ownDepartmentOnly: boolean;
+  viewerLevel: 'super' | 'hr' | 'employee';
   /** People of the chosen department (employee: their own; HR/Super: when a department is opened or searched). */
   members: TeamMemberView[];
   /** The department being shown, when one is. */
   department: TeamDepartmentView | null;
-  /** Whether check-in times are shown. */
+  /** Whether check-in times are shown (always, since 30 November 2026: colleagues see when each other checked in). */
   showsTimes: boolean;
 }

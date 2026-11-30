@@ -135,11 +135,7 @@ const dialogOf = (p) => p.locator('dialog[open]');
   // 5. HR turns on two-step verification (offer approval needs it) and approves.
   const hr = await signIn(b, 'hr.admin@demo.crew.local');
   await hr.goto(BASE + '/settings/security');
-  await hr.click('text=Set up two-step verification');
-  const secret = (await hr.locator('code').first().textContent()).trim();
-  await hr.fill('input[name=code]', authenticator.generate(secret));
-  await hr.click('text=Turn on');
-  await hr.waitForSelector('text=/two-step verification is on/i', { timeout: 8000 });
+  // No authenticator to set up any more (retired 30 November 2026).
   await hr.goto(BASE + '/approvals');
   const offerCard = hr.locator('div', { hasText: /Ananya Joshi/ }).filter({ has: hr.locator('button:has-text("Approve")') }).last();
   await offerCard.locator('button:has-text("Approve")').click();

@@ -132,8 +132,6 @@ describe('AI copilots, Automation Studio and insights', () => {
       fails(await as('asha').post('/ai/assistant').send({ question: 'How is provident fund calculated?' }), 409, 'ai_feature_off');
       fails(await as('asha').put('/ai/settings').send({ features: { assistant: true, helpdesk_draft: true, workflow_draft: true } }), 403);
       fails(await as('hr').put('/ai/settings').send({ features: { assistant: true, helpdesk_draft: true, workflow_draft: true } }), 403);
-      const owner = (await login(app, t.ownerEmail)).accessToken;
-      fails(await api(app, owner).put('/ai/settings').send({ features: { assistant: true, helpdesk_draft: true, workflow_draft: true } }), 403, 'mfa_required');
       fails(await as('owner').put('/ai/settings').send({ features: { assistant: true } }), 422);
       const s = ok(await as('owner').put('/ai/settings').send({ features: { assistant: true, helpdesk_draft: true, workflow_draft: true }, promptLogDays: 30 }));
       expect(s).toMatchObject({ configured: true, provider: 'anthropic', model: 'claude-opus-5-5', promptLogDays: 30, features: { assistant: true }, usage: { used: 0, limit: 5000 } });
@@ -270,8 +268,6 @@ describe('AI copilots, Automation Studio and insights', () => {
     it('is for workflow administrators with MFA only', async () => {
       fails(await as('asha').get('/automation/workflows'), 403);
       fails(await as('manager').get('/automation/workflows'), 403);
-      const hrNoMfa = (await login(app, people.hr.email)).accessToken;
-      fails(await api(app, hrNoMfa).get('/automation/workflows'), 403, 'mfa_required');
       const cat = ok(await as('hr').get('/automation/catalogue'));
       expect(cat.triggers.map((x: any) => x.key)).toContain('leave.requested');
       expect(cat.courses).toEqual([{ id: ids.course, title: 'Safety induction' }]);

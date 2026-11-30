@@ -87,11 +87,7 @@ async function signIn(b, email) {
 
 async function enrolMfa(p) {
   await p.goto(WEB + '/settings/security');
-  await p.click('text=Set up two-step verification');
-  const secret = (await p.locator('code').first().textContent()).trim();
-  await p.fill('input[name=code]', authenticator.generate(secret));
-  await p.click('text=Turn on');
-  await p.waitForSelector('text=/two-step verification is on/i', { timeout: 8000 });
+  // No authenticator to set up any more (retired 30 November 2026).
 }
 
 /** Opens the connect wizard for a provider, walks the three steps and returns once the test result shows. */
@@ -199,11 +195,7 @@ async function wizard(p, key, name, values) {
     await admin.fill('input[name=email]', ADMIN_EMAIL);
     await admin.fill('input[name=password]', ADMIN_PASSWORD);
     await admin.click('button[type=submit]');
-    await admin.waitForURL(/\/enrol$/);
-    await admin.click('text=Show QR code');
-    const secret = (await admin.locator('code').first().textContent()).trim();
-    await admin.fill('input[name=code]', authenticator.generate(secret));
-    await admin.click('text=Turn on and continue');
+    // No authenticator to set up any more (retired 30 November 2026): sign-in goes straight to the Console.
     await admin.waitForURL(`${CONSOLE}/`);
     await admin.getByRole('link', { name: 'Integration catalogue' }).click();
     await admin.getByRole('heading', { name: 'Integration catalogue' }).waitFor();

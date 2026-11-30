@@ -106,17 +106,6 @@ async function consoleScreens(b, found, checked) {
   await p.fill('input[name=email]', email);
   await p.fill('input[name=password]', password);
   await p.click('button[type=submit]');
-  await p.waitForURL(/\/enrol$/, { timeout: 15000 });
-  for (const theme of ['light', 'dark']) {
-    await p.emulateMedia({ colorScheme: theme });
-    await p.waitForTimeout(600); // let colour transitions finish after switching theme on an open page
-    found.push(...(await check(p, `Console /enrol (${theme})`)));
-    checked.push(`Console /enrol (${theme})`);
-  }
-  await p.click('text=Show QR code');
-  const secret = (await p.locator('code').first().textContent()).trim();
-  await p.fill('input[name=code]', authenticator.generate(secret));
-  await p.click('text=Turn on and continue');
   await p.waitForURL(`${CONSOLE}/`, { timeout: 15000 });
   await p.goto(`${CONSOLE}/tenants`);
   const tenant = await p.locator('a[href^="/tenants/"]').first().getAttribute('href');

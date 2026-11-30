@@ -127,9 +127,9 @@ export class AuthController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('login')
   @HttpCode(200)
-  @Doc({ summary: 'Sign in with email and password. May return an MFA challenge or a workspace picker.', body: loginRequest })
+  @Doc({ summary: 'Sign in with email and password (Remember me keeps the Web Portal signed in for the day). May return a workspace picker.', body: loginRequest })
   login(@Body(new ZodPipe(loginRequest)) body: z.infer<typeof loginRequest>, @Req() req: Request) {
-    return this.auth.login(body.email, body.password, body.tenantSlug, clientOf(req));
+    return this.auth.login(body.email, body.password, body.tenantSlug, clientOf(req), body.remember);
   }
 
   @Public()

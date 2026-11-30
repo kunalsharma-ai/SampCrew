@@ -48,11 +48,7 @@ const visibleForm = (p) => p.locator('form:not([hidden])');
     await admin.fill('input[name=email]', ADMIN_EMAIL);
     await admin.fill('input[name=password]', ADMIN_PASSWORD);
     await admin.click('button[type=submit]');
-    await admin.waitForURL(/\/enrol$/);
-    await admin.click('text=Show QR code');
-    const secret = (await admin.locator('code').first().textContent()).trim();
-    await admin.fill('input[name=code]', authenticator.generate(secret));
-    await admin.click('text=Turn on and continue');
+    // No authenticator to set up any more (retired 30 November 2026): sign-in goes straight to the Console.
     await admin.waitForURL(`${CONSOLE}/`);
     await admin.getByRole('heading', { name: 'Command center' }).waitFor();
     for (const id of ['home-customers', 'home-hr-workspaces', 'home-users', 'range-picker', 'console-alerts', 'console-activity', 'dashboard-notifications']) await admin.getByTestId(id).first().waitFor();

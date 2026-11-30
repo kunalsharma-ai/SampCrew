@@ -262,11 +262,7 @@ function serveMobile() {
     await c.fill('input[name=email]', adminEmail);
     await c.fill('input[name=password]', NEW_PASSWORD);
     await c.click('button[type=submit]');
-    await c.waitForURL(/\/enrol$/);
-    await c.click('text=Show QR code');
-    const secret = (await c.locator('code').first().textContent()).trim();
-    await c.fill('input[name=code]', authenticator.generate(secret));
-    await c.click('text=Turn on and continue');
+    // No authenticator to set up any more (retired 30 November 2026): sign-in goes straight to the Console.
     await c.waitForURL(`${CONSOLE}/`);
     ok('Console Admin reset their password from the Console sign-in page and signed in (two-step verification still asked)');
 

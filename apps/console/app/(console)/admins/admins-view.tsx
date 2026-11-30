@@ -140,9 +140,6 @@ function ManageAdmin({ admin, onClose, onDone, roleOptions: ROLE_OPTIONS }: { ad
           <h3 className="text-sm font-semibold">Sign-in problems</h3>
           <div className="flex flex-wrap gap-2">
             {admin.locked && <Button size="sm" variant="secondary" loading={pending} onClick={() => run(() => unlockAdminAction(admin.id))}>Unlock now</Button>}
-            {admin.mfaEnabled && (confirm === 'mfa'
-              ? <Button size="sm" variant="danger" loading={pending} onClick={() => run(() => resetAdminMfaAction(admin.id))}>Yes, remove two-step verification</Button>
-              : <Button size="sm" variant="secondary" onClick={() => setConfirm('mfa')}>Reset two-step verification (lost phone)</Button>)}
             {admin.status === 'active'
               ? (confirm === 'disable'
                 ? <Button size="sm" variant="danger" loading={pending} onClick={() => run(() => updateAdminAction(admin.id, { status: 'disabled' }))}>Yes, disable and sign out</Button>
