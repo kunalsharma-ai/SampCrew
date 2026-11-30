@@ -462,6 +462,7 @@ export function RequestsTable({ requests, actions, history, who }: { requests: L
               <TD>
                 <StatusPill status={r.status} />
                 {!history && r.status === 'pending' && r.waitingOn && <span className="mt-1 block text-xs text-fg-muted" data-testid="leave-waiting-on">Waiting for {r.waitingOn}</span>}
+                {history && r.cancelReason && <span className="mt-1 block max-w-48 text-xs text-fg-muted" data-testid="leave-cancel-reason">{r.cancelReason}</span>}
                 {(r.authorities?.length ?? 0) > 1 && <AuthorityStatus authorities={r.authorities} className="mt-1" />}
                 {r.sameDay && <span className="mt-1 block text-xs text-warning">Same-day leave</span>}
                 {r.penalty && <span className={`block text-xs ${r.penalty.status === 'active' ? 'text-danger' : 'text-fg-subtle'}`}>Penalty {r.penalty.days} day(s) of pay{r.penalty.status === 'active' ? '' : `, ${r.penalty.status}`}</span>}
