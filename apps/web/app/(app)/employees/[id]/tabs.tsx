@@ -449,6 +449,7 @@ export function RequestsTable({ requests, actions, history, who }: { requests: L
                 <Link href={extra ? `/requests/${extra.requestId}` : `/leave/requests/${r.id}`} className="flex items-center gap-2 font-medium hover:underline"><span className="size-2 rounded-full" style={{ background: r.color }} />{r.leaveTypeName}</Link>
                 {r.reference && <span className="block text-xs text-fg-subtle">{r.reference}{r.approvalRouteLabel ? ` · to ${r.approvalRouteLabel}` : ''}</span>}
                 {history && <span className="mt-0.5 block max-w-sm text-xs text-fg-muted" data-testid="leave-sentence">{leaveSentence(r, who)}</span>}
+                {history && r.reason && <span className="mt-0.5 block max-w-sm truncate text-xs italic text-fg-subtle" data-testid="leave-reason" title={r.reason}>Reason: {r.reason}</span>}
               </TD>
               <TD className="whitespace-nowrap">{range(r)}</TD>
               <TD className="tabular-nums">{r.days}</TD>
