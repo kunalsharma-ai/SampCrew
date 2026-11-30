@@ -192,7 +192,15 @@ async function waitPhase(p, want) {
     // HR Workspace (company HR): My workforce, cards open the filtered team list.
     const hr = await signIn(b, 'hr.admin@demo.crew.local');
     await hr.getByTestId('workforce-home').waitFor();
-    await everywhere(hr, new RegExp(`HR course ${run}`));
+    // The HR Workspace menu leaves personal pages to My Day (30 November 2026), so their own course is marked on My
+    // Day's My learning; the bell shows it in either view.
+    await inBell(hr, new RegExp(`HR course ${run}`));
+    await hr.getByTestId('notification-count').waitFor();
+    await hr.getByTestId('workspace-mode-hr-myday').click();
+    await hr.waitForURL((u) => u.pathname === '/my-day');
+    await hr.getByTestId('nav-unread-learning').waitFor({ timeout: 15000 });
+    await hr.getByTestId('workspace-mode-hr').click();
+    await hr.getByTestId('workforce-home').waitFor();
     ok('HR Workspace sees the new notice on the Learning tab and in the bell');
     expect((await hr.getByTestId('home-level').innerText()).includes('HR Workspace'), 'the header names the HR Workspace level');
     await hr.getByTestId('wf-present').click();
