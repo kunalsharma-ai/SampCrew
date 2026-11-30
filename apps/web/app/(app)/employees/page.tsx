@@ -103,10 +103,19 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
   if (setupPending && canManageOrg && sp.create === 'employee') redirect('/setup');
   const scope = me.permissions['employees:read'];
   const note = scope === 'tenant' ? 'Everyone in the organization.' : scope === 'entity' ? 'Employees in your legal entity.' : scope === 'department' ? 'Employees in your department.' : scope === 'team' ? 'You and the people who report to you, including staff without a SampCrew login.' : 'Your own record.';
+  // Importing needs the import permission and the Data import feature; an HR Workspace gets the feature only when the
+  // Super Workspace adds it (30 November 2026), so say so instead of hiding the way in.
+  const canImport = Boolean(me.permissions['imports:run']) && me.features.includes('data_import');
+  const importOff = Boolean(me.permissions['imports:run']) && !canImport && !me.levels.super;
   const activeView = sp.view && views.some((v) => v.id === sp.view) ? sp.view : null;
   return (
     <>
       <PageHeader title="Employees" description={`Employee records with job history, leave and documents. Showing: ${note}`} />
+      {importOff && (
+        <p className="mb-4 rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-[0.8125rem] text-amber-900 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-100" data-testid="import-employees-off">
+          Import employees is not switched on for your HR Workspace. Your Super Workspace can add it in Workspaces, HR Workspaces, your HR Workspace, Features: Data import.
+        </p>
+      )}
       <ModuleOverview module="employees" actions={allowed(me, [
         { label: 'Add employee', href: '/employees?create=employee', icon: 'user-plus', permission: 'employees:create' },
         { label: 'Structure', href: '/organization', icon: 'building', permission: 'org:read' },
