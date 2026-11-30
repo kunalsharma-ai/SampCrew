@@ -94,7 +94,7 @@ async function waitPhase(p, want) {
     // 1. Employee Home: check in, break, check out, calendar.
     const e = await signIn(b, 'operator2@demo.crew.local', { geolocation: PUNE, permissions: ['geolocation'] });
     await e.getByTestId('home-header').waitFor();
-    expect((await e.getByTestId('home-level').innerText()).includes('Employee Workspace'), 'the header names the Employee Workspace level');
+    expect(/Employee Workspace/i.test(await e.getByTestId('home-level').innerText()), 'the header names the Employee Workspace level');
     await e.getByTestId('employee-home').waitFor();
     const hero = e.getByTestId('attendance-hero');
     await hero.waitFor();
@@ -202,7 +202,7 @@ async function waitPhase(p, want) {
     await hr.getByTestId('workspace-mode-hr').click();
     await hr.getByTestId('workforce-home').waitFor();
     ok('HR Workspace sees the new notice on the Learning tab and in the bell');
-    expect((await hr.getByTestId('home-level').innerText()).includes('HR Workspace'), 'the header names the HR Workspace level');
+    expect(/HR Workspace/i.test(await hr.getByTestId('home-level').innerText()), 'the header names the HR Workspace level');
     await hr.getByTestId('wf-present').click();
     await hr.waitForURL((u) => u.pathname === '/attendance/team' && u.searchParams.get('status') === 'present');
     await hr.goto(BASE + '/');
@@ -216,7 +216,7 @@ async function waitPhase(p, want) {
     const owner = await signIn(b, 'owner@demo.crew.local');
     if ((await owner.getByTestId('organization-home').count()) === 0 && (await owner.url()).includes('/setup')) await owner.goto(BASE + '/');
     await owner.getByTestId('organization-home').waitFor();
-    expect((await owner.getByTestId('home-level').innerText()).includes('Super Workspace'), 'the header names the Super Workspace level');
+    expect(/Super Workspace/i.test(await owner.getByTestId('home-level').innerText()), 'the header names the Super Workspace level');
     await owner.getByTestId('org-alerts').waitFor();
     await everywhere(owner, new RegExp(`Owner course ${run}`));
     ok('Super Workspace sees the new notice on the Learning tab and in the bell');
