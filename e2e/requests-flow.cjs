@@ -351,10 +351,15 @@ const statusOf = async (p, id) => {
       await aaravP.goto(BASE + tab);
       await aaravP.getByTestId('workspaces-tabs').waitFor();
     }
+    // An HR Workspace's own page too, when the workspace has one (a fresh demo workspace has none yet).
     await aaravP.goto(BASE + '/workspaces/hr');
-    await aaravP.locator('main a[href^="/workspaces/hr/"]').first().click();
-    await aaravP.waitForURL(/\/workspaces\/hr\/[0-9a-f-]{36}/);
     await aaravP.getByTestId('workspaces-tabs').waitFor();
+    const hrCard = aaravP.locator('main a[data-testid^="hr-card-"]').first();
+    if (await hrCard.count()) {
+      await hrCard.click();
+      await aaravP.waitForURL(/\/workspaces\/hr\/[0-9a-f-]{36}/);
+      await aaravP.getByTestId('workspaces-tabs').waitFor();
+    }
     await aaravP.getByTestId('workspace-mode-super').click();
     await aaravP.waitForURL((u) => u.pathname === '/');
     assert(await aaravP.evaluate(() => document.documentElement.dataset.level === 'super'), 'the Super Workspace design did not come back');
