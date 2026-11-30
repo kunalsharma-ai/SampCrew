@@ -399,7 +399,7 @@ describe('recruitment', () => {
       let offerId: string;
       const offer = { jobTitle: 'Backend Engineer', baseSalary: '2600000', currency: 'INR', payPeriod: 'annual', joiningDate: day(30), expiresOn: day(7) };
 
-      it('drafts an offer, flags pay above the approved range and needs approval with MFA', async () => {
+      it('drafts an offer, flags pay above the approved range and needs approval', async () => {
         expect((await as('manager').post(`/recruitment/applications/${ashaApp}/offers`).send(offer)).status).toBe(403); // offers:manage is the recruiter's
         const res = await as('recruiter').post(`/recruitment/applications/${ashaApp}/offers`).send(offer);
         expect(res.status, JSON.stringify(res.body)).toBe(201);
@@ -412,9 +412,7 @@ describe('recruitment', () => {
         const inbox = (await as('hr').get('/approvals/inbox')).body as { id: string; resourceType: string; summary: string }[];
         const item = inbox.find((i) => i.resourceType === 'offer')!;
         expect(item.summary).toMatch(/ABOVE/);
-        // HR without a verified second factor cannot approve an offer.
-        const noMfa = (await login(app, people.hr!.email)).accessToken;
-        expect((await api(app, noMfa).post(`/approvals/${item.id}/approve`).send({})).status).toBe(403);
+        // No second factor any more (30 November 2026): a plain HR sign-in may approve the offer.
         expect((await as('hr').post(`/approvals/${item.id}/approve`).send({})).status).toBe(200);
         expect(await pool.one('offers', { id: offerId })).toMatchObject({ status: 'approved', above_range: true });
         // The recruiter, who makes offers on this job, sees the amount and the approved range when comparing.
