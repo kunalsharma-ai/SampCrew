@@ -279,6 +279,8 @@ export const WORKSPACE_DELETE_ACTIONS: readonly DeleteAction[] = [
 /** DELETE routes that do not delete a record, with the reason. No permission or password is asked for them. */
 export const NOT_DELETE_ACTIONS: readonly { method: 'DELETE'; path: string; reason: string }[] = [
   { method: 'DELETE', path: 'me/sessions/*', reason: 'Signs one of your own devices out' },
+  { method: 'DELETE', path: 'profile/me/draft/sections/*', reason: 'Takes one section out of your own profile changes that were not sent to HR yet (nothing on your record changes)' },
+  { method: 'DELETE', path: 'profile/me/draft', reason: 'Discards your own profile changes that were not sent to HR yet (nothing on your record changes)' },
   { method: 'DELETE', path: 'employees/drafts/*', reason: 'Discards your own unfinished hire form (no record was saved yet); also done automatically once the hire is saved' },
   { method: 'DELETE', path: 'billing/scheduled-change', reason: 'Cancels a plan change that has not happened yet' },
   { method: 'DELETE', path: 'workspace-permissions/templates/*', reason: 'Resets a permission template to its defaults' },
