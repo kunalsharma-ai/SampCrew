@@ -227,7 +227,7 @@ export function suggestBreakup(lines: readonly CompensationLineInput[], grossMon
   const basic = Math.round(gross * 0.5);
   const hra = Math.round(basic * 0.4);
   const out = lines.map((l) => ({ ...l }));
-  const set = (key: string, minor: number) => { const l = out.find((x) => x.key === key); if (l) l.monthly = fromMinor(minor); };
+  const set = (key: string, minor: number) => { const l = out.find((x) => x.key === key); if (l) l.monthly = fromMinor(minor).replace(/\.00$/, ''); };
   set('basic', basic);
   set('hra', hra);
   const others = out.filter((l) => l.kind === 'earning' && !['basic', 'hra', 'special'].includes(l.key)).reduce((n, l) => n + toMinor(l.monthly), 0);

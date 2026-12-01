@@ -1,5 +1,5 @@
 'use client';
-import { checkFieldValue, FIELD_OPTION_LISTS, MASTER_LIST_INFO, CUSTOM_FIELD_ENTITY_LABEL, CUSTOM_FIELD_TYPE_LABEL, CUSTOM_FIELD_TYPES, type CustomFieldType, OPTION_TYPES } from '@crew/contracts';
+import { checkFieldValue, HIRE_FIELD_SECTIONS, FIELD_OPTION_LISTS, MASTER_LIST_INFO, CUSTOM_FIELD_ENTITY_LABEL, CUSTOM_FIELD_TYPE_LABEL, CUSTOM_FIELD_TYPES, type CustomFieldType, OPTION_TYPES } from '@crew/contracts';
 import { Alert, Badge, Button, Card, CardBody, CardHeader, Checkbox, Dialog, EmptyState, Field, Input, Select, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -177,7 +177,7 @@ function FieldDialog({ field, entity, roles, onClose, onSaved }: { field: FieldR
         <Field label="Label" required error={fe.label}>{(p) => <Input {...p} name="label" required maxLength={120} defaultValue={field?.label} placeholder="Blood group" />}</Field>
         <Field label="Field type" error={fe.type}>{(p) => <Select {...p} value={type} onChange={(e) => setType(e.target.value as CustomFieldType)}>{CUSTOM_FIELD_TYPES.map((t) => <option key={t} value={t}>{CUSTOM_FIELD_TYPE_LABEL[t]}</option>)}</Select>}</Field>
         {!field && <Field label="Key" hint="Made from the label when empty. It never changes, so exports keep working." error={fe.key}>{(p) => <Input {...p} name="key" pattern="[a-z][a-z0-9_]{1,40}" placeholder="blood_group" />}</Field>}
-        <Field label="Section" hint="Groups fields on the form" error={fe.section}>{(p) => <Input {...p} name="section" maxLength={80} defaultValue={field?.section ?? ''} />}</Field>
+        <Field label="Section" hint={entity === 'employee' ? 'Where it shows on Add Employee: Personal details, Employment, Department & reporting, Compensation, Documentation or Attendance & access' : 'Groups fields on the form'} error={fe.section}>{(p) => <><Input {...p} name="section" maxLength={80} defaultValue={field?.section ?? ''} list={entity === 'employee' ? 'hire-sections' : undefined} />{entity === 'employee' && <datalist id="hire-sections">{HIRE_FIELD_SECTIONS.map((x) => <option key={x} value={x} />)}</datalist>}</>}</Field>
         <Field label="Help text" error={fe.helpText}>{(p) => <Input {...p} name="helpText" maxLength={300} defaultValue={field?.helpText ?? ''} />}</Field>
         <Field label="Placeholder" hint="Example text inside the empty field" error={fe['config.placeholder']}>{(p) => <Input {...p} name="placeholder" maxLength={120} defaultValue={field?.config.placeholder ?? ''} />}</Field>
         {hasOptions && (

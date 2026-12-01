@@ -229,6 +229,14 @@ jobs:
           node apps/api/dist/main.js > api.log 2>&1 &
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
           pnpm e2e:data-import
+      - name: Add Employee end-to-end flow
+        # On a fresh demo workspace: salary components, the seven-section Add employee with an invitation, the import checks and bulk invitations.
+        run: |
+          pkill -f "dist/main.js" || true
+          pnpm db:reset
+          node apps/api/dist/main.js > api.log 2>&1 &
+          npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
+          pnpm e2e:add-employee
       - name: Learning & Development end-to-end flow
         # On a fresh demo workspace: the flow creates an HR Workspace, changes learning permissions and publishes modules.
         run: |

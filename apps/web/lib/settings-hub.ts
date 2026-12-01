@@ -33,6 +33,7 @@ const PAGES: Record<string, { category: string; description: string; keywords?: 
   '/settings/notifications/organisation': { category: 'communication', description: 'Which notifications the whole company gets, and which ones people may turn off.', keywords: 'notification policy company alerts' },
   '/settings/master-data': { category: 'organization', description: 'Departments, designations, locations and other lists.', keywords: 'department designation location lists' },
   '/settings/forms': { category: 'employee', description: 'Every form in one place: built-in fields shown, required, renamed; custom fields added, hidden or removed.', keywords: 'fields form custom extra add employee profile leave request work email domain' },
+  '/settings/compensation': { category: 'employee', description: 'The salary breakup on Add Employee: Basic, HRA, Special, Internet, KRA and your own components, currency and pay days.', keywords: 'salary ctc basic hra kra pay day components' },
   '/settings/onboarding': { category: 'employee', description: 'Checklists new joiners and their HR work through.', keywords: 'joiner checklist' },
   '/settings/onboarding-documents': { category: 'employee', description: 'The onboarding document library, categories and templates HR assigns to new joiners.', keywords: 'documents library templates joining' },
   '/leave/manage': { category: 'attendance_leave', description: 'Create leave types, choose who sees them, assign quantities, approvals.', keywords: 'leave types visibility quantity casual sick' },

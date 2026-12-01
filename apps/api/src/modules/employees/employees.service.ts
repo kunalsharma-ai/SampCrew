@@ -255,10 +255,10 @@ export class EmployeesService {
       const cursor = decodeCursor(q.cursor);
       const sign = q.dir === 'desc' ? -1 : 1;
       const after = cursor ? all.filter((e) => sign * (cmp(key(e), cursor[0]) || cmp(e.id, cursor[1])) > 0) : all;
-      // Personal contact details are not part of the directory listing.
+      // Personal contact details are not part of the directory listing: only whether a personal email is on file (for invitations).
       const items = after
         .slice(0, q.limit + 1)
-        .map(({ personalEmail: _p, phone: _ph, dateOfBirth: _d, gender: _g, exitReason: _x, ...rest }) => ({ ...rest, sortKey: key(rest as EmployeeRow) }));
+        .map(({ personalEmail: _p, phone: _ph, dateOfBirth: _d, gender: _g, exitReason: _x, ...rest }) => ({ ...rest, hasPersonalEmail: !!_p, sortKey: key(rest as EmployeeRow) }));
       const out = page(items as (EmployeeRow & { sortKey: string })[], q.limit, (r) => r.sortKey);
       return { ...out, items: out.items.map(({ sortKey: _k, ...r }) => r), total: all.length };
     });
@@ -842,7 +842,7 @@ export class EmployeesService {
       return e;
     });
     const invite = inviteToken && !this.config.isProductionLike ? `${this.config.WEB_PUBLIC_URL}/accept-invite?token=${inviteToken}` : undefined;
-    const sent = invitePassword ? { login: { email: created.workEmail, temporaryPassword: invitePassword }, invitation } : {};
+    const sent = invitePassword ? { login: { email: created.workEmail, temporaryPassword: invitePassword }, invitation, mailReady: await this.mailReady() } : {};
     return { employee: created, inviteUrl: invite, ...(temporaryPassword ? { login: { email: created.workEmail, temporaryPassword } } : {}), ...sent };
   }
 

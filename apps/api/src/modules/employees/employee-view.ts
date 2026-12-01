@@ -109,6 +109,7 @@ export async function employeeViews(tx: TenantTx, docs: Doc[]): Promise<Employee
     hrManagerName: managers.get(e.hr_manager_employee_id)?.name ?? e.hr_manager_name ?? null,
     officePhone: e.office_phone ?? null,
     workArrangement: e.work_arrangement ?? null,
+    invitedAt: e.invited_at ? new Date(e.invited_at).toISOString() : null,
     grade: e.current_grade ?? null,
     membershipId: e.membership_id ?? null,
     loginStatus: logins.get(e.membership_id) ?? null,

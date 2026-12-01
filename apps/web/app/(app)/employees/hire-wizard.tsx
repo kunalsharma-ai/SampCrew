@@ -1,7 +1,9 @@
 'use client';
-import { ADULT_AGE, addYears, ageOn, checkFieldValue, DOCUMENT_CATEGORIES, dateOfBirthError, dateOfBirthRange, designationLibrary, earliestJoining, isMinorOn, MIN_WORKING_AGE,  phoneError, missingEmployeeFields, resolveEmployeeForm, workEmailDomainError, type CustomFieldDefinition, type EmployeeFormFieldKey, type EmployeeFormSettings } from '@crew/contracts';
+import { ADULT_AGE, addYears, ageOn, checkFieldValue, DOCUMENT_CATEGORIES, dateOfBirthError, dateOfBirthRange, designationLibrary, earliestJoining, isMinorOn, MIN_WORKING_AGE,  phoneError, missingEmployeeFields, resolveEmployeeForm, workEmailDomainError, type CustomFieldDefinition, type EmployeeFormFieldKey, type EmployeeFormSettings,
+  blankBreakup, compensationTotals, DEFAULT_COMPENSATION_SETTINGS, HIRE_GENDER_OPTIONS, HIRE_SECTIONS, hireSectionOf, INVITE_DELIVERY_LABEL, matchPersonByName, moneyLabel, payWindowLabel, timingLabel, toMinor, weekdaysLabel, WORK_ARRANGEMENT_LABEL,
+  type CompensationLineInput, type CompensationSettings, type InviteDelivery, type PersonOption, type WorkArrangement } from '@crew/contracts';
 import { Alert, Button, Checkbox, DatePicker, Dialog, Field, Input, Select, cn } from '@crew/ui';
-import { AlertTriangle, Camera, Check, FileUp, Plus, X } from 'lucide-react';
+import { AlertTriangle, Briefcase, CalendarClock, Camera, Check, FileText, FileUp, KeyRound, Mail, Network, Plus, User, Wallet, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
@@ -9,10 +11,11 @@ import type { Department, Designation, Employee, LegalEntity, Location, Onboardi
 import type { SetAccessRequest } from '@crew/contracts';
 import { AccessEditor, accessBody, LEVEL_OPTIONS } from '@/components/access-editor';
 import { FieldInput } from '@/components/custom-fields-card';
-import { DocumentPicker, pickFromTemplate, suggestTemplate, type PickedDocuments } from '../onboarding-documents/document-picker';
+import { DocumentPicker, type PickedDocuments } from '../onboarding-documents/document-picker';
 import type { AssignOptions } from '../onboarding-documents/types';
 import type { Structure } from '../payroll/types';
-import { type DeviceOption, EnrolmentRows, LoginModeChoice, OwnPassword, type ShiftOption } from './[id]/profile-extras';
+import { type DeviceOption, EnrolmentRows, type ShiftOption } from './[id]/profile-extras';
+import { breakupError, DeliveryChoice, ReviewCard, SalaryBreakupEditor, WorkWeekPicker } from './hire-parts';
 import { completeHireAction, createDepartmentAction, createLocationAction, createShiftAction, type DraftData, duplicateCheckAction, nextEmployeeCodeAction, saveHireDraftAction } from './actions';
 import type { HireDone } from './employees-view';
 
@@ -22,17 +25,19 @@ export interface EmployeeDraft { id: string; step: number; data: DraftData; upda
 export interface AssetOption { id: string; assetCode: string; name: string; category: string | null }
 export interface LeavePolicyOption { leaveTypeId: string; leaveTypeName: string; legalEntityId: string | null; accrualMethod: string; typeArchived: boolean; paid?: boolean; monthlyCredit?: string | null }
 
-export const HIRE_STEPS = ['Personal details', 'Employment', 'Department & reporting', 'Compensation', 'Documents', 'Attendance & access', 'Review'] as const;
+export const HIRE_STEPS = HIRE_SECTIONS;
 
 /** Which step holds each field, so a server error can take HR straight to it. */
 const FIELD_STEP: Record<string, number> = {
-  joinedAs: 0, firstName: 0, lastName: 0, preferredName: 0, workEmail: 0, personalEmail: 0, phone: 0, dateOfBirth: 0, gender: 0, minorConfirmed: 0,
+  joinedAs: 0, firstName: 0, lastName: 0, preferredName: 0, workEmail: 0, personalEmail: 0, phone: 0, officePhone: 0, dateOfBirth: 0, gender: 0, minorConfirmed: 0, country: 0, state: 0, city: 0, address: 0,
   dateOfJoining: 1, legalEntityId: 1, employmentType: 1, designationId: 1, designationName: 1, grade: 1, probationMonths: 1, employeeCode: 1, confirmationDate: 1, openingLeaveBalances: 1,
-  departmentId: 2, locationId: 2, managerEmployeeId: 2,
-  structureId: 3, annualCtc: 3, salaryFrom: 3,
-  inviteToCrew: 5, loginMode: 5, initialPassword: 5, defaultShiftId: 5, attendanceEnrolments: 5, onboardingTemplateId: 5, membershipId: 5,
+  departmentId: 2, departmentName: 2, locationId: 2, managerEmployeeId: 2, managerName: 2, hrManager: 2, hrManagerEmployeeId: 2, hrManagerName: 2,
+  compensation: 3, 'compensation.lines': 3, 'compensation.effectiveFrom': 3, structureId: 3, annualCtc: 3, salaryFrom: 3,
+  onboardingDocuments: 4,
+  inviteToCrew: 5, loginMode: 5, initialPassword: 5, defaultShiftId: 5, attendanceEnrolments: 5, onboardingTemplateId: 5, membershipId: 5, schedule: 5, 'schedule.homeDays': 5, access: 5,
+  invitation: 6, deliverTo: 6,
 };
-const EMPLOYEE_FIELDS = ['firstName', 'lastName', 'preferredName', 'workEmail', 'personalEmail', 'phone', 'dateOfBirth', 'gender', 'dateOfJoining', 'legalEntityId', 'employmentType', 'designationId', 'grade', 'departmentId', 'locationId', 'managerEmployeeId', 'hrWorkspaceId'];
+const EMPLOYEE_FIELDS = ['firstName', 'lastName', 'preferredName', 'workEmail', 'personalEmail', 'phone', 'officePhone', 'dateOfBirth', 'gender', 'dateOfJoining', 'legalEntityId', 'employmentType', 'designationId', 'grade', 'locationId', 'hrWorkspaceId'];
 const CATEGORY_LABEL: Record<string, string> = { id_proof: 'ID proof', address_proof: 'Address proof', contract: 'Contract', offer_letter: 'Offer letter', policy: 'Policy', certificate: 'Certificate', tax: 'Tax', other: 'Other' };
 const TYPE_LABEL: Record<string, string> = { full_time: 'Full time', part_time: 'Part time', contract: 'Contract', intern: 'Intern', temporary: 'Temporary' };
 const MAX_UPLOAD = 10 * 1024 * 1024;
@@ -53,8 +58,8 @@ function addMonths(date: string, n: number): string {
 }
 const PHOTO_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 const MAX_PHOTO = 5 * 1024 * 1024;
-const strongEnough = (pw: string) => pw.length >= 12 && [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((r) => r.test(pw)).length >= 3;
-type LoginMode = 'none' | 'invite' | 'password';
+/** welcome: the welcome email with a temporary password (Add Employee redesign); none: the record only, invited later. */
+type LoginMode = 'none' | 'welcome';
 type Enrolment = { deviceUserId: string; deviceId: string };
 
 type Match = { id: string; displayName: string; employeeCode: string; status: string; departmentName: string | null; reasons: string[] };
@@ -104,6 +109,8 @@ interface Props {
   onboardingOptions?: AssignOptions | null;
   /** Whether this person may import employees from a spreadsheet (Data import). */
   canImport?: boolean;
+  /** The company's salary components and pay days (Compensation); null hides the breakup. */
+  salary?: CompensationSettings | null;
 }
 
 const str = (v: unknown) => (v === null || v === undefined ? '' : String(v));
@@ -118,7 +125,8 @@ export function HireWizard(p: Props) {
   const today = new Date().toISOString().slice(0, 10);
   const blank = (): DraftData => ({
     dateOfJoining: today, legalEntityId: p.entities[0]?.id ?? '', hrWorkspaceId: p.hrWorkspaces && !p.hrWorkspaces.central ? (p.hrWorkspaces.options[0]?.id ?? '') : '', employmentType: 'full_time', probationMonths: 6,
-    onboardingTemplateId: p.templates.find((t) => t.isDefault)?.id ?? '', loginMode: 'none', joinedAs: 'new_joiner',
+    onboardingTemplateId: p.templates.find((t) => t.isDefault)?.id ?? '', loginMode: p.loginsFull ? 'none' : 'welcome', deliverTo: 'work', joinedAs: 'new_joiner',
+    payDayFrom: (p.salary ?? DEFAULT_COMPENSATION_SETTINGS).payDayFrom, payDayTo: (p.salary ?? DEFAULT_COMPENSATION_SETTINGS).payDayTo, arrangement: 'office',
   });
   const [v, setV] = useState<DraftData>(blank);
   const [access, setAccess] = useState<SetAccessRequest>({ level: 'employee' });
@@ -129,9 +137,6 @@ export function HireWizard(p: Props) {
   const [docs, setDocs] = useState<Doc[]>([]);
   const [photo, setPhoto] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
-  // The temporary password is never saved in a draft.
-  const [ownPassword, setOwnPassword] = useState(false);
-  const [password, setPassword] = useState('');
   // Designations and departments added from inside the wizard join the lists straight away.
   const [designations, setDesignations] = useState(p.designations);
   const [departments, setDepartments] = useState(p.departments);
@@ -139,7 +144,7 @@ export function HireWizard(p: Props) {
   const [shifts, setShifts] = useState(p.shifts);
   const [adding, setAdding] = useState<null | Kind>(null);
   const [newName, setNewName] = useState('');
-  const [shiftTimes, setShiftTimes] = useState({ start: '09:00', end: '18:00' });
+  const [shiftTimes, setShiftTimes] = useState({ start: '09:00', end: '18:00', flex: 0 });
   const [handOver, setHandOver] = useState<string[]>([]);
   const [assetQuery, setAssetQuery] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -157,7 +162,10 @@ export function HireWizard(p: Props) {
     const d = p.draft;
     // Drafts saved before login choices existed carry inviteToCrew instead of loginMode.
     const restored = d ? { ...blank(), ...d.data } : blank();
-    if (d && d.data.loginMode === undefined) restored.loginMode = d.data.inviteToCrew ? 'invite' : 'none';
+    if (d && d.data.loginMode !== 'none' && d.data.loginMode !== 'welcome') restored.loginMode = d.data.inviteToCrew || d.data.loginMode === 'invite' || d.data.loginMode === 'password' ? 'welcome' : 'none';
+    // Drafts saved before departments and managers could be typed carry only the chosen ids.
+    if (d && d.data.department === undefined && d.data.departmentId) restored.department = p.departments.find((x) => x.id === d.data.departmentId)?.name ?? '';
+    if (d && d.data.manager === undefined && d.data.managerEmployeeId) { const m = p.managers.find((x) => x.id === d.data.managerEmployeeId); restored.manager = m ? `${m.firstName} ${m.lastName ?? ''}`.trim() : ''; }
     // Drafts saved before the designation could be typed carry only the chosen id.
     if (d && d.data.designation === undefined && d.data.designationId) restored.designation = p.designations.find((x) => x.id === d.data.designationId)?.name ?? '';
     setV(restored);
@@ -168,8 +176,6 @@ export function HireWizard(p: Props) {
     setDocs([]);
     setPhoto(null);
     setPhotoPreview(null);
-    setOwnPassword(false);
-    setPassword('');
     setHandOver([]);
     setAssetQuery('');
     setDesignations(p.designations);
@@ -256,12 +262,44 @@ export function HireWizard(p: Props) {
   const docsPicked: PickedDocuments = (() => {
     try { if (str(v.onboardingDocs)) return JSON.parse(str(v.onboardingDocs)) as PickedDocuments; } catch { /* a draft from before: start again */ }
     const o = p.onboardingOptions;
-    return !o || existing ? { templateId: null, itemIds: [] } : pickFromTemplate(o, suggestTemplate(o, str(v.employmentType), str(v.departmentId)));
+    // Add Employee (1 December 2026): no templates, ticks from the library; the mandatory ones start ticked for a new joiner.
+    return !o || existing ? { templateId: null, itemIds: [] } : { templateId: null, itemIds: o.items.filter((i) => i.requirement === 'mandatory').map((i) => i.id) };
   })();
   const setDocsPicked = (x: PickedDocuments) => set('onboardingDocs', JSON.stringify(x));
   const name = [str(v.firstName), str(v.lastName)].filter(Boolean).join(' ');
   const dupKey = JSON.stringify([v.firstName, v.lastName, v.workEmail, v.personalEmail, v.phone, v.dateOfBirth].map((x) => str(x).trim().toLowerCase()));
   const docBytes = docs.reduce((n, d) => n + d.file.size, 0);
+
+  // Department and managers are typed (Add Employee redesign): an existing one is matched by name, any other is kept as
+  // written (a new department is added; a manager not in SampCrew yet keeps their name).
+  const people: PersonOption[] = useMemo(() => p.managers.filter((m) => m.status !== 'exited').flatMap((m) => [...new Set([`${m.firstName} ${m.lastName ?? ''}`.trim(), m.displayName])].map((n) => ({ id: m.id, name: n, code: m.employeeCode, email: m.workEmail }))), [p.managers]);
+  const personFor = (text: unknown) => matchPersonByName(str(text), people);
+  const managerPick = personFor(v.manager);
+  const hrPick = personFor(v.hrManager);
+  const legalOf = (id: string | undefined) => { const m = p.managers.find((x) => x.id === id); return m ? `${m.firstName} ${m.lastName ?? ''}`.trim() : ''; };
+  const departmentText = str(v.department).trim().replace(/\s+/g, ' ');
+  // Salary breakup: the company's components, with what HR typed.
+  const salary = p.salary ?? { ...DEFAULT_COMPENSATION_SETTINGS, updatedAt: null, updatedBy: null, canChange: false };
+  const salaryLines: CompensationLineInput[] = (() => { try { if (str(v.salaryLines)) return JSON.parse(str(v.salaryLines)) as CompensationLineInput[]; } catch { /* start again */ } return blankBreakup(salary.components); })();
+  const setSalaryLines = (l: CompensationLineInput[]) => { set('salaryLines', JSON.stringify(l)); setErrors((e) => ({ ...e, compensation: '' })); };
+  const salaryTotals = compensationTotals(salaryLines);
+  const hasSalary = salaryLines.some((l) => toMinor(l.monthly) > 0);
+  // Working week.
+  const days = (k: string) => { try { return JSON.parse(str(v[k]) || '[]') as number[]; } catch { return []; } };
+  const arrangement = (str(v.arrangement) || 'office') as WorkArrangement;
+  const workingDays = days('workingDays');
+  const homeDays = days('homeDays');
+  const deliverTo = (str(v.deliverTo) || 'work') as InviteDelivery;
+  // Custom fields show in the section the Super Workspace put them in.
+  const extrasIn = (section: string) => extraFields.filter((f) => hireSectionOf(f.section) === section);
+  const extraBlock = (section: string) => extrasIn(section).length > 0 && (
+    <fieldset className="grid grid-cols-1 gap-4 sm:col-span-2 sm:grid-cols-2" data-testid={`hire-custom-fields${section === 'Personal details' ? '' : `-${section.toLowerCase().replace(/[^a-z]+/g, '-')}`}`}>
+      <legend className="mb-1 text-[0.8125rem] font-medium">More details</legend>
+      {extrasIn(section).map((f) => (
+        <FieldInput key={f.id} r={{ field: f, value: extraValues[f.key] ?? null, text: '', editable: true, fits: true }} value={extraValues[f.key] ?? null} onChange={(x) => setExtra(f.key, x)} error={errors[`customFields.${f.key}`] || undefined} entity="employee" recordId="" />
+      ))}
+    </fieldset>
+  );
 
   // A resumed draft (or details edited since) is checked again for duplicates on the review step.
   useEffect(() => {
@@ -282,7 +320,8 @@ export function HireWizard(p: Props) {
   function validate(s: number): Record<string, string> {
     const e: Record<string, string> = {};
     if (p.employeeForm) {
-      for (const [k, m] of Object.entries(missingEmployeeFields({ ...v, designationId: designationText || str(v.designationId) }, p.employeeForm))) if ((FIELD_STEP[k] ?? -1) === s && !(k in e)) e[k] = m;
+      const filled = { ...v, designationId: designationText || str(v.designationId), departmentId: departmentText, managerEmployeeId: str(v.manager).trim(), hrManager: str(v.hrManager).trim(), compensation: hasSalary ? 'yes' : '' };
+      for (const [k, m] of Object.entries(missingEmployeeFields(filled, p.employeeForm))) if ((FIELD_STEP[k] ?? -1) === s && !(k in e)) e[k] = m;
       const dom = s === 0 ? workEmailDomainError(str(v.workEmail).trim(), p.employeeForm) : null;
       if (dom) e.workEmail = dom;
     }
@@ -296,6 +335,9 @@ export function HireWizard(p: Props) {
       if (!e.workEmail && str(v.workEmail) && str(v.workEmail).trim().toLowerCase() === str(v.personalEmail).trim().toLowerCase()) e.workEmail = 'Use their work email here, not their personal email';
       const ph = phoneError(str(v.phone), country);
       if (ph) e.phone = ph;
+      const office = phoneError(str(v.officePhone), country);
+      if (office) e.officePhone = office;
+      else if (str(v.officePhone).trim() && str(v.officePhone).replace(/\D/g, '').slice(-10) === str(v.phone).replace(/\D/g, '').slice(-10)) e.officePhone = 'The office number is the same as the personal number';
       const born = dateOfBirthError(dob, joining);
       if (born) e.dateOfBirth = born;
       else if (minor && v.minorConfirmed !== true) e.minorConfirmed = `They are ${ageOn(dob, joining)} on the joining date: confirm they may be employed`;
@@ -315,12 +357,20 @@ export function HireWizard(p: Props) {
         else if (str(v.confirmationDate) > today) e.confirmationDate = 'Use a date up to today. A future confirmation is done from the profile on that day';
       }
       }
-    if (s === 3 && str(v.structureId)) {
+    if (s === 2) {
+      for (const [k, pick, label] of [['manager', managerPick, 'reporting manager'], ['hrManager', hrPick, 'HR manager']] as const) {
+        if (!pick.person && new Set(pick.ambiguous.map((x) => x.id)).size > 1) e[k === 'manager' ? 'managerName' : 'hrManagerName'] = `More than one person is called ${str(v[k]).trim()}: pick the ${label} from the list (with their employee ID)`;
+      }
+    }
+    if (s === 3) Object.assign(e, breakupError(salaryLines, str(v.salaryFrom), joining || today));
+    if (s === 3 && str(v.structureId) && !(hasSalary && !str(v.annualCtc).trim())) {
       if (!MONEY.test(str(v.annualCtc).replace(/,/g, ''))) e.annualCtc = 'Enter the annual CTC, such as 600000';
     }
     if (s === 4 && docBytes > MAX_UPLOAD) e.documents = 'Attach up to 10 MB here; add larger files from the profile after the hire';
-    if (s === 5 && loginMode !== 'none' && !str(v.workEmail)) e.workEmail = 'A work email is needed for a SampCrew login: it is their sign-in name';
-    if (s === 5 && loginMode === 'password' && ownPassword && !strongEnough(password)) e.initialPassword = 'Use 12+ characters with three of: lowercase, uppercase, numbers, symbols';
+    if (s === 5 && loginMode !== 'none' && !str(v.workEmail)) e.workEmail = 'A work email is needed for the invitation: it is their sign-in name';
+    if (s === 5 && arrangement === 'hybrid' && !homeDays.length) e.schedule = 'Choose the days they work from home';
+    if (s === 5 && arrangement === 'hybrid' && homeDays.length && homeDays.length >= (workingDays.length || 5)) e.schedule = 'A hybrid week has at least one office day';
+    if (s === 6 && loginMode === 'welcome' && deliverTo !== 'work' && !str(v.personalEmail).trim()) e.deliverTo = 'Add a personal email first, or send it to the work email';
     if (s === 5 && enrolments.some((x) => x.deviceUserId.trim() && !/^[A-Za-z0-9_-]{1,32}$/.test(x.deviceUserId.trim()))) e.attendanceEnrolments = 'Enrolment numbers use up to 32 letters, digits, - or _';
     return e;
   }
@@ -372,9 +422,23 @@ export function HireWizard(p: Props) {
       const e = validate(s);
       if (Object.keys(e).length) { setErrors(e); setStep(Math.min(...Object.keys(e).map((k) => FIELD_STEP[k] ?? s))); return; }
     }
-    const employee: Record<string, unknown> = { loginMode, probationMonths: Number(v.probationMonths ?? 6) };
+    const employee: Record<string, unknown> = { form: 'add_employee', loginMode: 'none', probationMonths: Number(v.probationMonths ?? 6) };
+    if (loginMode === 'welcome') employee.invitation = { deliverTo };
     if (loginMode !== 'none' && access.level !== 'employee') employee.access = accessBody(access);
-    if (loginMode === 'password' && ownPassword) employee.initialPassword = password;
+    const addr = { country: str(v.country).trim(), state: str(v.state).trim(), city: str(v.city).trim(), line1: str(v.address).trim() };
+    if (Object.values(addr).some(Boolean)) employee.address = Object.fromEntries(Object.entries(addr).filter(([, x]) => x));
+    // Department, reporting manager and HR manager: the one on the list when the name is theirs, otherwise as typed.
+    const dept = departments.find((d) => d.name.trim().toLowerCase() === departmentText.toLowerCase() && (!d.legalEntityId || d.legalEntityId === entity));
+    if (dept) employee.departmentId = dept.id; else if (departmentText) employee.departmentName = departmentText;
+    if (managerPick.person) employee.managerEmployeeId = managerPick.person.id; else if (str(v.manager).trim()) employee.managerName = str(v.manager).trim();
+    if (hrPick.person) employee.hrManagerEmployeeId = hrPick.person.id; else if (str(v.hrManager).trim()) employee.hrManagerName = str(v.hrManager).trim();
+    if (hasSalary) {
+      employee.compensation = {
+        currency: salary.currency, effectiveFrom: str(v.salaryFrom) || str(v.dateOfJoining) || today, payDayFrom: Number(v.payDayFrom) || salary.payDayFrom, payDayTo: Number(v.payDayTo) || salary.payDayTo,
+        lines: salaryLines.filter((l) => toMinor(l.monthly) > 0).map((l) => ({ ...l, monthly: l.monthly.replace(/[,\s]/g, '') })),
+      };
+    }
+    if (arrangement !== 'office' || workingDays.length) employee.schedule = { arrangement, workingDays, homeDays: arrangement === 'hybrid' ? homeDays : [] };
     if (str(v.defaultShiftId)) employee.defaultShiftId = str(v.defaultShiftId);
     const enrol = enrolments.filter((x) => x.deviceUserId.trim()).map((x) => ({ deviceUserId: x.deviceUserId.trim(), deviceId: x.deviceId || null }));
     if (enrol.length) employee.attendanceEnrolments = enrol;
@@ -401,11 +465,11 @@ export function HireWizard(p: Props) {
     if (p.onboardingOptions && docsPicked.itemIds.length) employee.onboardingDocuments = { templateId: docsPicked.templateId, itemIds: docsPicked.itemIds };
     const tpl = str(v.onboardingTemplateId);
     employee.onboardingTemplateId = tpl === 'none' ? null : tpl || undefined;
-    const salary = p.canPay && str(v.structureId)
-      ? { structureId: str(v.structureId), annualCtc: str(v.annualCtc).replace(/,/g, ''), effectiveFrom: str(v.salaryFrom) || str(v.dateOfJoining) }
+    const payroll = p.canPay && str(v.structureId)
+      ? { structureId: str(v.structureId), annualCtc: str(v.annualCtc).replace(/,/g, '') || String(Math.round(salaryTotals.ctcAnnual / 100)), effectiveFrom: str(v.salaryFrom) || str(v.dateOfJoining) }
       : null;
     const fd = new FormData();
-    fd.set('payload', JSON.stringify({ employee, salary, draftId, documents: docs.map((d) => ({ category: d.category, title: d.title.trim() || d.file.name, visibility: d.hrOnly ? 'hr_only' : 'employee' })) }));
+    fd.set('payload', JSON.stringify({ employee, salary: payroll, draftId, documents: docs.map((d) => ({ category: d.category, title: d.title.trim() || d.file.name, visibility: d.hrOnly ? 'hr_only' : 'employee' })) }));
     fd.set('idempotencyKey', idem.current);
     for (const d of docs) fd.append('documents', d.file, d.file.name);
     if (photo) fd.set('photo', photo, photo.name);
@@ -420,10 +484,10 @@ export function HireWizard(p: Props) {
         if (steps.length) setStep(Math.min(...steps));
         return;
       }
-      const { employeeId, inviteUrl, warnings, login } = r.data;
+      const { employeeId, inviteUrl, warnings, login, invitation } = r.data;
       p.onClose();
-      // With an invitation link or a temporary password to hand over, or something left to finish, stay here; otherwise open the new profile.
-      if (inviteUrl || login || warnings.length) { p.onDone({ inviteUrl, warnings, name, login }); router.refresh(); }
+      // With an invitation sent, a temporary password to hand over, or something left to finish, stay here; otherwise open the new profile.
+      if (inviteUrl || login || invitation || warnings.length) { p.onDone({ inviteUrl, warnings, name, login, invitation, employeeId }); router.refresh(); }
       else router.push(`/employees/${employeeId}`);
     });
   };
@@ -432,7 +496,6 @@ export function HireWizard(p: Props) {
   const deptOptions = departments.filter((d) => !d.legalEntityId || d.legalEntityId === entity);
   const locOptions = locations.filter((l) => l.legalEntityId === entity);
   const lookup = <T extends { id: string; name: string }>(list: T[], id: unknown) => list.find((x) => x.id === id)?.name ?? '—';
-  const manager = p.managers.find((m) => m.id === v.managerEmployeeId);
   const structure = p.structures.find((s) => s.id === v.structureId);
   const shift = shifts?.find((x) => x.id === v.defaultShiftId);
   const FIELD_OF: Record<Kind, string> = { department: 'departmentId', location: 'locationId', shift: 'defaultShiftId' };
@@ -447,12 +510,12 @@ export function HireWizard(p: Props) {
       const ent = p.entities.find((x) => x.id === entity);
       const r = kind === 'department' ? await createDepartmentAction(n, null)
           : kind === 'location' ? await createLocationAction(n, entity, ent?.countryCode ?? 'IN', ent?.timezone ?? 'Asia/Kolkata')
-            : await createShiftAction(n, shiftTimes.start, shiftTimes.end);
+            : await createShiftAction(n, shiftTimes.start, shiftTimes.end, shiftTimes.flex);
       if (!r.ok || !r.data) { setErrors((e) => ({ ...e, [FIELD_OF[kind]]: r.ok ? 'Could not add it' : (Object.values(r.fieldErrors ?? {})[0] ?? r.message) })); return; }
       const row = r.data as { id: string; name: string; code?: string; startTime?: string; endTime?: string };
       if (kind === 'department') setDepartments((d) => [...d, { id: row.id, name: row.name, code: null, parentId: null, legalEntityId: null, businessUnitId: null, headMembershipId: null, memberCount: 0 }]);
       else if (kind === 'location') setLocations((l) => [...l, { id: row.id, name: row.name, code: null, kind: 'office', legalEntityId: entity, timezone: ent?.timezone ?? '', city: null, region: null, countryCode: ent?.countryCode ?? '', latitude: null, longitude: null, geofenceRadiusM: null, addressLine: null, postalCode: null }]);
-      else setShifts((x) => [...(x ?? []), { id: row.id, name: row.name, code: row.code ?? '', startTime: row.startTime ?? shiftTimes.start, endTime: row.endTime ?? shiftTimes.end }]);
+      else setShifts((x) => [...(x ?? []), { id: row.id, name: row.name, code: row.code ?? '', startTime: row.startTime ?? shiftTimes.start, endTime: row.endTime ?? shiftTimes.end, flexMinutes: shiftTimes.flex }]);
       set(FIELD_OF[kind], row.id);
       setErrors((e) => ({ ...e, [FIELD_OF[kind]]: '' }));
       setAdding(null);
@@ -470,6 +533,10 @@ export function HireWizard(p: Props) {
           <Input aria-label="Shift starts" type="time" value={shiftTimes.start} onChange={(e) => setShiftTimes((t) => ({ ...t, start: e.target.value }))} className="w-28" />
           <span className="text-xs text-fg-subtle">to</span>
           <Input aria-label="Shift ends" type="time" value={shiftTimes.end} onChange={(e) => setShiftTimes((t) => ({ ...t, end: e.target.value }))} className="w-28" />
+          <Select aria-label="Fixed or flexible" value={String(shiftTimes.flex)} onChange={(e) => setShiftTimes((t) => ({ ...t, flex: Number(e.target.value) }))} className="w-auto" data-testid="new-shift-flex">
+            <option value="0">Fixed start</option>
+            {[30, 60, 90, 120, 180].map((m) => <option key={m} value={m}>Flexible: start within {m >= 60 ? `${m / 60} h` : `${m} min`}</option>)}
+          </Select>
         </>
       )}
       <Button size="sm" onClick={() => addOption(kind)} loading={pending}>Add</Button>
@@ -480,7 +547,6 @@ export function HireWizard(p: Props) {
       <Plus className="size-3.5" /> New {kind}
     </button>
   ));
-  const template = str(v.onboardingTemplateId) === 'none' ? 'No checklist' : lookup(p.templates, v.onboardingTemplateId || p.templates.find((t) => t.isDefault)?.id);
 
   return (
     <Dialog
@@ -495,7 +561,7 @@ export function HireWizard(p: Props) {
           <span className="flex-1" />
           {step > 0 && <Button variant="secondary" onClick={() => go(step - 1)} disabled={pending}>Back</Button>}
           {last ? (
-            <Button type="submit" form="hire-form" loading={pending}>Add employee</Button>
+            <Button type="submit" form="hire-form" loading={pending} data-testid="hire-submit">{loginMode === 'welcome' ? <><Mail className="size-4" /> Send invitation</> : 'Add employee'}</Button>
           ) : (
             <Button onClick={() => go(step + 1)} loading={pending}>{step === 0 && matches && checkedKey === dupKey && matches.some((m) => !nameOnly(m)) ? 'This is a different person' : `Next: ${HIRE_STEPS[step + 1]}`}</Button>
           )}
@@ -587,8 +653,11 @@ export function HireWizard(p: Props) {
                 />
               )}
             </Field>}
-            {show('phone') && <Field label={lab('phone', 'Phone')} required={req('phone')} error={errors.phone} hint={errors.phone ? undefined : ruleHint('phone') ?? (country === 'IN' || !country ? 'With the country code, such as +91 98201 23456' : `With the country code, or a local ${country} number`)}>
+            {show('phone') && <Field label={lab('phone', 'Personal phone number')} required={req('phone')} error={errors.phone} hint={errors.phone ? undefined : ruleHint('phone') ?? (country === 'IN' || !country ? 'With the country code, such as +91 98201 23456' : `With the country code, or a local ${country} number`)}>
               {(f) => <Input {...f} name="phone" type="tel" inputMode="tel" autoComplete="off" maxLength={40} placeholder={ph('phone')} value={str(v.phone)} onChange={(e) => set('phone', e.target.value)} onBlur={() => { const m = phoneError(str(v.phone), country); if (m) setErrors((er) => ({ ...er, phone: m })); }} />}
+            </Field>}
+            {show('officePhone') && <Field label={lab('officePhone', 'Office phone number')} required={req('officePhone')} error={errors.officePhone} hint={errors.officePhone ? undefined : ruleHint('officePhone') ?? 'Optional. A desk or office mobile, different from the personal number'}>
+              {(f) => <Input {...f} name="officePhone" type="tel" inputMode="tel" autoComplete="off" maxLength={40} placeholder={ph('officePhone')} value={str(v.officePhone)} onChange={(e) => set('officePhone', e.target.value)} />}
             </Field>}
             {minor && (
               <div className="sm:col-span-2">
@@ -627,18 +696,20 @@ export function HireWizard(p: Props) {
             {show('gender') && <Field label={lab('gender', 'Gender')} required={req('gender')} hint={ruleHint('gender')} error={errors.gender}>
               {(f) => (
                 <Select {...f} name="gender" value={str(v.gender)} onChange={(e) => set('gender', e.target.value)}>
-                  <option value="">Not recorded</option><option value="female">Female</option><option value="male">Male</option><option value="non_binary">Non-binary</option><option value="undisclosed">Prefer not to say</option>
+                  <option value="">Not recorded</option>{HIRE_GENDER_OPTIONS.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
                 </Select>
               )}
             </Field>}
-            {extraFields.length > 0 && (
-              <fieldset className="grid grid-cols-1 gap-4 sm:col-span-2 sm:grid-cols-2" data-testid="hire-custom-fields">
-                <legend className="mb-1 text-[0.8125rem] font-medium">Additional details</legend>
-                {extraFields.map((f) => (
-                  <FieldInput key={f.id} r={{ field: f, value: extraValues[f.key] ?? null, text: '', editable: true, fits: true }} value={extraValues[f.key] ?? null} onChange={(x) => setExtra(f.key, x)} error={errors[`customFields.${f.key}`] || undefined} entity="employee" recordId="" />
-                ))}
+            {(show('country') || show('state') || show('city') || show('address')) && (
+              <fieldset className="grid grid-cols-1 gap-4 sm:col-span-2 sm:grid-cols-3" data-testid="hire-address">
+                <legend className="mb-1 text-[0.8125rem] font-medium">Where they live</legend>
+                {show('country') && <Field label={lab('country', 'Country')} required={req('country')} error={errors.country}>{(f) => <Input {...f} name="country" autoComplete="off" maxLength={60} placeholder={ph('country', 'India')} value={str(v.country)} onChange={(e) => set('country', e.target.value)} />}</Field>}
+                {show('state') && <Field label={lab('state', 'State')} required={req('state')} error={errors.state}>{(f) => <Input {...f} name="state" autoComplete="off" maxLength={80} placeholder={ph('state', 'Haryana')} value={str(v.state)} onChange={(e) => set('state', e.target.value)} />}</Field>}
+                {show('city') && <Field label={lab('city', 'City')} required={req('city')} error={errors.city}>{(f) => <Input {...f} name="city" autoComplete="off" maxLength={80} placeholder={ph('city', 'Gurugram')} value={str(v.city)} onChange={(e) => set('city', e.target.value)} />}</Field>}
+                {show('address') && <Field label={lab('address', 'Full address')} required={req('address')} error={errors.address} className="sm:col-span-3">{(f) => <Input {...f} name="address" autoComplete="off" maxLength={200} placeholder={ph('address', 'House, street, area and PIN code')} value={str(v.address)} onChange={(e) => set('address', e.target.value)} />}</Field>}
               </fieldset>
             )}
+            {extraBlock('Personal details')}
             <div className="flex items-center gap-3 sm:col-span-2">
               {photoPreview
                 // eslint-disable-next-line @next/next/no-img-element
@@ -788,55 +859,82 @@ export function HireWizard(p: Props) {
                 )}
               </>
             )}
+            {extraBlock('Employment')}
           </>
         )}
 
         {step === 2 && (
           <>
-            {show('departmentId') && <Field label={lab('departmentId', 'Department')} required={req('departmentId')} hint={ruleHint('departmentId')} error={errors.departmentId}>
-              {(f) => <Select {...f} name="departmentId" value={str(v.departmentId)} onChange={(e) => set('departmentId', e.target.value)}><option value="">None</option>{deptOptions.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</Select>}
+            {show('departmentId') && <Field label={lab('departmentId', 'Department')} required={req('departmentId')} error={errors.departmentId || errors.departmentName}
+              hint={departmentText && !deptOptions.some((d) => d.name.toLowerCase() === departmentText.toLowerCase()) ? `"${departmentText}" is new: it is added to your departments with this hire` : ruleHint('departmentId') ?? 'Pick from the list or type a new one'}>
+              {(f) => (
+                <>
+                  <Input {...f} name="department" list="hire-departments" autoComplete="off" maxLength={120} placeholder={ph('departmentId', 'e.g. Market Research')} value={str(v.department)} onChange={(e) => { set('department', e.target.value); setErrors((er) => ({ ...er, departmentName: '' })); }} />
+                  <datalist id="hire-departments">{deptOptions.map((d) => <option key={d.id} value={d.name} />)}</datalist>
+                </>
+              )}
             </Field>}
-            {show('departmentId') && addInline('department')}
             {show('locationId') && <Field label={lab('locationId', 'Location')} required={req('locationId')} hint={ruleHint('locationId')} error={errors.locationId}>
               {(f) => <Select {...f} name="locationId" value={str(v.locationId)} onChange={(e) => set('locationId', e.target.value)}><option value="">None</option>{locOptions.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</Select>}
             </Field>}
             {show('locationId') && addInline('location')}
-            {show('managerEmployeeId') && <Field label={lab('managerEmployeeId', 'Reports to')} required={req('managerEmployeeId')} hint={ruleHint('managerEmployeeId')} error={errors.managerEmployeeId} className="sm:col-span-2">
-              {(f) => <Select {...f} name="managerEmployeeId" value={str(v.managerEmployeeId)} onChange={(e) => set('managerEmployeeId', e.target.value)}><option value="">No manager</option>{p.managers.map((m) => <option key={m.id} value={m.id}>{m.displayName} ({m.employeeCode})</option>)}</Select>}
+            <datalist id="hire-people">{p.managers.filter((m) => m.status !== 'exited').map((m) => <option key={m.id} value={`${m.firstName} ${m.lastName ?? ''}`.trim()} label={`${m.employeeCode}${m.workEmail ? ` · ${m.workEmail}` : ''}`} />)}</datalist>
+            {show('managerEmployeeId') && <Field label={lab('managerEmployeeId', 'Reporting manager')} required={req('managerEmployeeId')} error={errors.managerEmployeeId || errors.managerName}
+              hint={managerPick.person ? `Linked to ${legalOf(managerPick.person.id)} (${managerPick.person.code}): they will see this person on their team and approve their leave and attendance` : str(v.manager).trim() ? (managerPick.ambiguous.length > 1 ? 'More than one person has this name: add their employee ID, such as Name (EMP-001)' : 'Not in SampCrew yet: the name is kept as written') : ruleHint('managerEmployeeId') ?? 'Type their name, or pick someone from the list'}>
+              {(f) => <Input {...f} name="manager" list="hire-people" autoComplete="off" maxLength={160} placeholder={ph('managerEmployeeId', 'e.g. Priya Nair')} value={str(v.manager)} onChange={(e) => { set('manager', e.target.value); setErrors((er) => ({ ...er, managerName: '' })); }} data-testid="hire-manager" />}
             </Field>}
-            {manager && <p className="text-[0.8125rem] text-fg-muted sm:col-span-2">{manager.displayName} will see this person on their team and approve their leave and attendance.</p>}
+            {show('hrManager') && <Field label={lab('hrManager', 'HR manager')} required={req('hrManager')} error={errors.hrManager || errors.hrManagerName}
+              hint={hrPick.person ? `Linked to ${legalOf(hrPick.person.id)} (${hrPick.person.code}). Questions from the welcome email go to them` : str(v.hrManager).trim() ? (hrPick.ambiguous.length > 1 ? 'More than one person has this name: add their employee ID' : 'Not in SampCrew yet: the name is kept as written') : ruleHint('hrManager') ?? 'The HR person who looks after them'}>
+              {(f) => <Input {...f} name="hrManager" list="hire-people" autoComplete="off" maxLength={160} placeholder={ph('hrManager', 'e.g. Meera Iyer')} value={str(v.hrManager)} onChange={(e) => { set('hrManager', e.target.value); setErrors((er) => ({ ...er, hrManagerName: '' })); }} data-testid="hire-hr-manager" />}
+            </Field>}
+            {extraBlock('Department & reporting')}
           </>
         )}
 
-        {step === 3 && (p.canPay ? (
-          p.structures.length ? (
-            <>
-              <Field label="Salary structure" error={errors.structureId}>
-                {(f) => <Select {...f} name="structureId" value={str(v.structureId)} onChange={(e) => set('structureId', e.target.value)}><option value="">Set salary later</option>{p.structures.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select>}
-              </Field>
-              {str(v.structureId) && (
-                <>
-                  <Field label="Annual CTC" required error={errors.annualCtc} hint={MONEY.test(str(v.annualCtc).replace(/,/g, '')) ? `About ${Math.round(Number(str(v.annualCtc).replace(/,/g, '')) / 12).toLocaleString()} a month before deductions` : undefined}>
-                    {(f) => <Input {...f} name="annualCtc" inputMode="decimal" value={str(v.annualCtc)} onChange={(e) => set('annualCtc', e.target.value)} />}
+        {step === 3 && (
+          <>
+            {show('compensation') ? (
+              <SalaryBreakupEditor
+                currency={salary.currency}
+                lines={salaryLines}
+                onLines={setSalaryLines}
+                effectiveFrom={str(v.salaryFrom)}
+                onEffectiveFrom={(d) => { set('salaryFrom', d); setErrors((e) => ({ ...e, 'compensation.effectiveFrom': '' })); }}
+                payDayFrom={Number(v.payDayFrom) || salary.payDayFrom}
+                payDayTo={Number(v.payDayTo) || salary.payDayTo}
+                onPayDays={(from, to) => { set('payDayFrom', from); set('payDayTo', to); }}
+                joining={joining || today}
+                errors={errors}
+                canSetUp={salary.canChange}
+              />
+            ) : (
+              <p className="text-[0.8125rem] text-fg-muted sm:col-span-2">The salary breakup is not asked on this form. It can be added on the profile after the hire.</p>
+            )}
+            {p.canPay && p.structures.length > 0 && (
+              <details className="rounded-xl border border-border p-3 sm:col-span-2" open={Boolean(str(v.structureId))}>
+                <summary className="cursor-pointer text-[0.8125rem] font-medium">Payroll salary structure (optional)</summary>
+                <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <Field label="Salary structure" error={errors.structureId} hint="For payroll runs. The breakup above stays the HR record.">
+                    {(f) => <Select {...f} name="structureId" value={str(v.structureId)} onChange={(e) => set('structureId', e.target.value)}><option value="">Set in Payroll later</option>{p.structures.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select>}
                   </Field>
-                  <Field label="Salary from" hint="Defaults to the joining date">{(f) => <Input {...f} name="salaryFrom" type="date" value={str(v.salaryFrom)} onChange={(e) => set('salaryFrom', e.target.value)} />}</Field>
-                  {structure && <p className="text-[0.8125rem] text-fg-muted sm:col-span-2">Splits into {structure.lines.map((l) => l.name).join(', ')}. Statutory deductions follow the structure&apos;s rules.</p>}
-                </>
-              )}
-            </>
-          ) : (
-            <p className="text-[0.8125rem] text-fg-muted sm:col-span-2">No salary structures yet. <Link className="text-accent hover:underline" href="/payroll/structures">Create one in Payroll</Link>, then set this person&apos;s pay from Payroll, Salaries.</p>
-          )
-        ) : (
-          <p className="text-[0.8125rem] text-fg-muted sm:col-span-2">The payroll team sets pay after the hire. You don&apos;t have access to salaries.</p>
-        ))}
+                  {str(v.structureId) && (
+                    <Field label="Annual CTC for payroll" error={errors.annualCtc} hint={hasSalary ? `Left empty: ${moneyLabel(salaryTotals.ctcAnnual, salary.currency)} from the breakup` : undefined}>
+                      {(f) => <Input {...f} name="annualCtc" inputMode="decimal" value={str(v.annualCtc)} onChange={(e) => set('annualCtc', e.target.value)} />}
+                    </Field>
+                  )}
+                  {structure && <p className="text-xs text-fg-muted sm:col-span-2">Splits into {structure.lines.map((l) => l.name).join(', ')}. Statutory deductions follow the structure&apos;s rules.</p>}
+                </div>
+              </details>
+            )}
+            {extraBlock('Compensation')}
+          </>
+        )}
 
         {step === 4 && p.onboardingOptions && (
           <div className="space-y-2 sm:col-span-2" data-testid="hire-onboarding-documents">
-            <h4 className="text-xs font-semibold uppercase tracking-wide text-fg-subtle">Onboarding documents to ask for</h4>
-            <p className="text-xs text-fg-subtle">Each one becomes a task for {str(v.firstName).trim() || 'them'} with a notification. Their uploads come back to HR to approve or reject. Choose no documents to skip this.</p>
-            <DocumentPicker options={p.onboardingOptions} value={docsPicked} onChange={setDocsPicked} />
-            {docsPicked.itemIds.length > 0 && <button type="button" className="text-xs text-fg-subtle hover:text-danger" onClick={() => setDocsPicked({ templateId: null, itemIds: [] })}>Ask for no onboarding documents</button>}
+            <h4 className="text-xs font-semibold uppercase tracking-wide text-fg-subtle">Documents {str(v.firstName).trim() || 'they'} should upload</h4>
+            <p className="text-xs text-fg-subtle">Tick the documents to ask for. They are listed in the welcome email and in {str(v.firstName).trim() || 'their'}&apos;s portal; each upload comes back to HR to approve, and onboarding is complete when all are approved.</p>
+            <DocumentPicker options={p.onboardingOptions} value={docsPicked} onChange={setDocsPicked} plain />
             <h4 className="pt-2 text-xs font-semibold uppercase tracking-wide text-fg-subtle">Files you already have</h4>
           </div>
         )}
@@ -882,28 +980,41 @@ export function HireWizard(p: Props) {
           <>
             {p.canAttendance && (
               <>
-                <h4 className="text-xs font-semibold uppercase tracking-wide text-fg-subtle sm:col-span-2">Attendance registration</h4>
+                <h4 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-fg-subtle sm:col-span-2"><CalendarClock className="size-3.5" /> Working timing</h4>
                 {shifts ? (
-                  <Field label="Usual shift" error={errors.defaultShiftId} className="sm:col-span-2" hint="Rosters and day-by-day assignments still take priority">
-                    {(f) => <Select {...f} name="defaultShiftId" value={str(v.defaultShiftId)} onChange={(e) => set('defaultShiftId', e.target.value)}><option value="">Location default</option>{shifts.map((x) => <option key={x.id} value={x.id}>{x.name} ({x.startTime} to {x.endTime})</option>)}</Select>}
+                  <Field label="Timing" error={errors.defaultShiftId} className="sm:col-span-2" hint={shift ? timingLabel(shift) : 'Rosters and day-by-day assignments still take priority'}>
+                    {(f) => <Select {...f} name="defaultShiftId" value={str(v.defaultShiftId)} onChange={(e) => set('defaultShiftId', e.target.value)}><option value="">Location default</option>{shifts.map((x) => <option key={x.id} value={x.id}>{x.name} ({x.flexMinutes ? 'flexible, ' : ''}{x.startTime} to {x.endTime})</option>)}</Select>}
                   </Field>
                 ) : null}
                 {shifts && addInline('shift')}
-                {p.devices ? (
-                  <>
-                    <EnrolmentRows rows={enrolments} setRows={setEnrolments} devices={p.devices} />
-                    {errors.attendanceEnrolments && <p className="text-xs text-danger sm:col-span-2">{errors.attendanceEnrolments}</p>}
-                  </>
-                ) : (
-                  <p className="text-xs text-fg-muted sm:col-span-2">Web and mobile punching work from the joining date. Attendance machine enrolment numbers are added by someone who manages the machines.</p>
-                )}
               </>
             )}
-            <div className="sm:col-span-2">
-              <LoginModeChoice mode={loginMode} onChange={(m) => set('loginMode', m)} full={p.loginsFull} />
-              {loginMode === 'password' && <div className="mt-3"><OwnPassword own={ownPassword} setOwn={setOwnPassword} password={password} setPassword={(x) => { setPassword(x); setErrors((e) => ({ ...e, initialPassword: '' })); }} error={errors.initialPassword} /></div>}
-              {errors.workEmail && <p className="mt-1 text-xs text-danger">{errors.workEmail} <button type="button" className="text-accent hover:underline" onClick={() => setStep(0)}>Add it</button></p>}
-            </div>
+            <WorkWeekPicker arrangement={arrangement} workingDays={workingDays} homeDays={homeDays} error={errors.schedule}
+              onChange={(x) => { set('arrangement', x.arrangement); set('workingDays', JSON.stringify(x.workingDays)); set('homeDays', JSON.stringify(x.homeDays)); setErrors((e) => ({ ...e, schedule: '' })); }} />
+            {p.canAttendance && (p.devices ? (
+              <>
+                <EnrolmentRows rows={enrolments} setRows={setEnrolments} devices={p.devices} />
+                {errors.attendanceEnrolments && <p className="text-xs text-danger sm:col-span-2">{errors.attendanceEnrolments}</p>}
+              </>
+            ) : (
+              <p className="text-xs text-fg-muted sm:col-span-2">Web and mobile punching work from the joining date. Attendance machine enrolment numbers are added by someone who manages the machines.</p>
+            ))}
+            <h4 className="mt-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-fg-subtle sm:col-span-2"><KeyRound className="size-3.5" /> SampCrew access</h4>
+            <fieldset className="grid grid-cols-1 gap-2 sm:col-span-2 sm:grid-cols-2" data-testid="hire-login">
+              <legend className="sr-only">SampCrew login</legend>
+              {p.loginsFull && <p className="rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-fg sm:col-span-2" data-testid="login-limit-reached">{p.loginsFull}</p>}
+              {([['welcome', 'Send an invitation', 'A welcome email with their sign-in name (the work email) and a temporary password. They choose their own password at first sign-in.', Mail], ['none', 'Add without inviting', 'Keep the employee record only. Send the invitation later from their profile.', X]] as const).map(([key, title, body, Icon]) => {
+                const off = key === 'welcome' && !!p.loginsFull;
+                return (
+                  <label key={key} className={cn('flex items-start gap-3 rounded-xl border p-3 text-[0.8125rem]', off ? 'cursor-not-allowed opacity-50' : 'cursor-pointer', loginMode === key ? 'border-accent bg-accent/5 ring-1 ring-accent/30' : 'border-border hover:bg-bg-subtle')}>
+                    <input type="radio" name="loginMode" value={key} checked={loginMode === key} disabled={off} onChange={() => set('loginMode', key)} className="mt-0.5 accent-[var(--accent)]" />
+                    <Icon className="mt-0.5 size-4 text-fg-muted" aria-hidden />
+                    <span><span className="block font-medium text-fg">{title}</span><span className="block text-xs text-fg-muted">{body}</span></span>
+                  </label>
+                );
+              })}
+              {errors.workEmail && <p className="text-xs text-danger sm:col-span-2">{errors.workEmail} <button type="button" className="text-accent hover:underline" onClick={() => setStep(0)}>Add it</button></p>}
+            </fieldset>
             {p.accessChoice && loginMode !== 'none' ? (
               <div className="rounded-lg border border-border p-4 sm:col-span-2" data-testid="hire-access">
                 <AccessEditor value={access} onChange={setAccess} canGiveSuper={p.accessChoice.canGiveSuper} hrWorkspaces={p.accessChoice.hrWorkspaces} entities={p.entities} departments={p.departments} />
@@ -914,61 +1025,65 @@ export function HireWizard(p: Props) {
             {loginMode !== 'none' && access.level === 'employee' && (
               <p className="text-xs text-fg-muted sm:col-span-2" data-testid="hire-basics-note">Their login gets the Employee Workspace basics (attendance, leave, requests, payslips and the rest). Only the Super Workspace can give more, under Workspaces.</p>
             )}
-            <Field label="Onboarding checklist" className="sm:col-span-2">
-              {(f) => (
-                <Select {...f} name="onboardingTemplateId" value={str(v.onboardingTemplateId)} onChange={(e) => set('onboardingTemplateId', e.target.value)}>
-                  {p.templates.map((t) => <option key={t.id} value={t.id}>{t.name}{t.isDefault ? ' (default)' : ''}</option>)}
-                  <option value="none">No checklist</option>
-                </Select>
-              )}
-            </Field>
+            {extraBlock('Attendance & access')}
           </>
         )}
 
         {step === 6 && (
-          <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-[0.8125rem] sm:col-span-2 sm:grid-cols-2">
-            <Summary label="Name" value={name || '—'} onEdit={() => setStep(0)} />
-            <Summary label="Work email" value={str(v.workEmail) || '—'} onEdit={() => setStep(0)} />
-            <Summary
-              label="Joining"
-              value={existing
-                ? `Already working here since ${joining}${str(v.employeeCode).trim() ? ` · code ${str(v.employeeCode).trim()}` : ''} · ${confirmedOn && confirmedOn <= today ? `confirmed ${confirmedOn}` : `on probation until ${probationEnd ?? joining}`}`
-                : `${joining} · ${TYPE_LABEL[str(v.employmentType)] ?? ''} · ${Number(v.probationMonths) ? `${v.probationMonths} months probation` : 'confirmed on joining'}`}
-              onEdit={() => setStep(1)}
-            />
-            <Summary label="Entity and designation" value={`${lookup(p.entities, v.legalEntityId)} · ${designationMatch?.name ?? (designationText ? `${designationText} (new)` : '—')}`} onEdit={() => setStep(1)} />
-            {dob && <Summary label="Date of birth" value={`${dob} · ${ageOn(dob, joining)} on joining${minor ? ', a minor: employment confirmed' : ''}`} onEdit={() => setStep(0)} />}
-            {existing && p.availableAssets && handOver.length > 0 && <Summary label="Assets they hold" value={handOver.map((id) => p.availableAssets?.find((a) => a.id === id)?.assetCode ?? id).join(', ')} onEdit={() => setStep(1)} />}
-            <Summary label="Department and location" value={`${lookup(departments, v.departmentId)} · ${lookup(locations, v.locationId)}`} onEdit={() => setStep(2)} />
-            <Summary label="Reports to" value={manager?.displayName ?? 'No manager'} onEdit={() => setStep(2)} />
-            <Summary label="Pay" value={structure ? `${structure.name}, ${Number(str(v.annualCtc).replace(/,/g, '')).toLocaleString()} a year` : 'Set later'} onEdit={() => setStep(3)} />
-            <Summary label="Documents" value={docs.length ? docs.map((d) => d.title || d.file.name).join(', ') : 'None'} onEdit={() => setStep(4)} />
-            {p.onboardingOptions && <Summary label="Onboarding documents" value={docsPicked.itemIds.length ? `${docsPicked.itemIds.length} documents${docsPicked.templateId ? ` from ${p.onboardingOptions.templates.find((t) => t.id === docsPicked.templateId)?.name ?? 'the template'}` : ''}` : 'None asked for'} onEdit={() => setStep(4)} />}
-            <Summary label="Photo" value={photo ? photo.name : 'None'} onEdit={() => setStep(0)} />
-            {p.canAttendance && <Summary label="Attendance" value={`${shift ? shift.name : 'Location default shift'} · ${enrolments.filter((x) => x.deviceUserId.trim()).map((x) => x.deviceUserId.trim()).join(', ') || 'no machine enrolment'}`} onEdit={() => setStep(5)} />}
-            <Summary label="Onboarding" value={template} onEdit={() => setStep(5)} />
-            {loginMode !== 'none' && <Summary label="Workspace access" value={LEVEL_OPTIONS.find((l) => l.value === access.level)?.label ?? 'Employee Workspace'} onEdit={() => setStep(5)} />}
-            <Summary label="SampCrew login" value={loginMode === 'invite' ? `Invitation to ${str(v.workEmail)}` : loginMode === 'password' ? `Created now for ${str(v.workEmail)} with a temporary password` : 'No login for now'} onEdit={() => setStep(5)} />
-            {checkedKey === dupKey && matches === null && <p className="flex items-center gap-1.5 text-success sm:col-span-2"><Check className="size-3.5" /> No existing record matches this person.</p>}
+          <div className="grid gap-3 sm:col-span-2" data-testid="hire-review">
+            <ReviewCard title="Personal details" icon={User} onEdit={() => setStep(0)} testId="review-personal" rows={[
+              ['Name', name || null], ['Preferred name', str(v.preferredName) || null], ['Date of birth', dob ? `${dob} (${ageOn(dob, joining || today)} on joining)` : null],
+              ['Gender', HIRE_GENDER_OPTIONS.find((g) => g.value === v.gender)?.label ?? null], ['Personal phone', str(v.phone) || null], ['Office phone', str(v.officePhone) || null],
+              ['Work email (sign-in)', str(v.workEmail) || null], ['Personal email', str(v.personalEmail) || null],
+              ['Address', [str(v.address), str(v.city), str(v.state), str(v.country)].filter(Boolean).join(', ') || null], ['Photo', photo ? photo.name : null],
+            ]} />
+            <ReviewCard title="Employment" icon={Briefcase} onEdit={() => setStep(1)} rows={[
+              ['Joining date', existing ? `${joining} (already working here)` : joining || today], ['Designation', designationMatch?.name ?? (designationText ? `${designationText} (new)` : null)],
+              ['Employment type', TYPE_LABEL[str(v.employmentType)] ?? null], ['Probation', Number(v.probationMonths) ? `${v.probationMonths} months, until ${probationEnd}` : 'None: confirmed on joining'],
+              ['Employee ID', str(v.employeeCode).trim() || (nextCode ? `${nextCode} (next in series)` : 'Next in series')], ['Legal entity', p.entities.length > 1 ? lookup(p.entities, v.legalEntityId) : null],
+              ['Grade', str(v.grade) || null], ['Assets they hold', existing && handOver.length ? handOver.map((id) => p.availableAssets?.find((a) => a.id === id)?.assetCode ?? id).join(', ') : null],
+            ]} />
+            <ReviewCard title="Department & reporting" icon={Network} onEdit={() => setStep(2)} rows={[
+              ['Department', departmentText ? `${departmentText}${deptOptions.some((d) => d.name.toLowerCase() === departmentText.toLowerCase()) ? '' : ' (new)'}` : null],
+              ['Location', str(v.locationId) ? lookup(locations, v.locationId) : null],
+              ['Reporting manager', str(v.manager).trim() ? (managerPick.person ? `${legalOf(managerPick.person.id)} (${managerPick.person.code})` : `${str(v.manager).trim()} (as written)`) : null],
+              ['HR manager', str(v.hrManager).trim() ? (hrPick.person ? `${legalOf(hrPick.person.id)} (${hrPick.person.code})` : `${str(v.hrManager).trim()} (as written)`) : null],
+            ]} />
+            <ReviewCard title="Compensation" icon={Wallet} onEdit={() => setStep(3)} testId="review-compensation" rows={hasSalary ? [
+              ['Annual CTC', moneyLabel(salaryTotals.ctcAnnual, salary.currency)], ['Gross a month', moneyLabel(salaryTotals.grossMonthly, salary.currency)],
+              ['Breakup', salaryLines.filter((l) => toMinor(l.monthly) > 0).map((l) => `${l.label} ${moneyLabel(toMinor(l.monthly), salary.currency)}`).join(' · ')],
+              ['Effective from', str(v.salaryFrom) || joining || today], ['Paid', payWindowLabel(Number(v.payDayFrom) || salary.payDayFrom, Number(v.payDayTo) || salary.payDayTo).toLowerCase()],
+              ['Payroll structure', structure ? structure.name : null],
+            ] : [['Salary', 'Not entered: add it on the profile later']]} />
+            <ReviewCard title="Documentation" icon={FileText} onEdit={() => setStep(4)} rows={[
+              ['To upload', p.onboardingOptions ? (docsPicked.itemIds.length ? `${docsPicked.itemIds.length}: ${docsPicked.itemIds.map((id) => p.onboardingOptions!.items.find((i) => i.id === id)?.name).filter(Boolean).slice(0, 6).join(', ')}${docsPicked.itemIds.length > 6 ? ` and ${docsPicked.itemIds.length - 6} more` : ''}` : 'None asked for') : null],
+              ['Files attached now', docs.length ? docs.map((d) => d.title || d.file.name).join(', ') : null],
+            ]} />
+            <ReviewCard title="Attendance & access" icon={CalendarClock} onEdit={() => setStep(5)} rows={[
+              ['Timing', p.canAttendance ? (shift ? `${shift.name}: ${timingLabel(shift)}` : 'Location default') : null],
+              ['Works', `${WORK_ARRANGEMENT_LABEL[arrangement]}${workingDays.length ? `, ${weekdaysLabel(workingDays)}` : ''}${arrangement === 'hybrid' && homeDays.length ? ` (home on ${weekdaysLabel(homeDays)})` : ''}`],
+              ['Machine enrolment', enrolments.filter((x) => x.deviceUserId.trim()).map((x) => x.deviceUserId.trim()).join(', ') || null],
+              ['Workspace access', loginMode !== 'none' ? (LEVEL_OPTIONS.find((l) => l.value === access.level)?.label ?? 'Employee Workspace') : null],
+              ['SampCrew login', loginMode === 'welcome' ? `Invitation with a temporary password, sign-in ${str(v.workEmail) || '(work email)'}` : 'Not invited yet'],
+            ]} />
+            {extraFields.length > 0 && <ReviewCard title="More details" onEdit={() => setStep(0)} rows={extraFields.map((f) => [f.label, extraValues[f.key] === undefined || extraValues[f.key] === null || extraValues[f.key] === '' ? null : Array.isArray(extraValues[f.key]) ? (extraValues[f.key] as unknown[]).join(', ') : String(extraValues[f.key])])} />}
+            {loginMode === 'welcome' && (
+              <div className="rounded-xl border border-accent/30 bg-accent/5 p-4">
+                <DeliveryChoice value={deliverTo} onChange={(d) => { set('deliverTo', d); setErrors((e) => ({ ...e, deliverTo: '' })); }} workEmail={str(v.workEmail)} personalEmail={str(v.personalEmail)} error={errors.deliverTo} />
+                <p className="mt-2 text-xs text-fg-muted">The email welcomes {str(v.firstName).trim() || 'them'} to the company and gives their sign-in name ({str(v.workEmail) || 'the work email'}), a temporary password, how to sign in and set a new password, {docsPicked.itemIds.length ? `the ${docsPicked.itemIds.length} documents to upload` : 'what happens next'} and who to contact. {deliverTo === 'both' ? 'Each address gets its own copy.' : ''}</p>
+              </div>
+            )}
+            {checkedKey === dupKey && matches === null && <p className="flex items-center gap-1.5 text-[0.8125rem] text-success"><Check className="size-3.5" /> No existing record matches this person.</p>}
             {checkedKey === dupKey && matches && (
-              <p className="flex items-center gap-1.5 text-warning sm:col-span-2">
+              <p className="flex items-center gap-1.5 text-[0.8125rem] text-warning">
                 <AlertTriangle className="size-3.5" /> May match {matches.map((m) => `${m.displayName} (${m.employeeCode})`).join(', ')}.{' '}
                 <button type="button" className="text-accent hover:underline" onClick={() => setStep(0)}>Review</button>
               </p>
             )}
-            {checkedKey !== dupKey && <p className="text-fg-subtle sm:col-span-2">Checking for an existing record…</p>}
-          </dl>
+            {checkedKey !== dupKey && <p className="text-[0.8125rem] text-fg-subtle">Checking for an existing record…</p>}
+          </div>
         )}
       </form>
     </Dialog>
-  );
-}
-
-function Summary({ label, value, onEdit }: { label: string; value: string; onEdit: () => void }) {
-  return (
-    <div className="min-w-0">
-      <dt className="flex items-center justify-between text-xs text-fg-subtle">{label}<button type="button" className="text-accent hover:underline" onClick={onEdit} aria-label={`Edit ${label.toLowerCase()}`}>Edit</button></dt>
-      <dd className="mt-0.5 truncate text-fg">{value}</dd>
-    </div>
   );
 }

@@ -31,7 +31,7 @@ describe('Add Employee redesign: compensation', () => {
     const withNet = blank.map((l) => (l.key === 'internet' ? { ...l, monthly: '1000' } : l));
     const s = suggestBreakup(withNet, '50000');
     const by = Object.fromEntries(s.map((l) => [l.key, l.monthly]));
-    expect(by).toMatchObject({ basic: '25000.00', hra: '10000.00', special: '14000.00', internet: '1000' });
+    expect(by).toMatchObject({ basic: '25000', hra: '10000', special: '14000', internet: '1000' });
     expect(compensationTotals(s).grossMonthly).toBe(5000000);
   });
 

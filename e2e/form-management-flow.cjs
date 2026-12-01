@@ -164,6 +164,10 @@ async function addField(p, label) {
     await hire.getByTestId('hire-custom-fields').getByText(blood).waitFor({ timeout: 15000 }).catch((e) => fail(hr, e));
     await hire.locator('input[name=firstName]').fill('Form');
     await hire.locator('input[name=lastName]').fill(`Check ${stamp}`);
+    // Add Employee asks for the personal phone and both emails by default (1 December 2026).
+    await hire.locator('input[name=phone]').fill(`+91 98222 ${String(stamp).slice(-5).padStart(5, '0')}`);
+    await hire.locator('input[name=workEmail]').fill(`form.${stamp}@demo.crew.local`);
+    await hire.locator('input[name=personalEmail]').fill(`form.${stamp}@gmail.example`);
     await hire.getByRole('button', { name: 'Next: Employment' }).click();
     await hire.locator('h3', { hasText: 'Employment' }).waitFor();
     expect(await hire.locator('input[name=grade]').count() === 0, 'Grade is hidden on Add Employee but still shown');

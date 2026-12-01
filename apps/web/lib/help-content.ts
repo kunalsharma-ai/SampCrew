@@ -1140,6 +1140,12 @@ export const WEB_HELP: HelpContent = {
       how: 'Pick a form on the left. For built-in fields, untick Shown to hide one, tick Required to make it compulsory, and change its label, placeholder or help line, then Save. Add, edit, show, hide, require or remove custom fields below.',
       where: 'Only the Super Workspace changes forms; HR Workspaces and Employee Workspaces get them as set here. No field is required unless you make it so (a person’s first name is always asked).',
     },
+    '/settings/compensation': {
+      title: 'Salary components',
+      what: 'The components of the salary breakup on Add Employee, in imports and on profiles: Basic Pay, HRA, Special Allowance, Internet, KRA and any your company adds, with the currency and the usual pay days.',
+      how: 'Rename, reorder, switch on or off, remove or add a component, and choose whether it is a fixed earning, variable pay, a benefit or a deduction. Then Save.',
+      where: 'Changed by the Super Workspace, or an HR Workspace it allowed to under Workspace Permissions. A component switched off stays on the salaries that already have it.',
+    },
     '/settings/email-templates': {
       title: 'Email templates',
       what: 'Your company’s own design for the emails SampCrew sends: for every email, or for logins, notifications, candidates or emails from HR.',
@@ -1932,6 +1938,17 @@ export const WEB_HELP: HelpContent = {
   },
 
   routes: {
+    '/settings/compensation': {
+      sections: {
+        Components: { what: 'Each salary component in the order Add Employee shows it, and how it counts: fixed earning, variable pay, benefit or deduction.', how: 'Use the arrows to reorder, untick On the form to hide one, and add new ones below.' },
+        'Currency and pay days': { what: 'The currency salaries are written in and the days of the month salary is usually credited.', how: 'Add Employee starts with these days; HR can change them for one person.' },
+      },
+    },
+    '/imports/[id]': {
+      sections: {
+        'Send invitations': { what: 'The welcome email for the people this import added: their sign-in name, a temporary password and the documents to upload.', how: 'Tick the people, choose work email, personal email or both, tick the documents and send. Each person is sent on their own, so one problem does not stop the rest.' },
+      },
+    },
     '/onboarding-documents': {
       sections: {
         Progress: { what: 'How many onboarding documents are approved, waiting for HR, not submitted or rejected, and the % of mandatory ones approved.' },
@@ -2293,6 +2310,8 @@ export const WEB_HELP: HelpContent = {
     '/employees/[id]': {
       sections: {
         'Page access': { what: 'The everyday pages this person\'s login opens, first chosen when they were registered.', how: 'Tick or untick and save; it applies at their next page load.' },
+        Compensation: { what: 'Their salary breakup: each component a month, the gross, CTC and take-home, when it started and the pay days. Seen by HR who add employees and by payroll.', how: 'Revise starts a new breakup from a date; earlier ones stay under Earlier revisions.' },
+        'Welcome email': { what: 'Each welcome email sent to this person, where it went and whether the mail server accepted it.', how: 'Send again sets a new temporary password, as long as they have not signed in with their own.' },
         'Record details': { what: 'The details kept only with the employee record: family, gate pass, work status, CTC figures and notes.', how: 'Fill them in and save; the completion score goes up as items are filled.' },
       },
       fields: { Reason: { what: 'Why the change is made. Kept in the job history.' } },

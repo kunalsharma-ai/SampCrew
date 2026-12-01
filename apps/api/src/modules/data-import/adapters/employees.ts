@@ -218,7 +218,17 @@ export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService
       let managerName: string | undefined;
       if (v.managerName) {
         if (v.managerCode) warn('managerName', 'The reporting manager employee ID is used; the name is ignored');
-        else { const m = byName('managerName'); if (m.id) managerEmployeeId = m.id; managerName = m.name; }
+        else {
+          // An employee ID written in the manager column (older files) links like the ID column, in SampCrew or this file.
+          const typed = v.managerName.trim();
+          const codeOf = lc(/\(([^)]+)\)\s*$/.exec(typed)?.[1] ?? typed);
+          const known = lk.byCode.get(codeOf);
+          const inFile = file.get('employeeCode')?.get(codeOf)?.[0];
+          if (codeOf === lc(code)) err('managerName', 'Someone cannot report to themselves');
+          else if (known && known.status !== 'exited' && known.visible) managerEmployeeId = known.id;
+          else if (!known && inFile) { managerRow = inFile; c.after.push(inFile); }
+          else { const m = byName('managerName'); if (m.id) managerEmployeeId = m.id; managerName = m.name; }
+        }
       }
       const hr = byName('hrManagerName');
       let probationMonths: number | undefined;

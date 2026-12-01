@@ -14,7 +14,11 @@ export function pickFromTemplate(o: AssignOptions, templateId: string | null): P
   return { templateId: t?.id ?? null, itemIds: t ? t.items.map((x) => x.itemId) : [] };
 }
 
-export function DocumentPicker({ options, value, onChange, already = [] }: { options: AssignOptions; value: PickedDocuments; onChange: (v: PickedDocuments) => void; already?: string[] }) {
+/**
+ * Ticks from the onboarding document library. `plain` (Add Employee, 1 December 2026): no template, just the library's
+ * documents to tick, with select all and clear.
+ */
+export function DocumentPicker({ options, value, onChange, already = [], plain = false }: { options: AssignOptions; value: PickedDocuments; onChange: (v: PickedDocuments) => void; already?: string[]; plain?: boolean }) {
   const t = options.templates.find((x) => x.id === value.templateId);
   const required = new Set((t?.items ?? []).filter((x) => x.required).map((x) => x.itemId));
   const inTemplate = new Set((t?.items ?? []).map((x) => x.itemId));
@@ -23,15 +27,22 @@ export function DocumentPicker({ options, value, onChange, already = [] }: { opt
   const toggle = (id: string) => onChange({ ...value, itemIds: chosen.has(id) ? value.itemIds.filter((x) => x !== id) : [...value.itemIds, id] });
   return (
     <div className="grid gap-4" data-testid="onboarding-picker">
-      <Field label="Onboarding template" hint={t?.description ?? 'Choose a template, or pick documents one by one from the library.'}>
+      {!plain && <Field label="Onboarding template" hint={t?.description ?? 'Choose a template, or pick documents one by one from the library.'}>
         {(p) => (
           <Select {...p} value={value.templateId ?? ''} onChange={(e) => onChange(pickFromTemplate(options, e.target.value || null))} data-testid="onboarding-template">
             <option value="">No template: pick documents</option>
             {options.templates.map((x) => <option key={x.id} value={x.id}>{x.name}{x.id === options.suggestedTemplateId ? ' (suggested)' : ''}</option>)}
           </Select>
         )}
-      </Field>
-      <p className="text-sm text-fg-muted" aria-live="polite">{value.itemIds.length} document{value.itemIds.length === 1 ? '' : 's'} selected{required.size ? `, ${[...required].filter((x) => chosen.has(x)).length} mandatory` : ''}.</p>
+      </Field>}
+      <div className="flex flex-wrap items-center gap-3">
+        <p className="text-sm text-fg-muted" aria-live="polite" data-testid="onboarding-picked-count">{value.itemIds.length} of {options.items.length} document{options.items.length === 1 ? '' : 's'} selected{required.size ? `, ${[...required].filter((x) => chosen.has(x)).length} mandatory` : ''}.</p>
+        {plain && <>
+          <button type="button" className="text-xs font-medium text-accent hover:underline" onClick={() => onChange({ templateId: null, itemIds: options.items.filter((i) => !have.has(i.id)).map((i) => i.id) })} data-testid="onboarding-pick-all">Select all</button>
+          <button type="button" className="text-xs font-medium text-accent hover:underline" onClick={() => onChange({ templateId: null, itemIds: options.items.filter((i) => !have.has(i.id) && i.requirement === 'mandatory').map((i) => i.id) })}>Only mandatory</button>
+          {value.itemIds.length > 0 && <button type="button" className="text-xs text-fg-subtle hover:text-danger" onClick={() => onChange({ templateId: null, itemIds: [] })}>Clear</button>}
+        </>}
+      </div>
       <div className="grid max-h-[26rem] gap-4 overflow-y-auto rounded-xl border border-border p-3">
         {options.categories.map((c) => {
           const items = options.items.filter((i) => i.categoryId === c.id);

@@ -46,3 +46,30 @@ export async function importJobAction(id: string) {
 export async function guessColumnAction(id: string, column: number) {
   return act(() => api<{ column: number; header: string; type: string; options: string[] }>(`/imports/${id}/columns/${column}/guess`));
 }
+
+// Invitations after an employee import (Add Employee redesign, 1 December 2026) --------------------------------------
+
+export type ImportedPerson = { id: string; displayName: string; employeeCode: string; workEmail: string | null; hasPersonalEmail?: boolean; membershipId: string | null; invitedAt?: string | null };
+
+/** The people one import added, to invite. */
+export async function importedPeopleAction(jobId: string) {
+  return act(async () => {
+    const out: ImportedPerson[] = [];
+    let cursor: string | null = null;
+    for (let i = 0; i < 20; i++) {
+      const qs = new URLSearchParams({ importId: jobId, limit: '200' });
+      if (cursor) qs.set('cursor', cursor);
+      const page = await api<{ items: ImportedPerson[]; nextCursor: string | null }>(`/employees?${qs}`);
+      out.push(...page.items);
+      cursor = page.nextCursor;
+      if (!cursor) break;
+    }
+    return out;
+  });
+}
+
+export async function bulkInviteAction(body: { employeeIds: string[]; deliverTo: 'work' | 'personal' | 'both'; documentItemIds: string[] }) {
+  const r = await act(() => api<{ sent: number; failed: number; mailReady: boolean; results: { employeeId: string; name: string | null; ok: boolean; message: string | null; emails: string[] }[] }>('/employees/invitations', { method: 'POST', body }));
+  revalidatePath('/employees');
+  return r;
+}

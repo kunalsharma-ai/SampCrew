@@ -89,6 +89,9 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     await dialog.locator('input[name=firstName]').fill('Ravi');
     await dialog.locator('input[name=lastName]').fill('Kale');
     await dialog.locator('input[name=workEmail]').fill(email);
+    // Add Employee asks for the personal phone and personal email by default (1 December 2026).
+    await dialog.locator('input[name=personalEmail]').fill(`ravi.${stamp}@gmail.example`);
+    await dialog.locator('input[name=phone]').fill(`+91 98200 ${String(stamp).slice(-5).padStart(5, '0')}`);
     await dialog.locator('input[type=file][accept*="image"]').setInputFiles(shot);
     await dialog.getByRole('button', { name: 'Next: Employment' }).click();
     await dialog.locator('h3', { hasText: 'Employment' }).waitFor();
@@ -101,20 +104,21 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     await dialog.locator('input[name=designation]').fill('Line Auditor');
     await dialog.getByText('"Line Auditor" is new: it is added to your designations with this hire').waitFor();
     await dialog.getByRole('button', { name: 'Next: Department & reporting' }).click();
-    await dialog.locator('select[name=departmentId]').selectOption({ label: 'Production' });
+    await dialog.locator('input[name=department]').fill('Production');
     await dialog.locator('select[name=locationId]').selectOption({ label: 'Pune plant' });
     await dialog.getByRole('button', { name: 'Next: Compensation' }).click();
-    await dialog.getByRole('button', { name: 'Next: Documents' }).click();
+    await dialog.getByRole('button', { name: 'Next: Documentation' }).click();
     await dialog.getByRole('button', { name: 'Next: Attendance & access' }).click();
-    await dialog.getByRole('button', { name: 'New shift' }).click();
+    await dialog.getByRole('button', { name: /^New timing/ }).click();
     await dialog.getByLabel('New shift name').fill('Early shift');
     await dialog.getByLabel('Shift starts').fill('06:00');
     await dialog.getByLabel('Shift ends').fill('14:00');
     await dialog.getByRole('button', { name: 'Add', exact: true }).click();
     await admin.waitForFunction(() => document.querySelector('dialog[open] select[name=defaultShiftId] option:checked')?.textContent?.startsWith('Early shift'));
-    await dialog.getByText('Create the login now').click();
+    // The invitation (welcome email with a temporary password) is the default.
+    expect(await dialog.locator('input[name=loginMode][value=welcome]').isChecked(), 'the invitation is not the default');
     await dialog.getByRole('button', { name: 'Next: Review' }).click();
-    await dialog.getByText('Production ·').waitFor();
+    await dialog.getByTestId('hire-review').getByText('Production', { exact: true }).waitFor();
     await dialog.locator('button[type=submit]').click();
     const temp = (await admin.getByTestId('temporary-password').textContent({ timeout: 15000 })).trim();
     expect(temp.length === 16, `temporary password looks wrong: ${temp}`);

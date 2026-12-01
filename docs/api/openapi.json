@@ -8311,6 +8311,196 @@
                       "pattern": "^[a-z][a-z0-9_]{1,40}$"
                     },
                     "additionalProperties": {}
+                  },
+                  "form": {
+                    "type": "string",
+                    "enum": [
+                      "add_employee",
+                      "import",
+                      "api"
+                    ]
+                  },
+                  "officePhone": {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  "address": {
+                    "type": "object",
+                    "properties": {
+                      "country": {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      "state": {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      "city": {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      "line1": {
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "departmentName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "managerName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "hrManagerEmployeeId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "hrManagerName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "compensation": {
+                    "type": "object",
+                    "properties": {
+                      "currency": {
+                        "default": "INR",
+                        "type": "string",
+                        "pattern": "^[A-Z]{3}$"
+                      },
+                      "lines": {
+                        "minItems": 1,
+                        "maxItems": 30,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "key": {
+                              "type": "string",
+                              "pattern": "^[a-z][a-z0-9_]{1,40}$"
+                            },
+                            "label": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 60
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "earning",
+                                "variable",
+                                "benefit",
+                                "deduction"
+                              ]
+                            },
+                            "monthly": {
+                              "type": [
+                                "string",
+                                "number"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "key",
+                            "label",
+                            "kind",
+                            "monthly"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "effectiveFrom": {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      "payDayFrom": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 31
+                      },
+                      "payDayTo": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 31
+                      },
+                      "note": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 500
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "lines",
+                      "effectiveFrom",
+                      "payDayFrom",
+                      "payDayTo"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "schedule": {
+                    "type": "object",
+                    "properties": {
+                      "arrangement": {
+                        "default": "office",
+                        "type": "string",
+                        "enum": [
+                          "office",
+                          "remote",
+                          "hybrid"
+                        ]
+                      },
+                      "workingDays": {
+                        "default": [],
+                        "maxItems": 7,
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 6
+                        }
+                      },
+                      "homeDays": {
+                        "default": [],
+                        "maxItems": 7,
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 6
+                        }
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "invitation": {
+                    "type": "object",
+                    "properties": {
+                      "deliverTo": {
+                        "type": "string",
+                        "enum": [
+                          "work",
+                          "personal",
+                          "both"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "deliverTo"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -8970,6 +9160,355 @@
         }
       }
     },
+    "/api/v1/employees/invitations": {
+      "post": {
+        "tags": [
+          "Employees"
+        ],
+        "summary": "Send the welcome email with a temporary password to many people at once (after an import), optionally asking each for onboarding documents",
+        "description": "Requires permission `employees:update`.",
+        "operationId": "Employees_bulkInvite",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "employeeIds": {
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
+                  "deliverTo": {
+                    "default": "work",
+                    "type": "string",
+                    "enum": [
+                      "work",
+                      "personal",
+                      "both"
+                    ]
+                  },
+                  "documentItemIds": {
+                    "default": [],
+                    "maxItems": 60,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  }
+                },
+                "required": [
+                  "employeeIds"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/employees/{id}/invitation": {
+      "post": {
+        "tags": [
+          "Employees"
+        ],
+        "summary": "Send (or send again) the welcome email: the sign-in name, a new temporary password, how to sign in and the documents to upload. To the work email, the personal email or both",
+        "description": "Requires permission `employees:update`.",
+        "operationId": "Employees_invite",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "deliverTo": {
+                    "default": "work",
+                    "type": "string",
+                    "enum": [
+                      "work",
+                      "personal",
+                      "both"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/employees/{id}/invitations": {
+      "get": {
+        "tags": [
+          "Employees"
+        ],
+        "summary": "The welcome emails sent to this person, with their delivery status",
+        "description": "Requires permission `employees:read`.",
+        "operationId": "Employees_invitations",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/employees/{id}/compensation": {
+      "get": {
+        "tags": [
+          "Employees"
+        ],
+        "summary": "The salary breakup (current and earlier revisions): HR who add employees and payroll only",
+        "description": "Requires permission `employees:read`.",
+        "operationId": "Employees_compensationOf",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Employees"
+        ],
+        "summary": "Revise the salary breakup from a date (the earlier one is kept in the history)",
+        "description": "Requires permission `employees:update`.",
+        "operationId": "Employees_reviseCompensation",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "currency": {
+                    "default": "INR",
+                    "type": "string",
+                    "pattern": "^[A-Z]{3}$"
+                  },
+                  "lines": {
+                    "minItems": 1,
+                    "maxItems": 30,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9_]{1,40}$"
+                        },
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "earning",
+                            "variable",
+                            "benefit",
+                            "deduction"
+                          ]
+                        },
+                        "monthly": {
+                          "type": [
+                            "string",
+                            "number"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "label",
+                        "kind",
+                        "monthly"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "effectiveFrom": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  "payDayFrom": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 31
+                  },
+                  "payDayTo": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 31
+                  },
+                  "note": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "lines",
+                  "effectiveFrom",
+                  "payDayFrom",
+                  "payDayTo"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/employees/{id}": {
       "get": {
         "tags": [
@@ -9104,6 +9643,40 @@
                           "non_binary",
                           "undisclosed"
                         ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "officePhone": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "hrManagerEmployeeId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "hrManagerName": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 160
                       },
                       {
                         "type": "null"
@@ -17469,19 +18042,28 @@
                         "firstName",
                         "lastName",
                         "preferredName",
-                        "workEmail",
-                        "personalEmail",
-                        "phone",
                         "dateOfBirth",
                         "gender",
+                        "phone",
+                        "officePhone",
+                        "workEmail",
+                        "personalEmail",
+                        "country",
+                        "state",
+                        "city",
+                        "address",
                         "dateOfJoining",
                         "legalEntityId",
-                        "employmentType",
                         "designationId",
+                        "employmentType",
+                        "probationMonths",
+                        "employeeCode",
                         "grade",
                         "departmentId",
                         "locationId",
-                        "managerEmployeeId"
+                        "managerEmployeeId",
+                        "hrManager",
+                        "compensation"
                       ]
                     },
                     "additionalProperties": {
@@ -26930,19 +27512,28 @@
                         "firstName",
                         "lastName",
                         "preferredName",
-                        "workEmail",
-                        "personalEmail",
-                        "phone",
                         "dateOfBirth",
                         "gender",
+                        "phone",
+                        "officePhone",
+                        "workEmail",
+                        "personalEmail",
+                        "country",
+                        "state",
+                        "city",
+                        "address",
                         "dateOfJoining",
                         "legalEntityId",
-                        "employmentType",
                         "designationId",
+                        "employmentType",
+                        "probationMonths",
+                        "employeeCode",
                         "grade",
                         "departmentId",
                         "locationId",
-                        "managerEmployeeId"
+                        "managerEmployeeId",
+                        "hrManager",
+                        "compensation"
                       ]
                     },
                     "additionalProperties": {
@@ -26996,6 +27587,148 @@
                     }
                   }
                 }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/compensation/settings": {
+      "get": {
+        "tags": [
+          "Compensation"
+        ],
+        "summary": "The salary components (Basic, HRA, Special, Internet, KRA...), the currency and the usual pay days",
+        "description": "Requires permission `employees:read`.",
+        "operationId": "Compensation_settings",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Compensation"
+        ],
+        "summary": "Rename, add, order or switch off salary components (Super Workspace, or an HR Workspace it allowed)",
+        "description": "Requires permission `employees:read`.",
+        "operationId": "Compensation_save",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "currency": {
+                    "default": "INR",
+                    "type": "string",
+                    "pattern": "^[A-Z]{3}$"
+                  },
+                  "components": {
+                    "minItems": 1,
+                    "maxItems": 30,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9_]{1,40}$"
+                        },
+                        "label": {
+                          "type": "string",
+                          "minLength": 2,
+                          "maxLength": 60
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "earning",
+                            "variable",
+                            "benefit",
+                            "deduction"
+                          ]
+                        },
+                        "description": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 200
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "enabled": {
+                          "default": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "label",
+                        "kind"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "payDayFrom": {
+                    "default": 1,
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 31
+                  },
+                  "payDayTo": {
+                    "default": 7,
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 31
+                  }
+                },
+                "required": [
+                  "components"
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -43690,6 +44423,12 @@
                     "minimum": 0,
                     "maximum": 600
                   },
+                  "flexMinutes": {
+                    "default": 0,
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 360
+                  },
                   "color": {
                     "default": "#0f766e",
                     "type": "string",
@@ -43810,6 +44549,12 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 600
+                  },
+                  "flexMinutes": {
+                    "default": 0,
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 360
                   },
                   "color": {
                     "default": "#0f766e",
