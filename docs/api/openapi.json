@@ -43081,7 +43081,8 @@
                 "holiday",
                 "weekly_off",
                 "wfh",
-                "working"
+                "working",
+                "event"
               ]
             }
           },
@@ -43138,7 +43139,8 @@
                       "holiday",
                       "weekly_off",
                       "wfh",
-                      "working"
+                      "working",
+                      "event"
                     ]
                   },
                   "pattern": {
@@ -43185,7 +43187,8 @@
                         "type": "string",
                         "enum": [
                           "public",
-                          "company"
+                          "company",
+                          "festival"
                         ]
                       },
                       {
@@ -43224,6 +43227,17 @@
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     }
+                  },
+                  "emoji": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 16
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -43391,7 +43405,8 @@
                       "holiday",
                       "weekly_off",
                       "wfh",
-                      "working"
+                      "working",
+                      "event"
                     ]
                   },
                   "pattern": {
@@ -43438,7 +43453,8 @@
                         "type": "string",
                         "enum": [
                           "public",
-                          "company"
+                          "company",
+                          "festival"
                         ]
                       },
                       {
@@ -43477,6 +43493,17 @@
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     }
+                  },
+                  "emoji": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 16
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -43512,6 +43539,375 @@
         "summary": "Remove a schedule entry (kept in the history); its days go back to the holiday calendar and weekly offs",
         "description": "Requires permission `shifts:manage`.\n\nRequires plan feature `attendance_basic`.",
         "operationId": "WorkSchedules_remove",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/holiday-calendar": {
+      "get": {
+        "tags": [
+          "HolidayCalendar"
+        ],
+        "summary": "The holiday calendar for a year: holidays, festivals, company events and weekends, the marks you see and whether you may mark days",
+        "operationId": "HolidayCalendar_year",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 2000,
+              "maximum": 2100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/holiday-calendar/greetings": {
+      "get": {
+        "tags": [
+          "HolidayCalendar"
+        ],
+        "summary": "The dashboard greeting for today (a holiday or weekend) and the reminder for tomorrow",
+        "operationId": "HolidayCalendar_greetings",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/holiday-calendar/settings": {
+      "get": {
+        "tags": [
+          "HolidayCalendar"
+        ],
+        "summary": "Who may mark days on the holiday calendar, and which greetings show",
+        "operationId": "HolidayCalendar_settings",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "HolidayCalendar"
+        ],
+        "summary": "Super Workspace: allow HR Workspaces and Employee Workspaces to mark days, and choose the greetings",
+        "operationId": "HolidayCalendar_saveSettings",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "hrMayMark": {
+                    "type": "boolean"
+                  },
+                  "employeeMayMark": {
+                    "type": "boolean"
+                  },
+                  "reminderDayBefore": {
+                    "type": "boolean"
+                  },
+                  "weekendGreeting": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "hrMayMark",
+                  "employeeMayMark",
+                  "reminderDayBefore",
+                  "weekendGreeting"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/holiday-calendar/marks": {
+      "post": {
+        "tags": [
+          "HolidayCalendar"
+        ],
+        "summary": "Mark a festival, holiday, company event or extra weekend day (one day or a few)",
+        "operationId": "HolidayCalendar_create",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "festival",
+                      "public",
+                      "company",
+                      "event",
+                      "weekend"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 80
+                  },
+                  "startDate": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "endDate": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "emoji": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 16
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "name",
+                  "startDate"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/holiday-calendar/marks/{id}": {
+      "put": {
+        "tags": [
+          "HolidayCalendar"
+        ],
+        "summary": "Change a marked day (name, kind, dates or emoji); attendance follows the change",
+        "operationId": "HolidayCalendar_update",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "festival",
+                      "public",
+                      "company",
+                      "event",
+                      "weekend"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 80
+                  },
+                  "startDate": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "endDate": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "emoji": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 16
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "name",
+                  "startDate"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "HolidayCalendar"
+        ],
+        "summary": "Remove a marked day (kept in the history); the day goes back to normal",
+        "operationId": "HolidayCalendar_remove",
         "security": [
           {
             "bearer": []

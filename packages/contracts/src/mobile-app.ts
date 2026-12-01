@@ -159,6 +159,12 @@ export const MOBILE_MODULES = [
     features: [{ key: 'read', name: 'Read and acknowledge', description: 'Read announcements addressed to the person and acknowledge them.' }],
   },
   {
+    // Holiday calendar (1 December 2026): every level sees the year; Home greets holidays and weekends.
+    key: 'holidays', name: 'Holiday calendar', icon: 'calendar', route: '/holidays', entitlement: null, defaultPlacement: 'more',
+    description: 'Festivals, holidays, company events and weekends of the year, the same for everyone.',
+    features: [{ key: 'calendar', name: 'Holiday calendar', description: 'The year by month, with what comes next and the weekly offs.' }],
+  },
+  {
     key: 'notifications', name: 'Notifications', icon: 'notifications', route: '/notifications', entitlement: null, defaultPlacement: 'more',
     description: 'One notification centre: the bell, badges and history, with read and unread kept in step everywhere.',
     features: [{ key: 'center', name: 'Notification centre', description: 'Every notification with category, priority and a link to the screen it is about.' }],

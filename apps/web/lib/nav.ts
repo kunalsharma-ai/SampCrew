@@ -144,7 +144,8 @@ export const NAV: NavGroup[] = [
       },
       { href: '/attendance', label: 'Attendance', icon: 'clock', permission: 'attendance:punch', feature: 'attendance_basic' },
       { href: '/team-status', label: 'Team Status', icon: 'users-round', feature: 'attendance_basic', keywords: 'who is in checked in break wfh on leave absent department live' },
-      { href: '/holidays', label: 'Holidays', icon: 'calendar-heart', employeeOnly: true, keywords: 'holiday calendar weekly off' },
+      // Holiday calendar (1 December 2026): every level sees the year; who may mark days is decided on the page.
+      { href: '/holidays', label: 'Holiday calendar', icon: 'calendar-heart', keywords: 'holidays holiday calendar festivals events weekends weekly off' },
       { href: '/employees', label: 'Employees', icon: 'contact', permission: 'employees:read', beyondOwn: true },
       {
         href: '', label: 'Reports', icon: 'chart', children: [
@@ -446,7 +447,7 @@ export function myDayNav(nav: NavGroup[], me: Pick<Me, 'sections' | 'menu'>): Na
  * The pages that are only about the person's own work. The HR Workspace view leaves them out for someone who has My
  * Day (30 November 2026: "do not mention My Work or Engagement & relationship in the HR Workspace"); they are in My Day.
  */
-const PERSONAL_HREFS = new Set(['/leave', '/leave/apply', '/holidays', '/profile', '/recognition', '/surveys', '/payslips', '/expenses', '/appraisal', '/goals', '/learning', '/assets/mine', '/onboarding-documents/mine', '/recruitment/interviews', '/settings/signature']);
+const PERSONAL_HREFS = new Set(['/leave', '/leave/apply', '/profile', '/recognition', '/surveys', '/payslips', '/expenses', '/appraisal', '/goals', '/learning', '/assets/mine', '/onboarding-documents/mine', '/recruitment/interviews', '/settings/signature']);
 
 /**
  * Whether a tab is in an Employee Workspace menu (issue #102): one of the person's own sections' pages (never an HR page

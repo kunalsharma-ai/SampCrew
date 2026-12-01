@@ -193,7 +193,7 @@ function nextWeekday(after = 1) {
 
     // 6. Holidays, and the HR dashboard hero.
     await neha.goto(BASE + '/holidays');
-    await neha.getByRole('heading', { name: 'Holidays', level: 1 }).waitFor();
+    await neha.getByRole('heading', { name: 'Holiday calendar', level: 1 }).waitFor();
     await priya.goto(BASE + '/?view=workforce');
     await priya.locator('[data-testid=home-header][data-variant=hero]').waitFor();
     await shot(priya, '08-hr-dashboard');
