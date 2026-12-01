@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { formExtrasInput } from './form-extras';
 
 /**
  * Requests (28 November 2026, Kunal's written spec): one place where anyone at any level raises a request (work from
@@ -67,7 +68,11 @@ export const REQUEST_MAX_CC = 10;
 
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use a time like 09:30');
 const date = z.iso.date('Use a date in YYYY-MM-DD format');
-const reason = z.string().trim().min(5, 'Write the reason in at least 5 characters').max(1000);
+/**
+ * The reason: asked on every request form unless the Super Workspace made it optional or deleted it in Form
+ * management (1 December 2026), so the form rules decide whether it is needed; when given it is at least 5 characters.
+ */
+const reason = z.string().trim().min(5, 'Write the reason in at least 5 characters').max(1000).optional().default('');
 const people = {
   /** The primary approver (the reporting manager, usually). */
   primaryApproverId: z.uuid('Choose the primary approver'),
@@ -129,10 +134,11 @@ export const requestInput = z.object({
    * versions that do not show them leave it out and are still accepted.
    */
   typedForm: z.boolean().optional(),
+  /** Values of the fields the Super Workspace added to this form in Form management. */
+  formExtras: formExtrasInput,
   ...people,
 }).strict().superRefine((v, ctx) => {
   peopleOk(v, ctx);
-  if (v.typedForm && v.kind === 'wfh' && !v.details.workLocation?.trim()) ctx.addIssue({ code: 'custom', path: ['details', 'workLocation'], message: 'Say where you will work from' });
   if (v.typedForm && v.kind === 'attendance_regularization' && !v.details.correction) ctx.addIssue({ code: 'custom', path: ['details', 'correction'], message: 'Choose what needs correcting' });
   if (v.typedForm && v.kind === 'comp_off' && v.details.extraHours === undefined) ctx.addIssue({ code: 'custom', path: ['details', 'extraHours'], message: 'Give the extra hours you worked' });
   if (v.kind === 'leave') ctx.addIssue({ code: 'custom', path: ['kind'], message: 'Apply for leave on the leave form' });
@@ -177,6 +183,8 @@ export const requestLeaveInput = z.object({
    * versions that do not show them leave it out and are still accepted.
    */
   typedForm: z.boolean().optional(),
+  /** Values of the fields the Super Workspace added to this form in Form management. */
+  formExtras: formExtrasInput,
   ...people,
 }).strict().superRefine((v, ctx) => {
   peopleOk(v, ctx);
@@ -211,6 +219,7 @@ export const requestResubmitInput = z.object({
   handoverTo: z.string().trim().max(500).optional(),
   /** What was changed, for the approvers. */
   note: z.string().trim().max(500).optional(),
+  formExtras: formExtrasInput,
 }).strict();
 export type RequestResubmitInput = z.infer<typeof requestResubmitInput>;
 

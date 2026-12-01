@@ -142,6 +142,7 @@ const HR_CURATED: WorkspacePermissionCategory[] = [
     items: [
       item('settings.general', 'View workspace settings', 'Read the company settings (name, time zone, branding).', ['tenant:read'], { locked: true }),
       item('settings.fields', 'Custom fields', 'Add and change custom fields on forms.', ['fields:manage']),
+      item('settings.forms', 'Manage Form management', 'Set up every form in SampCrew: add, rename, hide, delete, reorder and require fields, and write their "i" help. Off: only the Super Workspace does this.', [], { default: false }),
       item('settings.masterdata', 'Master data', 'Dropdown values such as job titles and skills.', ['masterdata:manage']),
     ],
   },

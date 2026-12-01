@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Injectable, Put } from '@nestjs/common';
 import {
-  CENTRAL_GROUP, companyFieldState, DEFAULT_EMPLOYEE_FORM, EMPLOYEE_FORM_SWITCH, EMPLOYEE_FORM_FIELDS, employeeFormSettingsInput, missingEmployeeFields, resolveEmployeeForm, workEmailDomainError, workspaceFieldRules,
+  CENTRAL_GROUP, companyFieldState, FORMS_SWITCH, DEFAULT_EMPLOYEE_FORM, EMPLOYEE_FORM_SWITCH, EMPLOYEE_FORM_FIELDS, employeeFormSettingsInput, missingEmployeeFields, resolveEmployeeForm, workEmailDomainError, workspaceFieldRules,
   type EmployeeFormSettings, type EmployeeFormSettingsInput, type FieldState,
 } from '@crew/contracts';
 import { AuditService } from '../../platform/audit/audit.service';
@@ -71,6 +71,8 @@ export async function checkEmployeeForm(tx: TenantTx, raw: Record<string, unknow
   // The default required fields (last name, personal phone, both emails) are the Add Employee form's own: imports and
   // recruitment hires follow only the rules the Super Workspace saved.
   const states = workspaceFieldRules(await companyFieldStates(tx, { defaults: raw.form === 'add_employee' }), place.hrWorkspaceId ? await ownFieldRulesOf(tx, place.hrWorkspaceId) : null);
+  // A field deleted in Form management is off the form for every HR Workspace, whatever its own rules say.
+  for (const r of resolveEmployeeForm(base)) if (r.deleted) states[r.key] = 'hidden';
   const fields: Record<string, string> = {};
   // A locked field is the Super Workspace's to fill: an HR Workspace leaves it empty.
   if (!place.superWorkspace) {
@@ -97,16 +99,9 @@ export async function checkEmployeeForm(tx: TenantTx, raw: Record<string, unknow
   }
 }
 
-/**
- * Who sets up the Add Employee form (fields, rules, custom employee fields, salary components): the Super Workspace,
- * and an HR Workspace admin when the Super Workspace switched on "Set up the Add Employee form" for their HR Workspace
- * in Settings > Workspace Permissions (1 December 2026).
- */
-export async function mayConfigureEmployeeForm(tx: TenantTx): Promise<boolean> {
-  const ctx = requestContext.get()?.actor;
-  if (!ctx || ctx.kind !== 'user') return false;
+/** Whether the person is an HR Workspace admin whose HR Workspace has one of these Workspace Permissions switches on. */
+export async function hasHrFormSwitch(tx: TenantTx, switches: readonly string[]): Promise<boolean> {
   const me = requestContext.tenantActor().membershipId;
-  if (await isSuperWorkspace(tx, me)) return true;
   const roles = await tx.collection('role_assignments').find({ membership_id: me }, { projection: { role_id: 1, constraints: 1 } });
   if (!roles.length) return false;
   const hrRole = await tx.collection('roles').findOne({ key: 'hr_workspace', is_system: true }, { projection: { _id: 1 } });
@@ -116,8 +111,23 @@ export async function mayConfigureEmployeeForm(tx: TenantTx): Promise<boolean> {
     ? [CENTRAL_GROUP]
     : [...new Set(mine.flatMap((r) => (r.constraints?.hrWorkspaceIds ?? []) as string[]))];
   const saved = await tx.collection('level_permissions').find({ subject_type: 'hr_workspace', subject_id: { $in: groups } }, { projection: { permissions: 1 } });
-  return saved.some((r) => (r.permissions as Record<string, boolean> | undefined)?.[EMPLOYEE_FORM_SWITCH] === true);
+  return saved.some((r) => switches.some((k) => (r.permissions as Record<string, boolean> | undefined)?.[k] === true));
 }
+
+/**
+ * Who sets up forms (1 December 2026): the Super Workspace, and an HR Workspace admin whose HR Workspace the Super
+ * Workspace handed Form management to ("Manage Form management", FORMS_SWITCH). Employee forms (Add Employee, the
+ * profile and custom employee fields, salary components) also follow the narrower "Set up the Add Employee form".
+ */
+export async function mayManageForms(tx: TenantTx, opts: { employeeForms?: boolean } = {}): Promise<boolean> {
+  const ctx = requestContext.get()?.actor;
+  if (!ctx || ctx.kind !== 'user') return false;
+  if (await isSuperWorkspace(tx, requestContext.tenantActor().membershipId)) return true;
+  return hasHrFormSwitch(tx, opts.employeeForms ? [FORMS_SWITCH, EMPLOYEE_FORM_SWITCH] : [FORMS_SWITCH]);
+}
+
+/** Who sets up the Add Employee form (fields, rules, custom employee fields, salary components). */
+export const mayConfigureEmployeeForm = (tx: TenantTx) => mayManageForms(tx, { employeeForms: true });
 
 @Injectable()
 export class EmployeeFormService {
@@ -150,7 +160,7 @@ export class EmployeeFormService {
   async save(input: EmployeeFormSettingsInput) {
     await this.db.tenant(async (tx) => {
       const me = requestContext.tenantActor().membershipId;
-      if (!(await mayConfigureEmployeeForm(tx))) throw Errors.forbidden('Only the Super Workspace configures the Add Employee form, or an HR Workspace it allowed to (Settings > Workspace Permissions)');
+      if (!(await mayConfigureEmployeeForm(tx))) throw Errors.forbidden('Only the Super Workspace sets up forms, or an HR Workspace it handed Form management to');
       const before = await employeeFormOf(tx);
       await tx.collection('form_settings').upsert({ form_key: FORM }, { form_key: FORM, settings: input, updated_by_membership_id: me }, { $set: { settings: input, updated_by_membership_id: me }, $inc: { version: 1 } });
       const changes: Record<string, { from: unknown; to: unknown }> = {};

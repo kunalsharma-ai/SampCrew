@@ -9845,6 +9845,29 @@ export const TABLES: Record<string, TableSpec> = {
     indexes: [],
     checks: [],
   },
+  form_values: {
+    // Values typed into the fields the Super Workspace added in Form management to a form without a record type of
+    // its own (requests, expense claims, helpdesk questions, goals), one row per record (1 December 2026). Values are
+    // kept when a field is hidden or deleted from the form.
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      form_key: {"required": true, "type": "string"},
+      record_id: {"required": true, "type": "uuid"},
+      // { x_field_key: "value" }
+      values: {"default": {"json": {}}, "required": true, "type": "json"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "form_values_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}, {"col": "form_key"}, {"col": "record_id"}], "name": "form_values_record"},
+    ],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
+    indexes: [],
+    checks: [],
+  },
   onboarding_doc_categories: {
     // Categories of the onboarding document library (A. Identity Verification ...), owned by the Super Workspace.
     access: "tenant", grants: ["insert", "select", "update"], touch: true,
