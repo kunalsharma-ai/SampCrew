@@ -1,99 +1,144 @@
-import { RAISABLE_KINDS, REQUEST_KIND_DEFS, requestDateLabel, type RequestView } from '@crew/contracts';
-import { Button, EmptyState, Input, PageHeader, Select, cn } from '@crew/ui';
-import { ArrowRight, Inbox } from 'lucide-react';
+import { confirmationLabel, requestDateLabel, type RequestView } from '@crew/contracts';
+import { EmptyState, PageHeader, cn } from '@crew/ui';
+import { BadgeCheck, CalendarDays, CheckCircle2, Clock3, Inbox, ListChecks, Send, XCircle } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { load } from '@/lib/api';
 import { LiveRefresh } from '../[id]/request-actions';
 import { KindTile, StatusChip } from '../kind-visual';
-import type { ApprovalsList } from '../types';
-import { RowActions } from './row-actions';
+import type { ApprovalsList, RequestList, RequestSummary } from '../types';
+import { DecideView } from './decide-view';
+import { EmailApprovalButton, EmailStatusChip } from './email-approval';
 
 export const metadata: Metadata = { title: 'My Approvals' };
 
-const VIEWS = [
-  { key: 'all', label: 'All' }, { key: 'pending', label: 'Pending my approval' }, { key: 'approved', label: 'Approved' },
-  { key: 'rejected', label: 'Rejected' }, { key: 'changes_requested', label: 'Changes requested' }, { key: 'cancelled', label: 'Cancelled' },
+const FILTERS = [
+  { key: '', label: 'All', icon: ListChecks, tone: 'from-indigo-500 to-violet-500' },
+  { key: 'approved', label: 'Approved', icon: CheckCircle2, tone: 'from-emerald-500 to-teal-500' },
+  { key: 'pending', label: 'Pending', icon: Clock3, tone: 'from-amber-500 to-orange-500' },
+  { key: 'rejected', label: 'Rejected', icon: XCircle, tone: 'from-rose-500 to-red-500' },
 ] as const;
-const date = (iso: string) => requestDateLabel(iso.slice(0, 10));
-const ok = (v: string | undefined, re: RegExp) => (v && re.test(v) ? v : undefined);
+const day = (iso: string | null) => (iso ? requestDateLabel(iso.slice(0, 10)) : '—');
+
+/** One approval received: the request, who approved it and when, and the email to send as a record. */
+function ApprovalCard({ r }: { r: RequestView }) {
+  const approvedBy = r.approvers.filter((a) => a.status === 'approved');
+  const decided = r.approvers.map((a) => a.decidedAt).filter((x): x is string => Boolean(x)).sort().at(-1) ?? r.decidedAt;
+  const remarks = r.approvers.filter((a) => a.comment).map((a) => `${a.name}: “${a.comment}”`).join(' · ') || r.details.remarks || null;
+  return (
+    <li className="group relative overflow-hidden rounded-2xl border border-border bg-surface shadow-card transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-pop" data-testid="received-approval" data-request-id={r.id} data-status={r.status}>
+      <span aria-hidden className={cn('absolute inset-y-0 left-0 w-1', r.status === 'approved' ? 'bg-success' : r.status === 'rejected' ? 'bg-danger' : r.status === 'pending' ? 'bg-warning' : 'bg-fg-subtle')} />
+      <div className="grid gap-4 p-4 pl-5 lg:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="flex min-w-0 gap-3">
+          <KindTile kind={r.kind} />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <Link href={`/requests/${r.id}`} className="truncate text-[0.9375rem] font-semibold text-fg hover:underline">{r.leave ? r.leave.leaveTypeName : r.kindLabel}</Link>
+              <StatusChip status={r.status} />
+              <span className="font-mono text-[0.6875rem] text-fg-subtle" data-testid="received-ref">{r.ref}</span>
+            </div>
+            <dl className="mt-2 grid gap-x-6 gap-y-1.5 text-[0.8125rem] sm:grid-cols-2 xl:grid-cols-3">
+              <div><dt className="text-[0.6875rem] text-fg-subtle">Employee</dt><dd className="font-medium text-fg">{r.requester.name}{r.requester.employeeCode ? <span className="font-mono text-xs text-fg-muted"> · {r.requester.employeeCode}</span> : null}</dd></div>
+              <div><dt className="text-[0.6875rem] text-fg-subtle">Request date</dt><dd className="text-fg">{day(r.createdAt)}</dd></div>
+              <div><dt className="text-[0.6875rem] text-fg-subtle">Requested for</dt><dd className="text-fg">{r.when}{r.leave ? ` · ${r.leave.days} day${r.leave.days === '1' || r.leave.days === '1.00' ? '' : 's'}` : ''}</dd></div>
+              <div><dt className="text-[0.6875rem] text-fg-subtle">{r.status === 'rejected' ? 'Rejected by' : 'Approved by'}</dt><dd className="text-fg" data-testid="approved-by">
+                {r.status === 'rejected' ? r.approvers.filter((a) => a.status === 'rejected').map((a) => a.name).join(', ') || '—' : approvedBy.length ? approvedBy.map((a) => a.name).join(', ') : r.pendingWith ? <span className="text-fg-muted">Waiting for {r.pendingWith}</span> : '—'}
+              </dd></div>
+              <div><dt className="text-[0.6875rem] text-fg-subtle">{r.status === 'pending' ? 'Last decision' : 'Approval date'}</dt><dd className="text-fg">{day(decided)}</dd></div>
+              <div><dt className="text-[0.6875rem] text-fg-subtle">Status</dt><dd className="text-fg">{r.statusMessage}</dd></div>
+            </dl>
+            {remarks && <p className="mt-2 line-clamp-2 break-words rounded-lg bg-bg-subtle px-3 py-1.5 text-xs text-fg-muted"><span className="font-semibold text-fg">Remarks: </span>{remarks}</p>}
+          </div>
+        </div>
+        {r.can.email && (
+          <div className="flex flex-row items-center justify-between gap-2 border-t border-border pt-3 lg:flex-col lg:items-end lg:justify-center lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0">
+            <span className="flex items-center gap-1.5 text-xs text-fg-muted" data-testid="email-label">
+              {r.confirmation ? <EmailStatusChip status={r.confirmation.status} /> : null}{confirmationLabel(r.confirmation ? { status: r.confirmation.status, sentAt: r.confirmation.sentAt } : null)}
+            </span>
+            <EmailApprovalButton requestId={r.id} latest={r.confirmation} />
+          </div>
+        )}
+      </div>
+    </li>
+  );
+}
 
 /**
- * My Approvals, the unified approval dashboard: every request and leave application the person approves, with the
- * employee's details, the approvers and where it stands, filters, and approve / reject / request changes in place.
- * The Super Workspace and HR who look after leave see everyone's under "All".
+ * My Approvals (30 November 2026, Kunal's spec): the one place for approvals. "Approvals I received" lists every
+ * request the person raised with its decision (All, Approved, Pending, Rejected): who approved it and when, the
+ * remarks, and for an approved request the email to send as a formal record (a different email for every request
+ * type; it never starts another approval). People who approve others' requests find "Waiting for my decision" in the
+ * same section, not in another menu entry.
  */
 export default async function MyApprovalsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
-  const view = VIEWS.some((v) => v.key === sp.view) ? sp.view! : 'pending';
-  const q = new URLSearchParams({ view, limit: '200' });
-  const kind = (RAISABLE_KINDS as readonly string[]).includes(sp.kind ?? '') || sp.kind === 'leave_cancellation' ? sp.kind : undefined;
-  const filters = { kind, employee: sp.employee?.trim().slice(0, 80) || undefined, from: ok(sp.from, /^\d{4}-\d{2}-\d{2}$/), to: ok(sp.to, /^\d{4}-\d{2}-\d{2}$/), workspace: ok(sp.workspace, /^(super|hr|employee)$/) };
-  for (const [k, v] of Object.entries(filters)) if (v) q.set(k, v);
-  const list = await load<ApprovalsList>(`/requests/approvals?${q}`);
-  const href = (v: string) => { const n = new URLSearchParams(q); n.set('view', v); n.delete('limit'); return `/requests/approvals?${n}`; };
+  const [summary, decideCounts] = await Promise.all([
+    load<RequestSummary>('/requests/summary'),
+    load<ApprovalsList>('/requests/approvals?view=pending&limit=1'),
+  ]);
+  const approver = decideCounts.counts.all > 0 || decideCounts.oversees;
+  // Older links (?view=...) open the decide view, as they did before. With no tab asked for (the Requests & leave menu
+  // tab), HR and the Super Workspace, and anyone with decisions waiting, land on the requests to decide (issue #102:
+  // the list looked empty because it opened on their own requests).
+  const decideFirst = decideCounts.oversees || decideCounts.counts.pending > 0;
+  const tab = approver && (sp.tab === 'decide' || (sp.view && sp.tab !== 'received') || (!sp.tab && !sp.view && decideFirst)) ? 'decide' : 'received';
+  const status = FILTERS.some((f) => f.key === sp.status) ? sp.status! : '';
+  const list = tab === 'received' ? await load<RequestList>(`/requests?limit=200${status ? `&status=${status}` : ''}`) : null;
+  const items = list?.items.filter((r) => r.kind !== 'leave_cancellation' || r.status !== 'cancelled') ?? [];
+  const toEmail = list?.items.filter((r) => r.can.email && r.confirmation?.status !== 'sent').length ?? 0;
+
   return (
     <>
       <LiveRefresh />
-      <PageHeader title="My Approvals" description="Requests and leave applications for your decision. Approve, reject or ask for changes here, or open one for its full history."
-        actions={<Link href="/approvals" className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-2 text-[0.8125rem] font-medium text-fg hover:bg-bg-subtle">Other approvals (expenses, documents …) <ArrowRight className="size-3.5" /></Link>} />
+      <PageHeader title="My Approvals" eyebrow="Requests · Approvals · Leave"
+        description="Every decision on your requests in one place. Approved requests can be emailed to your HR manager and reporting manager as a formal record." />
 
-      <nav aria-label="Approval status" className="mb-4 flex flex-wrap gap-1 rounded-xl border border-border bg-surface p-1 shadow-card" data-testid="approval-views">
-        {VIEWS.map((v) => (
-          <Link key={v.key} href={href(v.key)} aria-current={view === v.key ? 'page' : undefined}
-            className={cn('rounded-lg px-3 py-1.5 text-[0.8125rem] font-medium', view === v.key ? 'bg-accent text-accent-fg shadow-card' : 'text-fg-muted hover:bg-bg-subtle hover:text-fg')}>
-            {v.label} <span className="tabular opacity-80">{list.counts[v.key as keyof typeof list.counts]}</span>
+      {approver && (
+        <nav aria-label="My Approvals" className="mb-5 inline-flex gap-1 rounded-xl border border-border bg-surface p-1 shadow-card" data-testid="approvals-tabs">
+          <Link href="/requests/approvals?tab=received" aria-current={tab === 'received' ? 'page' : undefined} data-testid="tab-received"
+            className={cn('inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[0.8125rem] font-medium', tab === 'received' ? 'bg-accent text-accent-fg shadow-card' : 'text-fg-muted hover:bg-bg-subtle')}>
+            <BadgeCheck className="size-4" /> Approvals I received
           </Link>
-        ))}
-      </nav>
+          <Link href="/requests/approvals?tab=decide" aria-current={tab === 'decide' ? 'page' : undefined} data-testid="tab-decide"
+            className={cn('inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[0.8125rem] font-medium', tab === 'decide' ? 'bg-accent text-accent-fg shadow-card' : 'text-fg-muted hover:bg-bg-subtle')}>
+            <Inbox className="size-4" /> Waiting for my decision {summary.toDecide > 0 && <span className="rounded-full bg-danger px-1.5 text-[0.6875rem] font-bold text-white tabular">{summary.toDecide}</span>}
+          </Link>
+        </nav>
+      )}
 
-      <form method="get" className="mb-4 grid gap-2 rounded-xl border border-border bg-surface p-3 shadow-card sm:grid-cols-2 lg:grid-cols-[repeat(5,minmax(0,1fr))_auto]" aria-label="Filters">
-        <input type="hidden" name="view" value={view} />
-        <Select name="kind" defaultValue={kind ?? ''} aria-label="Request type">
-          <option value="">Every type</option>
-          {[...RAISABLE_KINDS, 'leave_cancellation' as const].map((k) => <option key={k} value={k}>{REQUEST_KIND_DEFS[k].label}</option>)}
-        </Select>
-        <Input name="employee" defaultValue={filters.employee ?? ''} placeholder="Employee name or code" aria-label="Employee" />
-        <Input name="from" type="date" defaultValue={filters.from ?? ''} aria-label="From date" />
-        <Input name="to" type="date" defaultValue={filters.to ?? ''} aria-label="To date" />
-        <Select name="workspace" defaultValue={filters.workspace ?? ''} aria-label="Workspace">
-          <option value="">Every workspace</option><option value="employee">Employee Workspace</option><option value="hr">HR Workspace</option><option value="super">Super Workspace</option>
-        </Select>
-        <Button type="submit" variant="secondary">Filter</Button>
-      </form>
-
-      {list.items.length ? (
-        <div className="overflow-x-auto rounded-2xl border border-border bg-surface shadow-card">
-          <table className="w-full min-w-[72rem] text-left text-[0.8125rem]" data-testid="approvals-table">
-            <thead className="bg-bg-subtle/60 text-xs text-fg-muted">
-              <tr>{['Request ID', 'Employee', 'Designation', 'Department', 'Type', 'Requested', 'Dates', 'Reason', 'Primary approver', 'Additional approvers', 'Status', 'Pending action'].map((h) => <th key={h} className="whitespace-nowrap border-b border-border px-3 py-2.5 font-medium">{h}</th>)}</tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {list.items.map((r: RequestView) => {
-                const primary = r.approvers.find((a) => a.part === 'primary');
-                const extra = r.approvers.filter((a) => a.part === 'additional');
-                return (
-                  <tr key={r.id} className="align-top hover:bg-bg-subtle/50" data-testid="approval-row" data-request-id={r.id}>
-                    <td className="px-3 py-3"><Link href={`/requests/${r.id}`} className="font-mono text-xs font-semibold text-accent hover:underline">{r.ref}</Link></td>
-                    <td className="px-3 py-3"><div className="font-semibold text-fg">{r.requester.name}</div><div className="font-mono text-[0.6875rem] text-fg-subtle">{r.requester.employeeCode ?? '—'}</div><div className="text-[0.6875rem] text-fg-muted">{r.requester.levelLabel}</div></td>
-                    <td className="px-3 py-3 text-fg-muted">{r.requester.designation ?? '—'}</td>
-                    <td className="px-3 py-3 text-fg-muted">{r.requester.department ?? '—'}</td>
-                    <td className="px-3 py-3"><span className="inline-flex items-center gap-2"><KindTile kind={r.kind} size="sm" /><span className="font-medium">{r.kindLabel}</span></span></td>
-                    <td className="whitespace-nowrap px-3 py-3 text-fg-muted">{date(r.createdAt)}</td>
-                    <td className="px-3 py-3">{r.when}</td>
-                    <td className="max-w-56 px-3 py-3"><span className="line-clamp-2 break-words">{r.reason}</span></td>
-                    <td className="px-3 py-3">{primary ? <><div className="font-medium">{primary.name}</div><StatusChip status={primary.status} /></> : '—'}</td>
-                    <td className="px-3 py-3">{extra.length ? <ul className="grid gap-1">{extra.map((a) => <li key={a.membershipId} className="flex flex-wrap items-center gap-1"><span>{a.name}</span><StatusChip status={a.status} /></li>)}</ul> : '—'}</td>
-                    <td className="px-3 py-3"><StatusChip status={r.status} /></td>
-                    <td className="px-3 py-3">{r.can.decide ? <RowActions id={r.id} subject={`${r.ref}, ${r.requester.name}`} /> : <span className="text-xs text-fg-muted">{r.pendingWith ? `Waiting for ${r.pendingWith}` : 'None'}</span>}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <EmptyState icon={<Inbox className="size-5" />} title={view === 'pending' ? 'Nothing waiting for your approval' : 'No requests here'} description="Requests and leave applications that name you as an approver appear here." />
+      {tab === 'decide' ? <DecideView sp={sp} /> : (
+        <>
+          <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="received-filters">
+            {FILTERS.map((f) => {
+              const n = f.key ? list!.counts[f.key as 'approved' | 'pending' | 'rejected'] : list!.counts.all;
+              const Icon = f.icon;
+              const active = status === f.key;
+              return (
+                <Link key={f.key || 'all'} href={`/requests/approvals?tab=received${f.key ? `&status=${f.key}` : ''}`} aria-current={active ? 'page' : undefined} data-testid={`received-filter-${f.key || 'all'}`}
+                  className={cn('group relative overflow-hidden rounded-2xl border p-4 shadow-card transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-pop', active ? 'border-transparent text-white' : 'border-border bg-surface text-fg')}>
+                  {active && <span aria-hidden className={cn('absolute inset-0 bg-gradient-to-br', f.tone)} />}
+                  <span aria-hidden className={cn('absolute -right-6 -top-6 size-20 rounded-full bg-gradient-to-br opacity-20 blur-xl', f.tone)} />
+                  <span className="relative flex items-center justify-between">
+                    <span className={cn('inline-flex size-9 items-center justify-center rounded-xl', active ? 'bg-white/20' : `bg-gradient-to-br ${f.tone} text-white`)}><Icon className="size-5" /></span>
+                    <span className="text-2xl font-bold tabular">{n}</span>
+                  </span>
+                  <span className={cn('relative mt-2 block text-[0.8125rem] font-semibold', active ? 'text-white' : 'text-fg')}>{f.label}</span>
+                </Link>
+              );
+            })}
+          </div>
+          {toEmail > 0 && !status && (
+            <p className="mb-4 flex items-center gap-2 rounded-xl border border-accent/30 bg-accent-subtle/60 px-4 py-2.5 text-[0.8125rem] text-fg" data-testid="to-email-hint">
+              <Send className="size-4 text-accent" /> {toEmail} approved request{toEmail === 1 ? ' is' : 's are'} not emailed yet. Send the formal record with <strong>Email approved request</strong>.
+            </p>
+          )}
+          {items.length ? (
+            <ul className="grid gap-3" data-testid="received-list">{items.map((r) => <ApprovalCard key={r.id} r={r} />)}</ul>
+          ) : (
+            <EmptyState icon={<CalendarDays className="size-5" />} title={status ? `No ${status} requests` : 'No requests yet'}
+              description={<>Requests you raise appear here with their approvals. <Link href="/requests" className="font-medium text-accent hover:underline">Raise a request</Link>.</>} />
+          )}
+        </>
       )}
     </>
   );

@@ -10,7 +10,6 @@ export const metadata: Metadata = { title: 'Change your password' };
 export default async function ChangePasswordPage() {
   const me = await load<Admin>('/platform/auth/me');
   // Two-step verification comes first: the password change needs an MFA-verified session.
-  if (!me.session.mfa) redirect('/enrol');
   return (
     <AuthFrame>
       <ChangePasswordForm email={me.email} required={me.mustChangePassword} />

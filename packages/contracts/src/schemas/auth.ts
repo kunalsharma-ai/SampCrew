@@ -16,6 +16,11 @@ export const loginRequest = z.object({
   email,
   password: z.string().min(1).max(200),
   tenantSlug: slug.optional(),
+  /**
+   * "Remember me" (Kunal, 30 November 2026): ticked (the default), the browser keeps the session for the whole day
+   * even when it is closed; unticked, closing the browser signs out. Either way a session ends one day after sign-in.
+   */
+  remember: z.boolean().default(true),
 });
 export type LoginRequest = z.infer<typeof loginRequest>;
 
@@ -55,6 +60,23 @@ export interface TokenPair {
   accessToken: string;
   refreshToken: string;
   expiresIn: number;
+  /** When the session ends for good (one day after sign-in for the Web Portal and the Console). */
+  sessionExpiresAt?: string;
+  /** "Remember me": keep the cookies when the browser closes. */
+  remember?: boolean;
+}
+
+/** A Web Portal or Console session lasts one day from sign-in, and is never signed out earlier on its own (Kunal, 30 November 2026). */
+export const SESSION_HOURS = 24;
+
+/**
+ * Cookie lifetime in seconds for a session: until the session ends when "Remember me" is on, or undefined (a
+ * browser-session cookie, gone when the browser closes) when it is off.
+ */
+export function sessionCookieMaxAge(t: { sessionExpiresAt?: string; remember?: boolean }, now = Date.now()): number | undefined {
+  if (t.remember === false) return undefined;
+  const until = t.sessionExpiresAt ? Date.parse(t.sessionExpiresAt) : now + SESSION_HOURS * 3_600_000;
+  return Math.max(60, Math.floor((until - now) / 1000));
 }
 
 export type LoginResponse =
@@ -118,6 +140,8 @@ export interface MeResponse {
   careerEnquiry?: boolean;
   /** Employee Workspace sections this person gets (predefined set, plus added, minus removed): their menu, and My Day. */
   sections?: string[];
+  /** Menu management (issue #102): tabs the Super Workspace opened to Employee Workspaces, and HR tabs it switched off. */
+  menu?: { employeeExtra: string[]; employeeHidden: string[]; hrOff: string[] };
   /** Areas this person may delete in (contracts delete-permissions.ts); every delete there also asks for their password. */
   deleteAreas?: string[];
 }

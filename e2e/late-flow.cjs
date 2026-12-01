@@ -14,6 +14,7 @@
  */
 const { chromium } = require('playwright');
 require('./delete-password.cjs');
+const { openToEmployees, closeToEmployees } = require('./menu-helper.cjs');
 const BASE = process.env.WEB_URL ?? 'http://localhost:3000';
 const PASSWORD = process.env.CREW_DEMO_PASSWORD;
 if (!PASSWORD) throw new Error('Set CREW_DEMO_PASSWORD (source .env)');
@@ -92,7 +93,9 @@ const leaveDay = () => {
   await save(hr, 'late-2-leave-settings');
   ok('HR set a same-day leave penalty of 2 days, applied by the manager');
 
-  // 2. The supervisor reminds Neha about a late arrival.
+  // 2. The supervisor reminds Neha about a late arrival. Late coming & penalties is a team lead's page the Super
+  // Workspace opens to Employee Workspaces in Menu management (issue #102); it is closed to them by default.
+  await openToEmployees(['/attendance/late']);
   const sup = await signIn(b, 'supervisor@demo.crew.local');
   await sup.goto(BASE + '/attendance/late');
   const remindButton = () => sup.locator('tr', { hasText: 'Neha' }).locator('button', { hasText: 'Send reminder' }).first();
@@ -146,13 +149,19 @@ const leaveDay = () => {
   await save(sup, 'late-6-penalties');
   ok('the penalty is listed for payroll on Late coming & penalties');
 
+  await closeToEmployees(['/attendance/late']);
+  await sup.goto(BASE + '/attendance/late');
+  await sup.getByTestId('menu-closed').waitFor();
+  ok('closed to Employee Workspaces again, the page says so');
+
   await b.close();
   if (errs.length) {
     console.error(errs.join('\n'));
     process.exit(1);
   }
   console.log('late-coming flow passed');
-})().catch((e) => {
+})().catch(async (e) => {
   console.error(e);
+  await closeToEmployees(['/attendance/late']).catch(() => undefined);
   process.exit(1);
 });

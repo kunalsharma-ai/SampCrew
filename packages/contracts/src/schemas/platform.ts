@@ -7,7 +7,10 @@ import { email, name, slug } from './common';
 export const platformLoginRequest = z.object({
   email: email,
   password: z.string().min(1).max(200),
+  /** No longer asked for: the authenticator is retired (30 November 2026). Accepted and ignored from older pages. */
   code: z.string().regex(/^\d{6}$/).optional(),
+  /** "Remember me": keep the Console signed in for the day even when the browser closes. */
+  remember: z.boolean().default(true),
 });
 
 export const platformTenantStatusRequest = z.object({

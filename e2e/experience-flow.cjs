@@ -96,7 +96,8 @@ function leaveDay() {
     const attention = sup.getByRole('region', { name: 'Needs your attention' });
     const item = attention.getByRole('listitem').filter({ hasText: `Neha Deshmukh: Casual Leave, ${day}` });
     await item.waitFor();
-    const approvals = sup.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^My Approvals/ }).filter({ hasText: /[1-9]/ }).first();
+    // My Approvals shows its waiting count: a link when the person has one approvals page (30 November 2026), a fold-out when more.
+    const approvals = sup.getByRole('navigation', { name: 'Main' }).locator('a, button').filter({ hasText: /^\s*My Approvals/ }).filter({ hasText: /[1-9]/ }).first();
     await approvals.waitFor();
     await item.getByRole('button', { name: /^Approve:/ }).click();
     await item.getByText('Approved', { exact: true }).waitFor({ timeout: 10000 });

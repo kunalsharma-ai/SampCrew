@@ -35,9 +35,10 @@ export interface EmployeeSection {
 export const EMPLOYEE_SECTIONS = [
   // Dashboard
   { key: 'dashboard', label: 'Dashboard', group: 'Dashboard', hrefs: ['/', '/my-day'], parts: [], basic: true, hint: 'Their own day at a glance' },
-  { key: 'attendance', label: 'Attendance', group: 'Dashboard', hrefs: ['/attendance'], parts: ['attendance_basic.mine'], hint: 'Check in and out, their own attendance' },
+  { key: 'profile', label: 'My profile', group: 'Dashboard', hrefs: ['/profile'], parts: [], basic: true, hint: 'Their own employee record' },
+  { key: 'attendance', label: 'Attendance and Team Status', group: 'Dashboard', hrefs: ['/attendance', '/team-status'], parts: ['attendance_basic.mine'], hint: 'Check in and out, their own attendance, who in their department is in' },
   { key: 'requests', label: 'Requests', group: 'Dashboard', hrefs: ['/requests', '/requests/new', '/requests/mine'], parts: [], basic: true, hint: 'Raise and track requests' },
-  { key: 'leave', label: 'Leave management (my leave)', group: 'Dashboard', hrefs: ['/leave', '/leave/apply'], parts: ['leave.requests'], hint: 'Apply for leave, balances and history' },
+  { key: 'leave', label: 'Leave management and holidays', group: 'Dashboard', hrefs: ['/leave', '/leave/apply', '/holidays'], parts: ['leave.requests'], hint: 'Leave totals, balances, history and holidays' },
   { key: 'approvals', label: 'My approvals (requests & leave, all approvals)', group: 'Dashboard', hrefs: ['/requests/approvals', '/approvals'], parts: [], basic: true, hint: 'Approve what is waiting for them' },
   // Communication
   { key: 'chat', label: 'SampCrew Chat', group: 'Communication', hrefs: ['/communication', '/helpdesk'], parts: ['helpdesk.communication'], hint: 'Chat, emails from HR and Ask HR' },
@@ -46,7 +47,7 @@ export const EMPLOYEE_SECTIONS = [
   { key: 'appearance', label: 'Appearance', group: 'Settings', hrefs: ['/settings/appearance'], parts: [], basic: true, hint: 'Theme and layout' },
   { key: 'signature', label: 'Email signature', group: 'Settings', hrefs: ['/settings/signature'], parts: ['email_signatures.mine'], hint: 'Their own email signature' },
   { key: 'security', label: 'Security', group: 'Settings', hrefs: ['/settings/security', '/settings'], parts: [], basic: true, hint: 'Password and two-step sign-in' },
-  { key: 'activity', label: 'Activity log', group: 'Settings', hrefs: ['/activity', '/profile'], parts: [], basic: true, hint: 'Their sign-ins and what they did' },
+  { key: 'activity', label: 'Activity log', group: 'Settings', hrefs: ['/activity'], parts: [], basic: true, hint: 'Their sign-ins and what they did' },
   // Work
   { key: 'tasks', label: 'My tasks', group: 'Work', hrefs: ['/tasks'], parts: ['core_hr.tasks'], hint: 'Tasks given to them' },
   { key: 'announcements', label: 'Announcements', group: 'Work', hrefs: ['/announcements'], parts: ['announcements.read'], hint: 'Company news' },

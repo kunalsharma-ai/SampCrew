@@ -91,7 +91,6 @@ describe('Integrations: API keys, webhooks and Slack', () => {
 
   it('is for owners with two-step verification, on plans that include it', async () => {
     fails(await as('hr').get('/integrations/catalogue'), 403);
-    fails(await as('ownerNoMfa').get('/integrations/catalogue'), 403, 'mfa_required');
     fails(await as('proOwner').get('/integrations/catalogue'), 402);
     const c = ok(await as('owner').get('/integrations/catalogue'));
     expect(c.connectors.find((x: any) => x.key === 'slack')).toMatchObject({ status: 'available', count: 0 });

@@ -16,7 +16,7 @@ export function LoginForm({ next, expired, addressProblem }: { next: string; exp
   const [emailError, setEmailError] = useState<string | null>(null);
   const later = (fn: () => void, ms: number) => window.setTimeout(fn, window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 150 : ms);
 
-  const run = (input: { email: string; password: string; code?: string }) => {
+  const run = (input: { email: string; password: string; code?: string; remember?: boolean }) => {
     setError(null);
     setVerdict(null);
     feedback.set('checking');
@@ -73,7 +73,7 @@ export function LoginForm({ next, expired, addressProblem }: { next: string; exp
         const bad = emailProblem(email);
         setEmailError(bad);
         if (bad) { feedback.set('fail'); return; }
-        run({ email, password: String(f.get('password') ?? '') });
+        run({ email, password: String(f.get('password') ?? ''), remember: f.get('remember') === 'on' });
       }}
     >
       <h1 className="text-lg font-semibold">Sign in to the console</h1>
@@ -82,7 +82,11 @@ export function LoginForm({ next, expired, addressProblem }: { next: string; exp
       {error && <Alert tone="danger">{error}</Alert>}
       <Field label="Email" required error={emailError ?? undefined}>{(p) => <EmailInput {...p} name="email" autoComplete="username" required autoFocus verified={verdict === 'ok'} onChange={() => setEmailError(null)} />}</Field>
       <Field label="Password" required>{(p) => <PasswordInput {...p} name="password" autoComplete="current-password" required check={verdict} onChange={() => { if (verdict === 'bad') { setVerdict(null); feedback.set('idle'); } }} />}</Field>
-      <div className="-mt-2 text-right">
+      <div className="-mt-2 flex items-center justify-between gap-2">
+        <label className="inline-flex cursor-pointer select-none items-center gap-2 text-[13px] font-medium text-fg" data-testid="remember-me" title="Stay signed in for the day, even after closing the browser">
+          <input type="checkbox" name="remember" defaultChecked className="size-4 rounded border-border" data-testid="remember-me-box" />
+          Remember me
+        </label>
         <a href="/forgot-password" className="text-[13px] font-medium text-accent hover:underline" data-testid="forgot-password-link">Forgot password?</a>
       </div>
       <Button type="submit" loading={pending}>Sign in</Button>

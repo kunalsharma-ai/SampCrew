@@ -110,11 +110,11 @@ describe('core HR', () => {
       expect(unknown.status).toBe(422);
     });
 
-    it('encrypts bank details, requires MFA to read them and audits every view', async () => {
+    it('encrypts bank details and audits every view', async () => {
       const op = await token('operator');
       const put = await api(app, op).put(`/employees/${people.operator!.employeeId}/sensitive`).send({ bankName: 'Demo Bank', bankAccount: '123456789012', bankRouting: 'DEMO0001234' });
-      expect(put.status).toBe(403);
-      expect(put.body.error.code).toBe('mfa_required');
+      // No authenticator code is needed any more (retired 30 November 2026): a person may save their own bank details.
+      expect(put.status).toBe(200);
       const set = await api(app, hrAdmin).put(`/employees/${people.operator!.employeeId}/sensitive`).send({ bankName: 'Demo Bank', bankAccount: '123456789012', bankRouting: 'DEMO0001234', taxId: 'ABCDE1234F' });
       expect(set.status).toBe(200);
       const raw = (await pool.one('employee_sensitive', { employee_id: people.operator!.employeeId }))!;

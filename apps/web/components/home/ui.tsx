@@ -4,8 +4,11 @@ import { AutoHelp, Card, CardHeader, Skeleton, cn } from '@crew/ui';
 import { AlertOctagon, AlertTriangle, ArrowRight, BellRing, CheckCircle2, Info, PartyPopper, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { useServerNow } from '@/lib/server-clock';
+import type { MoodCount } from './moods';
+
+export type { MoodCount } from './moods';
 
 /**
  * Building blocks shared by every level's Home: attention levels shown with an icon and a word (never colour alone),
@@ -32,29 +35,91 @@ export function LevelIcon({ level, className }: { level: AttentionLevel; classNa
 }
 
 /** A number on a card. With `href` the whole card opens the list behind it, already filtered. */
-export function StatCard({ label, value, hint, href, icon, level = 'normal', unit, testId, tone }: {
+export function StatCard({ label, value, hint, href, icon, level = 'normal', unit, testId, tone, color, emoji }: {
   label: string; value: number | null; hint?: string; href?: string; icon?: ReactNode; level?: AttentionLevel; unit?: 'percent'; testId?: string;
   /** Colour of the icon tile; defaults to the attention level's. */
   tone?: string;
+  /** The card's own colour (30 November 2026): a tinted card with a glossy icon tile, so each number stands apart. */
+  color?: string;
+  /** A small mood face beside the number (late = worried ...). */
+  emoji?: string;
 }) {
   const s = LEVEL_STYLE[level];
   const body = (
     <>
       <div className="flex items-start justify-between gap-2">
         <span className="text-[0.75rem] font-medium text-fg-muted">{label}</span>
-        {icon && <span className={cn('grid size-7 place-items-center rounded-lg', tone ?? cn(s.bg, s.text))} aria-hidden>{icon}</span>}
+        {icon && <span className={cn('grid size-8 place-items-center rounded-xl shadow-sm ring-1 ring-black/5', color ? 'dash-tile-icon' : (tone ?? cn(s.bg, s.text)))} aria-hidden>{icon}</span>}
       </div>
       <div className="mt-1 flex items-baseline gap-1.5">
-        <span className="text-2xl font-bold tabular tracking-tight" data-testid={testId ? `${testId}-value` : undefined}>{value === null ? '—' : unit === 'percent' ? `${value}%` : value.toLocaleString()}</span>
+        <span className="text-[1.625rem] font-bold tabular tracking-tight" data-testid={testId ? `${testId}-value` : undefined}>{value === null ? '—' : <CountUp value={value} suffix={unit === 'percent' ? '%' : ''} />}</span>
+        {emoji && value ? <span className="dash-pop text-lg" aria-hidden>{emoji}</span> : null}
         {level !== 'normal' && value ? <span className={cn('inline-flex items-center gap-0.5 text-[0.6875rem] font-medium', s.text)}><s.icon className="size-3" aria-hidden />{ATTENTION_LABEL[level]}</span> : null}
       </div>
       {hint && <div className="mt-0.5 truncate text-[0.6875rem] text-fg-subtle" title={hint}>{hint}</div>}
     </>
   );
-  const cls = 'crew-card block rounded-xl border border-border bg-surface p-3.5 transition-[border-color,transform,box-shadow] duration-200 motion-reduce:transition-none';
+  const cls = 'crew-card relative block overflow-hidden rounded-2xl border border-border bg-surface p-4 shadow-card transition-[border-color,transform,box-shadow] duration-200 motion-reduce:transition-none before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:bg-gradient-to-r before:from-indigo-500 before:via-violet-500 before:to-teal-400 before:opacity-0 before:transition-opacity hover:before:opacity-100';
+  const style = color ? ({ '--tile': color } as CSSProperties) : undefined;
+  const all = cn(cls, color && 'dash-tile md-rise');
   return href ? (
-    <Link href={href} className={cn(cls, 'hover:-translate-y-0.5 hover:border-accent hover:shadow-md focus-visible:border-accent')} data-testid={testId} title={hint ? `${label}: ${hint}` : label}>{body}</Link>
-  ) : <div className={cls} data-testid={testId}>{body}</div>;
+    <Link href={href} className={cn(all, 'hover:-translate-y-0.5 hover:border-accent hover:shadow-md focus-visible:border-accent')} style={style} data-testid={testId} title={hint ? `${label}: ${hint}` : label}>{body}</Link>
+  ) : <div className={all} style={style} data-testid={testId}>{body}</div>;
+}
+
+/** A number that counts up when it first shows (the final value is rendered on the server, so nothing jumps without script). */
+export function CountUp({ value, suffix = '' }: { value: number; suffix?: string }) {
+  const [shown, setShown] = useState(value);
+  useEffect(() => {
+    if (!Number.isFinite(value) || value <= 0 || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setShown(value); return; }
+    const start = performance.now();
+    let raf = 0;
+    const step = (t: number) => {
+      const k = Math.min(1, (t - start) / 700);
+      setShown(Math.round(value * (1 - (1 - k) ** 3)));
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    setShown(0);
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+  return <>{shown.toLocaleString()}{suffix}</>;
+}
+
+/** A glossy, bobbing "3D" ball with an emoji in it. A worried face also wobbles. */
+export function MoodOrb({ emoji, color, size = 56, worry = false, label, className }: { emoji: string; color: string; size?: number; worry?: boolean; label?: string; className?: string }) {
+  return (
+    <span className={cn('dash-orb shrink-0', className)} data-worry={worry ? 'true' : undefined} style={{ '--orb': color, '--orb-glow': `${color}99`, width: size, height: size, fontSize: size * 0.52 } as CSSProperties} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
+      <span>{emoji}</span>
+    </span>
+  );
+}
+
+
+/** The look of each level's dashboard banner: its own colours, emoji and decoration, never a copy of another level's. */
+export const HERO_THEMES = {
+  super: { background: 'radial-gradient(120% 140% at 100% 0%, #f59e0b 0%, transparent 42%), linear-gradient(130deg, #0b1027 0%, #1e1b4b 40%, #3730a3 75%, #7c3aed 100%)', orb: '#f59e0b', emoji: '👑', decor: ['🏢', '🌍', '📈', '✨'], blob: 'bg-amber-300/30', chip: 'bg-white/10 ring-amber-200/30' },
+  hr: { background: 'radial-gradient(120% 140% at 0% 100%, #a3e635 0%, transparent 38%), linear-gradient(125deg, #064e3b 0%, #047857 35%, #0d9488 68%, #0891b2 100%)', orb: '#10b981', emoji: '🤝', decor: ['🧑‍💼', '📋', '🌱', '💬'], blob: 'bg-lime-300/30', chip: 'bg-white/12 ring-emerald-100/30' },
+} as const;
+export type HeroTheme = keyof typeof HERO_THEMES;
+
+/** Today's mood of the team: a face per kind of day, with how many people have it. Late is worried, leaving early concerned. */
+export function MoodStrip({ moods, dark = false }: { moods: MoodCount[]; dark?: boolean }) {
+  if (!moods.length) return null;
+  return (
+    <div className="flex flex-wrap gap-2" data-testid="mood-strip" aria-label="Today's team mood">
+      {moods.map((m, i) => {
+        const body = (
+          <>
+            <span className="dash-pop text-xl leading-none" style={{ animationDelay: `${i * 80}ms` }} aria-hidden>{m.emoji}</span>
+            <span className="flex flex-col leading-tight"><span className="text-base font-bold tabular">{m.count}</span><span className={cn('text-[0.6875rem]', dark ? 'text-white/80' : 'text-fg-muted')}>{m.label}</span></span>
+          </>
+        );
+        const cls = cn('flex items-center gap-2 rounded-xl px-3 py-1.5 ring-1 backdrop-blur transition-transform hover:-translate-y-0.5', dark ? 'bg-white/12 ring-white/20' : 'bg-surface ring-border');
+        return m.href ? <Link key={m.key} href={m.href} className={cls} data-testid={`mood-${m.key}`}>{body}</Link> : <div key={m.key} className={cls} data-testid={`mood-${m.key}`}>{body}</div>;
+      })}
+    </div>
+  );
 }
 
 export function Progress({ value, label, className, barClass }: { value: number | null; label: string; className?: string; barClass?: string }) {
@@ -171,14 +236,65 @@ export function DailyBars({ days, label, height = 120, onPick }: {
 }
 
 /** Greeting for the time of day, the date and a clock that ticks (rendered from the server's time first). */
-export function HomeHeader({ name, level, workspace, timeZone, renderedAt, children }: {
+export function HomeHeader({ name, level, workspace, timeZone, renderedAt, children, hero = false, stats, theme = 'hr', moods }: {
   name: string; level: string; workspace: string; timeZone: string; renderedAt: number; children?: ReactNode;
+  /** The Super and HR Workspace dashboards (30 November 2026): a hero banner with the live clock and today's numbers. */
+  hero?: boolean;
+  stats?: { label: string; value: string | number; href?: string }[];
+  /** Whose dashboard: the Super Workspace's (royal indigo and gold) or an HR Workspace's (emerald and teal). */
+  theme?: HeroTheme;
+  /** Today's team mood faces. */
+  moods?: MoodCount[];
 }) {
-  const now = useServerNow(renderedAt, 30_000);
+  const now = useServerNow(renderedAt, hero ? 1000 : 30_000);
   const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', hourCycle: 'h23' }).format(new Date(now)));
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const date = new Intl.DateTimeFormat('en-GB', { timeZone, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(now));
   const time = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hour12: true }).format(new Date(now));
+  const seconds = new Intl.DateTimeFormat('en-GB', { timeZone, second: '2-digit' }).format(new Date(now)).padStart(2, '0');
+  if (hero) {
+    const th = HERO_THEMES[theme];
+    return (
+      <div className="md-rise relative mb-5 overflow-hidden rounded-3xl p-5 text-white shadow-pop sm:p-6" style={{ background: th.background }} data-testid="home-header" data-variant="hero" data-theme={theme}>
+        <span aria-hidden className={cn('dash-drift absolute -right-16 -top-20 size-64 rounded-full blur-3xl', th.blob)} />
+        <span aria-hidden className="dash-drift absolute -bottom-24 left-10 size-56 rounded-full bg-white/10 blur-3xl" style={{ animationDelay: '-4s' }} />
+        {th.decor.map((e, i) => (
+          <span key={e} aria-hidden className="md-float pointer-events-none absolute hidden text-2xl opacity-80 xl:block" style={{ right: `${26 + i * 6}%`, top: i % 2 ? '4%' : '11%', animationDelay: `${i * -1.3}s`, filter: 'drop-shadow(0 6px 6px rgba(0,0,0,0.3))' }}>{e}</span>
+        ))}
+        <svg aria-hidden className="absolute inset-0 size-full opacity-[0.08]" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="home-grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" fill="none" stroke="white" strokeWidth="1" /></pattern></defs><rect width="100%" height="100%" fill="url(#home-grid)" /></svg>
+        <div className="relative grid gap-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+          <div className="flex min-w-0 gap-4">
+            <MoodOrb emoji={th.emoji} color={th.orb} size={72} className="mt-1 hidden sm:grid" />
+            <div className="min-w-0">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[0.6875rem] font-semibold uppercase tracking-wide backdrop-blur" data-testid="home-level">{level}</span>
+            <div className="mt-2 flex items-center gap-1.5">
+              <h1 id="home-title" className="text-2xl font-bold tracking-tight sm:text-3xl">{greeting}, {name}</h1>
+              <AutoHelp kind="page" describedBy="home-title" />
+            </div>
+            <p className="mt-1 text-sm text-white/85">{workspace} · <span suppressHydrationWarning>{date}</span></p>
+            {stats && stats.length > 0 && (
+              <div className="mt-4 flex flex-wrap gap-2" data-testid="home-hero-stats">
+                {stats.map((x) => {
+                  const body = <><span className="text-lg font-bold tabular">{x.value}</span><span className="text-[0.6875rem] text-white/80">{x.label}</span></>;
+                  const cls = cn('dash-shine flex min-w-24 flex-col rounded-xl px-3 py-2 ring-1 backdrop-blur transition-colors', th.chip);
+                  return x.href ? <Link key={x.label} href={x.href} className={cn(cls, 'hover:bg-white/20')}>{body}</Link> : <div key={x.label} className={cls}>{body}</div>;
+                })}
+              </div>
+            )}
+            {moods && moods.length > 0 && <div className="mt-3"><MoodStrip moods={moods} dark /></div>}
+            </div>
+          </div>
+          <div className="flex flex-col items-stretch gap-3 lg:items-end">
+            <div className="rounded-2xl bg-white/12 px-5 py-3 text-center ring-1 ring-white/25 backdrop-blur" data-testid="home-clock">
+              <div className="font-bold tabular tracking-tight"><span className="text-3xl sm:text-4xl" suppressHydrationWarning>{time}</span><span className="ml-1 text-sm text-white/75" suppressHydrationWarning>{seconds}s</span></div>
+              <div className="text-[0.6875rem] text-white/70">{timeZone.replaceAll('_', ' ')}</div>
+            </div>
+            {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+          </div>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between animate-fade-in" data-testid="home-header">
       <div className="min-w-0">

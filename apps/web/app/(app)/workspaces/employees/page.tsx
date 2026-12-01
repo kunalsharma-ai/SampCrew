@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { load } from '@/lib/api';
 import type { Me } from '@/lib/types';
 import { superOnly, WorkspacesTabs } from '../guard';
-import { loginLabel, loginTone } from '../ui';
+import { loginLabel, loginTone } from '../login-status';
 
 export const metadata: Metadata = { title: 'Employee Workspaces' };
 

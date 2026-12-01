@@ -101,7 +101,7 @@ describe('Phase 11 hardening', () => {
       fails(await as('owner').post('/security/sso/status').send({ status: 'active' }), 409, 'sso_not_tested');
     });
 
-    it('passes a test sign-in, then signs members in and reads multi-factor from the authentication context', async () => {
+    it('passes a test sign-in, then signs members in (every session counts as verified now the authenticator is gone)', async () => {
       const { authorizationUrl } = ok(await as('owner').post('/security/sso/test'));
       expect(new URL(authorizationUrl).searchParams.get('SAMLRequest')).toBeTruthy();
       Object.assign(idp.state.user, { email: ent.ownerEmail });
@@ -112,7 +112,7 @@ describe('Phase 11 hardening', () => {
 
       const r = ok(await samlSignIn(people.worker.email));
       expect(r.status).toBe('ok');
-      expect(claims(r.accessToken)).toMatchObject({ tid: ent.id, mid: people.worker.membershipId, mfa: false });
+      expect(claims(r.accessToken)).toMatchObject({ tid: ent.id, mid: people.worker.membershipId, mfa: true }); // no authenticator step any more (30 November 2026)
       const strong = ok(await samlSignIn(people.manager.email.toUpperCase(), { authnContext: 'http://schemas.microsoft.com/claims/multipleauthn' }));
       expect(claims(strong.accessToken)).toMatchObject({ mid: people.manager.membershipId, mfa: true });
     });

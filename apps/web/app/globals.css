@@ -96,3 +96,39 @@
   .ce-float, .ce-float-slow, .ce-orbit, .ce-rise, .ce-shine::after { animation: none !important; }
   .ce-card:hover { transform: none; }
 }
+
+/* My Day (30 November 2026): greeting hero, live clock and the four punch cards. */
+@keyframes md-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes md-glow { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--md-tone, #6366f1) 45%, transparent); } 50% { box-shadow: 0 0 0 10px transparent; } }
+@keyframes md-tick { from { opacity: 0.35; } to { opacity: 1; } }
+@keyframes md-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.md-float { animation: md-float 5s ease-in-out infinite; }
+.md-glow { animation: md-glow 2.2s ease-in-out infinite; }
+.md-tick { animation: md-tick 1s steps(2, jump-none) infinite alternate; }
+.md-rise { animation: md-rise 420ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@media (prefers-reduced-motion: reduce) { .md-float, .md-glow, .md-tick, .md-rise { animation: none; } }
+
+/* Dashboards (30 November 2026, Kunal): each level has its own look, with glossy "3D" emoji orbs that move and a team mood strip. */
+@keyframes dash-bob { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-9px) rotate(4deg); } }
+@keyframes dash-worry { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-9deg); } 40% { transform: rotate(7deg); } 60% { transform: rotate(-5deg); } 80% { transform: rotate(3deg); } }
+@keyframes dash-pop { 0% { opacity: 0; transform: scale(0.4) translateY(12px); } 70% { transform: scale(1.08); } 100% { opacity: 1; transform: none; } }
+@keyframes dash-shine { from { transform: translateX(-130%) skewX(-18deg); } to { transform: translateX(260%) skewX(-18deg); } }
+@keyframes dash-drift { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(18px, -14px) scale(1.08); } }
+@keyframes dash-spin { to { transform: rotate(360deg); } }
+.dash-orb {
+  position: relative; display: grid; place-items: center; border-radius: 9999px; line-height: 1;
+  background: radial-gradient(circle at 32% 28%, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0.35) 22%, rgba(255,255,255,0.08) 55%, rgba(0,0,0,0.12) 100%), var(--orb, #6366f1);
+  box-shadow: inset -6px -10px 18px rgba(0,0,0,0.25), inset 4px 6px 12px rgba(255,255,255,0.45), 0 14px 26px -8px var(--orb-glow, rgba(0,0,0,0.35));
+  animation: dash-bob 4.5s ease-in-out infinite;
+}
+.dash-orb > span { filter: drop-shadow(0 4px 4px rgba(0,0,0,0.28)); }
+.dash-orb[data-worry='true'] > span { animation: dash-worry 1.6s ease-in-out infinite; transform-origin: 50% 80%; display: inline-block; }
+.dash-pop { animation: dash-pop 620ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.dash-shine { position: relative; overflow: hidden; }
+.dash-shine::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 40%; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.28), transparent); animation: dash-shine 3.8s ease-in-out infinite; pointer-events: none; }
+.dash-drift { animation: dash-drift 9s ease-in-out infinite; }
+.dash-spin-slow { animation: dash-spin 40s linear infinite; }
+.dash-tile { background: linear-gradient(155deg, color-mix(in srgb, var(--tile, #6366f1) 14%, var(--color-surface, #fff)) 0%, var(--color-surface, #fff) 62%); border-color: color-mix(in srgb, var(--tile, #6366f1) 28%, transparent) !important; }
+.dash-tile:hover { box-shadow: 0 16px 30px -14px color-mix(in srgb, var(--tile, #6366f1) 60%, transparent); }
+.dash-tile .dash-tile-icon { background: linear-gradient(145deg, color-mix(in srgb, var(--tile) 80%, white), var(--tile)); color: white; box-shadow: inset 0 1px 1px rgba(255,255,255,0.5), 0 6px 14px -4px color-mix(in srgb, var(--tile) 70%, transparent); }
+@media (prefers-reduced-motion: reduce) { .dash-orb, .dash-orb > span, .dash-pop, .dash-shine::after, .dash-drift, .dash-spin-slow { animation: none !important; } }

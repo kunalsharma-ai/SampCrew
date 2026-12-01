@@ -54,14 +54,6 @@ export function WorkspaceView({ tenant, canManage, myMfa }: { tenant: TenantSett
                   </div>
                 )}
               </Field>
-              <Checkbox
-                label="Require two-step verification for everyone"
-                description={myMfa ? 'Members without MFA will be asked to set it up before they can use the workspace.' : 'Turn on MFA for your own account first (Security page).'}
-                checked={form.requireMfa}
-                disabled={!myMfa && !form.requireMfa}
-                onChange={set('requireMfa')}
-              />
-              {errors.requireMfa && <p className="text-xs text-danger">{errors.requireMfa}</p>}
             </fieldset>
             {canManage ? <div><Button type="submit" loading={pending}>Save changes</Button></div> : <p className="text-xs text-fg-subtle">You can view these settings but not change them.</p>}
           </form>

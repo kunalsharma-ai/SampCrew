@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import { DELETE_CONFIRMATION_TTL_MS, effectiveSections, employeeDefaults, type LoginResponse, type MeResponse, type SignupRequest, type TokenPair } from '@crew/contracts';
+import { DELETE_CONFIRMATION_TTL_MS, SESSION_HOURS, effectiveSections, employeeDefaults, workspaceMenuOf, type LoginResponse, type MeResponse, type SignupRequest, type TokenPair } from '@crew/contracts';
 import { ConsoleSettingsService } from '../console/console-settings.service';
 import { ConsoleNotifyService } from '../../platform/notify/console-notify.service';
 import { mongo } from '@crew/db';
@@ -37,6 +37,9 @@ interface UserRow {
   must_change_password: boolean;
   email_verified_at?: Date | null;
 }
+
+/** Refreshing with a token rotated this recently is a race between tabs, not a replay. */
+const REUSE_GRACE_MS = 60_000;
 
 @Injectable()
 export class AuthService {
@@ -92,7 +95,7 @@ export class AuthService {
   // ---------------------------------------------------------------------------
   // Login: password -> (MFA) -> (tenant picker) -> session
   // ---------------------------------------------------------------------------
-  async login(email: string, password: string, tenantSlug: string | undefined, client: Client): Promise<LoginResponse> {
+  async login(email: string, password: string, tenantSlug: string | undefined, client: Client, remember = true): Promise<LoginResponse> {
     const user = await this.db.platform((tx) => tx.collection<UserRow>('users').findOne({ email }));
     if (user?.locked_until && user.locked_until > new Date()) throw Errors.lockedOut(user.locked_until);
     const ok = await verifyPassword(user?.password_hash ?? null, password);
@@ -102,10 +105,8 @@ export class AuthService {
     }
     await this.db.platform((tx) => tx.collection('users').updateOne({ id: user.id }, { $set: { failed_login_count: 0, locked_until: null } }));
 
-    if (user.mfa_enabled) {
-      return { status: 'mfa_required', mfaToken: await this.tokens.signStep({ sub: user.id, purpose: 'mfa', tenantSlug, client }) };
-    }
-    return this.afterPrimaryAuth(user.id, tenantSlug, false, client);
+    // The authenticator is retired (Kunal, 30 November 2026): email and password are the whole sign-in, at every level.
+    return this.afterPrimaryAuth(user.id, tenantSlug, true, client, remember);
   }
 
   async verifyMfa(mfaToken: string, code: string): Promise<LoginResponse> {
@@ -119,7 +120,7 @@ export class AuthService {
       await this.recordFailedLogin(user.id);
       throw Errors.unauthorized('That code is not valid. Check your authenticator app and try again.');
     }
-    return this.afterPrimaryAuth(user.id, step.tenantSlug, true, (step.client as Client) ?? 'web');
+    return this.afterPrimaryAuth(user.id, step.tenantSlug, true, (step.client as Client) ?? 'web', step.remember);
   }
 
   async selectTenant(selectToken: string, tenantId: string): Promise<LoginResponse> {
@@ -129,7 +130,7 @@ export class AuthService {
     const memberships = await this.activeMemberships(step.sub);
     const m = memberships.find((x) => x.tenant_id === tenantId);
     if (!m) throw Errors.forbidden('You are not a member of that workspace');
-    const pair = await this.db.platform((tx) => this.issueSession(tx, { userId: step.sub, tenantId, membershipId: m.membership_id, mfa: step.mfa ?? false, client: (step.client as Client) ?? 'web' }));
+    const pair = await this.db.platform((tx) => this.issueSession(tx, { userId: step.sub, tenantId, membershipId: m.membership_id, mfa: step.mfa ?? false, client: (step.client as Client) ?? 'web', remember: step.remember }));
     return { status: 'ok', ...pair };
   }
 
@@ -149,13 +150,13 @@ export class AuthService {
       await tx.collection('users').updateOne({ id: user.id }, { $set: { password_hash: hash, must_change_password: false, email_verified_at: user.email_verified_at ?? new Date() } });
       await this.audit.record(tx, { tenantId: null, action: 'auth.initial_password_set', resourceType: 'user', resourceId: user.id });
     });
-    return this.afterPrimaryAuth(user.id, step.tenantSlug, step.mfa ?? false, (step.client as Client) ?? 'web');
+    return this.afterPrimaryAuth(user.id, step.tenantSlug, step.mfa ?? false, (step.client as Client) ?? 'web', step.remember);
   }
 
-  private async afterPrimaryAuth(userId: string, tenantSlug: string | undefined, mfa: boolean, client: Client): Promise<LoginResponse> {
+  private async afterPrimaryAuth(userId: string, tenantSlug: string | undefined, mfa: boolean, client: Client, remember = true): Promise<LoginResponse> {
     const pending = await this.db.platform((tx) => tx.collection('users').findOne({ id: userId }, { projection: { must_change_password: 1 } }));
     if (pending?.must_change_password) {
-      return { status: 'password_change_required', changeToken: await this.tokens.signStep({ sub: userId, purpose: 'password_change', tenantSlug, mfa, client }) };
+      return { status: 'password_change_required', changeToken: await this.tokens.signStep({ sub: userId, purpose: 'password_change', tenantSlug, mfa, client, remember }) };
     }
     const all = await this.activeMemberships(userId);
     if (!all.length) throw Errors.forbidden('Your account is not active in any workspace');
@@ -174,10 +175,10 @@ export class AuthService {
       return {
         status: 'select_tenant',
         tenants: memberships.map((m) => ({ id: m.tenant_id, name: m.name, slug: m.slug })),
-        selectToken: await this.tokens.signStep({ sub: userId, purpose: 'select_tenant', mfa, client }),
+        selectToken: await this.tokens.signStep({ sub: userId, purpose: 'select_tenant', mfa, client, remember }),
       };
     }
-    const pair = await this.db.platform((tx) => this.issueSession(tx, { userId, tenantId: chosen!.tenant_id, membershipId: chosen!.membership_id, mfa, client }));
+    const pair = await this.db.platform((tx) => this.issueSession(tx, { userId, tenantId: chosen!.tenant_id, membershipId: chosen!.membership_id, mfa, client, remember }));
     return { status: 'ok', ...pair };
   }
 
@@ -232,7 +233,7 @@ export class AuthService {
   /** Creates a session row (refresh token stored as a hash) and returns a signed access token. */
   private async issueSession(
     tx: PlatformTx,
-    s: { userId: string; tenantId: string; membershipId: string; mfa: boolean; client: Client; familyId?: string; lastActiveAt?: Date | null },
+    s: { userId: string; tenantId: string; membershipId: string; mfa: boolean; client: Client; familyId?: string; lastActiveAt?: Date | null; remember?: boolean; familyExpiresAt?: Date | null },
   ): Promise<TokenPair> {
     // SAMPLEDGE can switch the Web Portal or the mobile app off for a workspace (Console > Features & permissions > Apps).
     if (s.client === 'web' || s.client === 'mobile') {
@@ -241,16 +242,24 @@ export class AuthService {
     }
     const refreshToken = randomToken(32);
     const ctx = requestContext.get();
+    // The authenticator is retired (Kunal, 30 November 2026): every session counts as fully verified.
+    const mfa = true;
+    const remember = s.remember !== false;
+    // Web Portal: one day from sign-in, kept across refreshes (the family's end never moves). The phone app keeps
+    // its longer sign-in.
+    const familyExpiresAt = s.client === 'web' ? s.familyExpiresAt ?? new Date(Date.now() + SESSION_HOURS * 3_600_000) : new Date(Date.now() + this.config.REFRESH_TOKEN_TTL_DAYS * 86_400_000);
     const session = await tx.collection('sessions').insert({
       user_id: s.userId,
       tenant_id: s.tenantId,
       refresh_token_hash: sha256(refreshToken),
       family_id: s.familyId ?? randomUUID(),
-      mfa_verified: s.mfa,
+      mfa_verified: mfa,
       client: s.client,
+      remember,
+      family_expires_at: familyExpiresAt,
       ip: ctx?.ip ?? null,
       user_agent: ctx?.userAgent?.slice(0, 400) ?? null,
-      expires_at: new Date(Date.now() + this.config.REFRESH_TOKEN_TTL_DAYS * 86_400_000),
+      expires_at: familyExpiresAt,
       // When the person last used SampCrew (issue #89): a refreshed token keeps the time, so a page that only polls in
       // the background never resets the automatic sign-out clock.
       last_active_at: s.lastActiveAt ?? new Date(),
@@ -258,10 +267,10 @@ export class AuthService {
     if (!s.familyId) {
       await tx.collection('users').updateOne({ id: s.userId }, { $set: { last_login_at: new Date() } });
       await tx.collection('memberships').updateOne({ id: s.membershipId, joined_at: null }, { $set: { joined_at: new Date() } });
-      await this.audit.record(tx, { tenantId: s.tenantId, action: 'auth.login', resourceType: 'session', resourceId: session!.id, metadata: { client: s.client, mfa: s.mfa } });
+      await this.audit.record(tx, { tenantId: s.tenantId, action: 'auth.login', resourceType: 'session', resourceId: session!.id, metadata: { client: s.client, remember } });
     }
-    const accessToken = await this.tokens.signAccess({ sub: s.userId, tid: s.tenantId, mid: s.membershipId, sid: session!.id, mfa: s.mfa });
-    return { accessToken, refreshToken, expiresIn: this.tokens.accessTtl };
+    const accessToken = await this.tokens.signAccess({ sub: s.userId, tid: s.tenantId, mid: s.membershipId, sid: session!.id, mfa });
+    return { accessToken, refreshToken, expiresIn: this.tokens.accessTtl, sessionExpiresAt: familyExpiresAt.toISOString(), remember };
   }
 
   /**
@@ -275,6 +284,16 @@ export class AuthService {
         .findOne({ refresh_token_hash: sha256(refreshToken) });
       if (!s) throw Errors.unauthorized();
       if (s.rotated_at) {
+        // Two tabs (or a page and its prefetches in another server process) refreshing with the same token a moment
+        // apart is not theft: within a short grace the second one gets its own fresh token in the same session.
+        if (Date.now() - new Date(s.rotated_at).getTime() < REUSE_GRACE_MS) {
+          const family = await tx.collection('sessions').findOne({ family_id: s.family_id, revoked_at: null }, { projection: { id: 1 } });
+          const famEnd = (s as { family_expires_at?: Date | null }).family_expires_at ?? s.expires_at;
+          if (family && famEnd > new Date()) {
+            const mm = (await activeMembershipsOf(tx, s.user_id)).find((x) => x.tenant_id === s.tenant_id && x.user_active);
+            if (mm) return this.issueSession(tx, { userId: s.user_id, tenantId: s.tenant_id, membershipId: mm.membership_id, mfa: true, client: s.client, familyId: s.family_id, lastActiveAt: (s as { last_active_at?: Date | null }).last_active_at ?? null, remember: (s as { remember?: boolean }).remember, familyExpiresAt: famEnd });
+          }
+        }
         await tx.collection('sessions').update({ family_id: s.family_id, revoked_at: null }, { $set: { revoked_at: new Date(), revoked_reason: 'refresh_token_reuse' } });
         await this.audit.record(tx, { tenantId: s.tenant_id, action: 'auth.refresh_reuse_detected', resourceType: 'session', resourceId: s.id });
         // Commit the revocation, then reject.
@@ -286,14 +305,16 @@ export class AuthService {
       // Marking it rotated in this transaction means a second refresh with the same token conflicts and is retried,
       // then sees rotated_at and is treated as reuse (the row lock did this in PostgreSQL).
       await tx.collection('sessions').updateOne({ id: s.id }, { $set: { rotated_at: new Date(), revoked_at: new Date(), revoked_reason: 'rotated' } });
-      const idle = await idleLimit(tx, s.tenant_id, s.client);
+      const remember = (s as { remember?: boolean }).remember !== false;
+      // "Remember me" sessions are never signed out for being idle within their day (Kunal, 30 November 2026).
+      const idle = remember ? null : await idleLimit(tx, s.tenant_id, s.client);
       const lastActive = (s as { last_active_at?: Date | null }).last_active_at ?? null;
       if (idle && isIdle(lastActive, idle)) {
         await tx.collection('sessions').update({ family_id: s.family_id, revoked_at: null }, { $set: { revoked_at: new Date(), revoked_reason: 'idle_timeout' } });
         await this.audit.record(tx, { tenantId: s.tenant_id, action: 'auth.idle_timeout', resourceType: 'session', resourceId: s.id, metadata: { idleMinutes: idle } });
         return 'idle' as const;
       }
-      return this.issueSession(tx, { userId: s.user_id, tenantId: s.tenant_id, membershipId: m.membership_id, mfa: s.mfa_verified, client: s.client, familyId: s.family_id, lastActiveAt: lastActive });
+      return this.issueSession(tx, { userId: s.user_id, tenantId: s.tenant_id, membershipId: m.membership_id, mfa: true, client: s.client, familyId: s.family_id, lastActiveAt: lastActive, remember, familyExpiresAt: (s as { family_expires_at?: Date | null }).family_expires_at ?? s.expires_at });
     }).then((r) => {
       if (r === 'idle') throw Errors.sessionIdle();
       if (!r) throw Errors.unauthorized('This session was revoked for your security. Sign in again.');
@@ -375,10 +396,12 @@ export class AuthService {
       }
       // Employee Workspace sections (30 November 2026): the predefined set plus what the Super Workspace added for this
       // person, minus what it removed. An Employee Workspace's menu, and an HR Workspace person's My Day, show these.
-      const company = await tx.collection('workspace_modules').findOne({ key: 'workspace' }, { projection: { employee_default_sections: 1 } });
+      const company = await tx.collection('workspace_modules').findOne({ key: 'workspace' }, { projection: { employee_default_sections: 1, employee_menu_extra: 1, employee_menu_hidden: 1, hr_menu_off: 1 } });
       const mine = await tx.collection('member_module_assignments').findOne({ membership_id: actor.membershipId }, { projection: { added_sections: 1, removed_sections: 1 } });
       const sections = effectiveSections(employeeDefaults(company?.employee_default_sections as string[] | null | undefined), (mine?.added_sections ?? []) as string[], (mine?.removed_sections ?? []) as string[]);
-      return { user, tenant, membership, roles, subject, ent, employee, levels, candidateCrm, careerEnquiry, sections, locationTracking: ((workMode?.location_tracking as string | undefined) ?? 'punch') as 'off' | 'punch' | 'real_time', disabledPermissions: (controls?.disabled_permissions as string[]) ?? [] };
+      // Menu management (issue #102): the tabs the Super Workspace opened to Employee Workspaces or closed to HR Workspaces.
+      const menu = workspaceMenuOf(company);
+      return { user, tenant, membership, roles, subject, ent, employee, levels, candidateCrm, careerEnquiry, sections, menu, locationTracking: ((workMode?.location_tracking as string | undefined) ?? 'punch') as 'off' | 'punch' | 'real_time', disabledPermissions: (controls?.disabled_permissions as string[]) ?? [] };
     });
     // Workspace switcher: only this user's own active workspaces.
     const { tenants, located } = await this.db.platform(async (tx) => {
@@ -408,6 +431,7 @@ export class AuthService {
       candidateCrm: data.candidateCrm,
       careerEnquiry: data.careerEnquiry,
       sections: data.sections,
+      menu: data.menu,
       deleteAreas: [...(data.subject.deleteAreas ?? [])].sort(),
     };
   }

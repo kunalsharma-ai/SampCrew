@@ -24,6 +24,8 @@ export interface StepClaims {
   tenantSlug?: string;
   client?: string;
   mfa?: boolean;
+  /** "Remember me" from the sign-in form, carried through the workspace picker and the first-password step. */
+  remember?: boolean;
 }
 
 const ISSUER = 'crew';
@@ -76,7 +78,7 @@ export class TokenService {
 
   signStep(claims: StepClaims): Promise<string> {
     const key = claims.purpose === 'platform_mfa' ? this.platformKey : this.accessKey;
-    return new SignJWT({ purpose: claims.purpose, tenantSlug: claims.tenantSlug, client: claims.client, mfa: claims.mfa === true })
+    return new SignJWT({ purpose: claims.purpose, tenantSlug: claims.tenantSlug, client: claims.client, mfa: claims.mfa === true, remember: claims.remember !== false })
       .setProtectedHeader({ alg: 'HS256' })
       .setSubject(claims.sub)
       .setIssuer(ISSUER)
@@ -90,6 +92,6 @@ export class TokenService {
     const key = purpose === 'platform_mfa' ? this.platformKey : this.accessKey;
     const { payload } = await jwtVerify(token, key, { issuer: ISSUER, audience: 'crew-step', algorithms: ['HS256'] });
     if (payload.purpose !== purpose) throw new Error('wrong purpose');
-    return { sub: payload.sub!, purpose, tenantSlug: payload.tenantSlug as string | undefined, client: payload.client as string | undefined, mfa: payload.mfa === true };
+    return { sub: payload.sub!, purpose, tenantSlug: payload.tenantSlug as string | undefined, client: payload.client as string | undefined, mfa: payload.mfa === true, remember: payload.remember !== false };
   }
 }

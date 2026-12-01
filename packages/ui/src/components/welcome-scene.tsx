@@ -258,7 +258,7 @@ function SignInCardBody({ scene, children }: { scene: Scene; children: ReactNode
       </div>
       <div className="sc-card-body">{children}</div>
       <ul className="sc-card-trust" aria-label="How your account is protected">
-        <li><ShieldIcon />Multi-factor</li>
+        <li><ShieldIcon />Remember me, 1 day</li>
         <li><LockIcon />Encrypted</li>
         <li><EyeIcon />Every sign-in audited</li>
       </ul>

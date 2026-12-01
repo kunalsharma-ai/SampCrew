@@ -1,5 +1,5 @@
 import 'server-only';
-import { secureCookieProblem } from '@crew/contracts';
+import { secureCookieProblem, sessionCookieMaxAge } from '@crew/contracts';
 import { cookies, headers } from 'next/headers';
 
 export const ACCESS_COOKIE = 'crew_at';
@@ -13,13 +13,20 @@ export interface TokenPair {
   accessToken: string;
   refreshToken: string;
   expiresIn: number;
+  sessionExpiresAt?: string;
+  remember?: boolean;
 }
 
-/** Stores tokens in httpOnly cookies. The browser's JavaScript never sees them. */
+/**
+ * Stores tokens in httpOnly cookies. The browser's JavaScript never sees them. With "Remember me" both cookies last
+ * until the session ends (one day after sign-in), so closing the browser keeps you signed in; without it they are
+ * browser-session cookies. The access cookie outlives its short token on purpose: the middleware refreshes it.
+ */
 export async function setSession(tokens: TokenPair) {
   const jar = await cookies();
-  jar.set(ACCESS_COOKIE, tokens.accessToken, { httpOnly: true, secure, sameSite: 'lax', path: '/', maxAge: tokens.expiresIn });
-  jar.set(REFRESH_COOKIE, tokens.refreshToken, { httpOnly: true, secure, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 30 });
+  const maxAge = sessionCookieMaxAge(tokens);
+  jar.set(ACCESS_COOKIE, tokens.accessToken, { httpOnly: true, secure, sameSite: 'lax', path: '/', maxAge });
+  jar.set(REFRESH_COOKIE, tokens.refreshToken, { httpOnly: true, secure, sameSite: 'lax', path: '/', maxAge });
 }
 
 export async function clearSession() {

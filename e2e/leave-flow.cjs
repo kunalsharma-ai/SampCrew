@@ -203,22 +203,28 @@ async function hrApprove(p, day) {
     await row().getByText('Change waiting for approval').waitFor();
     ok('operator asked to move the approved leave; it stays approved until the change is decided');
 
-    // 5. The supervisor credits comp-off and approves the change; HR approves it too.
+    // 5. HR credits comp-off (issue #102: leave balances are for HR Workspace and Super Workspace, not a team lead in the
+    // Employee Workspace); the supervisor approves the change and HR approves it too.
     current = sup;
     await sup.goto(BASE + '/leave/balances');
-    const balRow = sup.getByTestId('balance-row').filter({ hasText: 'Neha Deshmukh' });
+    await sup.getByTestId('menu-closed').waitFor();
+    ok('the supervisor (Employee Workspace) has no Leave balances page');
+    current = hr;
+    await hr.goto(BASE + '/leave/balances');
+    const balRow = hr.getByTestId('balance-row').filter({ hasText: 'Neha Deshmukh' });
     await balRow.waitFor();
     await balRow.getByRole('button', { name: 'Adjust' }).click();
-    d = dialogOf(sup);
+    d = dialogOf(hr);
     await d.getByLabel('Leave type').selectOption({ label: 'Compensatory Off' });
     await d.getByLabel('Days').fill('1');
     const remark = `Worked the Sunday stock count (${Date.now() % 100000})`;
     await d.getByLabel(/Remark/).fill(remark);
     await d.getByRole('button', { name: 'Save adjustment' }).click();
     await balRow.locator('[data-type="CO"]').getByText('1.00').waitFor();
-    await sup.getByRole('link', { name: 'Adjustment history' }).click();
-    await sup.getByTestId('adjustment-row').filter({ hasText: remark }).filter({ hasText: 'Neha Deshmukh' }).waitFor();
-    ok('supervisor credited a comp-off day with a remark and found it in the history');
+    await hr.getByRole('link', { name: 'Adjustment history' }).click();
+    await hr.getByTestId('adjustment-row').filter({ hasText: remark }).filter({ hasText: 'Neha Deshmukh' }).waitFor();
+    ok('HR credited a comp-off day with a remark and found it in the history');
+    current = sup;
     await approve(sup, 'Neha Deshmukh wants to change approved leave');
     current = hr;
     await hrApprove(hr, moved);

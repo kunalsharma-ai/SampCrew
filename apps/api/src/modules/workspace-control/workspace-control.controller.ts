@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, Post, Put, Query } from '@nestjs/common';
-import { employeeDefaultsInput, employeeWorkspacesQuery, fieldRulesInput, personSectionsInput, type EmployeeDefaultsInput, type FieldRulesInput, type PersonSectionsInput } from '@crew/contracts';
+import { employeeDefaultsInput, employeeWorkspacesQuery, fieldRulesInput, personSectionsInput, workspaceMenuInput, type EmployeeDefaultsInput, type FieldRulesInput, type PersonSectionsInput, type WorkspaceMenuInput } from '@crew/contracts';
 import { z } from 'zod';
 import { RequirePermission } from '../../platform/authz/decorators';
 import { UuidPipe, ZodPipe } from '../../platform/http/zod';
@@ -78,6 +78,20 @@ export class WorkspaceControlController {
   @Doc({ summary: 'Super Workspace: change the predefined Employee Workspace set (null resets to SampCrew defaults)', body: employeeDefaultsInput })
   setDefaults(@Body(new ZodPipe(employeeDefaultsInput)) body: EmployeeDefaultsInput) {
     return this.control.setDefaults(body);
+  }
+
+  @Get('menu')
+  @RequirePermission('hierarchy:read')
+  @Doc({ summary: 'Super Workspace: the HR Workspace and Employee Workspace menus (tabs opened or switched off)' })
+  menu() {
+    return this.control.menu();
+  }
+
+  @Put('menu')
+  @RequirePermission('hierarchy:read')
+  @Doc({ summary: 'Super Workspace: change the Employee Workspace sections and extra tabs, and the HR Workspace tabs switched off', body: workspaceMenuInput })
+  setMenu(@Body(new ZodPipe(workspaceMenuInput)) body: WorkspaceMenuInput) {
+    return this.control.setMenu(body);
   }
 
   @Get('field-rules')

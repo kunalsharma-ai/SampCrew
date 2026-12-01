@@ -90,7 +90,7 @@ jobs:
           pnpm --filter @crew/web start > web.log 2>&1 &
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
           pnpm e2e:session
-          pnpm e2e:mfa-step-up
+          pnpm e2e:sign-in
           pnpm e2e:web
           pnpm e2e:hr
           pnpm e2e:directory
@@ -138,6 +138,22 @@ jobs:
           node apps/api/dist/main.js > api.log 2>&1 &
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
           pnpm e2e:requests
+      - name: Workspace redesign end-to-end flow (WFH form, approved-request email, Leave Management, Team Status, My Day)
+        # On a fresh demo workspace: the flow raises and approves a request and queues its approved-request email.
+        run: |
+          pkill -f "dist/main.js" || true
+          pnpm db:reset
+          node apps/api/dist/main.js > api.log 2>&1 &
+          npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
+          pnpm e2e:workspace-redesign
+      - name: Issue 102 end-to-end flow (menu management, no self notices, Requests & leave for HR, master data)
+        # On a fresh demo workspace: the flow changes the menus and puts them back, and raises a request.
+        run: |
+          pkill -f "dist/main.js" || true
+          pnpm db:reset
+          node apps/api/dist/main.js > api.log 2>&1 &
+          npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
+          pnpm e2e:feedback-102
       - name: Role-based Home and notification center end-to-end flow
         # On a fresh demo workspace: the flow punches the operator in and out, assigns a course and adds an HR Workspace.
         run: |

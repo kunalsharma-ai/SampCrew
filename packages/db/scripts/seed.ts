@@ -39,7 +39,7 @@ async function main() {
         } finally {
           await session.endSession();
         }
-        console.log(`Bootstrapped platform super admin ${email}. Enrol MFA at first sign-in.`);
+        console.log(`Bootstrapped platform super admin ${email}. Sign in with the email and password (no authenticator).`);
       }
     }
 

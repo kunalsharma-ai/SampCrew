@@ -21,7 +21,7 @@ import { applyAppearance } from '@/lib/appearance-client';
 import { photoUrl } from '@/lib/photo';
 import { WEB_HELP } from '@/lib/help-content';
 import { ICONS } from '@/lib/icons';
-import { accountLinks, flatNav, hrWorkspaceNav, inWorkspaces, myDayNav, workspacesNav, type HomeViewKey, type NavGroup, type NavItem, type QuickAction, type WorkspaceContext, type WorkspaceMode } from '@/lib/nav';
+import { accountLinks, closedTab, flatNav, isAdminLevel, hrWorkspaceNav, inWorkspaces, myDayNav, workspacesNav, type HomeViewKey, type NavGroup, type NavItem, type QuickAction, type WorkspaceContext, type WorkspaceMode } from '@/lib/nav';
 import type { Me, Notification } from '@/lib/types';
 import { paletteSearchAction, recordSessionLocationAction, recordVisitAction, resetAppearanceAction, saveAppearanceAction, saveFavouritesAction, syncAppearanceCookieAction } from './experience-actions';
 import { ChatWidget } from '@/components/chat-widget';
@@ -32,7 +32,7 @@ import { markCategoryReadAction } from './notifications/actions';
 import { NotificationBell } from '@/components/notification-bell';
 import { HeaderPunch } from '@/components/header-punch';
 import { useOptionalLive } from '@/components/live';
-import { FeatureGate } from '@/components/feature-gate';
+import { FeatureGate, MenuClosed } from '@/components/feature-gate';
 import { useDesignLevel } from '@/lib/design-level';
 import { ModeSweep, MyDayBanner, WorkspaceSwitcher, useWorkspaceSwitch } from '@/components/workspace-switcher';
 
@@ -170,7 +170,7 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
   const nav = useMemo(() => {
     if (workView === 'myday') return myDayNav(fullNav, me);
     if (superWorkspaces) return workspacesNav(me);
-    if (context === 'hr' && workView === 'workforce') return hrWorkspaceNav(fullNav);
+    if (context === 'hr' && workView === 'workforce') return hrWorkspaceNav(fullNav, me);
     return fullNav;
   }, [workView, fullNav, me, superWorkspaces, context]);
   const ws = useWorkspaceSwitch({ context, workView, savedView, onWorkView: setWorkView, onContext: setContext });
@@ -340,7 +340,7 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
               onReturn={() => { const back = modes.find((m) => m.context === currentMode.context && !m.myDay); if (back) ws.switchTo(back); }} />
           )}
           <ModeSweep sweep={ws.sweep} />
-          <main id="main" data-tour="home" className={cn('crew-main mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-8 sm:py-8', hasChat && 'pb-24 sm:pb-24')}><div key={pathname} className="crew-page"><PagePending><FeatureGate me={me} pathname={pathname}>{children}</FeatureGate></PagePending></div></main>
+          <main id="main" data-tour="home" className={cn('crew-main mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-8 sm:py-8', hasChat && 'pb-24 sm:pb-24')}><div key={pathname} className="crew-page"><PagePending>{closedTab(me, pathname) ? <MenuClosed employee={!isAdminLevel(me)} /> : <FeatureGate me={me} pathname={pathname}>{children}</FeatureGate>}</PagePending></div></main>
         </div>
         {/* The bottom-right corner holds the small SampCrew chat (28 November 2026). */}
         {hasChat && <ChatWidget me={me.membership.id} />}
@@ -390,7 +390,8 @@ function Sidebar({ me, nav, views, counts, unread, rail, pathname, allHrefs, onC
   const link = (item: NavItem, key: string, star: boolean) => {
     const Icon = ICONS[item.icon] ?? Home;
     const active = isActive(item.href, pathname, allHrefs);
-    const count = counts[item.href];
+    // A collapsed My Approvals still shows what waits in the approvals inbox (leave, expenses ...), not only requests.
+    const count = item.countHrefs ? Math.max(0, ...item.countHrefs.map((h) => counts[h] ?? 0)) : counts[item.href];
     const fresh = count ? 0 : (unread[item.href] ?? 0);
     const fav = favourites.includes(item.href);
     return (

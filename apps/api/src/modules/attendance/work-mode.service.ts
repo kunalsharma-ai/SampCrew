@@ -281,7 +281,8 @@ export class WorkModeService implements OnModuleInit {
       const key: AttendanceNoticeKey = ev.direction === 'in' ? 'check_in' : 'check_out';
       if (prefs[key]) {
         await this.notifications.notify(tx, {
-          membershipIds: [e.membership_id], kind: `attendance.${key}`, includeActor: true, priority: 'low',
+          // Issue #102: a person's own punch is not notified back to them (a device or kiosk punch still is).
+          membershipIds: [e.membership_id], kind: `attendance.${key}`, priority: 'low',
           title: `${ev.direction === 'in' ? 'Check-in' : 'Check-out'} recorded at ${time}`, body: where, link: '/attendance',
         });
       }
@@ -367,7 +368,8 @@ export class WorkModeService implements OnModuleInit {
     const prefs = await this.noticePrefs(tx, e.membership_id!);
     if (from && prefs.mode_changed) {
       await this.notifications.notify(tx, {
-        membershipIds: [e.membership_id], kind: 'attendance.work_mode_changed', includeActor: true,
+        // Told when someone else or the system changed it, never for their own check-in or check-out (issue #102).
+        membershipIds: [e.membership_id], kind: 'attendance.work_mode_changed',
         title: `${date === localToday(e.tz) ? 'Today' : date} is now ${workModeLabel(to, labels)}`,
         body: `It was ${workModeLabel(from, labels)}.${provisional ? ' This can still change when you check out.' : ''}`,
         link: '/attendance', dedupeKey: `work-mode:${e.id}:${date}`,

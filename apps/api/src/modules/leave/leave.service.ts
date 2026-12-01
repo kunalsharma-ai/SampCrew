@@ -5,7 +5,7 @@ import type { z } from 'zod';
 import {
   LEAVE_AUTHORITY_LABELS, LEAVE_VISIBILITY_LABELS, leaveApprovalRules, leaveCodeFrom, leaveEligibility, leaveMath, leaveRef, leaveRoutesFor, leaveTypeInput, leaveTypePolicy,
   type LeaveAuthority, type LeaveModifyInput, type LeaveQuantityInput, type LeaveRequestInput, type LeaveTypeInput, type LeaveTypeSimpleInput, type LeaveTypeUpdate,
-  type LeaveVisibility, type WorkCalendar, COMP_OFF_WINDOW_DAYS, hoursBetween, confirmationCredit, type CompOffRequestInput, type LeaveStatusRuleInput, type compOffDecisionInput,
+  type LeaveVisibility, type WorkCalendar, COMP_OFF_WINDOW_DAYS, hoursBetween, confirmationCredit, type CompOffRequestInput, type LeaveStatusRuleInput, type compOffDecisionInput, LEGACY_ROLE_LEVEL,
 } from '@crew/contracts';
 import type {
   holidayCalendarInput, holidayInput, leaveAdjustmentInput, leaveAdjustmentsQuery, leaveBalanceOverviewQuery, leaveHistoryQuery, leaveReportQuery,
@@ -716,6 +716,8 @@ export class LeaveService implements OnModuleInit {
       const id = employeeId ?? (await this.myEmployeeId(tx));
       const e = await this.employee(tx, id);
       await this.authz.require('leave:read', this.attrsOf(e), tx);
+      const s = await this.authz.subject(tx);
+      if (s.employeeId !== id) this.refuseOthersBalances(s);
       return { employeeId: id, year, balances: await this.balanceRows(tx, e, year) };
     });
   }
@@ -1619,15 +1621,34 @@ export class LeaveService implements OnModuleInit {
     });
   }
 
+  /**
+   * Issue #102: other people's leave balances are for the Super Workspace and HR Workspaces only. A team lead in the
+   * Employee Workspace approves their team's leave in My Approvals, but does not see or change their balances.
+   */
+  private employeeLevelOnly(s: Subject) {
+    return !s.grants.some((g) => {
+      const key = g.roleKey ?? '';
+      const level = key === 'super_workspace' ? 'super' : key === 'hr_workspace' ? 'hr' : LEGACY_ROLE_LEVEL[key];
+      return level === 'super' || level === 'hr';
+    });
+  }
+
+  private refuseOthersBalances(s: Subject) {
+    if (this.employeeLevelOnly(s)) throw Errors.forbiddenCode('leave_balances_hr_only', 'Leave balances of other people are for HR Workspace and Super Workspace. You can see your own on Leave Management.');
+  }
+
   /** Whether the person may add or deduct days on this employee's balance (assign or approve leave for them). */
   private mayAdjust(s: Subject, e: EmployeeLite) {
     if (s.employeeId === e.id) return false;
+    if (this.employeeLevelOnly(s)) return false;
     return (['leave:allocate', 'leave:approve'] as const).some((perm) => grantsFor(s, perm).some((g) => grantCovers(s, g, this.attrsOf(e))));
   }
 
   async adjustments(q: z.infer<typeof leaveAdjustmentsQuery>) {
     return this.db.tenant(async (tx) => {
-      const visible = await this.visibleEmployeeIds(tx, 'leave:read');
+      const me = await this.authz.subject(tx);
+      // An Employee Workspace sees only its own adjustments (issue #102), also a team lead.
+      const visible = (await this.visibleEmployeeIds(tx, 'leave:read')).filter((v) => !this.employeeLevelOnly(me) || v === me.employeeId);
       const filter: Record<string, unknown> = { kind: 'adjustment', employee_id: { $in: q.employeeId ? visible.filter((v) => v === q.employeeId) : visible } };
       if (q.leaveTypeId) filter.leave_type_id = q.leaveTypeId;
       if (q.year) filter.leave_year = q.year;
@@ -1651,6 +1672,8 @@ export class LeaveService implements OnModuleInit {
       const scope = await this.authz.filter('leave:read', EMPLOYEE_FIELDS, tx);
       const subject = await this.authz.subject(tx);
       const and: Record<string, unknown>[] = [scope, { status: { $ne: 'exited' } }];
+      // An Employee Workspace sees only its own row (issue #102), also a team lead.
+      if (this.employeeLevelOnly(subject)) and.push({ id: subject.employeeId ?? '__none__' });
       if (q.departmentId) and.push({ current_department_id: q.departmentId });
       if (q.hrWorkspaceId) and.push({ hr_workspace_id: q.hrWorkspaceId });
       if (q.q) {

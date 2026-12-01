@@ -70,11 +70,7 @@ async function consoleSignIn(b, email, password, opts = {}) {
   await p.fill('input[name=email]', email);
   await p.fill('input[name=password]', password);
   await p.click('button[type=submit]');
-  await p.waitForURL(/\/enrol$/);
-  await p.click('text=Show QR code');
-  const secret = (await p.locator('code').first().textContent()).trim();
-  await p.fill('input[name=code]', authenticator.generate(secret));
-  await p.click('text=Turn on and continue');
+  // No authenticator to set up any more (retired 30 November 2026): sign-in goes straight to the Console.
   await p.waitForURL(`${CONSOLE}/`);
   await p.locator('[data-testid=welcome-intro]').waitFor({ state: 'detached', timeout: 15000 }).catch(() => {});
   return p;

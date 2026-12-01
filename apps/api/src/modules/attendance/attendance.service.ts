@@ -618,7 +618,7 @@ export class AttendanceService implements OnModuleInit {
         timeZone: e.tz,
         // The server's clock: pages tick from this, never from the laptop's own clock (issue #91 point 1).
         serverTime: new Date().toISOString(),
-        shift: plan.shift ? { code: plan.shift.code, name: plan.shift.name, start: plan.shift.start_time.slice(0, 5), end: plan.shift.end_time.slice(0, 5) } : null,
+        shift: plan.shift ? { code: plan.shift.code, name: plan.shift.name, start: plan.shift.start_time.slice(0, 5), end: plan.shift.end_time.slice(0, 5), graceLateMinutes: plan.shift.grace_late_minutes } : null,
         dayType: plan.dayType,
         holidayName: plan.holidayName,
         nextDirection: last && last.direction !== 'out' ? 'out' : 'in',
