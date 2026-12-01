@@ -288,7 +288,7 @@ export const NOTIFICATION_NAV: Record<NotificationCategory, string[]> = {
   verification: ['/verification'],
   assets: ['/assets/mine', '/assets'],
   recruitment: ['/recruitment', '/recruitment/candidates'],
-  careers: ['/career-enquiry'],
+  careers: ['/website-enquiries', '/career-enquiry'],
   payroll: ['/payslips', '/payroll', '/expenses'],
   system: ['/settings/security', '/settings/workspace'],
 };

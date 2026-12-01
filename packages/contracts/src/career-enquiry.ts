@@ -297,3 +297,45 @@ export const experienceShown = (v: string | null | undefined) => {
   if (!v) return null;
   return /^\d+(\.\d+)?$/.test(v.trim()) ? `${v.trim()} years` : v.trim();
 };
+
+// ---------------------------------------------------------------------------------------------------------------
+// Fetching from the website (1 December 2026)
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * The website pushes an application to SampCrew only once, at the moment it is submitted, and only while its
+ * SAMPCREW_API_URL and SAMPCREW_API_KEY are saved: applications from before the connection (or one SampCrew could not
+ * take at that moment) never arrive. So SampCrew also reads them itself, with a read-only website key that has only
+ * the careers:read right (website super admin > System > Sampforce > Make an API key). SampCrew never writes to the
+ * website with this key.
+ */
+export const CAREER_PULL_EVERY_MIN = 5;
+/** The website's read API, under the website address. */
+export const careerPullBase = (websiteUrl: string) => `${websiteUrl.replace(/\/+$/, '')}/api/v1/sampforce`;
+
+export const careerPullInput = z.object({
+  /** The website read key (sfk_…). Empty keeps the saved one; null removes it. */
+  apiKey: z.union([z.literal(''), z.string().trim().regex(/^sfk_[A-Za-z0-9_-]{30,80}$/, 'Paste the key that starts with sfk_ from the website super admin')]).optional().nullable(),
+  enabled: z.boolean().default(true),
+  /** Only when the website's API lives somewhere else than {website}/api/v1/sampforce. */
+  baseUrl: optUrl,
+}).strict();
+export type CareerPullInput = z.infer<typeof careerPullInput>;
+
+/** Powers an HR Workspace has until Super Workspace changes them (Website Enquiries is on for HR Workspaces by default). */
+export const CAREER_DEFAULT_HR_CAPS: CareerCap[] = ['cv', 'contact', 'manage', 'interviews', 'crm'];
+
+/**
+ * Why the website may be unable to send to this SampCrew address, in plain words (null when it looks reachable).
+ * The website accepts only an https SAMPCREW_API_URL, and it cannot reach localhost or a private network address.
+ */
+export function intakeProblem(apiUrl: string): string | null {
+  let u: URL;
+  try { u = new URL(apiUrl); } catch { return 'SampCrew’s public API address is not a valid web address. Ask your server admin to set API_PUBLIC_URL.'; }
+  const host = u.hostname.toLowerCase();
+  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal') || /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|0\.0\.0\.0$|\[?::1\]?$)/.test(host)) {
+    return `SampCrew’s public address is ${u.origin}, which the website cannot reach from the internet. Ask your server admin to set API_PUBLIC_URL to SampCrew’s public https address, then make the keys again.`;
+  }
+  if (u.protocol !== 'https:') return `The website only accepts an https address, and SampCrew’s is ${u.origin}. Ask your server admin to serve SampCrew over https and set API_PUBLIC_URL to it.`;
+  return null;
+}

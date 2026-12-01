@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { CareerStage } from '@crew/contracts';
+import { CAREER_TARGET_FIELDS, noticeDays, parseExperience, parseNotice, type CareerStage } from '@crew/contracts';
 import { AuditService } from '../../platform/audit/audit.service';
 import type { TenantTx } from '../../platform/database/mongo.service';
 import { NotificationService } from '../../platform/notify/notification.service';
@@ -43,6 +43,7 @@ export class CareerCrmService {
     } else {
       await recordActivity(tx, c.id, 'career_event', { detail: { careerKind: 'linked', applicationId: app.id, code: app.code, position: app.position ?? null } });
     }
+    await this.carryDetails(tx, app, c);
     await this.carryNotes(tx, app, c.id);
     await tx.collection('career_applications').updateOne({ id: app.id }, { $set: { moved_to_crm_at: new Date(), moved_to_crm_by_membership_id: by } });
     await careerEvent(tx, app.id, 'moved_to_crm', { detail: { created, candidateId: c.id, candidateCode: c.candidate_code }, actor: by });
@@ -55,6 +56,52 @@ export class CareerCrmService {
       });
     }
     return { candidateId: c.id as string, candidateCode: (c.candidate_code as string | null) ?? null, created };
+  }
+
+  /**
+   * Everything the candidate wrote on the website goes into the CRM: fields the CRM has a place for (experience, notice
+   * period, designation, company, position, department, location, links) fill the ones still empty (never overwrite
+   * what HR typed), and the whole application, extra website fields and cover note included, is kept as one CRM
+   * remark, so nothing is lost even when the CRM has no field for it.
+   */
+  async carryDetails(tx: TenantTx, app: Doc, c: Doc) {
+    const f = (app.fields ?? {}) as Record<string, string | undefined>;
+    const extra = ((app.extra ?? []) as { key: string; label: string; value: string }[]);
+    const ex = (re: RegExp) => extra.find((e) => re.test(e.key))?.value ?? null;
+    const set: Doc = {};
+    const fill = (field: string, v: unknown) => { if (v !== null && v !== undefined && v !== '' && (c[field] === null || c[field] === undefined || c[field] === '')) set[field] = v; };
+    if (f.totalExperience) {
+      const range = f.totalExperience.match(/^\s*(\d+(?:\.\d+)?)\s*(?:-|to|–)\s*\d+/i);
+      fill('total_experience_months', parseExperience(f.totalExperience) ?? (range ? parseExperience(range[1]) : null));
+    }
+    if (f.noticePeriod && !c.notice?.period) {
+      const n = parseNotice(f.noticePeriod);
+      if (n) { set.notice = n; set.notice_days = noticeDays(n); }
+    }
+    fill('current_title', f.currentDesignation ?? ex(/designation/i));
+    fill('current_company', ex(/^(extra\.)?(current_?company|company|employer|currentEmployer)$/i));
+    fill('job_role', f.position ?? app.position ?? null);
+    fill('department_name', f.department ?? app.department ?? null);
+    fill('location_text', f.location ?? null);
+    fill('profile_url', f.linkedin ?? null);
+    const links = { ...(c.links ?? {}) } as Doc;
+    if (f.linkedin && !links.linkedin) links.linkedin = f.linkedin;
+    if (f.portfolio && !links.portfolio) links.portfolio = f.portfolio;
+    if (JSON.stringify(links) !== JSON.stringify(c.links ?? {})) set.links = links;
+    if (Object.keys(set).length) await tx.collection('candidates').updateOne({ id: c.id }, { $set: set });
+    if (app.crm_summary_note_id) return;
+    const lines = [`Website application ${app.code}${app.position ? ` for ${app.position}` : ''}${app.submitted_at ? `, received ${new Date(app.submitted_at).toISOString().slice(0, 10)}` : ''}`];
+    for (const t of CAREER_TARGET_FIELDS) {
+      const v = f[t.key];
+      if (!v || ['externalId', 'kind', 'cvUrl', 'cvName', 'cvBase64', 'photoUrl', 'appliedAt', 'message'].includes(t.key)) continue;
+      lines.push(`${t.label}: ${v}`);
+    }
+    for (const e of extra) lines.push(`${e.label}: ${e.value}`);
+    if (f.message) lines.push('', 'Message from the candidate:', f.message);
+    const row = await tx.collection('candidate_notes').insert({
+      candidate_id: c.id, body: lines.join('\n').slice(0, 10_000), category: 'general', restricted: false, author_membership_id: null, created_at: new Date(),
+    });
+    await tx.collection('career_applications').updateOne({ id: app.id }, { $set: { crm_summary_note_id: row.id } });
   }
 
   /** Recruitment comments become CRM remarks, internal notes restricted remarks; each only once. */

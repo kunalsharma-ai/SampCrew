@@ -3,7 +3,7 @@ import { Throttle } from '@nestjs/throttler';
 import {
   careerAccessInput, type CareerAccessInput, careerAssignInput, careerCallInput, type CareerCallInput, careerEmailInput, careerFollowUpInput, careerIntegrationInput,
   type CareerIntegrationInput, careerInterviewInput, type CareerInterviewInput, careerInterviewUpdate, careerListQuery, type CareerListQuery, careerMappingInput, careerNoteInput,
-  careerStagesInput, careerStatusInput,
+  careerPullInput, type CareerPullInput, careerStagesInput, careerStatusInput,
 } from '@crew/contracts';
 import type { Response } from 'express';
 import { z } from 'zod';
@@ -13,6 +13,7 @@ import { UuidPipe, ZodPipe } from '../../platform/http/zod';
 import { Doc } from '../../platform/openapi/openapi';
 import { CareerAccessService } from './career-access.service';
 import { CareerConsoleService } from './career-console.service';
+import { CareerPullService } from './career-pull.service';
 import { CareerSettingsService } from './career-settings.service';
 import { CareerSyncService } from './career-sync.service';
 import { CareerService } from './career.service';
@@ -48,6 +49,7 @@ export class CareerEnquiryController {
     private readonly access: CareerAccessService,
     private readonly career: CareerService,
     private readonly settings: CareerSettingsService,
+    private readonly pull: CareerPullService,
   ) {}
 
   @Get('context')
@@ -194,6 +196,20 @@ export class CareerEnquiryController {
   @Doc({ summary: 'Test the connection: a signed status update the website answers without changing anything' })
   test() {
     return this.settings.test();
+  }
+
+  @Put('settings/fetch')
+  @Doc({ summary: 'Save the website read key (careers:read) SampCrew uses to fetch every application from the website', body: careerPullInput })
+  saveFetch(@Body(new ZodPipe(careerPullInput)) body: CareerPullInput) {
+    return this.pull.save(body);
+  }
+
+  @Post('fetch')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 6, ttl: 60_000 } })
+  @Doc({ summary: 'Super Workspace: fetch applications from the website now (read only; the first time, every application it ever received)' })
+  fetchNow() {
+    return this.pull.fetchNow();
   }
 
   @Put('settings/mapping')
