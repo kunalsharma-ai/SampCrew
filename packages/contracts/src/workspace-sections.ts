@@ -39,7 +39,7 @@ export const EMPLOYEE_SECTIONS = [
   { key: 'attendance', label: 'Attendance and Team Status', group: 'Dashboard', hrefs: ['/attendance', '/team-status'], parts: ['attendance_basic.mine'], hint: 'Check in and out, their own attendance, who in their department is in' },
   { key: 'requests', label: 'Requests', group: 'Dashboard', hrefs: ['/requests', '/requests/new', '/requests/mine'], parts: [], basic: true, hint: 'Raise and track requests' },
   { key: 'leave', label: 'Leave management and holidays', group: 'Dashboard', hrefs: ['/leave', '/leave/apply', '/holidays'], parts: ['leave.requests'], hint: 'Leave totals, balances, history and holidays' },
-  { key: 'approvals', label: 'My approvals (requests & leave, all approvals)', group: 'Dashboard', hrefs: ['/requests/approvals', '/approvals'], parts: [], basic: true, hint: 'Approve what is waiting for them' },
+  { key: 'approvals', label: 'My approvals', group: 'Dashboard', hrefs: ['/requests/approvals', '/approvals'], parts: [], basic: true, hint: 'Approve what is waiting for them' },
   // Communication
   { key: 'chat', label: 'SampCrew Chat', group: 'Communication', hrefs: ['/communication', '/helpdesk'], parts: ['helpdesk.communication'], hint: 'Chat, emails from HR and Ask HR' },
   // Settings (the person's own)

@@ -138,10 +138,12 @@ const statusOf = async (p, id) => {
       }
       throw new Error(`request ${id} has no approval`);
     };
+    // My Approvals is one list (1 December 2026): a request waiting for the person is marked data-waiting, a decided
+    // one carries its status.
     const inApprovals = async (p, id, view = 'pending') => {
-      await p.goto(`${BASE}/requests/approvals?view=${view}`);
-      await p.locator('[data-testid=approval-views]:visible').first().waitFor();
-      return p.locator(`[data-testid=approval-row][data-request-id="${id}"]:visible`).first();
+      await p.goto(`${BASE}/requests/approvals`);
+      await p.locator('h1').filter({ hasText: 'My Approvals' }).first().waitFor();
+      return p.locator(`[data-testid=approval-row][data-request-id="${id}"]${view === 'pending' ? '[data-waiting="1"]' : `[data-status="${view}"]`}:visible`).first();
     };
 
     // The main menu from the spec, and the Settings groups.

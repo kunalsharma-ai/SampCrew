@@ -75,7 +75,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
       {inWorkforce && can(me, 'leave:request') && <div data-testid="apply-in-my-day" className="mb-4"><Alert tone="info">Leave is applied for from <strong>My Day</strong>, your own Employee Workspace view (switch at the top of the menu). In My Workforce you approve, assign and adjust the leave of the people you look after.</Alert></div>}
       <ModuleOverview module="leave" actions={allowed(me, [
         ...(mayRequest ? [{ label: 'Apply leave', href: '/leave/apply', icon: 'calendar' as const, permission: 'leave:request' }] : []),
-        { label: 'Approve requests', href: '/approvals', icon: 'check', permission: 'leave:approve' },
+        { label: 'Approve requests', href: '/requests/approvals', icon: 'check', permission: 'leave:approve' },
         { label: 'Team balances', href: '/leave/balances', icon: 'users-round', permission: 'leave:approve' },
         { label: 'Team attendance', href: '/attendance/team?status=on_leave', icon: 'users-round', permission: 'attendance:approve', feature: 'attendance_basic' },
         { label: 'Leave management', href: '/leave/manage', icon: 'sliders', permission: 'leave:allocate' },

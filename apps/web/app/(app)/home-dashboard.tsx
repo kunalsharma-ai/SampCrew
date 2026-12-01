@@ -308,7 +308,7 @@ function Spotlight({ d, actions, openAssistant, recruiter }: { d: Dashboard; act
   const rest = total - top.reduce((t, x) => t + x.count, 0);
   const slices = [...top.map((x) => ({ label: x.name, value: x.count, href: x.id ? `/employees?departmentId=${x.id}` : undefined })), ...(rest > 0 ? [{ label: 'Others', value: rest }] : [])];
   const highlights = [
-    { label: 'Pending approvals', value: d.counts.approvals, href: '/approvals', icon: Inbox, tone: 'text-accent' },
+    { label: 'Pending approvals', value: d.counts.approvals, href: '/requests/approvals', icon: Inbox, tone: 'text-accent' },
     ...(d.attendance ? [{ label: 'Attendance exceptions', value: d.attendance.missing + d.attendance.absent, href: '/attendance/team?status=missing_punch', icon: Zap, tone: 'text-danger' }] : []),
     ...(recruiter ? [{ label: 'Interviews this week', value: d.counts.interviews, href: '/recruitment/interviews', icon: CalendarClock, tone: 'text-info' }] : []),
     { label: 'Open tasks', value: d.counts.tasks, href: '/tasks', icon: ClipboardCheck, tone: 'text-success' },
@@ -330,7 +330,7 @@ function Spotlight({ d, actions, openAssistant, recruiter }: { d: Dashboard; act
         </div>
       )}
       <div className={cn('grid gap-5', openAssistant ? 'lg:grid-cols-3' : 'lg:grid-cols-2')}>
-        <ChartPanel title="Today's highlights" action={<Link href="/approvals" className="inline-flex items-center gap-1 text-[0.75rem] font-medium text-accent hover:underline">View all <ArrowRight className="size-3" aria-hidden /></Link>}>
+        <ChartPanel title="Today's highlights" action={<Link href="/requests/approvals" className="inline-flex items-center gap-1 text-[0.75rem] font-medium text-accent hover:underline">View all <ArrowRight className="size-3" aria-hidden /></Link>}>
           <ul className="divide-y divide-border">
             {highlights.map((h) => (
               <li key={h.label}>

@@ -177,7 +177,7 @@ function LeaveSummary({ l }: { l: NonNullable<WorkforceHome['leave']> }) {
       <CardHeader title="Leave management" href="/leave" linkAs={Link} description="Requests, who is away today and leave coming up." />
       <div className="grid grid-cols-1 gap-4 px-5 pb-5">
         <div className="grid grid-cols-3 gap-2 text-center">
-          <Link href="/approvals?category=leave" className="rounded-lg bg-warning-subtle p-2 hover:ring-1 hover:ring-warning"><div className="text-xl font-bold tabular text-warning">{l.pending}</div><div className="text-[0.6875rem] text-fg-muted">Pending</div></Link>
+          <Link href="/requests/approvals" className="rounded-lg bg-warning-subtle p-2 hover:ring-1 hover:ring-warning"><div className="text-xl font-bold tabular text-warning">{l.pending}</div><div className="text-[0.6875rem] text-fg-muted">Pending</div></Link>
           <div className="rounded-lg bg-success-subtle p-2"><div className="text-xl font-bold tabular text-success">{l.approvedThisMonth}</div><div className="text-[0.6875rem] text-fg-muted">Approved this month</div></div>
           <div className="rounded-lg bg-danger-subtle p-2"><div className="text-xl font-bold tabular text-danger">{l.rejectedThisMonth}</div><div className="text-[0.6875rem] text-fg-muted">Rejected this month</div></div>
         </div>
@@ -190,7 +190,7 @@ function LeaveSummary({ l }: { l: NonNullable<WorkforceHome['leave']> }) {
           {l.upcoming.length === 0 ? <p className="text-[0.8125rem] text-fg-muted">No approved leave coming up.</p> : <ul className="grid grid-cols-1 gap-1 text-[0.8125rem]">{l.upcoming.map((p) => <li key={p.id} className="flex justify-between gap-2"><span>{p.name}</span><span className="text-fg-subtle">{p.type}, {shortDate(p.startDate)}{p.endDate !== p.startDate ? ` to ${shortDate(p.endDate)}` : ''}</span></li>)}</ul>}
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link href="/approvals?category=leave" className="rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-accent-fg">Review requests</Link>
+          <Link href="/requests/approvals" className="rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-accent-fg">Review requests</Link>
           <Link href="/leave?view=year" className="rounded-md border border-border px-3 py-1.5 text-xs font-semibold hover:bg-bg-subtle">View leave calendar</Link>
           <Link href="/leave/manage?tab=quantities" className="rounded-md border border-border px-3 py-1.5 text-xs font-semibold hover:bg-bg-subtle">Assign quantities</Link>
           <Link href="/leave/balances" className="rounded-md border border-border px-3 py-1.5 text-xs font-semibold hover:bg-bg-subtle">Balances</Link>
