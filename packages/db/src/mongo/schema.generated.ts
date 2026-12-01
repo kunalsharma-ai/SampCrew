@@ -9958,13 +9958,16 @@ export const TABLES: Record<string, TableSpec> = {
     columns: {
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
       tenant_id: {"required": true, "type": "uuid"},
-      day_type: {"enum": ["holiday", "weekly_off", "wfh", "working"], "required": true, "type": "string"},
+      // event: a company event on the holiday calendar (1 December 2026), shown and greeted, never changes the day.
+      day_type: {"enum": ["holiday", "weekly_off", "wfh", "working", "event"], "required": true, "type": "string"},
       pattern: {"default": "dates", "enum": ["dates", "weekly"], "required": true, "type": "string"},
       start_date: {"required": true, "type": "date"},
       end_date: {"type": "date"},
       weekdays: {"default": {"json": []}, "required": true, "type": "int[]"},
       reason: {"required": true, "type": "string"},
-      holiday_kind: {"enum": ["public", "company"], "type": "string"},
+      holiday_kind: {"enum": ["public", "company", "festival"], "type": "string"},
+      // The emoji shown with the day on calendars and in the dashboard greeting (holiday calendar).
+      emoji: {"type": "string"},
       wfh_attendance: {"enum": ["check_in", "auto_present"], "type": "string"},
       applies_to: {"default": "all", "enum": ["all", "selected"], "required": true, "type": "string"},
       employee_ids: {"default": {"json": []}, "required": true, "type": "uuid[]"},
@@ -9983,6 +9986,30 @@ export const TABLES: Record<string, TableSpec> = {
     indexes: [
       {"name": "work_schedule_rules_dates", "cols": [{"col": "tenant_id"}, {"col": "start_date"}]},
     ],
+    checks: [],
+  },
+  holiday_calendar_settings: {
+    // The Super Workspace's choices for the holiday calendar (1 December 2026, contracts holiday-calendar.ts): whether
+    // HR Workspaces and Employee Workspaces may mark days, and which dashboard greetings show. One row per company;
+    // without one the defaults apply (HR yes, Employee no, reminder and weekend greetings on).
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      hr_may_mark: {"default": true, "required": true, "type": "bool"},
+      employee_may_mark: {"default": false, "required": true, "type": "bool"},
+      reminder_day_before: {"default": true, "required": true, "type": "bool"},
+      weekend_greeting: {"default": true, "required": true, "type": "bool"},
+      updated_by_membership_id: {"type": "uuid"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "holiday_calendar_settings_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}], "name": "holiday_calendar_settings_tenant"},
+    ],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
+    indexes: [],
     checks: [],
   },
   comp_off_requests: {

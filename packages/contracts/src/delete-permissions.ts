@@ -207,6 +207,7 @@ export const WORKSPACE_DELETE_ACTIONS: readonly DeleteAction[] = [
   d('attendance/devices/*', 'attendance', 'Attendance device'),
   d('attendance/work-mode/sites/*', 'attendance', 'Approved work site'),
   d('attendance/schedules/*', 'attendance', 'Work schedule or holiday entry'),
+  d('holiday-calendar/marks/*', 'attendance', 'Holiday calendar day'),
   // payroll
   d('payroll/components/*', 'payroll', 'Salary component'),
   d('payroll/structures/*', 'payroll', 'Salary structure'),

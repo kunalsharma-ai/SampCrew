@@ -79,6 +79,16 @@ export class WorkSchedulesService {
     return { v, companyWide, groups: companyWide ? [] : v.homeGroups };
   }
 
+  /**
+   * Holidays, weekly offs and company events are holiday calendar days: an HR Workspace marks them only while the
+   * Super Workspace allows it (holiday calendar settings, on by default). WFH and special working days are not affected.
+   */
+  private async calendarAllowed(tx: TenantTx, m: { v: AttendanceViewer }, ...dayTypes: (string | undefined)[]) {
+    if (m.v.level !== 'hr' || !dayTypes.some((t) => t === 'holiday' || t === 'weekly_off' || t === 'event')) return;
+    const s = await tx.collection('holiday_calendar_settings').findOne({});
+    if (s && s.hr_may_mark === false) throw Errors.forbiddenCode('calendar_marking_off', 'The Super Workspace has not allowed HR Workspaces to mark holidays, weekends or events.');
+  }
+
   /** The people this manager may schedule: those they look after for attendance, never Super Workspace people above them. */
   private async manageableFilter(tx: TenantTx, m: { v: AttendanceViewer; companyWide: boolean; groups: string[] }): Promise<Doc> {
     const scope = await this.authz.filter('shifts:manage', EMPLOYEE_FIELDS, tx);
@@ -131,7 +141,7 @@ export class WorkSchedulesService {
     const names = await membershipUserNames(tx, rows.flatMap((r) => [r.created_by_membership_id, r.updated_by_membership_id]).filter(Boolean));
     return rows.map((r) => ({
       id: r.id, dayType: r.day_type, pattern: r.pattern, startDate: r.start_date, endDate: r.end_date ?? null, weekdays: ((r.weekdays as number[]) ?? []).map(Number),
-      reason: r.reason, holidayKind: r.holiday_kind ?? null, wfhAttendance: r.wfh_attendance ?? null, appliesTo: r.applies_to,
+      reason: r.reason, holidayKind: r.holiday_kind ?? null, emoji: r.emoji ?? null, wfhAttendance: r.wfh_attendance ?? null, appliesTo: r.applies_to,
       employees: ((r.employee_ids as string[]) ?? []).map((id) => people.get(id) ?? { id, name: 'Someone no longer listed', code: '' }),
       hrWorkspaces: r.hr_workspace_ids?.length ? (r.hr_workspace_ids as string[]).map((id) => ({ id, name: groups.get(id) ?? 'HR Workspace' })) : null,
       canManage: this.canManage(r, m, manageable),
@@ -191,6 +201,7 @@ export class WorkSchedulesService {
     const actor = requestContext.tenantActor();
     const out = await this.db.tenant(async (tx) => {
       const m = await this.manager(tx);
+      await this.calendarAllowed(tx, m, input.dayType);
       const values = await this.values(tx, m, input);
       const row = await tx.collection('work_schedule_rules').insert({ ...values, created_by_membership_id: actor.membershipId, updated_by_membership_id: actor.membershipId });
       await this.audit.record(tx, { action: 'work_schedule.created', resourceType: 'work_schedule', resourceId: row.id, changes: { after: this.auditView(row) } });
@@ -207,6 +218,7 @@ export class WorkSchedulesService {
     const out = await this.db.tenant(async (tx) => {
       const m = await this.manager(tx);
       const before = await this.load(tx, id, m);
+      await this.calendarAllowed(tx, m, input.dayType, before.day_type);
       const values = await this.values(tx, m, input);
       await tx.collection('work_schedule_rules').updateOne({ id }, { $set: { ...values, updated_by_membership_id: actor.membershipId } });
       const after = (await tx.collection('work_schedule_rules').findOne({ id }))!;
@@ -226,6 +238,7 @@ export class WorkSchedulesService {
     const out = await this.db.tenant(async (tx) => {
       const m = await this.manager(tx);
       const before = await this.load(tx, id, m);
+      await this.calendarAllowed(tx, m, before.day_type);
       await tx.collection('work_schedule_rules').updateOne({ id }, { $set: { removed_at: new Date(), removed_by_membership_id: actor.membershipId, updated_by_membership_id: actor.membershipId } });
       await this.audit.record(tx, { action: 'work_schedule.removed', resourceType: 'work_schedule', resourceId: id, changes: { before: this.auditView(before) } });
       const rules = [toRule(before)];
@@ -269,6 +282,7 @@ export class WorkSchedulesService {
       weekdays: input.pattern === 'weekly' ? [...input.weekdays].sort() : [],
       reason: input.reason,
       holiday_kind: input.dayType === 'holiday' ? input.holidayKind ?? 'company' : null,
+      emoji: input.dayType === 'holiday' || input.dayType === 'weekly_off' || input.dayType === 'event' ? input.emoji?.trim() || null : null,
       wfh_attendance: input.dayType === 'wfh' ? input.wfhAttendance ?? 'check_in' : null,
       applies_to: input.appliesTo,
       employee_ids: input.appliesTo === 'selected' ? input.employeeIds : [],
@@ -280,12 +294,12 @@ export class WorkSchedulesService {
   private auditView(r: Doc) {
     return {
       dayType: r.day_type, when: scheduleWhen({ pattern: r.pattern, startDate: r.start_date, endDate: r.end_date ?? null, weekdays: r.weekdays ?? [] }), reason: r.reason,
-      appliesTo: r.applies_to, employeeIds: r.employee_ids ?? [], hrWorkspaceIds: r.hr_workspace_ids ?? null, wfhAttendance: r.wfh_attendance ?? null, holidayKind: r.holiday_kind ?? null,
+      appliesTo: r.applies_to, employeeIds: r.employee_ids ?? [], hrWorkspaceIds: r.hr_workspace_ids ?? null, wfhAttendance: r.wfh_attendance ?? null, holidayKind: r.holiday_kind ?? null, emoji: r.emoji ?? null,
     };
   }
 
   /** Everyone an entry (or its old and new versions) covers, with what recomputing needs. */
-  private async affected(tx: TenantTx, rules: ScheduleRule[]): Promise<{ id: string; membershipId: string | null; joined: string; tz: string }[]> {
+  async affected(tx: TenantTx, rules: ScheduleRule[]): Promise<{ id: string; membershipId: string | null; joined: string; tz: string }[]> {
     const or: Doc[] = [];
     for (const r of rules) {
       if (r.applies_to === 'selected') or.push({ id: { $in: r.employee_ids } });
@@ -302,6 +316,8 @@ export class WorkSchedulesService {
     const actor = requestContext.tenantActor();
     const members = [...new Set(people.map((p) => p.membershipId).filter((x): x is string => !!x && x !== actor.membershipId))];
     if (!members.length) return;
+    // A company event changes nobody's day: it is announced on the holiday calendar and greeted on the dashboard.
+    if (r.day_type === 'event') return;
     const label = SCHEDULE_DAY_TYPE_INFO[r.day_type as keyof typeof SCHEDULE_DAY_TYPE_INFO].label;
     const when = scheduleWhen({ pattern: r.pattern, startDate: r.start_date, endDate: r.end_date ?? null, weekdays: r.weekdays ?? [] });
     const title = what === 'removed' ? `${label} removed from your schedule: ${when}` : what === 'updated' ? `${label} changed on your schedule: ${when}` : `${label} on your schedule: ${when}`;
@@ -314,7 +330,7 @@ export class WorkSchedulesService {
    * worked out when they come). Small changes finish before the answer; large ones (a company-wide holiday in the past
    * for thousands of people) continue right after it, one person at a time.
    */
-  private async refresh(people: { id: string; joined: string; tz: string }[], rules: ScheduleRule[]) {
+  async refresh(people: { id: string; joined: string; tz: string }[], rules: ScheduleRule[]) {
     if (!people.length) return;
     const tenantId = requestContext.tenantActor().tenantId;
     const work: { id: string; dates: string[] }[] = [];

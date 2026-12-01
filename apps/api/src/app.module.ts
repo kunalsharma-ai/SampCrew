@@ -157,6 +157,8 @@ import { WorkModeController } from './modules/attendance/work-mode.controller';
 import { WorkModeService } from './modules/attendance/work-mode.service';
 import { WorkSchedulesController } from './modules/attendance/work-schedules.controller';
 import { WorkSchedulesService } from './modules/attendance/work-schedules.service';
+import { HolidayCalendarController } from './modules/attendance/holiday-calendar.controller';
+import { HolidayCalendarService } from './modules/attendance/holiday-calendar.service';
 import { WorkforceService } from './modules/attendance/workforce.service';
 import { DevicesService } from './modules/attendance/devices.service';
 import { ShiftsService } from './modules/attendance/shifts.service';
@@ -318,6 +320,7 @@ export const CONTROLLERS = [
   AttendanceOverviewController,
   WorkModeController,
   WorkSchedulesController,
+    HolidayCalendarController,
   KioskController,
   ShiftsController,
   DevicesController,
@@ -487,6 +490,7 @@ export const CONTROLLERS = [
     AttendanceService,
     WorkModeService,
     WorkSchedulesService,
+    HolidayCalendarService,
     WorkforceService,
     ShiftsService,
     DevicesService,
