@@ -95,7 +95,7 @@ export function HolidayCalendar({ view, focusDate }: { view: HolidayCalendarView
                 const mark = run.markId ? marks.get(run.markId) : undefined;
                 const past = run.end < view.today;
                 return (
-                  <li key={`${run.start}-${run.name}`} className={cn('flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-bg-subtle', past && 'opacity-60')} data-testid="marked-day">
+                  <li key={`${run.start}-${run.name}`} className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-bg-subtle" data-past={past || undefined} data-testid="marked-day">
                     <span className="grid size-11 shrink-0 place-items-center rounded-xl text-xl" style={{ background: `color-mix(in srgb, ${CALENDAR_KIND_INFO[run.kind].color} 16%, transparent)` }} aria-hidden>{run.emoji}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[0.875rem] font-semibold text-fg">{run.name}</span>
@@ -189,12 +189,13 @@ function Month({ year, month, name, byDate, today, picked, canMark, onPick }: { 
               aria-label={`${fmt(date, { weekday: 'long', day: 'numeric', month: 'long' })}${d ? `, ${d.name}` : ''}`}
               className={cn(
                 'hc-day relative grid aspect-square place-items-center rounded-lg text-[0.75rem] font-medium tabular outline-none focus-visible:ring-2 focus-visible:ring-accent',
-                d && !off ? 'font-bold text-white shadow-sm' : off ? 'bg-bg-subtle text-fg-subtle' : 'text-fg hover:bg-bg-subtle',
-                date < today && 'opacity-60',
+                // Past days are not faded: faded text drops below readable contrast (e2e:contrast).
+                d && !off ? 'font-bold text-white shadow-sm' : off ? 'bg-bg-subtle text-fg-muted' : date < today ? 'text-fg-muted hover:bg-bg-subtle' : 'text-fg hover:bg-bg-subtle',
                 date === today && 'ring-2 ring-accent ring-offset-1 ring-offset-surface',
                 picked === date && 'outline outline-2 outline-fg',
               )}
-              style={d && !off ? { background: info!.color } : undefined}
+              // A shade darker than the kind's colour, so white numbers stay readable on amber and cyan too.
+              style={d && !off ? { background: `color-mix(in srgb, ${info!.color} 78%, #000)` } : undefined}
             >
               <span>{i + 1}</span>
               {d && !off && <span aria-hidden className="absolute -right-1 -top-1.5 text-[0.75rem] leading-none drop-shadow">{d.emoji}</span>}
