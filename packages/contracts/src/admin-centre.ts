@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CENTRAL_GROUP } from './attendance-overview';
 import { FORMS_SWITCH } from './forms';
+import { HIERARCHY_SWITCH } from './org-hierarchy';
 
 /**
  * Admin Control Centre (1 December 2026, Kunal): the Super Workspace is the client's super admin, not a place where
@@ -20,6 +21,8 @@ export const ADMIN_SWITCHES = {
   requests: 'admin.requests',
   dashboards: 'admin.dashboards',
   emailTemplates: 'admin.email_templates',
+  /** Organization Hierarchy and role tags (1 December 2026). */
+  hierarchy: HIERARCHY_SWITCH,
 } as const;
 export type AdminSwitch = (typeof ADMIN_SWITCHES)[keyof typeof ADMIN_SWITCHES];
 
@@ -27,7 +30,7 @@ export const ADMIN_AREA_GROUPS = ['requests_forms', 'design', 'time', 'pay_learn
 export type AdminAreaGroup = (typeof ADMIN_AREA_GROUPS)[number];
 export const ADMIN_AREA_GROUP_LABEL: Record<AdminAreaGroup, string> = {
   requests_forms: 'Requests and forms',
-  design: 'Dashboards and emails',
+  design: 'Dashboards, emails and hierarchy',
   time: 'Attendance, holidays and leave',
   pay_learning: 'Salary and learning',
   access: 'Access and permissions',
@@ -82,6 +85,11 @@ export const ADMIN_AREAS: readonly AdminAreaDef[] = [
     description: 'Redesign the emails SampCrew sends: the company layout and each kind of email (account, notices, recruitment, communication).',
     links: [{ label: 'Email setup', href: '/settings/email' }],
     hrSwitch: ADMIN_SWITCHES.emailTemplates,
+  },
+  {
+    key: 'hierarchy', title: 'Organization Hierarchy and role tags', group: 'design', features: [], href: '/organization-hierarchy',
+    description: 'Build the company tree everyone sees (founders, CEO, directors, departments, managers and employees) and give people role tags such as "Sales Manager" or "Director of IT".',
+    hrSwitch: ADMIN_SWITCHES.hierarchy,
   },
   {
     key: 'holidays', title: 'Holidays and weekly offs', group: 'time', features: ['attendance_basic', 'leave'], href: '/attendance/schedule',

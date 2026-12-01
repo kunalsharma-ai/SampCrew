@@ -12,6 +12,10 @@ import {
   type profileChangeInput,
   type profileDecisionInput,
   SENSITIVE_SECTIONS,
+  HIERARCHY_SWITCH,
+  normaliseRoleTags,
+  PROFESSIONAL_JOB_FIELDS,
+  type ProfessionalEditInput,
 } from '@crew/contracts';
 import type { z } from 'zod';
 import { AuditService } from '../../platform/audit/audit.service';
@@ -27,6 +31,8 @@ import { NotificationService } from '../../platform/notify/notification.service'
 import { ApprovalsService } from '../approvals/approvals.service';
 import { EMPLOYEE_FIELDS, employeeAttrs } from './employee-attrs';
 import { accessLevels, displayName, fieldById } from './employee-view';
+import { EmployeesService } from './employees.service';
+import { mayManageArea } from '../workspace-control/hand-over';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Doc = Record<string, any>;
@@ -43,6 +49,11 @@ function covers(s: Subject, permission: string, e: Doc) {
   const a = attrsOf(e);
   return grantsFor(s, permission).some((g) => grantCovers(s, g, a));
 }
+
+const PROFESSIONAL_LABEL: Record<string, string> = {
+  designationId: 'designation', departmentId: 'department', managerEmployeeId: 'reporting manager', locationId: 'office location', legalEntityId: 'company',
+  employmentType: 'employment type', grade: 'grade', hrManagerEmployeeId: 'HR manager', hrManagerName: 'HR manager', workEmail: 'work email', officePhone: 'office phone',
+};
 
 /** Field labels for the comparison HR sees. */
 const LABELS: Record<string, string> = {
@@ -115,6 +126,7 @@ export class ProfileService implements OnModuleInit {
     private readonly notifications: NotificationService,
     private readonly approvals: ApprovalsService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly employees: EmployeesService,
   ) {}
 
   onModuleInit() {
@@ -253,13 +265,14 @@ export class ProfileService implements OnModuleInit {
       const sens = (await tx.collection('employee_sensitive').findOne({ employee_id: e.id })) ?? {};
 
       // Professional details are HR-controlled and read only here.
-      const [dept, desig, loc, entity, manager, shift] = await Promise.all([
+      const [dept, desig, loc, entity, manager, shift, hrManager] = await Promise.all([
         fieldById(tx, 'departments', [e.current_department_id]),
         fieldById(tx, 'designations', [e.current_designation_id]),
         e.current_location_id ? tx.collection('locations').findOne({ id: e.current_location_id }) : null,
         e.current_legal_entity_id ? tx.collection('legal_entities').findOne({ id: e.current_legal_entity_id }) : null,
         e.current_manager_employee_id ? tx.collection('employees').findOne({ id: e.current_manager_employee_id }) : null,
         e.default_shift_id ? tx.collection('shift_templates').findOne({ id: e.default_shift_id }) : null,
+        e.hr_manager_employee_id ? tx.collection('employees').findOne({ id: e.hr_manager_employee_id }) : null,
       ]);
       const [space, levels] = await Promise.all([fieldById(tx, 'hr_workspaces', [e.hr_workspace_id]), accessLevels(tx, [e.membership_id])]);
       const level = e.membership_id ? (levels.get(e.membership_id) ?? 'employee') : null;
@@ -276,6 +289,19 @@ export class ProfileService implements OnModuleInit {
         workingDays: DAYS.filter((_, i) => !offs.includes(i)),
         workspaceAccess: level ? ACCESS_LEVEL_LABEL[`${level}_workspace` as keyof typeof ACCESS_LEVEL_LABEL] : null,
         assignedWorkspace: space.get(e.hr_workspace_id) ?? 'Central group',
+        // For the Edit form and the manager cards (1 December 2026): ids, the HR manager and everyone's role tags.
+        designationId: e.current_designation_id ?? null, departmentId: e.current_department_id ?? null, locationId: e.current_location_id ?? null,
+        legalEntityId: e.current_legal_entity_id ?? null, officePhone: e.office_phone ?? null,
+        managerEmployeeId: e.current_manager_employee_id ?? null,
+        managerName: manager ? displayName(manager as never) : (e.manager_name ?? null),
+        managerDesignation: manager ? ((await fieldById(tx, 'designations', [manager.current_designation_id])).get(manager.current_designation_id) ?? null) : null,
+        managerRoleTags: normaliseRoleTags(manager?.role_tags),
+        managerPhotoUpdatedAt: manager?.photo_updated_at ?? null,
+        hrManagerEmployeeId: e.hr_manager_employee_id ?? null,
+        hrManager: hrManager ? displayName(hrManager as never) : (e.hr_manager_name ?? null),
+        hrManagerDesignation: hrManager ? ((await fieldById(tx, 'designations', [hrManager.current_designation_id])).get(hrManager.current_designation_id) ?? null) : null,
+        hrManagerRoleTags: normaliseRoleTags(hrManager?.role_tags),
+        hrManagerPhotoUpdatedAt: hrManager?.photo_updated_at ?? null,
       };
 
       const identityDocs = p.identity_documents ?? {};
@@ -307,6 +333,7 @@ export class ProfileService implements OnModuleInit {
       const updates: Partial<Record<ProfileSection, Doc>> = {};
       for (const r of requests) if (!updates[r.section as ProfileSection]) updates[r.section as ProfileSection] = { id: r.id, status: r.status, createdAt: r.created_at, decidedAt: r.decided_at ?? null, remarks: r.remarks ?? null, changes: r.changes };
       return {
+        roleTags: normaliseRoleTags(e.role_tags),
         employee: { id: e.id, name: displayName(e as never), legalName: [e.first_name, e.middle_name, e.last_name].filter((x) => x && String(x).trim()).join(' '), preferredName: e.preferred_name ?? null, code: e.employee_code, photo: !!e.photo_key, photoUpdatedAt: e.photo_updated_at ?? null },
         self, completeness: profileCompleteness(filled), filled, professional, sections, updates,
         can: {
@@ -315,6 +342,11 @@ export class ProfileService implements OnModuleInit {
           editSensitive: !self && covers(s, 'employees:update', e) && covers(s, 'employees:sensitive:read', e),
           seeSensitive,
           review: !self && covers(s, 'profiles:review', e),
+          // Job and reporting details straight from the profile (1 December 2026): HR and the Super Workspace.
+          editJob: !self && covers(s, 'employees:update', e) && covers(s, 'employees:lifecycle', e),
+          editContact: !self && covers(s, 'employees:update', e),
+          // Role tags: the Super Workspace, or an HR Workspace it handed the Organization Hierarchy to.
+          editTags: covers(s, 'employees:update', e) && (await mayManageArea(tx, HIERARCHY_SWITCH)),
         },
       };
     });
@@ -383,6 +415,56 @@ export class ProfileService implements OnModuleInit {
   }
 
   /** HR changes a section of someone else's profile directly (audited, and the employee is told). */
+  /**
+   * HR or the Super Workspace changes someone's job and reporting details from their profile (1 December 2026). Job
+   * fields go through the same job change as the Job & history tab (effective today unless a date is given, never
+   * before the joining date), contact and HR manager fields through the same update as Edit details; both in one
+   * transaction, so either everything is saved or nothing is. The person is told.
+   */
+  async editProfessional(employeeId: string, input: ProfessionalEditInput) {
+    const actor = requestContext.tenantActor();
+    return this.db.tenant(async (tx) => {
+      const s = await this.authz.subject(tx);
+      const e = await this.employee(tx, employeeId);
+      if (s.employeeId === e.id) throw Errors.forbidden('Your job and reporting details are set by HR. Ask HR if anything is wrong.');
+      const job: Record<string, unknown> = {};
+      const plain: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(input)) {
+        if (v === undefined || k === 'effectiveFrom' || k === 'note') continue;
+        if ((PROFESSIONAL_JOB_FIELDS as readonly string[]).includes(k)) job[k] = v;
+        else plain[k] = v;
+      }
+      // Only what really changes: a form sends every field back.
+      const was: Record<string, unknown> = {
+        designationId: e.current_designation_id ?? null, departmentId: e.current_department_id ?? null, managerEmployeeId: e.current_manager_employee_id ?? null,
+        locationId: e.current_location_id ?? null, legalEntityId: e.current_legal_entity_id ?? null, employmentType: e.employment_type, grade: e.current_grade ?? null,
+        hrManagerEmployeeId: e.hr_manager_employee_id ?? null, hrManagerName: e.hr_manager_name ?? null, workEmail: e.work_email ?? null, officePhone: e.office_phone ?? null,
+      };
+      for (const bag of [job, plain]) for (const k of Object.keys(bag)) if ((bag[k] ?? null) === (was[k] ?? null)) delete bag[k];
+      if (plain.hrManagerEmployeeId === undefined && plain.hrManagerName !== undefined && !plain.hrManagerName && was.hrManagerEmployeeId) delete plain.hrManagerName;
+      if (!Object.keys(job).length && !Object.keys(plain).length) throw Errors.badRequest('no_change', 'Nothing changes with these values');
+      if (job.managerEmployeeId === e.id) throw Errors.validation([{ path: 'managerEmployeeId', message: 'Someone cannot report to themselves' }]);
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const effectiveFrom = input.effectiveFrom ?? (e.date_of_joining > todayIso ? e.date_of_joining : todayIso);
+      if (Object.keys(job).length) {
+        const onlyManager = Object.keys(job).length === 1 && 'managerEmployeeId' in job;
+        await this.employees.changeJobIn(tx, e.id, { ...job, effectiveFrom, reason: onlyManager ? 'manager_change' : 'correction', note: input.note ?? null } as never);
+      }
+      if (Object.keys(plain).length) await this.employees.updateIn(tx, e.id, plain as never);
+      const changed = [...Object.keys(job), ...Object.keys(plain)];
+      if (e.membership_id && e.membership_id !== actor.membershipId) {
+        await this.notifications.notify(tx, {
+          membershipIds: [e.membership_id],
+          kind: 'profile.updated_by_hr',
+          title: 'HR updated your job details',
+          body: `${actor.label} changed: ${changed.map((k) => PROFESSIONAL_LABEL[k] ?? k).join(', ')}.`,
+          link: '/profile?tab=professional',
+        });
+      }
+      return { updated: changed, effectiveFrom: Object.keys(job).length ? effectiveFrom : null };
+    });
+  }
+
   async edit(employeeId: string, section: ProfileSection, raw: unknown) {
     const actor = requestContext.tenantActor();
     return this.db.tenant(async (tx) => {

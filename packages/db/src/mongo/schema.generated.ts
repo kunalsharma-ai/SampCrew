@@ -3935,6 +3935,10 @@ export const TABLES: Record<string, TableSpec> = {
       hr_manager_employee_id: {"type": "uuid"},
       hr_manager_name: {"type": "string"},
       work_arrangement: {"enum": ["office", "remote", "hybrid"], "type": "string"},
+      // Role tags shown next to the person's name everywhere (1 December 2026): [{ label, kind }], at most three.
+      role_tags: {"type": "json"},
+      role_tags_updated_at: {"type": "timestamp"},
+      role_tags_updated_by: {"type": "uuid"},
       invited_at: {"type": "timestamp"},
       invitation_id: {"type": "uuid"},
       confirmation_date: {"type": "date"},
@@ -10275,6 +10279,58 @@ export const TABLES: Record<string, TableSpec> = {
     fks: [
       {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
     ],
+    indexes: [],
+    checks: [],
+  },
+  org_chart_nodes: {
+    // The Organization Hierarchy (1 December 2026): one box per row, a tree through parent_id. A person box names an
+    // employee (employee_id) or a name typed; a department box names a department. Built by the Super Workspace, and
+    // by an HR Workspace it handed the hierarchy to; everyone sees it.
+    access: "tenant", grants: ["delete", "insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      parent_id: {"type": "uuid"},
+      kind: {"enum": ["founder", "ceo", "director", "department", "head", "manager", "lead", "employee"], "required": true, "type": "string"},
+      employee_id: {"type": "uuid"},
+      department_id: {"type": "uuid"},
+      name: {"type": "string"},
+      title: {"type": "string"},
+      description: {"type": "string"},
+      tone: {"type": "string"},
+      sort_order: {"default": 0, "required": true, "type": "int"},
+      created_by: {"type": "uuid"},
+      updated_by: {"type": "uuid"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "org_chart_nodes_pkey", "primary": true},
+    ],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
+    indexes: [
+      {"cols": [{"col": "tenant_id"}, {"col": "parent_id"}, {"col": "sort_order"}], "name": "org_chart_nodes_parent"},
+      {"cols": [{"col": "tenant_id"}, {"col": "employee_id"}], "name": "org_chart_nodes_employee"},
+    ],
+    checks: [],
+  },
+  org_charts: {
+    // The Organization Hierarchy's own title and tagline, one row per company (1 December 2026).
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      title: {"default": "Organization Hierarchy", "required": true, "type": "string"},
+      tagline: {"type": "string"},
+      updated_by: {"type": "uuid"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "org_charts_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}], "name": "org_charts_tenant"},
+    ],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
     indexes: [],
     checks: [],
   },

@@ -1,4 +1,4 @@
-import { ACCESS_LEVEL_LABEL } from '@crew/contracts';
+import { ACCESS_LEVEL_LABEL, normaliseRoleTags } from '@crew/contracts';
 import type { TenantTx } from '../../platform/database/mongo.service';
 import { levelRoles } from '../members/access';
 
@@ -107,6 +107,10 @@ export async function employeeViews(tx: TenantTx, docs: Doc[]): Promise<Employee
     managerName: managers.get(e.current_manager_employee_id)?.name ?? e.manager_name ?? null,
     hrManagerEmployeeId: e.hr_manager_employee_id ?? null,
     hrManagerName: managers.get(e.hr_manager_employee_id)?.name ?? e.hr_manager_name ?? null,
+    // Role tags (1 December 2026): shown next to the person's name, their reporting manager's and their HR manager's.
+    roleTags: normaliseRoleTags(e.role_tags),
+    managerRoleTags: normaliseRoleTags(managers.get(e.current_manager_employee_id)?.doc.role_tags),
+    hrManagerRoleTags: normaliseRoleTags(managers.get(e.hr_manager_employee_id)?.doc.role_tags),
     officePhone: e.office_phone ?? null,
     workArrangement: e.work_arrangement ?? null,
     invitedAt: e.invited_at ? new Date(e.invited_at).toISOString() : null,
