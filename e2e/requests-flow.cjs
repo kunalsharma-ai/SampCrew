@@ -488,7 +488,7 @@ const statusOf = async (p, id) => {
     const leaveCard = async (key, date, check) => {
       await neha.goto(BASE + '/requests');
       await neha.getByTestId(`center-card-${key}`).click();
-      await neha.waitForURL((u) => u.pathname === '/leave/apply');
+      await neha.waitForURL((u) => u.pathname === '/leave/apply', { waitUntil: 'commit' });
       await neha.getByTestId('leave-type').waitFor();
       await check();
       await neha.getByLabel(/^Start date/).fill(date);
