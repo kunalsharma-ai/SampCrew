@@ -1,4 +1,4 @@
-import { type CSSProperties, forwardRef, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes, useId } from 'react';
+import { createContext, type CSSProperties, forwardRef, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes, useContext, useId } from 'react';
 import { cn } from '../cn';
 import { AutoHelp, type HelpProp } from './help';
 
@@ -21,6 +21,34 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
   );
 });
 
+/**
+ * A field's rule from Form management (1 December 2026): its own name, shown or not, required or not, help line,
+ * placeholder, "i" text and place on the form. A form wraps its fields in <FormFieldRules> and gives each Field its
+ * key (`fieldKey`); fields without a rule keep their built-in behaviour.
+ */
+export interface ManagedFieldRule {
+  label?: string | null;
+  visible: boolean;
+  required: boolean;
+  hint?: string | null;
+  info?: string | null;
+  placeholder?: string | null;
+  order?: number | null;
+}
+
+const FieldRulesContext = createContext<Record<string, ManagedFieldRule> | null>(null);
+
+/** Gives every Field below it (by `fieldKey`) the rules set up for the form in Form management. */
+export function FormFieldRules({ rules, children }: { rules: Record<string, ManagedFieldRule> | null | undefined; children: ReactNode }) {
+  return <FieldRulesContext.Provider value={rules ?? null}>{children}</FieldRulesContext.Provider>;
+}
+
+/** The rule of one field from the nearest FormFieldRules, if any. */
+export function useFieldRule(fieldKey: string | undefined): ManagedFieldRule | undefined {
+  const rules = useContext(FieldRulesContext);
+  return fieldKey && rules ? rules[fieldKey] : undefined;
+}
+
 export interface FieldProps {
   label: string;
   hint?: ReactNode;
@@ -31,23 +59,32 @@ export interface FieldProps {
   style?: CSSProperties;
   /** Help for the "i" icon; by default it is looked up by the label in the app's help content. false hides it. */
   help?: HelpProp;
-  children: (props: { id: string; 'aria-invalid'?: boolean; 'aria-describedby'?: string }) => ReactNode;
+  /** The field's key in Form management: its rule (name, shown, required, help, "i" text, order) then applies. */
+  fieldKey?: string;
+  children: (props: { id: string; 'aria-invalid'?: boolean; 'aria-describedby'?: string; required?: boolean; placeholder?: string }) => ReactNode;
 }
 
 /** Label + control + hint/error with correct ARIA wiring. */
-export function Field({ label, hint, error, required, className, style, help, children }: FieldProps) {
+export function Field({ label: builtInLabel, hint: builtInHint, error, required: builtInRequired, className, style, help, fieldKey, children }: FieldProps) {
   const id = useId();
+  const rule = useFieldRule(fieldKey);
+  if (rule && !rule.visible) return null;
+  const label = rule?.label || builtInLabel;
+  const required = rule ? rule.required : builtInRequired;
+  const hint = rule?.hint || builtInHint;
+  const helpEntry: HelpProp = rule?.info ? { title: label, what: rule.info } : help;
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
+  const ruleProps = rule ? { required: !!required, ...(rule.placeholder ? { placeholder: rule.placeholder } : {}) } : {};
   return (
-    <div className={cn('flex flex-col gap-1.5', className)} style={style}>
+    <div className={cn('flex flex-col gap-1.5', className)} style={rule?.order !== undefined && rule?.order !== null ? { ...style, order: rule.order } : style} data-field-key={fieldKey}>
       <div className="flex items-center gap-1">
         <label id={`${id}-label`} htmlFor={id} className="text-[0.8125rem] font-medium text-fg">
           {label}
           {required && <span className="text-danger"> *</span>}
         </label>
-        <AutoHelp kind="field" text={label} help={help} describedBy={`${id}-label`} />
+        <AutoHelp kind="field" text={builtInLabel} help={helpEntry} describedBy={`${id}-label`} />
       </div>
-      {children({ id, 'aria-invalid': error ? true : undefined, 'aria-describedby': describedBy })}
+      {children({ id, 'aria-invalid': error ? true : undefined, 'aria-describedby': describedBy, ...ruleProps })}
       {error ? (
         <p id={`${id}-error`} className="text-xs text-danger">{error}</p>
       ) : hint ? (

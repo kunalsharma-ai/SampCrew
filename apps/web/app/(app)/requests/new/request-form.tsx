@@ -1,9 +1,11 @@
 'use client';
-import { REQUEST_CORRECTIONS, REQUEST_CORRECTION_LABELS, REQUEST_FORM_PROFILES, REQUEST_KIND_DEFS, REQUEST_WORKFLOW_LABELS, requestDays, requestFormKey, requestWhen, type RequestCategory, type RequestCorrection } from '@crew/contracts';
-import { Alert, Button, DatePicker, Field, Input, Select, Textarea, cn } from '@crew/ui';
+import { REQUEST_CORRECTIONS, REQUEST_CORRECTION_LABELS, REQUEST_FORM_OF, REQUEST_FORM_PROFILES, REQUEST_KIND_DEFS, REQUEST_WORKFLOW_LABELS, requestDays, requestFormKey, requestWhen, type RequestCategory, type RequestCorrection } from '@crew/contracts';
+import { Alert, Button, DatePicker, Field, FormFieldRules, Input, Select, Textarea, cn } from '@crew/ui';
 import { Send } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
+import { extrasBody, FormExtraInputs } from '@/components/form-extras';
+import { useFormRules } from '@/lib/form-rules';
 import { createRequestAction } from '../actions';
 import { KindTile } from '../kind-visual';
 import { Attachments, PeoplePicker, PickedSummary, RequesterCard, Step, pickedBody, type Picked } from '../people-picker';
@@ -43,6 +45,7 @@ export function RequestForm({ options, categories, initial, today, fromCard = fa
   const [extraHours, setExtraHours] = useState('');
   const [remarks, setRemarks] = useState('');
   const [docs, setDocs] = useState<UploadedDoc[]>([]);
+  const [extra, setExtra] = useState<Record<string, string>>({});
   const [picked, setPicked] = useState<Picked>(() => initialPicked(options));
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -64,13 +67,20 @@ export function RequestForm({ options, categories, initial, today, fromCard = fa
   const needsTitle = cat.kind === 'other' && !cat.custom;
   const profile = REQUEST_FORM_PROFILES[requestFormKey(cat.kind)];
   const wants = (k: string) => profile.fields.find((f) => f.key === k);
-  const detailsOk = (!wants('workLocation')?.required || workLocation.trim().length >= 2) && (!wants('correction')?.required || correction) && (!wants('extraHours')?.required || Number(extraHours) > 0);
+  // The form as set up in Form management (1 December 2026): names, required, hidden, deleted, order, "i" text, added fields.
+  const form = useFormRules(REQUEST_FORM_OF[requestFormKey(cat.kind)]);
+  const need = (k: string, builtIn: boolean) => (form.managed?.[k] ? form.managed[k]!.visible && form.managed[k]!.required : builtIn);
+  const detailsOk = (!wants('workLocation') || !need('workLocation', !!wants('workLocation')?.required) || workLocation.trim().length >= 2)
+    && (!wants('correction')?.required || correction) && (!wants('extraHours')?.required || Number(extraHours) > 0)
+    && (!wants('remarks') || !need('remarks', false) || remarks.trim().length > 0)
+    && form.extras.every((x) => !x.required || (extra[x.key] ?? '').trim());
+  const reasonOk = reason.trim() ? reason.trim().length >= 5 : !need('reason', true);
 
   const submit = () => start(async () => {
     setError(null);
     setFieldErrors({});
     const body: Record<string, unknown> = {
-      kind: cat.kind, ...(cat.custom ? { categoryKey: cat.key } : {}), reason, startDate, endDate: end, ...pickedBody(picked), attachmentIds: docs.map((d) => d.id),
+      kind: cat.kind, ...(cat.custom ? { categoryKey: cat.key } : {}), ...(reason.trim() ? { reason: reason.trim() } : {}), startDate, endDate: end, ...pickedBody(picked), attachmentIds: docs.map((d) => d.id),
       ...(title.trim() ? { title: title.trim() } : {}),
       ...(times ? { startTime } : {}),
       ...(times && hasEnd ? { endTime } : {}),
@@ -82,6 +92,7 @@ export function RequestForm({ options, categories, initial, today, fromCard = fa
         ...(remarks.trim() ? { remarks: remarks.trim() } : {}),
       },
       typedForm: true,
+      ...(form.extras.length ? { formExtras: extrasBody(extra) } : {}),
     };
     const r = await createRequestAction(body);
     if (!r.ok) { setError(r.message); setFieldErrors(r.fieldErrors ?? {}); return; }
@@ -126,6 +137,7 @@ export function RequestForm({ options, categories, initial, today, fromCard = fa
         </Step>
 
         <Step n={3} title={profile.title} hint={profile.intro}>
+          <FormFieldRules rules={form.managed}>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={single ? 'Date' : 'Start date'} hint={profile.dateLabels.start} required error={fieldErrors.startDate} help={false}>
               {(a) => <DatePicker {...a} value={startDate} onChange={(v) => { setStartDate(v); if (!endDate || endDate < v) setEndDate(v); }} max={cat.kind === 'attendance_regularization' ? today : undefined} calendarLabel="Choose the start date" />}
@@ -159,12 +171,12 @@ export function RequestForm({ options, categories, initial, today, fromCard = fa
           {(wants('workLocation') || wants('correction') || wants('extraHours')) && (
             <div className="mt-4 grid gap-4 sm:grid-cols-2" data-testid="type-fields">
               {wants('workLocation') && (
-                <Field label={wants('workLocation')!.label} required={wants('workLocation')!.required} error={fieldErrors['details.workLocation']} help={false} className="sm:col-span-2">
-                  {(a) => <Input {...a} value={workLocation} onChange={(e) => setWorkLocation(e.target.value)} maxLength={160} placeholder={wants('workLocation')!.placeholder} data-testid="work-location" />}
+                <Field fieldKey="workLocation" label={wants('workLocation')!.label} required={wants('workLocation')!.required} error={fieldErrors['details.workLocation']} help={false} className="sm:col-span-2">
+                  {(a) => <Input value={workLocation} onChange={(e) => setWorkLocation(e.target.value)} maxLength={160} placeholder={wants('workLocation')!.placeholder} data-testid="work-location" {...a} />}
                 </Field>
               )}
               {wants('correction') && (
-                <Field label="Requested correction" required error={fieldErrors['details.correction']} help={false} className="sm:col-span-2">
+                <Field fieldKey="correction" label="Requested correction" required error={fieldErrors['details.correction']} help={false} className="sm:col-span-2">
                   {(a) => (
                     <Select {...a} value={correction} onChange={(e) => setCorrection(e.target.value as RequestCorrection)} data-testid="correction">
                       <option value="">Choose what needs correcting</option>
@@ -174,20 +186,22 @@ export function RequestForm({ options, categories, initial, today, fromCard = fa
                 </Field>
               )}
               {wants('extraHours') && (
-                <Field label="Extra working hours" required error={fieldErrors['details.extraHours']} hint="Hours worked on the weekly off or holiday" help={false}>
+                <Field fieldKey="extraHours" label="Extra working hours" required error={fieldErrors['details.extraHours']} hint="Hours worked on the weekly off or holiday" help={false}>
                   {(a) => <Input {...a} type="number" min={0.5} max={24} step={0.5} value={extraHours} onChange={(e) => setExtraHours(e.target.value)} placeholder="8" data-testid="extra-hours" />}
                 </Field>
               )}
             </div>
           )}
-          <Field label={cat.kind === 'wfh' ? 'Reason for WFH' : 'Reason'} required className="mt-4" error={fieldErrors.reason} help={false}>
-            {(a) => <Textarea {...a} rows={4} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={def.placeholder} />}
+          <Field fieldKey="reason" label={cat.kind === 'wfh' ? 'Reason for WFH' : 'Reason'} required className="mt-4" error={fieldErrors.reason} help={false}>
+            {(a) => <Textarea rows={4} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={def.placeholder} data-testid="reason" {...a} />}
           </Field>
           {wants('remarks') && (
-            <Field label={wants('remarks')!.label} className="mt-4" error={fieldErrors['details.remarks']} help={false}>
-              {(a) => <Textarea {...a} rows={2} maxLength={500} value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder={wants('remarks')!.placeholder} data-testid="remarks" />}
+            <Field fieldKey="remarks" label={wants('remarks')!.label} className="mt-4" error={fieldErrors['details.remarks']} help={false}>
+              {(a) => <Textarea rows={2} maxLength={500} value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder={wants('remarks')!.placeholder} data-testid="remarks" {...a} />}
             </Field>
           )}
+          <FormExtraInputs extras={form.extras} values={extra} onChange={setExtra} errors={fieldErrors} className="mt-4 grid gap-4 sm:grid-cols-2" />
+          </FormFieldRules>
           <div className="mt-4"><Attachments value={docs} onChange={setDocs} mode={cat.attachments} /></div>
         </Step>
 
@@ -218,7 +232,7 @@ export function RequestForm({ options, categories, initial, today, fromCard = fa
           </dl>
           <div className="grid gap-2 border-t border-border p-4">
             {error && <Alert tone="danger">{error}</Alert>}
-            <Button size="lg" onClick={submit} loading={pending} disabled={!picked.primary || reason.trim().length < 5 || !startDate || !detailsOk || (cat.attachments === 'required' && !docs.length)} data-testid="send-request"><Send className="size-4" /> Submit request</Button>
+            <Button size="lg" onClick={submit} loading={pending} disabled={!picked.primary || !reasonOk || !startDate || !detailsOk || (cat.attachments === 'required' && !docs.length)} data-testid="send-request"><Send className="size-4" /> Submit request</Button>
             <p className="text-center text-[0.6875rem] text-fg-subtle">Each request gets its own Request ID. You are told as it is decided.</p>
           </div>
         </div>

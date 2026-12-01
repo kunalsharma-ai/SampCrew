@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { formExtrasInput } from '../form-extras';
 import { CASE_PRIORITIES, CASE_STATUSES } from '../helpdesk-math';
 import { isoDate } from './people';
 import { audienceInput } from '../communication';
@@ -34,10 +35,13 @@ export type ArticleInput = z.infer<typeof articleInput>;
 export const caseInput = z.object({
   categoryId: z.uuid(),
   subject: text(3, 200),
-  description: text(10, 5000),
+  /** Asked unless deleted or made optional in Form management (1 December 2026); the subject when left out. */
+  description: text(10, 5000).optional(),
   priority: z.enum(CASE_PRIORITIES).default('normal'),
   /** Handlers can log a case for someone who called or walked in. */
   employeeId: z.uuid().optional(),
+  /** Values of fields added to the helpdesk question form in Form management. */
+  formExtras: formExtrasInput,
 });
 export type CaseInput = z.infer<typeof caseInput>;
 

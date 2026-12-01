@@ -58,6 +58,8 @@ export interface CustomFieldDefinition {
   editRoles: string[];
   /** Employee profile fields only: the employee can fill it in on their own profile. */
   employeeEditable: boolean;
+  /** The text of the field's "i" button, set in Form management (null: none). */
+  info?: string | null;
   /** Found by the search on the record's list (employees: the Employees search box). */
   searchable: boolean;
   /** Offered as a target when importing a spreadsheet. */

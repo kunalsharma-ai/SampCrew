@@ -1,9 +1,9 @@
 'use client';
 import { checkFieldValue, HIRE_FIELD_SECTIONS, FIELD_OPTION_LISTS, MASTER_LIST_INFO, CUSTOM_FIELD_ENTITY_LABEL, CUSTOM_FIELD_TYPE_LABEL, CUSTOM_FIELD_TYPES, type CustomFieldType, OPTION_TYPES } from '@crew/contracts';
-import { Alert, Badge, Button, Card, CardBody, CardHeader, Checkbox, Dialog, EmptyState, Field, Input, Select, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { Alert, Badge, Button, Card, CardBody, CardHeader, Checkbox, cn, Dialog, EmptyState, Field, Input, Select, Switch, Textarea } from '@crew/ui';
+import { ArrowDown, ArrowUp, Info, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { useState, useTransition } from 'react';
+import { saveCustomInfoAction } from './actions';
 import { archiveFieldAction, deleteFieldAction, reorderFieldsAction, saveFieldAction } from './field-actions';
 import type { FieldHistory, FieldRow } from './types';
 
@@ -24,11 +24,11 @@ const ACTION_LABEL: Record<string, string> = {
 };
 
 /**
- * The custom fields of one kind of record. Shown inside Settings > Form management (issue #91), where the Super
- * Workspace adds, changes, shows or hides, requires and removes them; anyone else sees them read-only.
+ * The fields added to a record type (custom fields), inside Form management: add, rename, show or hide, require,
+ * reorder, archive (delete) and bring back, with the text of each field's "i" button. Those who do not manage forms
+ * see them read-only.
  */
-export function FieldsView({ fields, roles, history, entity, readOnly = false }: { fields: FieldRow[]; roles: RoleOpt[]; history: FieldHistory[]; entity: string; readOnly?: boolean }) {
-  const router = useRouter();
+export function FieldsView({ fields, roles, history, entity, formKey, readOnly = false }: { fields: FieldRow[]; roles: RoleOpt[]; history: FieldHistory[]; entity: string; formKey: string; readOnly?: boolean }) {
   const [editing, setEditing] = useState<FieldRow | 'new' | null>(null);
   const [flash, setFlash] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
   const [pending, start] = useTransition();
@@ -45,76 +45,89 @@ export function FieldsView({ fields, roles, history, entity, readOnly = false }:
   const names = (keys: string[]) => keys.map((k) => roles.find((r) => r.key === k)?.name ?? k).join(', ');
 
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-5">
       {flash && <Alert tone={flash.tone}>{flash.text}</Alert>}
-      <Alert tone="info" title="What custom fields are for" data-testid="field-places">
-        Record details SampCrew does not ask for out of the box, such as Blood group, Driving licence number or T-shirt size, without changing the product. Fields on this tab appear on: {FIELD_PLACES[entity]} Choose who can see and change each field by workspace access.
-      </Alert>
-      <Card>
-        <CardHeader title="Custom fields" description={`Fields your company added, shown in this order on ${CUSTOM_FIELD_ENTITY_LABEL[entity as keyof typeof CUSTOM_FIELD_ENTITY_LABEL].toLowerCase()} forms after the built-in ones.`} action={readOnly ? undefined : <Button size="sm" onClick={() => setEditing('new')} data-testid="form-add-field"><Plus className="size-4" aria-hidden /> Add field</Button>} />
+      <Card data-testid="field-places">
+        <CardHeader
+          title="Added fields"
+          description={<>Fields your company added, such as Blood group or T-shirt size. They show on: {FIELD_PLACES[entity]}</>}
+          action={readOnly ? undefined : <Button size="sm" onClick={() => setEditing('new')} data-testid="form-add-field"><Plus className="size-4" aria-hidden /> Add field</Button>}
+        />
         {active.length ? (
-          <Table aria-label="Custom fields">
-            <THead><tr><TH>Field</TH><TH>Type</TH><TH>Shown</TH><TH>Required</TH><TH>Who</TH><TH>In use</TH>{!readOnly && <TH />}</tr></THead>
-            <TBody>
-              {active.map((f, i) => (
-                <TR key={f.id}>
-                  <TD className="font-medium">{f.label}<div className="font-mono text-[0.6875rem] font-normal text-fg-subtle">{f.key}{f.section ? ` · ${f.section}` : ''}</div></TD>
-                  <TD>{CUSTOM_FIELD_TYPE_LABEL[f.type]}{f.options.length ? <div className="text-xs text-fg-muted">{f.options.filter((o) => !o.archived).map((o) => o.label).join(', ')}</div> : null}</TD>
-                  <TD><input type="checkbox" aria-label={`Show ${f.label}`} data-testid={`custom-show-${f.key}`} checked={f.enabled} disabled={readOnly || pending} onChange={(e) => start(async () => say(await saveFieldAction(f.id, { enabled: e.target.checked, ...(e.target.checked ? {} : { required: false }) })))} /></TD>
-                  <TD><input type="checkbox" aria-label={`Require ${f.label}`} data-testid={`custom-require-${f.key}`} checked={f.required} disabled={readOnly || pending || !f.enabled} onChange={(e) => start(async () => say(await saveFieldAction(f.id, { required: e.target.checked })))} />
-                    {f.defaultValue !== null && f.defaultValue !== undefined && f.defaultValue !== '' && <span className="ml-2 text-xs text-fg-muted">Default: {String(f.defaultValue)}</span>}</TD>
-                  <TD className="text-xs text-fg-muted">{f.viewRoles.length ? `Seen by ${names(f.viewRoles)}` : 'Everyone with the record'}{f.editRoles.length ? ` · changed by ${names(f.editRoles)}` : ''}{f.employeeEditable ? ' · employee can fill in' : ''}{f.searchable ? ' · searchable' : ''}{f.importable ? '' : ' · not imported'}{f.config.masterList ? ` · options from ${f.config.masterList.replace(/_/g, ' ')}` : ''}</TD>
-                  <TD>{f.valueCount ?? 0}</TD>
-                  {!readOnly && <TD className="whitespace-nowrap text-right">
-                    <Button size="sm" variant="ghost" aria-label={`Move ${f.label} up`} disabled={i === 0 || pending} onClick={() => move(i, -1)}><ArrowUp className="size-3.5" aria-hidden /></Button>
-                    <Button size="sm" variant="ghost" aria-label={`Move ${f.label} down`} disabled={i === active.length - 1 || pending} onClick={() => move(i, 1)}><ArrowDown className="size-3.5" aria-hidden /></Button>
-                    <Button size="sm" variant="ghost" onClick={() => setEditing(f)}>Edit</Button>
-                    <Button data-delete-area="people" data-delete={`custom field ${f.label}`} size="sm" variant="ghost" loading={pending} onClick={() => start(async () => say(await archiveFieldAction(f.id, true)))}>Archive</Button>
-                    {!f.valueCount && <Button data-delete-area="people" data-delete={`custom field ${f.label}`} size="sm" variant="ghost" aria-label={`Delete ${f.label}`} onClick={() => start(async () => say(await deleteFieldAction(f.id)))}><Trash2 className="size-3.5" aria-hidden /></Button>}
-                  </TD>}
-                </TR>
-              ))}
-            </TBody>
-          </Table>
-        ) : <CardBody><EmptyState title="No custom fields yet" description={readOnly ? 'The Super Workspace has not added fields to this form.' : 'Add fields such as Blood group, T-shirt size or Laptop preference.'} /></CardBody>}
+          <ol className="grid gap-2 px-3 pb-4 sm:px-5" aria-label="Custom fields">
+            {active.map((f, i) => (
+              <li key={f.id} className={cn('flex gap-3 rounded-xl border bg-surface px-3 py-3', f.enabled ? 'border-border' : 'border-dashed border-border bg-bg-subtle/60')} data-testid={`custom-field-${f.key}`}>
+                {readOnly ? <span className="w-7 shrink-0 text-center text-xs tabular-nums text-fg-subtle">{i + 1}</span> : (
+                  <div className="flex shrink-0 flex-col">
+                    <button type="button" className="rounded p-0.5 text-fg-subtle hover:bg-bg-subtle hover:text-fg disabled:opacity-30" aria-label={`Move ${f.label} up`} disabled={i === 0 || pending} onClick={() => move(i, -1)}><ArrowUp className="size-3.5" aria-hidden /></button>
+                    <button type="button" className="rounded p-0.5 text-fg-subtle hover:bg-bg-subtle hover:text-fg disabled:opacity-30" aria-label={`Move ${f.label} down`} disabled={i === active.length - 1 || pending} onClick={() => move(i, 1)}><ArrowDown className="size-3.5" aria-hidden /></button>
+                  </div>
+                )}
+                <div className="grid min-w-0 flex-1 gap-2 lg:grid-cols-[minmax(12rem,1fr)_auto] lg:items-center">
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-medium text-fg">{f.label}</div>
+                    <div className="mt-0.5 text-xs text-fg-subtle">
+                      {CUSTOM_FIELD_TYPE_LABEL[f.type]}{f.section ? ` · ${f.section}` : ''}{f.options.length ? ` · ${f.options.filter((o) => !o.archived).map((o) => o.label).join(', ')}` : ''}
+                    </div>
+                    <div className="mt-0.5 text-xs text-fg-subtle">
+                      {f.viewRoles.length ? `Seen by ${names(f.viewRoles)}` : 'Everyone with the record'}{f.editRoles.length ? ` · changed by ${names(f.editRoles)}` : ''}{f.employeeEditable ? ' · employee can fill in' : ''} · {f.valueCount ?? 0} in use
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                    <label className={cn('inline-flex items-center gap-2 text-[0.8125rem]', (readOnly || !f.enabled) && 'opacity-60')}>
+                      <input type="checkbox" className="size-4 rounded border-border-strong accent-[var(--accent)]" aria-label={`Require ${f.label}`} data-testid={`custom-require-${f.key}`} checked={f.required} disabled={readOnly || pending || !f.enabled} onChange={(e) => start(async () => say(await saveFieldAction(f.id, { required: e.target.checked })))} />
+                      Required
+                    </label>
+                    <span className={cn('inline-flex items-center gap-2 text-[0.8125rem]', readOnly && 'opacity-60')}>
+                      <Switch checked={f.enabled} label={`Show ${f.label}`} testId={`custom-show-${f.key}`} disabled={readOnly || pending} onChange={(v) => start(async () => say(await saveFieldAction(f.id, { enabled: v, ...(v ? {} : { required: false }) })))} />
+                      {f.enabled ? 'Shown' : 'Hidden'}
+                    </span>
+                    {!readOnly && <div className="ml-auto flex items-center gap-1">
+                      <Button size="sm" variant="ghost" onClick={() => setEditing(f)} aria-label={`Edit ${f.label}`}>{f.info ? <Info className="size-4 text-accent" aria-hidden /> : <Pencil className="size-3.5" aria-hidden />}<span className="hidden sm:inline">Edit</span></Button>
+                      <Button data-delete-area="people" data-delete={`custom field ${f.label}`} size="sm" variant="ghost" className="text-danger hover:text-danger" loading={pending} aria-label={`Delete ${f.label}`} onClick={() => start(async () => say(f.valueCount ? await archiveFieldAction(f.id, true) : await deleteFieldAction(f.id)))}><Trash2 className="size-3.5" aria-hidden /></Button>
+                    </div>}
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ol>
+        ) : <CardBody><EmptyState title="No added fields yet" description={readOnly ? 'Nobody has added fields to this form.' : 'Add fields such as Blood group, T-shirt size or Laptop preference.'} /></CardBody>}
       </Card>
 
       {archived.length > 0 && (
         <Card>
-          <CardHeader title="Archived fields" description="Hidden from forms. Their values are kept and shown on records that have one." />
-          <Table aria-label="Archived fields">
-            <TBody>
-              {archived.map((f) => (
-                <TR key={f.id}>
-                  <TD className="font-medium">{f.label} <span className="font-mono text-[0.6875rem] text-fg-subtle">{f.key}</span></TD>
-                  <TD>{CUSTOM_FIELD_TYPE_LABEL[f.type]}</TD>
-                  <TD>{f.valueCount ?? 0} values kept</TD>
-                  <TD className="text-right">{!readOnly && <Button size="sm" variant="ghost" loading={pending} onClick={() => start(async () => say(await archiveFieldAction(f.id, false)))}>Restore</Button>}</TD>
-                </TR>
-              ))}
-            </TBody>
-          </Table>
+          <CardHeader title={`Deleted added fields (${archived.length})`} description="Off every form. Their answers are kept and shown on records that have one. Bring a field back any time." />
+          <ul className="grid gap-2 px-3 pb-4 sm:px-5">
+            {archived.map((f) => (
+              <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-border px-4 py-2.5">
+                <div className="min-w-0">
+                  <div className="text-sm font-medium text-fg-muted line-through decoration-fg-subtle/60">{f.label}</div>
+                  <div className="text-xs text-fg-subtle">{CUSTOM_FIELD_TYPE_LABEL[f.type]} · {f.valueCount ?? 0} answers kept</div>
+                </div>
+                {!readOnly && <Button size="sm" variant="secondary" loading={pending} onClick={() => start(async () => say(await archiveFieldAction(f.id, false)))} aria-label={`Bring back ${f.label}`}><RotateCcw className="size-3.5" aria-hidden /> Bring back</Button>}
+              </li>
+            ))}
+          </ul>
         </Card>
       )}
 
-      {!readOnly && <Card>
-        <CardHeader title="Field change log" description="Every change to a field definition, with who made it." />
-        <CardBody>
-          {history.length ? (
-            <ol className="grid gap-2">
-              {history.slice(0, 50).map((h) => (
-                <li key={h.id} className="text-[0.8125rem]"><span className="font-medium">{ACTION_LABEL[h.action] ?? h.action}</span>{name(h.fieldId) ? `: ${name(h.fieldId)}` : ''} <span className="text-xs text-fg-subtle">· {h.by ?? 'SampCrew'} · {new Date(h.at).toLocaleString('en-GB')}</span></li>
-              ))}
-            </ol>
-          ) : <p className="text-[0.8125rem] text-fg-muted">No changes yet.</p>}
-        </CardBody>
-      </Card>}
-      {editing && <FieldDialog field={editing === 'new' ? null : editing} entity={entity} roles={roles} onClose={() => setEditing(null)} onSaved={(m) => { setEditing(null); setFlash({ tone: 'success', text: m }); }} />}
+      {!readOnly && history.length > 0 && (
+        <details className="rounded-xl border border-border bg-surface px-5 py-3 shadow-card">
+          <summary className="cursor-pointer text-sm font-medium text-fg">Change log of added fields</summary>
+          <ol className="mt-3 grid gap-2">
+            {history.slice(0, 50).map((h) => (
+              <li key={h.id} className="text-[0.8125rem]"><span className="font-medium">{ACTION_LABEL[h.action] ?? h.action}</span>{name(h.fieldId) ? `: ${name(h.fieldId)}` : ''} <span className="text-xs text-fg-subtle">· {h.by ?? 'SampCrew'} · {new Date(h.at).toLocaleString('en-GB')}</span></li>
+            ))}
+          </ol>
+        </details>
+      )}
+      {editing && <FieldDialog field={editing === 'new' ? null : editing} entity={entity} formKey={formKey} roles={roles} onClose={() => setEditing(null)} onSaved={(m) => { setEditing(null); setFlash({ tone: 'success', text: m }); }} />}
     </div>
   );
 }
 
-function FieldDialog({ field, entity, roles, onClose, onSaved }: { field: FieldRow | null; entity: string; roles: RoleOpt[]; onClose: () => void; onSaved: (m: string) => void }) {
+function FieldDialog({ field, entity, formKey, roles, onClose, onSaved }: { field: FieldRow | null; entity: string; formKey: string; roles: RoleOpt[]; onClose: () => void; onSaved: (m: string) => void }) {
+  const [info, setInfo] = useState(field?.info ?? '');
   const [type, setTypeRaw] = useState<CustomFieldType>(field?.type ?? 'short_text');
   const [options, setOptions] = useState(field?.options ?? [{ value: '', label: '' }]);
   const [viewRoles, setViewRoles] = useState<string[]>(field?.viewRoles ?? []);
@@ -167,6 +180,12 @@ function FieldDialog({ field, entity, roles, onClose, onSaved }: { field: FieldR
         if (Object.keys(local).length) { setFe(local); setError('Some fields need attention'); return; }
         start(async () => {
           const r = await saveFieldAction(field?.id ?? null, body);
+          // The "i" text is kept with the form: saved once the field exists.
+          const savedKey = (r.ok ? (r.data as { key?: string } | undefined)?.key : undefined) ?? field?.key;
+          if (r.ok && savedKey && info.trim() !== (field?.info ?? '')) {
+            const i = await saveCustomInfoAction(formKey, savedKey, info.trim() || null);
+            if (!i.ok) { setError(i.message); return; }
+          }
           if (r.ok) {
             const mismatched = (r.data as { valuesNotMatchingType?: number } | undefined)?.valuesNotMatchingType;
             onSaved(mismatched ? `${r.message} ${mismatched} existing value${mismatched === 1 ? ' does' : 's do'} not fit the new type: they are kept and shown for correction.` : r.message ?? 'Saved.');
@@ -179,6 +198,7 @@ function FieldDialog({ field, entity, roles, onClose, onSaved }: { field: FieldR
         {!field && <Field label="Key" hint="Made from the label when empty. It never changes, so exports keep working." error={fe.key}>{(p) => <Input {...p} name="key" pattern="[a-z][a-z0-9_]{1,40}" placeholder="blood_group" />}</Field>}
         <Field label="Section" hint={entity === 'employee' ? 'Where it shows on Add Employee: Personal details, Employment, Department & reporting, Compensation, Documentation or Attendance & access' : 'Groups fields on the form'} error={fe.section}>{(p) => <><Input {...p} name="section" maxLength={80} defaultValue={field?.section ?? ''} list={entity === 'employee' ? 'hire-sections' : undefined} />{entity === 'employee' && <datalist id="hire-sections">{HIRE_FIELD_SECTIONS.map((x) => <option key={x} value={x} />)}</datalist>}</>}</Field>
         <Field label="Help text" error={fe.helpText}>{(p) => <Input {...p} name="helpText" maxLength={300} defaultValue={field?.helpText ?? ''} />}</Field>
+        <Field label="Text of the “i” button" hint={`${info.length}/500. What the field is for and how to fill it in.`} className="sm:col-span-2">{(p) => <Textarea {...p} rows={2} maxLength={500} value={info} onChange={(e) => setInfo(e.target.value)} data-testid="custom-field-info" />}</Field>
         <Field label="Placeholder" hint="Example text inside the empty field" error={fe['config.placeholder']}>{(p) => <Input {...p} name="placeholder" maxLength={120} defaultValue={field?.config.placeholder ?? ''} />}</Field>
         {hasOptions && (
           <Field label="Options from" hint="A Master data list keeps the options in one place for every field and import" className="sm:col-span-2">{(p) => (

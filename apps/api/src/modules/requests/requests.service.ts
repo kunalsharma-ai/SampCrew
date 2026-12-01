@@ -22,7 +22,7 @@ import { memberIdentities } from '../communication/identity';
 import type { UploadedFile } from '../documents/documents.service';
 import { displayName } from '../employees/employee-view';
 import { employeeAttrs } from '../employees/employee-attrs';
-import { checkFormRules, formExtrasFor, formValuesOf, saveFormExtras } from '../employees/forms';
+import { checkFormRules, formExtrasFor, formValuesOf, saveFormExtras } from '../employees/form-rules';
 import { LeaveService } from '../leave/leave.service';
 import { leaveApplicationEmail } from './leave-application-email';
 import { syncRequestEmails } from './request-email-delivery';

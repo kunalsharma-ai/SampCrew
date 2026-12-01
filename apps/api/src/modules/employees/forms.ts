@@ -1,13 +1,12 @@
 import { Body, Controller, Get, Injectable, Param, Put } from '@nestjs/common';
 import {
-  CENTRAL_GROUP, employeeFormSettingsInput, extraValuesProblems, FORM_KEYS, FORMS, FORMS_SWITCH, formDefinition, formManagerInput, formRulesError, formSettingsInput,
-  isEmptyValue, liveExtras, resolveEmployeeForm, resolveForm,
-  type ExtraField, type FormKey, type FormManagersView, type FormSettingsInput, type FormSummary, type FormView, type ResolvedFormField,
+  CENTRAL_GROUP, employeeFormSettingsInput, FORM_KEYS, FORM_OF_ENTITY, formDefinition, formFieldRule, formManagerInput, formRulesError, FORMS, FORMS_SWITCH,
+  formSettingsInput, liveExtras, type FormKey, type FormManagersView, type FormSettingsInput, type FormSummary, type FormView,
 } from '@crew/contracts';
 import { z } from 'zod';
 import { AuditService } from '../../platform/audit/audit.service';
 import { requestContext } from '../../platform/context/request-context';
-import { MongoService as DatabaseService, membershipUserNames, type TenantTx } from '../../platform/database/mongo.service';
+import { MongoService as DatabaseService, membershipUserNames } from '../../platform/database/mongo.service';
 import { Errors } from '../../platform/http/errors';
 import { ZodPipe } from '../../platform/http/zod';
 import { Doc } from '../../platform/openapi/openapi';
@@ -15,93 +14,9 @@ import { isSuperWorkspace } from '../communication/identity';
 import { CustomFieldsService } from '../custom-fields/custom-fields.service';
 import { WorkspacePermissionsService } from '../workspace-permissions/workspace-permissions.service';
 import { EmployeeFormService, employeeFormOf, mayManageForms } from './employee-form';
+import { resolvedOf, storedRules, storeKey } from './form-rules';
 
-const storeKey = (key: FormKey) => `form:${key}`;
-
-interface Stored { fields: FormSettingsInput['fields']; extras: ExtraField[]; updatedAt: Date | null; updatedBy: string | null }
-
-/** A form's stored rules (defaults: every field shown, optional unless the form says otherwise). Add Employee is read from its own settings. */
-async function storedRules(tx: TenantTx, key: FormKey): Promise<Stored> {
-  const extraRow = key === 'add_employee' ? await tx.collection('form_settings').findOne({ form_key: storeKey(key) }) : null;
-  if (key === 'add_employee') {
-    const s = await employeeFormOf(tx);
-    // Add Employee keeps its built-in rules with the work email domains; the "i" text of its custom fields sits in form:add_employee.
-    const own = formSettingsInput.safeParse(extraRow?.settings ?? { fields: {} });
-    return { fields: { ...(own.success ? own.data.fields : {}), ...(s.fields as FormSettingsInput['fields']) }, extras: [], updatedAt: s.updatedAt, updatedBy: s.updatedBy };
-  }
-  const row = await tx.collection('form_settings').findOne({ form_key: storeKey(key) });
-  const parsed = formSettingsInput.safeParse(row?.settings ?? { fields: {} });
-  return {
-    fields: parsed.success ? parsed.data.fields : {}, extras: parsed.success ? parsed.data.extras : [],
-    updatedAt: (row?.updated_at as Date | undefined) ?? null, updatedBy: (row?.updated_by_membership_id as string | undefined) ?? null,
-  };
-}
-
-const resolvedOf = (key: FormKey, s: Stored): ResolvedFormField[] => {
-  const form = formDefinition(key)!;
-  if (key !== 'add_employee') return resolveForm(form, s.fields);
-  const core = new Map(form.builtIn.map((f) => [f.key, f]));
-  return resolveEmployeeForm({ fields: s.fields as never }).map((r) => ({
-    key: r.key, builtInLabel: r.builtInLabel, label: r.label, section: r.step, core: core.get(r.key)?.core ?? null, locked: r.locked, visible: r.visible, deleted: r.deleted,
-    required: r.required, hint: r.hint, info: r.info, placeholder: r.placeholder, builtInPlaceholder: null, fallback: r.fallback, order: r.order,
-  }));
-};
-
-/** A form's built-in fields as they were set up, for the services that check what is submitted. */
-export async function formRulesOf(tx: TenantTx, key: FormKey): Promise<ResolvedFormField[]> {
-  return resolvedOf(key, await storedRules(tx, key));
-}
-
-/** The fields added to a form without a record type of its own, as they show on the form now. */
-export async function formExtrasOf(tx: TenantTx, key: FormKey): Promise<ExtraField[]> {
-  return liveExtras((await storedRules(tx, key)).extras);
-}
-
-/**
- * Refuses values a form's rules do not accept: a required field left empty (only the keys given are checked, the
- * fields the form sends), and the form's added fields (required ones, values of the right kind).
- */
-export async function checkFormRules(tx: TenantTx, key: FormKey, values: Record<string, unknown>, keys: readonly string[], opts: { extras?: Record<string, unknown> | null; paths?: Record<string, string> } = {}) {
-  const s = await storedRules(tx, key);
-  const problems = resolvedOf(key, s)
-    .filter((f) => f.required && keys.includes(f.key))
-    .filter((f) => isEmptyValue(values[f.key]))
-    .map((f) => ({ path: opts.paths?.[f.key] ?? f.key, message: `${f.label} is required` }));
-  if (opts.extras !== undefined) problems.push(...extraValuesProblems(s.extras, opts.extras));
-  if (problems.length) throw Errors.validation(problems);
-}
-
-/** Keeps the values typed into a form's added fields with the record they belong to. */
-export async function saveFormExtras(tx: TenantTx, key: FormKey, recordId: string, values: Record<string, unknown> | null | undefined) {
-  const extras = await formExtrasOf(tx, key);
-  const keep = Object.fromEntries(extras.filter((f) => values && !isEmptyValue(values[f.key])).map((f) => [f.key, typeof values![f.key] === 'boolean' ? (values![f.key] ? 'yes' : 'no') : String(values![f.key]).trim()]));
-  const before = await tx.collection('form_values').findOne({ form_key: key, record_id: recordId });
-  if (!Object.keys(keep).length && !before) return;
-  if (before) await tx.collection('form_values').updateOne({ id: before.id }, { $set: { values: { ...((before.values ?? {}) as Record<string, string>), ...keep } } });
-  else await tx.collection('form_values').insert({ form_key: key, record_id: recordId, values: keep });
-}
-
-/** The added-field values stored for one record (null when it has none). */
-export async function formValuesOf(tx: TenantTx, key: FormKey | undefined, recordId: string): Promise<Record<string, string> | null> {
-  if (!key) return null;
-  const row = await tx.collection('form_values').findOne({ form_key: key, record_id: recordId });
-  return (row?.values as Record<string, string> | undefined) ?? null;
-}
-
-/** The added-field values of some records, as label and value, in the form's order (deleted fields left out). */
-export async function formExtrasFor(tx: TenantTx, key: FormKey, recordIds: readonly string[]): Promise<Map<string, { key: string; label: string; value: string }[]>> {
-  const out = new Map<string, { key: string; label: string; value: string }[]>();
-  if (!recordIds.length) return out;
-  const rows = await tx.collection('form_values').find({ form_key: key, record_id: { $in: [...recordIds] } });
-  if (!rows.length) return out;
-  const extras = (await storedRules(tx, key)).extras.filter((f) => !f.deleted);
-  for (const r of rows) {
-    const v = (r.values ?? {}) as Record<string, string>;
-    const list = extras.filter((f) => !isEmptyValue(v[f.key])).map((f) => ({ key: f.key, label: f.label, value: f.type === 'yes_no' ? (v[f.key] === 'yes' ? 'Yes' : 'No') : String(v[f.key]) }));
-    if (list.length) out.set(r.record_id as string, list);
-  }
-  return out;
-}
+export { checkFormRules, formExtrasFor, formExtrasOf, formRulesOf, formValuesOf, saveFormExtras } from './form-rules';
 
 /**
  * Form management (issue #91, full control since 1 December 2026): every form's fields, set up from one page by the
@@ -149,11 +64,13 @@ export class FormsService {
       const s = await storedRules(tx, key);
       const by = s.updatedBy ? (await membershipUserNames(tx, [s.updatedBy])).get(s.updatedBy) ?? null : null;
       const extra = key === 'add_employee' ? await employeeFormOf(tx) : null;
+      // The "i" text of custom fields is kept once per record type (employee fields: with the Employee profile form).
+      const cf = form.entity ? (FORM_OF_ENTITY[form.entity] === key ? s.fields : (await storedRules(tx, FORM_OF_ENTITY[form.entity])).fields) : {};
       return {
         form,
         resolved: resolvedOf(key, s),
         // Archived fields only for those who manage forms, who can bring them back.
-        customFields: (canChange ? customFields : customFields.filter((f) => !f.archivedAt)).map((f) => ({ ...f, info: s.fields[`cf_${f.key}`]?.info ?? null })),
+        customFields: (canChange ? customFields : customFields.filter((f) => !f.archivedAt)).map((f) => ({ ...f, info: cf[`cf_${f.key}`]?.info ?? null })),
         extras: canChange ? s.extras : liveExtras(s.extras),
         ...(extra ? { workEmailDomains: extra.workEmailDomains, enforceWorkEmailDomain: extra.enforceWorkEmailDomain } : {}),
         updatedAt: s.updatedAt ? s.updatedAt.toISOString() : null,
@@ -167,18 +84,9 @@ export class FormsService {
     const form = formDefinition(key);
     if (!form) throw Errors.notFound('Form');
     if (key === 'add_employee') {
-      // Built-in rules and domains go to the Add Employee settings; the "i" text of custom employee fields to form:add_employee.
-      const raw = (body ?? {}) as { fields?: Record<string, unknown> };
-      const own = Object.fromEntries(Object.entries(raw.fields ?? {}).filter(([k]) => !k.startsWith('cf_')));
-      const cf = Object.fromEntries(Object.entries(raw.fields ?? {}).filter(([k]) => k.startsWith('cf_')));
-      const parsed = employeeFormSettingsInput.safeParse({ ...raw, fields: own });
+      const parsed = employeeFormSettingsInput.safeParse(body);
       if (!parsed.success) throw Errors.validation(parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })));
       await this.employeeForm.save(parsed.data);
-      if (Object.keys(cf).length) {
-        const parsedCf = formSettingsInput.safeParse({ fields: cf });
-        if (!parsedCf.success) throw Errors.validation(parsedCf.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })));
-        await this.store(key, parsedCf.data, true);
-      }
       return this.get(key);
     }
     const parsed = formSettingsInput.safeParse(body);
@@ -189,7 +97,34 @@ export class FormsService {
     if (form.entity && input.extras.length) throw Errors.validation([{ path: 'extras', message: 'Add fields to this form under Added fields: they are kept with each record' }]);
     const taken = new Set(form.builtIn.map((f) => f.key));
     for (const x of input.extras) if (taken.has(x.key)) throw Errors.validation([{ path: 'extras', message: `${x.label}: the form already has a field ${x.key}` }]);
-    await this.store(key, input, form.entity === 'employee');
+    // Custom fields' "i" text saved with this form is kept (it is changed one field at a time).
+    const prev = await this.db.tenant((tx) => storedRules(tx, key));
+    const cfKept = Object.fromEntries(Object.entries(prev.fields).filter(([k]) => k.startsWith('cf_') && !(k in input.fields)));
+    await this.store(key, { ...input, fields: { ...cfKept, ...input.fields } }, form.entity === 'employee');
+    return this.get(key);
+  }
+
+  /** The "i" text of one custom field (kept with the form its record type's custom fields belong to). */
+  async saveCustomInfo(key: FormKey, fieldKey: string, info: string | null): Promise<FormView> {
+    const form = formDefinition(key);
+    if (!form?.entity) throw Errors.notFound('Form');
+    const home = FORM_OF_ENTITY[form.entity];
+    await this.db.tenant(async (tx) => {
+      if (!(await mayManageForms(tx, { employeeForms: form.entity === 'employee' }))) throw Errors.forbidden('Only the Super Workspace sets up forms, or an HR Workspace it handed Form management to');
+      if (!(await tx.collection('custom_fields').exists({ entity: form.entity, key: fieldKey }))) throw Errors.notFound('Field');
+      const row = await tx.collection('form_settings').findOne({ form_key: storeKey(home) });
+      const prev = formSettingsInput.safeParse(row?.settings ?? { fields: {} });
+      const next: FormSettingsInput = prev.success ? prev.data : { fields: {}, extras: [] };
+      const was = next.fields[`cf_${fieldKey}`]?.info ?? null;
+      next.fields[`cf_${fieldKey}`] = formFieldRuleDefaults({ info });
+      const me = requestContext.tenantActor().membershipId;
+      await tx.collection('form_settings').upsert(
+        { form_key: storeKey(home) },
+        { form_key: storeKey(home), settings: next, updated_by_membership_id: me },
+        { $set: { settings: next, updated_by_membership_id: me }, $inc: { version: 1 } },
+      );
+      await this.audit.record(tx, { action: 'form.changed', resourceType: 'form_settings', resourceId: storeKey(home), changes: { [`info.${fieldKey}`]: { from: was, to: info } } });
+    });
     return this.get(key);
   }
 
@@ -202,7 +137,7 @@ export class FormsService {
       const before = prev.success ? prev.data : { fields: {}, extras: [] };
       // An extra that was removed from the list keeps its values: it is only ever marked deleted.
       const gone = before.extras.filter((x) => !input.extras.some((y) => y.key === x.key)).map((x) => ({ ...x, deleted: true }));
-      const next: FormSettingsInput = key === 'add_employee' ? { fields: { ...before.fields, ...input.fields }, extras: [] } : { fields: input.fields, extras: [...input.extras, ...gone] };
+      const next: FormSettingsInput = { fields: input.fields, extras: [...input.extras, ...gone] };
       await tx.collection('form_settings').upsert(
         { form_key: storeKey(key) },
         { form_key: storeKey(key), settings: next, updated_by_membership_id: me },
@@ -246,6 +181,8 @@ export class FormsService {
 }
 
 const keyParam = z.enum(FORM_KEYS);
+const infoInput = z.object({ info: z.string().trim().max(500).nullable() }).strict();
+const formFieldRuleDefaults = (over: Partial<FormSettingsInput['fields'][string]>) => formFieldRule.parse(over);
 
 /** Form management: every form's fields, set up from one page and read by every form that shows them. */
 @Controller('forms')
@@ -274,6 +211,12 @@ export class FormsController {
   @Doc({ summary: "One form: its fields' rules, its added fields and its custom fields" })
   get(@Param('key', new ZodPipe(keyParam)) key: FormKey) {
     return this.forms.get(key);
+  }
+
+  @Put(':key/custom-info/:field')
+  @Doc({ summary: 'The text of the "i" button of one custom field', body: infoInput })
+  saveCustomInfo(@Param('key', new ZodPipe(keyParam)) key: FormKey, @Param('field', new ZodPipe(z.string().regex(/^[a-z][a-z0-9_]{1,40}$/))) field: string, @Body(new ZodPipe(infoInput)) body: z.infer<typeof infoInput>) {
+    return this.forms.saveCustomInfo(key, field, body.info || null);
   }
 
   @Put(':key')

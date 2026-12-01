@@ -47,7 +47,7 @@ export interface SalaryStatutoryProfile { countryCode: string; currency: string;
 export interface ExpenseCategory { id: string; name: string; receiptRequired: boolean; maxPerClaim: string | null; archivedAt: string | null }
 export interface ExpenseClaim {
   id: string; employeeId: string; employeeName: string; employeeCode: string; categoryId: string; categoryName: string; spentOn: string; amount: string; currency: string;
-  description: string; receiptName: string | null; receiptType: string | null; receiptSize: number | null; status: string; approvalRequestId: string | null;
+  description: string; formExtras?: { key: string; label: string; value: string }[]; receiptName: string | null; receiptType: string | null; receiptSize: number | null; status: string; approvalRequestId: string | null;
   payrollRunId: string | null; paidInMonth: string | null; decidedAt: string | null; paidAt: string | null; createdAt: string;
 }
 export interface PayslipRow { id: string; employeeId: string; code: string; name: string; month: string; payDate: string; legalEntityName: string; currency: string; gross: string; deductions: string; reimbursements: string; net: string }

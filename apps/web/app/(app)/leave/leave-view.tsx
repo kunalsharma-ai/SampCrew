@@ -190,7 +190,7 @@ export function LeaveDialog({ balances, open, onClose, date, change, forEmployee
               )}
             </div>
           )}
-          {showReason && <Field label={reasonRule?.label ?? 'Reason'} required={reasonRule?.required} hint={reasonRule?.hint ?? undefined} error={extraErrors.reason} className="sm:col-span-2">{(p) => <Textarea {...p} name="reason" maxLength={1000} placeholder={reasonRule?.placeholder ?? undefined} value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />}</Field>}
+          {showReason && <Field label={reasonRule?.label ?? 'Reason'} help={reasonRule?.info ? { title: reasonRule.label, what: reasonRule.info } : undefined} required={reasonRule?.required} hint={reasonRule?.hint ?? undefined} error={extraErrors.reason} className="sm:col-span-2">{(p) => <Textarea {...p} name="reason" maxLength={1000} placeholder={reasonRule?.placeholder ?? undefined} value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />}</Field>}
           {!change && extraFields.map((f) => (
             <FieldInput key={f.id} r={{ field: f, value: extra[f.key] ?? null, text: '', editable: true, fits: true }} value={extra[f.key] ?? null} onChange={(x) => setExtra((cur) => ({ ...cur, [f.key]: x }))} error={extraErrors[f.key]} entity="leave_request" recordId="" />
           ))}

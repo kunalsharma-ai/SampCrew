@@ -1,6 +1,6 @@
 import { WorkspaceLimitsService } from '../workspace-limits/workspace-limits.service';
 import { CustomFieldsService } from '../custom-fields/custom-fields.service';
-import { checkFormRules } from './forms';
+import { checkFormRules } from './form-rules';
 import { uniqueAs } from './unique';
 import { Inject, Injectable } from '@nestjs/common';
 import type { z } from 'zod';
