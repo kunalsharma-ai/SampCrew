@@ -139,16 +139,17 @@ function leaveDay() {
     await sup.getByRole('button', { name: 'Add Leave to favourites' }).count().then((n) => expect(n === 0, 'favourite stars should hide in the icon rail'));
     await sup.getByRole('button', { name: 'Expand sidebar' }).click();
     await sup.getByRole('button', { name: 'Collapse sidebar' }).waitFor();
-    // The link's name carries its unread marker once a leave notice arrives ("Leave 1 unread notification").
-    const leaveLink = sup.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^My leave( \d+ unread notifications?)?$/ });
+    // The link's name carries its unread marker once a leave notice arrives ("Leave 1 unread notification"). An
+    // Employee Workspace's Leave Management has one page of its own (issue #102), so it is a plain link, not a group.
+    const leaveLink = sup.getByRole('navigation', { name: 'Main' }).locator('a[href="/leave"]').first();
     if (!(await leaveLink.isVisible())) await sup.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Leave Management/ }).first().click();
     await leaveLink.hover();
-    await sup.getByRole('button', { name: 'Add My leave to favourites' }).click();
+    await sup.getByRole('button', { name: /^Add (My leave|Leave Management) to favourites$/ }).click();
     const favs = sup.getByRole('list', { name: 'Favourites' });
-    await favs.getByRole('link', { name: 'My leave' }).waitFor();
+    await favs.locator('a[href="/leave"]').waitFor();
     await sup.waitForTimeout(500);
     await sup.reload();
-    await favs.getByRole('link', { name: 'My leave' }).waitFor();
+    await favs.locator('a[href="/leave"]').waitFor();
     ok('focus mode and the sidebar toggled by keyboard; Leave starred into Favourites and kept after a reload');
 
     // 5. Command palette: a person on the team, then a theme by name.
