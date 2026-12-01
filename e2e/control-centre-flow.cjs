@@ -56,8 +56,11 @@ async function signIn(b, email, viewport = { width: 1440, height: 900 }) {
 const menuLinks = async (p) => p.locator('nav[aria-label="Main"] a[href]').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
 
 async function saveRequestTypes(p) {
-  await p.getByTestId('save-request-settings').click();
+  const button = p.getByTestId('save-request-settings');
+  await button.click();
   await p.waitForLoadState('networkidle');
+  // The button shows its loading state while the save is on its way; wait until it is usable again.
+  await p.waitForFunction(() => { const b = document.querySelector('[data-testid=save-request-settings]'); return b && !b.disabled && b.getAttribute('aria-busy') !== 'true'; });
 }
 
 (async () => {
@@ -132,8 +135,14 @@ async function saveRequestTypes(p) {
     await owner.getByTestId('category-wfh').waitFor();
     await saveRequestTypes(owner);
     current = neha;
-    await neha.goto(BASE + '/requests');
-    await neha.getByTestId('center-card-wfh').waitFor();
+    // The save has no confirmation message, so look again for a short while until the card is back.
+    for (let i = 0; ; i++) {
+      await neha.goto(BASE + '/requests');
+      await neha.getByTestId('request-center').waitFor();
+      if (await neha.getByTestId('center-card-wfh').isVisible().catch(() => false)) break;
+      if (i >= 10) throw new Error('the restored Work from home card did not come back to the Request Center');
+      await neha.waitForTimeout(2000);
+    }
     ok('Request types: Work from home deleted (gone from the Request Center) and brought back');
 
     // 4. Dashboard cards.
