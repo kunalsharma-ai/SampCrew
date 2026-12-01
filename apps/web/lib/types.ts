@@ -207,6 +207,10 @@ export interface WorkModeToday {
   offices: { name: string; kind: string; radiusM: number }[];
   maxAccuracyM?: number | null;
   canRequestCorrection: boolean;
+  /** The latest coordinates captured today (a punch or Update my location), 1 December 2026. */
+  lastLocation?: { latitude: number; longitude: number; accuracyM: number | null; at: string; kind: 'update' | 'punch'; zone: string; place: string | null } | null;
+  /** Readings of today settled by the person's own location update. */
+  settledCount?: number;
 }
 export interface AttendanceCorrection { id: string; employeeId: string; workDate: string; punches: { time: string; direction: string; nextDay?: boolean }[]; reason: string; status: string; createdAt: string; employeeName?: string; category?: string; workMode?: string | null; decidedReason?: string | null }
 export interface OvertimeClaim { id: string; workDate: string; status: string; minutes: number; reason: string | null }

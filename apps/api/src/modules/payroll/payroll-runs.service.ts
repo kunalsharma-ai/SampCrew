@@ -270,7 +270,7 @@ export class PayrollRunsService implements OnModuleInit {
     const regions = await fieldById(tx, 'locations', emps.map((e) => e.current_location_id), 'region');
     const people = emps.map((e) => ({
       id: e.id as string, membership_id: (e.membership_id ?? null) as string | null, date_of_joining: e.date_of_joining as string, last_working_day: (e.last_working_day ?? null) as string | null,
-      legal_entity_id: e.current_legal_entity_id as string, location_id: (e.current_location_id ?? null) as string | null, region: (e.current_location_id ? regions.get(e.current_location_id) : null) ?? null,
+      legal_entity_id: e.current_legal_entity_id as string, location_id: (e.current_location_id ?? null) as string | null, region: (e.current_location_id ? regions.get(e.current_location_id) : null) ?? null, hr_workspace_id: (e.hr_workspace_id ?? null) as string | null,
     }));
     const categoryNames = new Map((await tx.collection('expense_categories').find({})).map((c) => [c.id as string, c.name as string]));
     // Pay and tax so far this tax year. Outside India the year-to-date is per employer (legal entity), as tax is withheld per employer.

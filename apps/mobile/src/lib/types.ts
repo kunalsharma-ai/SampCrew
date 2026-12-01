@@ -34,6 +34,8 @@ export interface Today {
     explanation: string[];
     current: { zone: string; place: string | null; at: string } | null;
     offices: { name: string }[];
+    lastLocation?: { latitude: number; longitude: number; accuracyM: number | null; at: string; kind: 'update' | 'punch'; zone: string; place: string | null } | null;
+    settledCount?: number;
   } | null;
 }
 export interface Balance {

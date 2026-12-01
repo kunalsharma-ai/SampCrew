@@ -1102,6 +1102,9 @@ export const TABLES: Record<string, TableSpec> = {
     columns: {
       approved_overtime_minutes: {"default": 0, "required": true, "type": "int"},
       break_minutes: {"default": 0, "required": true, "type": "int"},
+      // Breaks the person punched (out and back in) and their minutes, for the attendance calendar (1 December 2026).
+      break_count: {"default": 0, "type": "int"},
+      punched_break_minutes: {"default": 0, "type": "int"},
       computed_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       day_type: {"enum": ["working", "weekly_off", "holiday"], "required": true, "type": "string"},
       early_leave_minutes: {"default": 0, "required": true, "type": "int"},
@@ -1512,6 +1515,14 @@ export const TABLES: Record<string, TableSpec> = {
       tenant_id: {"required": true, "type": "uuid"},
       verification: {"enum": ["verified", "device", "no_location", "denied", "unavailable", "poor_accuracy", "mock_location", "not_needed"], "required": true, "type": "string"},
       zone: {"enum": ["office", "remote", "unverified", "neutral"], "required": true, "type": "string"},
+      // A reading that could not be verified, settled by the person's own "Update my location" the same day
+      // (1 December 2026): the zone and place it now counts as, and the update that settled it. The original
+      // verification and coordinates stay as recorded.
+      settled_zone: {"enum": ["office", "remote"], "type": "string"},
+      settled_place_id: {"type": "uuid"},
+      settled_place_name: {"type": "string"},
+      settled_by_location_id: {"type": "uuid"},
+      settled_at: {"type": "timestamp"},
     },
     unique: [
       {"cols": [{"col": "id"}], "name": "attendance_locations_pkey", "primary": true},
@@ -10023,6 +10034,35 @@ export const TABLES: Record<string, TableSpec> = {
     ],
     fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
     indexes: [],
+    checks: [],
+  },
+  weekly_off_rules: {
+    // Weekly offs (1 December 2026, contracts attendance-calendar.ts): the company's (set by the Super Workspace) or
+    // one HR Workspace's off days, any weekdays and optionally only some weeks of the month (2nd and 4th Saturday),
+    // from a date on. Each change is a new row, so earlier days keep the weekly off they had. An HR Workspace row with
+    // days null follows the company again. Replaces the holiday calendar's weekdays wherever a row applies.
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      scope: {"enum": ["company", "hr_workspace"], "required": true, "type": "string"},
+      hr_workspace_id: {"type": "uuid"},
+      // [{weekday: 0-6 (Sunday 0), weeks: [1-5] or [] for every week}], or null (HR Workspace follows the company).
+      days: {"type": "json"},
+      effective_from: {"required": true, "type": "date"},
+      note: {"type": "string"},
+      created_by_membership_id: {"type": "uuid"},
+      removed_at: {"type": "timestamp"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "weekly_off_rules_pkey", "primary": true},
+    ],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
+    indexes: [
+      {"name": "weekly_off_rules_scope", "cols": [{"col": "tenant_id"}, {"col": "scope"}, {"col": "effective_from"}]},
+    ],
     checks: [],
   },
   comp_off_requests: {

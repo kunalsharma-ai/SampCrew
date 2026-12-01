@@ -1,5 +1,6 @@
 'use client';
-import { myDayGreeting, unverifiedReason, type EmployeeHome, type GreetingMood, type HomeCalendarDay } from '@crew/contracts';
+import { myDayGreeting, unverifiedReason, type AttendanceCalendarMonth, type EmployeeHome, type GreetingMood, type HomeCalendarDay } from '@crew/contracts';
+import { AttendanceCalendar as NewAttendanceCalendar } from '@/components/attendance-calendar/attendance-calendar';
 import { Alert, Badge, Button, Card, CardHeader, cn, type Tone } from '@crew/ui';
 import {
   AlarmClock, CalendarCheck2, CalendarDays, CalendarOff, ChevronLeft, ChevronRight, CircleDot, Clock3, Coffee, GraduationCap, Home as HomeIcon, LogIn, LogOut,
@@ -589,7 +590,7 @@ export function ActivityCard({ items }: { items: EmployeeHome['activity'] }) {
  * The Employee Workspace Home, in the order an employee needs it: today's attendance, what needs them, the month and
  * calendar, leave, learning, announcements, notifications and recent activity.
  */
-export function EmployeeHomeView({ home, today, balances, rewards, calendar, renderedAt, firstName, teamMoods, teamName }: { home: EmployeeHome | null; today: AttendanceToday | null; balances: LeaveBalance[] | null; rewards?: MyRewards | null; calendar?: MyCalendar | null; renderedAt: number; firstName?: string; teamMoods?: MoodCount[]; teamName?: string }) {
+export function EmployeeHomeView({ home, today, balances, rewards, calendar, attendanceCalendar, monthLink, renderedAt, firstName, teamMoods, teamName }: { home: EmployeeHome | null; today: AttendanceToday | null; balances: LeaveBalance[] | null; rewards?: MyRewards | null; calendar?: MyCalendar | null; attendanceCalendar?: AttendanceCalendarMonth | null; monthLink?: string; renderedAt: number; firstName?: string; teamMoods?: MoodCount[]; teamName?: string }) {
   // A check-in that is due shows first among the actions.
   const actions = home ? [...home.actions] : [];
   if (today && today.dayType === 'working' && !today.punches.length && today.allowed.web && today.shift && !today.locked) {
@@ -616,14 +617,28 @@ export function EmployeeHomeView({ home, today, balances, rewards, calendar, ren
             <ActionCenter actions={actions} title="Today's attention" description={actions.length ? undefined : 'Nothing needs you right now.'} />
             {home.attendance && <MonthSummary home={home} />}
           </div>
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-            {home.attendance ? <AttendanceCalendar home={home} events={calendar} /> : <div />}
-            <div className="grid grid-cols-1 content-start gap-5">
-              {rewards && <Rewards rewards={rewards} />}
-              {(home.leave || balances) && <LeaveCard home={home} balances={balances} />}
-              {home.learning && <LearningCard learning={home.learning} />}
+          {attendanceCalendar ? (
+            <>
+              {/* The same attendance calendar as the Attendance page (1 December 2026), full width. */}
+              <NewAttendanceCalendar data={attendanceCalendar} testId="home-attendance-calendar" title="My attendance calendar" monthLink={monthLink}
+                dayLink={`/attendance/day/${attendanceCalendar.employee.id}/{date}`}
+                description="Check-in and check-out, hours against your target, breaks, holidays, festivals and weekly offs. Tap a day for everything about it." />
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+                {(home.leave || balances) && <LeaveCard home={home} balances={balances} />}
+                {rewards && <Rewards rewards={rewards} />}
+                {home.learning && <LearningCard learning={home.learning} />}
+              </div>
+            </>
+          ) : (
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+              {home.attendance ? <AttendanceCalendar home={home} events={calendar} /> : <div />}
+              <div className="grid grid-cols-1 content-start gap-5">
+                {rewards && <Rewards rewards={rewards} />}
+                {(home.leave || balances) && <LeaveCard home={home} balances={balances} />}
+                {home.learning && <LearningCard learning={home.learning} />}
+              </div>
             </div>
-          </div>
+          )}
           {/* Announcements and notifications are read from the bell and their own pages, not repeated here (issue #86). */}
           <ActivityCard items={home.activity} />
         </>

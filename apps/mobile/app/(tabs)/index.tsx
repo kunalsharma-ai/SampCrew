@@ -1,5 +1,6 @@
 import { workspaceLevelLabel, type HolidayGreetings } from '@crew/contracts';
 import { HolidayGreetingCard } from '../../src/ui/holiday-greeting';
+import { AttendanceMonthCard } from '../../src/ui/attendance-calendar';
 import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { useBadges } from '../../src/lib/badges';
@@ -108,7 +109,8 @@ export default function Home() {
     switch (k) {
       case 'attendance.today':
         return data.today && (
-          <Card key={k} testID="home-today">
+          <View key={k} style={{ gap: 12 }}>
+          <Card testID="home-today">
             <CardTitle right={data.today.day && <Badge>{dayStatus[data.today.day.status] ?? data.today.day.status}</Badge>} help="home.today">Today</CardTitle>
             <Text muted size={14}>
               {data.today.shift ? `${data.today.shift.name}, ${data.today.shift.start} to ${data.today.shift.end}` : 'No shift planned'}
@@ -117,6 +119,9 @@ export default function Home() {
             </Text>
             <Button title={data.today.state === 'on_break' ? 'End break' : data.today.nextDirection === 'in' ? 'Punch in' : 'Punch out'} onPress={() => go('/attendance')} />
           </Card>
+          {/* The same colour-coded month as the Attendance tab (1 December 2026). */}
+          {isEmployee && <AttendanceMonthCard testID="home-attendance-calendar" title={`${fmt.month(month)} at a glance`} />}
+          </View>
         );
       case 'attendance.summary':
         return data.monthDays && (
@@ -127,6 +132,7 @@ export default function Home() {
             <Button title="My attendance" kind="secondary" onPress={() => go('/attendance/history')} />
           </Card>
         );
+
       case 'approvals.pending':
         return data.inbox && data.inbox.length > 0 && (
           <Card key={k}>

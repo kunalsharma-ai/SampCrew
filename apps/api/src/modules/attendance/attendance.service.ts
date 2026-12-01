@@ -624,7 +624,7 @@ export class AttendanceService implements OnModuleInit {
         nextDirection: last && last.direction !== 'out' ? 'out' : 'in',
         // Working, on a break (the last punch was an out for a break) or not checked in.
         state: last && last.direction !== 'out' ? 'working' : last && last.purpose === 'break' ? 'on_break' : last ? 'checked_out' : 'not_started',
-        punches: punches.map((p) => ({ id: p.id, at: p.captured_at, direction: p.direction, source: p.source, geofence: p.geofence_result, device: p.device_name, viaCorrection: Boolean(p.correction_id), note: p.note ?? null, flags: p.risk_flags, purpose: p.purpose, workZone: p.work_zone ?? null, workPlace: p.work_place_name ?? null })),
+        punches: await withSettled(tx, punches).then((list) => list.map((p) => ({ id: p.id, at: p.captured_at, direction: p.direction, source: p.source, geofence: p.geofence_result, device: p.device_name, viaCorrection: Boolean(p.correction_id), note: p.note ?? null, flags: p.risk_flags, purpose: p.purpose, workZone: p.settled?.zone ?? p.work_zone ?? null, workPlace: p.settled ? p.settled.place : p.work_place_name ?? null, settled: Boolean(p.settled) }))),
         day: await this.dayRow(tx, e.id, date),
         allowed: { web: policy.web_punch, mobile: policy.mobile_punch, qr: policy.qr_punch },
         geofence: { mode: policy.geofence_mode, configured: Boolean(e.fence), radiusM: e.fence?.radiusM ?? null },
@@ -714,7 +714,7 @@ export class AttendanceService implements OnModuleInit {
         employee: { id: e.id, name: e.name, code: e.code, timeZone: e.tz },
         day: (await this.dayRow(tx, e.id, date)) ?? null,
         window: { from: new Date(win.from).toISOString(), to: new Date(win.to).toISOString() },
-        punches: punches.map((p) => ({ id: p.id, at: p.captured_at, direction: p.direction, source: p.source, geofence: p.geofence_result, device: p.device_name, verifyMethod: p.verify_method, viaCorrection: Boolean(p.correction_id), note: p.note, flags: p.risk_flags, workZone: p.work_zone ?? null, workPlace: p.work_place_name ?? null })),
+        punches: await withSettled(tx, punches).then((list) => list.map((p) => ({ id: p.id, at: p.captured_at, direction: p.direction, source: p.source, geofence: p.geofence_result, device: p.device_name, verifyMethod: p.verify_method, viaCorrection: Boolean(p.correction_id), note: p.note, flags: p.risk_flags, workZone: p.settled?.zone ?? p.work_zone ?? null, workPlace: p.settled ? p.settled.place : p.work_place_name ?? null, settled: Boolean(p.settled) }))),
         locked: await isLocked(tx, e.id, date),
       };
     });
@@ -1220,4 +1220,15 @@ async function remoteOn(tx: TenantTx, employeeIds: string[], date: string): Prom
   const asked = await tx.collection('staff_requests').distinct<string>('employee_id', { employee_id: { $in: employeeIds }, kind: { $in: ['wfh', 'on_duty'] }, status: 'approved', start_date: { $lte: date }, end_date: { $gte: date } });
   if (!types.length) return new Set(asked);
   return new Set([...asked, ...(await tx.collection('leave_requests').distinct<string>('employee_id', { employee_id: { $in: employeeIds }, status: 'approved', leave_type_id: { $in: types }, start_date: { $lte: date }, end_date: { $gte: date } }))]);
+}
+
+/**
+ * Punches whose location could not be verified but that the person's own "Update my location" settled since: the
+ * punch rows are append-only, so the settled zone is read from the reading (attendance_locations) beside each punch.
+ */
+async function withSettled<T extends { id: string }>(tx: TenantTx, punches: T[]): Promise<(T & { settled: { zone: string; place: string | null } | null })[]> {
+  if (!punches.length) return punches.map((p) => ({ ...p, settled: null }));
+  const rows = await tx.collection('attendance_locations').find({ event_id: { $in: punches.map((p) => p.id) }, settled_zone: { $ne: null } }, { projection: { event_id: 1, settled_zone: 1, settled_place_name: 1 } });
+  const by = new Map(rows.map((r) => [r.event_id as string, { zone: r.settled_zone as string, place: (r.settled_place_name as string | null) ?? null }]));
+  return punches.map((p) => ({ ...p, settled: by.get(p.id) ?? null }));
 }

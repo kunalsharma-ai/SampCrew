@@ -113,6 +113,7 @@ export * from './my-day-greeting';
 export * from './career-enquiry';
 export * from './work-schedules';
 export * from './holiday-calendar';
+export * from './attendance-calendar';
 export * from './integration-hub';
 export * from './workspace-sections';
 export * from './workspace-menu';
