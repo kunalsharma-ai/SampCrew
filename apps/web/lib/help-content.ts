@@ -1443,6 +1443,8 @@ export const WEB_HELP: HelpContent = {
   },
 
   sections: {
+    // Holiday calendar (1 December 2026)
+    Weekends: { what: 'The regular weekly off days for you (or the company).', how: 'An extra off day, such as a long weekend, is marked on the calendar as an extra weekend day.' },
     // Workspaces (30 November 2026)
     'Latest changes': { what: 'Who gave or took away features and sections, for which workspace, and when.', how: 'The newest change is first.' },
     'How it works': { what: 'How features pass from the Console to the Super Workspace and on to HR and Employee Workspaces.', how: 'Open the basics to see what every employee gets.' },
