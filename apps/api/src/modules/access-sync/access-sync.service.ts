@@ -27,7 +27,9 @@ export const ACCESS_TENANT_TABLES = [
 ] as const;
 /** Platform-wide settings (no tenant_id): a change reaches every company. */
 export const ACCESS_SHARED_TABLES = ['platform_feature_states', 'plans', 'plan_features', 'addons', 'features'] as const;
-const WATCHED = new Set<string>([...ACCESS_TENANT_TABLES, ...ACCESS_SHARED_TABLES]);
+/** Watched only to notice a company being created (or removed): its first settings are its setup, not a change. */
+const COMPANY_TABLE = 'tenants';
+const WATCHED = new Set<string>([...ACCESS_TENANT_TABLES, ...ACCESS_SHARED_TABLES, COMPANY_TABLE]);
 const SHARED = new Set<string>(ACCESS_SHARED_TABLES);
 /** Settings that belong to one person: the change reaches that person (and the screens that list them). */
 const PER_MEMBER = new Set(['member_feature_access', 'member_module_assignments', 'role_assignments']);
@@ -106,11 +108,14 @@ export class AccessSyncService implements OnModuleInit, OnApplicationBootstrap, 
   /** Writes one sync record per workspace the transaction changed settings of. Called just before commit. */
   async record(tx: TenantTx | PlatformTx): Promise<string[]> {
     const byTenant = new Map<string | null, Pending>();
+    // A company created (sign-up, Console) or removed in this same transaction: nobody's access changed.
+    const setUp = new Set(tx.accessWrites.filter((w) => w.table === COMPANY_TABLE && w.fields === null).flatMap((w) => w.rows.map((r) => r.id)));
     for (const w of tx.accessWrites) {
+      if (w.table === COMPANY_TABLE) continue;
       if (w.table === 'subscriptions' && w.fields && !w.fields.some((f) => SUBSCRIPTION_ACCESS_FIELDS.has(f))) continue;
       for (const row of w.rows) {
         const tenantId = SHARED.has(w.table) ? null : tx instanceof TenantTx ? tx.tenantId : row.tenant_id;
-        if (!SHARED.has(w.table) && !tenantId) continue;
+        if (!SHARED.has(w.table) && (!tenantId || setUp.has(tenantId))) continue;
         const p = byTenant.get(tenantId) ?? { tenantId, tables: new Set(), members: new Set(), hrWorkspaces: new Set(), company: false };
         byTenant.set(tenantId, p);
         p.tables.add(w.table);
