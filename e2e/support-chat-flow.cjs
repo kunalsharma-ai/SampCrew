@@ -156,7 +156,8 @@ async function run(b, adminEmail, adminPassword, stamp) {
     const emp = current = await signIn(b, 'operator2@demo.crew.local');
     if (await emp.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^SampCrew Support/ }).count()) throw new Error('Employee Workspace sees SampCrew Support in the menu');
     await emp.goto(supportUrl);
-    await emp.getByTestId('support-not-super').waitFor();
+    // Kept out either way: the support page refuses them, or (issue #102) says it is not in the Employee Workspace.
+    await Promise.any([emp.getByTestId('support-not-super').waitFor({ timeout: 30000 }), emp.getByTestId('menu-closed').waitFor({ timeout: 30000 })]);
     if (await emp.getByText(question).count()) throw new Error('Employee Workspace can read the support conversation');
     await shot(emp, '06-employee-refused');
     ok('Employee Workspace has no SampCrew Support and cannot open the conversation');
