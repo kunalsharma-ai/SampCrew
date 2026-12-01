@@ -540,10 +540,10 @@ export const WEB_HELP: HelpContent = {
       where: 'Someone counts as absent only after their shift, grace period, holidays and weekly offs say so. Until then they are not checked in yet.',
     },
     '/holidays': {
-      title: 'Holidays',
-      what: 'Your holidays for the year from your holiday calendar and work schedule, the next one up front, and your weekly offs.',
-      how: 'Use the arrows to see another year. Past holidays are dimmed.',
-      where: 'Your HR Workspace keeps the holiday calendar under Work schedule & holidays.',
+      title: 'Holiday calendar',
+      what: 'Every festival, public and company holiday, company event and weekend of the year, the same for every level, with what comes next.',
+      how: 'Click a day to see what it is. The Super Workspace and HR Workspaces (and Employee Workspaces when the Super Workspace allows it) click any date to mark it and click a marked day to change or remove it. Use the arrows to see another year.',
+      where: 'On a holiday or weekend nobody is marked absent or late, and every dashboard greets the day (and the day before). The Super Workspace decides who may mark days at the bottom of this page.',
     },
     '/leave/manage': {
       title: 'Leave management',
@@ -1443,6 +1443,8 @@ export const WEB_HELP: HelpContent = {
   },
 
   sections: {
+    // Holiday calendar (1 December 2026)
+    Weekends: { what: 'The regular weekly off days for you (or the company).', how: 'An extra off day, such as a long weekend, is marked on the calendar as an extra weekend day.' },
     // Workspaces (30 November 2026)
     'Latest changes': { what: 'Who gave or took away features and sections, for which workspace, and when.', how: 'The newest change is first.' },
     'How it works': { what: 'How features pass from the Console to the Super Workspace and on to HR and Employee Workspaces.', how: 'Open the basics to see what every employee gets.' },

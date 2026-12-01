@@ -1,4 +1,5 @@
-import { workspaceLevelLabel } from '@crew/contracts';
+import { workspaceLevelLabel, type HolidayGreetings } from '@crew/contracts';
+import { HolidayGreetingCard } from '../../src/ui/holiday-greeting';
 import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { useBadges } from '../../src/lib/badges';
@@ -45,7 +46,7 @@ export default function Home() {
   const { data, error, loading, reload } = useLoad(async () => {
     const safe = <T,>(p: Promise<T>) => p.catch(() => null);
     // One request per source, all at once; identical requests from other screens share the same answer.
-    const [today, inbox, notes, news, balances, requests, taskCounts, appraisals, rewards, chats, learning, team, monthDays, docs] = await Promise.all([
+    const [today, inbox, notes, news, balances, requests, taskCounts, appraisals, rewards, chats, learning, team, monthDays, docs, greetings] = await Promise.all([
       on('attendance.today') ? safe(api.get<Today>('/attendance/today')) : null,
       on('approvals.pending') ? safe(api.get<InboxItem[]>('/approvals/inbox')) : null,
       on('notifications.unread') ? safe(api.get<{ unread: number; items: Notification[] }>('/notifications?limit=5')) : null,
@@ -60,8 +61,10 @@ export default function Home() {
       on('attendance.team') ? safe(api.get<TeamAttendance>(`/attendance/team?date=${ymd(tz)}`)) : null,
       on('attendance.summary') && isEmployee ? safe(api.get<AttendanceRange>(`/attendance/days?from=${month}-01&to=${ymd(tz)}`)) : null,
       on('documents.recent') && me?.employee ? safe(api.get<EmployeeDocument[]>(`/employees/${me.employee.id}/documents`)) : null,
+      // Holiday calendar (1 December 2026): the festive greeting on a holiday or weekend, and the day before.
+      safe(api.get<HolidayGreetings>('/holiday-calendar/greetings')),
     ]);
-    return { today, inbox, notes, news, balances, requests, taskCounts, appraisals, rewards, chats, learning, team, monthDays, docs };
+    return { today, inbox, notes, news, balances, requests, taskCounts, appraisals, rewards, chats, learning, team, monthDays, docs, greetings };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api, widgets.join(','), isEmployee, has, tz, month]);
   useReloadOnFocus(() => {
@@ -252,6 +255,7 @@ export default function Home() {
         )}
       </View>
       <DemoBanner show={!!me?.tenant.isDemo} />
+      <HolidayGreetingCard greetings={data?.greetings} onOpenCalendar={() => go('/holidays')} />
       {error && <Notice tone={data ? 'warn' : 'danger'}>{data ? `Showing what was loaded earlier. ${error}` : error}</Notice>}
       {queue.pending.length > 0 && (
         <Notice tone="warn" testID="home-queue">{`${queue.pending.length} punch${queue.pending.length === 1 ? '' : 'es'} waiting to be sent. They are saved on this phone.`}</Notice>

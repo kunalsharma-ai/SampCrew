@@ -22,6 +22,7 @@ const FOUNDATION: Record<string, string> = {
   EmailTemplatesController: 'The company email design used for invitations, password resets and notices, which every plan sends',
   EmployeeFormController: 'How the Add Employee form works (work email domain, fields), part of Core HR on every plan',
   FormsController: 'Form management (issue #91): the fields of every form, set up by the Super Workspace; custom fields on a module record check that module in CustomFieldsService',
+  HolidayCalendarController: 'The holiday calendar (holidays, festivals, events, weekends) and the dashboard greeting every level sees on every plan; marks feed attendance only where attendance is on',
   MeController: 'The signed-in person, their sessions, password and two-step verification',
   PasswordResetsController: 'Super Workspace record of forgot-password resets, a security baseline like the audit trail',
   RequestsController: 'Requests (work from home, early leave, late coming ...) are raised by anyone and decided in Approvals; a leave application made from one goes through the leave module and its plan check',

@@ -179,6 +179,12 @@ export const MOBILE_HELP = {
     what: 'Everything SampCrew has told you about: decisions, announcements, replies and reminders. The same list as the bell on the web.',
     how: 'Tap a notification to open what it is about. Use Action needed to see what waits for you; the envelope marks one read or unread.',
   },
+  holidays: {
+    title: 'Holiday calendar',
+    what: 'Every festival, holiday, company event and weekend of the year, the same for everyone in the company.',
+    how: 'Use the arrows to see another year. On a holiday or weekend Home greets the day (and the day before) and no check-in or check-out is needed.',
+    where: 'The Super Workspace and HR Workspaces mark the days in the Web Portal.',
+  },
   'notification-settings': {
     title: 'Notification settings',
     what: 'Which notices show in the app, which are pushed to this phone, and which make a sound.',

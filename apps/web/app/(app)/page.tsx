@@ -1,6 +1,6 @@
 import {
   FEATURES, PERMISSIONS, designLevelOf, workspaceLevelLabel,
-  type EmployeeHome, type HomeCountCard, type TeamStatusView, type HomeSection, type MemberPreferences, type OrganizationHome, type WorkforceHome, type WorkforceTrend,
+  type EmployeeHome, type HolidayGreetings, type HomeCountCard, type TeamStatusView, type HomeSection, type MemberPreferences, type OrganizationHome, type WorkforceHome, type WorkforceTrend,
 } from '@crew/contracts';
 import { cookies } from 'next/headers';
 import Link from 'next/link';
@@ -8,6 +8,7 @@ import { redirect } from 'next/navigation';
 import { ClientRedirect } from '@/components/client-redirect';
 import { Suspense } from 'react';
 import { EmployeeHomeView } from '@/components/home/employee-home';
+import { HolidayGreetingBanner } from '@/components/holiday-greeting';
 import { HomeRefresh } from '@/components/home/home-refresh';
 import { OrganizationHomeView } from '@/components/home/organization-home';
 import { HomeHeader, SectionSkeleton, StatSkeletonRow } from '@/components/home/ui';
@@ -65,10 +66,12 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   // The Super and HR Workspace dashboards open with a hero: who is in today and what waits for the person.
   const hero = view !== 'me';
   // Speed (30 November 2026): the setup steps, today's pulse and the approvals count load together, not one after another.
-  const [steps, pulse, reqSummary] = await Promise.all([
+  // Holiday calendar (1 December 2026): today's festive greeting, or tomorrow's reminder, on every dashboard.
+  const [steps, pulse, reqSummary, greetings] = await Promise.all([
     myDay ? [] : setupSteps(me),
     hero && me.features.includes('attendance_basic') ? loadOptional<TeamStatusView>('/team-status') : null,
     hero ? loadOptional<RequestSummary>('/requests/summary') : null,
+    loadOptional<HolidayGreetings>('/holiday-calendar/greetings'),
   ]);
   const heroStats = hero ? [
     ...(pulse ? [
@@ -84,6 +87,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   return (
     <>
       <HomeRefresh poll={view !== 'me'} />
+      <HolidayGreetingBanner greetings={greetings} />
       <HomeHeader name={me.user.fullName} level={levelLabel} workspace={me.tenant.name} timeZone={me.tenant.timezone} renderedAt={renderedAt} hero={hero} stats={heroStats} theme={level === 'super' ? 'super' : 'hr'} moods={moods} />
       {steps.length > 0 && !steps.every((s) => s.done) && !experience?.setupPromptSeenAt && <SetupPrompt steps={steps} />}
       {level !== 'employee' && !myDay && (

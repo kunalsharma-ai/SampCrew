@@ -8,7 +8,8 @@ import type { TenantTx } from '../../platform/database/mongo.service';
 
 /** Active entries that may touch the dates from..to (removed ones are history only). */
 export async function loadScheduleRules(tx: TenantTx, from?: string, to?: string): Promise<ScheduleRule[]> {
-  const filter: Record<string, unknown> = { removed_at: null };
+  // Company events (holiday calendar) are shown, never scheduled: the engine and the leave count leave them out.
+  const filter: Record<string, unknown> = { removed_at: null, day_type: { $ne: 'event' } };
   const and: Record<string, unknown>[] = [];
   if (to) and.push({ start_date: { $lte: to } });
   if (from) and.push({ $or: [{ end_date: null }, { end_date: { $gte: from } }] });
