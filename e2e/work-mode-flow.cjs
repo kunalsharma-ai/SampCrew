@@ -160,7 +160,7 @@ async function checkIn(p, state) {
     const sunitaDay = await freshDay('supervisor@demo.crew.local');
     const sunita = await signIn(b, 'supervisor@demo.crew.local'); // no location permission
     await checkIn(sunita, 'pending_verification');
-    await see(sunita, 'Your location is waiting for verification');
+    await see(sunita, 'Your location needs one tap: press Update my location');
     ok('a check-in with the location refused waits for verification and is never counted as home');
 
     // Month summary on the employee view (demo history has office, home and hybrid days).

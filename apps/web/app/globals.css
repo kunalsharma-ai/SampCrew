@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "@crew/ui/styles.css";
+@import "./attendance-calendar.css";
 @source "../../../packages/ui/src";
 
 /* The bell swings briefly when a notification arrives (only when the person allows motion). */
