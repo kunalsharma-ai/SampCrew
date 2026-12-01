@@ -369,7 +369,7 @@ export const WEB_HELP: HelpContent = {
     '/profile': {
       title: 'My profile',
       what: 'Everything HR keeps about you: personal and contact details, address, emergency contacts, education, previous employment, skills, bank and identity details, and your job details.',
-      how: 'Open a section, press Update and then Add to my changes. Change as many sections as you like, and your photo with the camera button, then press Submit to HR once: HR gets one request with everything. Your current details stay until HR approves. Bank and identity numbers are shown masked.',
+      how: 'Press Update, then Add to my changes, in as many sections as you like (the camera button changes your photo). Then press Submit to HR once: HR gets one request. Nothing changes until HR approves.',
       where: 'From your avatar menu. You are notified when HR decides, with the outcome of each change and HR\u2019s reason for any it rejected.',
     },
     '/profile/[employeeId]': {
@@ -1570,6 +1570,7 @@ export const WEB_HELP: HelpContent = {
     'HR Workspace documents': { what: 'Documents this HR Workspace submitted or keeps, with their status and history.' },
     'Request details': { what: 'The request ID, its type, when and by whom it was submitted, its status and who decides it now.' },
     'Supporting documents': { what: 'Files attached to the request, such as a receipt. Opening one is recorded.' },
+    'Every change the employee sent': { what: 'A profile update: each field the employee changed, what is on record against the new value, with files and the photo.', how: 'Open a file or photo to check it. Use Decide change by change to approve some and reject others.' },
     'Your decision': { what: 'Approve or reject this request. Your remarks are shared with the person who asked.', how: 'Remarks are needed when you reject.' },
     'Approval history': { what: 'Every step of the approval chain in order: who decided it, when, and their remarks, then the final decision.' },
     'Messages to HR waiting for a reply': { what: 'Conversations where an employee wrote to HR last. Anyone in the HR team can answer.' },
