@@ -4,7 +4,7 @@ import {
   ArrowLeft, BriefcaseBusiness, CheckCircle2, CircleAlert, Download, ExternalLink, FileText, Globe, Inbox, Link2, Mail, MapPin, Phone, RefreshCw, Search, Sparkles,
   UserRoundPlus, UsersRound,
 } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useRunner } from '../recruitment/use-runner';

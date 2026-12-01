@@ -2,7 +2,7 @@ import { PAY_CATEGORIES, PAY_CATEGORY_LABEL, SALARY_CYCLE_STATUS_LABEL } from '@
 import { Badge, Card, CardBody, CardHeader, EmptyState, Input, PageHeader, Select, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { CalendarClock, Users } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import type { CycleRow, EmployeesView } from '../types';
 import { CYCLE_TONE, ManageTabs, PAYMENT_TONE, dateLabel, money } from '../ui';

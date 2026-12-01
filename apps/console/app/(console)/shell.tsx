@@ -2,8 +2,8 @@
 import type { ConsoleAlerts, ConsoleNotificationSummary, ConsoleSettings, ThemeChoice } from '@crew/contracts';
 import { Avatar, Badge, CrewLogo, HelpProvider, ThemeSwitch, cn } from '@crew/ui';
 import {
-  Activity, Bell, BookOpen, Briefcase, Building2, ChartColumn, ChevronRight, Fingerprint, Gauge, Globe, Headset, KeyRound, LayoutGrid, LifeBuoy, Lock, LogOut, Menu, Moon, Palette, Plug, Receipt,
-  ScrollText, Settings, Shield, ShieldCheck, Sun, Tag, Ticket, ToggleRight, Users, X, RefreshCw, type LucideIcon,
+  Activity, Bell, BookOpen, Briefcase, Building2, ChartColumn, ChevronRight, Fingerprint, Gauge, Globe, Headset, KeyRound, LayoutGrid, LifeBuoy, Lock, LogOut, Menu, Palette, Plug, Receipt,
+  ScrollText, Settings, Shield, ShieldCheck, Tag, Ticket, ToggleRight, Users, X, RefreshCw, type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';

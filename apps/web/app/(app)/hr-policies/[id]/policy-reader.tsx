@@ -2,7 +2,7 @@
 import { OPEN_ACK_STATUSES, POLICY_CATEGORY_INFO, POLICY_CONCERN_KIND_LABEL, POLICY_SUBJECT_LABEL, appraisalParameterLabel, salaryAreaLabel, versionLabel, type MyPolicyDetail } from '@crew/contracts';
 import { Alert, Button, cn } from '@crew/ui';
 import { ArrowLeft, CalendarClock, CheckCircle2, FileText, Gavel, History, MessageCircleQuestion, Paperclip, Pencil, Receipt, RefreshCw, ShieldCheck, Star, Timer, Wallet } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
 import { acknowledgeAction, pingAction } from '../actions';

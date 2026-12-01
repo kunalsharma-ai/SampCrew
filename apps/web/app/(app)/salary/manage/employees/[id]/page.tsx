@@ -1,7 +1,7 @@
 import { Badge, Card, CardBody, CardHeader, EmptyState, PageHeader } from '@crew/ui';
 import { Wallet } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import type { PersonSalary, ProfileView } from '../../../types';
 import { Breakdown, DaysCard, Exceptions, HistoryChart, ManageTabs, MonthChips, SalaryHero, StepsCard, StructureCard, dateLabel, money } from '../../../ui';

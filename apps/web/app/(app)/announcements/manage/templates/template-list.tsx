@@ -1,7 +1,7 @@
 'use client';
 import { ANNOUNCEMENT_THEME_SPECS } from '@crew/contracts';
 import { Alert, Button, buttonClass } from '@crew/ui';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { PostBanner } from '@/components/announcements/post';
 import { useRunner } from '../../../recruitment/use-runner';
 import { deleteAnnouncementTemplateAction } from '../../../helpdesk/actions';

@@ -1,7 +1,7 @@
 import type { DashboardDesignView } from '@crew/contracts';
 import { PageHeader } from '@crew/ui';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import { DashboardDesigner } from './designer';
 

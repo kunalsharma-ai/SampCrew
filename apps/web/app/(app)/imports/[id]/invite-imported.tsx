@@ -2,7 +2,7 @@
 import type { InviteDelivery } from '@crew/contracts';
 import { Alert, Badge, Button, Card, CardBody, CardHeader, Checkbox } from '@crew/ui';
 import { Mail, Send } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useEffect, useState, useTransition } from 'react';
 import { DeliveryChoice } from '../../employees/hire-parts';
 import { DocumentPicker, type PickedDocuments } from '../../onboarding-documents/document-picker';

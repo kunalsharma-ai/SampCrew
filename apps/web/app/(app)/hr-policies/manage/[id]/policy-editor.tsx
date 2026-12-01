@@ -6,7 +6,7 @@ import {
 } from '@crew/contracts';
 import { Alert, Button, Dialog, Field, Input, Switch, Textarea, cn } from '@crew/ui';
 import { ArrowDown, ArrowLeft, ArrowUp, Archive, CheckCircle2, ChevronDown, ChevronRight, Eye, Paperclip, Plus, RotateCcw, Send, Trash2, Upload, Users, XCircle } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, useTransition } from 'react';
 import { useDeleteRetry } from '@/components/delete-guard';

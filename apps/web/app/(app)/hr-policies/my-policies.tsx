@@ -5,7 +5,7 @@ import {
 } from '@crew/contracts';
 import { Alert, Button, Dialog, EmptyState, Field, Textarea, cn } from '@crew/ui';
 import { BookOpen, CalendarClock, CheckCircle2, ChevronRight, FileCheck2, Info, MessageCircleQuestion, Paperclip, PartyPopper, Receipt, RefreshCw, ShieldCheck, Wallet } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
 import { acknowledgeAction, raiseConcernAction } from './actions';

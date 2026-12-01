@@ -1,7 +1,7 @@
 'use client';
 import type { AccessSyncEventView, AccessSyncList, AccessSyncStatus } from '@crew/contracts';
 import { Alert, Badge, Button, Card, CardBody, CardHeader, EmptyState, Table, TBody, TD, TH, THead, TR, cn } from '@crew/ui';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
 import { useRefreshOn } from '@/components/live';

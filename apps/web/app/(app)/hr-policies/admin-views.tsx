@@ -11,7 +11,7 @@ import {
   AlertTriangle, BadgeCheck, CalendarClock, CheckCircle2, ChevronDown, ChevronRight, Copy, Download, Eye, EyeOff, FileSpreadsheet, FileText, Filter, Gavel, Hourglass, Library, MessageCircleQuestion,
   Pencil, RotateCcw, Archive, Scale, ScrollText, Search, Star, Trash2, TrendingUp, Users, Wallet, type LucideIcon,
 } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
 import { useDeleteRetry } from '@/components/delete-guard';

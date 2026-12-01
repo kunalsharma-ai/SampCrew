@@ -1,7 +1,7 @@
 'use client';
 import type { HolidayGreeting, HolidayGreetings } from '@crew/contracts';
 import { CalendarHeart, CheckCircle2, Clock, X } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 
 /** Fixed positions so the server and the browser draw the same sparkles (no random numbers). */

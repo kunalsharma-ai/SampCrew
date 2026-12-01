@@ -1,7 +1,7 @@
 import { MAIL_PRESETS, type TenantMailView } from '@crew/contracts';
 import { Alert, PageHeader } from '@crew/ui';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import { can } from '@/lib/nav';
 import type { Me } from '@/lib/types';

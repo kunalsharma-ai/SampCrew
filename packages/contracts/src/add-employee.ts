@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { WEEKDAY_SHORT } from './attendance-calendar';
 
 /**
  * Add Employee redesign (1 December 2026, Kunal's spec): one clear form in seven sections, the same fields for one
@@ -362,7 +363,6 @@ export const WORK_ARRANGEMENTS = ['office', 'remote', 'hybrid'] as const;
 export type WorkArrangement = (typeof WORK_ARRANGEMENTS)[number];
 export const WORK_ARRANGEMENT_LABEL: Record<WorkArrangement, string> = { office: 'Office', remote: 'Remote (work from home)', hybrid: 'Hybrid' };
 
-export const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 
 /**
  * The working days and arrangement chosen for one person at hire. Left out, the person follows their location's

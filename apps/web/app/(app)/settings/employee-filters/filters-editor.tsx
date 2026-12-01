@@ -5,7 +5,7 @@ import {
 } from '@crew/contracts';
 import { Alert, Badge, Button, Card, CardHeader, Input, Select, Switch, cn } from '@crew/ui';
 import { ArrowDown, ArrowUp, ChevronDown, Eye, EyeOff, Plus, RotateCcw, Trash2 } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useMemo, useState, useTransition } from 'react';
 import { resetEmployeeFiltersAction, saveEmployeeFiltersAction } from './actions';
 

@@ -3,7 +3,7 @@ import type { BulkDeleteResult, DeleteCentreItem, DeleteCentreKind } from '@crew
 import { BULK_DELETE_MAX } from '@crew/contracts';
 import { Alert, Badge, Button, Card, CardBody, CardHeader, EmptyState, Input, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { Search, Trash2 } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
 import { bulkDeleteAction } from './actions';

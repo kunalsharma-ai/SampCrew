@@ -1,7 +1,7 @@
 import { Badge, Card, CardHeader, EmptyState, PageHeader, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { Download, FileText } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import type { PayslipRow, SalaryAccessView } from '../types';
 import { EMAIL_LABEL, EMAIL_TONE, PAYMENT_TONE, dateLabel, money } from '../ui';

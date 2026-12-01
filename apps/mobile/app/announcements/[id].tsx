@@ -1,6 +1,7 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Text as RNText, View } from 'react-native';
+import { View } from 'react-native';
+import { ScaledText as RNText } from '../../src/ui/scaled';
 import { ApiError } from '../../src/lib/api';
 import { openSigned } from '../../src/lib/open';
 import { useSession } from '../../src/lib/session';

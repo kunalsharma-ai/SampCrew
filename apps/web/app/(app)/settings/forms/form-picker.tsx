@@ -2,7 +2,7 @@
 import { FORM_AREA_LABEL, FORM_AREAS, FORM_LEVEL_LABEL, type FormKey, type FormSummary } from '@crew/contracts';
 import { cn, Input, Select } from '@crew/ui';
 import { Search } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 

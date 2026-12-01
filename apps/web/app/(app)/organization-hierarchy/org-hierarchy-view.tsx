@@ -2,7 +2,7 @@
 import { ORG_NODE_LABEL, ORG_NODE_STYLE, type OrgChartView, type OrgNodeView } from '@crew/contracts';
 import { Alert, Button, Checkbox, Dialog, Field, Input, cn } from '@crew/ui';
 import { Building2, ChevronDown, ChevronRight, Crown, Expand, GitBranch, LayoutList, LocateFixed, Minimize2, Network, Pencil, Plus, Search, Sparkles, Star, Users, Wand2, ZoomIn, ZoomOut } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useDeleteRetry } from '@/components/delete-guard';

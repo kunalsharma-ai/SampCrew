@@ -3,7 +3,7 @@ import type { EmailConnectionRow, EmailConnectionsView } from '@crew/contracts';
 import { MAIL_PROVIDERS } from '@crew/contracts';
 import { Alert, Avatar, Badge, Button, Card, CardBody, CardHeader, EmptyState, Input, Select, Switch, cn } from '@crew/ui';
 import { AlertTriangle, CheckCircle2, ChevronDown, KeyRound, Mail, MailPlus, RefreshCw, Search, Send, Server, ShieldCheck, Unplug, UserPlus, Users } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import { checkAllMailboxesAction, connectMailboxAction, disconnectMailboxAction, setHrEmailAccessAction, testMailboxAction } from './actions';
 

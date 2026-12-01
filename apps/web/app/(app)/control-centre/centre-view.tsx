@@ -2,7 +2,7 @@
 import { ADMIN_AREA_GROUPS, ADMIN_AREA_GROUP_LABEL, type AdminAreaView, type AdminCentreView } from '@crew/contracts';
 import { Alert, Badge, Switch, cn } from '@crew/ui';
 import { ArrowRight, CheckCircle2, Lock, Users } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useState, useTransition } from 'react';
 import { handOverAction } from './actions';
 

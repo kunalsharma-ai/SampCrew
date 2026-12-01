@@ -2,7 +2,7 @@ import { previousMonth } from '@crew/contracts';
 import { Badge, Card, CardBody, CardHeader, EmptyState, PageHeader, cn } from '@crew/ui';
 import { CheckCircle2, Circle, CircleDot, Wallet } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import type { CycleRow, CycleView } from '../../types';
 import { CYCLE_TONE, ManageTabs, dateLabel, money } from '../../ui';

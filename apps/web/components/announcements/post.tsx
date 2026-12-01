@@ -1,7 +1,7 @@
 import { ANNOUNCEMENT_THEME_SPECS, themeGradient, type AnnouncementTheme } from '@crew/contracts';
 import { Avatar, cn } from '@crew/ui';
 import { Download, Eye, FileArchive, FileSpreadsheet, FileText, FileType2, Image as ImageIcon, Paperclip, Presentation } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import type { CSSProperties, ReactNode } from 'react';
 import { PersonTags } from '@/components/person-tags';
 import { RichTextView } from '@/components/rich-text';

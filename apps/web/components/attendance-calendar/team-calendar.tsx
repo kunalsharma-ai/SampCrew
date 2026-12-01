@@ -1,7 +1,7 @@
 import { ATTENDANCE_TONE_INFO, type CalendarDayKind } from '@crew/contracts';
 import { cn } from '@crew/ui';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { hm } from '@/lib/time';
 
 /** GET /attendance/calendar/team. */

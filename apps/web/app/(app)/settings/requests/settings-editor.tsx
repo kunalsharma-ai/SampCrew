@@ -2,7 +2,7 @@
 import { FORM_KEYS, REQUEST_WORKFLOWS, type RequestCategory, type RequestSettings, type RequestWorkflow } from '@crew/contracts';
 import { Alert, Button, Field, Input, Select, Switch, cn } from '@crew/ui';
 import { ListPlus, Plus, RotateCcw, Save, Trash2 } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { saveRequestSettingsAction } from '../../requests/actions';

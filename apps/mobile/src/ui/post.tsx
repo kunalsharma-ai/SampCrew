@@ -1,6 +1,7 @@
 import { ANNOUNCEMENT_THEME_SPECS, themeGradient, type AnnouncementTheme } from '@crew/contracts';
 import { useState, type ReactNode } from 'react';
-import { Image, Pressable, Text as RNText, ScrollView, View, type TextStyle, type ViewStyle } from 'react-native';
+import { Image, Pressable, ScrollView, View, type TextStyle, type ViewStyle } from 'react-native';
+import { ScaledText as RNText } from './scaled';
 import { openUrl } from '../lib/open';
 import { hasBlock, lighten, parsePostHtml, pictureId, readStyle, type PostNode } from '../lib/post-html';
 import { gradient, useTheme } from './index';

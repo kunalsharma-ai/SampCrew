@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
-import { Pressable, Text as RNText, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { ScaledText as RNText } from '../../src/ui/scaled';
 import { useSession } from '../../src/lib/session';
 import type { Announcement } from '../../src/lib/types';
 import { Avatar, Badge, fmt, Notice, Screen, Text, useLoad, useReloadOnFocus, useTheme } from '../../src/ui';

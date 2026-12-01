@@ -1,7 +1,8 @@
 import type { HolidayGreetings } from '@crew/contracts';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Pressable, Text, View, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Pressable, View, type ViewStyle } from 'react-native';
+import { ScaledText as Text } from './scaled';
 import { gradient } from './index';
 
 /** Fixed spots for the floating emojis (left %, top %, size, ms per float, delay). */

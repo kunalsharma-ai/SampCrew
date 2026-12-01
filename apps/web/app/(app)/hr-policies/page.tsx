@@ -5,7 +5,7 @@ import type {
 import { cn } from '@crew/ui';
 import { BookOpenCheck, ClipboardList, FileClock, History, IndianRupee, LayoutDashboard, Library, MessageCircleQuestion, Plus, ScrollText, Settings2, ShieldCheck, Sparkles, Star } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load, loadOptional } from '@/lib/api';
 import type { Department, Me } from '@/lib/types';
 import { AckLogView, ConcernsView, DashboardView, ObservationsView, PolicyListView, RecordsView, SalaryReviewsView, SettingsView, TemplatesView } from './admin-views';

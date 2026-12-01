@@ -2,7 +2,7 @@
 import { Alert, Badge, Button, Card, CardBody, CardHeader, Dialog, Input, Select, Table, TBody, TD, TH, THead, TR, Textarea } from '@crew/ui';
 import { Field } from '../../field';
 import { AlertTriangle, Download, Mail, PauseCircle, PlayCircle, Plus, RotateCcw } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import type { ActionResult } from '@/lib/api';

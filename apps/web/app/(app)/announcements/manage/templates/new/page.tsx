@@ -1,6 +1,6 @@
 import { PageHeader } from '@crew/ui';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { AnnouncementComposer } from '../../composer';
 
 export const metadata: Metadata = { title: 'New announcement template' };

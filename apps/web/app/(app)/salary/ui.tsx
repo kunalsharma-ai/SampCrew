@@ -1,7 +1,7 @@
 import type { SalaryStatement, StatementLine } from '@crew/contracts';
 import { Alert, Badge, Card, CardBody, CardHeader, cn } from '@crew/ui';
 import { CalendarCheck, CalendarClock, Landmark, Mail, ReceiptText, TrendingDown, Wallet } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import type { ReactNode } from 'react';
 import type { MonthView, PersonSalary } from './types';
 

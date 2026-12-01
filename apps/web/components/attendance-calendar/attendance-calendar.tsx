@@ -10,7 +10,7 @@ import {
 } from '@crew/contracts';
 import { cn } from '@crew/ui';
 import { ChevronLeft, ChevronRight, Clock3, Coffee, ExternalLink, LogIn, LogOut, MapPin, Target, X } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useState } from 'react';
 import { clock, hm } from '@/lib/time';
 
