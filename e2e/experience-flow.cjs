@@ -140,15 +140,25 @@ function leaveDay() {
     await sup.getByRole('button', { name: 'Expand sidebar' }).click();
     await sup.getByRole('button', { name: 'Collapse sidebar' }).waitFor();
     // The link's name carries its unread marker once a leave notice arrives ("Leave 1 unread notification").
-    const leaveLink = sup.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^My leave( \d+ unread notifications?)?$/ });
-    if (!(await leaveLink.isVisible())) await sup.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Leave Management/ }).first().click();
+    // Leave Management with one page shows as a single "Leave Management" link (it opens My leave).
+    const nav = sup.getByRole('navigation', { name: 'Main' });
+    let leaveName = 'My leave';
+    let leaveLink = nav.getByRole('link', { name: /^My leave( \d+ unread notifications?)?$/ });
+    if (!(await leaveLink.isVisible())) {
+      const group = nav.getByRole('button', { name: /^Leave Management/ }).first();
+      if (await group.count()) await group.click();
+      else {
+        leaveName = 'Leave Management';
+        leaveLink = nav.getByRole('link', { name: /^Leave Management( \d+ unread notifications?)?$/ }).first();
+      }
+    }
     await leaveLink.hover();
-    await sup.getByRole('button', { name: 'Add My leave to favourites' }).click();
+    await sup.getByRole('button', { name: `Add ${leaveName} to favourites` }).click();
     const favs = sup.getByRole('list', { name: 'Favourites' });
-    await favs.getByRole('link', { name: 'My leave' }).waitFor();
+    await favs.getByRole('link', { name: leaveName }).waitFor();
     await sup.waitForTimeout(500);
     await sup.reload();
-    await favs.getByRole('link', { name: 'My leave' }).waitFor();
+    await favs.getByRole('link', { name: leaveName }).waitFor();
     ok('focus mode and the sidebar toggled by keyboard; Leave starred into Favourites and kept after a reload');
 
     // 5. Command palette: a person on the team, then a theme by name.
