@@ -12,10 +12,10 @@
 
 .ac-stats { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; padding: 0 1.25rem 1rem; }
 @media (min-width: 640px) { .ac-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-@media (min-width: 1100px) { .ac-stats { grid-template-columns: 1.6fr repeat(8, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .ac-stats { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 .ac-stat { --ac: #6366f1; border: 1px solid color-mix(in srgb, var(--ac) 28%, var(--border)); border-radius: 0.9rem; padding: 0.6rem 0.75rem; background: color-mix(in srgb, var(--ac) 7%, var(--surface)); min-width: 0; }
 .ac-stat-hero { grid-column: span 2; display: flex; align-items: center; gap: 0.75rem; }
-@media (min-width: 1100px) { .ac-stat-hero { grid-column: span 1; } }
+@media (min-width: 1100px) { .ac-stat-hero { grid-row: span 2; grid-column: span 1; } }
 .ac-stat-label { display: flex; align-items: center; gap: 0.35rem; font-size: 0.7rem; font-weight: 600; color: var(--fg-muted); text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ac-stat-value { margin-top: 0.15rem; font-size: 1.35rem; font-weight: 700; color: var(--fg); font-variant-numeric: tabular-nums; }
 .ac-stat-hint { font-size: 0.7rem; color: var(--fg-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

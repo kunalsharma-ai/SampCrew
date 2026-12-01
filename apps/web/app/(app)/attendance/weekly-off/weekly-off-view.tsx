@@ -36,7 +36,7 @@ export function WeeklyOffView({ data }: { data: WeeklyOffData; timeZone: string 
             <div>
               <p className="ac-eyebrow">Company weekly off · set by the Super Workspace</p>
               <p className="text-2xl font-bold tracking-tight text-fg" data-testid="weekly-off-company-days">{data.company.description}</p>
-              <p className="text-[0.8125rem] text-fg-muted">{data.company.effectiveFrom ? `Since ${dateText(data.company.effectiveFrom)}${data.company.setBy ? ` · set by ${data.company.setBy}` : ''}` : 'From the holiday calendar in Settings until the Super Workspace chooses'}{data.company.note ? ` · ${data.company.note}` : ''}</p>
+              <p className="text-[0.8125rem] text-fg-muted">{data.company.effectiveFrom ? `Since ${dateText(data.company.effectiveFrom)}${data.company.setBy ? ` · set by ${data.company.setBy}` : ''}` : 'From the holiday calendar in Settings until the Super Workspace chooses'}{data.company.note && data.company.effectiveFrom ? ` · ${data.company.note}` : ''}</p>
             </div>
           </div>
           {data.canEditCompany && <Button onClick={() => setEditing({ scope: 'company', name: 'the company', days: data.company.days ?? [] })} data-testid="edit-company-weekly-off"><Pencil className="size-4" /> Change company weekly off</Button>}
@@ -129,10 +129,9 @@ function Editor({ target, data, onClose }: { target: { scope: 'company' | 'hr_wo
   const toggle = (wd: number) => setDays(days.some((d) => d.weekday === wd) ? days.filter((d) => d.weekday !== wd) : [...days, { weekday: wd, weeks: [] }]);
   const toggleWeek = (wd: number, w: number) => setDays(days.flatMap((d) => {
     if (d.weekday !== wd) return [d];
-    const weeks = d.weeks.length ? d.weeks : [...WEEKS];
-    const next = weeks.includes(w) ? weeks.filter((x) => x !== w) : [...weeks, w].sort();
-    // No week left: the day is a working day again; all five: every week.
-    return next.length ? [{ ...d, weeks: next.length === 5 ? [] : next }] : [];
+    // From "every week", picking a week means only that week; no week left goes back to every week.
+    const next = !d.weeks.length ? [w] : d.weeks.includes(w) ? d.weeks.filter((x) => x !== w) : [...d.weeks, w].sort();
+    return [{ ...d, weeks: next.length === 5 ? [] : next }];
   }));
   const save = () => start(async () => {
     setError(null);
@@ -143,7 +142,7 @@ function Editor({ target, data, onClose }: { target: { scope: 'company' | 'hr_wo
   });
   return (
     <Card data-testid="weekly-off-editor" className="wm-rise border-accent">
-      <CardHeader title={`Weekly off for ${target.name}`} description="Tap the days that are off. For a day, untick the weeks it is a working day (for example keep only the 2nd and 4th Saturday)." />
+      <CardHeader title={`Weekly off for ${target.name}`} description="Tap the days that are off. A day is off every week, or pick only some weeks of the month (for example the 2nd and 4th Saturday)." />
       <div className="grid gap-5 px-5 pb-5">
         {error && <Alert tone="danger">{error}</Alert>}
         {target.scope === 'hr_workspace' && (
@@ -167,15 +166,18 @@ function Editor({ target, data, onClose }: { target: { scope: 'company' | 'hr_wo
             {[...days].sort((a, b) => ORDER.indexOf(a.weekday) - ORDER.indexOf(b.weekday)).map((d) => (
               <div key={d.weekday} className="flex flex-wrap items-center gap-2 rounded-xl bg-bg-subtle px-3 py-2 text-sm">
                 <span className="w-28 font-medium text-fg">{WEEKDAY_NAMES[d.weekday]}</span>
+                <button type="button" aria-pressed={!d.weeks.length} onClick={() => setDays(days.map((x) => (x.weekday === d.weekday ? { ...x, weeks: [] } : x)))} data-testid={`weekly-off-every-${d.weekday}`}
+                  className={cn('inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium', !d.weeks.length ? 'border-[#0891b2] bg-[#0891b2]/15 text-fg' : 'border-border text-fg-muted')}>Every week</button>
+                <span className="text-xs text-fg-muted">or only the</span>
                 {WEEKS.map((w) => {
-                  const on = !d.weeks.length || d.weeks.includes(w);
+                  const on = d.weeks.includes(w);
                   return (
                     <label key={w} className={cn('inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium', on ? 'border-[#0891b2] bg-[#0891b2]/15 text-fg' : 'border-border text-fg-muted')}>
                       <input type="checkbox" className="sr-only" checked={on} onChange={() => toggleWeek(d.weekday, w)} data-testid={`weekly-off-week-${d.weekday}-${w}`} />{ORD[w]}
                     </label>
                   );
                 })}
-                <span className="text-xs text-fg-muted">{!d.weeks.length ? 'every week' : 'of the month'}</span>
+                <span className="text-xs text-fg-muted">of the month</span>
               </div>
             ))}
             <p className="flex items-center gap-2 text-sm font-semibold text-fg" data-testid="weekly-off-preview"><CalendarOff className="size-4 text-fg-muted" /> {describeWeeklyOff(days)}</p>

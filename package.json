@@ -36,6 +36,7 @@
     "e2e:work-mode": "node e2e/work-mode-flow.cjs",
     "e2e:work-schedule": "node e2e/work-schedule-flow.cjs",
     "e2e:holiday-calendar": "node e2e/holiday-calendar-flow.cjs",
+    "e2e:attendance-calendar": "node e2e/attendance-calendar-flow.cjs",
     "e2e:form-management": "node e2e/form-management-flow.cjs",
     "e2e:hr-workspace": "node e2e/hr-workspace-flow.cjs",
     "e2e:learning": "node e2e/learning-flow.cjs",

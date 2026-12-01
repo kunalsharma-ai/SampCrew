@@ -157,17 +157,20 @@ function DayCell({ c, tz, today, active, onOpen, compact }: { c: AttendanceCalen
           {!compact && (
             <span className="ac-times"><LogIn className="size-3" aria-hidden />{clock(c.firstIn, tz)}<LogOut className="size-3" aria-hidden />{c.lastOut ? clock(c.lastOut, tz) : '…'}</span>
           )}
-          <span className="ac-hours"><b>{hm(c.workedMinutes)}</b>{!compact && c.targetMinutes > 0 && <span>/ {hm(c.targetMinutes)}</span>}</span>
+          <span className="ac-hours"><b>{!worked && isToday && !c.lastOut ? 'Working' : hm(c.workedMinutes)}</b>{!compact && c.targetMinutes > 0 && <span>/ {hm(c.targetMinutes)}</span>}</span>
           <span className="ac-bar" aria-hidden><span style={{ width: `${progress}%` }} /></span>
           {!compact && (c.breakCount > 0 || c.issues.length > 0) && (
             <span className="ac-chips">
               {c.breakCount > 0 && <span className={cn('ac-chip', c.issues.includes('excess_break') && 'ac-chip-warn')} style={toneStyle('excess_break')}><Coffee className="size-3" aria-hidden />{c.breakCount} · {hm(c.breakMinutes)}</span>}
-              {c.issues.filter((x) => x !== 'excess_break').map((x) => <span key={x} className="ac-chip ac-chip-warn" style={toneStyle(ISSUE_TONE[x])}>{x === 'late' ? `Late ${c.lateMinutes}m` : x === 'early_out' ? `Early ${c.earlyLeaveMinutes}m` : 'Short'}</span>)}
+              {c.issues.filter((x) => x !== 'excess_break').map((x) => <span key={x} className="ac-chip ac-chip-warn" style={toneStyle(ISSUE_TONE[x])}>{x === 'late' ? `Late ${hm(c.lateMinutes)}` : x === 'early_out' ? `Early ${hm(c.earlyLeaveMinutes)}` : 'Short'}</span>)}
             </span>
           )}
         </>
       ) : (
-        <span className="ac-off-name ac-muted">{c.tone === 'upcoming' ? (c.event ? c.event.name : isToday ? 'Today' : '') : info.label}</span>
+        <>
+          <span className="ac-off-name ac-muted">{c.tone === 'upcoming' ? (c.event ? c.event.name : isToday ? 'Today' : '') : info.label}</span>
+          {c.tone === 'upcoming' && c.shift && !compact && <span className="ac-times ac-muted" title={`Shift ${c.shift.code}`}><Clock3 className="size-3" aria-hidden />{c.shift.start}–{c.shift.end}</span>}
+        </>
       )}
       {c.event && (c.off || worked) && !compact && <span className="ac-event">{c.event.emoji} {c.event.name}</span>}
     </button>
