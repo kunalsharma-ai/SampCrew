@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { CENTRAL_GROUP } from './attendance-overview';
 import { FORMS_SWITCH } from './forms';
 import { HIERARCHY_SWITCH } from './org-hierarchy';
+import { POLICIES_SWITCH, POLICY_CONCERNS_SWITCH, POLICY_REPORTS_SWITCH } from './hr-policies';
 import { DELETE_AREA_LIST, deleteSwitchKey } from './delete-permissions';
 
 /**
@@ -27,13 +28,14 @@ export const ADMIN_SWITCHES = {
 } as const;
 export type AdminSwitch = (typeof ADMIN_SWITCHES)[keyof typeof ADMIN_SWITCHES];
 
-export const ADMIN_AREA_GROUPS = ['requests_forms', 'design', 'time', 'pay_learning', 'access'] as const;
+export const ADMIN_AREA_GROUPS = ['requests_forms', 'design', 'time', 'pay_learning', 'compliance', 'access'] as const;
 export type AdminAreaGroup = (typeof ADMIN_AREA_GROUPS)[number];
 export const ADMIN_AREA_GROUP_LABEL: Record<AdminAreaGroup, string> = {
   requests_forms: 'Requests and forms',
   design: 'Dashboards, emails and hierarchy',
   time: 'Attendance, holidays and leave',
   pay_learning: 'Salary and learning',
+  compliance: 'HR policies and compliance',
   access: 'Access and permissions',
 };
 
@@ -119,6 +121,18 @@ export const ADMIN_AREAS: readonly AdminAreaDef[] = [
     key: 'learning', title: 'Learning certificates and settings', group: 'pay_learning', features: ['learning'], href: '/learning/manage/settings',
     description: 'The design of completion certificates and how learning works for your company.',
     hrSwitch: 'perm.learning:configure',
+  },
+  {
+    // HR Policies & Compliance (1 December 2026): handed over part by part. Publishing stays with the Super Workspace.
+    key: 'policies', title: 'HR Policies & Compliance', group: 'compliance', features: [], href: '/hr-policies?tab=dashboard',
+    description: 'Create, publish and revise the HR policies the whole organisation follows, clause by clause; track every acknowledgment, concern and report; map policies to appraisal parameters and salary areas.',
+    links: [{ label: 'All policies', href: '/hr-policies?tab=policies' }, { label: 'Policy templates', href: '/hr-policies?tab=templates' }, { label: 'Compliance reports', href: '/hr-policies?tab=reports' }],
+    hrSwitch: null,
+    hrSwitches: [
+      { key: POLICIES_SWITCH, label: 'Create and edit policies', description: 'Draft and edit policies and send them for review. Publishing stays with the Super Workspace.' },
+      { key: POLICY_REPORTS_SWITCH, label: 'Compliance reports', description: 'See and download who acknowledged which policy, for the people the HR Workspace looks after.' },
+      { key: POLICY_CONCERNS_SWITCH, label: 'Answer concerns', description: 'Reply to concerns and clarification requests from those people.' },
+    ],
   },
   {
     key: 'deletes', title: 'Delete permissions and Delete centre', group: 'access', features: [], href: '/settings/delete-centre',

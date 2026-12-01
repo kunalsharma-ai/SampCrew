@@ -24,6 +24,8 @@ export const ACCESS_TENANT_TABLES = [
   // Super Workspace and HR Workspace
   'workspace_modules', 'hr_workspaces', 'level_permissions', 'member_module_assignments', 'role_assignments', 'role_permissions',
   'form_settings', 'custom_fields', 'request_settings', 'notification_policies', 'mobile_app_config_versions', 'leave_types',
+  // HR Policies (1 December 2026): a published version reaches every workspace's open screens and phones at once.
+  'hr_policy_versions',
 ] as const;
 /** Platform-wide settings (no tenant_id): a change reaches every company. */
 export const ACCESS_SHARED_TABLES = ['platform_feature_states', 'plans', 'plan_features', 'addons', 'features'] as const;
