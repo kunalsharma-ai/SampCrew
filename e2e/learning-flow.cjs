@@ -20,6 +20,8 @@
  * The redesign adds: Learning settings and certificate design (preview PDF), the assessment locked until the learning is
  * done, the one-question-at-a-time attempt screen with review and confirm, the certificate PDF with a public
  * verification page, the certificates list (withdraw and restore) and report filters by stage.
+ * 7. The full programme: item notes, pass mark in marks, assigning through the reporting manager filter with options,
+ *    the Failed / reattempt tab and the pass celebration with the certificate.
  * Fails on any browser error.
  */
 const fs = require('node:fs');
@@ -80,13 +82,13 @@ async function signIn(b, email, viewport = { width: 1440, height: 960 }) {
   }
 }
 
-async function shot(p, name) {
+async function shot(p, name, opts = {}) {
   if (!SHOTS) return;
   fs.mkdirSync(SHOTS, { recursive: true });
   await p.waitForLoadState('networkidle').catch(() => {});
   // Long pages are shot at the visible part (the app shell is fixed, so full-page shots of tall pages break it).
   const tall = await p.evaluate(() => document.documentElement.scrollHeight > 1700);
-  await p.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: !tall });
+  await p.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: !tall && opts.fullPage !== false });
 }
 
 /** A one-page PDF, so the handbook is a real document the browser can show. */
@@ -177,6 +179,8 @@ const block = (p, kind) => p.locator(`[data-testid="block-editor"][data-kind="${
     await block(sup, 'video').locator('input[type=file]').setInputFiles(VIDEO);
     await block(sup, 'video').getByText('File uploaded').waitFor({ timeout: 20000 });
     await block(sup, 'video').locator('[data-testid^="title-"]').fill('Fire exits and alarms');
+    await block(sup, 'video').locator('[data-testid^="subject-"]').fill('Evacuation');
+    await block(sup, 'video').locator('[data-testid^="keynotes-"]').fill('Use the stairs, never the lift\nMeet at the assembly point');
 
     await sup.getByTestId('add-document').click();
     await block(sup, 'document').getByRole('radio', { name: 'Upload a file' }).click();
@@ -197,6 +201,7 @@ const block = (p, kind) => p.locator(`[data-testid="block-editor"][data-kind="${
     await q2.getByLabel('Question type').selectOption('true_false');
     await q2.getByTestId('question-text').fill('You may block a fire exit for a few minutes.');
     await q2.getByLabel('False is correct').check();
+    await quiz.getByTestId('pass-marks').fill('2');
 
     await sup.getByTestId('add-assignment').click();
     const asg = block(sup, 'assignment');
@@ -243,6 +248,8 @@ const block = (p, kind) => p.locator(`[data-testid="block-editor"][data-kind="${
     expect((await video.evaluate((v) => v.currentTime)) < 2, 'seeking past what was watched is held back');
     await video.evaluate((v) => { v.muted = true; return v.play(); });
     await arjun.locator('[aria-current="step"]', { hasText: 'Fire exits and alarms' }).getByLabel('Done', { exact: true }).waitFor({ timeout: 30000 });
+    const notes = await arjun.getByTestId('item-notes').innerText();
+    expect(/evacuation/i.test(notes) && notes.includes('Meet at the assembly point'), `item notes: ${notes}`);
     await shot(arjun, '02-player-video');
     ok('the operator watched the video to the end and it counted');
 
@@ -250,6 +257,7 @@ const block = (p, kind) => p.locator(`[data-testid="block-editor"][data-kind="${
     await arjun.locator('iframe[title="Safety handbook"]').waitFor();
     await arjun.getByTestId('mark-complete').click();
     expect(!(await arjun.getByTestId('assessment-locked').count()), 'the quiz opens once the learning is done');
+    await arjun.getByText(/^2 of \d+ marks$/).waitFor({ timeout: 15000 }); // the pass mark shows in marks
     await arjun.getByTestId('start-quiz').click();
     const attempt = arjun.getByTestId('quiz-attempt');
     await attempt.getByText('Use the stairs', { exact: true }).click();
@@ -370,6 +378,70 @@ const block = (p, kind) => p.locator(`[data-testid="block-editor"][data-kind="${
     const hist = await sup.locator('main').innerText();
     expect(hist.includes(TITLE) && hist.includes('Version 1') && hist.includes('Completed'), 'the finished record stays on version 1');
     ok('version 2 published; the completed record keeps version 1');
+
+    // 7. The full programme: a reporting manager's team picked through the people filters, optional, urgent, two
+    //    tries, a note from HR; a failed first try shows under Failed / reattempt; passing on the second try shows
+    //    the celebration with the certificate.
+    const q = (n, text) => ({ id: `q${n}`, type: 'single', text, options: [{ id: 'a', text: 'Right answer' }, { id: 'b', text: 'Wrong answer' }], correct: ['a'], marks: 5 });
+    const care = await api(owner, 'POST', '/learning/modules', {
+      title: 'Customer Care Basics', category: 'Workplace Safety', creatorName: 'Anita Rao', certificate: true, gateAssessment: true, difficulty: 'intermediate',
+      instructions: 'Read the lesson, then take the test. You need 10 of 10 marks.',
+      blocks: [
+        { id: 'read', kind: 'text', title: 'Greeting a customer', body: '<p>Smile, use their name and listen.</p>', completion: 'manual', subject: 'Greeting', keynotes: 'Smile\nUse their name\nListen first' },
+        { id: 'test', kind: 'quiz', title: 'Final test', settings: { passPercent: 100, passMarks: 10, maxAttempts: 1, allowRetake: true, finalAssessment: true }, questions: [q(1, 'How do you greet a customer?'), q(2, 'What do you do first?')] },
+      ],
+    });
+    expect(care.status === 201, `module 2: ${care.status} ${JSON.stringify(care.body)}`);
+    const pub = await api(owner, 'POST', `/learning/modules/${care.body.id}/publish`, { note: 'v1' });
+    expect(pub.status === 201, `publish 2: ${pub.status}`);
+    await sup.goto(`${BASE}/learning/manage/modules/${care.body.id}?tab=assign`);
+    await sup.getByTestId('audience-managers').getByText(/Sunita Patil/).waitFor();
+    await sup.getByTestId('people-filter-manager').selectOption({ label: 'Sunita Patil' });
+    await sup.getByTestId('people-results').getByRole('button', { name: /Arjun Kulkarni/ }).click();
+    await sup.getByTestId('assign-priority').selectOption('urgent');
+    await sup.getByTestId('assign-max-attempts').fill('2');
+    await sup.getByTestId('assign-mandatory').uncheck();
+    await sup.getByTestId('assign-instructions').fill('Finish before the customer audit.');
+    await shot(sup, '17-assign-options');
+    await sup.getByTestId('assign-module').click();
+    await sup.getByText(/^Assigned to 1 person/).waitFor({ timeout: 15000 });
+    ok('the Super Workspace found Arjun through the reporting manager filter and assigned it optional, urgent, with two tries');
+
+    await arjun.goto(BASE + '/learning');
+    const careCard = arjun.getByTestId('my-learning-item').filter({ hasText: 'Customer Care Basics' });
+    await careCard.waitFor();
+    expect((await careCard.innerText()).includes('Optional'), 'the card says it is optional');
+    await careCard.getByTestId('open-learning').click();
+    await arjun.getByText('Finish before the customer audit.').waitFor();
+    await arjun.getByTestId('item-notes').getByText('Listen first').waitFor();
+    await arjun.getByTestId('mark-complete').click();
+    await arjun.getByTestId('next-step').click();
+    const takeQuiz = async (answer) => {
+      await arjun.getByTestId('start-quiz').click();
+      const at = arjun.getByTestId('quiz-attempt');
+      await at.getByText('Right answer', { exact: true }).click();
+      await at.getByTestId('next-question').click();
+      await at.getByText(answer, { exact: true }).click();
+      await at.getByTestId('review-answers').click();
+      await at.getByTestId('submit-quiz').click();
+      await arjun.getByTestId('confirm-submit').click();
+    };
+    await takeQuiz('Wrong answer');
+    await arjun.getByTestId('quiz-result').getByText(/not pass|Not passed/i).first().waitFor({ timeout: 15000 });
+    await arjun.goto(BASE + '/learning?tab=retry');
+    const retry = arjun.getByTestId('my-learning-item').filter({ hasText: 'Customer Care Basics' });
+    await retry.waitFor();
+    await shot(arjun, '18-reattempt-tab');
+    await retry.getByTestId('open-learning').click();
+    await arjun.locator('nav[aria-label="Course content"]').getByText('Final test').click();
+    await takeQuiz('Right answer');
+    const party = arjun.getByTestId('achievement');
+    await party.waitFor({ timeout: 15000 });
+    expect((await party.getByTestId('achievement-score').innerText()).includes('10'), 'the celebration shows the marks');
+    await party.getByTestId('achievement-download').waitFor();
+    await arjun.waitForTimeout(3000);
+    await shot(arjun, '19-pass-celebration', { fullPage: false });
+    ok('the first try failed and showed under Failed / reattempt; the second passed with the celebration and certificate');
 
     // The phone layout of My learning.
     if (SHOTS) {

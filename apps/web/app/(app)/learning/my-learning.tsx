@@ -19,14 +19,16 @@ const VIEW: Record<Exclude<MyTab, 'certificates' | 'history' | 'library'>, (i: M
   assigned: (i) => isOpen(i) && i.progressPercent === 0 && i.stage !== 'submitted',
   in_progress: (i) => isOpen(i) && (i.progressPercent > 0 || ['learning_completed', 'assessment_pending', 'submitted', 'failed'].includes(i.stage)),
   completed: (i) => i.status === 'completed',
-  pending: (i) => isOpen(i) && ['learning_completed', 'assessment_pending', 'submitted', 'failed'].includes(i.stage),
+  pending: (i) => isOpen(i) && ['learning_completed', 'assessment_pending', 'submitted'].includes(i.stage),
+  retry: (i) => i.stage === 'failed',
   upcoming: (i) => isOpen(i) && !!i.dueOn,
 };
 
 function action(i: MyItem): { label: string; primary: boolean } {
   if (i.status === 'completed') return { label: 'Review', primary: false };
   if (i.stage === 'assessment_pending' || i.stage === 'learning_completed') return { label: 'Take the assessment', primary: true };
-  if (i.stage === 'failed') return { label: 'Try again', primary: true };
+  if (i.startsOn) return { label: 'View', primary: false };
+  if (i.stage === 'failed') return { label: 'Reattempt', primary: true };
   if (i.stage === 'submitted') return { label: 'View', primary: false };
   return { label: i.progressPercent > 0 ? 'Continue' : 'Start', primary: true };
 }
@@ -60,6 +62,8 @@ function CourseCard({ item, n }: { item: MyItem; n: number }) {
           <span className="font-medium text-accent">{item.subject || item.category}</span>
           {item.priority === 'high' || item.priority === 'urgent' ? <Badge tone={item.priority === 'urgent' ? 'danger' : 'warning'}>{item.priority === 'urgent' ? 'Urgent' : 'Important'}</Badge> : null}
           {item.newerVersion && <Badge tone="info">Updated since you finished</Badge>}
+          {!item.mandatory && <Badge tone="neutral">Optional</Badge>}
+          {item.startsOn && <Badge tone="info">Starts {dateLabel(item.startsOn)}</Badge>}
         </div>
         <div>
           <h3 className="text-[0.9375rem] font-semibold leading-snug">{item.title}</h3>
@@ -215,6 +219,7 @@ const EMPTY: Record<MyTab, { title: string; text?: string }> = {
   in_progress: { title: 'Nothing in progress' },
   completed: { title: 'Nothing completed yet', text: 'Finished courses and their scores show here.' },
   pending: { title: 'No assessments waiting', text: 'When you finish a course’s learning, its quiz or assignment shows here.' },
+  retry: { title: 'Nothing to reattempt', text: 'If you score below a course’s pass mark, it shows here so you can try again.' },
   upcoming: { title: 'No deadlines coming up' },
   certificates: { title: 'No certificates yet', text: 'Pass a course that gives a certificate and it appears here, ready to download.' },
   history: { title: 'No history yet' },
@@ -237,6 +242,7 @@ export function MyLearningView({ my, tab, learner, name }: { my: MyLearning; tab
     { href: '/learning?tab=in_progress', label: 'In progress', count: count('in_progress') },
     { href: '/learning?tab=completed', label: 'Completed', count: s.completed },
     { href: '/learning?tab=pending', label: 'Pending assessments', count: count('pending'), alert: true },
+    { href: '/learning?tab=retry', label: 'Failed / reattempt', count: count('retry'), alert: true },
     { href: '/learning?tab=upcoming', label: 'Upcoming', count: count('upcoming') },
     { href: '/learning?tab=certificates', label: 'Certificates', count: my.certificates.length },
     { href: '/learning?tab=history', label: 'History' },

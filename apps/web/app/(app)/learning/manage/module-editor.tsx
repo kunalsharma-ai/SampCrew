@@ -4,7 +4,7 @@ import {
   type AssignmentSettings, type BlockKind, type ContentBlock, type LearningSettings, type QuestionType, type QuizQuestion, type QuizSettings,
 } from '@crew/contracts';
 import { Alert, Badge, Button, Card, CardBody, CardHeader, Checkbox, DatePicker, Field, Input, Select, Switch, Textarea, cn } from '@crew/ui';
-import { ArrowDown, ArrowUp, Check, Copy, FileText, FileUp, Image as ImageIcon, Info, Link2, ListChecks, Lock, Mic, NotebookPen, Plus, Presentation, Sparkles, Trash2, Type, Video, Wand2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, ChevronDown, Copy, FileText, FileUp, Image as ImageIcon, Info, Link2, ListChecks, Lock, Mic, NotebookPen, Plus, Presentation, Sparkles, Trash2, Type, Video, Wand2, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, useTransition } from 'react';
 import { RichTextEditor } from '@/components/rich-text';
@@ -216,7 +216,11 @@ function QuizEditor({ block, onChange, tools }: { block: Extract<Block, { kind: 
           onChange({ ...block, questions: [...keep, ...fresh].slice(0, 200) });
         }} />
       <div className="grid gap-3 sm:grid-cols-3">
-        <Field label="Passing score (%)">{(p) => <Input {...p} type="number" min={0} max={100} value={s.passPercent} onChange={(e) => set({ passPercent: Number(e.target.value) })} />}</Field>
+        <Field label="Pass mark (marks)" hint={`Out of ${total}. Below it: reattempt, no certificate.`}>
+          {(p) => <Input {...p} type="number" min={0} max={total || 10000} step={0.5} value={s.passMarks ?? (total ? Math.round((s.passPercent / 100) * total * 2) / 2 : '')} data-testid="pass-marks"
+            onChange={(e) => { const v = e.target.value === '' ? null : Math.max(0, Number(e.target.value)); set({ passMarks: v, passPercent: v !== null && total ? Math.min(100, Math.round((v / total) * 100)) : s.passPercent }); }} />}
+        </Field>
+        <Field label="Pass mark (%)" hint={s.passMarks !== null && s.passMarks !== undefined ? 'Follows the marks' : undefined}>{(p) => <Input {...p} type="number" min={0} max={100} value={s.passPercent} onChange={(e) => set({ passPercent: Number(e.target.value), passMarks: null })} />}</Field>
         <Field label="Attempts allowed" hint="0 means no limit">{(p) => <Input {...p} type="number" min={0} max={20} value={s.maxAttempts} onChange={(e) => set({ maxAttempts: Number(e.target.value) })} />}</Field>
         <Field label="Time limit (minutes)" hint="0 means no time limit">{(p) => <Input {...p} type="number" min={0} max={600} value={s.timeLimitMinutes} onChange={(e) => set({ timeLimitMinutes: Number(e.target.value) })} />}</Field>
       </div>
@@ -300,6 +304,35 @@ function CompletionSelect({ block, onChange }: { block: Block; onChange: (b: Blo
 
 interface ToolsContext { ai: { available: boolean; reason: string | null }; moduleId: string | null; title: string; material: string }
 
+/** Subject, key points, instructions, comments and reference for one learning item: all shown to the learner with it. */
+function ItemDetails({ block, onChange }: { block: Block; onChange: (b: Block) => void }) {
+  const filled = [block.subject, block.keynotes, block.instructions, block.comments, block.reference].filter((x) => x?.trim()).length;
+  const [open, setOpen] = useState(filled > 0 || block.kind === 'video');
+  const set = (patch: Partial<Pick<Block, 'subject' | 'keynotes' | 'instructions' | 'comments' | 'reference'>>) => onChange({ ...block, ...patch } as Block);
+  return (
+    <div className="rounded-xl border border-dashed border-border" data-testid={`details-${block.id}`}>
+      <button type="button" className="flex w-full items-center gap-2 px-3 py-2 text-left text-[0.8125rem] font-medium" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <NotebookPen className="size-4 text-accent" aria-hidden />Subject, key notes and comments
+        <span className="text-xs font-normal text-fg-muted">{filled ? `${filled} filled` : 'Optional'}</span>
+        <ChevronDown className={cn('ml-auto size-4 transition-transform motion-reduce:transition-none', open && 'rotate-180')} aria-hidden />
+      </button>
+      {open && (
+        <div className="grid gap-3 border-t border-dashed border-border p-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Subject" hint="What this lesson is about">{(p) => <Input {...p} value={block.subject ?? ''} maxLength={120} onChange={(e) => set({ subject: e.target.value })} data-testid={`subject-${block.id}`} />}</Field>
+            <Field label="Reference" hint="Where it comes from: a channel, book or team">{(p) => <Input {...p} value={block.reference ?? ''} maxLength={300} onChange={(e) => set({ reference: e.target.value })} />}</Field>
+          </div>
+          <Field label="Key notes" hint="The points to remember, one per line">{(p) => <Textarea {...p} rows={3} value={block.keynotes ?? ''} maxLength={4000} onChange={(e) => set({ keynotes: e.target.value })} data-testid={`keynotes-${block.id}`} />}</Field>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Learning instructions" hint="How to go through it">{(p) => <Textarea {...p} rows={2} value={block.instructions ?? ''} maxLength={4000} onChange={(e) => set({ instructions: e.target.value })} />}</Field>
+            <Field label="Additional comments">{(p) => <Textarea {...p} rows={2} value={block.comments ?? ''} maxLength={4000} onChange={(e) => set({ comments: e.target.value })} data-testid={`comments-${block.id}`} />}</Field>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function BlockEditor({ block, n, total, onChange, onMove, onRemove, onCopy, tools }: { block: Block; n: number; total: number; onChange: (b: Block) => void; onMove: (by: number) => void; onRemove: () => void; onCopy: () => void; tools: ToolsContext }) {
   const Icon = KIND_ICON[block.kind];
   return (
@@ -320,6 +353,7 @@ function BlockEditor({ block, n, total, onChange, onMove, onRemove, onCopy, tool
           <label className="flex items-center gap-2 pb-2 text-[0.8125rem]"><Switch checked={block.required} onChange={(v) => onChange({ ...block, required: v })} label="Required to complete the module" />Required</label>
         </div>
         <Field label="Description" hint="Optional">{(p) => <Textarea {...p} rows={2} value={block.description} onChange={(e) => onChange({ ...block, description: e.target.value })} />}</Field>
+        {block.kind !== 'quiz' && block.kind !== 'assignment' && <ItemDetails block={block} onChange={onChange} />}
         {block.kind === 'text' && (
           <>
             <RichTextEditor label="Content" value={block.body} onChange={(body) => onChange({ ...block, body })} placeholder="Write the lesson" />
@@ -482,6 +516,7 @@ export function ModuleEditor({ options, access, initial, studio }: { options: Le
     hrWorkspaceId: initial?.hrWorkspaceId ?? null as string | null,
     objectives: initial?.objectives ?? [], sourceName: initial?.sourceName ?? '', sourceUrl: initial?.sourceUrl ?? null as string | null, priority: initial?.priority ?? 'normal',
     gateAssessment: initial ? initial.gateAssessment : studio.defaults.gateAssessment,
+    instructions: initial?.instructions ?? '', expiresOn: initial?.expiresOn ?? null as string | null,
   });
   const [blocks, setBlocks] = useState<Block[]>(initial?.blocks ?? []);
   const set = (patch: Partial<typeof m>) => setM({ ...m, ...patch });
@@ -539,7 +574,7 @@ export function ModuleEditor({ options, access, initial, studio }: { options: Le
               <Field label="Language">{(p) => <Select {...p} value={m.language} onChange={(e) => set({ language: e.target.value })}>{options.languages.map((l) => <option key={l}>{l}</option>)}</Select>}</Field>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Instructor or creator" required hint="Shown to learners with your workspace level">{(p) => <Input {...p} value={m.creatorName} onChange={(e) => set({ creatorName: e.target.value })} data-testid="module-creator" maxLength={120} />}</Field>
+              <Field label="Trainer or content provider" required hint="Shown to learners with your workspace level">{(p) => <Input {...p} value={m.creatorName} onChange={(e) => set({ creatorName: e.target.value })} data-testid="module-creator" maxLength={120} />}</Field>
               <Field label="Creator designation">{(p) => <Input {...p} value={m.creatorDesignation} onChange={(e) => set({ creatorDesignation: e.target.value })} maxLength={120} placeholder="For example, Learning & Development Manager" />}</Field>
             </div>
             <div className="grid gap-4 sm:grid-cols-[1fr_2fr_10rem]">
@@ -547,6 +582,8 @@ export function ModuleEditor({ options, access, initial, studio }: { options: Le
               <Field label="Original link" hint="Optional">{(p) => <Input {...p} type="url" value={m.sourceUrl ?? ''} placeholder="https://" onChange={(e) => set({ sourceUrl: e.target.value || null })} />}</Field>
               <Field label="Priority" hint="Shown in My Tasks">{(p) => <Select {...p} value={m.priority} onChange={(e) => set({ priority: e.target.value })}><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></Select>}</Field>
             </div>
+            <Field label="Training instructions" hint="How to take this training. Shown at the top of the course.">{(p) => <Textarea {...p} rows={3} value={m.instructions} onChange={(e) => set({ instructions: e.target.value })} maxLength={4000} data-testid="module-instructions" />}</Field>
+            <Field label="Module expiry date" hint="Optional. After it, nobody new is assigned this module." className="max-w-64">{(p) => <DatePicker id={p.id} value={m.expiresOn ?? ''} min={new Date().toISOString().slice(0, 10)} onChange={(v) => set({ expiresOn: v || null })} calendarLabel="Choose the expiry date" />}</Field>
             <TagInput label="Tags" value={m.tags} onChange={(tags) => set({ tags })} hint="Words people may search for" />
             <div className="flex flex-wrap items-center gap-3">
               <span className="text-[0.8125rem] font-medium">Cover image</span>

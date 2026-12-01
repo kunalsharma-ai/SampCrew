@@ -65,6 +65,7 @@ export async function resolveAudience(tx: TenantTx, a: LearningAudience): Promis
   if (a.designationIds.length) or.push({ current_designation_id: { $in: a.designationIds } });
   if (a.locationIds.length) or.push({ current_location_id: { $in: a.locationIds } });
   if (a.employmentTypes.length) or.push({ employment_type: { $in: a.employmentTypes } });
+  if (a.managerIds?.length) or.push({ current_manager_employee_id: { $in: a.managerIds } });
   if (!or.length) return [];
   return tx.collection('employees').find({ ...base, $or: or });
 }
@@ -80,6 +81,10 @@ export async function describeAudience(tx: TenantTx, a: LearningAudience): Promi
   parts.push(...(await names('designations', a.designationIds)));
   parts.push(...(await names('locations', a.locationIds)));
   parts.push(...a.employmentTypes.map((t) => t.replace('_', ' ')));
+  if (a.managerIds?.length) {
+    const managers = await tx.collection('employees').find({ id: { $in: a.managerIds } });
+    parts.push(...managers.map((m) => `${displayName(m as never)}'s team`));
+  }
   if (a.employeeIds.length) parts.push(a.employeeIds.length === 1 ? '1 person' : `${a.employeeIds.length} people`);
   if (!parts.length) return 'Nobody';
   return parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
@@ -189,7 +194,7 @@ export async function recompute(tx: TenantTx, notifications: NotificationService
     }
     if (newlyFailed) {
       if (who?.membershipId) {
-        await notifications.notify(tx, { membershipIds: [who.membershipId], kind: 'learning.failed', includeActor: true, title: `You did not reach the pass mark in ${v.title}`, body: facts.failedOut ? 'You have used all your tries. Ask HR if you can try again.' : 'Review the material and try again.', link });
+        await notifications.notify(tx, { membershipIds: [who.membershipId], kind: 'learning.failed', includeActor: true, title: facts.failedOut ? `You did not reach the pass mark in ${v.title}` : `Reattempt required: ${v.title}`, body: facts.failedOut ? 'You have used all your tries. Ask HR if you can try again.' : 'You did not reach the pass mark this time. Review the material and try again; the certificate comes when you pass.', link });
       }
       await notifications.notify(tx, { membershipIds: watchers, kind: 'learning.learner_failed', title: `${name} did not pass ${v.title}`, link: manage, dedupeKey: `learning.failed:${a.id}` });
     }

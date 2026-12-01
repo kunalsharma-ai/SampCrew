@@ -14,6 +14,10 @@ export interface CertificateData {
   category: string;
   completedOn: string;
   scorePercent: number | null;
+  /** Marks obtained and total marks (e.g. 45 and 50), when the course had a marked assessment. */
+  marksEarned: number | null;
+  marksTotal: number | null;
+  subject: string;
   showScore: boolean;
   certificateNo: string;
   verifyUrl: string;
@@ -38,6 +42,7 @@ const mix = (hex: string, white: number) => {
   return rgb(c((n >> 16) & 255), c((n >> 8) & 255), c(n & 255));
 };
 const INK = rgb(0.12, 0.13, 0.17);
+const trimNum = (n: number) => String(Math.round(n * 100) / 100);
 const MUTED = rgb(0.4, 0.42, 0.48);
 const WHITE = rgb(1, 1, 1);
 
@@ -118,8 +123,10 @@ export async function renderCertificate(d: CertificateData): Promise<Buffer> {
   pdf.setCreator('SampCrew');
   const fonts = new Fonts(pdf);
   const score = d.showScore ? d.scorePercent : null;
-  const body = certificateText(d.bodyText, { course: d.courseTitle, score, date: longDate(d.completedOn), name: d.employeeName, category: d.category });
-  await fonts.prepare([d.companyName, d.title.toUpperCase(), d.presentedText, d.employeeName, body, d.courseTitle, d.category, d.signatoryName, d.signatoryTitle, d.certificateNo, d.verifyUrl, 'CERTIFIED Date of completion Certificate ID Verify at Score Authorised signature 0123456789%★'], [400, 700]);
+  const marks = d.showScore && d.marksEarned !== null && d.marksTotal !== null ? `${trimNum(d.marksEarned)} out of ${trimNum(d.marksTotal)} marks` : null;
+  const body = certificateText(d.bodyText, { course: d.courseTitle, score, date: longDate(d.completedOn), name: d.employeeName, category: d.category, marks, subject: d.subject });
+  const tagline = [d.category, d.subject && d.subject !== d.category ? d.subject : '', marks && !d.bodyText.includes('{marks}') ? `Marks ${trimNum(d.marksEarned!)} / ${trimNum(d.marksTotal!)}` : ''].filter(Boolean).join('  ·  ');
+  await fonts.prepare([d.companyName, d.title.toUpperCase(), d.presentedText, d.employeeName, body, tagline, d.courseTitle, d.category, d.signatoryName, d.signatoryTitle, d.certificateNo, d.verifyUrl, 'CERTIFIED Date of completion Certificate ID Verify at Score Authorised signature 0123456789%★'], [400, 700]);
   const page = pdf.addPage([W, H]);
   const primary = d.primaryColor;
   const accent = d.accentColor;
@@ -189,9 +196,9 @@ export async function renderCertificate(d: CertificateData): Promise<Buffer> {
     centred(fonts, page, line, cx, y, 13.5, 400, INK);
     y -= 19;
   }
-  if (d.category) {
+  if (tagline) {
     y -= 2;
-    centred(fonts, page, d.category, cx, y, 10.5, 700, hexRgb(accent));
+    centred(fonts, page, tagline, cx, y, fit(fonts, tagline, 10.5, 700, width - 40, 8), 700, hexRgb(accent));
   }
 
   // Bottom row: date, seal (classic, elegant), signature; then the certificate number and QR code.

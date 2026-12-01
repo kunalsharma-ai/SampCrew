@@ -30,6 +30,7 @@ import { m0270WorkspaceSections } from './0270_workspace_sections';
 import { m0280RequestEmailsTeamStatus } from './0280_request_emails_team_status';
 import { m0281DaySessions } from './0281_day_sessions';
 import { m0360LearningStudio } from './0360_learning_studio';
+import { m0361LearningProgramme } from './0361_learning_programme';
 
 /** Every MongoDB migration, in order. Append new ones; never edit or reorder one that has shipped. */
 export const MONGO_MIGRATIONS: MongoMigration[] = [
@@ -64,4 +65,5 @@ export const MONGO_MIGRATIONS: MongoMigration[] = [
   m0280RequestEmailsTeamStatus,
   m0281DaySessions,
   m0360LearningStudio,
+  m0361LearningProgramme,
 ];

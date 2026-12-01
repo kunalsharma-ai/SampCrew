@@ -1,3 +1,4 @@
+import { displayName } from '../employees/employee-view';
 import { Injectable } from '@nestjs/common';
 import { gradeQuiz, LEARNING_STAGE_LABEL, type LearningCap, type LearningReportQuery, MANUAL_QUESTION_TYPES, type QuizAnswers, type SubmissionStatus } from '@crew/contracts';
 import { AuditService } from '../../platform/audit/audit.service';
@@ -57,6 +58,7 @@ export class LearningReportsService {
     if (q.employeeId) people.id = q.employeeId;
     if (q.departmentId) people.current_department_id = q.departmentId;
     if (q.designationId) people.current_designation_id = q.designationId;
+    if (q.managerId) people.current_manager_employee_id = q.managerId;
     if (q.hrWorkspaceId) people.hr_workspace_id = q.hrWorkspaceId === CENTRAL ? null : q.hrWorkspaceId;
     const ids = await tx.collection('employees').distinct<string>('id', people);
     const filter: Doc = { employee_id: { $in: ids }, status: { $ne: 'cancelled' } };
@@ -136,7 +138,10 @@ export class LearningReportsService {
       const all = q.creatorId ? await this.rows(tx, a, 'reports', { ...q, creatorId: undefined }) : rows;
       const names = await membershipUserNames(tx, [...new Set(all.map((r) => r.creatorMembershipId).filter((x): x is string => !!x))]);
       const creators = [...names.entries()].map(([id, name]) => ({ id, name: name ?? 'Former user' })).sort((x, y) => x.name.localeCompare(y.name));
-      return { rows: rows.slice(0, 2000), total: rows.length, summary: tally(rows), canExport: a.has('export'), creators };
+      // Reporting managers of the people in reach, for the manager filter.
+      const managerIds = await tx.collection('employees').distinct<string>('current_manager_employee_id', { ...a.peopleFilter('reports'), current_manager_employee_id: { $ne: null } });
+      const managers = (await tx.collection('employees').find({ id: { $in: managerIds } })).map((m) => ({ id: m.id as string, name: displayName(m as never) })).sort((x, y) => x.name.localeCompare(y.name));
+      return { rows: rows.slice(0, 2000), total: rows.length, summary: tally(rows), canExport: a.has('export'), creators, managers };
     });
   }
 
@@ -373,7 +378,7 @@ export class LearningReportsService {
     });
   }
 
-  gradeAttempt(id: string, marks: Record<string, number>, feedback: string) {
+  gradeAttempt(id: string, marks: Record<string, number>, feedback: string, remarks: Record<string, string> = {}) {
     return this.db.tenant(async (tx) => {
       const a = await this.access(tx);
       a.require('grade');
@@ -392,12 +397,14 @@ export class LearningReportsService {
         if (m > q.marks) throw Errors.validation([{ path: `marks.${q.id}`, message: `At most ${q.marks}` }]);
       }
       const r = gradeQuiz(b, (t.answers ?? {}) as QuizAnswers, marks);
+      const known = new Set(b.questions.map((q) => q.id));
+      const kept = Object.fromEntries(Object.entries(remarks).filter(([k, v]) => known.has(k) && v.trim()));
       // Marking by a reviewer publishes the result too.
-      await tx.collection('learning_quiz_attempts').updateOne({ id }, { $set: { manual_marks: marks, result: r, percent: r.percent, passed: r.passed, status: 'graded', graded_at: new Date(), graded_by_membership_id: a.subject.membershipId, feedback: feedback || null, result_held: false, released_at: new Date() } });
+      await tx.collection('learning_quiz_attempts').updateOne({ id }, { $set: { manual_marks: marks, result: r, percent: r.percent, passed: r.passed, status: 'graded', graded_at: new Date(), graded_by_membership_id: a.subject.membershipId, feedback: feedback || null, remarks: kept, result_held: false, released_at: new Date() } });
       await foldQuiz(tx, this.notifications, enr, b);
       if (e.membership_id) {
         await this.notifications.notify(tx, {
-          membershipIds: [e.membership_id], kind: 'learning.quiz_result', title: `Your result for ${b.title}: ${r.percent}% (${r.passed ? 'passed' : 'not passed'})`,
+          membershipIds: [e.membership_id], kind: 'learning.quiz_result', title: `Your result for ${b.title}: ${r.earned} of ${r.total} marks, ${r.percent}% (${r.passed ? 'passed' : 'not passed'})`,
           body: feedback || undefined, link: `/learning/my/${enr.id}`, actorMembershipId: a.subject.membershipId,
         });
       }

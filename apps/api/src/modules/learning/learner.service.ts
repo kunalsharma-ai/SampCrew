@@ -19,7 +19,10 @@ const iso = (d: unknown) => (d ? new Date(d as string).toISOString() : null);
 
 /** A content item as the learner sees it: quizzes without questions or answers (those come with an attempt). */
 function learnerBlock(b: ContentBlock) {
-  const base = { id: b.id, kind: b.kind, title: b.title, description: b.description, required: b.required };
+  const base = {
+    id: b.id, kind: b.kind, title: b.title, description: b.description, required: b.required,
+    subject: b.subject ?? '', keynotes: b.keynotes ?? '', instructions: b.instructions ?? '', comments: b.comments ?? '', reference: b.reference ?? '',
+  };
   switch (b.kind) {
     case 'text': return { ...base, body: b.body, attachmentFileIds: b.attachmentFileIds, completion: b.completion };
     case 'video': case 'audio': {
@@ -37,7 +40,7 @@ function learnerBlock(b: ContentBlock) {
     case 'quiz': return {
       ...base, questionCount: b.questions.length, totalMarks: b.questions.reduce((n, q) => n + q.marks, 0),
       settings: {
-        passPercent: b.settings.passPercent, maxAttempts: b.settings.maxAttempts, timeLimitMinutes: b.settings.timeLimitMinutes, allowRetake: b.settings.allowRetake, showScore: b.settings.showScore,
+        passPercent: b.settings.passPercent, passMarks: b.settings.passMarks ?? null, maxAttempts: b.settings.maxAttempts, timeLimitMinutes: b.settings.timeLimitMinutes, allowRetake: b.settings.allowRetake, showScore: b.settings.showScore,
         showCorrectAnswers: b.settings.showCorrectAnswers, finalAssessment: b.settings.finalAssessment, negativeMarking: b.settings.negativeMarking, resultRelease: b.settings.resultRelease,
       },
       questionTypes: [...new Set(b.questions.map((q) => q.type))],
@@ -89,7 +92,9 @@ export class LearnerService {
           contentKinds: [...new Set(v.blocks.filter((b) => !isAssessment(b)).map((b) => b.kind))], hasAssessment: v.blocks.some(isAssessment),
           passPercent: (v.blocks.find((b): b is QuizBlock => b.kind === 'quiz' && b.settings.finalAssessment) ?? v.blocks.find((b): b is QuizBlock => b.kind === 'quiz'))?.settings.passPercent ?? null,
           certificate: !!c.certificate, source: a.source as string, assignedOn: iso(a.created_at), startedAt: iso(a.started_at), lastActivityAt: iso(a.last_activity_at),
-          priority: (c.priority as string | undefined) ?? 'normal', subject: (c.topic as string) || (c.category as string),
+          priority: (a.priority as string | null) ?? (c.priority as string | undefined) ?? 'normal', subject: (c.topic as string) || (c.category as string),
+          mandatory: a.mandatory !== false, startsOn: a.starts_on && a.starts_on > now ? (a.starts_on as string) : null,
+          expiresOn: (c.expires_on as string | null) ?? null,
         };
       }));
       const enrolled = new Set(rows.filter((r) => OPEN.includes(r.status)).map((r) => r.course_id));
@@ -156,12 +161,14 @@ export class LearnerService {
       completedOn: (a.completed_on as string | null) ?? null, completedAt: iso(a.completed_at), certificateNo: (a.certificate_no as string | null) ?? null,
       timeSpentMinutes: Math.round(((a.time_spent_seconds as number) ?? 0) / 60), classroom: c.format === 'classroom',
       objectives: (c.objectives as string[] | undefined) ?? [], sourceName: (c.source_name as string | null) ?? null, sourceUrl: (c.source_url as string | null) ?? null,
-      priority: (c.priority as string | undefined) ?? 'normal', subject: (c.topic as string) || (c.category as string),
+      priority: (a.priority as string | null) ?? (c.priority as string | undefined) ?? 'normal', subject: (c.topic as string) || (c.category as string),
+      instructions: (c.instructions as string | undefined) ?? '', assignNote: (a.assign_note as string | null) ?? null, mandatory: a.mandatory !== false,
+      startsOn: a.starts_on && a.starts_on > now ? (a.starts_on as string) : null, maxAttempts: (a.max_attempts as number | null) ?? null,
       stage: ((a.stage as LearningStage | undefined) ?? 'not_started'), stageLabel: LEARNING_STAGE_LABEL[(a.stage as LearningStage | undefined) ?? 'not_started'],
       gateAssessment: !!c.gate_assessment, contentDone: contentDone(v.blocks, state), certificate: !!c.certificate,
       certificateCode: (await tx.collection('learning_certificates').findOne({ course_assignment_id: a.id, revoked_at: null }, { projection: { verify_code: 1 } }))?.verify_code ?? null,
       blocks: v.blocks.map((b) => ({
-        ...learnerBlock(b), state: state[b.id] ?? { done: false },
+        ...withTries(learnerBlock(b), a), state: state[b.id] ?? { done: false },
         // A quiz or assignment stays locked until the learning items are done, when the course says so.
         locked: isAssessment(b) && !!c.gate_assessment && !contentDone(v.blocks, state) && OPEN.includes(a.status),
         attempts: b.kind === 'quiz' ? attempts.filter((t) => t.block_id === b.id).map((t) => {
@@ -172,6 +179,12 @@ export class LearnerService {
             id: t.id as string, attemptNo: t.attempt_no as number, status: held ? 'awaiting_result' : (t.status as string), percent: show ? num(t.percent) : null,
             passed: show ? ((t.passed as boolean | null) ?? null) : null, submittedAt: iso(t.submitted_at), deadlineAt: iso(t.deadline_at),
             earned: show ? (r.earned ?? null) : null, total: r.total ?? null, correct: show ? (r.correctCount ?? null) : null, incorrect: show ? (r.incorrectCount ?? null) : null, unanswered: show ? (r.unansweredCount ?? null) : null,
+            // The reviewer's overall feedback and remark on each question, once the result is out.
+            feedback: show ? ((t.feedback as string | null) ?? null) : null,
+            remarks: show ? b.questions.filter((q) => (t.remarks as Record<string, string> | undefined)?.[q.id]).map((q) => {
+              const qr = ((r.questions ?? []) as { id: string; earned: number; marks: number }[]).find((x) => x.id === q.id);
+              return { question: q.text, remark: (t.remarks as Record<string, string>)[q.id]!, earned: qr?.earned ?? null, marks: q.marks };
+            }) : [],
           };
         }) : undefined,
         submissions: b.kind === 'assignment' ? subs.filter((x) => x.block_id === b.id).map((x) => ({
@@ -204,6 +217,7 @@ export class LearnerService {
       await table.lock({ id });
       const a = await ownEnrolment(tx, id, employeeId);
       if (!OPEN.includes(a.status)) return this.view(tx, a);
+      notBeforeStart(a);
       const v = await versionOf(tx, a);
       const b = this.block(v.blocks, blockId);
       if (b.kind === 'quiz' || b.kind === 'assignment') throw Errors.badRequest('wrong_item', 'Quizzes and assignments are finished by submitting them');
@@ -266,7 +280,8 @@ export class LearnerService {
       if (past.some((t) => t.result_held)) throw Errors.conflict('result_pending', 'Your result will be shared by HR soon');
       if (past.length && !b.settings.allowRetake) throw Errors.conflict('no_retake', 'This quiz can be taken once');
       if (past.some((t) => t.passed) ) throw Errors.conflict('already_passed', 'You have already passed this quiz');
-      if (b.settings.maxAttempts && past.length >= b.settings.maxAttempts) throw Errors.conflict('no_attempts_left', `You have used all ${b.settings.maxAttempts} attempts`);
+      const tries = triesAllowed(b, a);
+      if (tries && past.length >= tries) throw Errors.conflict('no_attempts_left', `You have used all ${tries} attempts`);
       const seed = randomUUID();
       const deadline = b.settings.timeLimitMinutes ? new Date(Date.now() + b.settings.timeLimitMinutes * 60_000) : null;
       const t = await table.insert({ assignment_id: id, block_id: blockId, employee_id: a.employee_id, attempt_no: past.length + 1, seed, deadline_at: deadline, answers: {}, manual_marks: {} });
@@ -365,6 +380,7 @@ export class LearnerService {
 
   /** Quizzes and assignments wait until the learning items are done, when the course says so. */
   private async gate(tx: TenantTx, a: Doc, blocks: ContentBlock[]) {
+    notBeforeStart(a);
     const c = await tx.collection('courses').findOne({ id: a.course_id }, { projection: { gate_assessment: 1 } });
     if (c?.gate_assessment && !contentDone(blocks, (a.progress ?? {}) as Record<string, BlockState>)) {
       throw Errors.conflict('learning_first', 'Finish the learning material first. The assignment opens when every required item is done.');
@@ -390,6 +406,21 @@ export class LearnerService {
   }
 }
 
+/** Tries allowed on a quiz for this person: what the assigner chose for them, or the quiz's own setting (0: no limit). */
+export function triesAllowed(b: QuizBlock, a: Doc): number {
+  return (a.max_attempts as number | null | undefined) ?? b.settings.maxAttempts;
+}
+
+function withTries<T extends { kind: string; settings?: unknown }>(view: T, a: Doc): T {
+  if (view.kind !== 'quiz' || a.max_attempts === null || a.max_attempts === undefined) return view;
+  return { ...view, settings: { ...(view.settings as object), maxAttempts: a.max_attempts } };
+}
+
+/** Learning assigned to start later cannot be worked on before that day. */
+function notBeforeStart(a: Doc) {
+  if (a.starts_on && a.starts_on > today()) throw Errors.conflict('not_started_yet', `This learning starts on ${a.starts_on}`);
+}
+
 /** Folds a quiz's attempts into the learner's state: attempts used, best score, passed, done. */
 export async function foldQuiz(tx: TenantTx, notifications: NotificationService, a: Doc, b: QuizBlock) {
   const all = await tx.collection('learning_quiz_attempts').find({ assignment_id: a.id, block_id: b.id, status: { $ne: 'in_progress' } });
@@ -397,7 +428,8 @@ export async function foldQuiz(tx: TenantTx, notifications: NotificationService,
   const graded = all.filter((t) => t.status === 'graded' && !t.result_held);
   const best = graded.length ? Math.max(...graded.map((t) => Number(t.percent ?? 0))) : null;
   const passed = graded.some((t) => t.passed);
-  const outOfTries = !passed && ((b.settings.maxAttempts && all.length >= b.settings.maxAttempts) || (!b.settings.allowRetake && all.length > 0));
+  const tries = triesAllowed(b, a);
+  const outOfTries = !passed && ((tries && all.length >= tries) || (!b.settings.allowRetake && all.length > 0));
   const prev: BlockState = { done: false, ...((a.progress ?? {})[b.id] ?? {}) };
   const next: BlockState = { ...prev, attempts: all.length, bestPercent: best, passed: passed ? true : graded.length && outOfTries ? false : graded.length ? false : null, done: passed, doneAt: passed ? prev.doneAt ?? new Date().toISOString() : undefined };
   const fresh = (await tx.collection('course_assignments').findOne({ id: a.id }))!;

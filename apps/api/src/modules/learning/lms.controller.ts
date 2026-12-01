@@ -422,7 +422,7 @@ export class LmsController {
   @RequirePermission('learning:read')
   @Doc({ summary: 'Mark the written answers of a quiz attempt', body: gradeAttemptInput })
   grade(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(gradeAttemptInput)) body: z.infer<typeof gradeAttemptInput>) {
-    return this.reports.gradeAttempt(id, body.marks, body.feedback);
+    return this.reports.gradeAttempt(id, body.marks, body.feedback, body.remarks);
   }
 
   @Post('reviews/attempts/:id/ai-suggest')

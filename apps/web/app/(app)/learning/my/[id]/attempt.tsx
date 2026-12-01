@@ -316,7 +316,7 @@ export function QuizRunner({ enrolmentId, block, open, locked, onView }: { enrol
       <dl className="grid grid-cols-2 gap-2 text-[0.8125rem] sm:grid-cols-4">
         {[
           ['Questions', `${block.questionCount}${block.totalMarks ? ` · ${block.totalMarks} marks` : ''}`],
-          ['Pass mark', `${s.passPercent}%`],
+          ['Pass mark', s.passMarks != null ? `${s.passMarks}${block.totalMarks ? ` of ${block.totalMarks}` : ''} marks` : `${s.passPercent}%`],
           ['Attempts', `${used}${s.maxAttempts ? ` of ${s.maxAttempts}` : ' (no limit)'}`],
           ['Time limit', s.timeLimitMinutes ? `${s.timeLimitMinutes} min` : 'None'],
         ].map(([k, v]) => <div key={k} className="rounded-xl bg-bg-subtle p-3"><dt className="text-xs text-fg-subtle">{k}</dt><dd className="font-semibold">{v}</dd></div>)}
@@ -338,6 +338,18 @@ export function QuizRunner({ enrolmentId, block, open, locked, onView }: { enrol
           </TBody>
         </Table>
       )}
+      {!result && attempts.filter((a) => a.feedback || a.remarks?.length || (a.earned != null && a.total)).slice(-3).reverse().map((a) => (
+        <div key={a.id} className="grid gap-2 rounded-xl border border-border p-3 text-[0.8125rem]" data-testid="attempt-remarks">
+          <p className="font-semibold">Attempt #{a.attemptNo}{a.earned != null && a.total ? ` · ${a.earned} of ${a.total} marks` : ''}</p>
+          {a.feedback && <p className="whitespace-pre-line text-fg-muted">{a.feedback}</p>}
+          {a.remarks?.map((r, i) => (
+            <div key={i} className="rounded-lg bg-bg-subtle p-2">
+              <p className="text-xs text-fg-subtle">{r.question}{r.earned != null ? ` · ${r.earned}/${r.marks}` : ''}</p>
+              <p>{r.remark}</p>
+            </div>
+          ))}
+        </div>
+      ))}
       {error && <Alert tone="danger">{error}</Alert>}
       {locked ? (
         <div className="flex items-start gap-3 rounded-xl border border-dashed border-border bg-bg-subtle p-4 text-sm" data-testid="assessment-locked">

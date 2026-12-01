@@ -75229,6 +75229,24 @@
                     "default": true,
                     "type": "boolean"
                   },
+                  "instructions": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "expiresOn": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "hrWorkspaceId": {
                     "default": null,
                     "anyOf": [
@@ -75268,6 +75286,26 @@
                             "required": {
                               "default": true,
                               "type": "boolean"
+                            },
+                            "subject": {
+                              "type": "string",
+                              "maxLength": 120
+                            },
+                            "keynotes": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "instructions": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "comments": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "reference": {
+                              "type": "string",
+                              "maxLength": 300
                             },
                             "kind": {
                               "type": "string",
@@ -75323,6 +75361,26 @@
                             "required": {
                               "default": true,
                               "type": "boolean"
+                            },
+                            "subject": {
+                              "type": "string",
+                              "maxLength": 120
+                            },
+                            "keynotes": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "instructions": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "comments": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "reference": {
+                              "type": "string",
+                              "maxLength": 300
                             },
                             "kind": {
                               "type": "string",
@@ -75467,6 +75525,26 @@
                               "default": true,
                               "type": "boolean"
                             },
+                            "subject": {
+                              "type": "string",
+                              "maxLength": 120
+                            },
+                            "keynotes": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "instructions": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "comments": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "reference": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
                             "kind": {
                               "type": "string",
                               "const": "audio"
@@ -75610,6 +75688,26 @@
                               "default": true,
                               "type": "boolean"
                             },
+                            "subject": {
+                              "type": "string",
+                              "maxLength": 120
+                            },
+                            "keynotes": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "instructions": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "comments": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "reference": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
                             "kind": {
                               "type": "string",
                               "const": "document"
@@ -75704,6 +75802,26 @@
                               "default": true,
                               "type": "boolean"
                             },
+                            "subject": {
+                              "type": "string",
+                              "maxLength": 120
+                            },
+                            "keynotes": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "instructions": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "comments": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "reference": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
                             "kind": {
                               "type": "string",
                               "const": "presentation"
@@ -75785,6 +75903,26 @@
                               "default": true,
                               "type": "boolean"
                             },
+                            "subject": {
+                              "type": "string",
+                              "maxLength": 120
+                            },
+                            "keynotes": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "instructions": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "comments": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "reference": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
                             "kind": {
                               "type": "string",
                               "const": "external"
@@ -75830,6 +75968,26 @@
                             "required": {
                               "default": true,
                               "type": "boolean"
+                            },
+                            "subject": {
+                              "type": "string",
+                              "maxLength": 120
+                            },
+                            "keynotes": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "instructions": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "comments": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "reference": {
+                              "type": "string",
+                              "maxLength": 300
                             },
                             "kind": {
                               "type": "string",
@@ -75917,6 +76075,26 @@
                               "default": true,
                               "type": "boolean"
                             },
+                            "subject": {
+                              "type": "string",
+                              "maxLength": 120
+                            },
+                            "keynotes": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "instructions": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "comments": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "reference": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
                             "kind": {
                               "type": "string",
                               "const": "quiz"
@@ -75924,6 +76102,7 @@
                             "settings": {
                               "default": {
                                 "passPercent": 70,
+                                "passMarks": null,
                                 "maxAttempts": 3,
                                 "timeLimitMinutes": 0,
                                 "randomizeQuestions": false,
@@ -75943,6 +76122,19 @@
                                   "type": "integer",
                                   "minimum": 0,
                                   "maximum": 100
+                                },
+                                "passMarks": {
+                                  "default": null,
+                                  "anyOf": [
+                                    {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 10000
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
                                 },
                                 "maxAttempts": {
                                   "default": 3,
@@ -76161,6 +76353,26 @@
                             "required": {
                               "default": true,
                               "type": "boolean"
+                            },
+                            "subject": {
+                              "type": "string",
+                              "maxLength": 120
+                            },
+                            "keynotes": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "instructions": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "comments": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "reference": {
+                              "type": "string",
+                              "maxLength": 300
                             },
                             "kind": {
                               "type": "string",
@@ -76525,6 +76737,24 @@
                     "default": true,
                     "type": "boolean"
                   },
+                  "instructions": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "expiresOn": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "hrWorkspaceId": {
                     "default": null,
                     "anyOf": [
@@ -76564,6 +76794,26 @@
                             "required": {
                               "default": true,
                               "type": "boolean"
+                            },
+                            "subject": {
+                              "type": "string",
+                              "maxLength": 120
+                            },
+                            "keynotes": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "instructions": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "comments": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "reference": {
+                              "type": "string",
+                              "maxLength": 300
                             },
                             "kind": {
                               "type": "string",
@@ -76619,6 +76869,26 @@
                             "required": {
                               "default": true,
                               "type": "boolean"
+                            },
+                            "subject": {
+                              "type": "string",
+                              "maxLength": 120
+                            },
+                            "keynotes": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "instructions": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "comments": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "reference": {
+                              "type": "string",
+                              "maxLength": 300
                             },
                             "kind": {
                               "type": "string",
@@ -76763,6 +77033,26 @@
                               "default": true,
                               "type": "boolean"
                             },
+                            "subject": {
+                              "type": "string",
+                              "maxLength": 120
+                            },
+                            "keynotes": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "instructions": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "comments": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "reference": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
                             "kind": {
                               "type": "string",
                               "const": "audio"
@@ -76906,6 +77196,26 @@
                               "default": true,
                               "type": "boolean"
                             },
+                            "subject": {
+                              "type": "string",
+                              "maxLength": 120
+                            },
+                            "keynotes": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "instructions": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "comments": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "reference": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
                             "kind": {
                               "type": "string",
                               "const": "document"
@@ -77000,6 +77310,26 @@
                               "default": true,
                               "type": "boolean"
                             },
+                            "subject": {
+                              "type": "string",
+                              "maxLength": 120
+                            },
+                            "keynotes": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "instructions": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "comments": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "reference": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
                             "kind": {
                               "type": "string",
                               "const": "presentation"
@@ -77081,6 +77411,26 @@
                               "default": true,
                               "type": "boolean"
                             },
+                            "subject": {
+                              "type": "string",
+                              "maxLength": 120
+                            },
+                            "keynotes": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "instructions": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "comments": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "reference": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
                             "kind": {
                               "type": "string",
                               "const": "external"
@@ -77126,6 +77476,26 @@
                             "required": {
                               "default": true,
                               "type": "boolean"
+                            },
+                            "subject": {
+                              "type": "string",
+                              "maxLength": 120
+                            },
+                            "keynotes": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "instructions": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "comments": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "reference": {
+                              "type": "string",
+                              "maxLength": 300
                             },
                             "kind": {
                               "type": "string",
@@ -77213,6 +77583,26 @@
                               "default": true,
                               "type": "boolean"
                             },
+                            "subject": {
+                              "type": "string",
+                              "maxLength": 120
+                            },
+                            "keynotes": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "instructions": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "comments": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "reference": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
                             "kind": {
                               "type": "string",
                               "const": "quiz"
@@ -77220,6 +77610,7 @@
                             "settings": {
                               "default": {
                                 "passPercent": 70,
+                                "passMarks": null,
                                 "maxAttempts": 3,
                                 "timeLimitMinutes": 0,
                                 "randomizeQuestions": false,
@@ -77239,6 +77630,19 @@
                                   "type": "integer",
                                   "minimum": 0,
                                   "maximum": 100
+                                },
+                                "passMarks": {
+                                  "default": null,
+                                  "anyOf": [
+                                    {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 10000
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
                                 },
                                 "maxAttempts": {
                                   "default": 3,
@@ -77457,6 +77861,26 @@
                             "required": {
                               "default": true,
                               "type": "boolean"
+                            },
+                            "subject": {
+                              "type": "string",
+                              "maxLength": 120
+                            },
+                            "keynotes": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "instructions": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "comments": {
+                              "type": "string",
+                              "maxLength": 4000
+                            },
+                            "reference": {
+                              "type": "string",
+                              "maxLength": 300
                             },
                             "kind": {
                               "type": "string",
@@ -77861,6 +78285,16 @@
                             "temporary"
                           ]
                         }
+                      },
+                      "managerIds": {
+                        "default": [],
+                        "maxItems": 500,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        }
                       }
                     }
                   },
@@ -77876,6 +78310,75 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "startsOn": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "mandatory": {
+                    "default": true,
+                    "type": "boolean"
+                  },
+                  "priority": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "low",
+                          "normal",
+                          "high",
+                          "urgent"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "reminders": {
+                    "default": true,
+                    "type": "boolean"
+                  },
+                  "remindDaysBefore": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 30
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "maxAttempts": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 20
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "instructions": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 2000
                   },
                   "keepEnrolling": {
                     "default": false,
@@ -79019,6 +79522,16 @@
             }
           },
           {
+            "name": "managerId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
             "name": "status",
             "in": "query",
             "required": false,
@@ -79235,6 +79748,16 @@
           },
           {
             "name": "designationId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "managerId",
             "in": "query",
             "required": false,
             "schema": {
@@ -79607,6 +80130,17 @@
                       "type": "number",
                       "minimum": 0,
                       "maximum": 100
+                    }
+                  },
+                  "remarks": {
+                    "default": {},
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 1000
                     }
                   },
                   "feedback": {

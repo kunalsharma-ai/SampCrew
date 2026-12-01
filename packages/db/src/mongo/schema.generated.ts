@@ -2885,6 +2885,15 @@ export const TABLES: Record<string, TableSpec> = {
       content_done_at: {"type": "timestamp"},
       assessment_reminded_at: {"type": "timestamp"},
       retake_reminded_at: {"type": "timestamp"},
+      // Migration 0361: what the assigner chose for these people: start date, mandatory, priority, reminders, tries
+      // allowed on each assessment (null: the assessment's own setting) and a note to them.
+      starts_on: {"type": "date"},
+      mandatory: {"default": true, "required": true, "type": "bool"},
+      priority: {"enum": ["low", "normal", "high", "urgent"], "type": "string"},
+      reminders_off: {"default": false, "required": true, "type": "bool"},
+      remind_days: {"type": "int"},
+      max_attempts: {"type": "int"},
+      assign_note: {"type": "string"},
       source: {"enum": ["assigned", "self_enrolled", "audience"], "required": true, "type": "string"},
       started_at: {"type": "timestamp"},
       status: {"default": "assigned", "enum": ["assigned", "in_progress", "completed", "cancelled"], "required": true, "type": "string"},
@@ -2964,6 +2973,9 @@ export const TABLES: Record<string, TableSpec> = {
       source_url: {"type": "string"},
       priority: {"default": "normal", "enum": ["low", "normal", "high", "urgent"], "required": true, "type": "string"},
       gate_assessment: {"default": false, "required": true, "type": "bool"},
+      // Migration 0361: how to take the training, and the date after which nobody new is assigned it.
+      instructions: {"default": "", "required": true, "type": "string"},
+      expires_on: {"type": "date"},
     },
     unique: [
       {"cols": [{"col": "id"}], "name": "courses_pkey", "primary": true},
@@ -5375,6 +5387,8 @@ export const TABLES: Record<string, TableSpec> = {
       scope: {"default": {"json": []}, "required": true, "type": "string[]"},
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
       keep_enrolling: {"default": false, "required": true, "type": "bool"},
+      // Migration 0361: the assignment options copied to everyone it enrols (start date, mandatory, priority...).
+      options: {"default": {"json": {}}, "required": true, "type": "json"},
       tenant_id: {"required": true, "type": "uuid"},
       updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
     },
@@ -5487,6 +5501,10 @@ export const TABLES: Record<string, TableSpec> = {
       company_name: {"required": true, "type": "string"},
       completed_on: {"required": true, "type": "date"},
       score_percent: {"type": "decimal", "scale": 1},
+      // Migration 0361: the marks behind the score (e.g. 45 of 50) and the course subject, as issued.
+      marks_earned: {"type": "decimal", "scale": 2},
+      marks_total: {"type": "decimal", "scale": 2},
+      subject: {"default": "", "required": true, "type": "string"},
       version: {"type": "int"},
       issued_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       revoked_at: {"type": "timestamp"},
@@ -5574,6 +5592,8 @@ export const TABLES: Record<string, TableSpec> = {
       graded_by_membership_id: {"type": "uuid"},
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
       manual_marks: {"default": {"json": {}}, "required": true, "type": "json"},
+      // Migration 0361: the reviewer's remark on each question, shown to the learner with the result.
+      remarks: {"default": {"json": {}}, "required": true, "type": "json"},
       passed: {"type": "bool"},
       percent: {"type": "decimal", "scale": 1},
       result: {"type": "json"},

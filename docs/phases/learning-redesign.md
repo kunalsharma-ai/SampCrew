@@ -43,3 +43,16 @@ Builds on the Learning & Development LMS (PR #66). Migration `0360_learning_stud
 ## Tests
 - API: `test/learning-studio.spec.ts`, which covers settings, import, AI with a fake provider, the lock and the tasks/goals sync, negative marking, held results, certificates with verify/revoke, and the report filters. `learning-lms.spec.ts` was updated.
 - e2e: `pnpm e2e:learning` now also covers the certificate design preview, the lock, the attempt screen with review and confirm, the certificate PDF and public verification, withdrawing a certificate, and the stage filter.
+
+## Full programme (migration `0361_learning_programme`)
+Closes the gaps against the full Learning & Development spec.
+- **Items**: each video or document can carry a subject, key notes, learning instructions, comments and a reference. Learners see them beside the item.
+- **Modules**: training instructions and an expiry date. An expired module can't be assigned and stops auto-enrolling.
+- **Links**: a YouTube link must point at one video and a Vimeo link must have a video number before the module saves.
+- **Pass mark in marks**: e.g. 40 of 50. When set it decides pass or fail, so odd totals are exact.
+- **Assigning**: to reporting managers' teams, or to people found by name, code, department, designation, reporting manager and workspace. Each assignment can set a start date, mandatory or optional, priority, reminders on or off with days before, the attempts allowed and instructions for the learners.
+- **Marking**: a remark per question. The learner sees the marks, the feedback and the remarks once the result is out. Learners can't change marks: marks are only set by the server or a reviewer.
+- **Learner**: a Failed / reattempt tab. Passing the course in the player shows a celebration with marks, score and the certificate.
+- **Certificates**: the subject and the marks obtained out of the total. The text can use `{marks}` and `{subject}`.
+- **Reports and dashboard**: a reporting manager filter. The Excel export keeps every filter on screen. The dashboard adds Assessment pending, Passed, Failed and Certificates tiles.
+- **Tests**: the API test "runs the full programme" in `learning-studio.spec.ts`. `pnpm e2e:learning` step 7 covers the people filter assign, the reattempt tab and the celebration.

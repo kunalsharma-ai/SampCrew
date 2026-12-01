@@ -2,7 +2,7 @@
 import type { CertificateSettings, GenerateQuestionsInput, LearningAudience, LearningCap, LearningSettings, QuizAnswers } from '@crew/contracts';
 import { revalidatePath } from 'next/cache';
 import { act, api } from '@/lib/api';
-import type { AttemptResult, AttemptStart, PlayerView, QuestionImport } from './types';
+import type { AssignOptionsView, AttemptResult, AttemptStart, PlayerView, QuestionImport } from './types';
 
 type Body = Record<string, unknown>;
 const refresh = (...paths: string[]) => {
@@ -35,8 +35,8 @@ export async function archiveModuleAction(id: string, restore: boolean) {
   return r;
 }
 
-export async function assignModuleAction(id: string, audience: LearningAudience, dueOn: string | null, keepEnrolling: boolean) {
-  const r = await act(() => api<{ enrolled: number; alreadyEnrolled: number; reached: number; audience: string }>(`/learning/modules/${id}/assign`, { method: 'POST', body: { audience, dueOn, keepEnrolling } }));
+export async function assignModuleAction(id: string, audience: LearningAudience, dueOn: string | null, keepEnrolling: boolean, options: AssignOptionsView = {}) {
+  const r = await act(() => api<{ enrolled: number; alreadyEnrolled: number; reached: number; audience: string }>(`/learning/modules/${id}/assign`, { method: 'POST', body: { ...options, audience, dueOn, keepEnrolling } }));
   refresh(`/learning/manage/modules/${id}`, '/learning/manage');
   if (r.ok && r.data) r.message = `Assigned to ${r.data.enrolled} ${r.data.enrolled === 1 ? 'person' : 'people'}${r.data.alreadyEnrolled ? ` (${r.data.alreadyEnrolled} already had it)` : ''}.`;
   return r;
@@ -83,8 +83,8 @@ export async function reviewSubmissionAction(id: string, decision: 'approved' | 
   return r;
 }
 
-export async function gradeAttemptAction(id: string, marks: Record<string, number>, feedback: string) {
-  const r = await act(() => api<{ percent: number; passed: boolean }>(`/learning/reviews/attempts/${id}`, { method: 'POST', body: { marks, feedback } }), 'Marked. The learner sees the result.');
+export async function gradeAttemptAction(id: string, marks: Record<string, number>, feedback: string, remarks: Record<string, string> = {}) {
+  const r = await act(() => api<{ percent: number; passed: boolean }>(`/learning/reviews/attempts/${id}`, { method: 'POST', body: { marks, feedback, remarks } }), 'Marked. The learner sees the result.');
   refresh('/learning/manage/reviews');
   return r;
 }

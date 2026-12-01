@@ -478,9 +478,11 @@ export const certificateSettingsInput = z.object({
 export type CertificateSettings = z.infer<typeof certificateSettingsInput>;
 export const DEFAULT_CERTIFICATE_SETTINGS: CertificateSettings = certificateSettingsInput.parse({});
 
-/** Fills {course}, {score}, {date}, {name} and {category} in certificate text. */
-export function certificateText(template: string, v: { course: string; score: number | null; date: string; name: string; category: string }): string {
+/** Fills {course}, {score}, {marks}, {date}, {name}, {category} and {subject} in certificate text. */
+export function certificateText(template: string, v: { course: string; score: number | null; date: string; name: string; category: string; marks?: string | null; subject?: string }): string {
   return template
+    .replace(/\{marks\}/g, v.marks ?? (v.score === null ? '' : `${v.score}%`))
+    .replace(/\{subject\}/g, v.subject || v.category)
     .replace(/\{course\}/g, v.course)
     .replace(/\{score\}/g, v.score === null ? 'distinction' : `${v.score}%`)
     .replace(/\{date\}/g, v.date)

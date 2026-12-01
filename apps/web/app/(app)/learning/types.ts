@@ -20,7 +20,8 @@ export interface LearningOptions {
   locations: { id: string; name: string }[];
   hrWorkspaces: { id: string; name: string }[];
   canAssignCentral: boolean;
-  people: { id: string; name: string; code: string; hrWorkspaceId: string | null }[];
+  people: { id: string; name: string; code: string; hrWorkspaceId: string | null; departmentId?: string | null; designationId?: string | null; managerId?: string | null }[];
+  managers?: { id: string; name: string; code: string; team: number }[];
 }
 
 export interface ModuleSummary {
@@ -33,11 +34,13 @@ export interface ModuleSummary {
 
 export interface ModuleDetail extends ModuleSummary {
   description: string; customDifficulty: string; creatorName: string; creatorDesignation: string; defaultDueDays: number | null; hrWorkspaceId: string | null;
-  objectives: string[]; sourceName: string; sourceUrl: string | null; priority: string; gateAssessment: boolean;
+  objectives: string[]; sourceName: string; sourceUrl: string | null; priority: string; gateAssessment: boolean; instructions: string; expiresOn: string | null;
   blocks: ContentBlock[];
   versions: { version: number; note: string; publishedAt: string; title: string }[];
-  audiences: { id: string; description: string; dueOn: string | null; keepEnrolling: boolean; active: boolean; enrolled: number; createdAt: string }[];
+  audiences: { id: string; description: string; dueOn: string | null; keepEnrolling: boolean; active: boolean; enrolled: number; createdAt: string; options?: AssignOptionsView }[];
 }
+
+export interface AssignOptionsView { startsOn?: string | null; mandatory?: boolean; priority?: string | null; reminders?: boolean; remindDaysBefore?: number | null; maxAttempts?: number | null; instructions?: string }
 
 export interface MyItem {
   id: string; moduleId: string; title: string; shortDescription: string; category: string; difficulty: string; durationMinutes: number | null; coverFileId: string | null;
@@ -46,6 +49,7 @@ export interface MyItem {
   certificateNo: string | null; itemCount: number; newerVersion: boolean;
   stage: LearningStage; stageLabel: string; contentKinds: string[]; hasAssessment: boolean; passPercent: number | null; certificate: boolean; source: string;
   assignedOn: string | null; startedAt: string | null; lastActivityAt: string | null; priority: string; subject: string;
+  mandatory: boolean; startsOn: string | null; expiresOn: string | null;
 }
 
 export interface MyCertificate {
@@ -65,6 +69,7 @@ export interface MyLearning {
 export interface Attempt {
   id: string; attemptNo: number; status: string; percent: number | null; passed: boolean | null; submittedAt: string | null; deadlineAt: string | null;
   earned?: number | null; total?: number | null; correct?: number | null; incorrect?: number | null; unanswered?: number | null;
+  feedback?: string | null; remarks?: { question: string; remark: string; earned: number | null; marks: number }[];
 }
 export interface Submission {
   id: string; status: SubmissionStatus; text: string; link: string | null; fileIds: string[]; score: number | null; passed: boolean | null; feedback: string | null;
@@ -73,10 +78,11 @@ export interface Submission {
 
 export interface PlayerBlock {
   id: string; kind: ContentBlock['kind']; title: string; description: string; required: boolean; state: BlockState;
+  subject?: string; keynotes?: string; instructions?: string; comments?: string; reference?: string;
   body?: string; attachmentFileIds?: string[]; completion?: string; source?: BlockSource; embed?: string | null; durationMinutes?: number | null; minPercent?: number;
   caption?: string; url?: string; questionCount?: number; totalMarks?: number; questionTypes?: string[];
   settings?: Partial<AssignmentSettings> & {
-    passPercent?: number; maxAttempts?: number; timeLimitMinutes?: number; allowRetake?: boolean; showScore?: boolean; showCorrectAnswers?: boolean; finalAssessment?: boolean;
+    passPercent?: number; passMarks?: number | null; maxAttempts?: number; timeLimitMinutes?: number; allowRetake?: boolean; showScore?: boolean; showCorrectAnswers?: boolean; finalAssessment?: boolean;
     negativeMarking?: number; resultRelease?: 'auto' | 'manual';
   };
   attempts?: Attempt[]; submissions?: Submission[];
@@ -93,6 +99,7 @@ export interface PlayerView {
   passed: boolean | null; completedOn: string | null; completedAt: string | null; certificateNo: string | null; timeSpentMinutes: number; classroom: boolean; blocks: PlayerBlock[];
   objectives: string[]; sourceName: string | null; sourceUrl: string | null; priority: string; subject: string; stage: LearningStage; stageLabel: string;
   gateAssessment: boolean; contentDone: boolean; certificate: boolean; certificateCode: string | null;
+  instructions: string; assignNote: string | null; mandatory: boolean; startsOn: string | null; maxAttempts: number | null;
 }
 
 export interface AttemptStart { attemptId: string; attemptNo: number; deadlineAt: string | null; questions: LearnerQuestion[]; answers: Record<string, string | string[]> }
@@ -116,7 +123,7 @@ export interface EnrolmentRow {
   stage: LearningStage; creatorMembershipId: string | null;
 }
 
-export interface Tally { assigned: number; completed: number; inProgress: number; notStarted: number; overdue: number; averageScore: number | null; completionRate: number | null }
+export interface Tally { assigned: number; completed: number; inProgress: number; notStarted: number; overdue: number; averageScore: number | null; completionRate: number | null; passed?: number; failed?: number; certificates?: number; pendingAssessments?: number; submitted?: number }
 export type Group = Tally & { name: string };
 
 export interface LearningDashboard extends Tally {
@@ -154,7 +161,7 @@ export interface EnrolmentDetail extends EnrolmentRow {
 }
 
 /** The views of My learning (a plain module, so server pages can read the list). */
-export const MY_TABS = ['all', 'assigned', 'in_progress', 'completed', 'pending', 'upcoming', 'certificates', 'history', 'library'] as const;
+export const MY_TABS = ['all', 'assigned', 'in_progress', 'completed', 'pending', 'retry', 'upcoming', 'certificates', 'history', 'library'] as const;
 
 export interface StudioSettings {
   settings: LearningSettings; certificate: CertificateSettings; canEdit: boolean;

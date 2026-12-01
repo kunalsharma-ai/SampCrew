@@ -127,6 +127,11 @@ export type QuizQuestion = z.infer<typeof question>;
 
 export const quizSettings = z.object({
   passPercent: z.number().int().min(0).max(100).default(70),
+  /**
+   * The pass mark in marks (e.g. 40 of 50). When set it decides pass or fail instead of passPercent, so odd totals
+   * are exact; passPercent is kept in step for the screens.
+   */
+  passMarks: z.number().min(0).max(10000).nullable().default(null),
   /** 0 means unlimited. */
   maxAttempts: z.number().int().min(0).max(20).default(3),
   /** Minutes; 0 means no time limit. */
@@ -163,7 +168,15 @@ export const assignmentSettings = z.object({
 });
 export type AssignmentSettings = z.infer<typeof assignmentSettings>;
 
-const blockBase = { id: blockId, title, description: desc, required: z.boolean().default(true) };
+const note = (max: number) => z.string().trim().max(max).optional();
+/**
+ * Every learning item can carry its subject, the key points to remember, notes for the learner, extra comments and
+ * where it comes from (a video's channel, a book, an internal team), shown with the item.
+ */
+const blockBase = {
+  id: blockId, title, description: desc, required: z.boolean().default(true),
+  subject: note(120), keynotes: note(4000), instructions: note(4000), comments: note(4000), reference: note(300),
+};
 
 export const contentBlock = z.discriminatedUnion('kind', [
   z.object({ ...blockBase, kind: z.literal('text'), body: z.string().max(100_000).default(''), attachmentFileIds: z.array(z.uuid()).max(10).default([]), completion: z.enum(['open', 'manual']).default('manual') }),
@@ -224,6 +237,13 @@ export function blockIssues(blocks: ContentBlock[]): { path: string; message: st
     if ((b.kind === 'video' || b.kind === 'audio') && b.source.type === 'url' && !embedUrl(b.source.url) && !isDirectMediaUrl(b.source.url) && (b.completion === 'full' || b.completion === 'percent')) {
       out.push({ path: `blocks.${i}.completion`, message: 'This link is not a YouTube, Vimeo or media file link, so SampCrew cannot see how much was watched: choose "Learner confirms they finished it"' });
     }
+    const link = b.kind === 'external' ? b.url : 'source' in b && b.source.type === 'url' ? b.source.url : null;
+    const bad = link ? linkProblem(link) : null;
+    if (bad) out.push({ path: b.kind === 'external' ? `blocks.${i}.url` : `blocks.${i}.source`, message: `${b.title || `Item ${i + 1}`}: ${bad}` });
+    if (b.kind === 'quiz' && b.settings.passMarks !== null && b.settings.passMarks !== undefined) {
+      const total = b.questions.reduce((n, q) => n + q.marks, 0);
+      if (b.settings.passMarks > total) out.push({ path: `blocks.${i}.settings.passMarks`, message: `The pass mark (${b.settings.passMarks}) is above the total marks (${total})` });
+    }
     if (b.kind === 'video' || b.kind === 'audio') {
       const ats = b.chapters.map((c) => c.at);
       if (ats.some((x, k) => k > 0 && x <= ats[k - 1]!)) out.push({ path: `blocks.${i}.chapters`, message: 'Put the chapters in time order, each starting after the one before' });
@@ -261,11 +281,13 @@ export const learningAudience = z.object({
   designationIds: z.array(z.uuid()).max(500).default([]),
   locationIds: z.array(z.uuid()).max(500).default([]),
   employmentTypes: z.array(z.enum(['full_time', 'part_time', 'contract', 'intern', 'temporary'])).max(5).default([]),
+  /** The teams of these reporting managers: everyone who reports to them directly. */
+  managerIds: z.array(z.uuid()).max(500).default([]),
 });
 export type LearningAudience = z.infer<typeof learningAudience>;
 export const EMPTY_LEARNING_AUDIENCE: LearningAudience = learningAudience.parse({});
 export const audienceIsEmpty = (a: LearningAudience) =>
-  !a.all && !a.central && !a.employeeIds.length && !a.hrWorkspaceIds.length && !a.departmentIds.length && !a.designationIds.length && !a.locationIds.length && !a.employmentTypes.length;
+  !a.all && !a.central && !a.employeeIds.length && !a.hrWorkspaceIds.length && !a.departmentIds.length && !a.designationIds.length && !a.locationIds.length && !a.employmentTypes.length && !a.managerIds.length;
 
 export const learningModuleInput = z.object({
   title: z.string().trim().min(3, 'At least 3 characters').max(160),
@@ -295,6 +317,10 @@ export const learningModuleInput = z.object({
   priority: z.enum(['low', 'normal', 'high', 'urgent']).default('normal'),
   /** Quizzes and assignments open only after every required learning item is done. */
   gateAssessment: z.boolean().default(true),
+  /** How to take the training: shown at the top of the course. */
+  instructions: z.string().trim().max(4000).default(''),
+  /** After this date nobody new is assigned the module and learners see it closed for new starts. */
+  expiresOn: z.iso.date().nullable().default(null),
   /** For an HR Workspace admin of several HR Workspaces: which one owns the module. Ignored for the Super Workspace. */
   hrWorkspaceId: z.uuid().nullable().default(null),
   blocks: z.array(contentBlock).max(60).default([]),
@@ -311,6 +337,18 @@ export const publishModuleInput = z.object({
 export const assignModuleInput = z.object({
   audience: learningAudience,
   dueOn: z.iso.date().nullable().default(null),
+  /** The learning shows as upcoming until this date and cannot be started before it. */
+  startsOn: z.iso.date().nullable().default(null),
+  mandatory: z.boolean().default(true),
+  /** null: the module's own priority. */
+  priority: z.enum(['low', 'normal', 'high', 'urgent']).nullable().default(null),
+  /** Deadline reminders for these people; remindDaysBefore null uses Learning settings. */
+  reminders: z.boolean().default(true),
+  remindDaysBefore: z.number().int().min(1).max(30).nullable().default(null),
+  /** Tries allowed on each assessment for these people; null uses the assessment's own setting, 0 no limit. */
+  maxAttempts: z.number().int().min(0).max(20).nullable().default(null),
+  /** A note to the learners, shown on the course and in the notice. */
+  instructions: z.string().trim().max(2000).default(''),
   /** Keep enrolling new people who come to match the audience (new joiners, transfers). */
   keepEnrolling: z.boolean().default(false),
 }).strict();
@@ -363,6 +401,8 @@ export const reviewSubmissionInput = z.object({
 /** Marks for answers a reviewer grades by hand (short and long answers), by question id. */
 export const gradeAttemptInput = z.object({
   marks: z.record(z.string(), z.number().min(0).max(100)),
+  /** A remark for each question, shown to the learner with the result. */
+  remarks: z.record(z.string(), z.string().trim().max(1000)).default({}),
   feedback: z.string().trim().max(4000).default(''),
 }).strict();
 
@@ -380,6 +420,8 @@ export const learningReportQuery = z.object({
   hrWorkspaceId: z.union([z.uuid(), z.literal('central')]).optional(),
   departmentId: z.uuid().optional(),
   designationId: z.uuid().optional(),
+  /** People who report to this manager. */
+  managerId: z.uuid().optional(),
   status: z.enum(['not_started', 'in_progress', 'completed', 'overdue']).optional(),
   /** The plain stage (learningStage), the result, and who created the course (a membership id). */
   stage: z.enum(['not_started', 'in_progress', 'learning_completed', 'assessment_pending', 'submitted', 'passed', 'failed', 'completed', 'overdue']).optional(),
@@ -451,7 +493,7 @@ export function gradeQuiz(quiz: Pick<QuizBlock, 'questions' | 'settings'>, answe
   const pendingReview = questions.some((q) => q.manual && q.correct === null);
   const percent = pendingReview ? null : total ? Math.round((earned / total) * 1000) / 10 : 0;
   return {
-    earned, total, percent, passed: percent === null ? null : percent >= quiz.settings.passPercent, pendingReview, questions, penalty,
+    earned, total, percent, passed: percent === null ? null : quiz.settings.passMarks !== null && quiz.settings.passMarks !== undefined ? earned >= quiz.settings.passMarks : percent >= quiz.settings.passPercent, pendingReview, questions, penalty,
     correctCount: questions.filter((q) => q.answered !== false && q.correct === true).length,
     incorrectCount: questions.filter((q) => q.answered !== false && q.correct === false).length,
     unansweredCount: questions.filter((q) => q.answered === false).length,
@@ -591,6 +633,28 @@ export function fileGroupOf(type: string): LearningFileGroup | null {
 export const LEARNING_MEDIA_MAX_BYTES = 50 * 1024 * 1024;
 export const LEARNING_FILE_MAX_BYTES = 25 * 1024 * 1024;
 export const ALL_LEARNING_FILE_TYPES: readonly string[] = [...new Set(Object.values(LEARNING_FILE_TYPES).flat())];
+
+/**
+ * Checks a link before a course is saved: a YouTube or Vimeo address must point at one video (a channel, search or
+ * playlist page cannot be played or tracked). Returns what is wrong, or null. Other https links are accepted.
+ */
+export function linkProblem(url: string): string | null {
+  let u: URL;
+  try {
+    u = new URL(url.trim());
+  } catch {
+    return 'This is not a web address';
+  }
+  if (u.protocol !== 'https:') return 'Use a secure (https://) link';
+  const host = u.hostname.replace(/^www\.|^m\./, '');
+  if (host === 'youtube.com' || host === 'youtu.be' || host === 'youtube-nocookie.com') {
+    const embed = embedUrl(u.toString());
+    const id = embed?.split('/embed/')[1]?.split(/[?&#/]/)[0] ?? '';
+    if (!/^[A-Za-z0-9_-]{11}$/.test(decodeURIComponent(id))) return 'This YouTube link does not point at one video. Copy the link from the video\'s Share button.';
+  }
+  if ((host === 'vimeo.com' || host === 'player.vimeo.com') && !/\/(video\/)?\d+/.test(u.pathname)) return 'This Vimeo link does not point at one video. Copy the link of the video itself.';
+  return null;
+}
 
 /** YouTube or Vimeo links become privacy-friendly embeds; other links play directly or open in a new tab. */
 export function embedUrl(url: string): string | null {

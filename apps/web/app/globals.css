@@ -153,10 +153,14 @@
 .ln-pop { animation: ln-pop 520ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 .ln-pulse { animation: ln-pulse 2s ease-in-out infinite; }
 .ln-slide { animation: ln-slide 280ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+/* The pass celebration: each part appears in turn (--i x 180ms), the certificate swings up like a card being handed over. */
+@keyframes ln-reveal { 0% { opacity: 0; transform: perspective(900px) rotateX(38deg) translateY(40px) scale(0.92); } 100% { opacity: 1; transform: none; } }
+.ln-step { animation-delay: calc(var(--i, 0) * 180ms) !important; }
+.ln-reveal { animation: ln-reveal 900ms cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: calc(var(--i, 0) * 180ms); transform-origin: bottom center; }
 .ln-confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 60; }
 .ln-confetti i { position: absolute; top: 0; width: 8px; height: 14px; border-radius: 2px; animation: ln-fall var(--ln-d, 2.6s) cubic-bezier(0.25, 0.6, 0.4, 1) forwards; animation-delay: var(--ln-delay, 0s); }
 @media (prefers-reduced-motion: reduce) {
-  .ln-rise, .ln-ring-fill, .ln-pop, .ln-pulse, .ln-slide, .ln-shine::after { animation: none !important; }
+  .ln-rise, .ln-ring-fill, .ln-pop, .ln-pulse, .ln-slide, .ln-reveal, .ln-shine::after { animation: none !important; }
   .ln-card, .ln-thumb img, .ln-thumb > div { transition: none !important; }
   .ln-card:hover, .ln-card:hover .ln-thumb img, .ln-card:hover .ln-thumb > div { transform: none; }
   .ln-confetti { display: none; }

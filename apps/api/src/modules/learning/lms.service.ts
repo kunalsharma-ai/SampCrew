@@ -122,19 +122,23 @@ export class LmsService implements OnApplicationBootstrap, OnModuleDestroy {
         }
         access = await learningAccess(tx, await loadSubject(tx, m.id, m.user_id, true));
       }
-      const r = await this.enrol(tx, c, learningAudience.parse(aud.audience), access, { dueOn: aud.due_on ?? null, audienceId: aud.id, by: aud.assigned_by_membership_id ?? null, quiet: false, strict: false });
+      if (c.expires_on && c.expires_on < today()) continue;
+      const r = await this.enrol(tx, c, learningAudience.parse(aud.audience), access, { dueOn: aud.due_on ?? null, audienceId: aud.id, by: aud.assigned_by_membership_id ?? null, quiet: false, strict: false, options: (aud.options ?? {}) as AssignOptions });
       enrolled += r.enrolled;
     }
     let reminded = 0;
     const now = today();
     const { settings } = await loadLearningSettings(tx);
     const r = settings.reminders;
-    for (const a of await tx.collection('course_assignments').find({ status: { $in: OPEN }, due_on: { $ne: null, $lte: addDays(now, r.dueSoonDays) } }, { limit: 500 })) {
+    for (const a of await tx.collection('course_assignments').find({ status: { $in: OPEN }, due_on: { $ne: null, $lte: addDays(now, Math.max(r.dueSoonDays, 30)) } }, { limit: 1000 })) {
       const overdue = a.due_on < now;
       // The stage (and with it My Tasks and My Goals) turns overdue the day after the due date.
       if (overdue && !['overdue', 'submitted', 'failed'].includes(a.stage)) await recompute(tx, this.notifications, a);
       if (overdue ? a.overdue_notified_at : a.due_soon_notified_at) continue;
-      if (overdue ? !r.overdue : !r.dueSoonDays) continue;
+      // The assigner can switch reminders off for these people, or remind earlier or later than Learning settings.
+      if (a.reminders_off) continue;
+      const soonDays = (a.remind_days as number | null) ?? r.dueSoonDays;
+      if (overdue ? !r.overdue : !soonDays || a.due_on > addDays(now, soonDays)) continue;
       const e = await tx.collection('employees').findOne({ id: a.employee_id }, { projection: { membership_id: 1, status: 1 } });
       const c = await tx.collection('courses').findOne({ id: a.course_id }, { projection: { title: 1 } });
       if (e?.membership_id && CURRENT.includes(e.status) && c) {
@@ -207,14 +211,25 @@ export class LmsService implements OnApplicationBootstrap, OnModuleDestroy {
       const named = async (table: string) => (await tx.collection(table).find({ archived_at: null }, { projection: { name: 1 }, sort: { name: 1 } })).map((d) => ({ id: d.id as string, name: d.name as string }));
       const manager = a.manager;
       const assignScope = manager ? a.peopleFilter('assign') : { _id: { $in: [] } };
-      const people = manager ? await tx.collection('employees').find({ status: { $in: CURRENT }, ...assignScope }, { projection: { first_name: 1, last_name: 1, preferred_name: 1, employee_code: 1, hr_workspace_id: 1 }, sort: { first_name: 1 }, limit: 2000 }) : [];
+      const people = manager ? await tx.collection('employees').find({ status: { $in: CURRENT }, ...assignScope }, { projection: { first_name: 1, last_name: 1, preferred_name: 1, employee_code: 1, hr_workspace_id: 1, current_department_id: 1, current_designation_id: 1, current_manager_employee_id: 1 }, sort: { first_name: 1 }, limit: 2000 }) : [];
       const spaces = manager ? await tx.collection('hr_workspaces').find({ status: 'active', ...(a.isSuper ? {} : { id: { $in: a.scopesWith('assign').map((s) => s.key) } }) }, { projection: { name: 1 }, sort: { name: 1 } }) : [];
       return {
         categories: [...LEARNING_CATEGORIES], customCategories: custom, skills, languages: [...LEARNING_LANGUAGES],
         departments: manager ? await named('departments') : [], designations: manager ? await named('designations') : [], locations: manager ? await named('locations') : [],
         hrWorkspaces: spaces.map((w) => ({ id: w.id as string, name: w.name as string })),
         canAssignCentral: a.isSuper || a.scopesWith('assign').some((s) => s.key === CENTRAL),
-        people: people.map((e) => ({ id: e.id as string, name: displayName(e as never), code: e.employee_code as string, hrWorkspaceId: (e.hr_workspace_id as string | null) ?? null })),
+        // Names with what the picker filters on: department, job role, reporting manager and HR Workspace. Managers are
+        // the people someone in reach reports to, so their whole team can be chosen in one go.
+        people: people.map((e) => ({
+          id: e.id as string, name: displayName(e as never), code: e.employee_code as string, hrWorkspaceId: (e.hr_workspace_id as string | null) ?? null,
+          departmentId: (e.current_department_id as string | null) ?? null, designationId: (e.current_designation_id as string | null) ?? null,
+          managerId: (e.current_manager_employee_id as string | null) ?? null,
+        })),
+        managers: manager ? await (async () => {
+          const ids = [...new Set(people.map((e) => e.current_manager_employee_id as string | null).filter((x): x is string => !!x))];
+          const list = await tx.collection('employees').find({ id: { $in: ids }, ...(a.isSuper ? {} : assignScope) }, { projection: { first_name: 1, last_name: 1, preferred_name: 1, employee_code: 1 } });
+          return list.map((m) => ({ id: m.id as string, name: displayName(m as never), code: m.employee_code as string, team: people.filter((e) => e.current_manager_employee_id === m.id).length })).sort((x, y) => x.name.localeCompare(y.name));
+        })() : [],
       };
     });
   }
@@ -439,10 +454,11 @@ export class LmsService implements OnApplicationBootstrap, OnModuleDestroy {
         defaultDueDays: c.default_due_days ?? null, hrWorkspaceId: c.owner_hr_workspace_id ?? null,
         objectives: (c.objectives as string[] | undefined) ?? [], sourceName: (c.source_name as string | null) ?? '', sourceUrl: (c.source_url as string | null) ?? null,
         priority: (c.priority as string | undefined) ?? 'normal', gateAssessment: !!c.gate_assessment,
+        instructions: (c.instructions as string | undefined) ?? '', expiresOn: (c.expires_on as string | null) ?? null,
         // Answers and marking schemes only for people who may edit the module.
         blocks: canEdit || a.isSuper ? parseBlocks(c.blocks) : [],
         versions: versions.map((v) => ({ version: v.version as number, note: v.note as string, publishedAt: v.created_at, title: v.title as string })),
-        audiences: await Promise.all(audiences.map(async (x) => ({ id: x.id as string, description: await describeAudience(tx, learningAudience.parse(x.audience)), dueOn: x.due_on ?? null, keepEnrolling: !!x.keep_enrolling, active: !!x.active, enrolled: x.enrolled as number, createdAt: x.created_at }))),
+        audiences: await Promise.all(audiences.map(async (x) => ({ id: x.id as string, description: await describeAudience(tx, learningAudience.parse(x.audience)), dueOn: x.due_on ?? null, keepEnrolling: !!x.keep_enrolling, active: !!x.active, enrolled: x.enrolled as number, createdAt: x.created_at, options: (x.options ?? {}) as AssignOptions }))),
       };
     });
   }
@@ -468,6 +484,7 @@ export class LmsService implements OnApplicationBootstrap, OnModuleDestroy {
       duration_minutes: input.durationMinutes, creator_name: input.creatorName, creator_designation: input.creatorDesignation || null, cover_file_id: input.coverFileId,
       tags: [...new Set(input.tags)], language: input.language, self_enrol: input.selfEnrol, certificate: input.certificate, default_due_days: input.defaultDueDays,
       objectives: input.objectives, source_name: input.sourceName || null, source_url: input.sourceUrl, priority: input.priority, gate_assessment: input.gateAssessment,
+      instructions: input.instructions, expires_on: input.expiresOn,
       // Rich text keeps only safe formatting, so it can be shown to learners as it was written.
       blocks: input.blocks.map((b) => (b.kind === 'text' ? { ...b, body: safeHtml(b.body) } : b)), format: formatOf(input.blocks),
     };
@@ -588,13 +605,17 @@ export class LmsService implements OnApplicationBootstrap, OnModuleDestroy {
    * Enrols the people an audience reaches (within `access`, or everyone for the Super Workspace / a null access in
    * jobs run for the Super Workspace). People with the module open, or finished on its current version, are skipped.
    */
-  private async enrol(tx: TenantTx, c: Doc, audience: LearningAudience, access: LearningAccess | null, opts: { dueOn: string | null; audienceId: string | null; by: string | null; quiet: boolean; strict: boolean }) {
+  private async enrol(tx: TenantTx, c: Doc, audience: LearningAudience, access: LearningAccess | null, opts: { dueOn: string | null; audienceId: string | null; by: string | null; quiet: boolean; strict: boolean; options?: AssignOptions }) {
     if (access && !access.isSuper && opts.strict) {
       // Naming people or HR Workspaces outside one's reach is refused, not quietly narrowed.
       if (audience.all && !access.scopesWith('assign').some((s) => s.key === CENTRAL)) throw Errors.forbiddenCode('learning_scope', 'You can only assign learning to the people your HR Workspace looks after. Choose your HR Workspace or people in it.');
       const allowedSpaces = new Set(access.scopesWith('assign').map((s) => s.key));
       if (audience.hrWorkspaceIds.some((x) => !allowedSpaces.has(x))) throw Errors.forbiddenCode('learning_scope', 'You can only assign learning to your own HR Workspace.');
       if (audience.central && !allowedSpaces.has(CENTRAL)) throw Errors.forbiddenCode('learning_scope', 'You cannot assign learning to the central group.');
+      if (audience.managerIds?.length) {
+        const managers = await tx.collection('employees').find({ id: { $in: audience.managerIds } });
+        if (managers.length !== new Set(audience.managerIds).size || managers.some((e) => !access.covers('assign', e))) throw Errors.forbiddenCode('learning_scope', 'One of the managers chosen is outside the HR Workspace you look after.');
+      }
       if (audience.employeeIds.length) {
         const named = await tx.collection('employees').find({ id: { $in: audience.employeeIds } });
         if (named.length !== new Set(audience.employeeIds).size || named.some((e) => !access.covers('assign', e))) throw Errors.forbiddenCode('learning_scope', 'One of the people chosen is outside the HR Workspace you look after.');
@@ -612,9 +633,12 @@ export class LmsService implements OnApplicationBootstrap, OnModuleDestroy {
         already++;
         continue;
       }
+      const o = opts.options ?? {};
       const row = await table.insert({
         employee_id: e.id, course_id: c.id, source: opts.audienceId ? 'audience' : 'assigned', assigned_by_membership_id: opts.by, due_on: due,
         version: c.version, version_id: c.published_version_id, audience_assignment_id: opts.audienceId,
+        starts_on: o.startsOn && o.startsOn > now ? o.startsOn : null, mandatory: o.mandatory ?? true, priority: o.priority ?? null, reminders_off: o.reminders === false,
+        remind_days: o.remindDaysBefore ?? null, max_attempts: o.maxAttempts ?? null, assign_note: o.instructions || null,
       });
       // Its My Tasks entry and My Goals goal, straight away.
       await recompute(tx, this.notifications, row);
@@ -624,9 +648,10 @@ export class LmsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (notify.length) {
       const creator = await creatorOf(tx, c);
       await this.notifications.notify(tx, {
-        membershipIds: notify, kind: 'learning.assigned', title: `New learning assigned: ${c.title}${due ? `, due ${due}` : ''}`,
-        body: `From ${[creator.name, creator.workspace].filter(Boolean).join(', ')}. It is in your My Tasks and My Goals too.`, link: '/learning', actorMembershipId: opts.by,
-        email: c.priority === 'high' || c.priority === 'urgent',
+        membershipIds: notify, kind: 'learning.assigned',
+        title: `New ${opts.options?.mandatory === false ? 'optional ' : ''}learning assigned: ${c.title}${due ? `, due ${due}` : ''}${opts.options?.startsOn && opts.options.startsOn > now ? ` (starts ${opts.options.startsOn})` : ''}`,
+        body: `${opts.options?.instructions ? `${opts.options.instructions}\n` : ''}From ${[creator.name, creator.workspace].filter(Boolean).join(', ')}. It is in your My Tasks and My Goals too.`, link: '/learning', actorMembershipId: opts.by,
+        email: ['high', 'urgent'].includes(opts.options?.priority ?? c.priority),
       });
     }
     if (opts.audienceId && enrolled) await tx.collection('learning_audiences').updateOne({ id: opts.audienceId }, { $inc: { enrolled } });
@@ -641,10 +666,13 @@ export class LmsService implements OnApplicationBootstrap, OnModuleDestroy {
       if (c.status !== 'published') throw Errors.conflict('not_published', 'Publish the module before assigning it');
       if (audienceIsEmpty(input.audience)) throw Errors.validation([{ path: 'audience', message: 'Choose who should receive this learning' }]);
       if (input.dueOn && input.dueOn < today()) throw Errors.validation([{ path: 'dueOn', message: 'The due date cannot be in the past' }]);
+      if (input.startsOn && input.dueOn && input.dueOn < input.startsOn) throw Errors.validation([{ path: 'dueOn', message: 'The due date is before the start date' }]);
+      if (c.expires_on && c.expires_on < today()) throw Errors.conflict('module_expired', `This module expired on ${c.expires_on}. Change its expiry date to assign it again.`);
+      const options = assignOptions(input);
       const aud = await tx.collection('learning_audiences').insert({
-        course_id: id, audience: input.audience, due_on: input.dueOn, keep_enrolling: input.keepEnrolling, assigned_by_membership_id: a.subject.membershipId, scope: a.scopeKeys('assign'),
+        course_id: id, audience: input.audience, due_on: input.dueOn, keep_enrolling: input.keepEnrolling, assigned_by_membership_id: a.subject.membershipId, scope: a.scopeKeys('assign'), options,
       });
-      const r = await this.enrol(tx, c, input.audience, a, { dueOn: input.dueOn, audienceId: aud.id, by: a.subject.membershipId, quiet: false, strict: true });
+      const r = await this.enrol(tx, c, input.audience, a, { dueOn: input.dueOn, audienceId: aud.id, by: a.subject.membershipId, quiet: false, strict: true, options });
       await this.audit.record(tx, { action: 'learning.assigned', resourceType: 'course', resourceId: id, metadata: { ...r, dueOn: input.dueOn, keepEnrolling: input.keepEnrolling, audience: await describeAudience(tx, input.audience) } });
       return { ...r, audience: await describeAudience(tx, input.audience) };
     });
@@ -678,6 +706,12 @@ export class LmsService implements OnApplicationBootstrap, OnModuleDestroy {
       return { status: 'cancelled' };
     });
   }
+}
+
+/** What an assignment sets for everyone it enrols, kept with the assignment for people who match it later. */
+export type AssignOptions = Partial<Pick<AssignModuleInput, 'startsOn' | 'mandatory' | 'priority' | 'reminders' | 'remindDaysBefore' | 'maxAttempts' | 'instructions'>>;
+function assignOptions(input: AssignModuleInput): AssignOptions {
+  return { startsOn: input.startsOn, mandatory: input.mandatory, priority: input.priority, reminders: input.reminders, remindDaysBefore: input.remindDaysBefore, maxAttempts: input.maxAttempts, instructions: input.instructions };
 }
 
 export { num };

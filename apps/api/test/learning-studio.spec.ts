@@ -321,4 +321,100 @@ describe('Learning studio', () => {
     const x = await as('owner').get('/learning/reports/export.xlsx').buffer(true);
     expect(x.status).toBe(200);
   });
+
+  it('runs the full programme: item notes, pass mark in marks, remarks, managers\' teams, start date, tries and marks on the certificate', async () => {
+    // Priya becomes an employee and Kunal's reporting manager.
+    const priya = await pool.one('memberships', { tenant_id: t.id, id: { $ne: kunalMember }, role_key: { $ne: 'owner' } });
+    emp.priya = ok(await api(app, owner).post('/employees').send({ legalEntityId: t.legalEntityId, firstName: 'Priya', lastName: 'Nair', dateOfJoining: '2025-01-06', probationMonths: 0, onboardingTemplateId: null, membershipId: priya!.id }), 201).employee.id;
+    await pool.tenant(t.id, (tx) => tx.collection('employees').updateOne({ id: emp.kunal }, { $set: { current_manager_employee_id: emp.priya } }));
+
+    // A YouTube link that is not one video is refused before saving.
+    const base = {
+      title: 'Customer Care Basics', category: 'Workplace Safety', creatorName: 'Anita Rao', certificate: true, gateAssessment: false,
+      instructions: 'Watch both lessons, then take the test.', expiresOn: inDays(60), difficulty: 'intermediate',
+    };
+    const channel = await as('owner').post('/learning/modules').send({ ...base, blocks: [{ id: 'v', kind: 'video', title: 'Lesson', source: { type: 'url', url: 'https://www.youtube.com/@somechannel' }, completion: 'manual', chapters: [] }] });
+    expect(channel.status).toBe(422);
+    expect(JSON.stringify(channel.body)).toContain('does not point at one video');
+
+    const q = (id: string) => ({ id, type: 'single', text: `Question ${id}`, options: [{ id: 'a', text: 'Right' }, { id: 'b', text: 'Wrong' }], correct: ['a'], marks: 5 });
+    const id = ok(await as('owner').post('/learning/modules').send({
+      ...base,
+      blocks: [
+        {
+          id: 'v1', kind: 'video', title: 'Lesson 1', subject: 'Greeting', keynotes: 'Smile\nUse their name', comments: 'Filmed at the Pune office', instructions: 'Take notes',
+          reference: 'Internal training team', source: { type: 'url', url: 'https://youtu.be/dQw4w9WgXcQ' }, completion: 'full', chapters: [{ at: 0, title: 'Hello', required: false }],
+        },
+        {
+          id: 'test', kind: 'quiz', title: 'Final test', settings: { passPercent: 80, passMarks: 40, maxAttempts: 1, allowRetake: true, finalAssessment: true },
+          questions: [...['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(q), { id: 'w', type: 'long', text: 'How do you calm an angry customer?', marks: 5 }],
+        },
+      ],
+    }), 201).id;
+    const mod = ok(await as('owner').get(`/learning/modules/${id}`));
+    expect(mod).toMatchObject({ instructions: 'Watch both lessons, then take the test.', expiresOn: inDays(60) });
+    expect(mod.blocks[0]).toMatchObject({ subject: 'Greeting', keynotes: 'Smile\nUse their name', reference: 'Internal training team' });
+    ok(await as('owner').post(`/learning/modules/${id}/publish`).send({ note: 'v1' }), 201);
+
+    // Assigned to Priya's team (Kunal), starting in two days, optional, two tries each, with a note.
+    const opts = ok(await as('owner').get('/learning/options'));
+    expect(opts.managers.find((m: { id: string }) => m.id === emp.priya)).toMatchObject({ name: 'Priya Nair', team: 1 });
+    expect(opts.people.find((p: { id: string }) => p.id === emp.kunal)).toMatchObject({ managerId: emp.priya });
+    const r = ok(await as('owner').post(`/learning/modules/${id}/assign`).send({
+      audience: { managerIds: [emp.priya] }, dueOn: inDays(20), startsOn: inDays(2), mandatory: false, priority: 'urgent', maxAttempts: 2, reminders: false, instructions: 'Finish before the audit.',
+    }), 201);
+    expect(r).toMatchObject({ enrolled: 1, audience: "Priya Nair's team" });
+    let mine = ok(await as('kunal').get('/learning/my')).items.find((i: { moduleId: string }) => i.moduleId === id);
+    expect(mine).toMatchObject({ mandatory: false, startsOn: inDays(2), priority: 'urgent' });
+    const e = mine.id;
+    const notice = await pool.one('notifications', { tenant_id: t.id, membership_id: kunalMember, kind: 'learning.assigned', title: { $regex: 'Customer Care' } });
+    expect(notice!.title).toContain('optional');
+    expect(notice!.body).toContain('Finish before the audit.');
+    // Not before the start date.
+    expect((await as('kunal').post(`/learning/my/${e}/items/v1/progress`).send({ action: 'complete', seconds: 1 })).body.error.code).toBe('not_started_yet');
+    await pool.tenant(t.id, (tx) => tx.collection('course_assignments').updateOne({ id: e }, { $set: { starts_on: null } }));
+    for (let pos = 10; pos <= 60; pos += 10) ok(await as('kunal').post(`/learning/my/${e}/items/v1/progress`).send({ action: 'heartbeat', position: pos, duration: 60, seconds: 10 }), 201);
+
+    let p = ok(await as('kunal').get(`/learning/my/${e}`));
+    expect(p).toMatchObject({ instructions: 'Watch both lessons, then take the test.', assignNote: 'Finish before the audit.', mandatory: false, maxAttempts: 2 });
+    expect(p.blocks[0]).toMatchObject({ subject: 'Greeting', keynotes: 'Smile\nUse their name', comments: 'Filmed at the Pune office', instructions: 'Take notes' });
+    // The assigner gave two tries though the quiz allows one.
+    expect(p.blocks[1].settings).toMatchObject({ maxAttempts: 2, passMarks: 40 });
+
+    // Attempt 1: 7 right (35) and an answer for the written question; marked 3 of 5 = 38 < 40: reattempt.
+    const url = `/learning/my/${e}/items/test/attempts`;
+    const all = (right: number) => Object.fromEntries(['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((k, i) => [k, [i < right ? 'a' : 'b']]));
+    const a1 = ok(await as('kunal').post(url), 201);
+    ok(await as('kunal').post(`${url}/submit`).send({ attemptId: a1.attemptId, answers: { ...all(7), w: 'Listen and apologise.' } }), 201);
+    const pending = ok(await as('owner').get('/learning/reviews/attempts')).find((x: { quizTitle: string }) => x.quizTitle === 'Final test');
+    ok(await as('owner').post(`/learning/reviews/attempts/${pending.id}`).send({ marks: { w: 3 }, feedback: 'Close.', remarks: { w: 'Also offer a fix.', '2': 'Re-read lesson 1' } }), 201);
+    p = ok(await as('kunal').get(`/learning/my/${e}`));
+    expect(p.stage).toBe('failed');
+    const t1 = p.blocks[1].attempts[0];
+    expect(t1).toMatchObject({ earned: 38, total: 50, passed: false, feedback: 'Close.' });
+    expect(t1.remarks).toEqual(expect.arrayContaining([expect.objectContaining({ question: 'How do you calm an angry customer?', remark: 'Also offer a fix.', earned: 3, marks: 5 })]));
+    expect((await pool.one('notifications', { tenant_id: t.id, membership_id: kunalMember, kind: 'learning.failed', title: { $regex: 'Customer Care' } }))!.title).toMatch(/^Reattempt required/);
+
+    // Attempt 2: 8 right (40) and 2 for the written answer = 42 of 50: passes on marks (84%).
+    const a2 = ok(await as('kunal').post(url), 201);
+    ok(await as('kunal').post(`${url}/submit`).send({ attemptId: a2.attemptId, answers: { ...all(8), w: 'Listen, apologise and fix it.' } }), 201);
+    const pending2 = ok(await as('owner').get('/learning/reviews/attempts')).find((x: { quizTitle: string }) => x.quizTitle === 'Final test');
+    ok(await as('owner').post(`/learning/reviews/attempts/${pending2.id}`).send({ marks: { w: 2 } }), 201);
+    p = ok(await as('kunal').get(`/learning/my/${e}`));
+    expect(p).toMatchObject({ stage: 'passed', status: 'completed' });
+    // No third try was needed; a third would have been refused.
+    const cert = await pool.one('learning_certificates', { tenant_id: t.id, course_assignment_id: e });
+    expect([Number(cert!.marks_earned), Number(cert!.marks_total)], JSON.stringify(cert)).toEqual([42, 50]);
+    const pdf = await as('kunal').get(`/learning/my/${e}/certificate.pdf`).buffer(true);
+    expect(pdf.status).toBe(200);
+
+    // Reports by reporting manager.
+    const rep = ok(await as('owner').get(`/learning/reports?managerId=${emp.priya}&moduleId=${id}`));
+    expect(rep.rows).toHaveLength(1);
+    expect(rep.managers.map((m: { id: string }) => m.id)).toContain(emp.priya);
+
+    // An expired module cannot be assigned again.
+    await pool.tenant(t.id, (tx) => tx.collection('courses').updateOne({ id }, { $set: { expires_on: inDays(-1) } }));
+    expect((await as('owner').post(`/learning/modules/${id}/assign`).send({ audience: { employeeIds: [emp.priya] } })).body.error.code).toBe('module_expired');
+  });
 });

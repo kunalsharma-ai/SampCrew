@@ -1,7 +1,7 @@
 'use client';
 import { BLOCK_LABEL } from '@crew/contracts';
 import { Alert, Badge, Button, Card, CardBody, Field, Input, Textarea, buttonClass, cn } from '@crew/ui';
-import { Award, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Circle, Download, ExternalLink, FileText, Lock, Paperclip, ShieldCheck, Target, X } from 'lucide-react';
+import { Award, CalendarClock, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Circle, Download, ExternalLink, FileText, Lightbulb, Lock, MessageSquareText, NotebookPen, Paperclip, ShieldCheck, Sparkles, Target, Trophy, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
@@ -191,6 +191,74 @@ function Finished({ view, celebrate }: { view: PlayerView; celebrate: boolean })
   );
 }
 
+/** Subject, key notes, instructions, comments and reference the course author added to a learning item. */
+function ItemNotes({ block }: { block: PlayerBlock }) {
+  const keynotes = (block.keynotes ?? '').split('\n').map((x) => x.replace(/^[-•*]\s*/, '').trim()).filter(Boolean);
+  if (!block.subject && !keynotes.length && !block.instructions && !block.comments && !block.reference) return null;
+  return (
+    <div className="ln-rise grid gap-3 rounded-xl border border-border bg-bg-subtle/60 p-4 text-[0.8125rem]" data-testid="item-notes">
+      {block.subject && <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-accent"><Sparkles className="size-3.5" aria-hidden />{block.subject}</p>}
+      {block.instructions && <p className="flex items-start gap-2"><NotebookPen className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden /><span className="whitespace-pre-line">{block.instructions}</span></p>}
+      {keynotes.length > 0 && (
+        <div>
+          <p className="mb-1.5 inline-flex items-center gap-1.5 font-semibold"><Lightbulb className="size-4 text-amber-500" aria-hidden />Key notes</p>
+          <ul className="grid gap-1.5">{keynotes.map((k, i) => <li key={i} className="ln-rise flex items-start gap-2" style={{ ['--i' as string]: i }}><span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-accent" aria-hidden />{k}</li>)}</ul>
+        </div>
+      )}
+      {block.comments && <p className="flex items-start gap-2 text-fg-muted"><MessageSquareText className="mt-0.5 size-4 shrink-0" aria-hidden /><span className="whitespace-pre-line">{block.comments}</span></p>}
+      {block.reference && <p className="text-xs text-fg-subtle">Reference: {block.reference}</p>}
+    </div>
+  );
+}
+
+/**
+ * The moment a learner passes: a short animated sequence (congratulations, their score, then their real certificate
+ * sliding in) with buttons to open or download it. Reduced-motion users see it all at once.
+ */
+function Achievement({ view, onClose }: { view: PlayerView; onClose: () => void }) {
+  const last = view.blocks.flatMap((b) => b.attempts ?? []).filter((t) => t.passed).sort((a, b) => (b.earned ?? 0) / (b.total || 1) - (a.earned ?? 0) / (a.total || 1))[0];
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="achievement-title" data-testid="achievement">
+      <Confetti />
+      <div className="ln-pop relative grid w-full max-w-3xl gap-5 overflow-hidden rounded-3xl bg-surface-raised p-6 text-center shadow-2xl sm:p-8">
+        <span aria-hidden className="pointer-events-none absolute -left-16 -top-16 size-56 rounded-full bg-amber-300/25 blur-2xl" />
+        <span aria-hidden className="pointer-events-none absolute -bottom-20 -right-10 size-64 rounded-full bg-accent/20 blur-2xl" />
+        <button type="button" onClick={onClose} className="absolute right-3 top-3 rounded-full p-2 text-fg-muted hover:bg-bg-subtle" aria-label="Close"><X className="size-5" /></button>
+        <span className="ln-pop relative mx-auto grid size-20 place-items-center rounded-full bg-gradient-to-br from-amber-300 to-amber-500 text-amber-950 shadow-lg ring-8 ring-amber-300/25"><Trophy className="size-10" aria-hidden /></span>
+        <div className="ln-rise ln-step relative grid gap-1" style={{ ['--i' as string]: 2 }}>
+          <h2 id="achievement-title" className="text-2xl font-bold sm:text-3xl">Congratulations!</h2>
+          <p className="text-base text-fg-muted sm:text-lg">You have successfully completed your training.</p>
+          <p className="text-sm font-medium text-accent">{view.title}</p>
+        </div>
+        <div className="ln-rise ln-step relative mx-auto flex flex-wrap items-center justify-center gap-3" style={{ ['--i' as string]: 4 }} data-testid="achievement-score">
+          {last?.earned !== undefined && last?.earned !== null && last.total ? (
+            <span className="rounded-2xl bg-success/10 px-4 py-2 text-success"><span className="text-2xl font-bold tabular-nums">{last.earned}</span><span className="text-sm"> / {last.total} marks</span></span>
+          ) : null}
+          {view.scorePercent !== null && <span className="rounded-2xl bg-accent/10 px-4 py-2 text-accent"><span className="text-2xl font-bold tabular-nums">{view.scorePercent}%</span><span className="text-sm"> score</span></span>}
+        </div>
+        {view.certificateNo && (
+          <div className="ln-reveal relative mx-auto w-full max-w-xl" style={{ ['--i' as string]: 6 }}>
+            <div className="overflow-hidden rounded-2xl border-4 border-amber-300/70 bg-white shadow-xl">
+              <iframe title="Your certificate" src={`/learning-certificates/${view.id}?view=1#toolbar=0&navpanes=0&view=Fit`} className="aspect-[1.414] w-full" data-testid="achievement-certificate" />
+            </div>
+            <p className="mt-2 text-xs text-fg-muted">Certificate {view.certificateNo}</p>
+          </div>
+        )}
+        <div className="ln-rise ln-step relative flex flex-wrap justify-center gap-2" style={{ ['--i' as string]: 8 }}>
+          {view.certificateNo && <a href={`/learning-certificates/${view.id}`} className={buttonClass('primary')} data-testid="achievement-download"><Download className="size-4" aria-hidden />Download certificate</a>}
+          {view.certificateNo && <Link href={`/learning/my/${view.id}/certificate`} className={buttonClass('secondary')}><Award className="size-4" aria-hidden />View certificate</Link>}
+          <Button variant="ghost" onClick={onClose}>Back to the course</Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function Player({ initial, startAt }: { initial: PlayerView; startAt?: string }) {
   const router = useRouter();
   const [view, setView] = useState(initial);
@@ -202,6 +270,7 @@ export function Player({ initial, startAt }: { initial: PlayerView; startAt?: st
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [celebrate, setCelebrate] = useState(false);
+  const [showAchievement, setShowAchievement] = useState(false);
   const [unlocked, setUnlocked] = useState(false);
   const shownAt = useRef(Date.now());
   const open = OPEN_STATUSES.includes(view.status);
@@ -218,6 +287,7 @@ export function Player({ initial, startAt }: { initial: PlayerView; startAt?: st
     if (v.status === 'completed' && !wasCompleted.current) {
       wasCompleted.current = true;
       setCelebrate(true);
+      if (v.stage === 'passed' || v.certificateNo) setShowAchievement(true);
       router.refresh();
     }
   }, [router]);
@@ -249,7 +319,15 @@ export function Player({ initial, startAt }: { initial: PlayerView; startAt?: st
 
   return (
     <div className="grid gap-5">
+      {showAchievement && <Achievement view={view} onClose={() => setShowAchievement(false)} />}
       <CourseHeader view={view} />
+      {view.startsOn && <Alert tone="info"><CalendarClock className="mr-1 inline size-4" aria-hidden />This learning starts on {dateLabel(view.startsOn)}. You can look through it now and begin from that day.</Alert>}
+      {(view.instructions || view.assignNote) && (
+        <div className="ln-rise grid gap-2 rounded-2xl border border-accent/25 bg-accent/5 p-4 text-[0.8125rem]" data-testid="training-instructions">
+          {view.instructions && <p className="whitespace-pre-line"><span className="font-semibold">How to take this training: </span>{view.instructions}</p>}
+          {view.assignNote && <p className="whitespace-pre-line text-fg-muted"><span className="font-semibold text-fg">Note from HR: </span>{view.assignNote}</p>}
+        </div>
+      )}
       {(view.status === 'completed' || view.stage === 'passed') && <Finished view={view} celebrate={celebrate} />}
       {unlocked && view.status !== 'completed' && nextAssessment >= 0 && nextAssessment !== index && (
         <div className="ln-pop flex flex-wrap items-center gap-3 rounded-2xl border border-accent/40 bg-accent/10 p-4" data-testid="assessment-unlocked">
@@ -296,6 +374,7 @@ export function Player({ initial, startAt }: { initial: PlayerView; startAt?: st
             </div>
             <CardBody className="grid gap-4">
               {block.description && <p className="whitespace-pre-line text-[0.8125rem] text-fg-muted">{block.description}</p>}
+              <ItemNotes block={block} />
               {block.kind === 'quiz' ? <QuizRunner key={block.id} enrolmentId={view.id} block={block} open={open} locked={!!block.locked} onView={onView} />
                 : block.kind === 'assignment' ? <AssignmentPanel key={block.id} enrolmentId={view.id} block={block} open={open} locked={!!block.locked} onView={onView} />
                 : <Content key={block.id} block={block} report={report} open={open} />}

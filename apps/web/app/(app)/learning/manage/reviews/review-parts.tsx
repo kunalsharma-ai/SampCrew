@@ -53,6 +53,7 @@ function AttemptCard({ a, ai }: { a: PendingAttempt; ai: boolean }) {
   const { pending, notice, run } = useRunner();
   const [marks, setMarks] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState('');
+  const [remarks, setRemarks] = useState<Record<string, string>>({});
   const [hints, setHints] = useState<Record<string, { marks: number; reason: string }>>({});
   const [asking, setAsking] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
@@ -89,11 +90,12 @@ function AttemptCard({ a, ai }: { a: PendingAttempt; ai: boolean }) {
               </p>
             )}
             <Field label={`Marks (out of ${q.marks})`} className="max-w-40">{(p) => <Input {...p} type="number" min={0} max={q.marks} step={0.5} value={marks[q.id] ?? ''} onChange={(e) => setMarks({ ...marks, [q.id]: e.target.value })} />}</Field>
+            <Field label="Remark for the learner" hint="Optional">{(p) => <Input {...p} maxLength={1000} value={remarks[q.id] ?? ''} onChange={(e) => setRemarks({ ...remarks, [q.id]: e.target.value })} data-testid="grade-remark" />}</Field>
           </div>
         ))}
         <Field label="Feedback" hint="Optional">{(p) => <Textarea {...p} rows={2} value={feedback} onChange={(e) => setFeedback(e.target.value)} />}</Field>
         {notice && <Alert tone={notice.tone}>{notice.text}</Alert>}
-        <Button size="sm" className="w-fit" loading={pending} disabled={!complete} onClick={() => run(() => gradeAttemptAction(a.id, Object.fromEntries(Object.entries(marks).map(([k, v]) => [k, Number(v)])), feedback.trim()))}>Save marks</Button>
+        <Button size="sm" className="w-fit" loading={pending} disabled={!complete} onClick={() => run(() => gradeAttemptAction(a.id, Object.fromEntries(Object.entries(marks).map(([k, v]) => [k, Number(v)])), feedback.trim(), Object.fromEntries(Object.entries(remarks).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v))))}>Save marks</Button>
       </CardBody>
     </Card>
   );

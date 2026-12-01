@@ -83,6 +83,8 @@ export class CertificatesService {
       title: c.title, presentedText: c.presentedText, bodyText: c.bodyText,
       employeeName: cert.employee_name as string, courseTitle: cert.course_title as string, category: (cert.category as string) ?? '',
       completedOn: cert.completed_on as string, scorePercent: cert.score_percent === null || cert.score_percent === undefined ? null : Math.round(Number(cert.score_percent)),
+      marksEarned: cert.marks_earned === null || cert.marks_earned === undefined ? null : Number(cert.marks_earned),
+      marksTotal: cert.marks_total === null || cert.marks_total === undefined ? null : Number(cert.marks_total), subject: (cert.subject as string | undefined) ?? '',
       showScore: c.showScore, certificateNo: cert.certificate_no as string, verifyUrl: this.verifyUrl(cert.verify_code as string),
       primaryColor: HEX.test(primary) ? primary : '#1F3A93', accentColor: c.accentColor, layout: c.layout,
       signatoryName: c.signatoryName, signatoryTitle: c.signatoryTitle,
@@ -177,7 +179,7 @@ export class CertificatesService {
       const tenant = await tx.collection('tenants').findOne({}, { projection: { name: 1 } });
       const sample: Doc = {
         certificate_no: 'PREVIEW-0001', verify_code: 'PREVIEW', employee_name: me ? displayName(me as never) : 'Learner name', course_title: 'Course title',
-        category: 'Category', company_name: design.companyName || String(tenant?.name ?? ''), completed_on: new Date().toISOString().slice(0, 10), score_percent: 92,
+        category: 'Category', company_name: design.companyName || String(tenant?.name ?? ''), completed_on: new Date().toISOString().slice(0, 10), score_percent: 92, marks_earned: 46, marks_total: 50, subject: 'Subject',
       };
       return { fileName: 'certificate-preview.pdf', content: await renderCertificate(await this.data(tx, sample, design)) };
     });

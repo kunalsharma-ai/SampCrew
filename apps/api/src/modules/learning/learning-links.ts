@@ -47,7 +47,8 @@ export async function enrolmentFacts(tx: TenantTx, a: Doc, blocks: ContentBlock[
     const used = attempts.filter((t) => t.block_id === q.id && !t.result_held && t.status === 'graded');
     if (!used.length || used.some((t) => t.passed)) return false;
     const all = attempts.filter((t) => t.block_id === q.id).length;
-    return !q.settings.allowRetake || (q.settings.maxAttempts > 0 && all >= q.settings.maxAttempts);
+    const tries = (a.max_attempts as number | null | undefined) ?? q.settings.maxAttempts;
+    return !q.settings.allowRetake || (tries > 0 && all >= tries);
   }) || [...lastSub.values()].some((s) => s === 'rejected');
   const failedLatest = quizzes.some((q) => {
     if (state[q.id]?.passed === true) return false;
@@ -128,6 +129,14 @@ export function verifyCode(): string {
   return [...randomBytes(16)].map((b) => alphabet[b % alphabet.length]).join('');
 }
 
+/** The marks behind a passed course: the best passing attempt of its final (or only) quiz, e.g. 45 of 50. */
+async function marksOf(tx: TenantTx, a: Doc): Promise<{ marks_earned: number | null; marks_total: number | null }> {
+  const attempts = await tx.collection('learning_quiz_attempts').find({ assignment_id: a.id, status: 'graded', passed: true });
+  const best = attempts.map((t) => (t.result ?? {}) as { earned?: number; total?: number }).filter((r) => typeof r.earned === 'number' && typeof r.total === 'number')
+    .sort((x, y) => y.earned! / (y.total || 1) - x.earned! / (x.total || 1))[0];
+  return { marks_earned: best?.earned ?? null, marks_total: best?.total ?? null };
+}
+
 /** Records the certificate of a passed enrolment once, with what it says frozen at the time it is issued. */
 export async function issueCertificate(tx: TenantTx, a: Doc, course: Doc, title: string) {
   if (!a.certificate_no) return null;
@@ -143,5 +152,6 @@ export async function issueCertificate(tx: TenantTx, a: Doc, course: Doc, title:
     certificate_no: a.certificate_no, verify_code: verifyCode(), course_assignment_id: a.id, course_id: a.course_id, employee_id: a.employee_id,
     employee_name: e ? displayName(e as never) : '', course_title: title, category: String(course.category ?? ''), company_name: certificate.companyName || String(tenant?.name ?? ''),
     completed_on: a.completed_on ?? todayIso(), score_percent: a.score_percent ?? null, version: a.version ?? null, issued_at: new Date(),
+    subject: String(course.topic ?? ''), ...(await marksOf(tx, a)),
   });
 }
