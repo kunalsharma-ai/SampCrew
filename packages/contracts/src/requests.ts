@@ -361,6 +361,8 @@ export interface RequestView {
   /** The type's own fields (work location, correction, extra hours, remarks) and which form the request used. */
   details: RequestDetails;
   formKey: string;
+  /** The values of fields added to this request's form in Form management (label and value, in the form's order). */
+  formExtras?: { key: string; label: string; value: string }[];
   /** Approved requests: the latest approved-request email, when one was sent. */
   confirmation?: { id: string; status: 'sending' | 'sent' | 'failed' | 'not_sent'; sentAt: string | null; createdAt: string } | null;
   /** Leave cancellation: the leave it cancels. */

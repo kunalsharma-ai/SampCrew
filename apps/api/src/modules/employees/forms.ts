@@ -81,6 +81,13 @@ export async function saveFormExtras(tx: TenantTx, key: FormKey, recordId: strin
   else await tx.collection('form_values').insert({ form_key: key, record_id: recordId, values: keep });
 }
 
+/** The added-field values stored for one record (null when it has none). */
+export async function formValuesOf(tx: TenantTx, key: FormKey | undefined, recordId: string): Promise<Record<string, string> | null> {
+  if (!key) return null;
+  const row = await tx.collection('form_values').findOne({ form_key: key, record_id: recordId });
+  return (row?.values as Record<string, string> | undefined) ?? null;
+}
+
 /** The added-field values of some records, as label and value, in the form's order (deleted fields left out). */
 export async function formExtrasFor(tx: TenantTx, key: FormKey, recordIds: readonly string[]): Promise<Map<string, { key: string; label: string; value: string }[]>> {
   const out = new Map<string, { key: string; label: string; value: string }[]>();

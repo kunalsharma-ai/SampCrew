@@ -1,8 +1,8 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import {
-  REQUEST_KIND_DEFS, REQUEST_WORKFLOW_LABELS, defaultRequestCategories, requestDetailsProblems, requestFormKey, leaveRef, requestDateLabel, requestDays, requestRef, requestSettingsInput,
+  REQUEST_FORM_OF, REQUEST_KIND_DEFS, REQUEST_WORKFLOW_LABELS, defaultRequestCategories, requestFormKey, leaveRef, requestDateLabel, requestDays, requestRef, requestSettingsInput,
   requestStatusMessage, requestTitle, requestWhen,
-  type LeaveDuration, type LeaveRequestInput, type RequestDetails, type RequestApprovalsQuery, type RequestApproverStatus, type RequestCategory, type RequestDecisionInput,
+  type LeaveDuration, type LeaveRequestInput, type RequestDetails, type RequestFormKey, type RequestApprovalsQuery, type RequestApproverStatus, type RequestCategory, type RequestDecisionInput,
   type RequestEventView, type RequestInput, type RequestKind, type RequestKindDef, type RequestLeaveInput, type RequestPerson, type RequestResubmitInput,
   type RequestSettings, type RequestSettingsInput, type RequestStatus, type RequestView, type RequestWorkflow,
 } from '@crew/contracts';
@@ -22,6 +22,7 @@ import { memberIdentities } from '../communication/identity';
 import type { UploadedFile } from '../documents/documents.service';
 import { displayName } from '../employees/employee-view';
 import { employeeAttrs } from '../employees/employee-attrs';
+import { checkFormRules, formExtrasFor, formValuesOf, saveFormExtras } from '../employees/forms';
 import { LeaveService } from '../leave/leave.service';
 import { leaveApplicationEmail } from './leave-application-email';
 import { syncRequestEmails } from './request-email-delivery';
@@ -922,7 +923,7 @@ export class RequestsService implements OnModuleInit {
     const leaveOf = new Map(leaves.map((l) => [l.id as string, l]));
     const today = todayUtc();
     const person = (m: string) => people.get(m) ?? { ...NOBODY, membershipId: m };
-    return rows.map((r) => {
+    const views = rows.map((r) => {
       const kind = (REQUEST_KIND_DEFS[r.kind as RequestKind] ? r.kind : 'leave') as RequestKind;
       const def = defOf(kind);
       const workflow = ((r.workflow as RequestWorkflow | undefined) ?? 'all');
@@ -983,6 +984,13 @@ export class RequestsService implements OnModuleInit {
         createdAt: iso(r.created_at)!, updatedAt: iso(r.updated_at ?? r.created_at)!, decidedAt: iso(r.decided_at), cancelReason: r.cancel_reason ?? null,
       } satisfies RequestView;
     });
+    // The values of fields added to each request form in Form management, in the form's order.
+    for (const fk of new Set(views.map((v) => REQUEST_FORM_OF[v.formKey as RequestFormKey]).filter((k): k is NonNullable<typeof k> => !!k))) {
+      const mine = views.filter((v) => REQUEST_FORM_OF[v.formKey as RequestFormKey] === fk);
+      const values = await formExtrasFor(tx, fk, mine.map((v) => v.id as string));
+      for (const v of mine) (v as RequestView).formExtras = values.get(v.id as string) ?? [];
+    }
+    return views as RequestView[];
   }
 
   /** My Requests: the caller's own requests, newest first, with counts for the tabs. */
