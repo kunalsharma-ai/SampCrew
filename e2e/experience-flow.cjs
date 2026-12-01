@@ -139,16 +139,20 @@ function leaveDay() {
     await sup.getByRole('button', { name: 'Add Leave to favourites' }).count().then((n) => expect(n === 0, 'favourite stars should hide in the icon rail'));
     await sup.getByRole('button', { name: 'Expand sidebar' }).click();
     await sup.getByRole('button', { name: 'Collapse sidebar' }).waitFor();
-    // The link's name carries its unread marker once a leave notice arrives ("Leave 1 unread notification").
-    const leaveLink = sup.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^My leave( \d+ unread notifications?)?$/ });
-    if (!(await leaveLink.isVisible())) await sup.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Leave Management/ }).first().click();
+    // Leave is one Leave Management link for an Employee Workspace (30 November 2026 menu), or "My leave" inside the
+    // Leave Management fold-out when there is more than one leave page.
+    const mainNav = sup.getByRole('navigation', { name: 'Main' });
+    const leaveLink = mainNav.locator('a[href="/leave"]').first();
+    if (!(await leaveLink.isVisible())) await mainNav.getByRole('button', { name: /^Leave Management/ }).first().click();
     await leaveLink.hover();
-    await sup.getByRole('button', { name: 'Add My leave to favourites' }).click();
+    const star = mainNav.getByRole('button', { name: /^Add (My leave|Leave Management) to favourites$/ }).first();
+    const leaveName = (await star.getAttribute('aria-label')).replace(/^Add | to favourites$/g, '');
+    await star.click();
     const favs = sup.getByRole('list', { name: 'Favourites' });
-    await favs.getByRole('link', { name: 'My leave' }).waitFor();
+    await favs.getByRole('link', { name: leaveName }).waitFor();
     await sup.waitForTimeout(500);
     await sup.reload();
-    await favs.getByRole('link', { name: 'My leave' }).waitFor();
+    await favs.getByRole('link', { name: leaveName }).waitFor();
     ok('focus mode and the sidebar toggled by keyboard; Leave starred into Favourites and kept after a reload');
 
     // 5. Command palette: a person on the team, then a theme by name.
