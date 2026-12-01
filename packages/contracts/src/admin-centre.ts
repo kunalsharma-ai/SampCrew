@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { CENTRAL_GROUP } from './attendance-overview';
 import { FORMS_SWITCH } from './forms';
 import { HIERARCHY_SWITCH } from './org-hierarchy';
+import { DELETE_AREA_LIST, deleteSwitchKey } from './delete-permissions';
 
 /**
  * Admin Control Centre (1 December 2026, Kunal): the Super Workspace is the client's super admin, not a place where
@@ -55,6 +56,11 @@ export interface AdminAreaDef {
   hrSwitch: string | null;
   /** Why the area is never handed over, when hrSwitch is null. */
   superOnlyReason?: string;
+  /**
+   * An area handed over part by part (Delete permissions, 1 December 2026): one Workspace Permissions switch per part,
+   * per HR Workspace. hrSwitch stays null.
+   */
+  hrSwitches?: readonly { key: string; label: string; description: string }[];
 }
 
 export const ADMIN_AREAS: readonly AdminAreaDef[] = [
@@ -115,6 +121,13 @@ export const ADMIN_AREAS: readonly AdminAreaDef[] = [
     hrSwitch: 'perm.learning:configure',
   },
   {
+    key: 'deletes', title: 'Delete permissions and Delete centre', group: 'access', features: [], href: '/settings/delete-centre',
+    description: 'Delete anything, one by one, ticked or all at once, with your password; clear single fields on employee records; restore any delete for 30 days. Choose per HR Workspace what its people may delete.',
+    links: [{ label: 'Recently deleted', href: '/settings/recently-deleted' }, { label: 'Employee fields', href: '/settings/delete-centre?tab=fields' }],
+    hrSwitch: null,
+    hrSwitches: DELETE_AREA_LIST.filter((a) => a.levels.includes('hr')).map((a) => ({ key: deleteSwitchKey(a.key), label: a.label, description: a.description })),
+  },
+  {
     key: 'permissions', title: 'Workspace Permissions', group: 'access', features: [], href: '/settings/workspace-permissions',
     description: 'What HR Workspace and Employee Workspace people may do, category by category, and which areas here an HR Workspace may change.',
     hrSwitch: null, superOnlyReason: 'An HR Workspace can never give itself more access.',
@@ -163,6 +176,8 @@ export interface AdminAreaView {
   hrSwitch: string | null;
   superOnlyReason: string | null;
   handOver: AdminHandOver[];
+  /** Areas handed over part by part: each part's switch and who has it. */
+  switches: { key: string; label: string; description: string; handOver: AdminHandOver[] }[];
   /** A short figure about the area (for example "7 of 9 request types on"). */
   summary: string | null;
 }
@@ -180,5 +195,7 @@ export const adminHandOverInput = z.object({
   area: z.string().regex(/^[a-z_]{2,40}$/),
   groupId: z.union([z.literal(CENTRAL_GROUP), z.uuid()]),
   on: z.boolean(),
+  /** For an area handed over part by part: which part (its switch key). */
+  switch: z.string().regex(/^[a-z_.:]{2,60}$/).optional(),
 }).strict();
 export type AdminHandOverInput = z.infer<typeof adminHandOverInput>;

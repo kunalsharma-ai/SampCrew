@@ -65,6 +65,14 @@ export interface DeleteAction {
   label: string;
   /** Only when the body asks for it (archiving through a status change, a bulk archive). null matches a field left out. */
   when?: { field: string; values: readonly (string | boolean | null)[] };
+  /** The area comes from the record kind named in the body (`kind`): the Delete centre's bulk delete. */
+  areaFromKind?: boolean;
+  /** The record kind it deletes (Recently deleted shows it). */
+  kind?: string;
+  /** Deletes many records at once with one password (Recently deleted keeps them as one batch). */
+  bulk?: boolean;
+  /** Clears field values on records it keeps (Recently deleted puts the values back). */
+  fields?: boolean;
 }
 
 /**
@@ -82,9 +90,11 @@ export interface RecordDeleteKind {
   label: string;
   /** What else goes with it, for the confirmation text. */
   alsoDeletes?: string;
+  /** Not listed in the Delete centre (a person's own items). */
+  ownOnly?: boolean;
 }
 
-const k = (kind: string, area: DeleteArea, label: string, alsoDeletes?: string): RecordDeleteKind => ({ kind, area, label, ...(alsoDeletes ? { alsoDeletes } : {}) });
+const k = (kind: string, area: DeleteArea, label: string, alsoDeletes?: string, extra: Partial<RecordDeleteKind> = {}): RecordDeleteKind => ({ kind, area, label, ...(alsoDeletes ? { alsoDeletes } : {}), ...extra });
 
 export const RECORD_DELETE_KINDS: readonly RecordDeleteKind[] = [
   // people
@@ -95,14 +105,26 @@ export const RECORD_DELETE_KINDS: readonly RecordDeleteKind[] = [
   k('onboarding-checklist', 'people', 'Onboarding checklist', 'the document requests in it'),
   k('onboarding-library-request', 'people', 'Onboarding library request'),
   k('privacy-request', 'people', 'Privacy request', 'its export file'),
+  k('employee-document', 'people', 'Employee document', 'its file'),
+  k('employee-skill', 'people', 'Employee skill'),
+  k('custom-field', 'people', 'Custom field', 'every value and file saved in it'),
   // organization
   k('master-value', 'organization', 'Master data value'),
+  k('department', 'organization', 'Department'),
+  k('location', 'organization', 'Location'),
+  k('business-unit', 'organization', 'Business unit'),
+  k('legal-entity', 'organization', 'Legal entity'),
+  k('designation', 'organization', 'Designation (job title)'),
+  k('hierarchy-node', 'organization', 'Organization Hierarchy box', 'every box below it (people stay in Employees)'),
   // leave
   k('leave-request', 'leave', 'Leave request', 'its approval and the days it took from the balance, which come back'),
   k('leave-adjustment', 'leave', 'Leave balance adjustment', 'the days it added or took away'),
   k('leave-allocation', 'leave', 'Leave allocation'),
   k('leave-policy', 'leave', 'Leave policy'),
   k('comp-off-request', 'leave', 'Comp-off request', 'the days it credited'),
+  k('leave-type', 'leave', 'Leave type', 'its versions'),
+  k('holiday-calendar', 'leave', 'Holiday calendar', 'its holidays'),
+  k('holiday', 'leave', 'Holiday'),
   // attendance
   k('attendance-day', 'attendance', 'Attendance record of a day', 'the punches of that day'),
   k('attendance-correction', 'attendance', 'Attendance correction', 'its approval'),
@@ -113,9 +135,14 @@ export const RECORD_DELETE_KINDS: readonly RecordDeleteKind[] = [
   k('attendance-penalty', 'attendance', 'Attendance penalty'),
   k('attendance-kiosk', 'attendance', 'Attendance kiosk'),
   k('attendance-lock', 'attendance', 'Attendance period lock'),
+  k('shift-template', 'attendance', 'Shift template'),
+  k('work-site', 'attendance', 'Approved work site'),
   // payroll
   k('payroll-run', 'payroll', 'Payroll run (not finalised)', 'its payslip drafts and adjustments'),
   k('expense-claim', 'payroll', 'Expense claim', 'its receipt and approval'),
+  k('salary-component', 'payroll', 'Salary component'),
+  k('salary-structure', 'payroll', 'Salary structure', 'its lines'),
+  k('expense-category', 'payroll', 'Expense category'),
   // recruitment
   k('requisition', 'recruitment', 'Job requisition', 'its job posting, applications, interviews and offers'),
   k('job-posting', 'recruitment', 'Job posting'),
@@ -127,34 +154,51 @@ export const RECORD_DELETE_KINDS: readonly RecordDeleteKind[] = [
   k('candidate-activity', 'recruitment', 'Candidate activity'),
   k('candidate-follow-up', 'recruitment', 'Candidate follow-up'),
   k('candidate-import', 'recruitment', 'Candidate import'),
+  k('pipeline-stage', 'recruitment', 'Pipeline stage'),
+  k('staffing-client', 'recruitment', 'Staffing client', 'its contacts'),
   // performance
   k('appraisal-cycle', 'performance', 'Appraisal cycle', 'every appraisal in it'),
   k('appraisal', 'performance', 'Appraisal'),
   k('review', 'performance', 'Performance review', 'its feedback'),
   k('recognition', 'performance', 'Recognition'),
   k('goal-checkin', 'performance', 'Goal check-in'),
+  k('goal', 'performance', 'Goal', 'its check-ins and key results'),
+  k('review-cycle', 'performance', 'Review cycle', 'its reviews'),
+  k('survey', 'performance', 'Survey', 'its invitations and answers'),
+  k('company-value', 'performance', 'Company value'),
+  k('appraisal-form', 'performance', 'Appraisal form'),
   // learning
   k('learning-file', 'learning', 'Learning file'),
   k('learning-enrolment', 'learning', 'Learning enrolment', 'progress and quiz attempts'),
+  k('learning-module', 'learning', 'Learning module or course', 'its versions, audiences, enrolments, progress, quiz attempts and submissions'),
+  k('learning-path', 'learning', 'Learning path', 'its enrolments'),
+  k('learning-category', 'learning', 'Learning category'),
   // documents
   k('document-request', 'documents', 'Document request', 'its history'),
   k('document-category', 'documents', 'Document category'),
   k('document-type', 'documents', 'Document type'),
+  k('onboarding-template', 'documents', 'Onboarding checklist template', 'its tasks'),
   // communication
   k('chat-conversation', 'communication', 'Chat conversation', 'every message and file in it'),
   k('helpdesk-case', 'communication', 'Helpdesk case', 'its messages and history'),
   k('help-query', 'communication', 'Help query', 'its messages'),
   k('email-template', 'communication', 'Email template'),
+  k('announcement', 'communication', 'Announcement', 'who read it'),
+  k('helpdesk-article', 'communication', 'Helpdesk article'),
+  k('communication-group', 'communication', 'Communication group'),
   // assets
   k('asset-category', 'assets', 'Asset category'),
   k('asset-assignment', 'assets', 'Asset assignment record'),
+  k('asset', 'assets', 'Asset', 'its assignments, history and files'),
   // settings
   k('api-key', 'settings', 'API key'),
   k('integration-connection', 'settings', 'Integration connection'),
   k('workflow', 'settings', 'Automation workflow', 'its versions and run history'),
   k('import-job', 'settings', 'Data import record'),
+  k('webhook', 'settings', 'Webhook', 'its deliveries'),
+  k('reward-rule', 'settings', 'Attendance reward rule'),
   // personal
-  k('notification', 'personal', 'Notification'),
+  k('notification', 'personal', 'Notification', undefined, { ownOnly: true }),
 ];
 
 export const RECORD_DELETE_KIND: Record<string, RecordDeleteKind> = Object.fromEntries(RECORD_DELETE_KINDS.map((x) => [x.kind, x]));
@@ -194,6 +238,7 @@ export const WORKSPACE_DELETE_ACTIONS: readonly DeleteAction[] = [
   d('org/locations/*', 'organization', 'Location'),
   d('org/departments/*', 'organization', 'Department'),
   d('designations/*', 'organization', 'Job title'),
+  d('org-hierarchy/nodes/*', 'organization', 'Organization Hierarchy box'),
   p('hr-workspaces/*/status', 'organization', 'HR Workspace (archive)', { field: 'status', values: ['archived'] }),
   // leave
   d('leave/types/*', 'leave', 'Leave type'),
@@ -272,8 +317,16 @@ export const WORKSPACE_DELETE_ACTIONS: readonly DeleteAction[] = [
   d('me/views/*', 'personal', 'Saved view'),
   d('iq/conversations/*', 'personal', 'AI conversation'),
   d('iq/conversations', 'personal', 'All AI conversations'),
+  // form fields and request types (Form management, Request types): deleted, with Bring back
+  d('forms/*/fields/*', 'settings', 'Form field'),
+  d('requests/types/*', 'settings', 'Request type'),
   // every other record (RECORD_DELETE_KINDS)
-  ...RECORD_DELETE_KINDS.map((x) => d(`records/${x.kind}/*`, x.area, x.label)),
+  ...RECORD_DELETE_KINDS.map((x) => ({ ...d(`records/${x.kind}/*`, x.area, x.label), kind: x.kind })),
+  // Delete centre: many records of one kind at once, and field values of employees
+  { method: 'POST', path: 'delete-centre/delete', area: 'settings', label: 'Records (bulk delete)', areaFromKind: true, bulk: true },
+  { method: 'POST', path: 'delete-centre/employee-fields/clear', area: 'people', label: 'Employee field values', fields: true },
+  // Recently deleted: delete a batch for good before its restore window ends
+  d('deleted/*', 'settings', 'Recently deleted item (for good)'),
 ];
 
 /** DELETE routes that do not delete a record, with the reason. No permission or password is asked for them. */
@@ -282,7 +335,6 @@ export const NOT_DELETE_ACTIONS: readonly { method: 'DELETE'; path: string; reas
   { method: 'DELETE', path: 'employees/drafts/*', reason: 'Discards your own unfinished hire form (no record was saved yet); also done automatically once the hire is saved' },
   { method: 'DELETE', path: 'billing/scheduled-change', reason: 'Cancels a plan change that has not happened yet' },
   { method: 'DELETE', path: 'workspace-permissions/templates/*', reason: 'Resets a permission template to its defaults' },
-  { method: 'DELETE', path: 'org-hierarchy/nodes/*', reason: 'Takes a box off the Organization Hierarchy chart; no employee or record is deleted (people stay in Employees), and the change is audited' },
   { method: 'DELETE', path: 'attendance/work-mode/saved-reports/*', reason: 'Removes one of your own saved report filters' },
   { method: 'DELETE', path: 'signatures/me/agents/*', reason: 'Disconnects your own Outlook signature add-in' },
   { method: 'DELETE', path: 'scim/v2/Users/*', reason: 'SCIM provisioning from the identity provider (token, no person signed in); it deactivates, never deletes' },
@@ -328,6 +380,10 @@ export function deleteActionFor(actions: readonly DeleteAction[], path: string, 
   const hits = actions.filter((a) => a.method === m && pathMatches(a.path, path));
   hits.sort((a, b) => a.path.split('*').length - b.path.split('*').length);
   for (const a of hits) {
+    if (a.areaFromKind) {
+      const kind = RECORD_DELETE_KIND[String((body as Record<string, unknown> | null | undefined)?.kind ?? '')];
+      return kind ? { ...a, area: kind.area, kind: kind.kind, label: `${kind.label} records (bulk delete)` } : a;
+    }
     if (!a.when) return a;
     const v = (body as Record<string, unknown> | null | undefined)?.[a.when.field] ?? null;
     if (a.when.values.includes(v as string | boolean | null)) return a;

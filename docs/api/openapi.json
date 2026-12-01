@@ -18507,6 +18507,10 @@
                   },
                   "on": {
                     "type": "boolean"
+                  },
+                  "switch": {
+                    "type": "string",
+                    "pattern": "^[a-z_.:]{2,60}$"
                   }
                 },
                 "required": [
@@ -20567,6 +20571,388 @@
               "type": "string"
             }
           },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/delete-centre/kinds": {
+      "get": {
+        "tags": [
+          "DeleteCentre"
+        ],
+        "summary": "Delete centre: every kind of record the person may delete, with how many they reach",
+        "operationId": "DeleteCentre_kinds",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/delete-centre/kinds/{kind}": {
+      "get": {
+        "tags": [
+          "DeleteCentre"
+        ],
+        "summary": "Delete centre: one page of the records of a kind (search with q)",
+        "operationId": "DeleteCentre_list",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/delete-centre/delete": {
+      "post": {
+        "tags": [
+          "DeleteCentre"
+        ],
+        "summary": "Delete the ticked records of a kind, or all of them (one password; restorable for 30 days from Recently deleted)",
+        "operationId": "DeleteCentre_bulk",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "ids": {
+                    "minItems": 1,
+                    "maxItems": 5000,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    }
+                  },
+                  "all": {
+                    "type": "boolean",
+                    "const": true
+                  },
+                  "q": {
+                    "type": "string",
+                    "maxLength": 100
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/delete-centre/employee-fields": {
+      "get": {
+        "tags": [
+          "DeleteCentre"
+        ],
+        "summary": "The fields that can be cleared on employee records (and custom fields), and the ones that stay",
+        "operationId": "DeleteCentre_fieldCatalogue",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/delete-centre/employee-fields/{employeeId}": {
+      "get": {
+        "tags": [
+          "DeleteCentre"
+        ],
+        "summary": "One employee's clearable fields and what is saved in them (bank and identity numbers masked)",
+        "operationId": "DeleteCentre_employeeFields",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "employeeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/delete-centre/employee-fields/clear": {
+      "post": {
+        "tags": [
+          "DeleteCentre"
+        ],
+        "summary": "Clear fields on chosen employees or everyone (one password; restorable for 30 days)",
+        "operationId": "DeleteCentre_clear",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "fields": {
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    }
+                  },
+                  "employeeIds": {
+                    "minItems": 1,
+                    "maxItems": 5000,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
+                  "all": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": [
+                  "fields"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/deleted": {
+      "get": {
+        "tags": [
+          "RecentlyDeleted"
+        ],
+        "summary": "Recently deleted: every delete of the company (Super Workspace) or your own, restorable for 30 days",
+        "operationId": "RecentlyDeleted_list",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/deleted/{id}/restore": {
+      "post": {
+        "tags": [
+          "RecentlyDeleted"
+        ],
+        "summary": "Restore a delete: what it removed comes back, what it changed gets its old values",
+        "operationId": "RecentlyDeleted_restore",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/deleted/{id}": {
+      "delete": {
+        "tags": [
+          "RecentlyDeleted"
+        ],
+        "summary": "Delete for good now, before the 30 days are over (Super Workspace, password)",
+        "operationId": "RecentlyDeleted_purge",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
           {
             "name": "id",
             "in": "path",
@@ -29707,6 +30093,53 @@
         }
       }
     },
+    "/api/v1/forms/{key}/fields/{field}": {
+      "delete": {
+        "tags": [
+          "Forms"
+        ],
+        "summary": "Delete one field from a form (password; Bring back under Deleted fields, or restore from Recently deleted)",
+        "operationId": "Forms_deleteField",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "field",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/leave/types": {
       "get": {
         "tags": [
@@ -33458,6 +33891,45 @@
             }
           }
         },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/requests/types/{key}": {
+      "delete": {
+        "tags": [
+          "Requests"
+        ],
+        "summary": "Delete a request type (password; can be brought back on Request types or restored from Recently deleted)",
+        "operationId": "Requests_deleteType",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success"

@@ -34,6 +34,7 @@ import { m0380FormFullControl } from './0380_form_full_control';
 import { m0400AdminControlCentre } from './0400_admin_control_centre';
 import { m0410OrgHierarchy } from './0410_org_hierarchy';
 import { m0420AccessSync } from './0420_access_sync';
+import { m0450DeleteCentre } from './0450_delete_centre';
 
 /** Every MongoDB migration, in order. Append new ones; never edit or reorder one that has shipped. */
 export const MONGO_MIGRATIONS: MongoMigration[] = [
@@ -72,4 +73,5 @@ export const MONGO_MIGRATIONS: MongoMigration[] = [
   m0400AdminControlCentre,
   m0410OrgHierarchy,
   m0420AccessSync,
+  m0450DeleteCentre,
 ];

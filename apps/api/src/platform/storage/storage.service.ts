@@ -5,6 +5,7 @@ import { dirname, resolve, sep } from 'node:path';
 import type { Readable } from 'node:stream';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { APP_CONFIG, type AppConfig } from '../config/config';
+import { requestContext } from '../context/request-context';
 import { safeEqual } from '../auth/crypto';
 import { Errors } from '../http/errors';
 import { PlatformIntegrationsService } from '../integrations/platform-integrations.service';
@@ -99,7 +100,21 @@ export class StorageService {
   }
 
   /** Deletes a stored file. Missing files are ignored (the goal is that the data is gone). */
+  /**
+   * Removes a stored file. During a password-confirmed delete the file is kept instead and named on the delete's
+   * Recently deleted batch, so a restore finds it again; it goes when the batch is purged (purge()).
+   */
   async remove(key: string) {
+    const batch = requestContext.get()?.deleteBatch;
+    if (batch) {
+      if (!batch.files.includes(key)) batch.files.push(key);
+      return;
+    }
+    await this.purge(key);
+  }
+
+  /** Removes a stored file now, whatever request is running (the Recently deleted purge). */
+  async purge(key: string) {
     await unlink(this.path(key)).catch((e: { code?: string }) => {
       if (e.code !== 'ENOENT') throw e;
     });

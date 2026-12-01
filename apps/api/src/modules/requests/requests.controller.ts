@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Put, Query, UploadedFile as File, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query, UploadedFile as File, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
   COMM_FILE_MAX_BYTES, confirmationEmailInput, leaveCancellationInput, requestApprovalsQuery, requestCancelInput, requestCommentInput, requestDecisionInput, requestInput, requestLeaveInput,
@@ -45,6 +45,12 @@ export class RequestsController {
   @Doc({ summary: 'Save the request settings (Super Workspace)', body: requestSettingsInput })
   saveSettings(@Body(new ZodPipe(requestSettingsInput)) body: RequestSettingsInput) {
     return this.requests.saveSettings(body);
+  }
+
+  @Delete('types/:key')
+  @Doc({ summary: 'Delete a request type (password; can be brought back on Request types or restored from Recently deleted)' })
+  deleteType(@Param('key') key: string) {
+    return this.requests.deleteType(key);
   }
 
   @Get('summary')
