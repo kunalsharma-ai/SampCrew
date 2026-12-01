@@ -98,6 +98,7 @@ export * from './workspace-permissions';
 export * from './access-sync';
 export * from './console';
 export * from './delete-permissions';
+export * from './delete-centre';
 export * from './company-profile';
 export * from './employee-record';
 export * from './page-access';

@@ -3072,6 +3072,71 @@ export const TABLES: Record<string, TableSpec> = {
       "CHECK ((length(category) <= 60))",
     ],
   },
+  delete_batches: {
+    // Recently deleted (1 December 2026): one row per password-confirmed delete (or bulk delete) of a workspace, with
+    // who did it and until when it can be restored. Its rows are in deleted_items; its files are removed when it is
+    // purged. Added by 0450.
+    access: "tenant", grants: ["delete", "insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      label: {"required": true, "type": "string"},
+      area: {"type": "string"},
+      kind: {"type": "string"},
+      source: {"default": "delete", "enum": ["delete", "bulk", "fields"], "required": true, "type": "string"},
+      level: {"enum": ["super", "hr", "employee"], "type": "string"},
+      deleted_by_membership_id: {"type": "uuid"},
+      deleted_by_name: {"type": "string"},
+      deleted_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      expires_at: {"required": true, "type": "timestamp"},
+      status: {"default": "in_bin", "enum": ["in_bin", "restored", "purged"], "required": true, "type": "string"},
+      items: {"default": 0, "required": true, "type": "int"},
+      summary: {"default": {"json": {}}, "required": true, "type": "json"},
+      files: {"default": {"json": []}, "required": true, "type": "string[]"},
+      restored_at: {"type": "timestamp"},
+      restored_by_membership_id: {"type": "uuid"},
+      purged_at: {"type": "timestamp"},
+      purged_by_membership_id: {"type": "uuid"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "delete_batches_pkey", "primary": true},
+    ],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
+    indexes: [
+      {"cols": [{"col": "tenant_id"}, {"col": "deleted_at", "desc": true}], "name": "delete_batches_recent"},
+      {"cols": [{"col": "status"}, {"col": "expires_at"}], "name": "delete_batches_expiry"},
+    ],
+    checks: [],
+  },
+  deleted_items: {
+    // Recently deleted (1 December 2026): what one delete did to one row, so it can be put back. op removed keeps the
+    // whole row, changed the fields as they were, inserted the id of a row it added. Written only by the database
+    // layer (packages/db recycle.ts), read back by a restore. Added by 0450.
+    access: "tenant", grants: ["delete", "insert", "select"], touch: false,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      batch_id: {"required": true, "type": "uuid"},
+      tx_order: {"default": 0, "required": true, "type": "int"},
+      seq: {"default": 0, "required": true, "type": "int"},
+      table_name: {"required": true, "type": "string"},
+      op: {"enum": ["removed", "changed", "inserted"], "required": true, "type": "string"},
+      row_id: {"type": "json"},
+      doc: {"type": "json"},
+      missing: {"type": "json"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "deleted_items_pkey", "primary": true},
+    ],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
+    indexes: [
+      {"cols": [{"col": "tenant_id"}, {"col": "batch_id"}], "name": "deleted_items_batch"},
+    ],
+    checks: [],
+  },
   departments: {
     access: "tenant", grants: ["delete", "insert", "select", "update"], touch: true, triggers: ["departments_no_cycle"],
     columns: {

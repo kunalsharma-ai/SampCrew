@@ -8,6 +8,12 @@ describe('Admin Control Centre contracts', () => {
   it('every area hands over through a real HR Workspace Permissions switch, the new ones off by default', () => {
     const items = workspacePermissionItems('hr');
     for (const a of ADMIN_AREAS) {
+      if (a.hrSwitches) {
+        // Handed over part by part (Delete permissions): every part is a real switch, off by default.
+        expect(a.hrSwitches.length, a.key).toBeGreaterThan(0);
+        for (const sw of a.hrSwitches) expect(items.find((i) => i.key === sw.key)?.default, `${a.key}: ${sw.key}`).toBe(false);
+        continue;
+      }
       if (a.hrSwitch === null) { expect(a.superOnlyReason).toBeTruthy(); continue; }
       expect(items.some((i) => i.key === a.hrSwitch), `${a.key}: ${a.hrSwitch}`).toBe(true);
     }

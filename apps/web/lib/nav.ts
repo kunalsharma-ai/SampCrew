@@ -60,6 +60,8 @@ const SETTINGS: NavItem = {
       { href: '/settings/workspace', label: 'Workspace settings', icon: 'settings', permission: 'tenant:read' },
       { href: '/settings/workspace-permissions', label: 'Workspace Permissions', icon: 'shield-check', permission: 'hierarchy:read', adminOnly: true },
       { href: '/settings/sync-status', label: 'Sync status', icon: 'refresh-cw', permission: 'hierarchy:read', adminOnly: true, keywords: 'sync synchronisation propagation changes delivered failed retry audit workspaces' },
+      { href: '/settings/delete-centre', label: 'Delete centre', icon: 'trash-2', adminOnly: true, keywords: 'delete remove bulk select all password erase clear employee fields purge' },
+      { href: '/settings/recently-deleted', label: 'Recently deleted', icon: 'rotate-ccw', adminOnly: true, keywords: 'restore undo bin trash recycle deleted' },
       { href: '/settings/hr-admin', label: 'Super Workspace Admin', icon: 'layout-grid', permission: 'tenant:read' },
       { href: '/settings/roles', label: 'Access levels', icon: 'shield', permission: 'roles:read' },
       { href: '/settings/requests', label: 'Requests & approvals', icon: 'send', adminOnly: true, keywords: 'request categories workflow approvers cc' },

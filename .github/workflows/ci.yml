@@ -372,6 +372,14 @@ jobs:
           node apps/api/dist/main.js > api.log 2>&1 &
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
           pnpm e2e:delete-everything
+      - name: Delete centre (one by one, ticked, all at once, employee fields) and Recently deleted restore
+        # Deletes and restores demo leave and an employee's department, so it runs on a fresh database; Web Portal is still running.
+        run: |
+          pkill -f "dist/main.js" || true
+          pnpm db:reset
+          node apps/api/dist/main.js > api.log 2>&1 &
+          npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
+          pnpm e2e:delete-centre
       - name: Feature management at every level (Console, Super Workspace, HR Workspace, Employee Workspace)
         # Enrols console admin and owner MFA, so it needs a fresh database; Web Portal and Console are still running.
         run: |

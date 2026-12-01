@@ -1266,6 +1266,18 @@ export const WEB_HELP: HelpContent = {
       how: 'Search by a word such as leave, holidays or permissions, or open a category. Each setting lives on one page only.',
       where: 'For the Super Workspace and HR Workspaces; your own account settings are here too.',
     },
+    '/settings/delete-centre': {
+      title: 'Delete centre',
+      what: 'Every kind of record you may delete, with how many there are, and the single fields you may clear on employee records.',
+      how: 'Open a kind, search, tick records (or tick the whole page) and delete them, or delete all of them at once. Your password is asked once per delete. Records the law or another record still needs are refused with the reason.',
+      where: 'The Super Workspace reaches everything. An HR Workspace sees only the delete areas the Super Workspace handed to it in Admin Control Centre, and only its own records.',
+    },
+    '/settings/recently-deleted': {
+      title: 'Recently deleted',
+      what: 'Every delete of the last 30 days, with what it removed and changed.',
+      how: 'Restore puts it all back with the same details. Delete for good removes it now, files included. After 30 days it goes on its own.',
+      where: 'The Super Workspace sees every delete of the company; HR Workspace people see and restore their own.',
+    },
     '/settings/sync-status': {
       title: 'Sync status',
       what: 'Every change to features, permissions, forms and settings, made by the Console Admin, the Super Workspace or an HR Workspace, and how it reached the workspaces below.',
@@ -1489,6 +1501,9 @@ export const WEB_HELP: HelpContent = {
     'HR Workspaces': { what: 'Each HR Workspace with the weekly off its people follow: the company days or its own.', how: 'Press Change on one to give it its own days or send it back to the company.' },
     Changes: { what: 'Every weekly off change: who made it, for whom and from which date.', how: 'The newest change is first.' },
     Weekends: { what: 'The regular weekly off that every calendar and dashboard shows.', how: 'Change it on Attendance > Weekly off.' },
+    // Delete centre (1 December 2026)
+    '1. Employees': { what: 'The employees whose fields you clear: pick one or more, or tick every employee you can reach.', how: 'Click a picked name to see what is saved for that person.' },
+    '2. Fields to clear': { what: 'The values to clear on the chosen employees. Name, employee code, joining date, legal entity and status always stay.', how: 'Tick the fields and press Clear. Your password is asked once; Recently deleted can put them back for 30 days.' },
     // Access sync (1 December 2026)
     'Changes to features and permissions': { what: 'Each change with who made it, at which level, what it changed and the workspaces it reached.', how: 'Filter by status. Delivered changes reached everyone; Retrying and Failed ones are sent again.' },
     // Workspaces (30 November 2026)

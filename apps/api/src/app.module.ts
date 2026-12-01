@@ -109,6 +109,7 @@ import { OnboardingController } from './modules/onboarding/onboarding.controller
 import { OnboardingService } from './modules/onboarding/onboarding.service';
 import { TasksController } from './modules/tasks/tasks.controller';
 import { RecordDeletesController } from './modules/record-deletes/record-deletes.controller';
+import { DeleteCentreController, DeleteCentreService, RecentlyDeletedController } from './modules/record-deletes/delete-centre';
 import { RecordDeletesService } from './modules/record-deletes/record-deletes.service';
 import { ProfileController } from './modules/employees/profile.controller';
 import { ProfileService } from './modules/employees/profile.service';
@@ -305,6 +306,8 @@ export const CONTROLLERS = [
   OnboardingController,
   TasksController,
   RecordDeletesController,
+  DeleteCentreController,
+  RecentlyDeletedController,
   ProfileController,
   WorkspaceController,
   AppraisalsController,
@@ -471,6 +474,7 @@ export const CONTROLLERS = [
     OnboardingService,
     TasksService,
     RecordDeletesService,
+    DeleteCentreService,
     ProfileService,
     WorkspaceService,
     AppraisalsService,
