@@ -92,7 +92,7 @@ export function Shell({ me, nav, alerts, summary, live, branding, children }: { 
                     <Link href={item.href} aria-current={active ? 'page' : undefined} className={cn('crew-nav-link flex items-center gap-2.5 rounded-md px-2 py-1.5 text-[13.5px]', active ? 'bg-accent-subtle font-medium text-accent' : 'text-fg-muted hover:bg-bg-subtle hover:text-fg')}>
                       <Icon className="size-4" aria-hidden />
                       <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                      {n ? <span data-testid={`console-nav-alert-${item.href.slice(1) || 'home'}`} className="inline-flex items-center gap-1 text-[11px] font-semibold text-danger tabular" aria-label={`${n} new`}><span aria-hidden className="size-1.5 rounded-full bg-danger" />{n}</span> : null}
+                      {n ? <span data-testid={`console-nav-alert-${item.href.slice(1) || 'home'}`} className="inline-flex items-center gap-1 rounded-full bg-danger px-1.5 text-[11px] font-semibold text-on-danger tabular" aria-label={`${n} new`}><span aria-hidden className="size-1.5 rounded-full bg-danger" />{n}</span> : null}
                       {!!item.badge && <span className="rounded-full bg-accent px-1.5 text-[10px] font-semibold leading-4 text-accent-fg" data-testid="nav-badge">{item.badge}</span>}
                     </Link>
                   </li>

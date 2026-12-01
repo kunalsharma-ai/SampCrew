@@ -401,6 +401,9 @@ export const THEME_TOKENS = [
   'accent', 'accent-hover', 'accent-subtle', 'accent-fg', 'ember', 'ember-subtle',
   'success', 'success-subtle', 'warning', 'warning-subtle', 'danger', 'danger-subtle', 'info', 'info-subtle',
   'chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5', 'ring', 'glow-1', 'glow-2', 'glow-3',
+  // Text on a filled status colour (count badges, Approved / Rejected chips): white on the deep light-mode colours,
+  // near-black on the bright dark-mode ones (1 December 2026).
+  'on-success', 'on-warning', 'on-danger', 'on-info',
 ] as const;
 export type ThemeTokens = Record<(typeof THEME_TOKENS)[number], string>;
 
@@ -472,6 +475,7 @@ export function buildTheme(a: Pick<Appearance, 'preset' | 'primary' | 'secondary
     'chart-1': charts[0]!, 'chart-2': charts[1]!, 'chart-3': charts[2]!, 'chart-4': charts[3]!, 'chart-5': charts[4]!,
     ring: mix(accent, toward, dark ? 0.2 : 0),
     'glow-1': a.primary ?? seed.primary, 'glow-2': a.secondary ?? seed.secondary, 'glow-3': tertiary,
+    'on-success': readableOn(status.success), 'on-warning': readableOn(status.warning), 'on-danger': readableOn(status.danger), 'on-info': readableOn(status.info),
   };
 }
 

@@ -33,6 +33,10 @@
   --color-danger-subtle: var(--danger-subtle);
   --color-info: var(--info);
   --color-info-subtle: var(--info-subtle);
+  --color-on-success: var(--on-success);
+  --color-on-warning: var(--on-warning);
+  --color-on-danger: var(--on-danger);
+  --color-on-info: var(--on-info);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -114,6 +118,10 @@
   --glow-2: #0ea5e9;
   --glow-3: #f97316;
   --ring: #6366f1;
+  --on-success: #ffffff;
+  --on-warning: #ffffff;
+  --on-danger: #ffffff;
+  --on-info: #ffffff;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -147,6 +155,10 @@
     --chart-3: #fb923c;
     --chart-4: #34d399;
     --ring: #a5b4fc;
+    --on-success: #0a0a0a;
+    --on-warning: #0a0a0a;
+    --on-danger: #0a0a0a;
+    --on-info: #0a0a0a;
   }
 }
 
@@ -180,6 +192,10 @@
   --chart-3: #fb923c;
   --chart-4: #34d399;
   --ring: #a5b4fc;
+  --on-success: #0a0a0a;
+  --on-warning: #0a0a0a;
+  --on-danger: #0a0a0a;
+  --on-info: #0a0a0a;
 }
 
 @layer base {
@@ -418,7 +434,7 @@
    a plain card with a tinted icon. */
 .crew-tile { position: relative; overflow: hidden; border-radius: var(--radius-xl); }
 .crew-tile-violet { --tile-1: #6d28d9; --tile-2: #a21caf; }
-.crew-tile-teal { --tile-1: #0f766e; --tile-2: #0e7490; }
+.crew-tile-teal { --tile-1: #0f766e; --tile-2: #155e75; }
 .crew-tile-orange { --tile-1: #b23a0a; --tile-2: #a14b08; }
 .crew-tile-blue { --tile-1: #1d4ed8; --tile-2: #0369a1; }
 .crew-tile-pink { --tile-1: #be185d; --tile-2: #9d174d; }
@@ -857,7 +873,10 @@ input[data-calendar]::-webkit-calendar-picker-indicator {
 .sc-panel-blob-1 { width: 18rem; height: 18rem; top: 8%; right: -6rem; background: var(--sc-c2); }
 .sc-panel-blob-2 { width: 16rem; height: 16rem; bottom: 4%; left: -5rem; background: var(--sc-c1); }
 .sc-panel-inner { position: relative; width: 100%; max-width: 27.5rem; }
-.sc-panel-foot { margin-top: 1.1rem; text-align: center; font-size: .75rem; color: var(--fg-subtle); }
+.sc-panel-foot { margin-top: 1.1rem; text-align: center; font-size: .75rem; color: var(--fg-muted); }
+/* Links on the dark sign-in panel: the world's tint lifted towards white, so it reads on the night background. */
+:root[data-theme="dark"] .sc-panel a.text-accent { color: color-mix(in srgb, var(--sc-tint) 45%, #fff); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sc-panel a.text-accent { color: color-mix(in srgb, var(--sc-tint) 45%, #fff); } }
 /* Explicit light or dark: the form side follows too (auto follows the device). */
 .sc-shell[data-mode="light"] .sc-panel {
   color-scheme: light; --bg: #f7f7fb; --bg-subtle: #f0f0f6; --surface: #fff; --surface-raised: #fff; --fg: #12121a; --fg-muted: #4b4b5c; --fg-subtle: #666679; --border: #e6e6ee; --border-strong: #d2d2de;
@@ -890,8 +909,8 @@ input[data-calendar]::-webkit-calendar-picker-indicator {
 .sc-card-kicker { font-size: .7rem; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; color: color-mix(in srgb, var(--sc-tint) 70%, var(--fg)); }
 .sc-card-name { margin-top: .1rem; font-size: 1.2rem; line-height: 1.2; color: var(--fg); }
 .sc-card-name strong { font-weight: 850; letter-spacing: -.01em; }
-.sc-card-chip { margin-left: auto; display: inline-flex; align-items: center; gap: .3rem; flex: none; border-radius: 9999px; padding: .3rem .65rem; font-size: .7rem; font-weight: 750; color: #059669; background: rgb(16 185 129 / .13); }
-.sc-card-chip-staff { color: #b45309; background: rgb(245 158 11 / .16); }
+.sc-card-chip { margin-left: auto; display: inline-flex; align-items: center; gap: .3rem; flex: none; border-radius: 9999px; padding: .3rem .65rem; font-size: .7rem; font-weight: 750; color: #047857; background: #ecfdf5; }
+.sc-card-chip-staff { color: #92400e; background: #fffbeb; }
 .sc-card-body h2 { font-size: 1.45rem; font-weight: 750; letter-spacing: -.02em; }
 .sc-card-trust { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem .75rem; margin-top: 1.25rem; padding-top: .95rem; border-top: 1px dashed color-mix(in srgb, var(--fg) 14%, transparent); font-size: .72rem; font-weight: 600; color: var(--fg-muted); }
 .sc-card-trust li { display: inline-flex; align-items: center; gap: .3rem; }

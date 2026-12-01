@@ -200,7 +200,7 @@ export function ChatWidget({ me }: { me: string }) {
       >
         {open ? <X className="size-5" aria-hidden /> : <MessageCircle className="size-5" aria-hidden />}
         {unread > 0 && !open && (
-          <span data-testid="chat-unread" className="absolute -right-1 -top-1 min-w-5 rounded-full border-2 border-surface bg-danger px-1 text-center text-[0.625rem] font-bold leading-4 text-white tabular">{unread > 99 ? '99+' : unread}</span>
+          <span data-testid="chat-unread" className="absolute -right-1 -top-1 min-w-5 rounded-full border-2 border-surface bg-danger px-1 text-center text-[0.625rem] font-bold leading-4 text-on-danger tabular">{unread > 99 ? '99+' : unread}</span>
         )}
       </button>
     </div>

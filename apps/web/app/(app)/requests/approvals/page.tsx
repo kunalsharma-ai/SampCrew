@@ -101,7 +101,7 @@ export default async function MyApprovalsPage({ searchParams }: { searchParams: 
           </Link>
           <Link href="/requests/approvals?tab=decide" aria-current={tab === 'decide' ? 'page' : undefined} data-testid="tab-decide"
             className={cn('inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[0.8125rem] font-medium', tab === 'decide' ? 'bg-accent text-accent-fg shadow-card' : 'text-fg-muted hover:bg-bg-subtle')}>
-            <Inbox className="size-4" /> Waiting for my decision {summary.toDecide > 0 && <span className="rounded-full bg-danger px-1.5 text-[0.6875rem] font-bold text-white tabular">{summary.toDecide}</span>}
+            <Inbox className="size-4" /> Waiting for my decision {summary.toDecide > 0 && <span className="rounded-full bg-danger px-1.5 text-[0.6875rem] font-bold text-on-danger tabular">{summary.toDecide}</span>}
           </Link>
         </nav>
       )}

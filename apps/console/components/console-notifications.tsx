@@ -165,7 +165,7 @@ export function NotificationBell({ feed }: { feed: ReturnType<typeof useConsoleF
     <div ref={box} className="relative">
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label={total ? `Notifications, ${total} new` : 'Notifications'} title="Notifications" data-testid="console-bell" className="relative rounded-lg p-2 text-fg-muted hover:bg-bg-subtle hover:text-fg">
         <Bell className="size-[18px]" aria-hidden />
-        {total > 0 && <span data-testid="console-bell-count" className="absolute right-0.5 top-0.5 flex min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold leading-4 text-white">{total > 99 ? '99+' : total}</span>}
+        {total > 0 && <span data-testid="console-bell-count" className="absolute right-0.5 top-0.5 flex min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold leading-4 text-on-danger">{total > 99 ? '99+' : total}</span>}
       </button>
       {open && createPortal(
         <div ref={panel} role="dialog" aria-label="Notifications" data-testid="console-bell-panel" className="fixed right-4 top-14 z-[70] w-[min(24rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-border bg-surface-raised shadow-pop">

@@ -63,6 +63,7 @@ describe('theme presets', () => {
           expect(contrast(t.accent, t.surface)).toBeGreaterThanOrEqual(4.5);
           expect(contrast(t['accent-fg'], t.accent)).toBeGreaterThanOrEqual(4.5);
           expect(contrast(t.ember, t.surface)).toBeGreaterThanOrEqual(4.5);
+          for (const k of ['success', 'warning', 'danger', 'info'] as const) expect(contrast(t[`on-${k}`], t[k]), `on-${k}`).toBeGreaterThanOrEqual(4.5);
         });
       }
     }
