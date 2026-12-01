@@ -137,7 +137,8 @@ describe('work-mode attendance', () => {
     expect(out.status, JSON.stringify(out.body)).toBe(201);
     const after = await api(app, tokens.staff!).get('/attendance/today');
     expect(after.body.workMode.current).toMatchObject({ zone: 'unverified' });
-    expect(after.body.workMode.state).not.toBe('remote');
+    // The check-out without a location follows the person's own location update earlier today (1 December 2026).
+    expect(after.body.workMode.state).not.toBe('pending_verification');
   });
 
   it('in at the office and out from home is hybrid, split by the rule; an unverified end waits for HR', async () => {

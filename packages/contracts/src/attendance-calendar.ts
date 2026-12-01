@@ -178,7 +178,6 @@ export function attendanceDayTone(d: DayToneInput): { tone: AttendanceTone; issu
   if (off && !worked) return { tone: off, issues: [] };
   if (d.future) return { tone: d.status === 'on_leave' ? 'leave' : d.wfh ? 'wfh' : 'upcoming', issues: [] };
   if (d.status === 'on_leave') return { tone: 'leave', issues: [] };
-  if (d.status === 'absent') return { tone: 'absent', issues: [] };
   if (d.status === 'missing_punch') return { tone: 'missing_punch', issues: d.lateMinutes > 0 ? ['late'] : [] };
   const issues: DayIssue[] = [];
   if (d.lateMinutes > 0) issues.push('late');
@@ -188,6 +187,8 @@ export function attendanceDayTone(d: DayToneInput): { tone: AttendanceTone; issu
   if (fullDayExpected && worked && d.targetMinutes > 0 && d.workedMinutes < d.targetMinutes) issues.push('short_hours');
   if (d.maxBreakMinutes > 0 && d.breakMinutes > d.maxBreakMinutes) issues.push('excess_break');
   if (d.status === 'in_progress') return { tone: 'in_progress', issues };
+  // Too few hours for even a half day counts as absent; what went wrong is still shown.
+  if (d.status === 'absent') return { tone: 'absent', issues };
   if (off) return { tone: off, issues };
   if (d.status === 'half_day_leave') return { tone: 'leave', issues };
   if (issues.includes('late') && issues.includes('early_out')) return { tone: 'late_early', issues };
