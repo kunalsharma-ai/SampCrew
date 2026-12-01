@@ -1,5 +1,5 @@
 'use client';
-import { DEFAULT_APPEARANCE, DELETE_AREAS, FEATURE_ACTION_KEYS, NOTIFICATION_NAV, buildTheme, designLevelOf, presetChoices, workspaceLevelLabel, type Appearance, type AppearancePatch, type MemberPreferences, type WorkView, dashboardName } from '@crew/contracts';
+import { DEFAULT_APPEARANCE, DELETE_AREAS, isSuperPersonalPage, FEATURE_ACTION_KEYS, NOTIFICATION_NAV, buildTheme, designLevelOf, presetChoices, workspaceLevelLabel, type Appearance, type AppearancePatch, type MemberPreferences, type WorkView, dashboardName } from '@crew/contracts';
 import { PagePending } from '@/components/page-pending';
 import { AutoHelp, Avatar, Badge, CrewLogo, Dialog, HelpProvider, Kbd, cn } from '@crew/ui';
 import {
@@ -21,7 +21,7 @@ import { applyAppearance } from '@/lib/appearance-client';
 import { photoUrl } from '@/lib/photo';
 import { WEB_HELP } from '@/lib/help-content';
 import { ICONS } from '@/lib/icons';
-import { accountLinks, closedTab, flatNav, isAdminLevel, hrWorkspaceNav, inWorkspaces, myDayNav, workspacesNav, type HomeViewKey, type NavGroup, type NavItem, type QuickAction, type WorkspaceContext, type WorkspaceMode } from '@/lib/nav';
+import { accountLinks, closedTab, flatNav, isAdminLevel, hrWorkspaceNav, inWorkspaces, myDayNav, superWorkspaceNav, workspacesNav, type HomeViewKey, type NavGroup, type NavItem, type QuickAction, type WorkspaceContext, type WorkspaceMode } from '@/lib/nav';
 import type { Me, Notification } from '@/lib/types';
 import { paletteSearchAction, recordSessionLocationAction, recordVisitAction, resetAppearanceAction, saveAppearanceAction, saveFavouritesAction, syncAppearanceCookieAction } from './experience-actions';
 import { ChatWidget } from '@/components/chat-widget';
@@ -32,7 +32,7 @@ import { markCategoryReadAction } from './notifications/actions';
 import { NotificationBell } from '@/components/notification-bell';
 import { HeaderPunch } from '@/components/header-punch';
 import { useOptionalLive } from '@/components/live';
-import { FeatureGate, MenuClosed } from '@/components/feature-gate';
+import { FeatureGate, MenuClosed, SuperAdminOnly } from '@/components/feature-gate';
 import { useDesignLevel } from '@/lib/design-level';
 import { ModeSweep, MyDayBanner, WorkspaceSwitcher, useWorkspaceSwitch } from '@/components/workspace-switcher';
 
@@ -167,19 +167,24 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
   // The menu follows the header switcher (30 November 2026): My Day keeps exactly the person's Employee Workspace
   // sections; the HR Workspace leaves the personal pages to My Day; the Super Workspace's Workspaces has its own menu.
   const superWorkspaces = context === 'super' && inWorkspaces(pathname);
+  // In the Super Workspace (its Organization or its Workspaces), never in an HR Workspace or its My Day.
+  const inSuper = context === 'super' && Boolean(me.levels?.super) && workView !== 'myday';
   const nav = useMemo(() => {
     if (workView === 'myday') return myDayNav(fullNav, me);
     if (superWorkspaces) return workspacesNav(me);
     if (context === 'hr' && workView === 'workforce') return hrWorkspaceNav(fullNav, me);
+    // The Super Workspace is the client's super admin (1 December 2026): no pages about its own work in its menu.
+    if (inSuper) return superWorkspaceNav(fullNav);
     return fullNav;
-  }, [workView, fullNav, me, superWorkspaces, context]);
+  }, [workView, fullNav, me, superWorkspaces, context, inSuper]);
   const ws = useWorkspaceSwitch({ context, workView, savedView, onWorkView: setWorkView, onContext: setContext });
   const currentMode = modes.find((m) => m.key === ws.current);
   const [themesOpen, setThemesOpen] = useState(false);
   const hasChat = me.features.includes('helpdesk') && Boolean(me.permissions['helpdesk:use']);
   // Employee Workspace people change their theme from the account menu (Appearance), so the top bar stays clear.
   const employeeLevel = !me.levels || (!me.levels.super && !me.levels.companyHr && me.levels.hrWorkspaces.length === 0);
-  const punchable = Boolean(me.employee) && me.features.includes('attendance_basic') && Boolean(me.permissions['attendance:punch']);
+  // No check-in in the Super Workspace (1 December 2026): it manages attendance, it does not punch.
+  const punchable = !inSuper && Boolean(me.employee) && me.features.includes('attendance_basic') && Boolean(me.permissions['attendance:punch']);
   const state = useExperienceState(prefs, cookieAppearance);
   const openThemes = useCallback(() => setThemesOpen(true), []);
   const experience = useMemo<Experience>(() => ({ ...state, openThemes, openAssistant: null }), [state, openThemes]);
@@ -340,7 +345,7 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
               onReturn={() => { const back = modes.find((m) => m.context === currentMode.context && !m.myDay); if (back) ws.switchTo(back); }} />
           )}
           <ModeSweep sweep={ws.sweep} />
-          <main id="main" data-tour="home" className={cn('crew-main mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-8 sm:py-8', hasChat && 'pb-24 sm:pb-24')}><div key={pathname} className="crew-page"><PagePending>{closedTab(me, pathname) ? <MenuClosed employee={!isAdminLevel(me)} /> : <FeatureGate me={me} pathname={pathname}>{children}</FeatureGate>}</PagePending></div></main>
+          <main id="main" data-tour="home" className={cn('crew-main mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-8 sm:py-8', hasChat && 'pb-24 sm:pb-24')}><div key={pathname} className="crew-page"><PagePending>{inSuper && isSuperPersonalPage(pathname) ? <SuperAdminOnly canSwitch={modes.some((m) => m.context === 'hr')} /> : closedTab(me, pathname) ? <MenuClosed employee={!isAdminLevel(me)} /> : <FeatureGate me={me} pathname={pathname}>{children}</FeatureGate>}</PagePending></div></main>
         </div>
         {/* The bottom-right corner holds the small SampCrew chat (28 November 2026). */}
         {hasChat && <ChatWidget me={me.membership.id} />}

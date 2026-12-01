@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Injectable, Param, Post, Put } from '@nestjs/common';
 import {
-  cleanEmailHtml, DEFAULT_EMAIL_LAYOUT, EMAIL_PLACEHOLDERS, EMAIL_TEMPLATE_KEYS, EMAIL_TEMPLATE_LABEL, emailTemplateGroup, emailTemplateInput, emailTemplatePreviewInput,
+  ADMIN_SWITCHES, cleanEmailHtml, DEFAULT_EMAIL_LAYOUT, EMAIL_PLACEHOLDERS, EMAIL_TEMPLATE_KEYS, EMAIL_TEMPLATE_LABEL, emailTemplateGroup, emailTemplateInput, emailTemplatePreviewInput,
   emailTemplateTestInput, renderEmailSubject, renderEmailTemplate, SAMPLE_EMAIL_TEXT, textToHtml, type EmailTemplateInput, type EmailTemplateKey,
 } from '@crew/contracts';
 import { z } from 'zod';
@@ -11,6 +11,7 @@ import { MongoService as DatabaseService, membershipUserNames, type PlatformTx }
 import { Errors } from '../../platform/http/errors';
 import { ZodPipe } from '../../platform/http/zod';
 import { Doc } from '../../platform/openapi/openapi';
+import { mayManageArea, requireArea } from '../workspace-control/hand-over';
 
 const keyPipe = new ZodPipe(z.enum(EMAIL_TEMPLATE_KEYS));
 
@@ -27,6 +28,8 @@ export async function applyCompanyEmailTemplate(tx: PlatformTx, m: { tenant_id?:
   return { subject, html: renderEmailTemplate(t.html as string, { content: m.html_body ?? textToHtml(m.text_body), subject, company_name: company, recipient_email: m.to_email, year: String(new Date().getUTCFullYear()) }) };
 }
 
+const NOT_HANDED = 'Only the Super Workspace designs email templates, or an HR Workspace it handed them to';
+
 @Injectable()
 export class EmailTemplatesService {
   constructor(private readonly db: DatabaseService, private readonly audit: AuditService) {}
@@ -38,6 +41,8 @@ export class EmailTemplatesService {
       return {
         placeholders: EMAIL_PLACEHOLDERS,
         defaultHtml: DEFAULT_EMAIL_LAYOUT,
+        // The Super Workspace designs the emails, or an HR Workspace it handed Email templates to (1 December 2026).
+        canChange: await mayManageArea(tx, ADMIN_SWITCHES.emailTemplates),
         templates: EMAIL_TEMPLATE_KEYS.map((key) => {
           const r = rows.find((x) => x.key === key);
           return {
@@ -53,6 +58,7 @@ export class EmailTemplatesService {
   /** Saves (imports) a template. The earlier HTML is replaced; the change and its size are recorded in the audit log. */
   save(key: EmailTemplateKey, input: EmailTemplateInput) {
     return this.db.tenant(async (tx) => {
+      await requireArea(tx, ADMIN_SWITCHES.emailTemplates, NOT_HANDED);
       const me = requestContext.tenantActor().membershipId;
       const html = cleanEmailHtml(input.html);
       if (!/\{\{\s*content\s*\}\}/.test(html)) throw Errors.validation([{ path: 'html', message: 'Put {{content}} where the message should go' }]);
@@ -67,6 +73,7 @@ export class EmailTemplatesService {
   /** Back to SampCrew's plain emails for this kind: the template is switched off and kept. */
   reset(key: EmailTemplateKey) {
     return this.db.tenant(async (tx) => {
+      await requireArea(tx, ADMIN_SWITCHES.emailTemplates, NOT_HANDED);
       const prev = await tx.collection('email_templates').findOne({ key });
       if (!prev) return;
       await tx.collection('email_templates').updateOne({ id: prev.id }, { $set: { active: false, updated_by_membership_id: requestContext.tenantActor().membershipId, updated_at: new Date() } });

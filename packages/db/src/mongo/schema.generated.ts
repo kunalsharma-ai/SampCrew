@@ -9081,6 +9081,11 @@ export const TABLES: Record<string, TableSpec> = {
       hr_menu_off: {"type": "string[]"},
       menu_by_membership_id: {"type": "uuid"},
       menu_at: {"type": "timestamp"},
+      // Dashboard design (1 December 2026): the HR Workspace and Employee Workspace dashboard cards removed, renamed or
+      // coloured for the whole company, { hr: { <card>: { hidden, label, color } }, employee: {...} }. Null: SampCrew's own.
+      dashboard_design: {"type": "json"},
+      dashboard_design_by_membership_id: {"type": "uuid"},
+      dashboard_design_at: {"type": "timestamp"},
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
       key: {"default": "workspace", "enum": ["workspace"], "required": true, "type": "string"},
       tenant_id: {"required": true, "type": "uuid"},

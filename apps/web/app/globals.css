@@ -182,3 +182,8 @@
 .hc-day { transition: transform 0.15s ease, box-shadow 0.15s ease; }
 .hc-day:hover { transform: translateY(-1px) scale(1.06); }
 @media (prefers-reduced-motion: reduce) { .hc-day { transition: none; } .hc-day:hover { transform: none; } }
+
+/* Dashboard cards in the company's colour (Admin Control Centre > Dashboard cards, 1 December 2026): a coloured line
+   along the top of the panel. */
+.dash-designed { display: grid; }
+.dash-designed > * { border-top: 3px solid var(--dash-accent) !important; }

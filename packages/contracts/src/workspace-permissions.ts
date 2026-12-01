@@ -144,6 +144,10 @@ const HR_CURATED: WorkspacePermissionCategory[] = [
       item('settings.fields', 'Custom fields', 'Add and change custom fields on forms.', ['fields:manage']),
       item('settings.forms', 'Manage Form management', 'Set up every form in SampCrew: add, rename, hide, delete, reorder and require fields, and write their "i" help. Off: only the Super Workspace does this.', [], { default: false }),
       item('settings.masterdata', 'Master data', 'Dropdown values such as job titles and skills.', ['masterdata:manage']),
+      // Admin Control Centre (1 December 2026): areas only the Super Workspace changes until it hands them over.
+      item('admin.requests', 'Manage request types', 'Add, rename, hide and delete request types and choose how each is approved. Off: only the Super Workspace does this.', [], { default: false }),
+      item('admin.dashboards', 'Design dashboard cards', 'Remove, rename and colour the cards of the HR Workspace and Employee Workspace dashboards. Off: only the Super Workspace does this.', [], { default: false }),
+      item('admin.email_templates', 'Design email templates', 'Import and change the email templates SampCrew sends. Off: only the Super Workspace does this.', [], { default: false }),
     ],
   },
 ];

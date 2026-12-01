@@ -265,10 +265,20 @@ export const requestCategoryInput = z.object({
   enabled: z.boolean(),
   workflow: z.enum(REQUEST_WORKFLOWS),
   attachments: z.enum(['none', 'optional', 'required']).default('optional'),
-  /** Which levels may raise it. */
-  levels: z.array(z.enum(['super', 'hr', 'employee'])).min(1).default(['super', 'hr', 'employee']),
+  /**
+   * Which levels may raise it. The Super Workspace manages requests and never raises them (1 December 2026), so
+   * 'super' is accepted from older saved settings and dropped when the settings are read.
+   */
+  levels: z.array(z.enum(['super', 'hr', 'employee'])).min(1).default(['hr', 'employee']),
   /** A category the Super Workspace added (not built in). */
   custom: z.boolean().default(false),
+  /**
+   * Deleted by the Super Workspace (built-in ones too, Work from home for example): gone from the Request Center,
+   * the forms and this list, and refused by the API. Requests raised before keep their history; Bring back restores it.
+   */
+  deleted: z.boolean().default(false),
+  /** The card colour of a category the company added (#rrggbb). */
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
 });
 export type RequestCategoryInput = z.infer<typeof requestCategoryInput>;
 
@@ -284,14 +294,19 @@ export const requestSettingsInput = z.object({
   hrAsApprover: z.boolean().default(true),
 }).strict();
 export type RequestSettingsInput = z.infer<typeof requestSettingsInput>;
-export interface RequestCategory extends RequestCategoryInput { kind: RequestKind; icon: string; color: string; timing: RequestKindDef['timing'] }
+export interface RequestCategory extends Omit<RequestCategoryInput, 'color' | 'levels'> { kind: RequestKind; icon: string; color: string; timing: RequestKindDef['timing']; levels: ('hr' | 'employee')[] }
+
+/** Levels that raise requests: never the Super Workspace (it manages them). */
+export const raisingLevels = (levels: readonly string[] | undefined): ('hr' | 'employee')[] => {
+  return (levels ?? ['hr', 'employee']).filter((l): l is 'hr' | 'employee' => l === 'hr' || l === 'employee');
+};
 export interface RequestSettings extends Omit<RequestSettingsInput, 'categories'> { categories: RequestCategory[] }
 
 /** The categories a new workspace starts with: the built-in kinds as they come. */
 export function defaultRequestCategories(): RequestCategory[] {
   return RAISABLE_KINDS.map((k) => {
     const d = REQUEST_KIND_DEFS[k];
-    return { key: k, kind: k, label: d.label, description: d.description, enabled: d.enabledByDefault, workflow: 'all', attachments: k === 'leave' ? 'optional' : 'optional', levels: ['super', 'hr', 'employee'], custom: false, icon: d.icon, color: d.color, timing: d.timing };
+    return { key: k, kind: k, label: d.label, description: d.description, enabled: d.enabledByDefault, workflow: 'all', attachments: k === 'leave' ? 'optional' : 'optional', levels: ['hr', 'employee'], custom: false, deleted: false, icon: d.icon, color: d.color, timing: d.timing };
   });
 }
 

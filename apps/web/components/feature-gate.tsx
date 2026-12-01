@@ -61,3 +61,22 @@ export function MenuClosed({ employee }: { employee: boolean }) {
     </div>
   );
 }
+
+/**
+ * A page about someone's own work opened in the Super Workspace (1 December 2026): the client's super admin manages
+ * requests, leave and attendance; it does not raise them or check in.
+ */
+export function SuperAdminOnly({ canSwitch }: { canSwitch: boolean }) {
+  return (
+    <div data-testid="super-admin-only" className="py-10">
+      <EmptyState
+        icon={<ToggleLeft className="size-6" aria-hidden />}
+        title="The Super Workspace manages this, it does not use it"
+        description={canSwitch
+          ? 'Check-in, requests, leave and My Day are for your own work. Switch to your HR Workspace in the header and open My Day to raise your own requests. Here you manage how they work for everyone.'
+          : 'Check-in, requests, leave and My Day are for HR Workspace and Employee Workspace people. As the Super Workspace you set up how they work for everyone in the Admin Control Centre.'}
+        action={<Link href="/control-centre" className="text-sm font-medium text-accent hover:underline" data-testid="open-control-centre">Open the Admin Control Centre</Link>}
+      />
+    </div>
+  );
+}

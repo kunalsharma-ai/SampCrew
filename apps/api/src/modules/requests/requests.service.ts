@@ -1,6 +1,6 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import {
-  REQUEST_FORM_OF, REQUEST_KIND_DEFS, REQUEST_WORKFLOW_LABELS, defaultRequestCategories, requestFormKey, leaveRef, requestDateLabel, requestDays, requestRef, requestSettingsInput,
+  ADMIN_SWITCHES, raisingLevels, REQUEST_FORM_OF, REQUEST_KIND_DEFS, REQUEST_WORKFLOW_LABELS, defaultRequestCategories, requestFormKey, leaveRef, requestDateLabel, requestDays, requestRef, requestSettingsInput,
   requestStatusMessage, requestTitle, requestWhen,
   type LeaveDuration, type LeaveRequestInput, type RequestDetails, type RequestFormKey, type RequestApprovalsQuery, type RequestApproverStatus, type RequestCategory, type RequestDecisionInput,
   type RequestEventView, type RequestInput, type RequestKind, type RequestKindDef, type RequestLeaveInput, type RequestPerson, type RequestResubmitInput,
@@ -24,6 +24,7 @@ import { displayName } from '../employees/employee-view';
 import { employeeAttrs } from '../employees/employee-attrs';
 import { checkFormRules, formExtrasFor, formValuesOf, saveFormExtras } from '../employees/form-rules';
 import { LeaveService } from '../leave/leave.service';
+import { mayManageArea, requireArea } from '../workspace-control/hand-over';
 import { leaveApplicationEmail } from './leave-application-email';
 import { syncRequestEmails } from './request-email-delivery';
 
@@ -176,11 +177,11 @@ export class RequestsService implements OnModuleInit {
     const categories: RequestCategory[] = [
       ...builtIn.map((d) => {
         const s = savedCats.find((c) => c.key === d.key);
-        return s ? { ...d, label: s.label, description: s.description ?? d.description, enabled: s.enabled, workflow: s.workflow, attachments: s.attachments ?? 'optional', levels: s.levels ?? d.levels, custom: false } : d;
+        return s ? { ...d, label: s.label, description: s.description ?? d.description, enabled: s.enabled, workflow: s.workflow, attachments: s.attachments ?? 'optional', levels: raisingLevels(s.levels ?? d.levels), custom: false, deleted: Boolean(s.deleted) } : d;
       }),
       ...savedCats.filter((c) => c.custom && !builtIn.some((d) => d.key === c.key)).map((c) => {
         const o = REQUEST_KIND_DEFS.other;
-        return { ...c, kind: 'other' as const, custom: true, icon: o.icon, color: o.color, timing: o.timing, attachments: c.attachments ?? 'optional', levels: c.levels ?? ['super', 'hr', 'employee'], description: c.description ?? '' } as RequestCategory;
+        return { ...c, kind: 'other' as const, custom: true, icon: o.icon, color: c.color ?? o.color, timing: o.timing, attachments: c.attachments ?? 'optional', levels: raisingLevels(c.levels), description: c.description ?? '', deleted: Boolean(c.deleted) } as RequestCategory;
       }),
     ];
     return {
@@ -195,13 +196,15 @@ export class RequestsService implements OnModuleInit {
   settings() {
     return this.db.tenant(async (tx) => {
       const s = await this.authz.subject(tx);
-      return { settings: await this.settingsOf(tx), canManage: hasPermission(s, 'org:manage').allowed, workflows: REQUEST_WORKFLOW_LABELS };
+      return { settings: await this.settingsOf(tx), canManage: hasPermission(s, 'org:manage').allowed && (await mayManageArea(tx, ADMIN_SWITCHES.requests)), workflows: REQUEST_WORKFLOW_LABELS };
     });
   }
 
   saveSettings(input: RequestSettingsInput) {
     return this.db.tenant(async (tx) => {
       await this.authz.require('org:manage', undefined, tx);
+      // Request types are the Super Workspace's (1 December 2026), or an HR Workspace's it handed them to.
+      await requireArea(tx, ADMIN_SWITCHES.requests, 'Only the Super Workspace manages request types, or an HR Workspace it handed them to');
       const builtIn = new Set<string>(defaultRequestCategories().map((c) => c.key));
       const keys = input.categories.map((c) => c.key);
       if (new Set(keys).size !== keys.length) throw Errors.badRequest('duplicate_category', 'Each category needs its own key');
@@ -209,7 +212,10 @@ export class RequestsService implements OnModuleInit {
         if (!c.custom && !builtIn.has(c.key)) throw Errors.badRequest('unknown_category', `${c.label}: mark it as a custom category`);
         if (c.custom && builtIn.has(c.key)) throw Errors.badRequest('reserved_key', `${c.key} is a built-in category`);
       }
-      if (!input.categories.some((c) => c.enabled)) throw Errors.badRequest('no_categories', 'Keep at least one request category switched on');
+      if (!input.categories.some((c) => c.enabled && !c.deleted)) throw Errors.badRequest('no_categories', 'Keep at least one request type switched on');
+      const nobody = input.categories.find((c) => !c.deleted && !raisingLevels(c.levels).length);
+      if (nobody) throw Errors.badRequest('no_levels', `${nobody.label}: choose who may raise it (HR Workspace, Employee Workspace or both)`);
+      input = { ...input, categories: input.categories.map((c) => ({ ...c, levels: raisingLevels(c.levels) })) };
       const before = await this.settingsOf(tx);
       const existing = await tx.collection('request_settings').findOne({}, { projection: { _id: 1 } });
       const actor = requestContext.tenantActor();
@@ -217,7 +223,7 @@ export class RequestsService implements OnModuleInit {
       else await tx.collection('request_settings').insert({ settings: input, updated_by_membership_id: actor.membershipId });
       await this.audit.record(tx, {
         action: 'request_settings.updated', resourceType: 'request_settings', resourceId: existing?.id ?? null,
-        changes: { before: { ...before, categories: before.categories.map((c) => ({ key: c.key, enabled: c.enabled, workflow: c.workflow, levels: c.levels })) }, after: { ...input, categories: input.categories.map((c) => ({ key: c.key, enabled: c.enabled, workflow: c.workflow, levels: c.levels })) } },
+        changes: { before: { ...before, categories: before.categories.map((c) => ({ key: c.key, label: c.label, enabled: c.enabled, deleted: c.deleted, workflow: c.workflow, levels: c.levels })) }, after: { ...input, categories: input.categories.map((c) => ({ key: c.key, label: c.label, enabled: c.enabled, deleted: c.deleted, workflow: c.workflow, levels: c.levels })) } },
       });
       return { settings: await this.settingsOf(tx), canManage: true, workflows: REQUEST_WORKFLOW_LABELS };
     });
@@ -332,6 +338,7 @@ export class RequestsService implements OnModuleInit {
       const ids = [actor.membershipId, c.manager, c.skipManager, ...c.hr.slice(0, 6), ...c.supers.slice(0, 4)];
       const people = await this.peopleOf(tx, ids);
       const me = people.get(actor.membershipId)!;
+      const raiseAs = await this.raiseLevel(tx, actor.membershipId, me.level);
       const tag = (id: string | null, role: RequestPerson['role'], roleLabel: string) => (id && people.get(id) ? [{ ...people.get(id)!, role, roleLabel }] : []);
       const seen = new Set<string>();
       const suggested = [
@@ -351,7 +358,9 @@ export class RequestsService implements OnModuleInit {
           .map((b) => ({ id: b.leaveTypeId, name: b.name as string, code: b.code as string, color: b.color as string, available: b.available, notAssigned: b.notAssigned, allowHalfDay: Boolean(b.allowHalfDay), kind: b.kind, paid: b.paid !== false, category: b.category as string }))
         : [];
       return {
-        categories: settings.categories.filter((cat) => cat.enabled && cat.levels.includes(me.level)),
+        categories: raiseAs ? settings.categories.filter((cat) => cat.enabled && !cat.deleted && cat.levels.includes(raiseAs)) : [],
+        /** The Super Workspace manages requests; it raises none (1 December 2026). */
+        superManages: !raiseAs,
         kinds: Object.values(REQUEST_KIND_DEFS),
         me: { ...me, dateOfJoining: (c.employee?.date_of_joining as string | undefined) ?? null },
         reportingManager: manager,
@@ -386,10 +395,30 @@ export class RequestsService implements OnModuleInit {
   // ---------------------------------------------------------------------------------------------------------
 
   /** The category the request is filed under, checked: switched on, open to the caller's level, of that kind. */
-  private async categoryFor(tx: TenantTx, kind: RequestKind, categoryKey: string | undefined, level: Level): Promise<RequestCategory> {
+  /**
+   * The level a person raises requests at. The Super Workspace manages requests and never raises them (1 December
+   * 2026): a Super Workspace person who also holds an HR Workspace raises as that HR Workspace (its My Day); one who
+   * does not, raises nothing (null).
+   */
+  private async raiseLevel(tx: TenantTx, membershipId: string, level: Level): Promise<'hr' | 'employee' | null> {
+    if (level !== 'super') return level;
+    const hr = await tx.collection('roles').findOne({ key: 'hr_workspace', is_system: true }, { projection: { _id: 1 } });
+    return hr && (await tx.collection('role_assignments').exists({ membership_id: membershipId, role_id: hr.id })) ? 'hr' : null;
+  }
+
+  /** The caller's raising level, refused for the Super Workspace. */
+  private async raiserLevel(tx: TenantTx, membershipId: string): Promise<'hr' | 'employee'> {
+    const level = (await this.peopleOf(tx, [membershipId])).get(membershipId)?.level ?? 'employee';
+    const as = await this.raiseLevel(tx, membershipId, level);
+    if (!as) throw Errors.forbidden('The Super Workspace manages requests and does not raise them. Raise your own requests from an HR Workspace My Day or an Employee Workspace login.');
+    return as;
+  }
+
+  private async categoryFor(tx: TenantTx, kind: RequestKind, categoryKey: string | undefined, level: 'hr' | 'employee'): Promise<RequestCategory> {
     const settings = await this.settingsOf(tx);
     const cat = settings.categories.find((c) => c.key === (categoryKey ?? kind));
     if (!cat || (cat.custom ? kind !== 'other' : cat.kind !== kind)) throw Errors.badRequest('unknown_category', 'That request category does not exist');
+    if (cat.deleted) throw Errors.badRequest('category_deleted', `${cat.label} requests were removed by your company`);
     if (!cat.enabled) throw Errors.badRequest('category_disabled', `${cat.label} requests are switched off for this workspace`);
     if (!cat.levels.includes(level)) throw Errors.forbidden(`${cat.label} requests are not open to your workspace level`);
     return cat;
@@ -496,7 +525,7 @@ export class RequestsService implements OnModuleInit {
     const actor = requestContext.tenantActor();
     return this.db.tenant(async (tx) => {
       const approvers = [input.primaryApproverId, ...input.additionalApproverIds];
-      const meLevel = (await this.peopleOf(tx, [actor.membershipId])).get(actor.membershipId)?.level ?? 'employee';
+      const meLevel = await this.raiserLevel(tx, actor.membershipId);
       const cat = await this.categoryFor(tx, input.kind, input.categoryKey, meLevel);
       const c = await this.checkPeople(tx, actor.membershipId, approvers, input.ccIds);
       await this.checkAttachments(tx, input.attachmentIds, cat.attachments);
@@ -596,7 +625,7 @@ export class RequestsService implements OnModuleInit {
       // The leave itself is the Leave module: the plan must include it.
       await this.entitlements.requireFeature('leave', tx);
       const approvers = [input.primaryApproverId, ...input.additionalApproverIds];
-      const meLevel = (await this.peopleOf(tx, [actor.membershipId])).get(actor.membershipId)?.level ?? 'employee';
+      const meLevel = await this.raiserLevel(tx, actor.membershipId);
       const cat = await this.categoryFor(tx, 'leave', undefined, meLevel);
       const c = await this.checkPeople(tx, actor.membershipId, approvers, input.ccIds);
       if (!c.employee) throw Errors.badRequest('no_employee_record', 'Your login is not linked to an employee record yet. Ask HR to link it.');

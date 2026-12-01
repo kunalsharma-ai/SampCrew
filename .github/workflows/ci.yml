@@ -139,6 +139,14 @@ jobs:
           node apps/api/dist/main.js > api.log 2>&1 &
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
           pnpm e2e:requests
+      - name: Admin Control Centre end-to-end flow (Super Workspace manages, hands areas to HR, request types, dashboard cards)
+        # On a fresh demo workspace: the flow deletes and brings back a request type and designs the dashboard cards.
+        run: |
+          pkill -f "dist/main.js" || true
+          pnpm db:reset
+          node apps/api/dist/main.js > api.log 2>&1 &
+          npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
+          pnpm e2e:control-centre
       - name: Workspace redesign end-to-end flow (WFH form, approved-request email, Leave Management, Team Status, My Day)
         # On a fresh demo workspace: the flow raises and approves a request and queues its approved-request email.
         run: |
