@@ -175,7 +175,7 @@ export interface AttendanceToday {
   timeZone: string;
   /** The server's clock when this was read; clocks on the page run from it, not from the device's clock. */
   serverTime?: string;
-  shift: { code: string; name: string; start: string; end: string } | null;
+  shift: { code: string; name: string; start: string; end: string; graceLateMinutes?: number } | null;
   dayType: string;
   holidayName: string | null;
   nextDirection: 'in' | 'out';

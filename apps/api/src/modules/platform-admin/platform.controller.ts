@@ -151,9 +151,9 @@ export class PlatformAuthController {
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post('login')
   @HttpCode(200)
-  @Doc({ summary: 'SAMPLEDGE staff sign-in (include the authenticator code once MFA is enrolled)', body: platformLoginRequest })
+  @Doc({ summary: 'SAMPLEDGE staff sign-in with email and password (Remember me keeps the Console signed in for the day)', body: platformLoginRequest })
   login(@Body(new ZodPipe(platformLoginRequest)) body: z.infer<typeof platformLoginRequest>) {
-    return this.auth.login(body.email, body.password, body.code);
+    return this.auth.login(body.email, body.password, body.remember);
   }
 
   @Public()
@@ -616,7 +616,7 @@ export class PlatformController {
 
   @PlatformRealm('admins:manage')
   @Post('admins')
-  @Doc({ summary: 'Create a platform admin (they must enrol MFA at first sign-in)', body: createAdmin })
+  @Doc({ summary: 'Create a platform admin (they sign in with email and password)', body: createAdmin })
   createAdmin(@Body(new ZodPipe(createAdmin)) body: z.infer<typeof createAdmin>) {
     return this.platform.createAdmin(body);
   }

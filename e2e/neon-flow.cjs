@@ -157,7 +157,7 @@ const shown = (t) => (t.value === null ? '–' : t.unit === 'percent' ? `${Math.
     // 5. Self-service only.
     const e = await signIn(b, EMPLOYEE);
     await e.goto(BASE + '/leave');
-    await e.getByRole('heading', { name: 'Leave', level: 1 }).waitFor();
+    await e.getByRole('heading', { name: 'Leave Management', level: 1 }).waitFor();
     expect((await e.getByTestId('overview-leave').count()) === 0, 'an employee must not see the workspace leave overview');
     const forbidden = await api(await apiToken(EMPLOYEE), 'GET', '/dashboard/modules/employees');
     expect(forbidden.status === 403, `an employee must get 403 for the employees overview, got ${forbidden.status}`);

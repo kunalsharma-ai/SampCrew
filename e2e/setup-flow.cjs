@@ -153,7 +153,9 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
     // A regular employee's menu leaves out the organization pages; their own record and sign-in sit behind their avatar.
     const empNav = emp.getByRole('navigation', { name: 'Main' });
-    await empNav.getByRole('button', { name: /^Leave Management/ }).first().waitFor();
+    await empNav.getByRole('link', { name: /^Leave Management/ }).first().waitFor();
+    for (const href of ['/holidays', '/profile', '/requests/approvals', '/leave']) await empNav.locator(`a[href="${href}"]`).first().waitFor({ state: 'attached' });
+    expect((await empNav.locator('a[href="/leave/apply"]').count()) === 0, 'Apply for leave is still a separate menu item (it is part of Requests)');
     expect((await empNav.getByRole('link', { name: 'Employees', exact: true }).count()) === 0, 'a regular employee still sees Employees in the menu');
     expect((await empNav.getByRole('link', { name: 'Logins & access', exact: true }).count()) === 0, 'a regular employee still sees Logins & access in the menu');
     const adminNav = admin.getByRole('navigation', { name: 'Main' });

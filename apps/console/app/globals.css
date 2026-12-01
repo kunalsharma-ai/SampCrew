@@ -17,3 +17,20 @@
   :root:not([data-theme="light"]) { --chart-1: #8b7dff; --chart-2: #2dd4bf; --chart-3: #fbbf24; --chart-4: #f472b6; --chart-5: #60a5fa; --chart-6: #a3e635; }
 }
 :root[data-theme="dark"] { --chart-1: #8b7dff; --chart-2: #2dd4bf; --chart-3: #fbbf24; --chart-4: #f472b6; --chart-5: #60a5fa; --chart-6: #a3e635; }
+
+/* Console command center (30 November 2026, Kunal): mission control in space, a glossy rocket orb and a mood for the platform. */
+@keyframes cc-bob { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-10px) rotate(6deg); } }
+@keyframes cc-spin { to { transform: rotate(360deg); } }
+@keyframes cc-twinkle { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+@keyframes cc-pop { 0% { opacity: 0; transform: scale(0.4); } 70% { transform: scale(1.1); } 100% { opacity: 1; transform: none; } }
+@keyframes cc-worry { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-10deg); } 50% { transform: rotate(8deg); } 75% { transform: rotate(-4deg); } }
+.cc-orb { display: grid; place-items: center; border-radius: 9999px; line-height: 1;
+  background: radial-gradient(circle at 32% 28%, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0.35) 22%, rgba(255,255,255,0.06) 55%, rgba(0,0,0,0.18) 100%), var(--orb, #22d3ee);
+  box-shadow: inset -7px -11px 20px rgba(0,0,0,0.3), inset 4px 6px 12px rgba(255,255,255,0.45), 0 0 40px -4px var(--orb, #22d3ee);
+  animation: cc-bob 5s ease-in-out infinite; }
+.cc-orb > span { filter: drop-shadow(0 4px 5px rgba(0,0,0,0.35)); display: inline-block; }
+.cc-orb[data-worry='true'] > span { animation: cc-worry 1.5s ease-in-out infinite; }
+.cc-ring { animation: cc-spin 28s linear infinite; }
+.cc-star { position: absolute; width: 3px; height: 3px; border-radius: 9999px; background: white; animation: cc-twinkle 2.8s ease-in-out infinite; }
+.cc-pop { animation: cc-pop 600ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+@media (prefers-reduced-motion: reduce) { .cc-orb, .cc-orb > span, .cc-ring, .cc-star, .cc-pop { animation: none !important; } }

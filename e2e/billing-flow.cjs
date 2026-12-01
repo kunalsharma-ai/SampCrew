@@ -70,11 +70,7 @@ async function payOnStub(page) {
     await admin.fill('input[name=email]', ADMIN_EMAIL);
     await admin.fill('input[name=password]', ADMIN_PASSWORD);
     await admin.click('button[type=submit]');
-    await admin.waitForURL(/\/enrol$/);
-    await admin.click('text=Show QR code');
-    const secret = (await admin.locator('code').first().textContent()).trim();
-    await admin.fill('input[name=code]', authenticator.generate(secret));
-    await admin.click('text=Turn on and continue');
+    // No authenticator to set up any more (retired 30 November 2026): sign-in goes straight to the Console.
     await admin.waitForURL(`${CONSOLE}/`);
     await admin.goto(`${CONSOLE}/integrations`);
     let c = await razorpayCard(admin);
@@ -123,11 +119,7 @@ async function payOnStub(page) {
     await owner.click('button[type=submit]');
     await owner.waitForURL((u) => u.pathname === '/', { timeout: 20000 });
     await owner.goto(`${WEB}/settings/security`);
-    await owner.click('text=Set up two-step verification');
-    const s2 = (await owner.locator('code').first().textContent()).trim();
-    await owner.fill('input[name=code]', authenticator.generate(s2));
-    await owner.click('text=Turn on');
-    await owner.waitForSelector('text=/two-step verification is on/i', { timeout: 8000 });
+    // No authenticator to set up any more (retired 30 November 2026).
 
     await owner.goto(`${WEB}/settings/billing`);
     await owner.getByTestId('billing-trial').waitFor();

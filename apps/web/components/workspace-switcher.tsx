@@ -1,23 +1,25 @@
 'use client';
 import type { WorkView } from '@crew/contracts';
 import { Avatar, cn } from '@crew/ui';
-import { ArrowLeft, Building2, CalendarHeart, Sun, UsersRound } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { ArrowLeft, Building2, CalendarHeart, LayoutGrid, Sun, UsersRound } from 'lucide-react';
+import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useLayoutEffect, useRef, useState, useTransition } from 'react';
 import { saveExperienceAction } from '@/app/(app)/experience-actions';
-import { HOME_VIEW_COOKIE, WORKSPACE_CONTEXT_COOKIE, type WorkspaceContext, type WorkspaceMode } from '@/lib/nav';
+import { HOME_VIEW_COOKIE, WORKSPACE_CONTEXT_COOKIE, inWorkspaces, type WorkspaceContext, type WorkspaceMode } from '@/lib/nav';
 
 const YEAR = 31_536_000;
 
 /** How each mode looks: its icon and its colours (the moving pill, the sweep and the banner). */
 const LOOK: Record<WorkspaceMode['key'], { icon: typeof Building2; pill: string; sweep: string }> = {
   super: { icon: Building2, pill: 'from-indigo-600 via-violet-600 to-fuchsia-600', sweep: 'rgba(99,102,241,0.28)' },
+  'super-workspaces': { icon: LayoutGrid, pill: 'from-sky-600 via-blue-600 to-indigo-600', sweep: 'rgba(37,99,235,0.26)' },
   hr: { icon: UsersRound, pill: 'from-teal-600 via-emerald-600 to-cyan-600', sweep: 'rgba(13,148,136,0.28)' },
-  'super-myday': { icon: Sun, pill: 'from-amber-500 via-orange-500 to-rose-500', sweep: 'rgba(249,115,22,0.26)' },
   'hr-myday': { icon: Sun, pill: 'from-amber-500 via-orange-500 to-rose-500', sweep: 'rgba(249,115,22,0.26)' },
 };
 
-const modeKey = (context: WorkspaceContext, myDay: boolean): WorkspaceMode['key'] => (myDay ? `${context}-myday` : context);
+/** The option shown as chosen: Workspaces while a Workspaces page is open, My Day while the HR Workspace is in My Day. */
+const modeKey = (context: WorkspaceContext, myDay: boolean, pathname: string): WorkspaceMode['key'] =>
+  context === 'super' ? (inWorkspaces(pathname) ? 'super-workspaces' : 'super') : myDay ? 'hr-myday' : 'hr';
 
 /**
  * Switching between a workspace and My Day (28 November 2026). It changes only the view: the menu (My Day keeps the
@@ -29,9 +31,10 @@ export function useWorkspaceSwitch({ context, workView, savedView, onWorkView, o
   onWorkView: (v: WorkView) => void; onContext: (c: WorkspaceContext) => void;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [pending, start] = useTransition();
   const [sweep, setSweep] = useState<{ id: number; key: WorkspaceMode['key'] } | null>(null);
-  const current = context ? modeKey(context, workView === 'myday') : null;
+  const current = context ? modeKey(context, workView === 'myday', pathname) : null;
   const switchTo = useCallback((m: WorkspaceMode) => {
     if (m.key === current || pending) return;
     const nextView: WorkView = m.myDay ? 'myday' : 'workforce';
@@ -39,7 +42,7 @@ export function useWorkspaceSwitch({ context, workView, savedView, onWorkView, o
     setSweep({ id: Date.now(), key: m.key });
     document.cookie = `${WORKSPACE_CONTEXT_COOKIE}=${m.context}; path=/; max-age=${YEAR}; samesite=lax`;
     // A workspace opens its own dashboard view: the organization for the Super Workspace, the workforce for HR.
-    if (!m.myDay) document.cookie = `${HOME_VIEW_COOKIE}=${m.context === 'super' ? 'organization' : 'workforce'}; path=/; max-age=${YEAR}; samesite=lax`;
+    if (m.key === 'super' || m.key === 'hr') document.cookie = `${HOME_VIEW_COOKIE}=${m.key === 'super' ? 'organization' : 'workforce'}; path=/; max-age=${YEAR}; samesite=lax`;
     onContext(m.context);
     document.documentElement.dataset.level = m.myDay ? 'employee' : m.context;
     if (viewChanges) {
@@ -55,8 +58,8 @@ export function useWorkspaceSwitch({ context, workView, savedView, onWorkView, o
           return;
         }
       }
-      router.push(m.myDay ? '/my-day' : `/?view=${m.context === 'super' ? 'organization' : 'workforce'}`);
-      router.refresh();
+      router.push(m.href);
+      if (viewChanges) router.refresh();
     });
   }, [current, pending, workView, savedView, onWorkView, onContext, router]);
   return { current, switchTo, pending, sweep };
@@ -108,7 +111,7 @@ export function WorkspaceSwitcher({ modes, current, pending, onSwitch, name, pho
             role="radio"
             aria-checked={on}
             aria-label={m.label}
-            title={m.myDay ? `${m.label}: your own attendance, leave, requests and activity` : `${m.label}: your work for the organization`}
+            title={m.myDay ? 'My Day: your own Employee Workspace (attendance, leave, requests, payslips and more)' : m.key === 'super-workspaces' ? 'Workspaces: your HR Workspaces and Employee Workspaces, and what each one gets' : m.key === 'super' ? 'Organization: your company' : 'HR Workspace: your work for the organization'}
             disabled={pending && !on}
             onClick={() => onSwitch(m)}
             data-testid={`workspace-mode-${m.key}`}
@@ -126,9 +129,7 @@ export function WorkspaceSwitcher({ modes, current, pending, onSwitch, name, pho
               <Icon className={cn('size-4 shrink-0 transition-transform duration-300', on && 'scale-110')} aria-hidden />
             )}
             {/* Small phones show icons only (the chosen one with the person's avatar), larger phones the chosen name, wider screens every name. */}
-            <span className={cn('whitespace-nowrap', on ? 'hidden min-[420px]:inline' : 'hidden md:inline')}>
-              {m.myDay ? (modes.filter((x) => x.myDay).length > 1 ? m.label : 'My Day') : m.label}
-            </span>
+            <span className={cn('whitespace-nowrap', on ? 'hidden min-[420px]:inline' : 'hidden md:inline')}>{m.label}</span>
           </button>
         );
       })}
@@ -148,7 +149,7 @@ export function ModeSweep({ sweep }: { sweep: { id: number; key: WorkspaceMode['
 export function MyDayBanner({ mode, workspace, name, photo, onReturn, pending }: {
   mode: WorkspaceMode; workspace: WorkspaceMode | undefined; name: string; photo?: string | null; onReturn: () => void; pending: boolean;
 }) {
-  const ws = mode.context === 'super' ? 'Super Workspace' : 'HR Workspace';
+  const ws = 'HR Workspace';
   return (
     <div data-testid="my-day-banner" data-context={mode.context} className="crew-myday-banner relative overflow-hidden border-b border-orange-200/60 bg-gradient-to-r from-amber-50 via-orange-50 to-rose-50 px-3 py-2 sm:px-6 dark:border-orange-400/20 dark:from-amber-500/10 dark:via-orange-500/10 dark:to-rose-500/10">
       <div className="mx-auto flex max-w-[1320px] items-center gap-3">
@@ -158,7 +159,7 @@ export function MyDayBanner({ mode, workspace, name, photo, onReturn, pending }:
         </span>
         <div className="min-w-0 flex-1 leading-tight">
           <div className="truncate text-[0.8125rem] font-semibold text-fg"><span className="bg-gradient-to-r from-amber-600 to-rose-600 bg-clip-text text-transparent">My Day</span> · {name}</div>
-          <div className="truncate text-[0.6875rem] text-fg-muted">{ws} · only your own attendance, leave, requests and activity. Your access is unchanged.</div>
+          <div className="truncate text-[0.6875rem] text-fg-muted">Your own Employee Workspace: the same sections every employee gets. Your HR Workspace access is unchanged.</div>
         </div>
         {workspace && (
           <button type="button" onClick={onReturn} disabled={pending} data-testid="my-day-return"

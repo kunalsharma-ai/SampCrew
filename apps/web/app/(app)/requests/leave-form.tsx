@@ -1,5 +1,5 @@
 'use client';
-import { REQUEST_WORKFLOW_LABELS, hoursBetween, requestDateLabel, requestTimeLabel, type LeaveDuration, type RequestWorkflow } from '@crew/contracts';
+import { REQUEST_FORM_PROFILES, REQUEST_WORKFLOW_LABELS, hoursBetween, leaveFormKey, requestDateLabel, requestTimeLabel, type LeaveDuration, type RequestWorkflow } from '@crew/contracts';
 import { Alert, Button, DatePicker, Field, Input, Select, Textarea, cn } from '@crew/ui';
 import { CalendarCheck2, Clock, Send, SunMedium } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -37,6 +37,7 @@ export function LeaveForm({ options, today, workflow, attachments, initialTypeId
   const [reason, setReason] = useState('');
   const [contact, setContact] = useState('');
   const [handover, setHandover] = useState('');
+  const [remarks, setRemarks] = useState('');
   const [docs, setDocs] = useState<UploadedDoc[]>([]);
   const [picked, setPicked] = useState<Picked>(() => initialPicked(options));
   const [preview, setPreview] = useState<{ days: string; available: string | null; balanceAfter: string | null; warnings: string[] } | null>(null);
@@ -45,6 +46,11 @@ export function LeaveForm({ options, today, workflow, attachments, initialTypeId
   const [pending, start] = useTransition();
   const oneDay = startDate === endDate;
   const canPart = Boolean(type?.allowHalfDay);
+  // Each leave type has its own form (30 November 2026): privilege leave asks for handover details, sick leave for a
+  // supporting document, half-day leave for the half.
+  const formKey = leaveFormKey(type ?? null, duration === 'half' && oneDay ? 'half' : null);
+  const profile = REQUEST_FORM_PROFILES[formKey];
+  const handoverRequired = formKey === 'leave_pl';
 
   useEffect(() => { if (!oneDay && duration === 'hours') setDuration('full'); }, [oneDay, duration]);
   useEffect(() => { if (!canPart && duration !== 'full') setDuration('full'); }, [canPart, duration]);
@@ -75,6 +81,8 @@ export function LeaveForm({ options, today, workflow, attachments, initialTypeId
       ...(duration === 'hours' ? { startTime, endTime } : {}),
       ...(contact.trim() ? { contactDuringLeave: contact.trim() } : {}),
       ...(handover.trim() ? { handoverTo: handover.trim() } : {}),
+      ...(remarks.trim() ? { remarks: remarks.trim() } : {}),
+      typedForm: true,
     };
     const r = await applyLeaveAction(body);
     if (!r.ok) { setError(r.message); setFieldErrors(r.fieldErrors ?? {}); return; }
@@ -99,7 +107,7 @@ export function LeaveForm({ options, today, workflow, attachments, initialTypeId
           <RequesterCard me={options.me} manager={options.reportingManager} hr={options.hrManager} />
         </Step>
 
-        <Step n={2} title="Leave details" hint="Future dates are fine, tomorrow included.">
+        <Step n={2} title={profile.title} hint={profile.intro}>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Leave type" required error={fieldErrors.leaveTypeId} help={false} className="sm:col-span-2">
               {(a) => (
@@ -108,10 +116,10 @@ export function LeaveForm({ options, today, workflow, attachments, initialTypeId
                 </Select>
               )}
             </Field>
-            <Field label="Start date" required error={fieldErrors.startDate} help={false}>
+            <Field label="Start date" hint={profile.dateLabels.start} required error={fieldErrors.startDate} help={false}>
               {(a) => <DatePicker {...a} value={startDate} onChange={(v) => { setStartDate(v); if (!endDate || endDate < v) setEndDate(v); }} calendarLabel="Choose the first day of leave" />}
             </Field>
-            <Field label="End date" required error={fieldErrors.endDate} help={false}>
+            <Field label="End date" hint={profile.dateLabels.end} required error={fieldErrors.endDate} help={false}>
               {(a) => <DatePicker {...a} value={endDate} onChange={setEndDate} min={startDate || undefined} calendarLabel="Choose the last day of leave" />}
             </Field>
           </div>
@@ -149,11 +157,21 @@ export function LeaveForm({ options, today, workflow, attachments, initialTypeId
           <Field label="Reason" required className="mt-4" error={fieldErrors.reason} help={false}>
             {(a) => <Textarea {...a} rows={3} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="For example: family function out of town." />}
           </Field>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <Field label="Contact while on leave" help={false}>{(a) => <Input {...a} value={contact} onChange={(e) => setContact(e.target.value)} maxLength={120} placeholder="Phone number (optional)" />}</Field>
-            <Field label="Work handed over to" help={false}>{(a) => <Input {...a} value={handover} onChange={(e) => setHandover(e.target.value)} maxLength={120} placeholder="Name (optional)" />}</Field>
+          {(formKey === 'leave_pl' || formKey === 'leave_other') && (
+            <Field label="Handover details" required={handoverRequired} className="mt-4" error={fieldErrors.handoverTo} help={false}>
+              {(a) => <Textarea {...a} rows={2} value={handover} onChange={(e) => setHandover(e.target.value)} maxLength={500} placeholder={handoverRequired ? 'Who covers your work, and what is handed over' : 'Who covers your work (optional)'} data-testid="handover" />}
+            </Field>
+          )}
+          {formKey === 'leave_pl' && (
+            <Field label="Contact while on leave" className="mt-4" help={false}>{(a) => <Input {...a} value={contact} onChange={(e) => setContact(e.target.value)} maxLength={120} placeholder="Phone number (optional)" />}</Field>
+          )}
+          <div className="mt-4">
+            {formKey === 'leave_sl' && <p className="mb-1.5 text-xs text-fg-muted">Supporting document: attach a medical note if your company policy asks for one.</p>}
+            <Attachments value={docs} onChange={setDocs} mode={attachments === 'none' ? 'optional' : attachments} />
           </div>
-          <div className="mt-4"><Attachments value={docs} onChange={setDocs} mode={attachments === 'none' ? 'optional' : attachments} /></div>
+          <Field label="Additional remarks" className="mt-4" help={false}>
+            {(a) => <Textarea {...a} rows={2} maxLength={500} value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder="Anything else your approvers should know (optional)." data-testid="remarks" />}
+          </Field>
         </Step>
 
         <Step n={3} title="Approvers and CC" hint={`Your application goes straight to these approvers. ${REQUEST_WORKFLOW_LABELS[workflow]}.`}>
@@ -167,7 +185,7 @@ export function LeaveForm({ options, today, workflow, attachments, initialTypeId
             <div className="flex items-center gap-3">
               <KindTile kind="leave" size="lg" />
               <div className="min-w-0">
-                <div className="text-[0.6875rem] font-semibold uppercase tracking-wide text-fg-subtle">Leave application</div>
+                <div className="text-[0.6875rem] font-semibold uppercase tracking-wide text-fg-subtle" data-testid="form-title">{profile.title}</div>
                 <div className="truncate text-base font-semibold text-fg">{type?.name ?? 'Leave'}</div>
               </div>
             </div>
@@ -188,7 +206,7 @@ export function LeaveForm({ options, today, workflow, attachments, initialTypeId
           </dl>
           <div className="grid gap-2 border-t border-border p-4">
             {error && <Alert tone="danger">{error}</Alert>}
-            <Button size="lg" onClick={submit} loading={pending} disabled={!picked.primary || reason.trim().length < 5 || !leaveTypeId || (attachments === 'required' && !docs.length)} data-testid="apply-leave"><Send className="size-4" /> Submit leave request</Button>
+            <Button size="lg" onClick={submit} loading={pending} disabled={!picked.primary || reason.trim().length < 5 || !leaveTypeId || (handoverRequired && !handover.trim()) || (attachments === 'required' && !docs.length)} data-testid="apply-leave"><Send className="size-4" /> Submit leave request</Button>
           </div>
         </div>
       </aside>

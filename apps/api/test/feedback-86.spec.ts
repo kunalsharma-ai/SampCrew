@@ -1,6 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DEFAULT_PAGE_ACCESS, recordScore, withheldPages } from '@crew/contracts';
+import { DEFAULT_PAGE_ACCESS, recordScore, removedSectionsFor } from '@crew/contracts';
 import { addMember, adminPool, api, createApp, createTenant, login, loginWithMfa, type TestDb, type TestTenant } from './helpers';
 
 /**
@@ -109,7 +109,7 @@ describe('issue #86 feedback', () => {
     expect((await api(app, emp).put(`/employees/${empId}/record`).send({ fatherName: 'X' })).status).toBe(403);
   });
 
-  it('H2: page access chosen at registration withholds the unticked pages, and can be changed later', async () => {
+  it('H2: page access chosen at registration by the Super Workspace removes the unticked sections, and can be changed later', async () => {
     expect(DEFAULT_PAGE_ACCESS).toEqual(['attendance', 'leave', 'announcements', 'signature']);
     const hired = ok(await api(app, owner).post('/employees').send({
       legalEntityId: t.legalEntityId, firstName: 'Pia', lastName: 'Pages', dateOfJoining: '2024-02-01', probationMonths: 0, onboardingTemplateId: null,
@@ -119,7 +119,8 @@ describe('issue #86 feedback', () => {
     expect(ok(await api(app, owner).get(`/employees/${id}/page-access`)).pages).toEqual(['leave', 'announcements']);
     const e = await pool.one<Record<string, any>>('employees', { id });
     const row = await pool.one<Record<string, any>>('member_module_assignments', { membership_id: e!.membership_id });
-    expect([...row!.withheld_features].sort()).toEqual(withheldPages(['leave', 'announcements']));
+    // Since 30 November 2026 the unticked choices are the person's removed Employee Workspace sections.
+    expect([...row!.removed_sections].sort()).toEqual(removedSectionsFor(['leave', 'announcements']));
     const changed = ok(await api(app, owner).put(`/employees/${id}/page-access`).send({ pages: ['leave', 'announcements', 'attendance'] }));
     expect(changed.pages).toEqual(['attendance', 'leave', 'announcements']);
     expect((await api(app, emp).put(`/employees/${id}/page-access`).send({ pages: [] })).status).toBe(403);

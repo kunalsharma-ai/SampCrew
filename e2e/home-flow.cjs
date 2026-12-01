@@ -94,7 +94,7 @@ async function waitPhase(p, want) {
     // 1. Employee Home: check in, break, check out, calendar.
     const e = await signIn(b, 'operator2@demo.crew.local', { geolocation: PUNE, permissions: ['geolocation'] });
     await e.getByTestId('home-header').waitFor();
-    expect((await e.getByTestId('home-level').innerText()).includes('Employee Workspace'), 'the header names the Employee Workspace level');
+    expect(/Employee Workspace/i.test(await e.getByTestId('home-level').innerText()), 'the header names the Employee Workspace level');
     await e.getByTestId('employee-home').waitFor();
     const hero = e.getByTestId('attendance-hero');
     await hero.waitFor();
@@ -121,6 +121,11 @@ async function waitPhase(p, want) {
     ok('employee checked in, took a break and checked out from Home; the punches are stored');
 
     const cell = e.locator('[data-testid^="cal-"][data-status]:not([data-status=""])').first();
+    // On the first day of a month nothing is counted yet: the days with a status are in the month before.
+    await cell.waitFor({ timeout: 5000 }).catch(async () => {
+      await e.getByRole('link', { name: 'Previous month' }).first().click();
+      await e.waitForURL(/month=\d{4}-\d{2}/);
+    });
     await cell.click();
     await e.getByTestId('calendar-detail').waitFor();
     ok('clicking a calendar day opens its detail');
@@ -192,9 +197,17 @@ async function waitPhase(p, want) {
     // HR Workspace (company HR): My workforce, cards open the filtered team list.
     const hr = await signIn(b, 'hr.admin@demo.crew.local');
     await hr.getByTestId('workforce-home').waitFor();
-    await everywhere(hr, new RegExp(`HR course ${run}`));
+    // The HR Workspace menu leaves personal pages to My Day (30 November 2026), so their own course is marked on My
+    // Day's My learning; the bell shows it in either view.
+    await inBell(hr, new RegExp(`HR course ${run}`));
+    await hr.getByTestId('notification-count').waitFor();
+    await hr.getByTestId('workspace-mode-hr-myday').click();
+    await hr.waitForURL((u) => u.pathname === '/my-day');
+    await hr.getByTestId('nav-unread-learning').waitFor({ timeout: 15000 });
+    await hr.getByTestId('workspace-mode-hr').click();
+    await hr.getByTestId('workforce-home').waitFor();
     ok('HR Workspace sees the new notice on the Learning tab and in the bell');
-    expect((await hr.getByTestId('home-level').innerText()).includes('HR Workspace'), 'the header names the HR Workspace level');
+    expect(/HR Workspace/i.test(await hr.getByTestId('home-level').innerText()), 'the header names the HR Workspace level');
     await hr.getByTestId('wf-present').click();
     await hr.waitForURL((u) => u.pathname === '/attendance/team' && u.searchParams.get('status') === 'present');
     await hr.goto(BASE + '/');
@@ -208,7 +221,7 @@ async function waitPhase(p, want) {
     const owner = await signIn(b, 'owner@demo.crew.local');
     if ((await owner.getByTestId('organization-home').count()) === 0 && (await owner.url()).includes('/setup')) await owner.goto(BASE + '/');
     await owner.getByTestId('organization-home').waitFor();
-    expect((await owner.getByTestId('home-level').innerText()).includes('Super Workspace'), 'the header names the Super Workspace level');
+    expect(/Super Workspace/i.test(await owner.getByTestId('home-level').innerText()), 'the header names the Super Workspace level');
     await owner.getByTestId('org-alerts').waitFor();
     await everywhere(owner, new RegExp(`Owner course ${run}`));
     ok('Super Workspace sees the new notice on the Learning tab and in the bell');

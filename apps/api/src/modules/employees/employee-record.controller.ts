@@ -16,6 +16,7 @@ import { UuidPipe, ZodPipe } from '../../platform/http/zod';
 import { Doc } from '../../platform/openapi/openapi';
 import { employeeAttrsOf } from '../document-center/document-access';
 import { pageAccessOf, setPageAccess } from './page-access';
+import { isSuperWorkspace } from '../communication/identity';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = Record<string, any>;
@@ -167,8 +168,8 @@ export class EmployeePageAccessController {
       const e = await tx.collection('employees').findOne({ id });
       if (!e) throw Errors.notFound('Employee');
       await this.authz.require('employees:read', employeeAttrsOf(e), tx);
-      const s = await this.authz.subject(tx);
-      return { pages: await pageAccessOf(tx, id), canEdit: can(s, 'modules:assign', employeeAttrsOf(e)).allowed };
+      // Only the Super Workspace changes an employee's pages (30 November 2026): HR Workspaces see them.
+      return { pages: await pageAccessOf(tx, id), canEdit: await isSuperWorkspace(tx, requestContext.tenantActor().membershipId) };
     });
   }
 
@@ -180,6 +181,9 @@ export class EmployeePageAccessController {
       const e = await tx.collection('employees').findOne({ id });
       if (!e) throw Errors.notFound('Employee');
       await this.authz.require('modules:assign', employeeAttrsOf(e), tx);
+      if (!(await isSuperWorkspace(tx, requestContext.tenantActor().membershipId))) {
+        throw Errors.forbidden('Only the Super Workspace changes the pages an employee gets. New employees get the Employee Workspace basics.');
+      }
       const before = await pageAccessOf(tx, id);
       if (!(await setPageAccess(tx, id, body.pages, requestContext.tenantActor().membershipId))) {
         throw Errors.badRequest('no_login', 'This person has no SampCrew login yet, so there are no pages to give. Invite them first.');

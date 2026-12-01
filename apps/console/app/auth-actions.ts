@@ -6,7 +6,7 @@ import { clearSession, sessionCookieProblem, setSession, type TokenPair } from '
 
 type LoginResult = ({ status: 'ok'; mfaEnrolmentRequired: boolean } & TokenPair) | { status: 'mfa_required' };
 
-export async function loginAction(input: { email: string; password: string; code?: string }) {
+export async function loginAction(input: { email: string; password: string; code?: string; remember?: boolean }) {
   // On a plain http address the browser drops the Secure session cookies; say so instead of returning to sign-in.
   const problem = await sessionCookieProblem();
   if (problem) return { ok: false as const, code: 'insecure_address', message: problem };
@@ -15,7 +15,7 @@ export async function loginAction(input: { email: string; password: string; code
   const d = r.data!;
   if (d.status === 'mfa_required') return { ok: true as const, data: { step: 'mfa' as const } };
   await setSession(d);
-  return { ok: true as const, data: { step: d.mfaEnrolmentRequired ? ('enrol' as const) : ('done' as const) } };
+  return { ok: true as const, data: { step: 'done' as 'done' | 'enrol' } };
 }
 
 /** First-run setup: creates the first Super admin with the setup code, then signs them in (two-step setup follows). */

@@ -1,4 +1,4 @@
-import { contentSecurityPolicy, cspNonce, refreshCoalescer, type RefreshedTokens } from '@crew/contracts';
+import { contentSecurityPolicy, cspNonce, refreshCoalescer, sessionCookieMaxAge, type RefreshedTokens } from '@crew/contracts';
 import { type NextRequest, NextResponse } from 'next/server';
 
 const ACCESS = 'crew_console_at';
@@ -50,8 +50,9 @@ async function gate(req: NextRequest) {
   // Forward the fresh token to this request's server components, and persist both cookies.
   req.cookies.set(ACCESS, tokens.accessToken);
   const out = NextResponse.next({ request: { headers: req.headers } });
-  out.cookies.set(ACCESS, tokens.accessToken, { httpOnly: true, secure, sameSite: 'strict', path: '/', maxAge: tokens.expiresIn });
-  out.cookies.set(REFRESH, tokens.refreshToken, { httpOnly: true, secure, sameSite: 'strict', path: '/', maxAge: 60 * 60 * 12 });
+  const maxAge = sessionCookieMaxAge(tokens);
+  out.cookies.set(ACCESS, tokens.accessToken, { httpOnly: true, secure, sameSite: 'strict', path: '/', maxAge });
+  out.cookies.set(REFRESH, tokens.refreshToken, { httpOnly: true, secure, sameSite: 'strict', path: '/', maxAge });
   return out;
 }
 

@@ -140,14 +140,14 @@ export function OrganizationHomeView({ o, trend, trendDays, actions, leave }: { 
   return (
     <section data-testid="organization-home" aria-label="Organisation" className="grid grid-cols-1 gap-5 animate-fade-in">
       <section aria-label="Organization overview" className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-8" data-testid="org-overview">
-        <StatCard label="HR Workspaces" value={v.hrWorkspaces} href="/hr-workspaces" icon={<Network className="size-4" />} tone="bg-accent-subtle text-accent" testId="org-hr-workspaces" />
-        <StatCard label="Employee Workspaces" value={v.employeeWorkspaces} hint="People who sign in to SampCrew" href="/people" icon={<Building2 className="size-4" />} tone="bg-accent-subtle text-accent" testId="org-employee-workspaces" />
-        <StatCard label="Employees" value={v.employees} hint={`${v.hrUsers} HR users`} href="/employees" icon={<Users className="size-4" />} tone="bg-accent-subtle text-accent" testId="org-employees" />
-        <StatCard label="Present" value={v.present} hint={v.rate === null ? 'Nobody expected today' : `${v.rate}% of ${v.expected} expected`} href="/attendance/team?status=present" icon={<UserCheck className="size-4" />} tone="bg-success-subtle text-success" testId="org-present" />
-        <StatCard label="Absent" value={v.absent} level={v.absent ? 'attention' : 'normal'} href="/attendance/team?status=absent" icon={<UserX className="size-4" />} testId="org-absent" />
-        <StatCard label="On leave" value={v.onLeave} href="/attendance/team?status=on_leave" icon={<Plane className="size-4" />} tone="bg-info-subtle text-info" testId="org-leave" />
-        <StatCard label="Late" value={v.late} level={v.late ? 'attention' : 'normal'} href="/attendance/team?filter=late" icon={<AlarmClock className="size-4" />} testId="org-late" />
-        <StatCard label="Missing punch" value={v.missingPunch} level={v.missingPunch ? 'warning' : 'normal'} href="/attendance/team?status=missing_punch" icon={<TriangleAlert className="size-4" />} testId="org-missing" />
+        <StatCard label="HR Workspaces" value={v.hrWorkspaces} href="/hr-workspaces" icon={<Network className="size-4" />} tone="bg-accent-subtle text-accent" testId="org-hr-workspaces" color="#4f46e5" />
+        <StatCard label="Employee Workspaces" value={v.employeeWorkspaces} hint="People who sign in to SampCrew" href="/people" icon={<Building2 className="size-4" />} tone="bg-accent-subtle text-accent" testId="org-employee-workspaces" color="#7c3aed" />
+        <StatCard label="Employees" value={v.employees} hint={`${v.hrUsers} HR users`} href="/employees" icon={<Users className="size-4" />} tone="bg-accent-subtle text-accent" testId="org-employees" color="#c026d3" />
+        <StatCard label="Present" value={v.present} hint={v.rate === null ? 'Nobody expected today' : `${v.rate}% of ${v.expected} expected`} href="/attendance/team?status=present" icon={<UserCheck className="size-4" />} tone="bg-success-subtle text-success" testId="org-present" color="#059669" emoji="😄" />
+        <StatCard label="Absent" value={v.absent} level={v.absent ? 'attention' : 'normal'} href="/attendance/team?status=absent" icon={<UserX className="size-4" />} testId="org-absent" color="#dc2626" emoji="😶" />
+        <StatCard label="On leave" value={v.onLeave} href="/attendance/team?status=on_leave" icon={<Plane className="size-4" />} tone="bg-info-subtle text-info" testId="org-leave" color="#0ea5e9" emoji="🌴" />
+        <StatCard label="Late" value={v.late} level={v.late ? 'attention' : 'normal'} href="/attendance/team?filter=late" icon={<AlarmClock className="size-4" />} testId="org-late" color="#d97706" emoji="😟" />
+        <StatCard label="Missing punch" value={v.missingPunch} level={v.missingPunch ? 'warning' : 'normal'} href="/attendance/team?status=missing_punch" icon={<TriangleAlert className="size-4" />} testId="org-missing" color="#ea580c" emoji="🤔" />
       </section>
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
         <ActionCenter actions={o.alerts} title="Requires attention" description={o.alerts.length ? `${o.alerts.length} across your HR Workspaces · ${ATTENTION_LABEL.warning} items first` : 'Every HR Workspace is on track.'} testId="org-alerts" />

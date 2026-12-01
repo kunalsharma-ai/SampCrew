@@ -75,11 +75,7 @@ async function toggle(page, testId, want) {
     await admin.fill('input[name=email]', ADMIN_EMAIL);
     await admin.fill('input[name=password]', ADMIN_PASSWORD);
     await admin.click('button[type=submit]');
-    await admin.waitForURL(/\/enrol$/);
-    await admin.click('text=Show QR code');
-    const secret = (await admin.locator('code').first().textContent()).trim();
-    await admin.fill('input[name=code]', authenticator.generate(secret));
-    await admin.click('text=Turn on and continue');
+    // No authenticator to set up any more (retired 30 November 2026): sign-in goes straight to the Console.
     await admin.waitForURL(`${CONSOLE}/`);
     await admin.goto(`${CONSOLE}/tenants`);
     await admin.click('a:has-text("Northwind")');

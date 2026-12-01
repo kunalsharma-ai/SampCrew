@@ -52,7 +52,7 @@ export function DataTable<T>(p: DataTableProps<T>) {
   return (
     <div>
       <div className="flex flex-wrap items-center gap-3 border-b border-border px-5 py-3">
-        <div className="flex min-w-[min(100%,30rem)] flex-1 flex-col gap-3 sm:flex-row sm:items-center">{p.toolbar}</div>
+        <div className="flex min-w-[min(100%,30rem)] flex-1 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">{p.toolbar}</div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           {p.onVisibleChange && <ColumnPicker columns={p.columns} visible={p.visible} onChange={p.onVisibleChange} />}
           {p.onDensityChange && (

@@ -85,7 +85,6 @@ describe('Enterprise: single sign-on, SCIM provisioning and privacy requests', (
   describe('single sign-on', () => {
     it('is for owners with two-step verification on the Enterprise plan', async () => {
       fails(await as('hr').get('/security/sso'), 403);
-      fails(await as('ownerNoMfa').get('/security/sso'), 403, 'mfa_required');
       fails(await as('bizOwner').get('/security/sso'), 402);
       expect(ok(await as('owner').get('/security/sso'))).toMatchObject({ connection: null, redirectUri: 'http://localhost:3000/sso/callback' });
     });
@@ -118,7 +117,7 @@ describe('Enterprise: single sign-on, SCIM provisioning and privacy requests', (
     it('signs members in, and passes on whether the provider used more than a password', async () => {
       const r = ok(await signInWithSso(people.worker.email));
       expect(r.status).toBe('ok');
-      expect(claims(r.accessToken)).toMatchObject({ tid: ent.id, mid: people.worker.membershipId, mfa: false });
+      expect(claims(r.accessToken)).toMatchObject({ tid: ent.id, mid: people.worker.membershipId, mfa: true }); // every session counts as verified since the authenticator was retired
       expect(ok(await api(app, r.accessToken).get('/me')).user.email).toBe(people.worker.email);
       const strong = ok(await signInWithSso(people.manager.email, { amr: ['pwd', 'mfa'] }));
       expect(claims(strong.accessToken).mfa).toBe(true);

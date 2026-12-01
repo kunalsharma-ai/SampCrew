@@ -147,7 +147,7 @@ describe('Keys kept in the database', () => {
         expect(made.body).toEqual({ email: 'asha.rao@sampledge.test' });
         const signIn = await http.post('/api/v1/platform/auth/login').send({ email: 'asha.rao@sampledge.test', password: body.password });
         expect(signIn.status).toBe(200);
-        expect(signIn.body).toMatchObject({ status: 'ok', mfaEnrolmentRequired: true });
+        expect(signIn.body).toMatchObject({ status: 'ok', mfaEnrolmentRequired: false }); // the authenticator was removed (30 November 2026)
         // Closed for good: the code is gone and a second try is refused.
         expect((await http.post('/api/v1/platform/setup/first-admin').send({ ...body, email: 'second@sampledge.test', setupCode: code })).status).toBe(409);
         expect((await http.get('/api/v1/platform/setup')).body).toEqual({ needsFirstAdmin: false });

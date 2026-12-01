@@ -113,11 +113,7 @@ async function createHr(owner, name) {
     await admin.fill('input[name=email]', ADMIN_EMAIL);
     await admin.fill('input[name=password]', ADMIN_PASSWORD);
     await admin.click('button[type=submit]');
-    await admin.waitForURL(/\/enrol$/);
-    await admin.click('text=Show QR code');
-    const secret = (await admin.locator('code').first().textContent()).trim();
-    await admin.fill('input[name=code]', authenticator.generate(secret));
-    await admin.click('text=Turn on and continue');
+    // No authenticator to set up any more (retired 30 November 2026): sign-in goes straight to the Console.
     await admin.waitForURL(`${CONSOLE}/`);
     await setLimits(admin, 'business', { max_hr_workspaces: hrBefore + 1, max_employee_workspaces: logins }, '01-console-plan-limits');
     await shot(admin, '02-console-plan-saved');

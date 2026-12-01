@@ -46,6 +46,8 @@ import { MailSetupService } from './modules/mail-setup/mail-setup.service';
 import { EmailTemplatesController, EmailTemplatesService } from './modules/mail-setup/email-templates';
 import { WorkspacePermissionsController } from './modules/workspace-permissions/workspace-permissions.controller';
 import { WorkspacePermissionsService } from './modules/workspace-permissions/workspace-permissions.service';
+import { WorkspaceControlController } from './modules/workspace-control/workspace-control.controller';
+import { WorkspaceControlService } from './modules/workspace-control/workspace-control.service';
 import { WorkspaceLimitsService } from './modules/workspace-limits/workspace-limits.service';
 import { HierarchyService } from './modules/hierarchy/hierarchy.service';
 import { FeatureLevelsService } from './modules/hierarchy/feature-levels.service';
@@ -72,6 +74,9 @@ import { DisciplineService } from './modules/discipline/discipline.service';
 import { LeaveController } from './modules/leave/leave.controller';
 import { RequestsController } from './modules/requests/requests.controller';
 import { RequestsService } from './modules/requests/requests.service';
+import { RequestEmailsService } from './modules/requests/request-emails.service';
+import { TeamStatusController } from './modules/team-status/team-status.controller';
+import { TeamStatusService } from './modules/team-status/team-status.service';
 import { LeaveService } from './modules/leave/leave.service';
 import { MembersController } from './modules/members/members.controller';
 import { MembersService } from './modules/members/members.service';
@@ -278,6 +283,7 @@ export const CONTROLLERS = [
   MailSetupController,
   EmailTemplatesController,
   WorkspacePermissionsController,
+  WorkspaceControlController,
   OnboardingController,
   TasksController,
   RecordDeletesController,
@@ -294,6 +300,7 @@ export const CONTROLLERS = [
   FormsController,
   LeaveController,
   RequestsController,
+  TeamStatusController,
   LeavePenaltiesController,
   ApprovalsController,
   NotificationsController,
@@ -450,6 +457,8 @@ export const CONTROLLERS = [
     SignaturesService,
     LeaveService,
     RequestsService,
+    RequestEmailsService,
+    TeamStatusService,
     EmployeesService,
     AssetsService,
     BgvService,
@@ -460,6 +469,7 @@ export const CONTROLLERS = [
     MailSetupService,
     EmailTemplatesService,
     WorkspacePermissionsService,
+    WorkspaceControlService,
     FeatureLevelsService,
     EmployeeImportService,
     DataImportService,

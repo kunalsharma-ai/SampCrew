@@ -106,7 +106,7 @@ export function SignatureStudio({ initial }: { initial: MySignature }) {
             {locked ? (
               <p className="text-[0.8125rem] text-fg-muted">Design: <strong className="text-fg">{SIGNATURE_TEMPLATES.find((t) => t.key === template)?.name}</strong></p>
             ) : (
-              <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Signature designs">
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Signature designs">
                 {SIGNATURE_TEMPLATES.map((t) => {
                   const selected = t.key === template;
                   return (
@@ -118,9 +118,9 @@ export function SignatureStudio({ initial }: { initial: MySignature }) {
                       aria-label={t.name}
                       data-testid={`design-${t.key}`}
                       onClick={() => setTemplate(t.key)}
-                      className={`group flex flex-col gap-2 rounded-xl border p-2.5 text-left transition-colors ${selected ? 'border-accent ring-2 ring-accent/30' : 'border-border hover:border-border-strong'}`}
+                      className={`group flex min-w-0 flex-col gap-2 rounded-xl border p-2.5 text-left transition-colors ${selected ? 'border-accent ring-2 ring-accent/30' : 'border-border hover:border-border-strong'}`}
                     >
-                      <div className="pointer-events-none h-36 overflow-hidden">
+                      <div className="pointer-events-none h-36 min-w-0 overflow-hidden">
                         <SignaturePreview template={t.key} data={{ ...data, size: 'small' }} label={`${t.name} preview`} className="origin-top-left scale-[0.8] w-[125%]" />
                       </div>
                       <div className="flex items-start justify-between gap-2 px-1">

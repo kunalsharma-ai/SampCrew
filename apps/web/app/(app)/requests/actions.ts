@@ -1,5 +1,5 @@
 'use server';
-import type { RequestPerson, RequestView } from '@crew/contracts';
+import type { ConfirmationDraft, ConfirmationEmailView, RequestPerson, RequestView } from '@crew/contracts';
 import { revalidatePath } from 'next/cache';
 import { act, api, apiForm } from '@/lib/api';
 import type { RequestSettingsView, UploadedDoc } from './types';
@@ -74,4 +74,35 @@ export async function saveRequestSettingsAction(body: Record<string, unknown>) {
   revalidatePath('/settings/requests');
   refresh();
   return r;
+}
+
+/** Approved-request email (30 November 2026): the draft for its type, who it goes to by default, and earlier sends. */
+export interface ConfirmationDraftView {
+  request: RequestView;
+  draft: ConfirmationDraft;
+  to: RequestPerson[];
+  cc: RequestPerson[];
+  suggested: RequestPerson[];
+  mailReady: boolean;
+  history: ConfirmationEmailView[];
+}
+
+export async function loadConfirmationAction(id: string) {
+  return act(() => api<ConfirmationDraftView>(`/requests/${id}/confirmation`));
+}
+
+export async function sendConfirmationAction(id: string, body: { toIds: string[]; ccIds: string[]; subject: string; body: string }) {
+  const r = await act(() => api<ConfirmationEmailView>(`/requests/${id}/confirmation`, { method: 'POST', body, idempotencyKey: crypto.randomUUID() }), 'Email handed to the mail server. It shows as Sent once the server accepts it.');
+  refresh(id);
+  return r;
+}
+
+export async function retryConfirmationAction(id: string, emailId: string) {
+  const r = await act(() => api<ConfirmationEmailView>(`/requests/${id}/confirmation/${emailId}/retry`, { method: 'POST', body: {} }), 'Sending again.');
+  refresh(id);
+  return r;
+}
+
+export async function confirmationHistoryAction(id: string) {
+  return act(() => api<{ items: ConfirmationEmailView[] }>(`/requests/${id}/emails`));
 }

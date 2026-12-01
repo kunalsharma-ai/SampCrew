@@ -14,7 +14,7 @@ export function Dialog({ open, onClose, title, description, children, footer, si
   description?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg' | 'xl';
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -31,7 +31,7 @@ export function Dialog({ open, onClose, title, description, children, footer, si
       className={cn(
         // overflow-hidden: only the body scrolls (issue #86: the browser's own dialog scrollbar showed as a second one).
         'm-auto max-h-[min(85vh,calc(100dvh-2rem))] w-[calc(100%-32px)] overflow-hidden rounded-xl border border-border bg-surface-raised p-0 text-fg shadow-pop backdrop:bg-black/40 backdrop:backdrop-blur-[2px] open:animate-slide-up',
-        size === 'sm' ? 'max-w-sm' : size === 'lg' ? 'max-w-2xl' : 'max-w-lg',
+        size === 'sm' ? 'max-w-sm' : size === 'lg' ? 'max-w-2xl' : size === 'xl' ? 'max-w-5xl' : 'max-w-lg',
       )}
     >
       {open && (

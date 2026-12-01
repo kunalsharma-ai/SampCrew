@@ -23,6 +23,7 @@
  */
 const http = require('node:http');
 const { chromium } = require('playwright');
+const { openToEmployees, closeToEmployees } = require('./menu-helper.cjs');
 require('./delete-password.cjs');
 const { authenticator } = require('otplib');
 
@@ -87,11 +88,7 @@ async function signIn(b, email) {
 
 async function enrolMfa(p) {
   await p.goto(WEB + '/settings/security');
-  await p.click('text=Set up two-step verification');
-  const secret = (await p.locator('code').first().textContent()).trim();
-  await p.fill('input[name=code]', authenticator.generate(secret));
-  await p.click('text=Turn on');
-  await p.waitForSelector('text=/two-step verification is on/i', { timeout: 8000 });
+  // No authenticator to set up any more (retired 30 November 2026).
 }
 
 /** Opens the connect wizard for a provider, walks the three steps and returns once the test result shows. */
@@ -177,6 +174,8 @@ async function wizard(p, key, name, values) {
     ok('SampConnect connects after it accepts the key, and its health check with SampCrew\'s key succeeds');
 
     // 4. Employee Workspace: shared integrations.
+    // Shared integrations is not in the Employee Workspace menu until the Super Workspace opens it (issue #102).
+    await openToEmployees(['/integrations']);
     const arjun = current = await signIn(b, 'operator1@demo.crew.local');
     await arjun.goto(WEB + '/integrations');
     await arjun.getByRole('heading', { name: 'Shared integrations' }).waitFor();
@@ -199,11 +198,7 @@ async function wizard(p, key, name, values) {
     await admin.fill('input[name=email]', ADMIN_EMAIL);
     await admin.fill('input[name=password]', ADMIN_PASSWORD);
     await admin.click('button[type=submit]');
-    await admin.waitForURL(/\/enrol$/);
-    await admin.click('text=Show QR code');
-    const secret = (await admin.locator('code').first().textContent()).trim();
-    await admin.fill('input[name=code]', authenticator.generate(secret));
-    await admin.click('text=Turn on and continue');
+    // No authenticator to set up any more (retired 30 November 2026): sign-in goes straight to the Console.
     await admin.waitForURL(`${CONSOLE}/`);
     await admin.getByRole('link', { name: 'Integration catalogue' }).click();
     await admin.getByRole('heading', { name: 'Integration catalogue' }).waitFor();
@@ -257,6 +252,7 @@ async function wizard(p, key, name, values) {
     console.error(errs.join('\n'));
     throw e;
   } finally {
+    await closeToEmployees(['/integrations']).catch(() => undefined);
     await b.close();
     stub.close();
   }

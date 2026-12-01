@@ -82,6 +82,8 @@ async function raise(p, { kind, start, end, reason, primary, additional = [], cc
   await p.getByLabel(/^(Start date|Date)\b/).first().fill(start);
   if (end) await p.getByLabel(/^End date/).fill(end);
   await p.getByLabel(/^Reason/).fill(reason);
+  // Each type's own fields (30 November 2026): WFH asks where the person works from.
+  if (kind === 'wfh') await p.getByTestId('work-location').fill('Home, Pune');
   await p.getByTestId('picked-approvers').waitFor();
   if (primary) await role(p, primary, 'Primary approver');
   for (const a of additional) await role(p, a, 'Additional approver');
@@ -304,7 +306,7 @@ const statusOf = async (p, id) => {
     const switcher = priya.getByTestId('workspace-switcher');
     await switcher.waitFor();
     const modesOf = async (p) => p.getByTestId('workspace-switcher').locator('[role=radio]').evaluateAll((els) => els.map((e) => e.dataset.testid.replace('workspace-mode-', '')));
-    assert(JSON.stringify(await modesOf(priya)) === JSON.stringify(['hr', 'hr-myday']), `the HR switcher offers ${await modesOf(priya)}`);
+    assert(JSON.stringify(await modesOf(priya)) === JSON.stringify(['hr-myday', 'hr']), `the HR switcher offers ${await modesOf(priya)}`);
     assert((await switcher.getByTestId('workspace-mode-hr').getAttribute('aria-checked')) === 'true', 'HR Workspace is not the current mode');
     await shot(priya, 'switcher-hr');
     await switcher.getByTestId('workspace-mode-hr-myday').click();
@@ -335,17 +337,30 @@ const statusOf = async (p, id) => {
     await priya.waitForURL((u) => u.pathname === '/');
     ok('scenario 5: HR switched to HR My Day in the header (own data only, not in the menu) and back to the HR Workspace dashboard with the same access');
 
-    // The Super Workspace has Super Workspace and Super My Day; switching keeps the Super Workspace's access.
+    // The Super Workspace switches between Organization and Workspaces (30 November 2026); it has no My Day.
     const aaravP = current = aarav;
     await aaravP.goto(BASE + '/');
     const supModes = await modesOf(aaravP);
-    assert(supModes[0] === 'super' && supModes[1] === 'super-myday', `the Super Workspace switcher offers ${supModes}`);
-    await aaravP.getByTestId('workspace-mode-super-myday').click();
-    await aaravP.waitForURL(/\/my-day$/);
-    await aaravP.getByTestId('my-day-banner').getByText(/Super Workspace/).first().waitFor();
-    assert((await aaravP.getByTestId('my-day-page').getAttribute('data-context')) === 'super', 'Super My Day lost the Super Workspace context');
-    await shot(aaravP, 'my-day-super');
-    await aaravP.getByTestId('my-day-return').click();
+    assert(supModes[0] === 'super' && supModes[1] === 'super-workspaces' && !supModes.includes('super-myday'), `the Super Workspace switcher offers ${supModes}`);
+    await aaravP.getByTestId('workspace-mode-super-workspaces').click();
+    await aaravP.waitForURL((u) => u.pathname === '/workspaces');
+    await aaravP.getByTestId('workspaces-overview').waitFor();
+    assert((await aaravP.getByTestId('workspace-mode-super-workspaces').getAttribute('aria-checked')) === 'true', 'Workspaces is not highlighted');
+    // Every Workspaces tab renders (the server pages once called a helper from the client module and failed).
+    for (const tab of ['/workspaces/hr', '/workspaces/employees', '/workspaces/basics', '/workspaces/fields']) {
+      await aaravP.goto(BASE + tab);
+      await aaravP.getByTestId('workspaces-tabs').waitFor();
+    }
+    // An HR Workspace's own page too, when the workspace has one (a fresh demo workspace has none yet).
+    await aaravP.goto(BASE + '/workspaces/hr');
+    await aaravP.getByTestId('workspaces-tabs').waitFor();
+    const hrCard = aaravP.locator('main a[data-testid^="hr-card-"]').first();
+    if (await hrCard.count()) {
+      await hrCard.click();
+      await aaravP.waitForURL(/\/workspaces\/hr\/[0-9a-f-]{36}/);
+      await aaravP.getByTestId('workspaces-tabs').waitFor();
+    }
+    await aaravP.getByTestId('workspace-mode-super').click();
     await aaravP.waitForURL((u) => u.pathname === '/');
     assert(await aaravP.evaluate(() => document.documentElement.dataset.level === 'super'), 'the Super Workspace design did not come back');
     await shot(aaravP, 'switcher-super');
@@ -355,7 +370,7 @@ const statusOf = async (p, id) => {
     assert((await neha.getByTestId('workspace-switcher').count()) === 0, 'the Employee Workspace has a workspace switcher');
     await neha.goto(BASE + '/my-day');
     await neha.waitForURL((u) => u.pathname === '/');
-    ok('the Super Workspace switched to Super My Day and back; the Employee Workspace has no My Day');
+    ok('the Super Workspace switched to Workspaces and back to Organization; the Employee Workspace has no My Day');
 
     // Scenario 6: the corner chat.
     current = neha;
@@ -458,15 +473,15 @@ const statusOf = async (p, id) => {
       return id;
     };
     const lastWeekday = (() => { const d = new Date(Date.now() - 2 * 86_400_000); while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); })();
-    await fromCard('wfh', async () => { await neha.getByLabel(/^Start date/).fill(nextWeekday(50)); await neha.getByLabel(/^End date/).fill(nextWeekday(51)); });
+    await fromCard('wfh', async () => { await neha.getByLabel(/^Start date/).fill(nextWeekday(50)); await neha.getByLabel(/^End date/).fill(nextWeekday(51)); await neha.getByTestId('work-location').fill('Home, Pune'); });
     await fromCard('early_leave', async () => {
       await neha.getByLabel(/^Date/).first().fill(nextWeekday(52));
       assert((await neha.getByLabel(/^End date/).count()) === 0, 'early leave asks for an end date');
       await neha.getByLabel(/^Leaving at/).fill('16:30');
     });
     await fromCard('late_coming', async () => { await neha.getByLabel(/^Date/).first().fill(nextWeekday(53)); await neha.getByLabel(/^Arriving at/).fill('10:45'); });
-    await fromCard('comp_off', async () => { await neha.getByLabel(/^Start date/).fill(nextWeekday(54)); await neha.getByLabel(/^Weekly off or holiday you worked on/).fill(lastWeekday); });
-    await fromCard('attendance_regularization', async () => { await neha.getByLabel(/^Date/).first().fill(lastWeekday); await neha.getByLabel(/^Check-in/).fill('09:40'); await neha.getByLabel(/^Check-out/).fill('18:20'); });
+    await fromCard('comp_off', async () => { await neha.getByLabel(/^Start date/).fill(nextWeekday(54)); await neha.getByLabel(/^Weekly off or holiday you worked on/).fill(lastWeekday); await neha.getByTestId('extra-hours').fill('6'); });
+    await fromCard('attendance_regularization', async () => { await neha.getByLabel(/^Date/).first().fill(lastWeekday); await neha.getByLabel(/^Check-in/).fill('09:40'); await neha.getByLabel(/^Check-out/).fill('18:20'); await neha.selectOption('[data-testid=correction]', 'wrong_times'); });
     await fromCard('other', async () => { await neha.getByLabel(/^Title/).fill('New safety shoes'); await neha.getByLabel(/^Start date/).fill(nextWeekday(55)); });
     // Leave cards open the leave form with that type chosen; Half-Day Leave opens it on half day.
     const leaveCard = async (key, date, check) => {

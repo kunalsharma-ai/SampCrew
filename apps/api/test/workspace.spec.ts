@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addMember, adminPool, api, createApp, createTenant, login, loginWithMfa, type TestDb, type TestTenant } from './helpers';
@@ -41,6 +42,10 @@ describe('employee workspace: attendance rewards and calendar', () => {
     casual = (await pool.insert('leave_types', { tenant_id: t.id, code: 'CL', name: 'Casual leave' })).id;
 
     // Last month: present on every working day, one late arrival, one day of sick leave; weekends off.
+    // The late day is the first weekday from the 14th on (a fixed date can fall on a weekend, as 14 November 2026 does).
+    const isWeekend = (d: number) => [0, 6].includes(new Date(`${lastMonth}-${String(d).padStart(2, '0')}T00:00:00Z`).getUTCDay());
+    let lateDay = 14;
+    while (isWeekend(lateDay)) lateDay++;
     for (let d = 1; d <= lastDays; d++) {
       const date = `${lastMonth}-${String(d).padStart(2, '0')}`;
       const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
@@ -48,8 +53,15 @@ describe('employee workspace: attendance rewards and calendar', () => {
       const status = off ? 'weekly_off' : d === 9 || d === 10 ? 'on_leave' : 'present';
       await pool.insert('attendance_days', {
         tenant_id: t.id, employee_id: employeeId, work_date: date, day_type: off ? 'weekly_off' : 'working', status, worked_minutes: status === 'present' ? 480 : 0,
-        late_minutes: d === 14 && !off ? 7 : 0, engine_version: 1,
+        late_minutes: d === lateDay && !off ? 7 : 0, engine_version: 1,
       });
+    }
+    // The last working day's punches: just after a month turns the engine re-reads that day from its punches.
+    let lastWorking = lastDays;
+    while ([0, 6].includes(new Date(`${lastMonth}-${String(lastWorking).padStart(2, '0')}T00:00:00Z`).getUTCDay())) lastWorking--;
+    const lastDate = `${lastMonth}-${String(lastWorking).padStart(2, '0')}`;
+    for (const [time, direction] of [['09:00', 'in'], ['18:30', 'out']] as const) {
+      await pool.insert('attendance_events', { tenant_id: t.id, employee_id: employeeId, source: 'import', source_event_id: randomUUID(), captured_at: new Date(`${lastDate}T${time}:00+05:30`), direction });
     }
     await pool.insert('leave_requests', { tenant_id: t.id, employee_id: employeeId, leave_type_id: sick, start_date: `${lastMonth}-09`, end_date: `${lastMonth}-10`, days: '2', status: 'approved' });
   });

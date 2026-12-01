@@ -1,6 +1,6 @@
 import type { RequestEventView, RequestView } from '@crew/contracts';
 import { cn } from '@crew/ui';
-import { Ban, Bell, Check, CheckCheck, MessageSquare, RotateCcw, Send, X } from 'lucide-react';
+import { Ban, Bell, Check, CheckCheck, Mail, MessageSquare, RotateCcw, Send, X } from 'lucide-react';
 
 /** The request's progress and history, shared by the request page and each request in the Requests list. */
 export const at = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
@@ -16,6 +16,7 @@ export const EVENT: Record<RequestEventView['action'], { label: string; icon: ty
   completed: { label: 'Fully approved', icon: CheckCheck, cls: 'bg-success text-white' },
   reminded: { label: 'Approvers reminded', icon: Bell, cls: 'bg-warning text-white' },
   cancellation_requested: { label: 'Cancellation requested', icon: Ban, cls: 'bg-warning text-white' },
+  emailed: { label: 'Approval emailed (for records)', icon: Mail, cls: 'bg-[#7c3aed] text-white' },
 };
 
 /** Submitted, Pending, then Approved, Rejected or Changes Requested: where the request is now. */

@@ -85,6 +85,29 @@ const peopleOk = (v: { primaryApproverId: string; additionalApproverIds: string[
   if (new Set(v.ccIds).size !== v.ccIds.length) ctx.addIssue({ code: 'custom', path: ['ccIds'], message: 'Each CC participant can be added once' });
 };
 
+/** Attendance regularization: what is being corrected. */
+export const REQUEST_CORRECTIONS = ['missed_check_in', 'missed_check_out', 'missed_both', 'wrong_times'] as const;
+export type RequestCorrection = (typeof REQUEST_CORRECTIONS)[number];
+export const REQUEST_CORRECTION_LABELS: Record<RequestCorrection, string> = {
+  missed_check_in: 'Missed check-in',
+  missed_check_out: 'Missed check-out',
+  missed_both: 'Missed check-in and check-out',
+  wrong_times: 'Wrong check-in or check-out time',
+};
+
+/** The extra fields a request type's form asks for (dates, times and reason are on every form). */
+export const requestDetailsInput = z.object({
+  /** Work from home: where the person works from. */
+  workLocation: z.string().trim().min(2, 'Say where you will work from').max(160).optional(),
+  /** Attendance regularization: what is being corrected. */
+  correction: z.enum(REQUEST_CORRECTIONS).optional(),
+  /** Comp-off: hours worked on the weekly off or holiday. */
+  extraHours: z.number().min(0.5, 'At least half an hour').max(24, 'At most 24 hours').optional(),
+  /** Any request: additional remarks for the approvers (the reason is separate). */
+  remarks: z.string().trim().max(500).optional(),
+}).strict();
+export type RequestDetails = z.infer<typeof requestDetailsInput>;
+
 /** A request other than leave (leave goes on the Apply for Leave form: requestLeaveInput). */
 export const requestInput = z.object({
   kind: z.enum(RAISABLE_KINDS as [RequestKind, ...RequestKind[]]),
@@ -99,9 +122,19 @@ export const requestInput = z.object({
   endTime: time.optional(),
   /** Comp off: the weekly off or holiday you worked on. */
   workedOn: date.optional(),
+  /** The type's own fields (work location, correction, extra hours, remarks). */
+  details: requestDetailsInput.default({}),
+  /**
+   * The client shows this type's own form (web, 30 November 2026): its own fields are then required. Older app
+   * versions that do not show them leave it out and are still accepted.
+   */
+  typedForm: z.boolean().optional(),
   ...people,
 }).strict().superRefine((v, ctx) => {
   peopleOk(v, ctx);
+  if (v.typedForm && v.kind === 'wfh' && !v.details.workLocation?.trim()) ctx.addIssue({ code: 'custom', path: ['details', 'workLocation'], message: 'Say where you will work from' });
+  if (v.typedForm && v.kind === 'attendance_regularization' && !v.details.correction) ctx.addIssue({ code: 'custom', path: ['details', 'correction'], message: 'Choose what needs correcting' });
+  if (v.typedForm && v.kind === 'comp_off' && v.details.extraHours === undefined) ctx.addIssue({ code: 'custom', path: ['details', 'extraHours'], message: 'Give the extra hours you worked' });
   if (v.kind === 'leave') ctx.addIssue({ code: 'custom', path: ['kind'], message: 'Apply for leave on the leave form' });
   const def = REQUEST_KIND_DEFS[v.kind];
   const end = v.endDate ?? v.startDate;
@@ -135,7 +168,15 @@ export const requestLeaveInput = z.object({
   reason,
   /** A contact while away and who covers the work (shown on the form and in the email). */
   contactDuringLeave: z.string().trim().max(120).optional(),
-  handoverTo: z.string().trim().max(120).optional(),
+  /** Handover details (who covers the work, what is handed over); required for planned (privilege) leave. */
+  handoverTo: z.string().trim().max(500).optional(),
+  /** Additional remarks for the approvers. */
+  remarks: z.string().trim().max(500).optional(),
+  /**
+   * The client shows this type's own form (web, 30 November 2026): its own fields are then required. Older app
+   * versions that do not show them leave it out and are still accepted.
+   */
+  typedForm: z.boolean().optional(),
   ...people,
 }).strict().superRefine((v, ctx) => {
   peopleOk(v, ctx);
@@ -165,6 +206,9 @@ export const requestResubmitInput = z.object({
   startHalf: z.enum(['full', 'first_half', 'second_half']).optional(),
   endHalf: z.enum(['full', 'first_half']).optional(),
   attachmentIds: z.array(z.uuid()).max(5).optional(),
+  /** The type's own fields again (work location, correction, extra hours, remarks). */
+  details: requestDetailsInput.optional(),
+  handoverTo: z.string().trim().max(500).optional(),
   /** What was changed, for the approvers. */
   note: z.string().trim().max(500).optional(),
 }).strict();
@@ -269,7 +313,7 @@ export interface RequestApproverView extends RequestPerson {
 /** One line of the request's history: submitted, each decision, changes asked, corrected, comments, cancelled. */
 export interface RequestEventView {
   id: string;
-  action: 'submitted' | 'approved' | 'rejected' | 'changes_requested' | 'resubmitted' | 'commented' | 'cancelled' | 'completed' | 'reminded' | 'cancellation_requested';
+  action: 'submitted' | 'approved' | 'rejected' | 'changes_requested' | 'resubmitted' | 'commented' | 'cancelled' | 'completed' | 'reminded' | 'cancellation_requested' | 'emailed';
   by: string | null;
   byLevel: string | null;
   comment: string | null;
@@ -305,10 +349,15 @@ export interface RequestView {
   events: RequestEventView[];
   /** Leave: the leave booked with it. */
   leave: { id: string; ref: string; status: string; leaveTypeId: string; leaveTypeName: string; days: string; duration: LeaveDuration; startHalf: string; endHalf: string; startTime: string | null; endTime: string | null; contactDuringLeave: string | null; handoverTo: string | null } | null;
+  /** The type's own fields (work location, correction, extra hours, remarks) and which form the request used. */
+  details: RequestDetails;
+  formKey: string;
+  /** Approved requests: the latest approved-request email, when one was sent. */
+  confirmation?: { id: string; status: 'sending' | 'sent' | 'failed' | 'not_sent'; sentAt: string | null; createdAt: string } | null;
   /** Leave cancellation: the leave it cancels. */
   cancelsLeave: { id: string; ref: string; when: string } | null;
   /** What the caller may do now. */
-  can: { cancel: boolean; resubmit: boolean; comment: boolean; decide: boolean; cancelApprovedLeave: boolean };
+  can: { cancel: boolean; resubmit: boolean; comment: boolean; decide: boolean; cancelApprovedLeave: boolean; email: boolean };
   createdAt: string;
   updatedAt: string;
   decidedAt: string | null;

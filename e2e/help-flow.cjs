@@ -234,11 +234,7 @@ async function consoleApp(b) {
   await p.fill('input[name=email]', ADMIN_EMAIL);
   await p.fill('input[name=password]', ADMIN_PASSWORD);
   await p.click('button[type=submit]');
-  await p.waitForURL(/\/enrol$/);
-  await p.click('text=Show QR code');
-  const secret = (await p.locator('code').first().textContent()).trim();
-  await p.fill('input[name=code]', authenticator.generate(secret));
-  await p.click('text=Turn on and continue');
+  // No authenticator to set up any more (retired 30 November 2026): sign-in goes straight to the Console.
   await p.waitForURL(`${CONSOLE}/`);
   for (const url of ['/', '/tenants', '/plans', '/integrations', '/health', '/audit', '/admins', '/devices']) {
     await p.goto(CONSOLE + url);

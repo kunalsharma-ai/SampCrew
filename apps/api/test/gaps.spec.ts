@@ -5,7 +5,7 @@ import { loadFieldKeys, mongo } from '@crew/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { decryptField, encryptField, fieldKeyId, keyIdOf } from '../src/platform/auth/crypto';
 import { ENCRYPTED_COLUMNS, fieldKeyStatus, rotateFieldKeys } from '../src/platform/auth/field-key-rotation';
-import { currentTotp, generateMfaSecret } from '../src/platform/auth/mfa';
+import { generateMfaSecret } from '../src/platform/auth/mfa';
 import { loadConfig, resetConfigForTests } from '../src/platform/config/config';
 import { MongoService as DatabaseService } from '../src/platform/database/mongo.service';
 import { scanWithClamd } from '../src/platform/storage/malware-scan';
@@ -135,11 +135,9 @@ describe('Phase 13: closing the remaining gaps', () => {
       await pool.platform((tx) => tx.collection('employee_sensitive').upsert({ employee_id: employeeId }, { employee_id: employeeId, tenant_id: t.id, bank_name: 'Test Bank', ...bank }, { $set: bank }));
 
       // The API, restarted with the new key and the old one as previous, still signs the owner in with MFA.
+      // The authenticator is retired: sign-in no longer reads the seed, it only has to keep decrypting.
       const first = await api(app).post('/auth/login').send({ email: t.ownerEmail, password: PASSWORD });
-      expect(first.body.status).toBe('mfa_required');
-      const verified = await api(app).post('/auth/mfa/verify').send({ mfaToken: first.body.mfaToken, code: currentTotp(seed) });
-      expect(verified.status, JSON.stringify(verified.body)).toBe(200);
-      expect(verified.body.status).toBe('ok');
+      expect(first.body.status).toBe('ok');
 
       const db = new DatabaseService(loadConfig());
       try {

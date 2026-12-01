@@ -14,7 +14,7 @@ const MAX_ATTEMPTS = 5;
 /** How long a sender holds a message it took, so another server does not send it too. */
 const LEASE_SECONDS = 120;
 
-interface QueuedEmail { id: string; tenant_id?: string | null; template?: string | null; to_email: string; subject: string; text_body: string; html_body?: string | null; attempts: number; attachments: EmailAttachment[]; next_attempt_at: Date }
+interface QueuedEmail { id: string; tenant_id?: string | null; template?: string | null; to_email: string; cc_emails?: string[] | null; reply_to?: string | null; subject: string; text_body: string; html_body?: string | null; attempts: number; attachments: EmailAttachment[]; next_attempt_at: Date }
 
 /**
  * Sends queued email over SMTP, with the email settings SAMPLEDGE saved in the Super Admin Console (Integrations),
@@ -125,7 +125,9 @@ export class MailerService implements OnApplicationBootstrap, OnModuleDestroy {
           const attachments = await Promise.all((m.attachments ?? []).map(async (a) => ({ filename: a.filename, contentType: a.contentType, content: await this.read(a.storageKey) })));
           // The company's own email design (Settings > Email templates), when it has one switched on.
           const made = await this.db.platform((tx) => applyCompanyEmailTemplate(tx, m));
-          await via.transport.sendMail({ from: via.from, ...(company?.replyTo ? { replyTo: company.replyTo } : {}), to: m.to_email, subject: made.subject, text: m.text_body, ...(made.html ? { html: made.html } : {}), attachments });
+          // An email can name its own reply address (an employee's approved-request email) and people in CC.
+          const replyTo = m.reply_to ?? company?.replyTo ?? null;
+          await via.transport.sendMail({ from: via.from, ...(replyTo ? { replyTo } : {}), to: m.to_email, ...(m.cc_emails?.length ? { cc: m.cc_emails } : {}), subject: made.subject, text: m.text_body, ...(made.html ? { html: made.html } : {}), attachments });
           await update(m.id, { status: 'sent', sent_at: new Date(), last_error: null }, { attempts: 1 });
           out.sent++;
         } catch (err) {

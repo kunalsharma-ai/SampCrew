@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { DELETE_CONFIRMATION_TTL_MS } from '@crew/contracts';
+import { DELETE_CONFIRMATION_TTL_MS, SESSION_HOURS } from '@crew/contracts';
 import { AuditService } from '../../platform/audit/audit.service';
 import { decryptField, encryptField, hashPassword, randomToken, sha256, verifyPassword } from '../../platform/auth/crypto';
 import { generateMfaSecret, mfaUri, verifyTotp } from '../../platform/auth/mfa';
@@ -36,7 +36,7 @@ export class PlatformAuthService {
     private readonly consoleNotify: ConsoleNotifyService,
   ) {}
 
-  async login(email: string, password: string, code?: string) {
+  async login(email: string, password: string, remember = true) {
     const admin = await this.db.platform((tx) => tx.collection<AdminRow>('platform_admins').findOne({ email }));
     if (admin?.locked_until && admin.locked_until > new Date()) throw Errors.lockedOut(admin.locked_until);
     const ok = await verifyPassword(admin?.password_hash ?? null, password);
@@ -46,20 +46,13 @@ export class PlatformAuthService {
       else await this.db.platform((tx) => this.audit.record(tx, { tenantId: null, action: 'platform.login_failed', resourceType: 'platform_admin', resourceId: null, metadata: { email: email.slice(0, 120), unknownEmail: true } }));
       throw Errors.unauthorized('Email or password is incorrect');
     }
-    let mfa = false;
-    if (admin.mfa_enabled) {
-      if (!code) return { status: 'mfa_required' as const };
-      if (!verifyTotp(decryptField(admin.mfa_secret_enc!, this.config.fieldKeys), code)) {
-        await this.failed(admin.id);
-        throw Errors.unauthorized('That code is not valid');
-      }
-      mfa = true;
-    }
+    // The authenticator is retired (Kunal, 30 November 2026): the Console signs in with email and password only.
+    const mfa = true;
     return this.db.platform(async (tx) => {
       await tx.collection('platform_admins').updateOne({ id: admin.id }, { $set: { failed_login_count: 0, locked_until: null, last_login_at: new Date() } });
-      const pair = await this.issue(tx, admin, mfa);
-      await this.audit.record(tx, { tenantId: null, action: 'platform.login', resourceType: 'platform_admin', resourceId: admin.id, metadata: { mfa } });
-      return { status: 'ok' as const, ...pair, mfaEnrolmentRequired: !admin.mfa_enabled, passwordChangeRequired: admin.must_change_password === true };
+      const pair = await this.issue(tx, admin, mfa, { remember });
+      await this.audit.record(tx, { tenantId: null, action: 'platform.login', resourceType: 'platform_admin', resourceId: admin.id, metadata: { remember } });
+      return { status: 'ok' as const, ...pair, mfaEnrolmentRequired: false, passwordChangeRequired: admin.must_change_password === true };
     });
   }
 
@@ -82,27 +75,31 @@ export class PlatformAuthService {
     });
   }
 
-  private async issue(tx: Tx, admin: Pick<AdminRow, 'id' | 'role'>, mfa: boolean) {
+  /** A Console session lasts one day from sign-in (Kunal, 30 November 2026); refreshing never moves the end. */
+  private async issue(tx: Tx, admin: Pick<AdminRow, 'id' | 'role'>, _mfa: boolean, opts: { remember?: boolean; until?: Date } = {}) {
     const refreshToken = randomToken(32);
     const ctx = requestContext.get();
+    const mfa = true;
+    const remember = opts.remember !== false;
+    const until = opts.until ?? new Date(Date.now() + SESSION_HOURS * 3_600_000);
     const s = await tx.collection<{ id: string }>('platform_sessions').insert({
-      admin_id: admin.id, refresh_token_hash: sha256(refreshToken), mfa_verified: mfa,
-      ip: ctx?.ip ?? null, user_agent: ctx?.userAgent?.slice(0, 400) ?? null, expires_at: new Date(Date.now() + (await this.settings.read(tx)).security.sessionHours * 3_600_000),
+      admin_id: admin.id, refresh_token_hash: sha256(refreshToken), mfa_verified: mfa, remember,
+      ip: ctx?.ip ?? null, user_agent: ctx?.userAgent?.slice(0, 400) ?? null, expires_at: until,
     });
     const accessToken = await this.tokens.signPlatform({ sub: admin.id, role: admin.role, sid: s.id, mfa });
-    return { accessToken, refreshToken, expiresIn: this.tokens.accessTtl };
+    return { accessToken, refreshToken, expiresIn: this.tokens.accessTtl, sessionExpiresAt: until.toISOString(), remember };
   }
 
   async refresh(refreshToken: string) {
     return this.db.platform(async (tx) => {
-      const sessions = tx.collection<{ id: string; admin_id: string; mfa_verified: boolean; revoked_at: Date | null; expires_at: Date }>('platform_sessions');
+      const sessions = tx.collection<{ id: string; admin_id: string; mfa_verified: boolean; revoked_at: Date | null; expires_at: Date; remember?: boolean; rotated_at?: Date | null }>('platform_sessions');
       const s = await sessions.findOne({ refresh_token_hash: sha256(refreshToken) });
       if (!s || s.revoked_at || s.expires_at <= new Date()) throw Errors.unauthorized();
       const a = await tx.collection<AdminRow>('platform_admins').findOne({ id: s.admin_id });
       if (!a || a.status !== 'active') throw Errors.unauthorized();
       // Revoking only an unrevoked session makes a second use of the same token lose the race.
       if (!(await sessions.update({ id: s.id, revoked_at: null }, { $set: { revoked_at: new Date() } }, { limit: 1 }))) throw Errors.unauthorized();
-      return this.issue(tx, { id: s.admin_id, role: a.role }, s.mfa_verified);
+      return this.issue(tx, { id: s.admin_id, role: a.role }, true, { remember: s.remember, until: s.expires_at });
     });
   }
 

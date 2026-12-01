@@ -21,10 +21,9 @@ import { applyAppearance } from '@/lib/appearance-client';
 import { photoUrl } from '@/lib/photo';
 import { WEB_HELP } from '@/lib/help-content';
 import { ICONS } from '@/lib/icons';
-import { HOME_VIEW_COOKIE, MY_DAY_HREFS, accountLinks, flatNav, myDayNav, type HomeViewKey, type NavGroup, type NavItem, type QuickAction, type WorkspaceContext, type WorkspaceMode } from '@/lib/nav';
+import { accountLinks, closedTab, flatNav, isAdminLevel, hrWorkspaceNav, inWorkspaces, myDayNav, workspacesNav, type HomeViewKey, type NavGroup, type NavItem, type QuickAction, type WorkspaceContext, type WorkspaceMode } from '@/lib/nav';
 import type { Me, Notification } from '@/lib/types';
-import { paletteSearchAction, recordSessionLocationAction, recordVisitAction, saveExperienceAction, resetAppearanceAction, saveAppearanceAction, saveFavouritesAction, syncAppearanceCookieAction } from './experience-actions';
-import { IqPanel } from './iq-panel';
+import { paletteSearchAction, recordSessionLocationAction, recordVisitAction, resetAppearanceAction, saveAppearanceAction, saveFavouritesAction, syncAppearanceCookieAction } from './experience-actions';
 import { ChatWidget } from '@/components/chat-widget';
 import { FirstLoginTour } from './first-login-tour';
 import { ThemePanel } from './theme-panel';
@@ -33,7 +32,7 @@ import { markCategoryReadAction } from './notifications/actions';
 import { NotificationBell } from '@/components/notification-bell';
 import { HeaderPunch } from '@/components/header-punch';
 import { useOptionalLive } from '@/components/live';
-import { FeatureGate } from '@/components/feature-gate';
+import { FeatureGate, MenuClosed } from '@/components/feature-gate';
 import { useDesignLevel } from '@/lib/design-level';
 import { ModeSweep, MyDayBanner, WorkspaceSwitcher, useWorkspaceSwitch } from '@/components/workspace-switcher';
 
@@ -56,7 +55,7 @@ interface Experience {
   setRecents: (r: MemberPreferences['recents']) => void;
   /** Opens the Themes & Templates panel. */
   openThemes: () => void;
-  /** Opens SampCrew IQ when the workspace has it. */
+  /** SampCrew AI chat was removed from the app (30 November 2026); always null. */
   openAssistant: (() => void) | null;
 }
 const ExperienceContext = createContext<Experience | null>(null);
@@ -163,22 +162,27 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
   // The menu follows My Workforce / My Day as soon as it is switched (issue #89), before the server has saved it.
   const [workView, setWorkView] = useState(savedView);
   useEffect(() => setWorkView(savedView), [savedView]);
-  const nav = useMemo(() => (workView === 'myday' ? myDayNav(fullNav) : fullNav), [workView, fullNav]);
   const [context, setContext] = useState(savedContext);
   useEffect(() => setContext(savedContext), [savedContext]);
+  // The menu follows the header switcher (30 November 2026): My Day keeps exactly the person's Employee Workspace
+  // sections; the HR Workspace leaves the personal pages to My Day; the Super Workspace's Workspaces has its own menu.
+  const superWorkspaces = context === 'super' && inWorkspaces(pathname);
+  const nav = useMemo(() => {
+    if (workView === 'myday') return myDayNav(fullNav, me);
+    if (superWorkspaces) return workspacesNav(me);
+    if (context === 'hr' && workView === 'workforce') return hrWorkspaceNav(fullNav, me);
+    return fullNav;
+  }, [workView, fullNav, me, superWorkspaces, context]);
   const ws = useWorkspaceSwitch({ context, workView, savedView, onWorkView: setWorkView, onContext: setContext });
   const currentMode = modes.find((m) => m.key === ws.current);
   const [themesOpen, setThemesOpen] = useState(false);
-  const [iqOpen, setIqOpen] = useState(false);
-  const hasIq = me.features.includes('crew_iq');
   const hasChat = me.features.includes('helpdesk') && Boolean(me.permissions['helpdesk:use']);
   // Employee Workspace people change their theme from the account menu (Appearance), so the top bar stays clear.
   const employeeLevel = !me.levels || (!me.levels.super && !me.levels.companyHr && me.levels.hrWorkspaces.length === 0);
   const punchable = Boolean(me.employee) && me.features.includes('attendance_basic') && Boolean(me.permissions['attendance:punch']);
   const state = useExperienceState(prefs, cookieAppearance);
   const openThemes = useCallback(() => setThemesOpen(true), []);
-  const openAssistant = useCallback(() => setIqOpen(true), []);
-  const experience = useMemo<Experience>(() => ({ ...state, openThemes, openAssistant: hasIq ? openAssistant : null }), [state, openThemes, openAssistant, hasIq]);
+  const experience = useMemo<Experience>(() => ({ ...state, openThemes, openAssistant: null }), [state, openThemes]);
   const { appearance, update } = experience;
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -242,11 +246,6 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
         e.preventDefault();
         setPaletteOpen((v) => !v);
       }
-      // Ctrl/Cmd + J opens SampCrew IQ.
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j' && hasIq) {
-        e.preventDefault();
-        setIqOpen((v) => !v);
-      }
       // Ctrl/Cmd + . toggles focus mode; Ctrl/Cmd + B toggles the sidebar.
       if ((e.metaKey || e.ctrlKey) && e.key === '.') {
         e.preventDefault();
@@ -260,7 +259,7 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [update, appearance.focusMode, collapsed, hasIq]);
+  }, [update, appearance.focusMode, collapsed]);
 
   // Record the page in "recently viewed" once its title has settled.
   const { setRecents } = experience;
@@ -287,8 +286,9 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
     ...DELETE_AREAS.filter((a) => !(me.deleteAreas ?? []).includes(a)).map((a) => `[data-delete-area="${a}"]`),
   ].join(','), [me.features, me.deleteAreas]);
 
-  const viewSwitch = views.length > 1 && workView !== 'myday' ? <HomeViewSwitch views={views} workView={workView} savedView={savedView} homeView={homeView} pathname={pathname} onWorkView={setWorkView} /> : null;
-  const sidebar = (rail: boolean) => <Sidebar me={me} nav={nav} views={rail ? null : viewSwitch} counts={counts} unread={unreadByHref} rail={rail} pathname={pathname} allHrefs={allHrefs} onCollapse={() => void update({ sidebar: rail ? 'expanded' : 'collapsed' })} />;
+  // The Organization / Workspaces and My Day / HR Workspace switch is in the header (30 November 2026), not the sidebar.
+  void homeView;
+  const sidebar = (rail: boolean) => <Sidebar me={me} nav={nav} views={null} counts={counts} unread={unreadByHref} rail={rail} pathname={pathname} allHrefs={allHrefs} onCollapse={() => void update({ sidebar: rail ? 'expanded' : 'collapsed' })} />;
 
   return (
     <HelpProvider content={WEB_HELP} pathname={pathname}>
@@ -309,26 +309,26 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="crew-glass crew-topbar sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border px-3 sm:gap-3 sm:px-6">
             <button className="rounded-md p-1.5 text-fg-muted hover:bg-bg-subtle lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open navigation"><Menu className="size-5" /></button>
+            {/* A compact search (30 November 2026): the switcher beside it has room; Ctrl K opens the full search. */}
             <button
               onClick={() => setPaletteOpen(true)}
               data-tour="search"
-              className="crew-search flex h-9 w-full min-w-9 max-w-md items-center gap-2 rounded-lg border border-border bg-surface/70 px-3 text-[0.8125rem] text-fg-subtle shadow-card transition-colors hover:border-border-strong"
+              data-testid="header-search"
+              className="crew-search flex h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-full border border-border bg-surface/70 text-[0.8125rem] text-fg-subtle shadow-card transition-[width,border-color] duration-300 hover:border-border-strong sm:w-44 sm:justify-start sm:px-3 lg:w-52"
             >
-              <Search className="size-4" aria-hidden />
-              <span className="hidden flex-1 truncate text-left sm:inline">Search employees, candidates, pages…</span><span className="sr-only sm:hidden">Search</span>
-              <span className="hidden sm:inline"><Kbd>Ctrl</Kbd> <Kbd>K</Kbd></span>
+              <Search className="size-4 shrink-0" aria-hidden />
+              <span className="sr-only sm:hidden">Search</span>
+              <span className="hidden flex-1 truncate text-left sm:inline">Search…</span>
+              <span className="hidden lg:inline"><Kbd>Ctrl</Kbd> <Kbd>K</Kbd></span>
             </button>
-            <WorkspaceSwitcher modes={modes} current={ws.current} pending={ws.pending} onSwitch={ws.switchTo} name={me.user.fullName} photo={me.employee ? photoUrl(me.employee) : null} />
+            <div className="flex min-w-0 flex-1 justify-center">
+              <WorkspaceSwitcher modes={modes} current={ws.current} pending={ws.pending} onSwitch={ws.switchTo} name={me.user.fullName} photo={me.employee ? photoUrl(me.employee) : null} />
+            </div>
             <div className="ml-auto flex shrink-0 items-center gap-1">
               {/* The top bar keeps only check-in, notifications and theme (issue #83). Approvals, tasks, leave and help
-                  live in the sidebar, Create in the search palette, the trial date in the account menu. SampCrew IQ is the
-                  sparkle button here; the bottom-right corner is the chat. */}
+                  live in the sidebar, Create in the search palette, the trial date in the account menu. SampCrew AI was
+                  removed (30 November 2026); the bottom-right corner is the chat. */}
               {punchable && <HeaderPunch />}
-              {hasIq && (
-                <button type="button" onClick={() => setIqOpen((v) => !v)} aria-expanded={iqOpen} aria-label="SampCrew IQ" data-testid="iq-launcher" title="SampCrew IQ, your AI HR assistant (Ctrl+J)" className="crew-ai-button rounded-md p-2 text-fg-muted hover:bg-bg-subtle hover:text-accent">
-                  <Sparkles className="size-[1.125rem]" aria-hidden />
-                </button>
-              )}
               {notifications && <span data-tour="notifications" className="contents"><NotificationBell /></span>}
               {/* On a phone the theme moves to the account menu's Appearance, so the switcher fits. */}
               {!employeeLevel && <span className="hidden sm:contents"><ThemeMenu /></span>}
@@ -340,11 +340,10 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
               onReturn={() => { const back = modes.find((m) => m.context === currentMode.context && !m.myDay); if (back) ws.switchTo(back); }} />
           )}
           <ModeSweep sweep={ws.sweep} />
-          <main id="main" data-tour="home" className={cn('crew-main mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-8 sm:py-8', hasChat && 'pb-24 sm:pb-24')}><div key={pathname} className="crew-page"><PagePending><FeatureGate me={me} pathname={pathname}>{children}</FeatureGate></PagePending></div></main>
+          <main id="main" data-tour="home" className={cn('crew-main mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-8 sm:py-8', hasChat && 'pb-24 sm:pb-24')}><div key={pathname} className="crew-page"><PagePending>{closedTab(me, pathname) ? <MenuClosed employee={!isAdminLevel(me)} /> : <FeatureGate me={me} pathname={pathname}>{children}</FeatureGate>}</PagePending></div></main>
         </div>
-        {/* The bottom-right corner holds the small SampCrew chat (28 November 2026); SampCrew IQ moved to the top bar. */}
-        {hasChat && !iqOpen && <ChatWidget me={me.membership.id} />}
-        {hasIq && <IqPanel open={iqOpen} onClose={() => setIqOpen(false)} />}
+        {/* The bottom-right corner holds the small SampCrew chat (28 November 2026). */}
+        {hasChat && <ChatWidget me={me.membership.id} />}
         <ThemePanel open={themesOpen} onClose={() => setThemesOpen(false)} appearance={appearance} update={update} />
         {prefs && <FirstLoginTour experience={prefs.experience} canSwitch={views.length > 1} />}
         <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} nav={nav} me={me} quick={quick} workflows={workflows} />
@@ -391,7 +390,8 @@ function Sidebar({ me, nav, views, counts, unread, rail, pathname, allHrefs, onC
   const link = (item: NavItem, key: string, star: boolean) => {
     const Icon = ICONS[item.icon] ?? Home;
     const active = isActive(item.href, pathname, allHrefs);
-    const count = counts[item.href];
+    // A collapsed My Approvals still shows what waits in the approvals inbox (leave, expenses ...), not only requests.
+    const count = item.countHrefs ? Math.max(0, ...item.countHrefs.map((h) => counts[h] ?? 0)) : counts[item.href];
     const fresh = count ? 0 : (unread[item.href] ?? 0);
     const fav = favourites.includes(item.href);
     return (
@@ -540,71 +540,6 @@ function HeaderUser({ me }: { me: Me }) {
           <span className="text-[0.6875rem] text-fg-subtle">{level}</span>
         </span>
       </AccountMenu>
-    </div>
-  );
-}
-
-/**
- * The views at the top of the sidebar (issue #89): the Super Workspace's Organization and Workforce (Home's views,
- * moved here from Home), and My Workforce / My Day for people who look after a workforce (moved here from the top bar,
- * issue #86). My Day keeps only the person's own work and settings in the menu and on Home, in its own colour; the
- * menu changes at once, and the choice is saved for the next visit.
- */
-function HomeViewSwitch({ views, workView, savedView, homeView, pathname, onWorkView }: {
-  views: { key: HomeViewKey; label: string }[]; workView: WorkView | null; savedView: WorkView | null; homeView: 'organization' | 'workforce' | null;
-  pathname: string; onWorkView: (v: WorkView) => void;
-}) {
-  const router = useRouter();
-  const [pending, start] = useTransition();
-  const firstOther = views.find((v) => v.key !== 'myday')?.key as 'organization' | 'workforce' | undefined;
-  const [home, setHome] = useState<'organization' | 'workforce' | undefined>(homeView ?? firstOther);
-  // Home's address says which view it shows (a link to /?view=workforce, say): the switch follows it.
-  useEffect(() => {
-    if (pathname !== '/') return;
-    const v = new URLSearchParams(window.location.search).get('view');
-    if (v === 'organization' || v === 'workforce') setHome(v);
-  }, [pathname]);
-  const current: HomeViewKey = workView === 'myday' ? 'myday' : (views.some((v) => v.key === home) ? home! : firstOther ?? 'workforce');
-  const hasOrganization = views.some((v) => v.key === 'organization');
-  const choose = (next: HomeViewKey) => {
-    if (next === current || pending) return;
-    const nextWork: WorkView = next === 'myday' ? 'myday' : 'workforce';
-    if (next !== 'myday') {
-      setHome(next);
-      document.cookie = `${HOME_VIEW_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`;
-    }
-    const workChanges = workView !== null && nextWork !== workView;
-    if (workChanges) {
-      onWorkView(nextWork);
-      document.documentElement.dataset.view = nextWork;
-    }
-    start(async () => {
-      if (workChanges) {
-        const r = await saveExperienceAction({ workView: nextWork }, true);
-        if (!r.ok) { onWorkView(savedView ?? 'workforce'); document.documentElement.dataset.view = savedView ?? 'workforce'; return; }
-      }
-      if (next === 'myday') { if (!MY_DAY_HREFS.has(window.location.pathname)) router.push('/'); }
-      // Organization and Workforce are Home's views: open Home with the one chosen.
-      else if (hasOrganization || pathname === '/') router.push(`/?view=${next}`);
-      if (workChanges) router.refresh();
-    });
-  };
-  return (
-    <div role="radiogroup" aria-label="View" data-tour="view" data-testid="work-view-switch" className="mx-1 flex rounded-lg border border-border bg-bg-subtle p-0.5 text-[0.75rem] font-medium">
-      {views.map((v) => (
-        <button
-          key={v.key}
-          type="button"
-          role="radio"
-          aria-checked={current === v.key}
-          disabled={pending}
-          onClick={() => choose(v.key)}
-          data-testid={`work-view-${v.key}`}
-          className={cn('min-w-0 flex-1 truncate rounded-md px-2 py-1 leading-4 transition-colors', current === v.key ? 'bg-accent text-accent-fg shadow-card' : 'text-fg-muted hover:text-fg')}
-        >
-          {v.label}
-        </button>
-      ))}
     </div>
   );
 }

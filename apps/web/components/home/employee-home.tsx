@@ -1,20 +1,20 @@
 'use client';
-import { unverifiedReason, type EmployeeHome, type HomeCalendarDay } from '@crew/contracts';
+import { myDayGreeting, unverifiedReason, type EmployeeHome, type GreetingMood, type HomeCalendarDay } from '@crew/contracts';
 import { Alert, Badge, Button, Card, CardHeader, cn, type Tone } from '@crew/ui';
 import {
   AlarmClock, CalendarCheck2, CalendarDays, CalendarOff, ChevronLeft, ChevronRight, CircleDot, Clock3, Coffee, GraduationCap, Home as HomeIcon, LogIn, LogOut,
-  Medal, Megaphone, PartyPopper, Plane, Star, TimerReset, TriangleAlert, Trophy, UserCheck, UserX,
+  Medal, Megaphone, PartyPopper, Plane, Star, TimerReset, TriangleAlert, Trophy, UserCheck, UserX, Sunrise, CircleCheckBig, BellRing, Moon, Sparkles,
 } from 'lucide-react';
 import Link from 'next/link';
 import { ExportDialogButton } from '@/app/(app)/attendance/export-dialog';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState, useTransition } from 'react';
+import { useEffect, useMemo, useState, useTransition, type ReactNode } from 'react';
 import { punchAction } from '@/app/(app)/attendance/actions';
 import { punchLocation } from '@/lib/locate';
 import { hm } from '@/lib/time';
 import { serverNow, syncServerClock, useServerNow } from '@/lib/server-clock';
 import type { AttendanceToday, LeaveBalance, MyCalendar, MyRewards } from '@/lib/types';
-import { ActionCenter, Empty, Progress, relative, SectionError, shortDate, StatCard } from './ui';
+import { ActionCenter, Empty, MoodOrb, MoodStrip, Progress, relative, SectionError, shortDate, StatCard, type MoodCount } from './ui';
 
 const toMin = (t: string) => { const [h, m] = t.split(':').map(Number); return (h ?? 0) * 60 + (m ?? 0); };
 /** The punch note that marks a check-out as the start of a break (the next check-in ends it). */
@@ -49,8 +49,50 @@ export function tally(punches: AttendanceToday['punches'], now: number) {
 
 type Phase = 'not_in' | 'working' | 'on_break' | 'done';
 
-/** Today's attendance: status, times, progress and the one button the person needs now. */
-export function AttendanceHero({ today, renderedAt }: { today: AttendanceToday; renderedAt: number }) {
+const MOOD_TONE: Record<GreetingMood, { from: string; to: string; accent: string; icon: typeof Sunrise }> = {
+  early: { from: '#0ea5e9', to: '#6366f1', accent: '#38bdf8', icon: Sunrise },
+  on_time: { from: '#10b981', to: '#0ea5e9', accent: '#34d399', icon: CircleCheckBig },
+  late: { from: '#f59e0b', to: '#ef4444', accent: '#fbbf24', icon: AlarmClock },
+  waiting: { from: '#6366f1', to: '#a855f7', accent: '#a5b4fc', icon: Sunrise },
+  reminder: { from: '#ef4444', to: '#db2777', accent: '#fda4af', icon: BellRing },
+  working: { from: '#4f46e5', to: '#0d9488', accent: '#5eead4', icon: CircleDot },
+  break: { from: '#ea580c', to: '#d97706', accent: '#fdba74', icon: Coffee },
+  done: { from: '#334155', to: '#4f46e5', accent: '#c7d2fe', icon: Moon },
+  off: { from: '#0d9488', to: '#16a34a', accent: '#99f6e4', icon: PartyPopper },
+  leave: { from: '#9333ea', to: '#db2777', accent: '#f0abfc', icon: Plane },
+  welcome: { from: '#4f46e5', to: '#7c3aed', accent: '#c4b5fd', icon: Sparkles },
+};
+
+/** The face for the day (30 November 2026, Kunal): late is worried, leaving early is a concerned face. */
+const MOOD_FACE: Record<GreetingMood, string> = {
+  early: '🤩', on_time: '😄', late: '😟', waiting: '🙂', reminder: '😬', working: '💪', break: '☕', done: '😌', off: '🏖️', leave: '🌴', welcome: '👋',
+};
+
+/** Local minutes after midnight of an instant, in a time zone. */
+function minutesIn(ms: number, tz: string) {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms));
+  return Number(parts.find((p) => p.type === 'hour')?.value ?? 0) * 60 + Number(parts.find((p) => p.type === 'minute')?.value ?? 0);
+}
+
+/** The times of today's breaks: when the last one started and ended. */
+function breakTimes(punches: AttendanceToday['punches']) {
+  let start: string | null = null;
+  let end: string | null = null;
+  punches.forEach((p, i) => {
+    if (p.direction === 'out' && p.note === BREAK_NOTE) {
+      start = p.at;
+      end = punches.slice(i + 1).find((q) => q.direction === 'in')?.at ?? null;
+    }
+  });
+  return { start, end };
+}
+
+/**
+ * My Day (30 November 2026, Kunal's spec): a greeting that follows the time of day and the person's attendance, a live
+ * clock in the organization's time zone, four animated cards for check in, break in, break out and check out, and the
+ * day's summary. The button the person needs now is the one that glows.
+ */
+export function AttendanceHero({ today, renderedAt, firstName = '' }: { today: AttendanceToday; renderedAt: number; firstName?: string }) {
   const router = useRouter();
   // A fresh server reading with today's attendance sets the page clock before it starts ticking.
   useEffect(() => { if (today.serverTime) syncServerClock(today.serverTime); }, [today.serverTime]);
@@ -62,15 +104,34 @@ export function AttendanceHero({ today, renderedAt }: { today: AttendanceToday; 
   const expected = today.shift ? ((toMin(today.shift.end) - toMin(today.shift.start) + 1440) % 1440 || 1440) : 480;
   const remaining = Math.max(0, expected - t.worked);
   const pct = Math.min(100, Math.round((t.worked / expected) * 100));
-  const clock = (iso: string | null) => (iso ? new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: true }).format(new Date(iso)) : '—');
-  const time = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(new Date(now));
+  const clock = (iso: string | null) => (iso ? new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: true }).format(new Date(iso)).toUpperCase() : '—');
+  const timeParts = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true }).formatToParts(new Date(now));
+  const part = (k: string) => timeParts.find((p) => p.type === k)?.value ?? '';
+  const dateLine = new Intl.DateTimeFormat('en-GB', { timeZone: tz, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(now));
   const phase: Phase = t.open ? 'working' : t.onBreak ? 'on_break' : today.punches.length ? 'done' : 'not_in';
   const off = today.dayType !== 'working';
   const day = today.day;
-  const late = (day?.lateMinutes ?? 0) > 0;
   const early = (day?.earlyLeaveMinutes ?? 0) > 0 && phase === 'done';
   const missing = day?.status === 'missing_punch';
   const canPunch = today.allowed.web && !today.locked;
+  const brk = breakTimes(today.punches);
+  const nowMin = minutesIn(now, tz);
+  const greeting = myDayGreeting({
+    firstName,
+    nowMinutes: nowMin,
+    daySeed: Number(today.date.replaceAll('-', '')) % 97,
+    phase,
+    firstInMinutes: t.firstIn ? minutesIn(Date.parse(t.firstIn), tz) : null,
+    shift: today.shift ? { startMinutes: toMin(today.shift.start), endMinutes: toMin(today.shift.end), graceLateMinutes: today.shift.graceLateMinutes ?? 0 } : null,
+    dayType: today.dayType === 'holiday' ? 'holiday' : today.dayType === 'weekly_off' ? 'weekly_off' : 'working',
+    holidayName: today.holidayName,
+    onLeave: day?.leavePart ? { name: day.leavePart === 'full' ? 'You have approved leave today' : 'You have half a day of leave today', half: day.leavePart !== 'full' } : null,
+    workedMinutes: t.worked,
+  });
+  const tone = MOOD_TONE[greeting.mood];
+  const MoodIcon = tone.icon;
+  const face = early ? '😕' : MOOD_FACE[greeting.mood];
+  const faceLabel = early ? 'Concerned: you left early' : greeting.mood === 'late' ? 'Worried: you came in late' : greeting.mood === 'reminder' ? 'Worried: you have not checked in' : 'Your mood today';
 
   const punch = (direction: 'in' | 'out', note?: string, done?: string) => start(async () => {
     setNotice(null);
@@ -93,77 +154,125 @@ export function AttendanceHero({ today, renderedAt }: { today: AttendanceToday; 
     }
   });
 
-  const STATUS: Record<Phase, { label: string; tone: string; icon: typeof LogIn }> = {
-    not_in: { label: off ? (today.holidayName ?? 'Weekly off') : 'Not checked in', tone: off ? 'text-info' : 'text-warning', icon: off ? CalendarOff : AlarmClock },
-    working: { label: 'Working', tone: 'text-success', icon: CircleDot },
-    on_break: { label: 'On a break', tone: 'text-ember', icon: Coffee },
-    done: { label: 'Checked out', tone: 'text-fg-muted', icon: LogOut },
-  };
-  const st = STATUS[phase];
-  const Icon = st.icon;
+  const PHASE_LABEL: Record<Phase, string> = { not_in: off ? (today.holidayName ?? 'Weekly off') : 'Not checked in', working: 'Working', on_break: 'On a break', done: 'Checked out' };
+  const cards: { key: string; title: string; time: string; icon: typeof LogIn; color: string; done: boolean; action: ReactNode }[] = [
+    {
+      key: 'in', title: 'Check in', time: clock(t.firstIn), icon: LogIn, color: '#16a34a', done: Boolean(t.firstIn),
+      action: phase === 'not_in' ? <Button size="sm" loading={pending} onClick={() => punch('in')} data-testid="check-in" data-feature="attendance_basic.web_punch"><LogIn className="size-4" />Check in</Button>
+        : phase === 'done' ? <Button size="sm" variant="secondary" loading={pending} onClick={() => punch('in')} data-testid="check-in" data-feature="attendance_basic.web_punch"><LogIn className="size-4" />Check in again</Button> : null,
+    },
+    {
+      key: 'break-in', title: 'Break in', time: clock(brk.start), icon: Coffee, color: '#ea580c', done: Boolean(brk.start),
+      action: phase === 'working' ? <Button size="sm" variant="secondary" loading={pending} onClick={() => punch('out', BREAK_NOTE, 'Break started')} data-testid="start-break" data-feature="attendance_basic.web_punch"><Coffee className="size-4" />Start break</Button> : null,
+    },
+    {
+      key: 'break-out', title: 'Break out', time: clock(brk.end), icon: TimerReset, color: '#d97706', done: Boolean(brk.end),
+      action: phase === 'on_break' ? <Button size="sm" loading={pending} onClick={() => punch('in', 'Back from break', 'Break ended')} data-testid="end-break" data-feature="attendance_basic.web_punch"><TimerReset className="size-4" />End break</Button> : null,
+    },
+    {
+      key: 'out', title: 'Check out', time: clock(t.lastOut), icon: LogOut, color: '#475569', done: Boolean(t.lastOut),
+      action: phase === 'working' ? <Button size="sm" loading={pending} onClick={() => punch('out')} data-testid="check-out" data-feature="attendance_basic.web_punch"><LogOut className="size-4" />Check out</Button> : null,
+    },
+  ];
+  const ring = 2 * Math.PI * 34;
+
   return (
-    <Card className="overflow-hidden" data-testid="attendance-hero">
-      <div className="grid grid-cols-1 gap-5 bg-gradient-to-br from-accent/15 via-transparent to-transparent p-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
-        <div className="grid grid-cols-1 gap-2">
-          <div className="text-xs font-semibold uppercase tracking-wide text-fg-subtle">Today&apos;s attendance</div>
-          <div className="flex flex-wrap items-center gap-3">
-            <span className={cn('inline-flex items-center gap-2 text-2xl font-bold tracking-tight', st.tone)} data-testid="attendance-phase" data-phase={phase}>
-              <span className="relative grid size-9 place-items-center rounded-full bg-surface shadow-sm">
-                {phase === 'working' && <span className="absolute inset-0 animate-ping rounded-full bg-success/30 motion-reduce:hidden" aria-hidden />}
-                <Icon className="size-5" aria-hidden />
+    <section className="grid gap-4" data-testid="attendance-hero" aria-label="Today">
+      {/* Greeting and live clock */}
+      <div className="md-rise relative overflow-hidden rounded-3xl p-5 text-white shadow-pop sm:p-6" style={{ background: `linear-gradient(135deg, ${tone.from}, ${tone.to})` }} data-testid="my-day-greeting" data-mood={greeting.mood}>
+        <span aria-hidden className="md-float absolute -right-12 -top-16 size-56 rounded-full bg-white/15 blur-2xl" />
+        <span aria-hidden className="absolute -bottom-20 left-1/3 size-48 rounded-full blur-3xl" style={{ background: `${tone.accent}55` }} />
+        <div className="relative grid gap-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-white/85" data-testid="greeting-salutation">{greeting.salutation}</p>
+            <h2 className="mt-1 flex items-start gap-2 text-2xl font-bold leading-tight tracking-tight sm:text-[1.75rem]" data-testid="greeting-headline">
+              <span className="md-float mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl bg-white/20 backdrop-blur"><MoodIcon className="size-5" aria-hidden /></span>
+              <span>{greeting.headline}</span>
+            </h2>
+            <p className="mt-2 max-w-xl text-[0.875rem] text-white/90" data-testid="greeting-message">{greeting.message}</p>
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+              {greeting.badge && <span className="rounded-full bg-white/20 px-2.5 py-1 font-semibold backdrop-blur" data-testid="greeting-badge">{greeting.badge}</span>}
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-black/15 px-2.5 py-1 font-semibold" data-testid="attendance-phase" data-phase={phase}>
+                <span className={cn('size-2 rounded-full bg-white', phase === 'working' && 'animate-pulse')} aria-hidden />{PHASE_LABEL[phase]}
               </span>
-              {st.label}
-            </span>
-            <span className="text-3xl font-bold tabular tracking-tight text-fg" aria-label={`Time now ${time.slice(0, 5)}`}>{time}</span>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
-            {today.shift ? <span>{today.shift.name}: {today.shift.start} to {today.shift.end}</span> : <span>No shift set, 8 hours expected</span>}
-            {late && <Badge tone="warning" dot>Late by {hm(day!.lateMinutes)}</Badge>}
-            {early && <Badge tone="warning" dot>Left {hm(day!.earlyLeaveMinutes)} early</Badge>}
-            {missing && <Badge tone="danger" dot>Missing punch</Badge>}
-          </div>
-        </div>
-        <div className="flex flex-col items-stretch gap-2 sm:flex-row lg:flex-col lg:items-end">
-          {canPunch ? (
-            <div className="flex flex-wrap gap-2 lg:justify-end">
-              {phase === 'not_in' && <Button size="lg" loading={pending} onClick={() => punch('in')} data-testid="check-in" data-feature="attendance_basic.web_punch"><LogIn className="size-5" />Check in</Button>}
-              {phase === 'working' && (
-                <>
-                  <Button size="lg" variant="secondary" loading={pending} onClick={() => punch('out', BREAK_NOTE, 'Break started')} data-testid="start-break" data-feature="attendance_basic.web_punch"><Coffee className="size-5" />Start break</Button>
-                  <Button size="lg" loading={pending} onClick={() => punch('out')} data-testid="check-out" data-feature="attendance_basic.web_punch"><LogOut className="size-5" />Check out</Button>
-                </>
-              )}
-              {phase === 'on_break' && <Button size="lg" loading={pending} onClick={() => punch('in', 'Back from break', 'Break ended')} data-testid="end-break" data-feature="attendance_basic.web_punch"><TimerReset className="size-5" />End break</Button>}
-              {phase === 'done' && <Button size="lg" variant="secondary" loading={pending} onClick={() => punch('in')} data-testid="check-in" data-feature="attendance_basic.web_punch"><LogIn className="size-5" />Check in again</Button>}
+              {today.shift ? <span className="text-white/80">{today.shift.name}: {today.shift.start} to {today.shift.end}{today.shift.graceLateMinutes ? `, ${today.shift.graceLateMinutes} min grace` : ''}</span> : <span className="text-white/80">No shift set, 8 hours expected</span>}
+              {early && <span className="rounded-full bg-white/20 px-2 py-0.5 font-semibold">Left {hm(day!.earlyLeaveMinutes)} early</span>}
+              {missing && <span className="rounded-full bg-white/20 px-2 py-0.5 font-semibold">Missing punch</span>}
             </div>
-          ) : <span className="text-sm text-fg-muted">{today.locked ? 'This day is locked by HR.' : 'Web check-in is off; use the mobile app or the site kiosk.'}</span>}
-          <Link className="text-right text-xs font-medium text-accent hover:underline" href="/attendance">Attendance details</Link>
+          </div>
+          <div className="flex items-center gap-4">
+          <MoodOrb emoji={face} color={tone.accent} size={88} worry={early || greeting.mood === 'late' || greeting.mood === 'reminder'} label={faceLabel} className="hidden sm:grid" />
+          <div className="rounded-2xl bg-white/12 px-5 py-4 text-center ring-1 ring-white/25 backdrop-blur lg:min-w-64" data-testid="live-clock" aria-label={`Time now ${part('hour')}:${part('minute')} ${part('dayPeriod')}`}>
+            <div className="flex items-baseline justify-center gap-1 font-bold tabular tracking-tight">
+              <span className="text-4xl sm:text-5xl">{part('hour')}<span className="md-tick">:</span>{part('minute')}</span>
+              <span className="text-xl text-white/85 sm:text-2xl">:{part('second')}</span>
+              <span className="ml-1 text-sm font-semibold text-white/85">{part('dayPeriod')}</span>
+            </div>
+            <div className="mt-1 text-[0.8125rem] font-medium text-white/90" data-testid="clock-date">{dateLine}</div>
+            <div className="text-[0.6875rem] text-white/70">{tz.replaceAll('_', ' ')}</div>
+          </div>
+          </div>
         </div>
       </div>
-      <div className="grid grid-cols-1 gap-3 border-t border-border px-5 py-4">
-        <div className="flex items-center justify-between text-xs text-fg-subtle"><span>Working hours</span><span className="font-semibold tabular text-fg" data-testid="hours-percent">{pct}%</span></div>
-        <Progress value={pct} label="Today's working hours" barClass={pct >= 100 ? 'bg-success' : undefined} />
-        <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3 lg:grid-cols-6">
-          {[
-            ['Check in', clock(t.firstIn), LogIn, 'first-in'],
-            ['Check out', clock(t.lastOut), LogOut, 'last-out'],
-            ['Working time', hm(t.worked) === '—' ? '0m' : hm(t.worked), Clock3, 'worked-today'],
-            ['Break', hm(t.breaks) === '—' ? '0m' : hm(t.breaks), Coffee, 'break-today'],
-            ['Expected', hm(expected), CalendarCheck2, 'expected'],
-            ['Remaining', off ? '—' : remaining ? hm(remaining) : 'Done', TimerReset, 'remaining'],
-          ].map(([label, value, I, id]) => {
-            const C = I as typeof LogIn;
-            return (
-              <div key={label as string}>
-                <dt className="flex items-center gap-1.5 text-xs text-fg-subtle"><C className="size-3.5" aria-hidden />{label as string}</dt>
-                <dd className="font-semibold tabular" data-testid={id as string}>{value as string}</dd>
+
+      {/* Four punch cards */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="punch-cards">
+        {cards.map((c, i) => {
+          const Icon = c.icon;
+          const active = canPunch && Boolean(c.action);
+          return (
+            <div key={c.key} className={cn('md-rise relative overflow-hidden rounded-2xl border bg-surface p-4 shadow-card transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-pop', active ? 'md-glow border-transparent' : 'border-border')}
+              style={{ animationDelay: `${i * 70}ms`, ['--md-tone' as string]: c.color, ...(active ? { boxShadow: `0 0 0 2px ${c.color}` } : {}) }} data-testid={`punch-card-${c.key}`} data-done={c.done ? 'true' : 'false'}>
+              <span aria-hidden className="absolute -right-6 -top-6 size-20 rounded-full opacity-15 blur-xl" style={{ background: c.color }} />
+              <div className="relative flex items-center justify-between gap-2">
+                <span className="grid size-10 place-items-center rounded-xl text-white shadow-card" style={{ background: `linear-gradient(145deg, color-mix(in srgb, ${c.color} 70%, white), ${c.color})` }}><Icon className="size-5" aria-hidden /></span>
+                {c.done ? <CircleCheckBig className="size-5" style={{ color: c.color }} aria-label="Done" /> : null}
               </div>
-            );
-          })}
-        </dl>
-        {notice && <Alert tone={notice.tone as 'success'}>{notice.text}</Alert>}
+              <p className="relative mt-3 text-xs font-medium text-fg-subtle">{c.title}</p>
+              <p className="relative text-xl font-bold tabular text-fg" data-testid={c.key === 'in' ? 'first-in' : c.key === 'out' ? 'last-out' : `${c.key}-time`}>{c.time}</p>
+              <div className="relative mt-2 min-h-8">{canPunch ? c.action : null}</div>
+            </div>
+          );
+        })}
       </div>
-    </Card>
+      {!canPunch && <p className="text-sm text-fg-muted">{today.locked ? 'This day is locked by HR.' : 'Web check-in is off; use the mobile app or the site kiosk.'}</p>}
+
+      {/* The day's summary */}
+      <Card className="md-rise overflow-hidden" data-testid="daily-summary">
+        <div className="grid gap-4 p-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center">
+          <div className="relative mx-auto grid size-24 place-items-center">
+            <svg viewBox="0 0 80 80" className="absolute inset-0 -rotate-90" aria-hidden>
+              <circle cx="40" cy="40" r="34" fill="none" strokeWidth="8" className="stroke-bg-subtle" />
+              <circle cx="40" cy="40" r="34" fill="none" strokeWidth="8" strokeLinecap="round" stroke={pct >= 100 ? '#16a34a' : tone.from} strokeDasharray={ring} strokeDashoffset={ring * (1 - pct / 100)} style={{ transition: 'stroke-dashoffset 600ms ease' }} />
+            </svg>
+            <div className="text-center"><div className="text-lg font-bold tabular" data-testid="hours-percent">{pct}%</div><div className="text-[0.625rem] text-fg-subtle">of the day</div></div>
+          </div>
+          <div>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h3 className="text-[0.875rem] font-semibold text-fg">Today&apos;s summary</h3>
+              <Link className="text-xs font-medium text-accent hover:underline" href="/attendance">Attendance details</Link>
+            </div>
+            <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+              {[
+                ['Working time', hm(t.worked) === '—' ? '0m' : hm(t.worked), Clock3, 'worked-today'],
+                ['Break', hm(t.breaks) === '—' ? '0m' : hm(t.breaks), Coffee, 'break-today'],
+                ['Expected', hm(expected), CalendarCheck2, 'expected'],
+                ['Remaining', off ? '—' : remaining ? hm(remaining) : 'Done', TimerReset, 'remaining'],
+              ].map(([label, value, I, id]) => {
+                const C = I as typeof LogIn;
+                return (
+                  <div key={label as string} className="rounded-xl bg-bg-subtle px-3 py-2">
+                    <dt className="flex items-center gap-1.5 text-[0.6875rem] text-fg-subtle"><C className="size-3.5" aria-hidden />{label as string}</dt>
+                    <dd className="font-semibold tabular" data-testid={id as string}>{value as string}</dd>
+                  </div>
+                );
+              })}
+            </dl>
+          </div>
+        </div>
+        {notice && <div className="border-t border-border px-4 py-3"><Alert tone={notice.tone as 'success'}>{notice.text}</Alert></div>}
+      </Card>
+    </section>
   );
 }
 
@@ -480,7 +589,7 @@ export function ActivityCard({ items }: { items: EmployeeHome['activity'] }) {
  * The Employee Workspace Home, in the order an employee needs it: today's attendance, what needs them, the month and
  * calendar, leave, learning, announcements, notifications and recent activity.
  */
-export function EmployeeHomeView({ home, today, balances, rewards, calendar, renderedAt }: { home: EmployeeHome | null; today: AttendanceToday | null; balances: LeaveBalance[] | null; rewards?: MyRewards | null; calendar?: MyCalendar | null; renderedAt: number }) {
+export function EmployeeHomeView({ home, today, balances, rewards, calendar, renderedAt, firstName, teamMoods, teamName }: { home: EmployeeHome | null; today: AttendanceToday | null; balances: LeaveBalance[] | null; rewards?: MyRewards | null; calendar?: MyCalendar | null; renderedAt: number; firstName?: string; teamMoods?: MoodCount[]; teamName?: string }) {
   // A check-in that is due shows first among the actions.
   const actions = home ? [...home.actions] : [];
   if (today && today.dayType === 'working' && !today.punches.length && today.allowed.web && today.shift && !today.locked) {
@@ -490,8 +599,17 @@ export function EmployeeHomeView({ home, today, balances, rewards, calendar, ren
   }
   return (
     <section data-testid="employee-home" aria-label="My day" className="grid grid-cols-1 gap-5 animate-fade-in">
-      {today ? <AttendanceHero today={today} renderedAt={renderedAt} /> : null}
+      {today ? <AttendanceHero today={today} renderedAt={renderedAt} firstName={firstName} /> : null}
       {home && home.attendance && <TodayStatus home={home} today={today} />}
+      {teamMoods && teamMoods.length > 0 && (
+        <div className="md-rise relative overflow-hidden rounded-2xl border border-border p-4 shadow-card" style={{ background: 'linear-gradient(120deg, color-mix(in srgb, #f97316 10%, var(--color-surface)) 0%, var(--color-surface) 45%, color-mix(in srgb, #ec4899 10%, var(--color-surface)) 100%)' }} data-testid="my-team-mood">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <span className="flex items-center gap-2"><MoodOrb emoji="👥" color="#f97316" size={36} /><span><span className="block text-[0.9375rem] font-semibold">{teamName ? `${teamName} today` : 'Your department today'}</span><span className="text-xs text-fg-muted">How your colleagues&apos; day is going</span></span></span>
+            <a href="/team-status" className="text-[0.75rem] font-semibold text-accent hover:underline">Team Status</a>
+          </div>
+          <MoodStrip moods={teamMoods} />
+        </div>
+      )}
       {!home ? <SectionError title="My day" what="Your attendance, leave and learning" /> : (
         <>
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">

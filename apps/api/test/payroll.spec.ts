@@ -92,10 +92,8 @@ describe('payroll', () => {
       expect((await api(app, owner).get('/expenses/claims')).status).toBe(402);
     });
 
-    it('needs MFA and a payroll role', async () => {
-      const res = await as('payrollNoMfa').get('/payroll/runs');
-      expect(res.status).toBe(403);
-      expect(res.body.error.code).toBe('mfa_required');
+    it('needs a payroll role', async () => {
+      expect((await as('payrollNoMfa').get('/payroll/runs')).status).toBe(200);
       expect((await as('asha').get('/payroll/runs')).status).toBe(403);
       expect((await as('hr').get('/payroll/salaries')).status).toBe(403); // HR administers people, not pay
       expect((await as('finance').post('/payroll/runs').send({ legalEntityId: t.legalEntityId, month: MONTH, payDate: '2026-09-30' })).status).toBe(403);

@@ -41,6 +41,7 @@ import { DevicesService } from '../attendance/devices.service';
 import { definitionView, withListOptions } from '../custom-fields/custom-fields.service';
 import { OnboardingDocumentsService } from '../document-center/onboarding-documents.service';
 import { checkEmployeeForm } from './employee-form';
+import { isSuperWorkspace } from '../communication/identity';
 import { LeaveService } from '../leave/leave.service';
 import { MembersService } from '../members/members.service';
 import { OnboardingService } from '../onboarding/onboarding.service';
@@ -659,7 +660,9 @@ export class EmployeesService {
     const code = await this.db.tenant(async (tx) => {
       await this.mayCreate(tx, input.legalEntityId);
       // The Super Workspace's Add Employee form rules (issue #89): company email domain and required fields.
-      await checkEmployeeForm(tx, input as unknown as Record<string, unknown>);
+      const s = await this.authz.subject(tx);
+      const place = { hrWorkspaceId: await this.hrWorkspaceFor(tx, input.hrWorkspaceId), superWorkspace: await isSuperWorkspace(tx, s.membershipId) };
+      await checkEmployeeForm(tx, input as unknown as Record<string, unknown>, place);
       if (input.employeeCode) {
         if (await tx.collection('employees').exists({ employee_code: input.employeeCode })) throw Errors.conflict('employee_code_taken', `Employee code ${input.employeeCode} is already used by someone else`);
         return input.employeeCode;
@@ -841,6 +844,11 @@ export class EmployeesService {
   /** Links a login to the employee; the membership then follows the employee's placement. */
   /** Page access chosen at registration (issue #86); see setPageAccess. */
   private async applyPageAccess(tx: TenantTx, employeeId: string, given: readonly string[]) {
+    // New employees get the company's predefined Employee Workspace set; only the Super Workspace may take pages away
+    // (or give more) at registration. An HR Workspace cannot choose pages (30 November 2026).
+    if (!(await isSuperWorkspace(tx, requestContext.tenantActor().membershipId))) {
+      throw Errors.forbidden('Only the Super Workspace chooses the pages a new employee gets. Leave page access out: they get the Employee Workspace basics.');
+    }
     await setPageAccess(tx, employeeId, given, requestContext.tenantActor().membershipId);
     await this.audit.record(tx, { action: 'employee.page_access_set', resourceType: 'employee', resourceId: employeeId, metadata: { pages: [...given].sort(), via: 'registration' } });
   }
