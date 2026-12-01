@@ -16,6 +16,7 @@
  *   pnpm e2e:contrast                         # the main pages of each level (CI)
  *   CONTRAST_CRAWL=1 pnpm e2e:contrast        # every page in each person's menu (a full audit, slow)
  *   SHOTS=dir pnpm e2e:contrast               # also saves a screenshot of each page in each theme
+ *   CONTRAST_PAGES=/team-status,/settings/requests  # only these pages (with or without the crawl)
  *   node e2e/contrast-flow.cjs --report file  # writes the findings as a Markdown table
  *
  * Fails on any text below the WCAG AA ratio. Gradients and pictures behind text cannot be measured by axe and are
@@ -35,6 +36,7 @@ const CRAWL = process.env.CONTRAST_CRAWL === '1';
 const SHOTS = process.env.SHOTS;
 const REPORT = process.argv.includes('--report') ? process.argv[process.argv.indexOf('--report') + 1] : undefined;
 const ONLY = process.env.CONTRAST_ONLY?.split(',');
+const PAGES = process.env.CONTRAST_PAGES?.split(',');
 const AXE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 
 /** The people whose pages are checked, one per level, with the pages checked when not crawling the menu. */
@@ -287,7 +289,7 @@ async function noImportWorkspace() {
         for (const width of WIDTHS) {
           const ctx = await b.newContext({ viewport: width.viewport, isMobile: width.key === 'phone', hasTouch: width.key === 'phone', colorScheme: 'light' });
           let page = await signIn(ctx, person.email);
-          const pages = CRAWL && !person.expect ? await menuPages(page) : person.pages;
+          const pages = (CRAWL && !person.expect ? await menuPages(page) : person.pages).filter((x) => !PAGES || PAGES.includes(x));
           for (const variant of VARIANTS) {
             await api(token, 'PUT', '/me/preferences/appearance', variant.appearance);
             if (page.isClosed() || !(await page.emulateMedia({ colorScheme: variant.os }).then(() => true, () => false))) {

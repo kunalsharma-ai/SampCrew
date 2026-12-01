@@ -81,8 +81,16 @@ export function WorkspaceSwitcher({ modes, current, pending, onSwitch, name, pho
       if (el) setPill({ left: el.offsetLeft, width: el.offsetWidth });
     };
     measure();
+    // The buttons change width after the first paint (web fonts, the avatar, labels shown at wider screens), so the
+    // pill follows every size change; a stale pill left the chosen name white on the light track (1 December 2026).
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    if (wrap.current && ro) {
+      ro.observe(wrap.current);
+      wrap.current.querySelectorAll('[role="radio"]').forEach((b) => ro.observe(b));
+    }
     window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
+    document.fonts?.ready.then(measure).catch(() => {});
+    return () => { ro?.disconnect(); window.removeEventListener('resize', measure); };
   }, [current, modes.length]);
   if (modes.length < 2) return null;
   return (

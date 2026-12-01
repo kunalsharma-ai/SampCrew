@@ -151,7 +151,7 @@ function DepartmentCard({ d, group, index }: { d: TeamDepartmentView; group: Tea
             </li>
           ))}
         </ul>
-        <span className="mt-auto inline-flex items-center gap-1 text-[0.75rem] font-semibold" style={{ color: t.from }}>Open the department <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-1" /></span>
+        <span className="mt-auto inline-flex items-center gap-1 text-[0.75rem] font-semibold text-[var(--dept)] dark:text-[color-mix(in_oklab,var(--dept)_40%,white)]" style={{ ['--dept' as string]: t.from }}>Open the department <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-1" /></span>
       </div>
     </Link>
   );
@@ -256,8 +256,8 @@ export default async function TeamStatusPage({ searchParams }: { searchParams: P
   const theme = openDept ? departmentTheme(openDept.name) : null;
   const date = new Date(`${v.date}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
   const pct = counts.total ? Math.round((counts.available / counts.total) * 100) : 0;
-  const heroFrom = theme?.from ?? deepen(v.viewerLevel === 'super' ? '#4f46e5' : v.viewerLevel === 'hr' ? '#0d9488' : '#7c3aed');
-  const heroTo = theme?.to ?? deepen(v.viewerLevel === 'super' ? '#db2777' : v.viewerLevel === 'hr' ? '#2563eb' : '#f97316');
+  const heroFrom = theme?.from ?? deepen(v.viewerLevel === 'super' ? '#4f46e5' : v.viewerLevel === 'hr' ? '#0d9488' : '#7c3aed', 6.5);
+  const heroTo = theme?.to ?? deepen(v.viewerLevel === 'super' ? '#db2777' : v.viewerLevel === 'hr' ? '#2563eb' : '#f97316', 6.5);
   const scopeName = openDept ? openDept.name : org ? (GROUPS.find((g) => g.key === group)!.label === 'Organization' ? 'Whole organization' : GROUPS.find((g) => g.key === group)!.label) : 'Your department';
 
   return (
@@ -272,7 +272,7 @@ export default async function TeamStatusPage({ searchParams }: { searchParams: P
             <h1 className="mt-1 flex items-center gap-2 text-[1.75rem] font-extrabold leading-tight drop-shadow-sm">
               <span aria-hidden className="md-float inline-block" style={{ filter: 'drop-shadow(0 6px 8px rgba(0,0,0,0.3))' }}>{theme?.emoji ?? '👥'}</span> Team Status
             </h1>
-            <p className="mt-1 max-w-xl text-[0.875rem] text-white/95">
+            <p className="mt-1 max-w-xl text-[0.875rem] text-white">
               {org && !openDept ? 'Who is in, on a break, working from home, on leave or not in yet, department by department.' : `Everyone in ${openDept?.name ?? 'your department'} today: check-in times, breaks, leave and who came in late.`}
             </p>
           </div>
@@ -287,7 +287,7 @@ export default async function TeamStatusPage({ searchParams }: { searchParams: P
             </span>
           </div>
           <div className="min-w-0">
-            <p className="text-[0.6875rem] font-semibold uppercase tracking-wide text-white/75">{scopeName}</p>
+            <p className="text-[0.6875rem] font-semibold uppercase tracking-wide text-white/95">{scopeName}</p>
             <p className="text-3xl font-extrabold tabular"><span data-testid="team-available">{counts.available}</span><span className="text-lg font-semibold text-white/95"> / {counts.total} available now</span></p>
             <div className="mt-2 grid grid-cols-4 gap-x-4 gap-y-1 sm:grid-cols-8">
               {ORDER.map((s) => (
