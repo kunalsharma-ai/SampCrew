@@ -1,4 +1,5 @@
 import { levelStylesheet } from '@crew/contracts';
+import { MotionBudget } from '@crew/ui';
 import type { Metadata, Viewport } from 'next';
 import { headers } from 'next/headers';
 // Fonts are served from SampCrew itself (not Google Fonts), so no page view sends visitors' addresses to a third party.
@@ -38,6 +39,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <div className="crew-ambient" aria-hidden />
         {children}
+        <MotionBudget />
       </body>
     </html>
   );

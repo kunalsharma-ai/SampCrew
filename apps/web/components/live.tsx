@@ -51,6 +51,9 @@ export function useOptionalLive(): Live | null {
 }
 
 /** Re-renders server data (router.refresh) when one of the given live events arrives, at most every 1.5 seconds. */
+/** Fewest seconds between two page refreshes caused by live signals (several colleagues checking in together). */
+const REFRESH_GAP_MS = 5000;
+
 export function useRefreshOn(types: string[]) {
   const live = useOptionalLive();
   const router = useRouter();
@@ -58,19 +61,36 @@ export function useRefreshOn(types: string[]) {
   useEffect(() => {
     if (!live) return;
     let t: ReturnType<typeof setTimeout> | null = null;
+    let last = 0;
+    let missed = false;
+    const run = () => {
+      t = null;
+      // A tab in the background does not re-render; it catches up once when it is looked at again.
+      if (document.visibilityState !== 'visible') {
+        missed = true;
+        return;
+      }
+      missed = false;
+      last = Date.now();
+      router.refresh();
+    };
     const fire = (data?: { self?: boolean }) => {
       // What the person just did themselves (signing in, their own punch) is already on their screen: re-rendering
       // the whole page for it made pages load twice right after opening (1 December 2026).
       if (data?.self) return;
       if (t) return;
-      t = setTimeout(() => {
-        t = null;
-        router.refresh();
-      }, 400);
+      // Signals that arrive together (50 people checking in at 9 a.m.) make one refresh at most every 5 seconds,
+      // instead of one each: every refresh re-reads the whole page on the server.
+      t = setTimeout(run, Math.max(400, last + REFRESH_GAP_MS - Date.now()));
     };
+    const onVisible = () => {
+      if (missed && document.visibilityState === 'visible' && !t) run();
+    };
+    document.addEventListener('visibilitychange', onVisible);
     const offs = key.split(',').map((ty) => live.on(ty, fire));
     return () => {
       offs.forEach((o) => o());
+      document.removeEventListener('visibilitychange', onVisible);
       if (t) clearTimeout(t);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

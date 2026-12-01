@@ -500,6 +500,8 @@ export class AttendanceService implements OnModuleInit {
         })
       ).id as string;
       if (p.place) await this.workMode.afterPunch(tx, e, { id, captured_at: new Date(now), direction, source: p.source }, p.place);
+      // Open dashboards follow the punch through the live stream (they no longer re-read themselves every minute).
+      else await this.workMode.signalDashboards(tx, e);
       const [prev, cur] = this.days.datesFor(e, now);
       await this.days.recompute(tx, e.id, prev, cur, now);
     }
@@ -660,7 +662,19 @@ export class AttendanceService implements OnModuleInit {
         const have = new Set(
           (await tx.collection('attendance_days').find({ employee_id: e.id, work_date: { $gte: start, $lte: end, $lt: addDays(today, -1) } }, { projection: { work_date: 1 } })).map((r) => r.work_date as string),
         );
-        for (let d = start; d <= end; d = addDays(d, 1)) if (!have.has(d)) await this.days.recompute(tx, e.id, d, d);
+        // Missing days next to each other are worked out together (today and yesterday always are): one pass over
+        // the range reads the person's punches, shifts and calendar once instead of once per day.
+        tx.rememberReads();
+        let runFrom: string | null = null;
+        for (let d = start; ; d = addDays(d, 1)) {
+          const missing = d <= end && !have.has(d);
+          if (missing && runFrom === null) runFrom = d;
+          if (!missing && runFrom !== null) {
+            await this.days.recompute(tx, e.id, runFrom, addDays(d, -1));
+            runFrom = null;
+          }
+          if (d > end) break;
+        }
       }
       const rows = await dayViews(tx, await tx.collection('attendance_days').find({ employee_id: e.id, work_date: { $gte: from, $lte: to } }, { sort: { work_date: 1 } }));
       const count = (s: string) => rows.filter((r) => r.status === s).length;
@@ -754,6 +768,9 @@ export class AttendanceService implements OnModuleInit {
     const stale = people.filter((p) => date <= localToday(p.tz) && (!p.computed || (date >= addDays(localToday(p.tz), -1) && !p.fresh)));
     if (stale.length) {
       await this.days.lockBulk(tx);
+      // Everyone shares the company, its policies, calendars and shift templates: read them once for the whole list,
+      // not once per person (Team Status, the workforce dashboards and team attendance recompute up to 1,500 days).
+      tx.rememberReads();
       for (const p of stale.sort((a, b) => a.id.localeCompare(b.id))) await this.days.recompute(tx, p.id, date, date);
     }
   }

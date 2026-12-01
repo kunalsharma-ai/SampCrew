@@ -54,6 +54,35 @@ Home check-in card and My Day, and on the phone's Attendance tab (`ShiftAndBreak
 A break started on the web (note "Break") counts as a break on the phone too (`purpose: 'break'`), and the other way
 round.
 
+## App-wide pass (resources, many users)
+
+No features or designs changed; everything below makes the same screens cheaper to keep open and to serve.
+
+**Idle pages rest.** An open dashboard kept the processor about 10% busy doing nothing. Two causes:
+
+- The animated logo in the sidebar loops forever inside its image, which repainted the glass sidebar 60 times a
+  second. `LogoImage` (`packages/ui`) plays it once, then crossfades to a still copy (`*-static.svg`). Under "reduce
+  motion" the still copy shows straight away; with the Cinematic motion setting the logo keeps moving.
+- Decorative looping animations (orbs, shines, glows, twinkles, the clock's blinking colon) now finish the cycle
+  they are in about 6 seconds after a page opens (`MotionBudget`, mounted in the web and Console layouts). Loaders,
+  spinners, live pings, the running-break pulse and anything inside `[data-motion-keep]` keep running. It works by
+  animation, so animations added by later pages are covered without changes.
+
+**Fewer refreshes.** A live event refreshes a page at most once every 5 seconds, never while the tab is hidden (it
+catches up once when the tab is shown again). Home and Team Status poll every 5 and 2 minutes while live updates are
+connected, and every 1 minute and 30 seconds only when they are not. A punch now signals the dashboards even without a
+location.
+
+**Less database work per request.** Team Status, the workforce lists and the employee calendar/rewards remember what
+they already read within one request, and the employee calendar recomputes missing days as one range instead of one
+day at a time.
+
+**Many people behind one office connection.** The request limit was per IP address, so a whole office behind one
+router shared one allowance and was refused at busy times. It is now per signed-in person (`UserThrottlerGuard`), and
+still per IP address for anyone without a valid sign-in.
+
+Tests: `apps/api/test/user-throttler.spec.ts`.
+
 ## Tests
 
 - `apps/api/test/attendance.spec.ts`: punch dated at the press (capped, never before the last punch), web break seen
