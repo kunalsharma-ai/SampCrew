@@ -27699,6 +27699,52 @@
                             }
                           ]
                         },
+                        "calc": {
+                          "default": "amount",
+                          "type": "string",
+                          "enum": [
+                            "amount",
+                            "percent",
+                            "balance"
+                          ]
+                        },
+                        "percent": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 100
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "percentOf": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 42
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "calculatedAs": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 80
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "enabled": {
                           "default": true,
                           "type": "boolean"
