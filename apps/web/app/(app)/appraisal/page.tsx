@@ -7,6 +7,7 @@ import { SubNav } from '@/components/sub-nav';
 import { load, loadOptional } from '@/lib/api';
 import type { AppraisalSummary, Me } from '@/lib/types';
 import { day, pct, Ring, StageBadge, StageStepper } from './appraisal-ui';
+import { PersonTags } from '@/components/person-tags';
 
 export const metadata: Metadata = { title: 'Appraisal' };
 
@@ -18,7 +19,7 @@ function ReviewTable({ rows, empty }: { rows: AppraisalSummary[]; empty: string 
       <TBody>
         {rows.map((a) => (
           <TR key={a.id}>
-            <TD><div className="font-medium">{a.employeeName}</div><div className="text-xs text-fg-subtle">{a.departmentName ?? ''}</div></TD>
+            <TD><div className="font-medium">{a.employeeName}<PersonTags employeeId={a.employeeId} name={a.employeeName} className="ml-1.5" /></div><div className="text-xs text-fg-subtle">{a.departmentName ?? ''}</div></TD>
             <TD>{a.cycleName}</TD>
             <TD><StageBadge stage={a.stage} />{a.overdue && <span className="ml-2 text-xs font-medium text-danger">Overdue</span>}</TD>
             <TD className="tabular">{pct(a.selfPercent)}</TD>

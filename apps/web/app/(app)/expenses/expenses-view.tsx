@@ -11,6 +11,7 @@ import { useRunner } from '../recruitment/use-runner';
 import { DeleteRecordButton } from '@/components/delete-record-button';
 import { extrasBody, FormExtraInputs, FormExtraValues } from '@/components/form-extras';
 import { useFormRules } from '@/lib/form-rules';
+import { PersonTags } from '@/components/person-tags';
 
 export function ExpensesView({ view, claims, categories, canApprove, canSubmit, currency }: {
   view: 'mine' | 'approvals' | 'all'; claims: ExpenseClaim[]; categories: ExpenseCategory[]; canApprove: boolean; canSubmit: boolean; currency: string;
@@ -44,7 +45,7 @@ export function ExpensesView({ view, claims, categories, canApprove, canSubmit, 
               <TBody>
                 {claims.map((c) => (
                   <TR key={c.id}>
-                    {view !== 'mine' && <TD>{c.employeeName} <span className="font-mono text-xs text-fg-muted">{c.employeeCode}</span></TD>}
+                    {view !== 'mine' && <TD>{c.employeeName}<PersonTags employeeId={c.employeeId} name={c.employeeName} className="ml-1.5" /> <span className="font-mono text-xs text-fg-muted">{c.employeeCode}</span></TD>}
                     <TD>
                       <div className="font-medium">{c.categoryName}</div>
                       <div className="text-xs text-fg-muted">{c.description}</div>

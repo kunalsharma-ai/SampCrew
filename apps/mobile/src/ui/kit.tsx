@@ -117,13 +117,14 @@ export function SkeletonCard({ lines = 3 }: { lines?: number }) {
 }
 
 /** A row with a 3D icon, title, subtitle and an optional right side; tappable when it leads somewhere. */
-export function IconRow({ icon, tone, title, subtitle, right, onPress, testID, badge }: { icon: string; tone?: TileTone; title: string; subtitle?: string; right?: ReactNode; onPress?: () => void; testID?: string; badge?: number }) {
+export function IconRow({ icon, tone, title, subtitle, right, onPress, testID, badge, tags }: { icon: string; tone?: TileTone; title: string; subtitle?: string; right?: ReactNode; onPress?: () => void; testID?: string; badge?: number; tags?: ReactNode }) {
   const t = useTheme();
   const body = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 }}>
       <Icon3D name={icon} tone={tone} size={40} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text weight="600" numberOfLines={1} testID={testID ? `${testID}-title` : undefined}>{title}</Text>
+        {tags}
         {subtitle ? <Text muted size={13} numberOfLines={2}>{subtitle}</Text> : null}
       </View>
       {badge ? <CountBadge n={badge} /> : null}

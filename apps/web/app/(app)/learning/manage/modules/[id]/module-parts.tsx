@@ -8,6 +8,7 @@ import { useRunner } from '../../../../recruitment/use-runner';
 import { archiveModuleAction, assignModuleAction, cancelEnrolmentAction, publishModuleAction, stopAudienceAction, unscheduleModuleAction } from '../../../actions';
 import { dateLabel, DueLabel, LearnerStatusBadge, ProgressBar, scoreLabel } from '../../../labels';
 import type { EnrolmentRow, LearningAccessView, LearningOptions, ModuleDetail, Tally } from '../../../types';
+import { PersonTags } from '@/components/person-tags';
 
 export function ModuleActions({ module: m }: { module: ModuleDetail }) {
   const { pending, notice, run } = useRunner();
@@ -174,7 +175,7 @@ export function LearnersTable({ module: m, data, canAssign }: { module: ModuleDe
           <TBody>
             {rows.map((r) => (
               <TR key={r.id} data-testid="learner-row">
-                <TD><Link href={`/learning/manage/learners/${r.employeeId}`} className="font-medium hover:underline">{r.employeeName}</Link><span className="block text-xs text-fg-muted">{r.employeeCode}{r.department ? ` · ${r.department}` : ''}</span></TD>
+                <TD><Link href={`/learning/manage/learners/${r.employeeId}`} className="font-medium hover:underline">{r.employeeName}<PersonTags employeeId={r.employeeId} name={r.employeeName} className="ml-1.5" /></Link><span className="block text-xs text-fg-muted">{r.employeeCode}{r.department ? ` · ${r.department}` : ''}</span></TD>
                 <TD className="text-fg-muted">{r.hrWorkspace ?? 'Central group'}</TD>
                 <TD><LearnerStatusBadge status={r.status} />{r.version !== m.version && <span className="block text-xs text-fg-subtle">Version {r.version}</span>}</TD>
                 <TD><ProgressBar value={r.progressPercent} label={`${r.employeeName} progress`} /></TD>

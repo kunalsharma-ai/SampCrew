@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { load, loadOptional } from '@/lib/api';
 import { STATUS_LABEL, todayIn } from '@/lib/time';
 import type { Department, Location, Me } from '@/lib/types';
+import { PersonTags } from '@/components/person-tags';
 
 export const metadata: Metadata = { title: 'All employees attendance' };
 
@@ -113,7 +114,7 @@ export default async function AttendanceRegisterPage({ searchParams }: { searchP
                 {data.rows.map((r) => (
                   <tr key={r.employeeId} className="hover:bg-bg-subtle/60">
                     <th scope="row" className="sticky left-0 z-10 border-b border-border bg-surface px-3 py-1.5 text-left font-normal">
-                      <Link className="font-medium hover:underline" href={`/attendance?employeeId=${r.employeeId}&month=${month}`}>{r.employeeName}</Link>
+                      <Link className="font-medium hover:underline" href={`/attendance?employeeId=${r.employeeId}&month=${month}`}>{r.employeeName}<PersonTags employeeId={r.employeeId} name={r.employeeName} className="ml-1.5" /></Link>
                       <div className="text-fg-subtle">{r.employeeCode}{r.department ? ` · ${r.department}` : ''}</div>
                     </th>
                     {r.cells.map((c, i) => {

@@ -11,6 +11,7 @@ import { AppearanceProvider, useAppearanceTheme } from '../src/lib/appearance';
 import { BadgesProvider } from '../src/lib/badges';
 import { DeletePasswordHost } from '../src/ui/delete-password';
 import { MobileAppProvider } from '../src/lib/mobile-app';
+import { RoleTagsProvider } from '../src/lib/role-tags';
 import { API_URL, SessionProvider, useSession } from '../src/lib/session';
 import { hostOf } from '../src/lib/startup';
 import { BrandLoader, screenHelp, useTheme } from '../src/ui';
@@ -164,9 +165,11 @@ export default function RootLayout() {
         <AppearanceProvider>
           <MobileAppProvider>
             <BadgesProvider>
+            <RoleTagsProvider>
               <ThemedStatusBar />
               <Gate />
               <DeletePasswordHost />
+            </RoleTagsProvider>
             </BadgesProvider>
           </MobileAppProvider>
         </AppearanceProvider>

@@ -6,6 +6,7 @@ import { load } from '@/lib/api';
 import { KindTile, StatusChip } from '../kind-visual';
 import type { ApprovalsList } from '../types';
 import { RowActions } from './row-actions';
+import { PersonTags } from '@/components/person-tags';
 
 const VIEWS = [
   { key: 'all', label: 'All' }, { key: 'pending', label: 'Pending my approval' }, { key: 'approved', label: 'Approved' },
@@ -80,14 +81,14 @@ export async function DecideView({ sp }: { sp: Record<string, string | undefined
                 return (
                   <tr key={r.id} className="align-top hover:bg-bg-subtle/50" data-testid="approval-row" data-request-id={r.id}>
                     <td className="px-3 py-3"><Link href={`/requests/${r.id}`} className="font-mono text-xs font-semibold text-accent hover:underline">{r.ref}</Link></td>
-                    <td className="px-3 py-3"><div className="font-semibold text-fg">{r.requester.name}</div><div className="font-mono text-[0.6875rem] text-fg-subtle">{r.requester.employeeCode ?? '—'}</div><div className="text-[0.6875rem] text-fg-muted">{r.requester.levelLabel}</div></td>
+                    <td className="px-3 py-3"><div className="flex flex-wrap items-center gap-1 font-semibold text-fg">{r.requester.name}<PersonTags membershipId={r.requester.membershipId} name={r.requester.name} /></div><div className="font-mono text-[0.6875rem] text-fg-subtle">{r.requester.employeeCode ?? '—'}</div><div className="text-[0.6875rem] text-fg-muted">{r.requester.levelLabel}</div></td>
                     <td className="px-3 py-3 text-fg-muted">{r.requester.designation ?? '—'}</td>
                     <td className="px-3 py-3 text-fg-muted">{r.requester.department ?? '—'}</td>
                     <td className="px-3 py-3"><span className="inline-flex items-center gap-2"><KindTile kind={r.kind} size="sm" /><span className="font-medium">{r.kindLabel}</span></span></td>
                     <td className="whitespace-nowrap px-3 py-3 text-fg-muted">{date(r.createdAt)}</td>
                     <td className="px-3 py-3">{r.when}</td>
                     <td className="max-w-56 px-3 py-3"><span className="line-clamp-2 break-words">{r.reason}</span></td>
-                    <td className="px-3 py-3">{primary ? <><div className="font-medium">{primary.name}</div><StatusChip status={primary.status} /></> : '—'}</td>
+                    <td className="px-3 py-3">{primary ? <><div className="flex flex-wrap items-center gap-1 font-medium">{primary.name}<PersonTags membershipId={primary.membershipId} name={primary.name} max={1} /></div><StatusChip status={primary.status} /></> : '—'}</td>
                     <td className="px-3 py-3">{extra.length ? <ul className="grid gap-1">{extra.map((a) => <li key={a.membershipId} className="flex flex-wrap items-center gap-1"><span>{a.name}</span><StatusChip status={a.status} /></li>)}</ul> : '—'}</td>
                     <td className="px-3 py-3"><StatusChip status={r.status} /></td>
                     <td className="px-3 py-3">{r.can.decide ? <RowActions id={r.id} subject={`${r.ref}, ${r.requester.name}`} /> : <span className="text-xs text-fg-muted">{r.pendingWith ? `Waiting for ${r.pendingWith}` : 'None'}</span>}</td>

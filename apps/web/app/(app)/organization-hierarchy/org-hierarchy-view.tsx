@@ -12,6 +12,7 @@ import { photoUrl } from '@/lib/photo';
 import { generateChartAction, moveNodeAction, removeNodeAction, saveChartSettingsAction } from './actions';
 import { NodeCard, TONE_HEX, type CardActions } from './node-card';
 import { MoveDialog, NodeEditor, RemoveDialog } from './node-editor';
+import { TagSetupButton } from './tag-setup';
 
 type View = 'tree' | 'list';
 
@@ -181,7 +182,7 @@ export function OrgHierarchyView({ chart, departments, canOpenProfiles }: { char
             <p className="mt-1 max-w-2xl text-sm text-white/80">{chart.tagline ?? 'Who leads the company, how many departments we have, and who works in each, with their designations.'}</p>
             {chart.updatedAt && <p className="mt-2 text-xs text-white/60">Updated {new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(chart.updatedAt))}{chart.updatedBy ? ` by ${chart.updatedBy}` : ''}</p>}
           </div>
-          {chart.canEdit && <Button variant="secondary" size="sm" className="bg-white/15 text-white ring-1 ring-white/30 hover:bg-white/25" onClick={() => setSettings(true)}><Pencil className="size-3.5" />Title</Button>}
+          {chart.canEdit && <span className="flex flex-wrap gap-2"><TagSetupButton /><Button variant="secondary" size="sm" className="bg-white/15 text-white ring-1 ring-white/30 hover:bg-white/25" onClick={() => setSettings(true)}><Pencil className="size-3.5" />Title</Button></span>}
         </div>
         <div className="relative mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {STATS.map((s, i) => (

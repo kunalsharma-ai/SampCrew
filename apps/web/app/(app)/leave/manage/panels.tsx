@@ -2,6 +2,7 @@ import { Badge, Card, CardHeader, EmptyState, Stat, Table, TBody, TD, TH, THead,
 import Link from 'next/link';
 import type { LeaveDashboard, LeaveHistoryRow, LeaveReport } from '@/lib/types';
 import { AuthorityStatus } from '../authority-status';
+import { PersonTags } from '@/components/person-tags';
 
 const pct = (v: number | null) => (v === null ? '—' : `${v}%`);
 
@@ -66,7 +67,7 @@ export function DashboardPanel({ d }: { d: LeaveDashboard }) {
             <TBody>
               {d.upcoming.map((r) => (
                 <TR key={r.id}>
-                  <TD className="font-medium">{r.employeeName}</TD>
+                  <TD className="font-medium">{r.employeeName}<PersonTags employeeId={r.employeeId} name={r.employeeName} className="ml-1.5" /></TD>
                   <TD><Link className="hover:underline" href={`/leave/requests/${r.id}`}>{r.leaveTypeName}</Link></TD>
                   <TD className="whitespace-nowrap">{r.startDate === r.endDate ? r.startDate : `${r.startDate} to ${r.endDate}`}</TD>
                   <TD className="tabular-nums">{r.days}</TD>

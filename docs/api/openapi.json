@@ -19303,6 +19303,254 @@
         }
       }
     },
+    "/api/v1/org-hierarchy/role-tags": {
+      "get": {
+        "tags": [
+          "OrgHierarchy"
+        ],
+        "summary": "Everyone with a leadership tag (given, or from the hierarchy), for showing next to names on every screen",
+        "operationId": "OrgHierarchy_tagDirectory",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/org-hierarchy/role-tags/setup": {
+      "get": {
+        "tags": [
+          "OrgHierarchy"
+        ],
+        "summary": "The leadership designations the Super Workspace allows, the automatic-tag switches, and what the caller may do",
+        "operationId": "OrgHierarchy_tagSetup",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/org-hierarchy/role-tags/catalogue": {
+      "put": {
+        "tags": [
+          "OrgHierarchy"
+        ],
+        "summary": "Super Workspace: the leadership designations people may be given",
+        "operationId": "OrgHierarchy_saveCatalogue",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "items": {
+                    "maxItems": 80,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 40
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "founder",
+                            "ceo",
+                            "director",
+                            "head",
+                            "hr_manager",
+                            "manager",
+                            "lead",
+                            "specialist",
+                            "member"
+                          ]
+                        },
+                        "description": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 160
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "kind"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "items"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/org-hierarchy/role-tags/settings": {
+      "put": {
+        "tags": [
+          "OrgHierarchy"
+        ],
+        "summary": "Super Workspace: the tags SampCrew gives from the hierarchy, and whether HR picks from the list",
+        "operationId": "OrgHierarchy_saveTagSettings",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "reportingManager": {
+                    "type": "boolean"
+                  },
+                  "departmentHead": {
+                    "type": "boolean"
+                  },
+                  "hrManager": {
+                    "type": "boolean"
+                  },
+                  "hrCatalogueOnly": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "reportingManager",
+                  "departmentHead",
+                  "hrManager",
+                  "hrCatalogueOnly"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/org-hierarchy/role-tags/{employeeId}/history": {
+      "get": {
+        "tags": [
+          "OrgHierarchy"
+        ],
+        "summary": "Who changed a person's leadership tags, and when",
+        "operationId": "OrgHierarchy_tagHistory",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "employeeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/org-hierarchy/role-tags/{employeeId}": {
       "put": {
         "tags": [

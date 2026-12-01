@@ -11,6 +11,7 @@ import { useSession } from '../../src/lib/session';
 import type { ChatMessage, CommFile, ConversationDetail } from '../../src/lib/types';
 import { errorText, fmt, Notice, Text, useTheme } from '../../src/ui';
 import { Icon, ModuleGate, Skeleton } from '../../src/ui/kit';
+import { PersonTags } from '../../src/ui/role-tags';
 
 /** While a conversation is open it checks for new messages this often (and when the app comes back). */
 const POLL_MS = 8_000;
@@ -21,7 +22,7 @@ function Bubble({ m, mine, onOpen }: { m: ChatMessage; mine: boolean; onOpen: (f
   if (m.system) return <Text muted size={12} style={{ textAlign: 'center', marginVertical: 6 }}>{m.body}</Text>;
   return (
     <View testID="chat-message" style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '82%', marginVertical: 4 }}>
-      {!mine && m.senderName ? <Text muted size={12} style={{ marginLeft: 6 }}>{m.senderName}</Text> : null}
+      {!mine && m.senderName ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginLeft: 6, flexWrap: 'wrap' }}><Text muted size={12}>{m.senderName}</Text><PersonTags membershipId={m.senderMembershipId} name={m.senderName} max={1} /></View> : null}
       <View style={{ backgroundColor: mine ? t.accent : t.card, borderRadius: 16, borderWidth: mine ? 0 : 1, borderColor: t.border, paddingHorizontal: 12, paddingVertical: 8, gap: 4 }}>
         {m.deleted ? (
           <Text size={14} style={{ fontStyle: 'italic', color: mine ? t.accentFg : t.muted }}>Message deleted</Text>

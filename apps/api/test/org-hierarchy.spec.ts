@@ -22,6 +22,7 @@ describe('Organization Hierarchy and role tags', () => {
   let hr: string;
   let central: string;
   let hrWsId: string;
+  let centralMember: { membershipId: string };
   const people: Record<string, { email: string; membershipId: string; employeeId?: string; token?: string }> = {};
   const ok = (res: { status: number; body: unknown }, status = 200): Any => {
     expect(res.status, JSON.stringify(res.body)).toBe(status);
@@ -39,6 +40,7 @@ describe('Organization Hierarchy and role tags', () => {
     hr = (await login(app, h.email)).accessToken;
     const c = await addMember(pool, t, { name: 'Chitra Central', roles: ['hr_admin'] });
     central = (await login(app, c.email)).accessToken;
+    centralMember = c;
     const hire = async (who: string, first: string, last: string, extra: Record<string, unknown> = {}) => {
       people[who] = await addMember(pool, t, { name: `${first} ${last}` });
       const e = ok(await api(app, owner).post('/employees').send({
@@ -135,7 +137,8 @@ describe('Organization Hierarchy and role tags', () => {
     // On the record, in the list, as someone's manager.
     expect(ok(await api(app, owner).get(`/employees/${people.mgr!.employeeId}`)).roleTags).toEqual([{ label: 'IT Manager', kind: 'manager' }, { label: 'Team Lead', kind: 'lead' }]);
     const list = ok(await api(app, owner).get('/employees?limit=50')).items as Any[];
-    expect(list.find((e) => e.id === people.dir!.employeeId)!.roleTags).toEqual([{ label: 'Director of IT', kind: 'director' }]);
+    // Devashish has someone reporting to him, so SampCrew adds Reporting Manager after the tag he was given.
+    expect(list.find((e) => e.id === people.dir!.employeeId)!.roleTags).toEqual([{ label: 'Director of IT', kind: 'director' }, { label: 'Reporting Manager', kind: 'manager', auto: 'reporting_manager' }]);
     expect(list.find((e) => e.id === people.emp!.employeeId)!.managerRoleTags[0].label).toBe('IT Manager');
     // On the hierarchy and on the employee's own profile.
     const chart = ok(await api(app, people.emp!.token!).get('/org-hierarchy'));
@@ -148,9 +151,60 @@ describe('Organization Hierarchy and role tags', () => {
     expect(JSON.stringify(notes)).toMatch(/IT Manager/);
     // Handed over, an HR Workspace tags people too.
     ok(await api(app, owner).put('/admin-centre/hand-over').send({ area: 'hierarchy', groupId: 'central', on: true }));
-    ok(await api(app, central).put(`/org-hierarchy/role-tags/${people.emp!.employeeId}`).send({ tags: [{ label: 'Software Engineer', kind: 'specialist' }] }));
+    // ... from the Super Workspace's list of leadership designations only.
+    refused(await api(app, central).put(`/org-hierarchy/role-tags/${people.emp!.employeeId}`).send({ tags: [{ label: 'Software Engineer', kind: 'specialist' }] }));
+    ok(await api(app, central).put(`/org-hierarchy/role-tags/${people.emp!.employeeId}`).send({ tags: [{ label: 'Team Leader', kind: 'lead' }] }));
     ok(await api(app, owner).put('/admin-centre/hand-over').send({ area: 'hierarchy', groupId: 'central', on: false }));
     refused(await api(app, central).put(`/org-hierarchy/role-tags/${people.emp!.employeeId}`).send({ tags: [] }));
+  });
+
+  it('leadership tags come from one place: the Super Workspace list, the hierarchy, no self-tagging, with history', async () => {
+    // Everyone reads the one central list of tagged people.
+    const dirOf = async (token: string) => ok(await api(app, token).get('/org-hierarchy/role-tags'));
+    const d0 = await dirOf(people.emp!.token!);
+    const person = (d: Any, id: string) => d.people.find((p: Any) => p.employeeId === id);
+    expect(person(d0, people.dir!.employeeId!).tags.map((x: Any) => x.label)).toEqual(['Director of IT', 'Reporting Manager']);
+    expect(person(d0, people.dir!.employeeId!)).toMatchObject({ name: 'Devashish Roy', nameUnique: true, membershipId: people.dir!.membershipId });
+    // Om Prakash was given "IT Manager", which already says manager: no automatic Reporting Manager next to it.
+    expect(person(d0, people.mgr!.employeeId!).tags.map((x: Any) => x.label)).toEqual(['IT Manager', 'Team Lead']);
+
+    // The list of designations: everyone signed in may read it, only the Super Workspace changes it.
+    const setup = ok(await api(app, owner).get('/org-hierarchy/role-tags/setup'));
+    expect(setup.canConfigure).toBe(true);
+    expect(setup.catalogue.map((c: Any) => c.label)).toContain('IT Head');
+    expect(ok(await api(app, people.emp!.token!).get('/org-hierarchy/role-tags/setup'))).toMatchObject({ canConfigure: false, canAssign: false });
+    const items = [...setup.catalogue, { label: 'Project Management Head', kind: 'head' }, { label: 'Plant Head', kind: 'head', description: 'Runs a plant' }]
+      .filter((c: Any, i: number, a: Any[]) => a.findIndex((x) => x.label === c.label) === i);
+    refused(await api(app, central).put('/org-hierarchy/role-tags/catalogue').send({ items }));
+    refused(await api(app, owner).put('/org-hierarchy/role-tags/catalogue').send({ items: [{ label: 'Head', kind: 'head' }, { label: 'head', kind: 'head' }] }));
+    expect(ok(await api(app, owner).put('/org-hierarchy/role-tags/catalogue').send({ items })).catalogue.map((c: Any) => c.label)).toContain('Plant Head');
+
+    // An HR Workspace given the hierarchy tags others from the list, never itself.
+    ok(await api(app, owner).put('/admin-centre/hand-over').send({ area: 'hierarchy', groupId: 'central', on: true }));
+    const self = ok(await api(app, owner).post('/employees').send({ legalEntityId: t.legalEntityId, firstName: 'Chitra', lastName: 'Central', dateOfJoining: '2024-01-01', probationMonths: 0, membershipId: centralMember.membershipId, onboardingTemplateId: null }), 201).employee;
+    refused(await api(app, central).put(`/org-hierarchy/role-tags/${self.id}`).send({ tags: [{ label: 'HR Head', kind: 'hr_manager' }] }));
+    ok(await api(app, central).put(`/org-hierarchy/role-tags/${people.hrm!.employeeId}`).send({ tags: [{ label: 'Plant Head', kind: 'head' }] }));
+    // The Super Workspace may also type a designation that is not on the list, and may tag itself.
+    ok(await api(app, owner).put(`/org-hierarchy/role-tags/${self.id}`).send({ tags: [{ label: 'People Partner', kind: 'hr_manager' }] }));
+    ok(await api(app, owner).put('/admin-centre/hand-over').send({ area: 'hierarchy', groupId: 'central', on: false }));
+
+    // Automatic tags follow the records: Neha becomes Kabir's HR manager, so she is an HR Manager everywhere at once.
+    ok(await api(app, owner).put(`/profile/${people.emp!.employeeId}/professional`).send({ hrManagerEmployeeId: people.hrm!.employeeId }));
+    expect(person(await dirOf(people.emp!.token!), people.hrm!.employeeId!).tags.map((x: Any) => x.label)).toEqual(['Plant Head', 'HR Manager']);
+    const kabir = ok(await api(app, people.emp!.token!).get('/profile/me'));
+    expect(kabir.professional.hrManagerRoleTags.map((x: Any) => x.label)).toEqual(['Plant Head', 'HR Manager']);
+    // The Super Workspace switches an automatic tag off; it goes from every screen.
+    refused(await api(app, central).put('/org-hierarchy/role-tags/settings').send({ reportingManager: false, departmentHead: true, hrManager: true, hrCatalogueOnly: true }));
+    ok(await api(app, owner).put('/org-hierarchy/role-tags/settings').send({ reportingManager: false, departmentHead: true, hrManager: true, hrCatalogueOnly: true }));
+    expect(person(await dirOf(people.emp!.token!), people.dir!.employeeId!).tags.map((x: Any) => x.label)).toEqual(['Director of IT']);
+    ok(await api(app, owner).put('/org-hierarchy/role-tags/settings').send({ reportingManager: true, departmentHead: true, hrManager: true, hrCatalogueOnly: true }));
+    ok(await api(app, owner).put(`/profile/${people.emp!.employeeId}/professional`).send({ hrManagerEmployeeId: null }));
+
+    // Who changed whose tags, and when.
+    const history = ok(await api(app, owner).get(`/org-hierarchy/role-tags/${people.hrm!.employeeId}/history`)) as Any[];
+    expect(history[0]).toMatchObject({ from: ['HR Manager'], to: ['Plant Head'] });
+    expect(history[0].by).toBeTruthy();
+    refused(await api(app, people.emp!.token!).get(`/org-hierarchy/role-tags/${people.hrm!.employeeId}/history`));
   });
 
   it('job and reporting details change straight from the profile', async () => {
@@ -164,7 +218,8 @@ describe('Organization Hierarchy and role tags', () => {
     expect(r.updated.sort()).toEqual(['hrManagerEmployeeId', 'managerEmployeeId', 'workEmail']);
     const p1 = ok(await api(app, people.emp!.token!).get('/profile/me'));
     expect(p1.professional).toMatchObject({ manager: 'Devashish Roy', hrManager: 'Neha Kapoor', workEmail: 'kabir.mehta@acme.example' });
-    expect(p1.professional.hrManagerRoleTags).toEqual([{ label: 'HR Manager', kind: 'hr_manager' }]);
+    // Neha was tagged Plant Head; being someone's HR manager adds HR Manager by itself.
+    expect(p1.professional.hrManagerRoleTags).toEqual([{ label: 'Plant Head', kind: 'head' }, { label: 'HR Manager', kind: 'hr_manager', auto: 'hr_manager' }]);
     // It is a job change in the history, not a silent edit.
     const history = ok(await api(app, owner).get(`/employees/${id}/history`));
     expect(JSON.stringify(history.events)).toMatch(/manager/);
