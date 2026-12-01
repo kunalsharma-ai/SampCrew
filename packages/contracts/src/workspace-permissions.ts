@@ -308,6 +308,8 @@ export const workspacePermissionsInput = z.object({
   permissions: switches,
   /** The template the switches came from, recorded with the change. */
   template: z.enum(PERMISSION_TEMPLATE_KEYS).optional(),
+  /** The editor's revision when it was opened (edit guard): a save after someone else's is refused, not overwritten. */
+  rev: z.number().int().min(0).optional(),
 }).strict().refine((v) => (v.level === 'employee') === (v.groupId === 'all'), { message: 'Employee Workspace permissions are set for all Employee Workspaces; HR Workspace permissions for one HR Workspace or central', path: ['groupId'] });
 export type WorkspacePermissionsInput = z.infer<typeof workspacePermissionsInput>;
 
@@ -329,6 +331,8 @@ export interface WorkspacePermissionsView {
   updatedAt: string | null;
   updatedBy: string | null;
   template: string | null;
+  /** Edit guard: send it back with the save. */
+  rev: number;
   categories: {
     key: string; label: string; description: string; feature: string | null;
     /** The module is off for this level (Console or Super Workspace): switches have no effect until it is on. */

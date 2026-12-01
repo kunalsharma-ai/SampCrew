@@ -59,6 +59,7 @@ const SETTINGS: NavItem = {
       // Workspace
       { href: '/settings/workspace', label: 'Workspace settings', icon: 'settings', permission: 'tenant:read' },
       { href: '/settings/workspace-permissions', label: 'Workspace Permissions', icon: 'shield-check', permission: 'hierarchy:read', adminOnly: true },
+      { href: '/settings/sync-status', label: 'Sync status', icon: 'refresh-cw', permission: 'hierarchy:read', adminOnly: true, keywords: 'sync synchronisation propagation changes delivered failed retry audit workspaces' },
       { href: '/settings/hr-admin', label: 'Super Workspace Admin', icon: 'layout-grid', permission: 'tenant:read' },
       { href: '/settings/roles', label: 'Access levels', icon: 'shield', permission: 'roles:read' },
       { href: '/settings/requests', label: 'Requests & approvals', icon: 'send', adminOnly: true, keywords: 'request categories workflow approvers cc' },
@@ -539,6 +540,7 @@ export function workspacesNav(me: Me): NavGroup[] {
       items: [
         ...(can('hierarchy:manage') ? [{ href: '/hr-workspaces', label: 'Create & set up HR Workspaces', icon: 'building' }] : []),
         ...(can('hierarchy:read') ? [{ href: '/settings/workspace-permissions', label: 'Workspace Permissions', icon: 'shield-check' }] : []),
+        ...(can('hierarchy:read') ? [{ href: '/settings/sync-status', label: 'Sync status', icon: 'refresh-cw' }] : []),
         ...(can('users:read') ? [{ href: '/people', label: 'Logins & access', icon: 'users' }] : []),
         ...(can('users:read') ? [{ href: '/settings/password-resets', label: 'Password resets', icon: 'key' }] : []),
         ...(can('fields:manage') ? [{ href: '/settings/forms', label: 'Custom fields & forms', icon: 'list-checks' }] : []),

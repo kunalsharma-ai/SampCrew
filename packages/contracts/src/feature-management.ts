@@ -21,6 +21,8 @@ export const FEATURE_TARGETS = ['company', 'hr', 'employee'] as const;
 export type FeatureTarget = (typeof FEATURE_TARGETS)[number];
 export const featureLevelsInput = z.object({
   changes: z.array(z.object({ key: switchKey, target: z.enum(FEATURE_TARGETS), enabled: z.boolean() }).strict()).min(1).max(200),
+  /** The editor's revision when it was opened (edit guard): a save after someone else's is refused, not overwritten. */
+  rev: z.number().int().min(0).optional(),
 }).strict();
 
 /** HR Workspace: Employee Workspace features for the central group or for one HR Workspace. */
@@ -28,6 +30,8 @@ export const employeeFeaturesQuery = z.object({ scope: z.union([z.literal('centr
 export const employeeFeaturesInput = z.object({
   scope: z.union([z.literal('central'), z.uuid()]),
   changes: z.array(z.object({ key: switchKey, enabled: z.boolean() }).strict()).min(1).max(200),
+  /** The editor's revision when it was opened (edit guard): a save after someone else's is refused, not overwritten. */
+  rev: z.number().int().min(0).optional(),
 }).strict();
 
 export interface PlatformFeatureRow {

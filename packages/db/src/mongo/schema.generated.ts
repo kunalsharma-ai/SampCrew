@@ -5,6 +5,96 @@
 import type { TableSpec } from './schema';
 
 export const TABLES: Record<string, TableSpec> = {
+  access_edit_revisions: {
+    // Edit guard for the access editors (Workspace Permissions, level switches, HR Workspace switches for Employee
+    // Workspace, Console switches): one counter per editor and target. A save names the revision it was opened at and
+    // is refused when someone saved in between, instead of silently overwriting their change. Added by 0420.
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      key: {"required": true, "type": "string"},
+      rev: {"default": 0, "required": true, "type": "int"},
+      tenant_id: {"required": true, "type": "uuid"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_by: {"type": "string"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "access_edit_revisions_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}, {"col": "key"}], "name": "access_edit_revisions_key"},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+    ],
+    indexes: [],
+    checks: [],
+  },
+  access_sync_events: {
+    // One row per change to what people may use (Console, Super Workspace or HR Workspace), written in the same
+    // transaction as the change by the central access sync (apps/api/src/modules/access-sync). It is then delivered:
+    // the affected HR Workspaces and people are worked out, their open screens are told to reload, the workspace's
+    // access version goes up and an audit event names the workspaces reached. A failed delivery is retried with
+    // back-off and shows as failed after the last try, never silently dropped. tenant_id null = a platform-wide change
+    // (Console feature management, a plan), fanned out into one row per company. Added by 0420.
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      // Audit actions written in the same transaction: what was changed.
+      actions: {"default": {"json": []}, "required": true, "type": "string[]"},
+      actor_label: {"type": "string"},
+      actor_membership_id: {"type": "uuid"},
+      // Who was reached: HR Workspaces (id, name), whether the central group was, and how many people.
+      affected: {"default": {"json": {}}, "required": true, "type": "json"},
+      attempts: {"default": 0, "required": true, "type": "int"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      delivered_at: {"type": "timestamp"},
+      hr_workspace_ids: {"default": {"json": []}, "required": true, "type": "uuid[]"},
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      last_error: {"type": "string"},
+      level: {"enum": ["console", "super", "hr", "employee", "system"], "required": true, "type": "string"},
+      membership_ids: {"default": {"json": []}, "required": true, "type": "uuid[]"},
+      next_attempt_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      parent_id: {"type": "uuid"},
+      scope: {"enum": ["company", "hr_workspaces", "members"], "required": true, "type": "string"},
+      status: {"default": "pending", "enum": ["pending", "delivered", "retrying", "failed"], "required": true, "type": "string"},
+      // Settings collections the change wrote (workspace_modules, level_permissions, subscriptions ...).
+      tables: {"default": {"json": []}, "required": true, "type": "string[]"},
+      tenant_id: {"type": "uuid"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      version: {"type": "int"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "access_sync_events_pkey", "primary": true},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+    ],
+    indexes: [
+      {"cols": [{"col": "tenant_id"}, {"col": "created_at", "desc": true}], "name": "access_sync_events_tenant"},
+      {"cols": [{"col": "status"}, {"col": "next_attempt_at"}], "name": "access_sync_events_due"},
+    ],
+    checks: [],
+  },
+  access_versions: {
+    // A workspace's access version: goes up by one each time a change to what people may use is delivered. Phones
+    // compare it every few seconds and reload their access when it moved. Added by 0420.
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      version: {"default": 0, "required": true, "type": "int"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "access_versions_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}], "name": "access_versions_tenant"},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+    ],
+    indexes: [],
+    checks: [],
+  },
   access_level_migrations: {
     // The move from the old built-in roles to the four access levels (Super, HR and Employee Workspace), one row per
     // person or setting changed: what it was before (kept for rollback) and what it became. Written once per tenant.

@@ -15,6 +15,7 @@ import { FEATURE_KEY, PUBLIC_KEY, REALM_KEY } from '../src/platform/authz/decora
 
 /** Workspace routes that are part of the foundation every plan includes, by controller, with the reason. */
 const FOUNDATION: Record<string, string> = {
+  AccessSyncController: 'Access sync of every level: the access version, what a person may use, and sync status of changes to permissions and settings',
   IntegrationHubController: 'API & Integrations: each provider is checked against the plan rule and the Console\'s company access in HubAccessService (basic providers on every plan, the rest by plan or add-on)',
   IntegrationUseController: 'Using a shared integration: the same per-provider plan and company check (HubService.prepareUse)',
   AuthController: 'Sign-in, sign-out, invitations and workspace switching',

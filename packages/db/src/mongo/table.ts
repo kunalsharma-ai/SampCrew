@@ -102,6 +102,28 @@ export interface TableOptions {
   workspaceColumns?: boolean;
   /** Flags passed to row guards (see row-guards.ts). */
   flags?: string[];
+  /**
+   * Reports writes to some tables (the access settings watched by the central access sync): after each insert, update
+   * or delete, `onWrite` gets the written rows' workspace, membership and id. Only the fields named in WATCH_FIELDS.
+   */
+  watch?: { tables: ReadonlySet<string>; onWrite: (table: string, rows: WrittenRow[], fields: string[] | null) => void };
+}
+
+/** What a watched write reports about each row it touched. */
+export interface WrittenRow {
+  tenant_id: string | null;
+  membership_id: string | null;
+  id: string | null;
+  /** level_permissions: which level and group the switches are for. */
+  subject_type: string | null;
+  subject_id: string | null;
+}
+
+const WATCH_PROJECTION = { tenant_id: 1, membership_id: 1, subject_type: 1, subject_id: 1 } as const;
+
+function written(d: Document): WrittenRow {
+  const str = (v: unknown) => (v === undefined || v === null ? null : String(v));
+  return { tenant_id: str(d.tenant_id), membership_id: str(d.membership_id), id: str(d._id), subject_type: str(d.subject_type), subject_id: str(d.subject_id) };
 }
 
 export type Row = Document;
@@ -227,6 +249,7 @@ export class Table<T extends Row = Row> {
     for (const doc of docs) await this.checkForeignKeys(doc);
     await this.addGuards(docs);
     await this.wrap(() => this.coll.insertMany(docs, { session: this.session, ordered: true }));
+    this.report(docs);
     return docs.map((d) => this.complete(toRow<T>(d)));
   }
 
@@ -238,9 +261,11 @@ export class Table<T extends Row = Row> {
     const f = this.filter(filter);
     const needRows = this.guards.length > 0 || this.needsRowsOnUpdate(prepared);
     if (!needRows) {
+      const watched = this.watched ? await this.coll.find(f, { session: this.session, projection: WATCH_PROJECTION, ...(options.limit === 1 ? { limit: 1 } : {}) }).toArray() : null;
       const r = await this.wrap(() =>
         options.limit === 1 ? this.coll.updateOne(f, prepared, { session: this.session }) : this.coll.updateMany(f, prepared, { session: this.session }),
       );
+      if (watched) this.report(watched, prepared);
       return r.matchedCount;
     }
     const before = await this.coll.find(f, { session: this.session, ...(options.limit === 1 ? { limit: 1 } : {}) }).toArray();
@@ -260,6 +285,7 @@ export class Table<T extends Row = Row> {
     for (const doc of after) await this.checkForeignKeys(doc, changed);
     await this.removeGuards(before);
     await this.addGuards(after);
+    this.report(before, prepared);
     return before.length;
   }
 
@@ -296,6 +322,7 @@ export class Table<T extends Row = Row> {
     if (!docs.length) return 0;
     await this.runGuards('delete', docs.map((d) => [d, null]));
     await removeRows(this.db, this.session, this.name, this.spec, docs, this.tables, { purge });
+    this.report(docs);
     return docs.length;
   }
 
@@ -304,6 +331,15 @@ export class Table<T extends Row = Row> {
   }
 
   // ----------------------------------------------------------------------------------------------- internals
+
+  private get watched(): boolean {
+    return !!this.opts.watch?.tables.has(this.name);
+  }
+
+  /** Tells the watcher about written rows; for an update, also which columns it changed (null: whole rows). */
+  private report(docs: Document[], update?: Document) {
+    if (this.watched && docs.length) this.opts.watch!.onWrite(this.name, docs.map(written), update ? [...changedColumns(update)].filter((c) => c !== 'updated_at') : null);
+  }
 
   private need(op: Op) {
     if (!this.ops.has(op)) {

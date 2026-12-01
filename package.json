@@ -76,6 +76,7 @@
     "e2e:requests": "node e2e/requests-flow.cjs",
     "e2e:control-centre": "node e2e/control-centre-flow.cjs",
     "e2e:org-hierarchy": "node e2e/org-hierarchy-flow.cjs",
+    "e2e:access-sync": "node e2e/access-sync-flow.cjs",
     "e2e:workspace-redesign": "node e2e/workspace-redesign-flow.cjs",
     "e2e:feedback-102": "node e2e/feedback-102-flow.cjs",
     "e2e:hardening": "node e2e/hardening-flow.cjs",
