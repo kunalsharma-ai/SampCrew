@@ -284,6 +284,7 @@ export const NOT_DELETE_ACTIONS: readonly { method: 'DELETE'; path: string; reas
   { method: 'DELETE', path: 'workspace-permissions/templates/*', reason: 'Resets a permission template to its defaults' },
   { method: 'DELETE', path: 'attendance/work-mode/saved-reports/*', reason: 'Removes one of your own saved report filters' },
   { method: 'DELETE', path: 'signatures/me/agents/*', reason: 'Disconnects your own Outlook signature add-in' },
+  { method: 'DELETE', path: 'email-connections/*', reason: "Disconnects an employee's work mailbox (deletes its saved password); the employee and their emails stay" },
   { method: 'DELETE', path: 'scim/v2/Users/*', reason: 'SCIM provisioning from the identity provider (token, no person signed in); it deactivates, never deletes' },
   { method: 'DELETE', path: 'scim/v2/Groups/*', reason: 'SCIM provisioning from the identity provider (token, no person signed in)' },
 ];
