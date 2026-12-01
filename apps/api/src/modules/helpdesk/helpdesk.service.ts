@@ -10,6 +10,7 @@ import { OutboxService } from '../../platform/events/outbox.service';
 import { NotificationService } from '../../platform/notify/notification.service';
 import { EMPLOYEE_FIELDS } from '../employees/employee-attrs';
 import { employeeNames, fieldById, memberNames } from '../employees/employee-view';
+import { checkFormRules, formExtrasFor, saveFormExtras } from '../employees/form-rules';
 import { attrsOf, needEmployee, talentEmployee } from '../talent/talent-common';
 
 interface CaseRow {
@@ -346,6 +347,8 @@ export class HelpdeskService {
       const k = await tx.collection<{ id: string; name: string; confidential: boolean; first_response_hours: number | null; resolution_hours: number | null }>('helpdesk_categories')
         .findOne({ id: input.categoryId, archived_at: null });
       if (!k) throw Errors.badRequest('unknown_category', 'Choose one of the helpdesk categories');
+      // The helpdesk question form as set up in Form management: required fields and added fields.
+      await checkFormRules(tx, 'helpdesk_case', input as Record<string, unknown>, ['description'], { extras: input.formExtras ?? {} });
       let employeeId: string;
       if (input.employeeId && input.employeeId !== s.employeeId) {
         // A handler logging a call or a walk-in for someone in their scope.
@@ -367,10 +370,11 @@ export class HelpdeskService {
       const assignee = await this.autoAssignee(tx, k.id, e.membership_id);
       const c = await tx.collection('helpdesk_cases').insert({
         number, employee_id: e.id, requester_membership_id: e.membership_id, raised_by_membership_id: s.membershipId, category_id: k.id, confidential: k.confidential,
-        subject: input.subject, description: input.description, priority: input.priority, assignee_membership_id: assignee,
+        subject: input.subject, description: input.description?.trim() || input.subject, priority: input.priority, assignee_membership_id: assignee,
         first_response_due_at: fr ? new Date(fr) : null, resolution_due_at: res ? new Date(res) : null, created_at: new Date(now),
       });
       await this.event(tx, c.id, s.membershipId, 'created', null, 'open');
+      await saveFormExtras(tx, 'helpdesk_case', c.id as string, input.formExtras);
       if (assignee) await this.event(tx, c.id, null, 'assigned', null, assignee);
       // The subject is not audited: case content stays in the helpdesk, where only handlers can read it.
       await this.audit.record(tx, { action: 'helpdesk.case_created', resourceType: 'helpdesk_case', resourceId: c.id, metadata: { ref: caseRef(number), category: k.name, confidential: k.confidential, onBehalf: e.id !== s.employeeId } });
@@ -392,7 +396,10 @@ export class HelpdeskService {
     return this.db.tenant(async (tx) => {
       const { c, role, s } = await this.load(tx, id);
       const doc = (await tx.collection('helpdesk_cases').findOne({ id }))!;
-      const row: Record<string, unknown> = { ...(await caseViews(tx, [doc]))[0]!, description: doc.description, raisedByMembershipId: doc.raised_by_membership_id };
+      const row: Record<string, unknown> = {
+        ...(await caseViews(tx, [doc]))[0]!, description: doc.description, raisedByMembershipId: doc.raised_by_membership_id,
+        formExtras: (await formExtrasFor(tx, 'helpdesk_case', [id])).get(id) ?? [],
+      };
       const msgDocs = await tx.collection('helpdesk_messages').find({ case_id: id, ...(role === 'handler' ? {} : { internal: false }) }, { sort: { created_at: 1 } });
       const authors = await memberNames(tx, msgDocs.map((x) => x.author_membership_id));
       const messages = msgDocs.map((x) => ({

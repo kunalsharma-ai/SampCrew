@@ -35,6 +35,10 @@ import { StorageService } from '../../platform/storage/storage.service';
 import { storeUpload, type UploadedFile } from '../../platform/storage/uploads';
 import type { Cell } from '../../platform/export/tabular';
 import { EMPLOYEE_FIELDS, employeeAttrs } from '../employees/employee-attrs';
+import { checkFormRules } from '../employees/form-rules';
+
+/** The asset form's fields that Form management can make required (the name and category always are). */
+const ASSET_FORM_KEYS = ['assetCode', 'serialNumber', 'brand', 'model', 'purchaseDate', 'purchasePrice', 'vendor', 'warrantyExpiry', 'condition', 'location', 'description', 'remarks'];
 import { displayName } from '../employees/employee-view';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -184,6 +188,8 @@ export class AssetsService {
       await this.ensureCategories(tx);
       const cat = await tx.collection('asset_categories').findOne({ id: input.categoryId, archived_at: null });
       if (!cat) throw Errors.validation([{ path: 'categoryId', message: 'Choose a category' }]);
+      // The fields Form management made required (1 December 2026).
+      await checkFormRules(tx, 'asset', input as Record<string, unknown>, ASSET_FORM_KEYS);
       const code = input.assetCode ?? (await this.nextCode(tx, cat.id));
       if (await tx.collection('assets').exists({ asset_code: code })) throw Errors.validation([{ path: 'assetCode', message: `The asset ID ${code} is already used` }]);
       if (input.serialNumber && (await tx.collection('assets').exists({ serial_number: input.serialNumber, category_id: cat.id }))) {
@@ -207,6 +213,7 @@ export class AssetsService {
       const a = await this.load(tx, id);
       await this.requireWide(tx, 'assets:edit');
       if (a.status === 'retired') throw Errors.conflict('asset_retired', 'A retired asset can no longer change');
+      await checkFormRules(tx, 'asset', input as Record<string, unknown>, ASSET_FORM_KEYS.filter((k) => (input as Doc)[k] !== undefined));
       const set: Doc = {};
       const map: Record<string, string> = { name: 'name', assetCode: 'asset_code', categoryId: 'category_id', brand: 'brand', model: 'model', serialNumber: 'serial_number', purchaseDate: 'purchase_date', purchasePrice: 'purchase_price', currency: 'currency', vendor: 'vendor', warrantyExpiry: 'warranty_expiry', condition: 'condition', location: 'location', description: 'description', remarks: 'remarks' };
       for (const [k, col] of Object.entries(map)) if ((input as Doc)[k] !== undefined) set[col] = (input as Doc)[k];

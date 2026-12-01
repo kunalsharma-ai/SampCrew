@@ -83,7 +83,8 @@ export default async function RequestPage({ params, searchParams }: { params: Pr
               {r.leave?.contactDuringLeave && <Item label="Contact while on leave" value={r.leave.contactDuringLeave} />}
               {r.leave?.handoverTo && <Item label="Handover details" value={r.leave.handoverTo} />}
               {r.cancelsLeave && <Item label="Cancels leave" value={`${r.cancelsLeave.ref}, ${r.cancelsLeave.when}`} />}
-              <div className="sm:col-span-2 lg:col-span-3"><dt className="text-xs text-fg-subtle">Reason</dt><dd className="mt-0.5 whitespace-pre-line break-words font-medium text-fg">{r.reason}</dd></div>
+              {(r.formExtras ?? []).map((x) => <Item key={x.key} label={x.label} value={x.value} />)}
+              {r.reason && <div className="sm:col-span-2 lg:col-span-3"><dt className="text-xs text-fg-subtle">Reason</dt><dd className="mt-0.5 whitespace-pre-line break-words font-medium text-fg">{r.reason}</dd></div>}
               {r.details.remarks && <div className="sm:col-span-2 lg:col-span-3"><dt className="text-xs text-fg-subtle">Additional remarks</dt><dd className="mt-0.5 whitespace-pre-line break-words text-fg">{r.details.remarks}</dd></div>}
               {r.cancelReason && <div className="sm:col-span-2 lg:col-span-3"><dt className="text-xs text-fg-subtle">Why it was cancelled</dt><dd className="font-medium">{r.cancelReason}</dd></div>}
             </dl>

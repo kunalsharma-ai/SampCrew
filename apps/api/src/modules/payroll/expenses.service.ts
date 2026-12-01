@@ -14,6 +14,7 @@ import { ApprovalsService } from '../approvals/approvals.service';
 import type { UploadedFile } from '../documents/documents.service';
 import { EMPLOYEE_FIELDS } from '../employees/employee-attrs';
 import { displayName, employeeNames, fieldById } from '../employees/employee-view';
+import { checkFormRules, formExtrasFor, saveFormExtras } from '../employees/form-rules';
 import { attrsOf, payrollEmployee } from './salaries.service';
 import { safeFileName } from '../../platform/http/content-disposition';
 
@@ -34,6 +35,8 @@ type Doc = Record<string, any>;
 async function claimViews(tx: TenantTx, claims: Doc[]) {
   const [emps, cats] = await Promise.all([employeeNames(tx, claims.map((c) => c.employee_id)), fieldById(tx, 'expense_categories', claims.map((c) => c.category_id))]);
   const runs = await fieldById(tx, 'payroll_runs', claims.filter((c) => c.status === 'paid').map((c) => c.payroll_run_id), 'period_start');
+  // Answers to the fields added to the expense claim form in Form management.
+  const extras = await formExtrasFor(tx, 'expense_claim', claims.map((c) => c.id as string));
   return claims.map((c) => {
     const e = emps.get(c.employee_id);
     const paidIn = c.status === 'paid' && c.payroll_run_id ? runs.get(c.payroll_run_id) : undefined;
@@ -42,7 +45,7 @@ async function claimViews(tx: TenantTx, claims: Doc[]) {
       categoryId: c.category_id, categoryName: cats.get(c.category_id) ?? null, spentOn: c.spent_on, amount: c.amount, currency: c.currency, description: c.description,
       receiptName: c.receipt_name ?? null, receiptType: c.receipt_type ?? null, receiptSize: c.receipt_size ?? null, status: c.status,
       approvalRequestId: c.approval_request_id ?? null, payrollRunId: c.payroll_run_id ?? null, paidInMonth: paidIn ? paidIn.slice(0, 7) : null,
-      decidedAt: c.decided_at ?? null, paidAt: c.paid_at ?? null, createdAt: c.created_at,
+      decidedAt: c.decided_at ?? null, paidAt: c.paid_at ?? null, createdAt: c.created_at, formExtras: extras.get(c.id) ?? [],
     };
   });
 }
@@ -171,6 +174,9 @@ export class ExpensesService implements OnModuleInit {
         if (cat.max_per_claim && money.toMinor(input.amount) > money.toMinor(cat.max_per_claim)) {
           throw Errors.badRequest('over_limit', `${cat.name} claims can be up to ${cat.max_per_claim} each`);
         }
+        // The expense claim form as set up in Form management: required fields, the receipt, added fields.
+        await checkFormRules(tx, 'expense_claim', { description: input.description, receipt: file ? 'attached' : undefined }, ['description', 'receipt'], { extras: input.formExtras ?? {} });
+        const description = input.description?.trim() || cat.name;
         const today = new Date().toISOString().slice(0, 10);
         if (input.spentOn > today) throw Errors.badRequest('future_date', 'The expense date cannot be in the future');
         const le = e.legal_entity_id ? await tx.collection('legal_entities').findOne({ id: e.legal_entity_id }) : undefined;
@@ -180,15 +186,16 @@ export class ExpensesService implements OnModuleInit {
           stored = true;
         }
         const row = await tx.collection('expense_claims').insert({
-          employee_id: e.id, category_id: input.categoryId, spent_on: input.spentOn, amount: input.amount, currency, description: input.description, receipt_key: key,
+          employee_id: e.id, category_id: input.categoryId, spent_on: input.spentOn, amount: input.amount, currency, description, receipt_key: key,
           receipt_name: file ? safeFileName(file.originalname, 'receipt') : null, receipt_type: file?.mimetype ?? null, receipt_size: file?.size ?? null,
           receipt_sha256: file ? createHash('sha256').update(file.buffer).digest('hex') : null, submitted_by_membership_id: actor.membershipId,
         });
-        const summary = `${e.name}: ${cat.name} expense of ${money.formatMoney(money.toMinor(input.amount), currency)} on ${input.spentOn}. ${input.description}`;
+        const summary = `${e.name}: ${cat.name} expense of ${money.formatMoney(money.toMinor(input.amount), currency)} on ${input.spentOn}. ${description}`;
         const approvalId = await this.approvals.start(tx, {
           resourceType: 'expense_claim', resourceId: row.id, subjectEmployeeId: e.id, summary, meta: { expenseCategoryId: input.categoryId, expenseCategoryName: cat.name },
         });
         await tx.collection('expense_claims').updateOne({ id: row.id }, { $set: { approval_request_id: approvalId } });
+        await saveFormExtras(tx, 'expense_claim', row.id as string, input.formExtras);
         await this.audit.record(tx, { action: 'expense_claim.submitted', resourceType: 'expense_claim', resourceId: row.id, changes: input, metadata: { receipt: Boolean(file) } });
         return { id: row.id, status: 'pending' };
       });

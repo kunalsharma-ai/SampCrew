@@ -1,10 +1,11 @@
 'use client';
 import { ASSET_CONDITION_LABEL, ASSET_CONDITIONS, ASSET_STATUS_LABEL, ASSET_STATUSES } from '@crew/contracts';
-import { Alert, Badge, Button, buttonClass, Card, CardBody, DatePicker, Dialog, EmptyState, Field, Input, Select, Stat, Table, TBody, TD, TH, THead, TR, Textarea } from '@crew/ui';
+import { Alert, Badge, Button, buttonClass, Card, CardBody, DatePicker, Dialog, EmptyState, Field, FormFieldRules, Input, Select, Stat, Table, TBody, TD, TH, THead, TR, Textarea } from '@crew/ui';
 import { FileSpreadsheet, Laptop, Plus, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
+import { useFormRules } from '@/lib/form-rules';
 import { createAssetAction } from './actions';
 import { day, STATUS_TONE } from './labels';
 import type { AssetList, Category } from './types';
@@ -80,6 +81,8 @@ export function AssetDialog({ categories, currency, onClose, onSaved, asset, sav
   const [fe, setFe] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
   const editing = Boolean(asset?.id);
+  // The asset form as set up in Form management (1 December 2026).
+  const form = useFormRules('asset');
   return (
     <Dialog open onClose={onClose} size="lg" title={editing ? 'Edit asset' : 'Register an asset'} description={editing ? undefined : 'Leave the asset ID empty to number it in its category (LAP-0001, LAP-0002 ...).'}
       footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" form="asset-form" loading={pending}>{editing ? 'Save' : 'Register asset'}</Button></>}>
@@ -88,11 +91,14 @@ export function AssetDialog({ categories, currency, onClose, onSaved, asset, sav
         const f = new FormData(e.currentTarget);
         const v = (k: string) => String(f.get(k) ?? '').trim();
         const body: Record<string, unknown> = {
-          name: v('name'), categoryId: v('categoryId'), brand: v('brand'), model: v('model'), serialNumber: v('serialNumber'), vendor: v('vendor'), condition: v('condition'),
+          name: v('name'), categoryId: v('categoryId'), brand: v('brand'), model: v('model'), serialNumber: v('serialNumber'), vendor: v('vendor'), condition: v('condition') || undefined,
           location: v('location'), description: v('description'), remarks: v('remarks'), currency,
           ...(editing ? { purchaseDate: purchaseDate || null, warrantyExpiry: warrantyExpiry || null, purchasePrice: v('purchasePrice') || null, ...(v('assetCode') ? { assetCode: v('assetCode') } : {}) }
             : { purchaseDate, warrantyExpiry, purchasePrice: v('purchasePrice'), assetCode: v('assetCode') }),
         };
+        // Fields hidden or deleted in Form management are not on the form: their saved values stay as they are.
+        for (const k of ['brand', 'model', 'serialNumber', 'vendor', 'location', 'description', 'remarks', 'condition', 'assetCode', 'purchasePrice']) if (!f.has(k)) delete body[k];
+        for (const k of ['purchaseDate', 'warrantyExpiry']) if (!form.show(k)) delete body[k];
         setError(null);
         start(async () => {
           const r = save ? await save(body) : await createAssetAction(body);
@@ -100,20 +106,22 @@ export function AssetDialog({ categories, currency, onClose, onSaved, asset, sav
         });
       }}>
         {error && <div className="sm:col-span-2"><Alert tone="danger">{error}</Alert></div>}
-        <Field label="Asset name" required error={fe.name}>{(p) => <Input {...p} name="name" required minLength={2} maxLength={160} defaultValue={asset?.name ?? ''} placeholder="MacBook Air 13" />}</Field>
-        <Field label="Category" required error={fe.categoryId}>{(p) => <Select {...p} name="categoryId" required defaultValue={asset?.categoryId ?? ''}><option value="">Choose…</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.code})</option>)}</Select>}</Field>
-        <Field label="Asset ID" error={fe.assetCode}>{(p) => <Input {...p} name="assetCode" maxLength={40} defaultValue={asset?.assetCode ?? ''} placeholder="Numbered for you" />}</Field>
-        <Field label="Serial number" error={fe.serialNumber}>{(p) => <Input {...p} name="serialNumber" maxLength={120} defaultValue={asset?.serialNumber ?? ''} />}</Field>
-        <Field label="Brand" error={fe.brand}>{(p) => <Input {...p} name="brand" maxLength={80} defaultValue={asset?.brand ?? ''} />}</Field>
-        <Field label="Model" error={fe.model}>{(p) => <Input {...p} name="model" maxLength={120} defaultValue={asset?.model ?? ''} />}</Field>
-        <Field label="Purchase date" error={fe.purchaseDate}>{(p) => <DatePicker {...p} value={purchaseDate} onChange={setPurchaseDate} />}</Field>
-        <Field label={`Purchase price (${currency})`} error={fe.purchasePrice}>{(p) => <Input {...p} name="purchasePrice" inputMode="decimal" defaultValue={asset?.purchasePrice ?? ''} placeholder="54999" />}</Field>
-        <Field label="Vendor" error={fe.vendor}>{(p) => <Input {...p} name="vendor" maxLength={160} defaultValue={asset?.vendor ?? ''} />}</Field>
-        <Field label="Warranty until" error={fe.warrantyExpiry}>{(p) => <DatePicker {...p} value={warrantyExpiry} onChange={setWarrantyExpiry} />}</Field>
-        <Field label="Condition" error={fe.condition}>{(p) => <Select {...p} name="condition" defaultValue={asset?.condition ?? 'new'}>{ASSET_CONDITIONS.map((c) => <option key={c} value={c}>{ASSET_CONDITION_LABEL[c]}</option>)}</Select>}</Field>
-        <Field label="Location" error={fe.location}>{(p) => <Input {...p} name="location" maxLength={160} defaultValue={asset?.location ?? ''} placeholder="Gurugram office, IT store" />}</Field>
-        <Field label="Description" className="sm:col-span-2" error={fe.description}>{(p) => <Textarea {...p} name="description" rows={2} maxLength={2000} defaultValue={asset?.description ?? ''} />}</Field>
-        <Field label="Remarks" className="sm:col-span-2" error={fe.remarks}>{(p) => <Textarea {...p} name="remarks" rows={2} maxLength={2000} defaultValue={asset?.remarks ?? ''} />}</Field>
+        <FormFieldRules rules={form.managed}>
+        <Field fieldKey="name" label="Asset name" required error={fe.name}>{(p) => <Input name="name" minLength={2} maxLength={160} defaultValue={asset?.name ?? ''} placeholder="MacBook Air 13" {...p} />}</Field>
+        <Field fieldKey="categoryId" label="Category" required error={fe.categoryId}>{(p) => <Select name="categoryId" defaultValue={asset?.categoryId ?? ''} {...p}><option value="">Choose…</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.code})</option>)}</Select>}</Field>
+        <Field fieldKey="assetCode" label="Asset ID" error={fe.assetCode}>{(p) => <Input name="assetCode" maxLength={40} defaultValue={asset?.assetCode ?? ''} placeholder="Numbered for you" {...p} />}</Field>
+        <Field fieldKey="serialNumber" label="Serial number" error={fe.serialNumber}>{(p) => <Input name="serialNumber" maxLength={120} defaultValue={asset?.serialNumber ?? ''} {...p} />}</Field>
+        <Field fieldKey="brand" label="Brand" error={fe.brand}>{(p) => <Input name="brand" maxLength={80} defaultValue={asset?.brand ?? ''} {...p} />}</Field>
+        <Field fieldKey="model" label="Model" error={fe.model}>{(p) => <Input name="model" maxLength={120} defaultValue={asset?.model ?? ''} {...p} />}</Field>
+        <Field fieldKey="purchaseDate" label="Purchase date" error={fe.purchaseDate}>{(p) => <DatePicker value={purchaseDate} onChange={setPurchaseDate} {...p} />}</Field>
+        <Field fieldKey="purchasePrice" label={`Purchase price (${currency})`} error={fe.purchasePrice}>{(p) => <Input name="purchasePrice" inputMode="decimal" defaultValue={asset?.purchasePrice ?? ''} placeholder="54999" {...p} />}</Field>
+        <Field fieldKey="vendor" label="Vendor" error={fe.vendor}>{(p) => <Input name="vendor" maxLength={160} defaultValue={asset?.vendor ?? ''} {...p} />}</Field>
+        <Field fieldKey="warrantyExpiry" label="Warranty until" error={fe.warrantyExpiry}>{(p) => <DatePicker value={warrantyExpiry} onChange={setWarrantyExpiry} {...p} />}</Field>
+        <Field fieldKey="condition" label="Condition" error={fe.condition}>{(p) => <Select name="condition" defaultValue={asset?.condition ?? 'new'} {...p}>{ASSET_CONDITIONS.map((c) => <option key={c} value={c}>{ASSET_CONDITION_LABEL[c]}</option>)}</Select>}</Field>
+        <Field fieldKey="location" label="Location" error={fe.location}>{(p) => <Input name="location" maxLength={160} defaultValue={asset?.location ?? ''} placeholder="Gurugram office, IT store" {...p} />}</Field>
+        <Field fieldKey="description" label="Description" className="sm:col-span-2" error={fe.description}>{(p) => <Textarea name="description" rows={2} maxLength={2000} defaultValue={asset?.description ?? ''} {...p} />}</Field>
+        <Field fieldKey="remarks" label="Remarks" className="sm:col-span-2" error={fe.remarks}>{(p) => <Textarea name="remarks" rows={2} maxLength={2000} defaultValue={asset?.remarks ?? ''} {...p} />}</Field>
+        </FormFieldRules>
       </form>
     </Dialog>
   );

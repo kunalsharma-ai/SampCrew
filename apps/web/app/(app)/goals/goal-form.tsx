@@ -1,8 +1,10 @@
 'use client';
-import { Alert, Button, Dialog, Field, Input, Select, Textarea } from '@crew/ui';
+import { Alert, Button, Dialog, Field, FormFieldRules, Input, Select, Textarea } from '@crew/ui';
 import { Plus, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
+import { FormExtraInputs } from '@/components/form-extras';
+import { useFormRules } from '@/lib/form-rules';
 import { saveGoalAction } from '../talent/actions';
 import type { Alignable, GoalDetail } from '../talent/types';
 
@@ -28,6 +30,9 @@ export function GoalDialog({ open, onClose, goal, alignable, people }: {
   const [fe, setFe] = useState<Record<string, string>>({});
   const [krs, setKrs] = useState<KrDraft[]>(goal?.keyResults.map((k) => ({ id: k.id, title: k.title, startValue: k.startValue, targetValue: k.targetValue, unit: k.unit })) ?? []);
   const range = yearRange();
+  // The goal form as set up in Form management: names, required ticks, hidden fields, "i" text and added fields.
+  const rules = useFormRules('goal', open);
+  const [extra, setExtra] = useState<Record<string, string>>(() => Object.fromEntries((goal?.formExtras ?? []).map((x) => [x.key, x.value])));
   const setKr = (i: number, patch: Partial<KrDraft>) => setKrs((all) => all.map((k, j) => (j === i ? { ...k, ...patch } : k)));
 
   return (
@@ -55,12 +60,14 @@ export function GoalDialog({ open, onClose, goal, alignable, people }: {
           const body = {
             ...(owner ? { employeeId: owner } : {}),
             title: String(f.get('title') ?? ''),
-            description: String(f.get('description') ?? ''),
+            ...(f.has('description') ? { description: String(f.get('description') ?? '') } : {}),
             periodStart: String(f.get('periodStart') ?? ''),
             periodEnd: String(f.get('periodEnd') ?? ''),
-            weight: Number(f.get('weight') || 0),
-            parentGoalId: parent || null,
+            ...(f.has('weight') ? { weight: Number(f.get('weight') || 0) } : {}),
+            ...(f.has('parentGoalId') ? { parentGoalId: parent || null } : {}),
             keyResults: krs.map((k) => ({ ...(k.id ? { id: k.id } : {}), title: k.title, startValue: k.startValue || '0', targetValue: k.targetValue, unit: k.unit })),
+            // Every added field is sent, so one emptied while editing is cleared.
+            ...(rules.extras.length ? { formExtras: Object.fromEntries(rules.extras.map((x) => [x.key, extra[x.key] ?? ''])) } : {}),
           };
           setError(null);
           setFe({});
@@ -88,21 +95,24 @@ export function GoalDialog({ open, onClose, goal, alignable, people }: {
             )}
           </Field>
         )}
-        <Field label="Goal" required error={fe.title} className="col-span-2">{(p) => <Input {...p} name="title" required defaultValue={goal?.title} placeholder="Reduce handover defects on the night shift" />}</Field>
-        <Field label="Why it matters" error={fe.description} className="col-span-2">{(p) => <Textarea {...p} name="description" rows={2} defaultValue={goal?.description} />}</Field>
-        <Field label="From" required error={fe.periodStart} className="col-span-2 sm:col-span-1">{(p) => <Input {...p} type="date" name="periodStart" required defaultValue={goal?.periodStart ?? range.start} />}</Field>
-        <Field label="To" required error={fe.periodEnd} className="col-span-2 sm:col-span-1">{(p) => <Input {...p} type="date" name="periodEnd" required defaultValue={goal?.periodEnd ?? range.end} />}</Field>
-        <Field label="Weight (%)" hint="How much this goal counts towards overall progress. Leave 0 to count goals equally." error={fe.weight} className="col-span-2 sm:col-span-1">
-          {(p) => <Input {...p} type="number" min={0} max={100} name="weight" defaultValue={goal?.weight ?? 0} />}
+        <FormFieldRules rules={rules.managed}>
+        <Field fieldKey="title" label="Goal" required error={fe.title} className="col-span-2">{(p) => <Input name="title" required defaultValue={goal?.title} placeholder="Reduce handover defects on the night shift" {...p} />}</Field>
+        <Field fieldKey="description" label="Why it matters" error={fe.description} className="col-span-2">{(p) => <Textarea name="description" rows={2} defaultValue={goal?.description} {...p} />}</Field>
+        <Field fieldKey="periodStart" label="From" required error={fe.periodStart} className="col-span-2 sm:col-span-1">{(p) => <Input type="date" name="periodStart" required defaultValue={goal?.periodStart ?? range.start} {...p} />}</Field>
+        <Field fieldKey="periodEnd" label="To" required error={fe.periodEnd} className="col-span-2 sm:col-span-1">{(p) => <Input type="date" name="periodEnd" required defaultValue={goal?.periodEnd ?? range.end} {...p} />}</Field>
+        <Field fieldKey="weight" label="Weight (%)" hint="How much this goal counts towards overall progress. Leave 0 to count goals equally." error={fe.weight} className="col-span-2 sm:col-span-1">
+          {(p) => <Input type="number" min={0} max={100} name="weight" defaultValue={goal?.weight ?? 0} {...p} />}
         </Field>
-        <Field label="Supports" hint="Your manager's goal this one contributes to" className="col-span-2 sm:col-span-1">
+        <Field fieldKey="parentGoalId" label="Supports" hint="Your manager's goal this one contributes to" error={fe.parentGoalId} className="col-span-2 sm:col-span-1">
           {(p) => (
-            <Select {...p} name="parentGoalId" defaultValue={goal?.parentGoalId ?? ''}>
+            <Select name="parentGoalId" defaultValue={goal?.parentGoalId ?? ''} {...p}>
               <option value="">Nothing in particular</option>
               {alignable.filter((a) => a.id !== goal?.id).map((a) => <option key={a.id} value={a.id}>{a.title} ({a.employeeName})</option>)}
             </Select>
           )}
         </Field>
+        <FormExtraInputs extras={rules.extras} values={extra} onChange={setExtra} errors={fe} className="col-span-2 grid gap-4 sm:grid-cols-2" />
+        </FormFieldRules>
 
         <div className="col-span-2 grid gap-2">
           <div className="flex items-center justify-between">

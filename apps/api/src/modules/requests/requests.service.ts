@@ -1,8 +1,8 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import {
-  REQUEST_KIND_DEFS, REQUEST_WORKFLOW_LABELS, defaultRequestCategories, requestDetailsProblems, requestFormKey, leaveRef, requestDateLabel, requestDays, requestRef, requestSettingsInput,
+  REQUEST_FORM_OF, REQUEST_KIND_DEFS, REQUEST_WORKFLOW_LABELS, defaultRequestCategories, requestFormKey, leaveRef, requestDateLabel, requestDays, requestRef, requestSettingsInput,
   requestStatusMessage, requestTitle, requestWhen,
-  type LeaveDuration, type LeaveRequestInput, type RequestDetails, type RequestApprovalsQuery, type RequestApproverStatus, type RequestCategory, type RequestDecisionInput,
+  type LeaveDuration, type LeaveRequestInput, type RequestDetails, type RequestFormKey, type RequestApprovalsQuery, type RequestApproverStatus, type RequestCategory, type RequestDecisionInput,
   type RequestEventView, type RequestInput, type RequestKind, type RequestKindDef, type RequestLeaveInput, type RequestPerson, type RequestResubmitInput,
   type RequestSettings, type RequestSettingsInput, type RequestStatus, type RequestView, type RequestWorkflow,
 } from '@crew/contracts';
@@ -22,6 +22,7 @@ import { memberIdentities } from '../communication/identity';
 import type { UploadedFile } from '../documents/documents.service';
 import { displayName } from '../employees/employee-view';
 import { employeeAttrs } from '../employees/employee-attrs';
+import { checkFormRules, formExtrasFor, formValuesOf, saveFormExtras } from '../employees/form-rules';
 import { LeaveService } from '../leave/leave.service';
 import { leaveApplicationEmail } from './leave-application-email';
 import { syncRequestEmails } from './request-email-delivery';
@@ -48,6 +49,28 @@ function detailsFor(kind: string, d: RequestDetails | undefined): RequestDetails
   if (v.remarks?.trim()) out.remarks = v.remarks.trim();
   return out;
 }
+/**
+ * Checks a request against its form as set up in Form management (1 December 2026): required fields filled in and the
+ * added fields' values. Older app versions that do not show the type's own form (no typedForm) are only held to the
+ * reason, as before.
+ */
+async function checkRequestForm(
+  tx: TenantTx, rk: RequestFormKey,
+  v: { reason?: string | null; details?: RequestDetails | null; handover?: string | null; contact?: string | null; attachments?: readonly string[]; remarks?: string | null },
+  typed: boolean, extras: Record<string, unknown> | null | undefined,
+) {
+  const form = REQUEST_FORM_OF[rk];
+  if (!form) return;
+  const d = v.details ?? {};
+  const values: Record<string, unknown> = {
+    reason: v.reason, workLocation: d.workLocation, correction: d.correction, extraHours: d.extraHours, remarks: v.remarks ?? d.remarks,
+    handover: v.handover, contact: v.contact, document: v.attachments?.length ? 'attached' : undefined,
+  };
+  const keys = typed ? ['reason', 'workLocation', 'correction', 'extraHours', 'remarks', 'handover', 'contact', 'document'] : ['reason'];
+  const paths = { workLocation: 'details.workLocation', correction: 'details.correction', extraHours: 'details.extraHours', remarks: 'details.remarks', handover: 'handoverTo', contact: 'contactDuringLeave', document: 'attachmentIds' };
+  await checkFormRules(tx, form, values, keys, { paths, ...(typed || extras ? { extras: extras ?? {} } : {}) });
+}
+
 const NOBODY: RequestPerson = { membershipId: '', name: 'Unnamed', level: 'employee', levelLabel: 'Employee Workspace', workspace: null, designation: null, department: null, employeeCode: null };
 
 /**
@@ -482,6 +505,8 @@ export class RequestsService implements OnModuleInit {
       }
       if (input.kind === 'attendance_regularization' && input.startDate > todayUtc()) throw Errors.badRequest('future_date', 'Attendance can be regularized for today or an earlier day');
       const end = input.endDate ?? input.startDate;
+      const rk = requestFormKey(input.kind);
+      await checkRequestForm(tx, rk, { reason: input.reason, details: input.details, attachments: input.attachmentIds }, input.typedForm === true, input.formExtras);
       await this.checkDuplicate(tx, { requester: actor.membershipId, kind: input.kind, categoryKey: cat.key, startDate: input.startDate, endDate: end });
       const row = await tx.collection('staff_requests').insert({
         kind: input.kind, category_key: cat.key, title: input.title?.trim() || null, reason: input.reason, start_date: input.startDate, end_date: end,
@@ -490,6 +515,7 @@ export class RequestsService implements OnModuleInit {
         approver_membership_ids: approvers, cc_membership_ids: input.ccIds, workflow: cat.workflow, attachment_ids: input.attachmentIds, round: 1, approval_ids: [],
       });
       await this.startRound(tx, row.id as string);
+      if (REQUEST_FORM_OF[rk]) await saveFormExtras(tx, REQUEST_FORM_OF[rk], row.id as string, input.formExtras);
       await this.audit.record(tx, {
         action: 'staff_request.submitted', resourceType: 'staff_request', resourceId: row.id,
         changes: { kind: input.kind, category: cat.key, startDate: input.startDate, endDate: end, startTime: input.startTime ?? null, endTime: input.endTime ?? null, approvers, cc: input.ccIds, workflow: cat.workflow },
@@ -582,8 +608,7 @@ export class RequestsService implements OnModuleInit {
       // Each leave type's own form: planned (privilege) leave needs the handover details.
       const leaveType = await tx.collection('leave_types').findOne({ id: input.leaveTypeId }, { projection: { name: 1, code: 1, is_paid: 1 } });
       const formKey = requestFormKey('leave', leaveType ? { name: leaveType.name as string, code: (leaveType.code as string | undefined) ?? '' } : null, input.duration);
-      const problem = requestDetailsProblems(formKey, { handover: input.handoverTo ?? null })[0];
-      if (problem && input.typedForm) throw Errors.badRequest('handover_required', problem.message);
+      await checkRequestForm(tx, formKey, { reason: input.reason, handover: input.handoverTo, contact: input.contactDuringLeave, remarks: input.remarks, attachments: input.attachmentIds }, input.typedForm === true, input.formExtras);
       const details = {
         leaveTypeId: input.leaveTypeId, duration: input.duration, startHalf: input.startHalf, endHalf: input.endHalf,
         startTime: input.duration === 'hours' ? input.startTime ?? null : null, endTime: input.duration === 'hours' ? input.endTime ?? null : null,
@@ -726,14 +751,19 @@ export class RequestsService implements OnModuleInit {
       await this.checkAttachments(tx, attachments, cat?.attachments ?? 'optional', r.attachment_ids as string[]);
       if (kind !== 'leave') await this.checkDuplicate(tx, { requester: actor.membershipId, kind, categoryKey: r.category_key ?? kind, startDate: start, endDate: end, except: id });
       const set: Doc = {
-        reason: input.reason, start_date: start, end_date: end, start_time: startTime, end_time: endTime, worked_on: input.workedOn ?? r.worked_on ?? null,
+        reason: input.reason || r.reason || '', start_date: start, end_date: end, start_time: startTime, end_time: endTime, worked_on: input.workedOn ?? r.worked_on ?? null,
         title: input.title?.trim() || r.title || null, attachment_ids: attachments, round: (r.round ?? 1) + 1,
         details: input.details ? detailsFor(kind, input.details) : (r.details ?? {}),
       };
-      if (kind !== 'leave') {
-        const problem = requestDetailsProblems(requestFormKey(kind), set.details as RequestDetails)[0];
-        if (problem) throw Errors.badRequest('details_required', problem.message);
-      }
+      // The form as set up now (Form management): its required fields and added fields.
+      const lt = kind === 'leave' ? await tx.collection('leave_types').findOne({ id: input.leaveTypeId ?? r.leave_type_id }, { projection: { name: 1, code: 1 } }) : null;
+      const prevLeave = (r.leave_details ?? {}) as Doc;
+      const rk = kind === 'leave' ? requestFormKey('leave', lt ? { name: lt.name as string, code: (lt.code as string | undefined) ?? '' } : null, (input.duration ?? prevLeave.duration ?? 'full') as string) : requestFormKey(kind);
+      await checkRequestForm(tx, rk, {
+        reason: set.reason, details: set.details as RequestDetails, handover: input.handoverTo ?? (prevLeave.handoverTo as string | null | undefined), contact: prevLeave.contactDuringLeave as string | null | undefined,
+        attachments: attachments, remarks: (set.details as RequestDetails).remarks,
+      }, true, input.formExtras ?? (await formValuesOf(tx, REQUEST_FORM_OF[rk], id)));
+      if (input.formExtras && REQUEST_FORM_OF[rk]) await saveFormExtras(tx, REQUEST_FORM_OF[rk], id, input.formExtras);
       if (kind === 'leave') {
         const prev = (r.leave_details ?? {}) as Doc;
         const duration = (input.duration ?? prev.duration ?? 'full') as LeaveDuration;
@@ -746,8 +776,8 @@ export class RequestsService implements OnModuleInit {
         if (duration !== 'full' && duration !== 'half' && start !== end) throw Errors.badRequest('one_day', 'Hourly leave is for one day');
         Object.assign(set, { leave_type_id: details.leaveTypeId, leave_details: details, start_time: details.startTime, end_time: details.endTime });
         const ref = requestRef(id, 'leave');
-        const form = await this.leaveForm(tx, actor.membershipId, r.approver_membership_ids, r.cc_membership_ids ?? [], { ...details, startDate: start, endDate: end, reason: input.reason }, ref);
-        const leave = await this.fileLeave(tx, id, { ...details, startDate: start, endDate: end, reason: input.reason, attachmentIds: attachments }, form);
+        const form = await this.leaveForm(tx, actor.membershipId, r.approver_membership_ids, r.cc_membership_ids ?? [], { ...details, startDate: start, endDate: end, reason: set.reason as string }, ref);
+        const leave = await this.fileLeave(tx, id, { ...details, startDate: start, endDate: end, reason: set.reason as string, attachmentIds: attachments }, form);
         set.leave_request_id = leave.id;
         await tx.collection('staff_requests').updateOne({ id }, { $set: set });
         await this.startRound(tx, id, { resubmitted: input.note ?? null });
@@ -893,7 +923,7 @@ export class RequestsService implements OnModuleInit {
     const leaveOf = new Map(leaves.map((l) => [l.id as string, l]));
     const today = todayUtc();
     const person = (m: string) => people.get(m) ?? { ...NOBODY, membershipId: m };
-    return rows.map((r) => {
+    const views = rows.map((r) => {
       const kind = (REQUEST_KIND_DEFS[r.kind as RequestKind] ? r.kind : 'leave') as RequestKind;
       const def = defOf(kind);
       const workflow = ((r.workflow as RequestWorkflow | undefined) ?? 'all');
@@ -954,6 +984,13 @@ export class RequestsService implements OnModuleInit {
         createdAt: iso(r.created_at)!, updatedAt: iso(r.updated_at ?? r.created_at)!, decidedAt: iso(r.decided_at), cancelReason: r.cancel_reason ?? null,
       } satisfies RequestView;
     });
+    // The values of fields added to each request form in Form management, in the form's order.
+    for (const fk of new Set(views.map((v) => REQUEST_FORM_OF[v.formKey as RequestFormKey]).filter((k): k is NonNullable<typeof k> => !!k))) {
+      const mine = views.filter((v) => REQUEST_FORM_OF[v.formKey as RequestFormKey] === fk);
+      const values = await formExtrasFor(tx, fk, mine.map((v) => v.id as string));
+      for (const v of mine) (v as RequestView).formExtras = values.get(v.id as string) ?? [];
+    }
+    return views as RequestView[];
   }
 
   /** My Requests: the caller's own requests, newest first, with counts for the tabs. */

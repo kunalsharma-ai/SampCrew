@@ -5,14 +5,14 @@ import {
   type ReportDay, type ReportInput, type ReportLeave,
 } from './index';
 
-const rule = (over: Partial<{ visible: boolean; required: boolean; label: string | null; hint: string | null; placeholder: string | null }> = {}) => ({
-  visible: true, required: false, label: null, hint: null, placeholder: null, ...over,
+const rule = (over: Partial<{ visible: boolean; required: boolean; label: string | null; hint: string | null; placeholder: string | null; deleted: boolean; info: string | null; order: number | null }> = {}) => ({
+  visible: true, required: false, label: null, hint: null, placeholder: null, deleted: false, info: null, order: null, ...over,
 });
 
 describe('issue #91: Form management covers every form', () => {
-  it('lists every form once, each with a record type', () => {
-    expect(FORMS.map((f) => f.key)).toEqual([...FORM_KEYS]);
-    for (const f of FORMS) expect(f.entity).toBeTruthy();
+  it('lists every form once, each in an area and with the levels that fill it in', () => {
+    expect(FORMS.map((f) => f.key).sort()).toEqual([...FORM_KEYS].sort());
+    for (const f of FORMS) expect(f.area && f.levels.length).toBeTruthy();
     expect(FORM_OF_ENTITY.employee).toBe('employee_profile');
     expect(FORM_OF_ENTITY.leave_request).toBe('leave_request');
     expect(formDefinition('nope')).toBeUndefined();
@@ -26,7 +26,7 @@ describe('issue #91: Form management covers every form', () => {
     // Imports and other forms keep the old rule: only what the company made required.
     expect(resolveEmployeeForm({ fields: {} }, { defaults: false }).filter((f) => f.required).map((f) => f.key)).toEqual(['firstName']);
     const def = formDefinition('add_employee')!;
-    const hideAll = Object.fromEntries(def.builtIn.filter((f) => !f.locked).map((f) => [f.key, rule({ visible: false })]));
+    const hideAll = Object.fromEntries(def.builtIn.filter((f) => !f.core).map((f) => [f.key, rule({ visible: false })]));
     expect(formRulesError(def, hideAll)).toBeNull();
     const r = resolveForm(def, hideAll);
     expect(r.filter((f) => f.visible).map((f) => f.key)).toEqual(['firstName']);
@@ -59,8 +59,8 @@ describe('issue #91: Form management covers every form', () => {
 
   it('refuses rules that cannot work', () => {
     const def = formDefinition('employee_profile')!;
-    expect(formRulesError(def, { firstName: rule({ visible: false }) })).toMatch(/always on the form/);
-    expect(formRulesError(def, { phone: rule({ visible: false, required: true }) })).toMatch(/cannot be hidden and required/);
+    expect(formRulesError(def, { firstName: rule({ visible: false }) })).toMatch(/stays on the form: SampCrew shows this name/);
+    expect(formRulesError(def, { phone: rule({ visible: false, required: true }) })).toMatch(/cannot be hidden or deleted and required/);
     expect(formRulesError(def, { salary: rule() })).toMatch(/no field salary/);
     expect(formRulesError(formDefinition('leave_request')!, { reason: rule({ required: true }) })).toBeNull();
   });

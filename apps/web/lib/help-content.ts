@@ -1142,9 +1142,9 @@ export const WEB_HELP: HelpContent = {
     },
     '/settings/forms': {
       title: 'Form management',
-      what: 'Every form in SampCrew in one place: Add Employee, Employee profile, Leave request, assets, background verification, candidates and clients.',
-      how: 'Pick a form on the left. For built-in fields, untick Shown to hide one, tick Required to make it compulsory, and change its label, placeholder or help line, then Save. Add, edit, show, hide, require or remove custom fields below.',
-      where: 'Only the Super Workspace changes forms; HR Workspaces and Employee Workspaces get them as set here. No field is required unless you make it so (a person’s first name is always asked).',
+      what: 'Every form in SampCrew in one place, across the Super, HR and Employee Workspaces: Add Employee, Employee profile, every request and leave form, expenses, helpdesk, goals, assets, background checks, candidates and clients.',
+      how: 'Pick a form. Rename a field in place, tick Required, switch Shown off, move it, or Delete it (Bring back undoes it). Details sets its i text and placeholder; Add field adds one. Changes save as you go.',
+      where: 'The Super Workspace manages forms, and can hand this page to chosen HR Workspaces under Who manages forms. A few fields SampCrew cannot work without stay on their form, and the page says why next to each.',
     },
     '/settings/compensation': {
       title: 'Salary components',
@@ -1985,7 +1985,10 @@ export const WEB_HELP: HelpContent = {
     '/settings/forms': {
       sections: {
         'Work email domain': { what: 'Your company’s email domains. The first one is shown as the example in Add Employee.', how: 'Turn on Only allow these domains to refuse work emails on any other domain.' },
-        'Built-in fields': { what: 'The fields SampCrew’s form has out of the box: shown or hidden, required or not, label, placeholder and help line.', how: 'Nothing is required unless you tick it. Save applies it to every HR Workspace and Employee Workspace at once.' },
+        'Fields on this form': { what: 'Every field on the chosen form, in the order people see it.', how: 'Rename a field in place, tick Required, switch Shown off to hide it, use the arrows to reorder, Details for the i text and placeholder, or Delete. Changes apply to every workspace at once.' },
+        'Added fields': { what: 'Fields your company added to this form, filled in with the record and shown on it afterwards.', how: 'Add field picks a type (text, number, date, dropdown, yes or no and more), a name, the i text and whether it is required. Edit or delete it like any other field.' },
+        'Deleted fields': { what: 'Fields taken off this form. They are not asked any more; values already saved are kept.', how: 'Bring back returns a field to the form where it was.' },
+        'Who manages forms': { what: 'Which HR Workspaces may use Form management as well as the Super Workspace.', how: 'Switch it on for an HR Workspace to hand it the page. Switch it off to take it back.' },
         'Custom fields': { what: 'Fields your company added to this form, in the order they show after the built-in ones.', how: 'Add a field of any type, tick Shown or Required, edit, reorder, archive or delete it.' },
       },
     },

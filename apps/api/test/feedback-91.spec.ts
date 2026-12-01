@@ -61,7 +61,8 @@ describe('Issue #91', () => {
 
   it('Form management lists every form; only the Super Workspace changes one', async () => {
     const forms = ok(await api(app, owner).get('/forms')) as unknown as Any[];
-    expect(forms.map((f) => f.key)).toEqual(['add_employee', 'employee_profile', 'leave_request', 'asset', 'bgv_case', 'candidate', 'client']);
+    // Since 1 December 2026 Form management covers every form in the app (requests, expenses, helpdesk, goals too).
+    expect(forms.map((f) => f.key)).toEqual(expect.arrayContaining(['add_employee', 'employee_profile', 'leave_request', 'asset', 'bgv_case', 'candidate', 'client', 'request_wfh', 'expense_claim', 'helpdesk_case', 'goal']));
     const view = ok(await api(app, owner).get('/forms/leave_request'));
     expect(view).toMatchObject({ canChange: true, form: { key: 'leave_request', entity: 'leave_request' } });
     expect(view.resolved).toEqual([expect.objectContaining({ key: 'reason', visible: true, required: false })]);
