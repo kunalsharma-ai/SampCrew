@@ -57,6 +57,7 @@ import { WorkspaceLimitsService } from './modules/workspace-limits/workspace-lim
 import { HierarchyService } from './modules/hierarchy/hierarchy.service';
 import { FeatureLevelsService } from './modules/hierarchy/feature-levels.service';
 import { EmployeesService } from './modules/employees/employees.service';
+import { EmployeeFiltersController, EmployeeFiltersService } from './modules/employees/employee-filters';
 import { HealthController } from './modules/health/health.controller';
 import { HrJobsService } from './modules/hr-jobs/hr-jobs.service';
 import { CandidateCrmController } from './modules/candidate-crm/crm.controller';
@@ -275,6 +276,7 @@ export const CONTROLLERS = [
   EmployeeBulkController,
   MasterDataController,
   EmployeesController,
+  EmployeeFiltersController,
   AssetsController,
   AssetsEmployeeController,
   BgvController,
@@ -468,6 +470,7 @@ export const CONTROLLERS = [
     RequestEmailsService,
     TeamStatusService,
     EmployeesService,
+    EmployeeFiltersService,
     AssetsService,
     BgvService,
     CustomFieldsService,

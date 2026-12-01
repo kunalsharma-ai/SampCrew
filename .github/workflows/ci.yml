@@ -147,6 +147,7 @@ jobs:
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
           pnpm e2e:control-centre
           pnpm e2e:org-hierarchy
+          pnpm e2e:employee-filters
       - name: Workspace redesign end-to-end flow (WFH form, approved-request email, Leave Management, Team Status, My Day)
         # On a fresh demo workspace: the flow raises and approves a request and queues its approved-request email.
         run: |
