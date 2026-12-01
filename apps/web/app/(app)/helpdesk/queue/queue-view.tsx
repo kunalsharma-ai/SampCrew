@@ -1,9 +1,11 @@
 'use client';
-import { Alert, Badge, Button, Card, CardBody, Dialog, EmptyState, Field, Input, Select, Stat, Table, TBody, TD, TH, THead, TR, Textarea } from '@crew/ui';
+import { Alert, Badge, Button, Card, CardBody, Dialog, EmptyState, Field, FormFieldRules, Input, Select, Stat, Table, TBody, TD, TH, THead, TR, Textarea } from '@crew/ui';
 import { Inbox, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, useTransition } from 'react';
+import { extrasBody, FormExtraInputs } from '@/components/form-extras';
+import { useFormRules } from '@/lib/form-rules';
 import { createCaseAction, searchEmployeesAction } from '../actions';
 import { dateTime, PRIORITY, PRIORITY_TONE, STATUS, STATUS_TONE, TARGET, TARGET_TONE } from '../labels';
 import type { CaseRow, Category } from '../types';
@@ -83,6 +85,9 @@ function LogCaseDialog({ open, onClose, categories }: { open: boolean; onClose: 
   const [fe, setFe] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
   const key = useRef(crypto.randomUUID());
+  // The same helpdesk form as set up in Form management.
+  const rules = useFormRules('helpdesk_case', open);
+  const [extra, setExtra] = useState<Record<string, string>>({});
   const find = () => start(async () => { const r = await searchEmployeesAction(search); setFound(r.ok ? r.data ?? [] : []); });
   return (
     <Dialog open={open} onClose={onClose} title="Log a case for someone" description="For a question that came by phone or in person. The person is told and can follow the case."
@@ -92,7 +97,7 @@ function LogCaseDialog({ open, onClose, categories }: { open: boolean; onClose: 
         const f = new FormData(e.currentTarget);
         setError(null);
         start(async () => {
-          const r = await createCaseAction({ employeeId: who?.id, categoryId: f.get('categoryId'), subject: f.get('subject'), description: f.get('description'), priority: f.get('priority') }, key.current);
+          const r = await createCaseAction({ employeeId: who?.id, categoryId: f.get('categoryId'), subject: f.get('subject'), ...(String(f.get('description') ?? '').trim() ? { description: f.get('description') } : {}), ...(f.get('priority') ? { priority: f.get('priority') } : {}), ...(rules.extras.length ? { formExtras: extrasBody(extra) } : {}) }, key.current);
           if (r.ok && r.data) { key.current = crypto.randomUUID(); onClose(); router.push(`/helpdesk/${r.data.id}`); } else if (!r.ok) { setError(r.message); setFe(r.fieldErrors ?? {}); }
         });
       }}>
@@ -108,10 +113,13 @@ function LogCaseDialog({ open, onClose, categories }: { open: boolean; onClose: 
             {found.map((x) => <button key={x.id} type="button" className="rounded-md px-2 py-1 text-left text-[0.8125rem] hover:bg-bg-subtle" onClick={() => setWho(x)}>{x.name} <span className="text-xs text-fg-muted">{x.departmentName}</span></button>)}
           </div>
         )}
-        <Field label="Category" required error={fe.categoryId}>{(p) => <Select {...p} name="categoryId" required><option value="">Choose…</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>}</Field>
-        <Field label="Subject" required error={fe.subject}>{(p) => <Input {...p} name="subject" required minLength={3} maxLength={200} />}</Field>
-        <Field label="What they asked" required error={fe.description}>{(p) => <Textarea {...p} name="description" rows={4} required minLength={10} maxLength={5000} />}</Field>
-        <Field label="Priority">{(p) => <Select {...p} name="priority" defaultValue="normal">{Object.entries(PRIORITY).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>}</Field>
+        <FormFieldRules rules={rules.managed}>
+        <Field fieldKey="categoryId" label="Category" required error={fe.categoryId}>{(p) => <Select name="categoryId" required {...p}><option value="">Choose…</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>}</Field>
+        <Field fieldKey="subject" label="Subject" required error={fe.subject}>{(p) => <Input name="subject" required minLength={3} maxLength={200} {...p} />}</Field>
+        <Field fieldKey="description" label="What they asked" required error={fe.description}>{(p) => <Textarea name="description" rows={4} required minLength={10} maxLength={5000} {...p} />}</Field>
+        <Field fieldKey="priority" label="Priority">{(p) => <Select name="priority" defaultValue="normal" {...p}>{Object.entries(PRIORITY).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>}</Field>
+        <FormExtraInputs extras={rules.extras} values={extra} onChange={setExtra} errors={fe} className="grid gap-4" />
+        </FormFieldRules>
       </form>
     </Dialog>
   );

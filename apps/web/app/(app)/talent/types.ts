@@ -22,6 +22,8 @@ export interface GoalDetail extends Goal {
   parent: { id: string; title: string; employeeName: string } | null;
   children: { id: string; title: string; progress: number; status: string; employeeName: string }[];
   can: { manage: boolean; reopen: boolean };
+  /** Values for the fields added to the goal form in Form management. */
+  formExtras?: { key: string; label: string; value: string }[];
 }
 export interface Alignable { id: string; title: string; employeeName: string; periodEnd: string }
 

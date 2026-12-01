@@ -69,7 +69,12 @@ export async function saveFormExtras(tx: TenantTx, key: FormKey, recordId: strin
   const keep = Object.fromEntries(extras.filter((f) => values && !isEmptyValue(values[f.key])).map((f) => [f.key, typeof values![f.key] === 'boolean' ? (values![f.key] ? 'yes' : 'no') : String(values![f.key]).trim()]));
   const before = await tx.collection('form_values').findOne({ form_key: key, record_id: recordId });
   if (!Object.keys(keep).length && !before) return;
-  if (before) await tx.collection('form_values').updateOne({ id: before.id }, { $set: { values: { ...((before.values ?? {}) as Record<string, string>), ...keep } } });
+  if (before) {
+    // A field sent empty is cleared (editing a record); a field not sent keeps its earlier value.
+    const next: Record<string, string> = { ...((before.values ?? {}) as Record<string, string>), ...keep };
+    for (const f of extras) if (values && Object.hasOwn(values, f.key) && isEmptyValue(values[f.key])) delete next[f.key];
+    await tx.collection('form_values').updateOne({ id: before.id }, { $set: { values: next } });
+  }
   else await tx.collection('form_values').insert({ form_key: key, record_id: recordId, values: keep });
 }
 

@@ -9,6 +9,7 @@ import { Errors } from '../../platform/http/errors';
 import { NotificationService } from '../../platform/notify/notification.service';
 import { EMPLOYEE_FIELDS } from '../employees/employee-attrs';
 import { employeeNames } from '../employees/employee-view';
+import { checkFormRules, formExtrasFor, saveFormExtras } from '../employees/form-rules';
 import { attrsOf, needEmployee, type TalentEmployee, talentEmployee } from './talent-common';
 
 interface GoalRow {
@@ -147,6 +148,7 @@ export class GoalsService {
         checkins,
         parent,
         children,
+        formExtras: (await formExtrasFor(tx, 'goal', [id])).get(id) ?? [],
         can: { manage: this.canManage(s, e) && g.status === 'active', reopen: this.canManage(s, e) && g.status !== 'active' },
       };
     });
@@ -205,12 +207,14 @@ export class GoalsService {
       await this.readable(tx, owner);
       if (!this.canManage(s, owner)) throw Errors.forbidden('You can set goals for yourself, or for people you manage');
       if (owner.status === 'exited') throw Errors.badRequest('employee_exited', 'This person has left');
+      await this.checkForm(tx, input);
       const parent = await this.checkParent(tx, input.parentGoalId, owner.id);
       const g = await tx.collection('goals').insert({
-        employee_id: owner.id, parent_goal_id: parent, title: input.title, description: input.description, period_start: input.periodStart, period_end: input.periodEnd,
-        weight: input.weight, created_by_membership_id: actor.membershipId,
+        employee_id: owner.id, parent_goal_id: parent, title: input.title, description: input.description ?? '', period_start: input.periodStart, period_end: input.periodEnd,
+        weight: input.weight ?? 0, created_by_membership_id: actor.membershipId,
       });
       await this.writeKeyResults(tx, g.id, input.keyResults);
+      await saveFormExtras(tx, 'goal', g.id as string, input.formExtras);
       await this.recompute(tx, g.id);
       await this.audit.record(tx, { action: 'goal.created', resourceType: 'goal', resourceId: g.id, changes: input });
       if (owner.id !== s.employeeId) {
@@ -218,6 +222,11 @@ export class GoalsService {
       }
       return { id: g.id as string };
     });
+  }
+
+  /** The goal form as set up in Form management: required fields and the fields added to it. */
+  private async checkForm(tx: TenantTx, input: GoalInput) {
+    await checkFormRules(tx, 'goal', { ...input, weight: input.weight || null }, ['description', 'weight', 'parentGoalId'], { extras: input.formExtras ?? {} });
   }
 
   private async writeKeyResults(tx: TenantTx, goalId: string, krs: GoalInput['keyResults']) {
@@ -241,11 +250,15 @@ export class GoalsService {
       const { e } = await this.writable(tx, g);
       if (g.status !== 'active') throw Errors.conflict('invalid_state', `This goal is ${g.status}. Reopen it to change it.`);
       if (input.employeeId && input.employeeId !== g.employee_id) throw Errors.badRequest('owner_fixed', 'A goal cannot move to another person');
-      const parent = await this.checkParent(tx, input.parentGoalId, e.id, id);
+      await this.checkForm(tx, input);
+      const parent = input.parentGoalId === undefined ? undefined : await this.checkParent(tx, input.parentGoalId, e.id, id);
+      // A field hidden in Form management is not sent; the goal keeps what it had.
+      const kept = Object.fromEntries(Object.entries({ parent_goal_id: parent, description: input.description, weight: input.weight }).filter(([, v]) => v !== undefined));
       await tx.collection('goals').updateOne({ id }, {
-        $set: { parent_goal_id: parent, title: input.title, description: input.description, period_start: input.periodStart, period_end: input.periodEnd, weight: input.weight },
+        $set: { ...kept, title: input.title, period_start: input.periodStart, period_end: input.periodEnd },
       });
       await this.writeKeyResults(tx, id, input.keyResults);
+      if (input.formExtras !== undefined) await saveFormExtras(tx, 'goal', id, input.formExtras);
       await this.recompute(tx, id);
       await this.audit.record(tx, { action: 'goal.updated', resourceType: 'goal', resourceId: id, changes: input });
       return { id };

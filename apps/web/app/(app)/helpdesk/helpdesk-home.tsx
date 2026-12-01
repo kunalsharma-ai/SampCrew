@@ -1,9 +1,11 @@
 'use client';
-import { Alert, Badge, Button, Card, CardBody, CardHeader, Dialog, EmptyState, Field, Input, Select, Table, TBody, TD, TH, THead, TR, Textarea } from '@crew/ui';
+import { Alert, Badge, Button, Card, CardBody, CardHeader, Dialog, EmptyState, Field, FormFieldRules, Input, Select, Table, TBody, TD, TH, THead, TR, Textarea } from '@crew/ui';
 import { BookOpen, LifeBuoy } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
+import { extrasBody, FormExtraInputs } from '@/components/form-extras';
+import { useFormRules } from '@/lib/form-rules';
 import { articleAction, createCaseAction, suggestArticlesAction } from './actions';
 import { dateTime, hours, PRIORITY, STATUS_MINE, STATUS_TONE } from './labels';
 import type { Article, CaseRow, Category } from './types';
@@ -13,6 +15,9 @@ export function HelpdeskHome({ categories, cases, articles, showAll }: { categor
   const [categoryId, setCategoryId] = useState('');
   const [subject, setSubject] = useState('');
   const [description, setDescription] = useState('');
+  const [extra, setExtra] = useState<Record<string, string>>({});
+  // The helpdesk question form as set up in Form management (1 December 2026).
+  const rules = useFormRules('helpdesk_case');
   const [priority, setPriority] = useState('normal');
   const [suggested, setSuggested] = useState<Article[]>([]);
   const [reading, setReading] = useState<Article | null>(null);
@@ -96,7 +101,7 @@ export function HelpdeskHome({ categories, cases, articles, showAll }: { categor
               setError(null);
               setFe({});
               start(async () => {
-                const r = await createCaseAction({ categoryId, subject, description, priority }, key.current);
+                const r = await createCaseAction({ categoryId, subject, ...(description.trim() ? { description } : {}), ...(rules.show('priority') ? { priority } : {}), ...(rules.extras.length ? { formExtras: extrasBody(extra) } : {}) }, key.current);
                 if (r.ok && r.data) {
                   key.current = crypto.randomUUID();
                   router.push(`/helpdesk/${r.data.id}`);
@@ -108,7 +113,8 @@ export function HelpdeskHome({ categories, cases, articles, showAll }: { categor
             }}
           >
             {error && <Alert tone="danger">{error}</Alert>}
-            <Field label="What is it about?" required error={fe.categoryId}>
+            <FormFieldRules rules={rules.managed}>
+            <Field fieldKey="categoryId" label="What is it about?" required error={fe.categoryId}>
               {(p) => (
                 <Select {...p} name="categoryId" required value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
                   <option value="">Choose…</option>
@@ -122,7 +128,7 @@ export function HelpdeskHome({ categories, cases, articles, showAll }: { categor
                 {category.confidential && ' Confidential: only the named HR handlers can see it.'}
               </p>
             )}
-            <Field label="Subject" required error={fe.subject}>{(p) => <Input {...p} name="subject" required minLength={3} maxLength={200} value={subject} onChange={(e) => setSubject(e.target.value)} />}</Field>
+            <Field fieldKey="subject" label="Subject" required error={fe.subject}>{(p) => <Input name="subject" required minLength={3} maxLength={200} value={subject} onChange={(e) => setSubject(e.target.value)} {...p} />}</Field>
             {suggested.length > 0 && (
               <div className="rounded-lg border border-border bg-bg-subtle/60 p-3 text-[0.8125rem]">
                 <div className="mb-1 font-medium">These articles may already answer it</div>
@@ -131,12 +137,14 @@ export function HelpdeskHome({ categories, cases, articles, showAll }: { categor
                 </ul>
               </div>
             )}
-            <Field label="Your question" required error={fe.description} hint="At least 10 characters. Don't include passwords or bank details.">
-              {(p) => <Textarea {...p} name="description" rows={5} required minLength={10} maxLength={5000} value={description} onChange={(e) => setDescription(e.target.value)} />}
+            <Field fieldKey="description" label="Your question" required error={fe.description} hint="At least 10 characters. Don't include passwords or bank details.">
+              {(p) => <Textarea name="description" rows={5} required minLength={10} maxLength={5000} value={description} onChange={(e) => setDescription(e.target.value)} {...p} />}
             </Field>
-            <Field label="How urgent is it?">
+            <Field fieldKey="priority" label="How urgent is it?">
               {(p) => <Select {...p} name="priority" value={priority} onChange={(e) => setPriority(e.target.value)}>{Object.entries(PRIORITY).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>}
             </Field>
+            <FormExtraInputs extras={rules.extras} values={extra} onChange={setExtra} errors={fe} className="grid gap-4" />
+            </FormFieldRules>
             <Button type="submit" loading={pending}>Send to HR</Button>
           </form>
         </CardBody>

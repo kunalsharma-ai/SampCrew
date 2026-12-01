@@ -11,6 +11,7 @@ import { Progress } from '../../talent/progress';
 import type { Alignable, GoalDetail } from '../../talent/types';
 import { GoalDialog } from '../goal-form';
 import { DeleteRecordButton } from '@/components/delete-record-button';
+import { FormExtraValues } from '@/components/form-extras';
 
 export function GoalView({ goal, alignable }: { goal: GoalDetail; alignable: Alignable[] }) {
   const router = useRouter();
@@ -39,6 +40,7 @@ export function GoalView({ goal, alignable }: { goal: GoalDetail; alignable: Ali
           />
           <CardBody className="grid gap-4">
             <Progress label="Goal progress" value={goal.progress} />
+            <FormExtraValues items={goal.formExtras} />
             {goal.keyResults.length > 0 && (
               <ul className="grid gap-3">
                 {goal.keyResults.map((k) => (
