@@ -19,7 +19,7 @@ export function Icon({ name, size = 20, color, style }: { name: string; size?: n
 /** Which tile colour each module's icon uses, so a module looks the same in the menu, on Home and in its screen. */
 export const MODULE_TONE: Record<string, TileTone> = {
   attendance: 'violet', leave: 'orange', requests: 'blue', chat: 'blue', email: 'teal', documents: 'pink', learning: 'green', announcements: 'orange', notifications: 'violet',
-  approvals: 'green', tasks: 'blue', appraisal: 'pink', payslips: 'teal', help: 'blue', directory: 'violet', hierarchy: 'violet', profile: 'violet', sessions: 'teal', home: 'violet', search: 'blue',
+  approvals: 'green', tasks: 'blue', appraisal: 'pink', payslips: 'teal', help: 'blue', directory: 'violet', hierarchy: 'violet', policies: 'green', profile: 'violet', sessions: 'teal', home: 'violet', search: 'blue',
 };
 
 /**

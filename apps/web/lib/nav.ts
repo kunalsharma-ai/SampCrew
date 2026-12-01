@@ -132,6 +132,9 @@ export const NAV: NavGroup[] = [
       { href: '/profile', label: 'My Profile', icon: 'user', employeeOnly: true, keywords: 'my profile personal details' },
       // Everyone's company tree (1 December 2026): founders, directors, departments, managers and employees.
       { href: '/organization-hierarchy', label: 'Organization Hierarchy', icon: 'network', keywords: 'organization hierarchy org chart tree company structure ceo founder director department manager reporting who reports to role tags' },
+      // HR Policies & Compliance (1 December 2026): every level reads and acknowledges the policies that apply to it; the
+      // Super Workspace (and an HR Workspace it handed parts to) manages them and tracks compliance on the same page.
+      { href: '/hr-policies', label: 'HR Policies', icon: 'shield-check', keywords: 'hr policies policy compliance acknowledge acknowledgment code of conduct posh rules handbook clauses declaration templates monetary non monetary statutory' },
       { href: '/requests', label: 'Requests', icon: 'send', keywords: 'wfh work from home early leave late arrival comp off attendance regularization create request my requests track status pending approved rejected apply leave' },
       // My Approvals is one menu entry and one page with every approval (1 December 2026, Kunal): requests and leave,
       // expenses, documents, profile updates, payroll and the rest, with no sub-entries. Its count is the larger of the

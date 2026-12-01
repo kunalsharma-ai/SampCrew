@@ -38,6 +38,8 @@ export const EMPLOYEE_SECTIONS = [
   { key: 'profile', label: 'My profile', group: 'Dashboard', hrefs: ['/profile'], parts: [], basic: true, hint: 'Their own employee record' },
   // Everyone sees the company tree (1 December 2026, Kunal): who leads the company, each department and its managers.
   { key: 'hierarchy', label: 'Organization Hierarchy', group: 'Dashboard', hrefs: ['/organization-hierarchy'], parts: [], basic: true, hint: 'Who leads the company, its departments and their people' },
+  // HR Policies (1 December 2026, Kunal): every workspace reads and acknowledges the policies that apply to it.
+  { key: 'policies', label: 'HR Policies', group: 'Dashboard', hrefs: ['/hr-policies'], parts: [], basic: true, hint: 'Read the company policies that apply to them and acknowledge them' },
   { key: 'attendance', label: 'Attendance and Team Status', group: 'Dashboard', hrefs: ['/attendance', '/team-status'], parts: ['attendance_basic.mine'], hint: 'Check in and out, their own attendance, who in their department is in' },
   { key: 'requests', label: 'Requests', group: 'Dashboard', hrefs: ['/requests', '/requests/new', '/requests/mine'], parts: [], basic: true, hint: 'Raise and track requests' },
   { key: 'leave', label: 'Leave management and holidays', group: 'Dashboard', hrefs: ['/leave', '/leave/apply', '/holidays'], parts: ['leave.requests'], hint: 'Leave totals, balances, history and holidays' },

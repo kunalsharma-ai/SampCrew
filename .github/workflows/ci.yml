@@ -149,6 +149,7 @@ jobs:
           pnpm e2e:control-centre
           pnpm e2e:org-hierarchy
           pnpm e2e:employee-filters
+          pnpm e2e:hr-policies
       - name: Access sync end-to-end flow (a change reaches open screens below without a reload; Sync status)
         # On a fresh demo workspace: HR switches Announcements off and on for Employee Workspace.
         run: |

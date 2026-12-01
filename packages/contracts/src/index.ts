@@ -124,3 +124,5 @@ export * from './admin-centre';
 export * from './dashboard-design';
 export * from './org-hierarchy';
 export * from './employee-filters';
+export * from './hr-policies';
+export * from './hr-policy-templates';
