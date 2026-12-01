@@ -857,7 +857,7 @@ export function renderPayslipEmail(t: PayslipEmailTemplate, d: PayslipEmailData)
   const on = (k: PayslipEmailBlock) => t.blocks.find((b) => b.key === k)?.enabled ?? false;
   const font = "font-family:'Segoe UI',Arial,Helvetica,sans-serif";
   const row = (label: string, value: string, opts: { bold?: boolean; color?: string } = {}) =>
-    `<tr><td style="padding:8px 0;border-bottom:1px solid #eee;color:#444;font-size:14px">${label}</td><td align="right" style="padding:8px 0;border-bottom:1px solid #eee;font-size:14px;${opts.bold ? 'font-weight:700;' : ''}color:${opts.color ?? '#111'}">${value}</td></tr>`;
+    `<tr><td style="padding:8px 0;border-bottom:1px solid #eee;color:#444;font-size:14px">${label}</td><td align="right" style="padding:8px 0;border-bottom:1px solid #eee;font-size:14px;white-space:nowrap;padding-left:12px;${opts.bold ? 'font-weight:700;' : ''}color:${opts.color ?? '#111'}">${value}</td></tr>`;
   const card = (title: string, inner: string) =>
     `<tr><td style="padding:0 32px 24px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #f0d9d9;border-radius:12px;background:#fff"><tr><td style="padding:18px 20px 6px;${font};font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:${t.accentColor};font-weight:700">${esc(title)}</td></tr><tr><td style="padding:0 20px 14px;${font}">${inner}</td></tr></table></td></tr>`;
   const blocks: string[] = [];
