@@ -50,6 +50,7 @@ import { WorkspacePermissionsController } from './modules/workspace-permissions/
 import { WorkspacePermissionsService } from './modules/workspace-permissions/workspace-permissions.service';
 import { WorkspaceControlController } from './modules/workspace-control/workspace-control.controller';
 import { WorkspaceControlService } from './modules/workspace-control/workspace-control.service';
+import { AdminCentreController, AdminCentreService } from './modules/workspace-control/admin-centre';
 import { WorkspaceLimitsService } from './modules/workspace-limits/workspace-limits.service';
 import { HierarchyService } from './modules/hierarchy/hierarchy.service';
 import { FeatureLevelsService } from './modules/hierarchy/feature-levels.service';
@@ -286,6 +287,7 @@ export const CONTROLLERS = [
   EmailTemplatesController,
   WorkspacePermissionsController,
   WorkspaceControlController,
+  AdminCentreController,
   OnboardingController,
   TasksController,
   RecordDeletesController,
@@ -473,6 +475,7 @@ export const CONTROLLERS = [
     EmailTemplatesService,
     WorkspacePermissionsService,
     WorkspaceControlService,
+    AdminCentreService,
     FeatureLevelsService,
     EmployeeImportService,
     DataImportService,

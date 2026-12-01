@@ -1,4 +1,4 @@
-import { EMPLOYEE_SECTIONS, EMPTY_WORKSPACE_MENU, menuTabForPath, partForWebPath, sectionForPath, type EmployeeSection, type WorkspaceMenu } from '@crew/contracts';
+import { EMPLOYEE_SECTIONS, EMPTY_WORKSPACE_MENU, SUPER_MENU_HIDDEN, menuTabForPath, partForWebPath, sectionForPath, type EmployeeSection, type WorkspaceMenu } from '@crew/contracts';
 import type { Me } from './types';
 
 export interface NavItem {
@@ -121,6 +121,8 @@ export const NAV: NavGroup[] = [
     label: 'Main',
     items: [
       { href: '/', label: 'Dashboard', icon: 'home', keywords: 'home my day', employeeLabel: 'My Day' },
+      // The Super Workspace's first page (1 December 2026): every area it controls for its HR and Employee Workspaces.
+      { href: '/control-centre', label: 'Admin Control Centre', icon: 'sliders', superOnly: true, keywords: 'admin control centre center super admin manage request types forms dashboard cards email templates salary holidays weekly off certificates permissions hand over' },
       // The Employee Workspace menu (30 November 2026, Kunal's spec): My Day, My Profile, Request, My Approvals, Leave
       // Management, Attendance, Team Status and Holidays. HR and Super Workspace keep their own profile behind the avatar.
       { href: '/profile', label: 'My Profile', icon: 'user', employeeOnly: true, keywords: 'my profile personal details' },
@@ -329,8 +331,10 @@ export function quickActions(me: Me): QuickAction[] {
   if (has('users:invite')) out.push({ key: 'invite', label: 'Invite a colleague', href: '/people?create=invite', icon: 'users', keywords: 'login access' });
   if (has('requisitions:create', 'recruitment')) out.push({ key: 'requisition', label: 'Create job requisition', href: '/recruitment?create=requisition', icon: 'briefcase', keywords: 'job opening hiring position' });
   if (has('bids:manage', 'staffing_bids')) out.push({ key: 'bid', label: 'Create staffing bid', href: '/staffing/bids/new?mode=quick', icon: 'handshake', keywords: 'proposal quote client staffing rate margin' });
-  if (has('leave:request', 'leave')) out.push({ key: 'leave', label: 'Apply for leave', href: '/leave/apply', icon: 'calendar', keywords: 'leave holiday vacation apply time off' });
-  out.push({ key: 'request', label: 'Create a request', href: '/requests/new', icon: 'send', keywords: 'wfh work from home late early comp off regularization request' });
+  // The Super Workspace manages requests and leave; it does not raise them (1 December 2026).
+  const raises = !me.levels?.super || Boolean(me.levels?.companyHr || me.levels?.hrWorkspaces?.length);
+  if (raises && has('leave:request', 'leave')) out.push({ key: 'leave', label: 'Apply for leave', href: '/leave/apply', icon: 'calendar', keywords: 'leave holiday vacation apply time off' });
+  if (raises) out.push({ key: 'request', label: 'Create a request', href: '/requests/new', icon: 'send', keywords: 'wfh work from home late early comp off regularization request' });
   if (has('performance:read', 'performance')) out.push({ key: 'goal', label: 'Set a goal', href: '/goals?create=goal', icon: 'target', keywords: 'okr objective' });
   if (has('expenses:submit', 'expenses')) out.push({ key: 'expense', label: 'Claim an expense', href: '/expenses', icon: 'receipt', keywords: 'reimbursement receipt' });
   if (has('helpdesk:use', 'helpdesk') && !me.permissions['helpdesk:manage']) out.push({ key: 'ask', label: 'Ask HR a question', href: '/helpdesk', icon: 'life-buoy', keywords: 'helpdesk case ticket' });
@@ -489,6 +493,28 @@ export function hrWorkspaceNav(nav: NavGroup[], me?: Pick<Me, 'menu'>): NavGroup
 }
 
 /**
+ * The Super Workspace's Organization menu (1 December 2026, Kunal): the client's super admin manages, it does not
+ * check in, raise requests or apply for leave, so the pages about a person's own work leave its menu ("My work" with
+ * them). Everything it manages stays, with the Admin Control Centre first.
+ */
+export function superWorkspaceNav(nav: NavGroup[]): NavGroup[] {
+  const hidden = new Set(SUPER_MENU_HIDDEN);
+  const off = (href: string) => hidden.has(href.split('?')[0] ?? href);
+  return nav.filter((g) => g.label !== 'My work').map((g) => ({
+    ...g,
+    items: g.items.flatMap((i): NavItem[] => {
+      // Requests: the Super Workspace manages the request types instead of raising requests.
+      if (i.href === '/requests') return [{ href: '/settings/requests', label: 'Request types', icon: 'send', keywords: 'request types wfh work from home comp off categories forms fields delete hide rename approvers' }];
+      if (!i.children) return off(i.href) ? [] : [i];
+      const kids = i.children.filter((c) => !off(c.href));
+      if (!kids.length && !i.ownPage) return [];
+      if (i.collapseSingle && kids.length === 1 && !i.ownPage) return [{ ...kids[0]!, label: i.label, icon: i.icon, countHrefs: i.countHrefs }];
+      return [{ ...i, href: i.ownPage ? i.href : kids[0]!.href, children: kids }];
+    }),
+  })).filter((g) => g.items.length);
+}
+
+/**
  * The Super Workspace's Workspaces menu: one place for HR Workspaces, Employee Workspaces, the Employee Workspace
  * basics and field rules, with the older detailed pages under "More".
  */
@@ -617,6 +643,7 @@ export function homeActions(me: Me, level: 'super' | 'hr'): QuickAction[] {
   const has = (p: string, f?: string) => Boolean(me.permissions[p]) && (!f || me.features.includes(f));
   const wide = (p: string) => Boolean(me.permissions[p]) && me.permissions[p] !== 'own';
   const out: QuickAction[] = [];
+  if (level === 'super' && me.levels?.super) out.push({ key: 'control-centre', label: 'Admin Control Centre', href: '/control-centre', icon: 'sliders' });
   if (level === 'super' && me.levels?.super && has('hierarchy:read')) out.push({ key: 'hr-workspaces', label: 'Manage HR Workspaces', href: '/workspaces/hr', icon: 'network' });
   if (level === 'super' && me.levels?.super && has('hierarchy:read')) out.push({ key: 'employee-features', label: 'Manage Employee Workspaces', href: '/workspaces/employees', icon: 'toggle-right' });
   if (has('employees:create')) out.push({ key: 'employee', label: 'Add employee', href: '/employees?create=employee', icon: 'user-plus' });

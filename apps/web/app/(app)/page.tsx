@@ -1,6 +1,6 @@
 import {
   FEATURES, PERMISSIONS, designLevelOf, workspaceLevelLabel,
-  type EmployeeHome, type HomeCountCard, type TeamStatusView, type HomeSection, type MemberPreferences, type OrganizationHome, type WorkforceHome, type WorkforceTrend, dashboardName } from '@crew/contracts';
+  type DashboardDesignView, type EmployeeHome, type HomeCountCard, type TeamStatusView, type HomeSection, type MemberPreferences, type OrganizationHome, type WorkforceHome, type WorkforceTrend, dashboardName } from '@crew/contracts';
 import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -49,7 +49,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const views = myDay ? [{ key: 'me', label: 'My day' }] : [
     ...(level === 'super' && me.levels?.super ? [{ key: 'organization', label: 'Organization' }] : []),
     ...(seesWorkforce ? [{ key: 'workforce', label: level === 'super' ? 'Workforce' : 'My workforce' }] : []),
-    ...(me.employee && !switchable ? [{ key: 'me', label: 'My day' }] : []),
+    // The Super Workspace has no day of its own (1 December 2026): it is the client's super admin.
+    ...(me.employee && !switchable && level !== 'super' ? [{ key: 'me', label: 'My day' }] : []),
   ];
   // The view is switched at the top of the sidebar (issue #89); it is remembered so Home opens where it was left.
   const remembered = (await cookies()).get(HOME_VIEW_COOKIE)?.value;
@@ -153,13 +154,14 @@ async function WorkforceSection({ me, sp, trendDays, level, hiddenCards, hiddenS
   if (sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date)) q.set('date', sp.date);
   t.set('days', String(trendDays));
   const attendanceOn = me.features.includes('attendance_basic');
-  const [w, trend] = await Promise.all([
+  const [w, trend, design] = await Promise.all([
     loadOptional<WorkforceHome>(`/home/workforce?${q}`),
     attendanceOn ? loadOptional<WorkforceTrend>(`/home/workforce/trend?${t}`) : null,
+    loadOptional<DashboardDesignView>('/admin-centre/dashboard-design'),
   ]);
   const base = new URLSearchParams({ view: 'workforce' });
   for (const k of ['hrWorkspace', 'department', 'location', 'date'] as const) if (sp[k]) base.set(k, sp[k]!);
-  return <WorkforceHomeView w={w} trend={trend} trendDays={trendDays} actions={homeActions(me, level)} base={`/?${base}`} extraParams={{ view: 'workforce' }} hiddenCards={hiddenCards} hiddenSections={hiddenSections} />;
+  return <WorkforceHomeView w={w} trend={trend} trendDays={trendDays} actions={homeActions(me, level)} base={`/?${base}`} extraParams={{ view: 'workforce' }} hiddenCards={hiddenCards} hiddenSections={hiddenSections} design={design?.design ?? null} />;
 }
 
 async function MySection({ me, month, renderedAt }: { me: Me; month?: string; renderedAt: number }) {
@@ -167,16 +169,17 @@ async function MySection({ me, month, renderedAt }: { me: Me; month?: string; re
   const has = (f: string) => me.features.includes(f);
   const m = month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : undefined;
   const year = new Date(renderedAt + 330 * 60_000).toISOString().slice(0, 4);
-  const [home, today, balances, rewards, team] = await Promise.all([
+  const [home, today, balances, rewards, team, design] = await Promise.all([
     loadOptional<EmployeeHome>(`/home/employee${m ? `?month=${m}` : ''}`),
     has('attendance_basic') && can(me, 'attendance:punch') ? loadOptional<AttendanceToday>('/attendance/today') : null,
     has('leave') && can(me, 'leave:read') ? loadOptional<{ balances: LeaveBalance[] }>(`/leave/balances?year=${year}`).then((b) => b?.balances ?? null) : null,
     has('attendance_basic') ? loadOptional<MyRewards>('/workspace/rewards?history=0') : null,
     has('attendance_basic') ? loadOptional<TeamStatusView>('/team-status?mine=1') : null,
+    loadOptional<DashboardDesignView>('/admin-centre/dashboard-design'),
   ]);
   // Deadlines and holidays for the calendar, for the month the attendance calendar shows.
   const calendar = home ? await loadOptional<MyCalendar>(`/workspace/calendar?month=${home.month}`) : null;
-  return <EmployeeHomeView home={home} today={today} balances={balances} rewards={rewards} calendar={calendar} renderedAt={renderedAt} firstName={dashboardName(me)} teamMoods={teamMoods(team, true)} teamName={team?.departments[0]?.name} />;
+  return <EmployeeHomeView home={home} today={today} balances={balances} rewards={rewards} calendar={calendar} renderedAt={renderedAt} firstName={dashboardName(me)} teamMoods={teamMoods(team, true)} teamName={team?.departments[0]?.name} design={design?.design ?? null} />;
 }
 
 /** The steps of "Set up your workspace" for the people who set it up (shown on top of Home until done or opened). */

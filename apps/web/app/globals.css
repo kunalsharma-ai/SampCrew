@@ -132,3 +132,8 @@
 .dash-tile:hover { box-shadow: 0 16px 30px -14px color-mix(in srgb, var(--tile, #6366f1) 60%, transparent); }
 .dash-tile .dash-tile-icon { background: linear-gradient(145deg, color-mix(in srgb, var(--tile) 80%, white), var(--tile)); color: white; box-shadow: inset 0 1px 1px rgba(255,255,255,0.5), 0 6px 14px -4px color-mix(in srgb, var(--tile) 70%, transparent); }
 @media (prefers-reduced-motion: reduce) { .dash-orb, .dash-orb > span, .dash-pop, .dash-shine::after, .dash-drift, .dash-spin-slow { animation: none !important; } }
+
+/* Dashboard cards in the company's colour (Admin Control Centre > Dashboard cards, 1 December 2026): a coloured line
+   along the top of the panel. */
+.dash-designed { display: grid; }
+.dash-designed > * { border-top: 3px solid var(--dash-accent) !important; }

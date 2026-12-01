@@ -516,13 +516,17 @@ const statusOf = async (p, id) => {
     const recent = neha.getByTestId('my-requests').getByTestId('request-card');
     assert((await recent.count()) >= 11, `My recent requests shows ${await recent.count()} requests`);
     await recent.first().getByText('Pending').first().waitFor();
-    // Every level has the Request Center: the HR Workspace and the Super Workspace.
-    for (const email of ['hr.admin@demo.crew.local', 'owner@demo.crew.local']) {
-      const p = current = await signIn(b, email);
+    // The HR Workspace has the Request Center; the Super Workspace manages requests and does not raise them.
+    {
+      const p = current = await signIn(b, 'hr.admin@demo.crew.local');
       await p.goto(BASE + '/requests');
       await p.getByTestId('center-section-attendance').getByTestId('center-card-wfh').waitFor();
       await p.getByTestId('center-section-general').getByTestId('center-card-other').waitFor();
       await p.context().close();
+      const o = current = await signIn(b, 'owner@demo.crew.local');
+      await o.goto(BASE + '/requests');
+      await o.getByTestId('super-admin-only').waitFor();
+      await o.context().close();
     }
     // Tablet and phone: the cards wrap, nothing scrolls sideways.
     for (const width of [820, 390]) {

@@ -199,10 +199,22 @@ export const WEB_HELP: HelpContent = {
       where: 'Only for Super Workspace and HR Workspace people with an employee record.',
     },
     '/settings/requests': {
-      title: 'Requests & approvals',
-      what: 'The request categories: which are on, who may raise them, documents, and whether one, all or each approver in turn decides.',
-      how: 'Change a category and save. Reminders before a request starts and the rule for cancelling approved leave are set here too.',
-      where: 'For the Super Workspace and HR Workspaces that manage the organization.',
+      title: 'Request types & approvals',
+      what: 'The request types HR Workspace and Employee Workspace people raise: which are on, who may raise them, documents, and whether one, all or each approver in turn decides.',
+      how: 'Rename, switch off, delete or bring back any type (built-in ones too), add your own, open Fields to change its form, then save. Reminders and the rule for cancelling approved leave are set here too.',
+      where: 'The Super Workspace manages them and raises none. An HR Workspace changes them only when the Super Workspace hands them over.',
+    },
+    '/control-centre': {
+      title: 'Admin Control Centre',
+      what: 'Every area the Super Workspace controls for its HR Workspaces and Employee Workspaces, limited to the services SampCrew switched on for the company.',
+      how: 'Open an area to change it. Under each area, switch on an HR Workspace to let it change that area too; switch it off to take it back.',
+      where: 'The Super Workspace. An HR Workspace sees only the areas handed to it.',
+    },
+    '/control-centre/dashboards': {
+      title: 'Dashboard cards',
+      what: 'The cards of the HR Workspace dashboard and of the Employee Workspace My Day, for the whole company.',
+      how: 'Pick a dashboard, switch cards off, rename them or pick a colour, then save. Standard puts a card back as SampCrew made it.',
+      where: 'The Super Workspace, and an HR Workspace it handed Dashboard cards to. People can still hide cards for themselves.',
     },
     '/approvals/[id]': {
       title: 'Approval request',

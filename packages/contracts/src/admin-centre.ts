@@ -1,0 +1,176 @@
+import { z } from 'zod';
+import { CENTRAL_GROUP } from './attendance-overview';
+import { FORMS_SWITCH } from './forms';
+
+/**
+ * Admin Control Centre (1 December 2026, Kunal): the Super Workspace is the client's super admin, not a place where
+ * someone checks in or raises a request. Its first page lists every area it controls for the HR Workspaces and the
+ * Employee Workspaces, limited to the services the SampCrew Console switched on for the company, and says for each
+ * area whether an HR Workspace may change it too.
+ *
+ * Handing an area to an HR Workspace is a Workspace Permissions switch (level_permissions), so the Control Centre and
+ * Settings > Workspace Permissions always show the same thing. Three switches are new and start off (only the Super
+ * Workspace changes these until it hands them over): request types, dashboard design and email templates. The other
+ * areas use the switches that already existed, with the defaults they already had, so nothing an HR Workspace does
+ * today stops working until the Super Workspace switches it off.
+ */
+
+/** New Workspace Permissions switches (HR Workspace level). Off until the Super Workspace hands the area over. */
+export const ADMIN_SWITCHES = {
+  requests: 'admin.requests',
+  dashboards: 'admin.dashboards',
+  emailTemplates: 'admin.email_templates',
+} as const;
+export type AdminSwitch = (typeof ADMIN_SWITCHES)[keyof typeof ADMIN_SWITCHES];
+
+export const ADMIN_AREA_GROUPS = ['requests_forms', 'design', 'time', 'pay_learning', 'access'] as const;
+export type AdminAreaGroup = (typeof ADMIN_AREA_GROUPS)[number];
+export const ADMIN_AREA_GROUP_LABEL: Record<AdminAreaGroup, string> = {
+  requests_forms: 'Requests and forms',
+  design: 'Dashboards and emails',
+  time: 'Attendance, holidays and leave',
+  pay_learning: 'Salary and learning',
+  access: 'Access and permissions',
+};
+
+export interface AdminAreaDef {
+  key: string;
+  title: string;
+  /** What the Super Workspace can do here, in plain words. */
+  description: string;
+  group: AdminAreaGroup;
+  /** Console services the area needs: shown only when the company has at least one of them ([]: always). */
+  features: readonly string[];
+  /** The page that does the work. */
+  href: string;
+  /** More pages of the same area. */
+  links?: readonly { label: string; href: string }[];
+  /**
+   * The Workspace Permissions switch that lets an HR Workspace change this area too (null: only the Super Workspace,
+   * ever).
+   */
+  hrSwitch: string | null;
+  /** Why the area is never handed over, when hrSwitch is null. */
+  superOnlyReason?: string;
+}
+
+export const ADMIN_AREAS: readonly AdminAreaDef[] = [
+  {
+    key: 'requests', title: 'Request types', group: 'requests_forms', features: [], href: '/settings/requests',
+    description: 'Add, rename, hide or delete request types (Work from home, Comp off, Early leave and your own), choose who may raise each one and how it is approved.',
+    links: [{ label: 'Request fields', href: '/settings/forms?form=request_wfh' }],
+    hrSwitch: ADMIN_SWITCHES.requests,
+  },
+  {
+    key: 'leave_types', title: 'Leave types (CL, PL, SL...)', group: 'requests_forms', features: ['leave'], href: '/leave/manage?tab=types',
+    description: 'Each leave type is a card in the Request Center. Add, rename, switch off or delete leave types and choose where they show.',
+    links: [{ label: 'Leave quantities', href: '/leave/manage?tab=quantities' }],
+    hrSwitch: 'leave.create_types',
+  },
+  {
+    key: 'forms', title: 'Forms and fields', group: 'requests_forms', features: [], href: '/settings/forms',
+    description: 'Every form in SampCrew: add fields, rename, hide, delete, reorder, mark mandatory or optional, and write the "i" help.',
+    hrSwitch: FORMS_SWITCH,
+  },
+  {
+    key: 'dashboards', title: 'Dashboard cards', group: 'design', features: [], href: '/control-centre/dashboards',
+    description: 'The cards on the HR Workspace and Employee Workspace dashboards: remove cards, rename them and pick their colours.',
+    hrSwitch: ADMIN_SWITCHES.dashboards,
+  },
+  {
+    key: 'email_templates', title: 'Email templates', group: 'design', features: [], href: '/settings/email-templates',
+    description: 'Redesign the emails SampCrew sends: the company layout and each kind of email (account, notices, recruitment, communication).',
+    links: [{ label: 'Email setup', href: '/settings/email' }],
+    hrSwitch: ADMIN_SWITCHES.emailTemplates,
+  },
+  {
+    key: 'holidays', title: 'Holidays and weekly offs', group: 'time', features: ['attendance_basic', 'leave'], href: '/attendance/schedule',
+    description: 'Mark holidays and weekly offs for the whole company or one HR Workspace, and set working days and hours.',
+    links: [{ label: 'Holiday calendar', href: '/holidays' }],
+    hrSwitch: 'leave.calendars',
+  },
+  {
+    key: 'attendance', title: 'Attendance of every employee', group: 'time', features: ['attendance_basic'], href: '/attendance/register',
+    description: 'See, correct and download the attendance of every employee, by HR Workspace, department or person.',
+    links: [{ label: 'Employee Workspace attendance', href: '/attendance/employees' }, { label: 'HR Workspace attendance', href: '/attendance/hr-workspaces' }, { label: 'Attendance settings', href: '/settings/attendance' }],
+    hrSwitch: 'attendance.edit',
+  },
+  {
+    key: 'salary', title: 'Salary calculation rules', group: 'pay_learning', features: ['payroll'], href: '/settings/payroll',
+    description: 'How salaries are worked out: components, statutory deductions (PF, ESI, PT), pay days and payroll settings.',
+    links: [{ label: 'Salaries', href: '/payroll/salaries' }],
+    hrSwitch: 'perm.payroll:configure',
+  },
+  {
+    key: 'learning', title: 'Learning certificates and settings', group: 'pay_learning', features: ['learning'], href: '/learning/manage/settings',
+    description: 'The design of completion certificates and how learning works for your company.',
+    hrSwitch: 'perm.learning:configure',
+  },
+  {
+    key: 'permissions', title: 'Workspace Permissions', group: 'access', features: [], href: '/settings/workspace-permissions',
+    description: 'What HR Workspace and Employee Workspace people may do, category by category, and which areas here an HR Workspace may change.',
+    hrSwitch: null, superOnlyReason: 'An HR Workspace can never give itself more access.',
+  },
+  {
+    key: 'features', title: 'Features and menus', group: 'access', features: [], href: '/workspaces/basics',
+    description: 'Which features and menu tabs each HR Workspace and Employee Workspace gets, within what the Console gave your company.',
+    links: [{ label: 'Menu management', href: '/workspaces/menu' }, { label: 'HR Workspaces', href: '/workspaces/hr' }],
+    hrSwitch: null, superOnlyReason: 'Only the Super Workspace decides what each workspace gets.',
+  },
+];
+
+/**
+ * The Super Workspace's menu leaves out the pages about a person's own work (no check-in, no raising requests or
+ * leave, no My Day, no "My work"). A Super Workspace person who also holds an HR Workspace uses that HR Workspace's
+ * My Day for their own day. Attendance stays: for the Super Workspace it is the dashboard of every employee.
+ */
+export const SUPER_MENU_HIDDEN: readonly string[] = [
+  '/requests', '/leave', '/tasks', '/profile', '/holidays', '/payslips', '/expenses', '/appraisal', '/goals', '/learning', '/assets/mine',
+  '/onboarding-documents/mine', '/recruitment/interviews', '/recognition', '/surveys', '/settings/signature',
+];
+
+/** Pages the Super Workspace does not open at all: they only make sense for someone's own work. */
+const SUPER_BLOCKED_EXACT = ['/my-day', '/requests', '/requests/new', '/requests/mine', '/leave', '/leave/apply', '/profile', '/payslips', '/assets/mine', '/onboarding-documents/mine'];
+const SUPER_BLOCKED_PREFIXES = ['/my-day/', '/requests/new/', '/leave/apply/', '/learning/my/'];
+
+/** Whether the Super Workspace keeps a page closed (path, no query). Approvals, request pages and admin pages stay open. */
+export function isSuperPersonalPage(pathname: string): boolean {
+  const p = pathname.split('?')[0]!.replace(/\/+$/, '') || '/';
+  return SUPER_BLOCKED_EXACT.includes(p) || SUPER_BLOCKED_PREFIXES.some((x) => p.startsWith(x));
+}
+
+/** One HR Workspace (or the company-wide HR team) and whether it may change an area. */
+export interface AdminHandOver { groupId: string; name: string; on: boolean }
+
+export interface AdminAreaView {
+  key: string;
+  title: string;
+  description: string;
+  group: AdminAreaGroup;
+  href: string;
+  links: { label: string; href: string }[];
+  /** The Console switched on a service this area needs (else the area is listed as not in the plan). */
+  available: boolean;
+  /** The Workspace Permissions switch handed over per HR Workspace; null when only the Super Workspace changes it. */
+  hrSwitch: string | null;
+  superOnlyReason: string | null;
+  handOver: AdminHandOver[];
+  /** A short figure about the area (for example "7 of 9 request types on"). */
+  summary: string | null;
+}
+
+export interface AdminCentreView {
+  company: string;
+  areas: AdminAreaView[];
+  /** The services the Console gave the company, and the ones it did not. */
+  services: { key: string; name: string; module: string; on: boolean }[];
+  /** For the people of an HR Workspace: the areas the Super Workspace handed to them. */
+  viewer: 'super' | 'hr';
+}
+
+export const adminHandOverInput = z.object({
+  area: z.string().regex(/^[a-z_]{2,40}$/),
+  groupId: z.union([z.literal(CENTRAL_GROUP), z.uuid()]),
+  on: z.boolean(),
+}).strict();
+export type AdminHandOverInput = z.infer<typeof adminHandOverInput>;

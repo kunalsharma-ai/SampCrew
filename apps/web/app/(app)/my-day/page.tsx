@@ -1,5 +1,5 @@
 import { dashboardName } from '@crew/contracts';
-import type { TeamStatusView } from '@crew/contracts';
+import type { DashboardDesignView, TeamStatusView } from '@crew/contracts';
 import type { EmployeeHome } from '@crew/contracts';
 import { PageHeader } from '@crew/ui';
 import { ArrowRight, Check, Inbox, ListChecks, RotateCcw, X } from 'lucide-react';
@@ -35,13 +35,14 @@ export default async function MyDayPage() {
   const has = (f: string) => me.features.includes(f);
   const renderedAt = Date.now();
   const year = new Date(renderedAt + 330 * 60_000).toISOString().slice(0, 4);
-  const [home, today, balances, rewards, requests, team] = await Promise.all([
+  const [home, today, balances, rewards, requests, team, design] = await Promise.all([
     me.employee ? loadOptional<EmployeeHome>('/home/employee') : null,
     me.employee && has('attendance_basic') && can(me, 'attendance:punch') ? loadOptional<AttendanceToday>('/attendance/today') : null,
     me.employee && has('leave') && can(me, 'leave:read') ? loadOptional<{ balances: LeaveBalance[] }>(`/leave/balances?year=${year}`).then((b) => b?.balances ?? null) : null,
     me.employee && has('attendance_basic') ? loadOptional<MyRewards>('/workspace/rewards?history=0') : null,
     loadOptional<MyDayRequests>('/requests/my-day'),
     me.employee && has('attendance_basic') ? loadOptional<TeamStatusView>('/team-status?mine=1') : null,
+    loadOptional<DashboardDesignView>('/admin-centre/dashboard-design'),
   ]);
   // HR My Day (30 November 2026): the same day as an Employee Workspace, plus the approvals waiting for the person.
   const summary = await loadOptional<RequestSummary>('/requests/summary');
@@ -59,7 +60,7 @@ export default async function MyDayPage() {
             <span className="inline-flex items-center gap-1 text-[0.8125rem] font-semibold text-accent">Review <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" /></span>
           </Link>
         )}
-        {me.employee && <EmployeeHomeView home={home} today={today} balances={balances} rewards={rewards} calendar={calendar} renderedAt={renderedAt} firstName={dashboardName(me)} teamMoods={teamMoods(team, true)} teamName={team?.departments[0]?.name} />}
+        {me.employee && <EmployeeHomeView home={home} today={today} balances={balances} rewards={rewards} calendar={calendar} renderedAt={renderedAt} firstName={dashboardName(me)} teamMoods={teamMoods(team, true)} teamName={team?.departments[0]?.name} design={design?.design ?? null} />}
         {requests && (
           <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
             <section aria-labelledby="my-requests" className="rounded-2xl border border-border bg-surface p-5 shadow-card" data-testid="my-day-requests">
