@@ -56,7 +56,12 @@ async function signIn(b, email, viewport = { width: 1440, height: 900 }) {
 const menuLinks = async (p) => p.locator('nav[aria-label="Main"] a[href]').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
 
 async function saveRequestTypes(p) {
-  await p.getByTestId('save-request-settings').click();
+  // Wait for the save itself (a server action POST) and for the button to settle: a page opened right after must see it.
+  await Promise.all([
+    p.waitForResponse((r) => r.request().method() === 'POST' && Boolean(r.request().headers()['next-action'])),
+    p.getByTestId('save-request-settings').click(),
+  ]);
+  await p.waitForFunction(() => !document.querySelector('[data-testid="save-request-settings"][aria-busy]'));
   await p.waitForLoadState('networkidle');
 }
 

@@ -179,8 +179,10 @@ async function waitPhase(p, want) {
     ok('an Employee Workspace manager sees their own day; the workforce and organization views are refused');
 
     // Every level sees a notice on its menu tab and in the bell.
-    const everywhere = async (p, title) => {
-      await p.getByTestId('nav-unread-learning').waitFor({ timeout: 15000 });
+    // The Super Workspace manages only (Admin Control Centre): its menu has Learning management, not My learning, so
+    // its notice shows in the bell alone.
+    const everywhere = async (p, title, menuTab = true) => {
+      if (menuTab) await p.getByTestId('nav-unread-learning').waitFor({ timeout: 15000 });
       await inBell(p, title);
       await p.getByTestId('notification-count').waitFor();
     };
@@ -223,8 +225,8 @@ async function waitPhase(p, want) {
     await owner.getByTestId('organization-home').waitFor();
     expect(/Super Workspace/i.test(await owner.getByTestId('home-level').innerText()), 'the header names the Super Workspace level');
     await owner.getByTestId('org-alerts').waitFor();
-    await everywhere(owner, new RegExp(`Owner course ${run}`));
-    ok('Super Workspace sees the new notice on the Learning tab and in the bell');
+    await everywhere(owner, new RegExp(`Owner course ${run}`), false);
+    ok('Super Workspace sees the new notice in the bell');
     await owner.getByTestId(`ws-${ws.id}`).click();
     await owner.waitForURL((u) => u.searchParams.get('hrWorkspace') === ws.id);
     await owner.getByTestId('workforce-home').waitFor();
