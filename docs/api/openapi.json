@@ -17995,7 +17995,8 @@
               "type": "string",
               "enum": [
                 "hr",
-                "manager"
+                "manager",
+                "learning"
               ]
             }
           },
@@ -73951,6 +73952,730 @@
         }
       }
     },
+    "/api/v1/learning/settings": {
+      "get": {
+        "tags": [
+          "Lms"
+        ],
+        "summary": "Learning settings, certificate design and whether the AI helpers are available",
+        "description": "Requires permission `learning:read`.\n\nRequires plan feature `learning`.",
+        "operationId": "Lms_settings",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Lms"
+        ],
+        "summary": "Change Learning settings (Super Workspace)",
+        "description": "Requires permission `learning:read`.\n\nRequires plan feature `learning`.",
+        "operationId": "Lms_saveSettings",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "defaults": {
+                    "default": {
+                      "passPercent": 70,
+                      "maxAttempts": 3,
+                      "timeLimitMinutes": 0,
+                      "marksPerQuestion": 10,
+                      "certificate": true,
+                      "gateAssessment": true,
+                      "resultRelease": "auto",
+                      "dueDays": 14
+                    },
+                    "type": "object",
+                    "properties": {
+                      "passPercent": {
+                        "default": 70,
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100
+                      },
+                      "maxAttempts": {
+                        "default": 3,
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 20
+                      },
+                      "timeLimitMinutes": {
+                        "default": 0,
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 600
+                      },
+                      "marksPerQuestion": {
+                        "default": 10,
+                        "type": "number",
+                        "minimum": 0.5,
+                        "maximum": 100
+                      },
+                      "certificate": {
+                        "default": true,
+                        "type": "boolean"
+                      },
+                      "gateAssessment": {
+                        "default": true,
+                        "type": "boolean"
+                      },
+                      "resultRelease": {
+                        "default": "auto",
+                        "type": "string",
+                        "enum": [
+                          "auto",
+                          "manual"
+                        ]
+                      },
+                      "dueDays": {
+                        "default": 14,
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 365
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "fileGroups": {
+                    "default": [
+                      "video",
+                      "audio",
+                      "pdf",
+                      "word",
+                      "excel",
+                      "powerpoint",
+                      "image",
+                      "zip"
+                    ],
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "video",
+                        "audio",
+                        "pdf",
+                        "word",
+                        "excel",
+                        "powerpoint",
+                        "image",
+                        "zip"
+                      ]
+                    }
+                  },
+                  "maxUploadMb": {
+                    "default": 50,
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  },
+                  "aiQuestions": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "aiMarking": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "reminders": {
+                    "default": {
+                      "dueSoonDays": 3,
+                      "overdue": true,
+                      "pendingAssessmentDays": 2,
+                      "retake": true
+                    },
+                    "type": "object",
+                    "properties": {
+                      "dueSoonDays": {
+                        "default": 3,
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 30
+                      },
+                      "overdue": {
+                        "default": true,
+                        "type": "boolean"
+                      },
+                      "pendingAssessmentDays": {
+                        "default": 2,
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 30
+                      },
+                      "retake": {
+                        "default": true,
+                        "type": "boolean"
+                      }
+                    }
+                  },
+                  "notifyCreator": {
+                    "default": true,
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/learning/settings/certificate": {
+      "put": {
+        "tags": [
+          "Lms"
+        ],
+        "summary": "Change the certificate design (Super Workspace)",
+        "description": "Requires permission `learning:read`.\n\nRequires plan feature `learning`.",
+        "operationId": "Lms_saveCertificate",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "companyName": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "title": {
+                    "default": "Certificate of Completion",
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 80
+                  },
+                  "presentedText": {
+                    "default": "This is proudly presented to",
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "bodyText": {
+                    "default": "for successfully completing {course} with a score of {score}.",
+                    "type": "string",
+                    "maxLength": 400
+                  },
+                  "primaryColor": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9a-fA-F]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "accentColor": {
+                    "default": "#C9A227",
+                    "type": "string",
+                    "pattern": "^#[0-9a-fA-F]{6}$"
+                  },
+                  "layout": {
+                    "default": "classic",
+                    "type": "string",
+                    "enum": [
+                      "classic",
+                      "modern",
+                      "elegant"
+                    ]
+                  },
+                  "signatoryName": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "signatoryTitle": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "logoFileId": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "signatureFileId": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "showScore": {
+                    "default": true,
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/learning/settings/certificate/preview.pdf": {
+      "post": {
+        "tags": [
+          "Lms"
+        ],
+        "summary": "A sample certificate in a design, before saving it (Super Workspace)",
+        "description": "Requires permission `learning:read`.\n\nRequires plan feature `learning`.",
+        "operationId": "Lms_previewCertificate",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "companyName": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "title": {
+                    "default": "Certificate of Completion",
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 80
+                  },
+                  "presentedText": {
+                    "default": "This is proudly presented to",
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "bodyText": {
+                    "default": "for successfully completing {course} with a score of {score}.",
+                    "type": "string",
+                    "maxLength": 400
+                  },
+                  "primaryColor": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9a-fA-F]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "accentColor": {
+                    "default": "#C9A227",
+                    "type": "string",
+                    "pattern": "^#[0-9a-fA-F]{6}$"
+                  },
+                  "layout": {
+                    "default": "classic",
+                    "type": "string",
+                    "enum": [
+                      "classic",
+                      "modern",
+                      "elegant"
+                    ]
+                  },
+                  "signatoryName": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "signatoryTitle": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "logoFileId": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "signatureFileId": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "showScore": {
+                    "default": true,
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/learning/questions/import-text": {
+      "post": {
+        "tags": [
+          "Lms"
+        ],
+        "summary": "Read a pasted questionnaire into questions for review (wording, options, order and marks kept)",
+        "description": "Requires permission `learning:read`.\n\nRequires plan feature `learning`.",
+        "operationId": "Lms_importText",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 200000
+                  },
+                  "defaultMarks": {
+                    "default": 1,
+                    "type": "number",
+                    "minimum": 0.5,
+                    "maximum": 100
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/learning/questions/import-file": {
+      "post": {
+        "tags": [
+          "Lms"
+        ],
+        "summary": "Read a questionnaire from Word, PDF, Excel, CSV or text into questions for review",
+        "description": "Requires permission `learning:read`.\n\nRequires plan feature `learning`.",
+        "operationId": "Lms_importFile",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "defaultMarks",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/learning/questions/template.xlsx": {
+      "get": {
+        "tags": [
+          "Lms"
+        ],
+        "summary": "The Excel template for questionnaires",
+        "description": "Requires permission `learning:read`.\n\nRequires plan feature `learning`.",
+        "operationId": "Lms_template",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/learning/questions/generate": {
+      "post": {
+        "tags": [
+          "Lms"
+        ],
+        "summary": "Draft questions with AI from the course content (optional; the author reviews them)",
+        "description": "Requires permission `learning:read`.\n\nRequires plan feature `learning`.",
+        "operationId": "Lms_generate",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "moduleId": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "material": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 60000
+                  },
+                  "objectives": {
+                    "default": [],
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300
+                    }
+                  },
+                  "title": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "counts": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "enum": [
+                        "single",
+                        "multiple",
+                        "true_false",
+                        "short",
+                        "long",
+                        "practical",
+                        "scenario"
+                      ]
+                    },
+                    "additionalProperties": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 30
+                    }
+                  },
+                  "marksEach": {
+                    "default": 10,
+                    "type": "number",
+                    "minimum": 0.5,
+                    "maximum": 100
+                  },
+                  "difficulty": {
+                    "default": "medium",
+                    "type": "string",
+                    "enum": [
+                      "easy",
+                      "medium",
+                      "hard"
+                    ]
+                  }
+                },
+                "required": [
+                  "counts"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/learning/access": {
       "get": {
         "tags": [
@@ -74462,6 +75187,48 @@
                       }
                     ]
                   },
+                  "objectives": {
+                    "default": [],
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300
+                    }
+                  },
+                  "sourceName": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "sourceUrl": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 1000,
+                        "format": "uri"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "priority": {
+                    "default": "normal",
+                    "type": "string",
+                    "enum": [
+                      "low",
+                      "normal",
+                      "high",
+                      "urgent"
+                    ]
+                  },
+                  "gateAssessment": {
+                    "default": true,
+                    "type": "boolean"
+                  },
                   "hrWorkspaceId": {
                     "default": null,
                     "anyOf": [
@@ -74642,6 +75409,34 @@
                               "type": "integer",
                               "minimum": 10,
                               "maximum": 100
+                            },
+                            "chapters": {
+                              "default": [],
+                              "maxItems": 60,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "at": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 360000
+                                  },
+                                  "title": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 160
+                                  },
+                                  "required": {
+                                    "default": true,
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "at",
+                                  "title"
+                                ]
+                              }
                             }
                           },
                           "required": [
@@ -74757,6 +75552,34 @@
                               "type": "integer",
                               "minimum": 10,
                               "maximum": 100
+                            },
+                            "chapters": {
+                              "default": [],
+                              "maxItems": 60,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "at": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 360000
+                                  },
+                                  "title": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 160
+                                  },
+                                  "required": {
+                                    "default": true,
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "at",
+                                  "title"
+                                ]
+                              }
                             }
                           },
                           "required": [
@@ -75108,7 +75931,10 @@
                                 "showCorrectAnswers": true,
                                 "showScore": true,
                                 "allowRetake": true,
-                                "finalAssessment": false
+                                "finalAssessment": false,
+                                "negativeMarking": 0,
+                                "resultRelease": "auto",
+                                "aiEvaluation": false
                               },
                               "type": "object",
                               "properties": {
@@ -75153,6 +75979,24 @@
                                 "finalAssessment": {
                                   "default": false,
                                   "type": "boolean"
+                                },
+                                "negativeMarking": {
+                                  "default": 0,
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 1
+                                },
+                                "resultRelease": {
+                                  "default": "auto",
+                                  "type": "string",
+                                  "enum": [
+                                    "auto",
+                                    "manual"
+                                  ]
+                                },
+                                "aiEvaluation": {
+                                  "default": false,
+                                  "type": "boolean"
                                 }
                               }
                             },
@@ -75177,7 +76021,8 @@
                                       "short",
                                       "long",
                                       "matching",
-                                      "scenario"
+                                      "scenario",
+                                      "practical"
                                     ]
                                   },
                                   "text": {
@@ -75638,6 +76483,48 @@
                       }
                     ]
                   },
+                  "objectives": {
+                    "default": [],
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300
+                    }
+                  },
+                  "sourceName": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "sourceUrl": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 1000,
+                        "format": "uri"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "priority": {
+                    "default": "normal",
+                    "type": "string",
+                    "enum": [
+                      "low",
+                      "normal",
+                      "high",
+                      "urgent"
+                    ]
+                  },
+                  "gateAssessment": {
+                    "default": true,
+                    "type": "boolean"
+                  },
                   "hrWorkspaceId": {
                     "default": null,
                     "anyOf": [
@@ -75818,6 +76705,34 @@
                               "type": "integer",
                               "minimum": 10,
                               "maximum": 100
+                            },
+                            "chapters": {
+                              "default": [],
+                              "maxItems": 60,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "at": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 360000
+                                  },
+                                  "title": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 160
+                                  },
+                                  "required": {
+                                    "default": true,
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "at",
+                                  "title"
+                                ]
+                              }
                             }
                           },
                           "required": [
@@ -75933,6 +76848,34 @@
                               "type": "integer",
                               "minimum": 10,
                               "maximum": 100
+                            },
+                            "chapters": {
+                              "default": [],
+                              "maxItems": 60,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "at": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 360000
+                                  },
+                                  "title": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 160
+                                  },
+                                  "required": {
+                                    "default": true,
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "at",
+                                  "title"
+                                ]
+                              }
                             }
                           },
                           "required": [
@@ -76284,7 +77227,10 @@
                                 "showCorrectAnswers": true,
                                 "showScore": true,
                                 "allowRetake": true,
-                                "finalAssessment": false
+                                "finalAssessment": false,
+                                "negativeMarking": 0,
+                                "resultRelease": "auto",
+                                "aiEvaluation": false
                               },
                               "type": "object",
                               "properties": {
@@ -76329,6 +77275,24 @@
                                 "finalAssessment": {
                                   "default": false,
                                   "type": "boolean"
+                                },
+                                "negativeMarking": {
+                                  "default": 0,
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 1
+                                },
+                                "resultRelease": {
+                                  "default": "auto",
+                                  "type": "string",
+                                  "enum": [
+                                    "auto",
+                                    "manual"
+                                  ]
+                                },
+                                "aiEvaluation": {
+                                  "default": false,
+                                  "type": "boolean"
                                 }
                               }
                             },
@@ -76353,7 +77317,8 @@
                                       "short",
                                       "long",
                                       "matching",
-                                      "scenario"
+                                      "scenario",
+                                      "practical"
                                     ]
                                   },
                                   "text": {
@@ -77692,6 +78657,179 @@
         }
       }
     },
+    "/api/v1/learning/my/{id}/certificate.pdf": {
+      "get": {
+        "tags": [
+          "Lms"
+        ],
+        "summary": "My certificate as a PDF, in my company’s design",
+        "description": "Requires permission `learning:read`.\n\nRequires plan feature `learning`.",
+        "operationId": "Lms_certificatePdf",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/learning/certificates": {
+      "get": {
+        "tags": [
+          "Lms"
+        ],
+        "summary": "Certificates issued to the people you may report on",
+        "description": "Requires permission `learning:read`.\n\nRequires plan feature `learning`.",
+        "operationId": "Lms_issued",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/learning/enrolments/{id}/certificate.pdf": {
+      "get": {
+        "tags": [
+          "Lms"
+        ],
+        "summary": "A learner’s certificate as a PDF (HR and Super Workspace)",
+        "description": "Requires permission `learning:read`.\n\nRequires plan feature `learning`.",
+        "operationId": "Lms_learnerCertificate",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/learning/certificates/{id}/revoke": {
+      "post": {
+        "tags": [
+          "Lms"
+        ],
+        "summary": "Withdraw a certificate, or restore it (Super Workspace)",
+        "description": "Requires permission `learning:read`.\n\nRequires plan feature `learning`.",
+        "operationId": "Lms_revoke",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "restore": {
+                    "default": false,
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/learning/files": {
       "post": {
         "tags": [
@@ -77715,7 +78853,8 @@
               "type": "string",
               "enum": [
                 "content",
-                "submission"
+                "submission",
+                "branding"
               ]
             }
           }
@@ -77891,6 +79030,48 @@
                 "completed",
                 "overdue"
               ]
+            }
+          },
+          {
+            "name": "stage",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "not_started",
+                "in_progress",
+                "learning_completed",
+                "assessment_pending",
+                "submitted",
+                "passed",
+                "failed",
+                "completed",
+                "overdue"
+              ]
+            }
+          },
+          {
+            "name": "result",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "passed",
+                "failed",
+                "pending"
+              ]
+            }
+          },
+          {
+            "name": "creatorId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             }
           },
           {
@@ -78074,6 +79255,48 @@
                 "completed",
                 "overdue"
               ]
+            }
+          },
+          {
+            "name": "stage",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "not_started",
+                "in_progress",
+                "learning_completed",
+                "assessment_pending",
+                "submitted",
+                "passed",
+                "failed",
+                "completed",
+                "overdue"
+              ]
+            }
+          },
+          {
+            "name": "result",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "passed",
+                "failed",
+                "pending"
+              ]
+            }
+          },
+          {
+            "name": "creatorId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             }
           },
           {
@@ -78400,6 +79623,168 @@
             }
           }
         },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/learning/reviews/attempts/{id}/ai-suggest": {
+      "post": {
+        "tags": [
+          "Lms"
+        ],
+        "summary": "Ask AI to suggest marks for the written answers (the reviewer decides)",
+        "description": "Requires permission `learning:read`.\n\nRequires plan feature `learning`.",
+        "operationId": "Lms_aiSuggest",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/learning/reviews/results": {
+      "get": {
+        "tags": [
+          "Lms"
+        ],
+        "summary": "Marked results waiting to be released to learners",
+        "description": "Requires permission `learning:read`.\n\nRequires plan feature `learning`.",
+        "operationId": "Lms_held",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/learning/reviews/results/release": {
+      "post": {
+        "tags": [
+          "Lms"
+        ],
+        "summary": "Release marked results to learners",
+        "description": "Requires permission `learning:read`.\n\nRequires plan feature `learning`.",
+        "operationId": "Lms_release",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  }
+                },
+                "required": [
+                  "ids"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/certificates/{code}": {
+      "get": {
+        "tags": [
+          "CertificateVerify"
+        ],
+        "summary": "Check a learning certificate by its verification code (public)",
+        "operationId": "CertificateVerify_verify",
+        "security": [],
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success"
@@ -79654,6 +81039,9 @@
                       },
                       "workflow_draft": {
                         "type": "boolean"
+                      },
+                      "learning_assist": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -79746,7 +81134,8 @@
               "enum": [
                 "assistant",
                 "helpdesk_draft",
-                "workflow_draft"
+                "workflow_draft",
+                "learning_assist"
               ]
             }
           },

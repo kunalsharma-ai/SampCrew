@@ -1,8 +1,8 @@
 'use server';
-import type { LearningAudience, LearningCap, QuizAnswers } from '@crew/contracts';
+import type { CertificateSettings, GenerateQuestionsInput, LearningAudience, LearningCap, LearningSettings, QuizAnswers } from '@crew/contracts';
 import { revalidatePath } from 'next/cache';
 import { act, api } from '@/lib/api';
-import type { AttemptResult, AttemptStart, PlayerView } from './types';
+import type { AttemptResult, AttemptStart, PlayerView, QuestionImport } from './types';
 
 type Body = Record<string, unknown>;
 const refresh = (...paths: string[]) => {
@@ -118,5 +118,44 @@ export async function submitAttemptAction(id: string, blockId: string, attemptId
 export async function submitAssignmentAction(id: string, blockId: string, body: { text: string; link: string | null; fileIds: string[] }) {
   const r = await act(() => api<PlayerView>(`/learning/my/${id}/items/${encodeURIComponent(blockId)}/submissions`, { method: 'POST', body }), 'Submitted for review.');
   refresh('/learning');
+  return r;
+}
+
+// Studio: settings, certificate design, question import and AI ---------------------------------------------------
+
+export async function saveLearningSettingsAction(settings: LearningSettings) {
+  const r = await act(() => api('/learning/settings', { method: 'PUT', body: settings }), 'Learning settings saved.');
+  refresh('/learning/manage/settings');
+  return r;
+}
+
+export async function saveCertificateDesignAction(certificate: CertificateSettings) {
+  const r = await act(() => api('/learning/settings/certificate', { method: 'PUT', body: certificate }), 'Certificate design saved. New downloads use it.');
+  refresh('/learning/manage/settings');
+  return r;
+}
+
+export async function importQuestionsTextAction(text: string, defaultMarks: number) {
+  return act(() => api<QuestionImport>('/learning/questions/import-text', { method: 'POST', body: { text, defaultMarks } }));
+}
+
+export async function generateQuestionsAction(input: Partial<GenerateQuestionsInput>) {
+  return act(() => api<QuestionImport>('/learning/questions/generate', { method: 'POST', body: input }));
+}
+
+export async function suggestMarksAction(attemptId: string) {
+  return act(() => api<{ suggestions: Record<string, { marks: number; reason: string }> }>(`/learning/reviews/attempts/${attemptId}/ai-suggest`, { method: 'POST' }));
+}
+
+export async function releaseResultsAction(ids: string[]) {
+  const r = await act(() => api<{ released: number }>('/learning/reviews/results/release', { method: 'POST', body: { ids } }));
+  if (r.ok && r.data) r.message = `Released ${r.data.released} result${r.data.released === 1 ? '' : 's'}. Each learner is told.`;
+  refresh('/learning/manage/reviews', '/learning/manage');
+  return r;
+}
+
+export async function revokeCertificateAction(id: string, reason: string, restore: boolean) {
+  const r = await act(() => api(`/learning/certificates/${id}/revoke`, { method: 'POST', body: { reason, restore } }), restore ? 'Certificate restored.' : 'Certificate withdrawn. Its verification page now says so.');
+  refresh('/learning/manage/certificates');
   return r;
 }

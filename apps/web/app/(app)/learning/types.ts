@@ -1,4 +1,4 @@
-import type { AssignmentSettings, BlockSource, BlockState, ContentBlock, DueState, LearnerQuestion, LearnerStatus, LearningCap, SubmissionStatus } from '@crew/contracts';
+import type { AssignmentSettings, BlockSource, BlockState, CertificateSettings, ContentBlock, DueState, LearnerQuestion, LearnerStatus, LearningCap, LearningSettings, LearningStage, MediaChapter, QuizQuestion, SubmissionStatus } from '@crew/contracts';
 
 export interface LearningAccessView {
   level: 'super' | 'hr' | 'employee';
@@ -33,6 +33,7 @@ export interface ModuleSummary {
 
 export interface ModuleDetail extends ModuleSummary {
   description: string; customDifficulty: string; creatorName: string; creatorDesignation: string; defaultDueDays: number | null; hrWorkspaceId: string | null;
+  objectives: string[]; sourceName: string; sourceUrl: string | null; priority: string; gateAssessment: boolean;
   blocks: ContentBlock[];
   versions: { version: number; note: string; publishedAt: string; title: string }[];
   audiences: { id: string; description: string; dueOn: string | null; keepEnrolling: boolean; active: boolean; enrolled: number; createdAt: string }[];
@@ -43,15 +44,28 @@ export interface MyItem {
   format: string; creator: Creator; assignedBy: string | null; publishedAt: string | null; version: number; status: LearnerStatus; dueOn: string | null;
   due: { state: DueState; daysLeft: number | null }; progressPercent: number; scorePercent: number | null; passed: boolean | null; completedOn: string | null;
   certificateNo: string | null; itemCount: number; newerVersion: boolean;
+  stage: LearningStage; stageLabel: string; contentKinds: string[]; hasAssessment: boolean; passPercent: number | null; certificate: boolean; source: string;
+  assignedOn: string | null; startedAt: string | null; lastActivityAt: string | null; priority: string; subject: string;
+}
+
+export interface MyCertificate {
+  id: string; enrolmentId: string; certificateNo: string; verifyCode: string; courseTitle: string; category: string; completedOn: string; scorePercent: number | null; companyName: string; issuedAt: string | null;
 }
 
 export interface MyLearning {
   items: MyItem[];
   available: { id: string; title: string; shortDescription: string; category: string; difficulty: string; durationMinutes: number | null; format: string; coverFileId: string | null; creator: Creator; skills: string[] }[];
-  summary: { total: number; notStarted: number; inProgress: number; completed: number; overdue: number; averageScore: number | null; timeSpentMinutes: number };
+  summary: {
+    total: number; notStarted: number; inProgress: number; completed: number; overdue: number; averageScore: number | null; timeSpentMinutes: number;
+    pendingAssessments: number; passed: number; failed: number; certificates: number;
+  };
+  certificates: MyCertificate[];
 }
 
-export interface Attempt { id: string; attemptNo: number; status: string; percent: number | null; passed: boolean | null; submittedAt: string | null; deadlineAt: string | null }
+export interface Attempt {
+  id: string; attemptNo: number; status: string; percent: number | null; passed: boolean | null; submittedAt: string | null; deadlineAt: string | null;
+  earned?: number | null; total?: number | null; correct?: number | null; incorrect?: number | null; unanswered?: number | null;
+}
 export interface Submission {
   id: string; status: SubmissionStatus; text: string; link: string | null; fileIds: string[]; score: number | null; passed: boolean | null; feedback: string | null;
   reviewer: string | null; submittedAt: string | null; reviewedAt: string | null;
@@ -60,9 +74,16 @@ export interface Submission {
 export interface PlayerBlock {
   id: string; kind: ContentBlock['kind']; title: string; description: string; required: boolean; state: BlockState;
   body?: string; attachmentFileIds?: string[]; completion?: string; source?: BlockSource; embed?: string | null; durationMinutes?: number | null; minPercent?: number;
-  caption?: string; url?: string; questionCount?: number; totalMarks?: number;
-  settings?: Partial<AssignmentSettings> & { passPercent?: number; maxAttempts?: number; timeLimitMinutes?: number; allowRetake?: boolean; showScore?: boolean; showCorrectAnswers?: boolean; finalAssessment?: boolean };
+  caption?: string; url?: string; questionCount?: number; totalMarks?: number; questionTypes?: string[];
+  settings?: Partial<AssignmentSettings> & {
+    passPercent?: number; maxAttempts?: number; timeLimitMinutes?: number; allowRetake?: boolean; showScore?: boolean; showCorrectAnswers?: boolean; finalAssessment?: boolean;
+    negativeMarking?: number; resultRelease?: 'auto' | 'manual';
+  };
   attempts?: Attempt[]; submissions?: Submission[];
+  /** Video and audio: chapters, where it comes from, and whether the player reports watching or the learner confirms it. */
+  chapters?: MediaChapter[]; provider?: string; tracking?: 'player' | 'confirm'; coverFileId?: string | null;
+  /** A quiz or assignment waiting for the learning items to be done. */
+  locked?: boolean;
 }
 
 export interface PlayerView {
@@ -70,11 +91,14 @@ export interface PlayerView {
   coverFileId: string | null; creator: Creator; publishedAt: string | null; assignedBy: string | null; assignedOn: string | null; version: number; status: LearnerStatus;
   dueOn: string | null; due: { state: DueState; daysLeft: number | null }; progressPercent: number; done: string[]; remaining: string[]; scorePercent: number | null;
   passed: boolean | null; completedOn: string | null; completedAt: string | null; certificateNo: string | null; timeSpentMinutes: number; classroom: boolean; blocks: PlayerBlock[];
+  objectives: string[]; sourceName: string | null; sourceUrl: string | null; priority: string; subject: string; stage: LearningStage; stageLabel: string;
+  gateAssessment: boolean; contentDone: boolean; certificate: boolean; certificateCode: string | null;
 }
 
 export interface AttemptStart { attemptId: string; attemptNo: number; deadlineAt: string | null; questions: LearnerQuestion[]; answers: Record<string, string | string[]> }
 export interface AttemptResult {
-  attemptNo: number; late: boolean; pendingReview: boolean; percent: number | null; passed: boolean | null; passPercent: number; earned: number | null; total: number;
+  attemptNo: number; late: boolean; pendingReview: boolean; held?: boolean; percent: number | null; passed: boolean | null; passPercent: number; earned: number | null; total: number;
+  penalty?: number | null; correct?: number | null; incorrect?: number | null; unanswered?: number | null;
   questions: { id: string; text: string; correct: boolean | null; earned: number; marks: number; explanation: string; answer: string[] }[] | null;
   enrolment: PlayerView;
 }
@@ -89,6 +113,7 @@ export interface EnrolmentRow {
   hrWorkspaceId: string | null; department: string | null; designation: string | null; status: LearnerStatus; rawStatus: string; progressPercent: number;
   scorePercent: number | null; passed: boolean | null; dueOn: string | null; due: { state: DueState; daysLeft: number | null }; assignedOn: string | null;
   completedOn: string | null; completedAt: string | null; timeSpentMinutes: number; certificateNo: string | null; source: string;
+  stage: LearningStage; creatorMembershipId: string | null;
 }
 
 export interface Tally { assigned: number; completed: number; inProgress: number; notStarted: number; overdue: number; averageScore: number | null; completionRate: number | null }
@@ -129,5 +154,24 @@ export interface EnrolmentDetail extends EnrolmentRow {
 }
 
 /** The views of My learning (a plain module, so server pages can read the list). */
-export const MY_TABS = ['all', 'not_started', 'in_progress', 'completed', 'overdue', 'library'] as const;
+export const MY_TABS = ['all', 'assigned', 'in_progress', 'completed', 'pending', 'upcoming', 'certificates', 'history', 'library'] as const;
+
+export interface StudioSettings {
+  settings: LearningSettings; certificate: CertificateSettings; canEdit: boolean;
+  company: { name: string; brandColor: string; signatureLogo: boolean };
+  ai: { available: boolean; reason: string | null; questions: boolean; marking: boolean };
+}
+
+/** Questions read from a paste, a file or the AI, for the author to check before adding. */
+export interface QuestionImport { questions: QuizQuestion[]; warnings: string[]; source?: string; interactionId?: string }
+
+export interface IssuedCertificate {
+  id: string; enrolmentId: string; certificateNo: string; verifyCode: string; verifyUrl: string; employeeId: string; employeeName: string; courseTitle: string; category: string;
+  completedOn: string; scorePercent: number | null; issuedAt: string | null; revokedAt: string | null; revokedReason: string | null;
+}
+
+export interface HeldResult {
+  id: string; employeeName: string; department: string | null; moduleTitle: string; quizTitle: string; attemptNo: number; submittedAt: string | null; percent: number | null;
+  passed: boolean | null; earned: number | null; total: number | null; correct: number | null; incorrect: number | null; unanswered: number | null; passPercent: number | null;
+}
 export type MyTab = (typeof MY_TABS)[number];

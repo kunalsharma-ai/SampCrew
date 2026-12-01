@@ -3,12 +3,13 @@ import { Download, FileBarChart } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { load } from '@/lib/api';
-import { dateLabel, DueLabel, LearnerStatusBadge, scoreLabel } from '../../labels';
+import { LEARNING_STAGE_LABEL, LEARNING_STAGES } from '@crew/contracts';
+import { dateLabel, DueLabel, scoreLabel, StageBadge } from '../../labels';
 import type { EnrolmentRow, LearningAccessView, LearningOptions, ModuleSummary, Tally } from '../../types';
 
 export const metadata: Metadata = { title: 'Learning reports' };
 
-const KEYS = ['moduleId', 'hrWorkspaceId', 'departmentId', 'designationId', 'status', 'from', 'to', 'minScore', 'maxScore', 'q'] as const;
+const KEYS = ['moduleId', 'hrWorkspaceId', 'departmentId', 'designationId', 'status', 'stage', 'result', 'creatorId', 'from', 'to', 'minScore', 'maxScore', 'q'] as const;
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<Partial<Record<(typeof KEYS)[number], string>>> }) {
   const sp = await searchParams;
@@ -17,7 +18,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const qs = new URLSearchParams();
   for (const k of KEYS) if (sp[k]) qs.set(k, sp[k]!.slice(0, 100));
   const [report, options, modules] = await Promise.all([
-    load<{ rows: EnrolmentRow[]; total: number; summary: Tally; canExport: boolean }>(`/learning/reports?${qs}`),
+    load<{ rows: EnrolmentRow[]; total: number; summary: Tally; canExport: boolean; creators: { id: string; name: string }[] }>(`/learning/reports?${qs}`),
     load<LearningOptions>('/learning/options'),
     load<ModuleSummary[]>('/learning/modules?status=all'),
   ]);
@@ -32,6 +33,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         <Select name="departmentId" defaultValue={sp.departmentId ?? ''} aria-label="Department"><option value="">Every department</option>{options.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</Select>
         <Select name="designationId" defaultValue={sp.designationId ?? ''} aria-label="Job role"><option value="">Every job role</option>{options.designations.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</Select>
         <Select name="status" defaultValue={sp.status ?? ''} aria-label="Status"><option value="">Any status</option><option value="not_started">Not started</option><option value="in_progress">In progress</option><option value="completed">Completed</option><option value="overdue">Overdue</option></Select>
+        <Select name="stage" defaultValue={sp.stage ?? ''} aria-label="Stage" data-testid="report-stage"><option value="">Any stage</option>{LEARNING_STAGES.filter((k) => k !== 'cancelled').map((k) => <option key={k} value={k}>{LEARNING_STAGE_LABEL[k]}</option>)}</Select>
+        <Select name="result" defaultValue={sp.result ?? ''} aria-label="Result" data-testid="report-result"><option value="">Any result</option><option value="passed">Passed</option><option value="failed">Failed</option><option value="pending">No result yet</option></Select>
+        <Select name="creatorId" defaultValue={sp.creatorId ?? ''} aria-label="Course creator" data-testid="report-creator"><option value="">Any creator</option>{report.creators.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>
         <label className="grid gap-1 text-xs text-fg-muted">From<Input type="date" name="from" defaultValue={sp.from} /></label>
         <label className="grid gap-1 text-xs text-fg-muted">To<Input type="date" name="to" defaultValue={sp.to} /></label>
         <label className="grid gap-1 text-xs text-fg-muted">Score at least (%)<Input type="number" min={0} max={100} name="minScore" defaultValue={sp.minScore} /></label>
@@ -46,7 +50,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         <CardHeader title={`${report.total} enrolment${report.total === 1 ? '' : 's'}`} description={`${s.completed} completed (${s.completionRate ?? 0}%) · ${s.inProgress} in progress · ${s.notStarted} not started · ${s.overdue} overdue${s.averageScore !== null ? ` · average score ${s.averageScore}%` : ''}`} />
         {report.rows.length ? (
           <Table aria-label="Learning report">
-            <THead><TR><TH>Employee</TH><TH>HR Workspace</TH><TH>Department</TH><TH>Module</TH><TH>Status</TH><TH className="text-right">Progress</TH><TH className="text-right">Score</TH><TH>Deadline</TH><TH>Completed</TH></TR></THead>
+            <THead><TR><TH>Employee</TH><TH>HR Workspace</TH><TH>Department</TH><TH>Module</TH><TH>Stage</TH><TH className="text-right">Progress</TH><TH className="text-right">Score</TH><TH>Deadline</TH><TH>Completed</TH></TR></THead>
             <TBody>
               {report.rows.map((r) => (
                 <TR key={r.id} data-testid="report-row">
@@ -54,7 +58,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                   <TD className="text-fg-muted">{r.hrWorkspace ?? 'Central group'}</TD>
                   <TD className="text-fg-muted">{r.department ?? '—'}</TD>
                   <TD><Link href={`/learning/manage/enrolments/${r.id}`} className="hover:underline">{r.moduleTitle}</Link><span className="block text-xs text-fg-subtle">Version {r.version}</span></TD>
-                  <TD><LearnerStatusBadge status={r.status} /></TD>
+                  <TD><StageBadge stage={r.stage} /></TD>
                   <TD className="text-right tabular-nums">{r.progressPercent}%</TD>
                   <TD className="text-right tabular-nums">{scoreLabel(r.scorePercent) || '—'}</TD>
                   <TD className="text-xs">{r.status === 'completed' ? '—' : <DueLabel dueOn={r.dueOn} due={r.due} />}</TD>
