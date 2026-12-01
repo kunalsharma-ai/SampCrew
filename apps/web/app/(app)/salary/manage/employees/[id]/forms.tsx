@@ -5,6 +5,7 @@ import { Field } from '../../../field';
 import { Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
+import { useDeleteRetry } from '@/components/delete-guard';
 import { removeAdjustmentAction, saveProfileAction } from '../../../actions';
 import { money } from '../../../ui';
 
@@ -54,6 +55,7 @@ export function AdjustmentList({ month, items, canAdd }: { month: string; items:
   const router = useRouter();
   const [pending, start] = useTransition();
   const [err, setErr] = useState<string | null>(null);
+  const retryDelete = useDeleteRetry();
   return (
     <Card>
       <CardHeader title="Adjustments this month" description={canAdd ? 'One-off earnings and deductions. Add one from Monthly payroll.' : 'One-off earnings and deductions in this month.'} />
@@ -65,7 +67,7 @@ export function AdjustmentList({ month, items, canAdd }: { month: string; items:
               <li key={a.id} className="flex items-center justify-between gap-2 py-2">
                 <span><span className="font-medium">{a.label}</span> <span className="text-xs text-fg-muted">{a.reason}</span></span>
                 <span className="flex items-center gap-2 tabular-nums"><span className={a.kind === 'deduction' ? 'text-danger' : 'text-success'}>{a.kind === 'deduction' ? '−' : '+'}{money(a.amount)}</span>
-                  {canAdd && <button type="button" aria-label={`Remove ${a.label}`} disabled={pending} onClick={() => start(async () => { const r = await removeAdjustmentAction(a.id); if (!r.ok) setErr(r.message); else router.refresh(); })} className="rounded p-1 text-fg-subtle hover:text-danger"><Trash2 className="size-4" /></button>}
+                  {canAdd && <button type="button" aria-label={`Remove ${a.label}`} disabled={pending} onClick={() => start(async () => { const r = await retryDelete(() => removeAdjustmentAction(a.id), a.label); if (!r.ok) setErr(r.message); else router.refresh(); })} className="rounded p-1 text-fg-subtle hover:text-danger"><Trash2 className="size-4" /></button>}
                 </span>
               </li>
             ))}
