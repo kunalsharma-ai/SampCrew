@@ -127,7 +127,7 @@ const soon = (d) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
     await p.getByTestId('tasks-list').getByText(`Read the safety handbook ${run}`).click();
     await p.getByTestId('task-ack').click();
     await p.getByTestId('task-message').getByText('Acknowledged.').waitFor();
-    await p.getByText('Completed').first().waitFor();
+    await p.getByText('Completed', { exact: true }).filter({ visible: true }).first().waitFor();
     ok('acknowledges a policy task');
     await p.goBack();
     await p.getByTestId('tasks-list').getByText(`Upload your address proof ${run}`).click();
