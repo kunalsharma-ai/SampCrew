@@ -18,6 +18,8 @@ export const shiftTemplateInput = z
     fullDayMinutes: minutes(1440).default(480),
     overtimeEnabled: z.boolean().default(false),
     overtimeMinMinutes: minutes(600).default(30),
+    /** Flexible timing: people may start up to this many minutes after the start and work the full day from then. 0 is a fixed timing. */
+    flexMinutes: minutes(360).default(0),
     color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default('#0f766e'),
   })
   .refine((v) => v.startTime !== v.endTime, { message: 'A shift cannot start and end at the same time', path: ['endTime'] })

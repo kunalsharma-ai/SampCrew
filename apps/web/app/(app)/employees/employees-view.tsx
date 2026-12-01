@@ -1,7 +1,7 @@
 'use client';
 import type { CustomFieldDefinition, SavedView, ViewState } from '@crew/contracts';
 import { Alert, Avatar, Button, Card, type DataColumn, DataTable, EmptyState, Input, Select, buttonClass } from '@crew/ui';
-import { Contact, Copy, Download, FilePen, Search, Trash2, Upload, UserPlus } from 'lucide-react';
+import { Contact, Copy, Download, FilePen, Search, Trash2, UserPlus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
@@ -14,7 +14,8 @@ import type { DeviceOption, ShiftOption } from './[id]/profile-extras';
 import { TemporaryPassword } from './[id]/profile-extras';
 import { discardHireDraftAction } from './actions';
 import { BulkChange } from './bulk-change';
-import type { EmployeeFormSettings } from '@crew/contracts';
+import { ImportEmployeesButton } from './import-employees';
+import type { CompensationSettings, EmployeeFormSettings } from '@crew/contracts';
 import type { AssignOptions } from '../onboarding-documents/types';
 import { type AssetOption, type EmployeeDraft, HIRE_STEPS, HireWizard, type LeavePolicyOption } from './hire-wizard';
 import { EmployeeStatus } from './status';
@@ -87,9 +88,10 @@ interface Props {
   canImport?: boolean;
   /** Bulk changes: dated job changes (employees:lifecycle) and custom fields (employees:update). */
   bulk: { canMove: boolean; canFields: boolean; fields: CustomFieldDefinition[] } | null;
+  salary?: CompensationSettings | null;
 }
 
-export type HireDone = { inviteUrl: string | null; warnings: string[]; name: string; login?: { email: string; temporaryPassword: string } | null };
+export type HireDone = { inviteUrl: string | null; warnings: string[]; name: string; login?: { email: string; temporaryPassword: string } | null; invitation?: { emails: string[]; mailReady: boolean } | null; employeeId?: string };
 
 export function EmployeesView(props: Props) {
   const { page, state, departments, canHire, drafts } = props;
@@ -123,6 +125,14 @@ export function EmployeesView(props: Props) {
             <code className="min-w-0 flex-1 truncate rounded bg-surface px-2 py-1 font-mono text-[0.6875rem] text-fg">{done.inviteUrl}</code>
             <Button size="sm" variant="secondary" onClick={() => navigator.clipboard.writeText(done.inviteUrl!)}><Copy className="size-3.5" /> Copy</Button>
           </div>
+        </Alert>
+      )}
+      {done?.invitation && (
+        <Alert tone={done.invitation.mailReady ? 'success' : 'warning'} title={done.invitation.mailReady ? `Invitation sent to ${done.name}` : `${done.name} was added; the welcome email waits for email setup`} className="mb-4" data-testid="hire-invited">
+          {done.invitation.mailReady
+            ? <>The welcome email with their sign-in name and temporary password went to {done.invitation.emails.join(' and ')}. You can follow its delivery and send it again from{' '}</>
+            : <>Email is not set up for your company yet, so {done.invitation.emails.join(' and ')} will not receive it. Hand over the temporary password shown, or set up email and send it again from{' '}</>}
+          {done.employeeId ? <Link className="font-medium underline" href={`/employees/${done.employeeId}`}>their profile</Link> : 'their profile'}.
         </Alert>
       )}
       {done && done.warnings.length > 0 && (
@@ -209,7 +219,7 @@ export function EmployeesView(props: Props) {
                 <Download className="size-3.5" /> Export Excel
               </a>
               {/* Issue #93: bulk import (Excel or CSV) sits beside Add employee. */}
-              {canHire && props.canImport && <Link className={buttonClass('secondary', 'sm')} href="/imports/new?type=employees" data-testid="import-employees"><Upload className="size-3.5" /> Import employees</Link>}
+              {canHire && props.canImport && <ImportEmployeesButton />}
               {canHire && (props.setupPending && props.canManageOrg
                 ? <Link className={buttonClass('primary', 'sm')} href="/setup"><UserPlus className="size-4" /> Add employee</Link>
                 : <Button size="sm" onClick={() => { setDraft(null); setHireOpen(true); }}><UserPlus className="size-4" /> Add employee</Button>)}
@@ -236,7 +246,7 @@ export function EmployeesView(props: Props) {
           onDone={(d) => { setDone(d); if (d.login) setLogin(d.login); }}
         />
       )}
-      <TemporaryPassword login={login} onClose={() => setLogin(null)} />
+      <TemporaryPassword login={login} onClose={() => setLogin(null)} title={done?.invitation ? `Invitation sent to ${done.name}` : undefined} emailed={Boolean(done?.invitation)} />
     </>
   );
 }

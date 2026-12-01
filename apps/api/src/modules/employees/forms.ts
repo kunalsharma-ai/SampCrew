@@ -12,7 +12,7 @@ import { ZodPipe } from '../../platform/http/zod';
 import { Doc } from '../../platform/openapi/openapi';
 import { isSuperWorkspace } from '../communication/identity';
 import { CustomFieldsService } from '../custom-fields/custom-fields.service';
-import { EmployeeFormService, employeeFormOf } from './employee-form';
+import { EmployeeFormService, employeeFormOf, mayConfigureEmployeeForm } from './employee-form';
 
 const storeKey = (key: FormKey) => `form:${key}`;
 
@@ -82,7 +82,8 @@ export class FormsService {
     if (!form) throw Errors.notFound('Form');
     const customFields = await this.fields.definitions(form.entity, true);
     return this.db.tenant(async (tx) => {
-      const canChange = await isSuperWorkspace(tx, requestContext.tenantActor().membershipId);
+      // Employee forms: also an HR Workspace the Super Workspace allowed to set up the Add Employee form.
+      const canChange = form.entity === 'employee' ? await mayConfigureEmployeeForm(tx) : await isSuperWorkspace(tx, requestContext.tenantActor().membershipId);
       const s = await storedRules(tx, key);
       const by = s.updatedBy ? (await membershipUserNames(tx, [s.updatedBy])).get(s.updatedBy) ?? null : null;
       const extra = key === 'add_employee' ? await employeeFormOf(tx) : null;
@@ -115,7 +116,7 @@ export class FormsService {
     if (bad) throw Errors.validation([{ path: 'fields', message: bad }]);
     await this.db.tenant(async (tx) => {
       const me = requestContext.tenantActor().membershipId;
-      if (!(await isSuperWorkspace(tx, me))) throw Errors.forbidden('Only the Super Workspace sets up forms');
+      if (!(form.entity === 'employee' ? await mayConfigureEmployeeForm(tx) : await isSuperWorkspace(tx, me))) throw Errors.forbidden('Only the Super Workspace sets up forms');
       const before = await storedRules(tx, key);
       await tx.collection('form_settings').upsert(
         { form_key: storeKey(key) },

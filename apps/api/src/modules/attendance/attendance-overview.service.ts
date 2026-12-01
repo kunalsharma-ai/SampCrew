@@ -35,7 +35,7 @@ import { renderTablePdf } from '../../platform/export/table-pdf';
 import { type Cell, toXlsxBook } from '../../platform/export/tabular';
 import { csv } from '../payroll/payroll-common';
 import { Errors } from '../../platform/http/errors';
-import { displayName, fieldById } from '../employees/employee-view';
+import { legalName, fieldById } from '../employees/employee-view';
 import { AttendanceAccessService, type AttendanceViewer } from './attendance-access.service';
 import { AttendanceService } from './attendance.service';
 
@@ -135,7 +135,7 @@ export class AttendanceOverviewService {
       const level: AttendanceViewerLevel = m && v.superMemberships.has(m) ? 'super' : m && v.hrMemberships.has(m) ? 'hr' : 'employee';
       const placed = (e.hr_workspace_id as string | null) ?? CENTRAL_GROUP;
       return {
-        id: e.id, name: displayName(e as never), code: e.employee_code ?? '', level,
+        id: e.id, name: legalName(e as never), code: e.employee_code ?? '', level,
         hrWorkspaceId: (e.hr_workspace_id as string | null) ?? null,
         groups: [...new Set([placed, ...(level === 'hr' && m ? (adminOf.get(m) ?? []) : [])])],
         departmentId: e.current_department_id ?? null, membershipId: m,

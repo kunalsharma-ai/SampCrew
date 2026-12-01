@@ -426,7 +426,7 @@ export class AuthService {
       session: { mfa: actor.mfa, locationPending: data.locationTracking !== 'off' && !located, idleMinutes: (data.tenant!.session_idle_minutes as number | null | undefined) || null },
       client: actor.client ?? 'web',
       tenants,
-      employee: data.employee ? { id: data.employee.id, photoUpdatedAt: data.employee.photo_updated_at?.toISOString() ?? null } : null,
+      employee: data.employee ? { id: data.employee.id, photoUpdatedAt: data.employee.photo_updated_at?.toISOString() ?? null, firstName: data.employee.first_name as string, lastName: (data.employee.last_name as string | null | undefined) ?? null } : null,
       levels: data.levels,
       candidateCrm: data.candidateCrm,
       careerEnquiry: data.careerEnquiry,

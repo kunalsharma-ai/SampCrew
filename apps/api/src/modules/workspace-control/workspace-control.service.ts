@@ -472,9 +472,12 @@ export class WorkspaceControlService {
         const base = await employeeFormOf(tx);
         const fields = { ...base.fields } as Record<string, { visible: boolean; required: boolean; label: string | null; hint: string | null; placeholder: string | null }>;
         const locks: Record<string, FieldState> = {};
-        const current = await companyFieldStates(tx);
+        // The saved rules only: the Add Employee form's default required fields (1 December 2026) stay defaults, so
+        // imports and other hires keep not applying them.
+        const current = await companyFieldStates(tx, { defaults: false });
         for (const f of EMPLOYEE_FORM_FIELDS) {
           if ('locked' in f && f.locked) continue;
+          if (input.fields[f.key] === undefined && !base.fields[f.key as keyof typeof base.fields] && current[f.key] !== 'locked') continue;
           const st = (input.fields[f.key] ?? current[f.key] ?? 'optional') as FieldState;
           const r = fields[f.key] ?? { visible: true, required: false, label: null, hint: null, placeholder: null };
           if (st === 'locked') { locks[f.key] = 'locked'; fields[f.key] = { ...r, visible: true, required: false }; }

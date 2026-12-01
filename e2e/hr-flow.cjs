@@ -63,23 +63,27 @@ function leaveDay() {
   await hr.fill('dialog input[name=firstName]', 'Riya');
   await hr.fill('dialog input[name=lastName]', `Tester ${stamp % 10000}`);
   await hr.fill('dialog input[name=workEmail]', email);
+  // Add Employee asks for the personal phone and personal email by default (1 December 2026).
+  await hr.fill('dialog input[name=personalEmail]', `riya.${stamp}@gmail.example`);
+  await hr.fill('dialog input[name=phone]', `+91 98111 ${String(stamp).slice(-5)}`);
   // The guided hire: personal details, employment, then department and reporting.
   const next = async (label) => { await hr.click(`dialog button:has-text("Next: ${label}")`); await hr.waitForSelector(`dialog h3:has-text("${label}")`); };
   await next('Employment');
   await next('Department & reporting');
-  const sunita = await hr.$eval('dialog select[name=managerEmployeeId]', (s) => [...s.options].find((o) => o.text.startsWith('Sunita Patil'))?.value);
-  await hr.selectOption('dialog select[name=managerEmployeeId]', sunita);
-  await hr.locator('dialog select[name=departmentId]').selectOption({ label: 'Assembly Line' });
+  // The reporting manager is typed by name and linked to the person with that name.
+  await hr.fill('dialog input[name=manager]', 'Sunita Patil');
+  await hr.waitForSelector('dialog >> text=/Linked to Sunita Patil/');
+  await hr.fill('dialog input[name=department]', 'Assembly Line');
   await hr.locator('dialog select[name=locationId]').selectOption({ label: 'Pune Plant' });
   await next('Compensation');
-  await next('Documents');
+  await next('Documentation');
   await next('Attendance & access');
-  await hr.click('dialog label:has-text("Email an invitation")');
-  if (!(await hr.isChecked('dialog input[name=loginMode][value=invite]'))) throw new Error('clicking the invitation option did not select it');
+  if (!(await hr.isChecked('dialog input[name=loginMode][value=welcome]'))) throw new Error('the invitation is not the default');
   await next('Review');
   await hr.click('dialog button[type=submit]');
-  const link = (await hr.locator('code', { hasText: 'accept-invite' }).textContent({ timeout: 10000 }).catch(async (e) => { await hr.screenshot({ path: process.env.SHOT ?? '/tmp/hr-fail.png' }); throw e; })).trim();
-  ok('employee added and invitation queued');
+  const temp = (await hr.getByTestId('temporary-password').textContent({ timeout: 15000 }).catch(async (e) => { await hr.screenshot({ path: process.env.SHOT ?? '/tmp/hr-fail.png' }); throw e; })).trim();
+  await hr.getByRole('button', { name: 'Done' }).click();
+  ok('employee added and the welcome email with a temporary password queued');
   await hr.fill('input[name=q]', 'Riya');
   await hr.press('input[name=q]', 'Enter');
   await hr.click(`text=Riya Tester ${stamp % 10000}`);
@@ -98,8 +102,14 @@ function leaveDay() {
   const ctx = await b.newContext({ viewport: { width: 1360, height: 900 } });
   const joiner = await ctx.newPage();
   watch(joiner, 'joiner');
-  await joiner.goto(link);
-  await joiner.fill('input[name=password]', 'Riya-Tester-2026!');
+  // The joiner signs in with the work email and the temporary password, and chooses their own password first.
+  await joiner.goto(BASE + '/login');
+  await joiner.fill('input[name=email]', email);
+  await joiner.fill('input[name=password]', temp);
+  await joiner.click('button[type=submit]');
+  await joiner.getByText('Choose your password').first().waitFor({ timeout: 15000 });
+  await joiner.fill('input[name=newPassword]', 'Riya-Tester-2026!');
+  await joiner.fill('input[name=confirmPassword]', 'Riya-Tester-2026!');
   await joiner.click('button[type=submit]');
   await joiner.waitForURL((u) => u.pathname === '/', { timeout: 15000 });
   // The onboarding checklist has its own tab (a joiner may also have HR tasks, such as documents to upload, which open first).

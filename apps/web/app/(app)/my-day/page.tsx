@@ -1,3 +1,4 @@
+import { dashboardName } from '@crew/contracts';
 import type { AttendanceCalendarMonth, HolidayGreetings, TeamStatusView } from '@crew/contracts';
 import { HolidayGreetingBanner } from '@/components/holiday-greeting';
 import type { EmployeeHome } from '@crew/contracts';
@@ -52,7 +53,7 @@ export default async function MyDayPage() {
   ]) : [null, null];
   return (
     <div data-testid="my-day-page" data-level="employee" data-context={context ?? ''}>
-      <PageHeader title={`My Day, ${me.user.fullName.split(' ')[0]}`} eyebrow={`${context === 'super' ? 'Super Workspace' : 'HR Workspace'} · My Day`} description="Your own attendance, leave, requests, approvals and notifications. Nothing about anyone else's work." />
+      <PageHeader title={`My Day, ${dashboardName(me)}`} eyebrow={`${context === 'super' ? 'Super Workspace' : 'HR Workspace'} · My Day`} description="Your own attendance, leave, requests, approvals and notifications. Nothing about anyone else's work." />
       <HolidayGreetingBanner greetings={greetings} />
       <div className="grid gap-5">
         {summary && summary.toDecide > 0 && (
@@ -64,7 +65,7 @@ export default async function MyDayPage() {
             <span className="inline-flex items-center gap-1 text-[0.8125rem] font-semibold text-accent">Review <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" /></span>
           </Link>
         )}
-        {me.employee && <EmployeeHomeView home={home} today={today} balances={balances} rewards={rewards} calendar={calendar} attendanceCalendar={attendanceCalendar} renderedAt={renderedAt} firstName={me.user.fullName.split(" ")[0]} teamMoods={teamMoods(team, true)} teamName={team?.departments[0]?.name} />}
+        {me.employee && <EmployeeHomeView home={home} today={today} balances={balances} rewards={rewards} calendar={calendar} attendanceCalendar={attendanceCalendar} renderedAt={renderedAt} firstName={dashboardName(me)} teamMoods={teamMoods(team, true)} teamName={team?.departments[0]?.name} />}
         {requests && (
           <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
             <section aria-labelledby="my-requests" className="rounded-2xl border border-border bg-surface p-5 shadow-card" data-testid="my-day-requests">

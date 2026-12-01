@@ -157,7 +157,8 @@ let current;
     await dialog.getByText('"Line Quality Coach" is new: it is added to your designations with this hire').waitFor();
     await dialog.getByRole('button', { name: 'Next: Department & reporting' }).click();
     await dialog.locator('h3', { hasText: 'Department & reporting' }).waitFor();
-    await dialog.locator('select[name=departmentId]').selectOption({ label: 'Assembly Line' });
+    // The department is typed, with the workspace's departments as suggestions (Add Employee redesign).
+    await dialog.locator('input[name=department]').fill('Assembly Line');
     await dialog.getByRole('button', { name: 'Save and finish later' }).click();
     await dialog.waitFor({ state: 'detached' });
     const drafts = hr.locator('[aria-label="Unfinished hires"]');
@@ -168,20 +169,22 @@ let current;
 
     await hr.getByRole('button', { name: 'Resume hiring Sunaina Patil' }).click();
     await dialog.locator('h3', { hasText: 'Department & reporting' }).waitFor();
-    expect((await dialog.locator('select[name=departmentId] option:checked').textContent()) === 'Assembly Line', 'department lost from the draft');
+    expect((await dialog.locator('input[name=department]').inputValue()) === 'Assembly Line', 'department lost from the draft');
     await dialog.getByRole('button', { name: 'Next: Compensation' }).click();
-    await dialog.getByRole('button', { name: 'Next: Documents' }).click();
+    await dialog.getByRole('button', { name: 'Next: Documentation' }).click();
     const doc = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'crew-')), 'offer-letter.txt');
     fs.writeFileSync(doc, 'Offer letter for Sunaina Patil\n');
     await dialog.getByLabel('Attach documents').setInputFiles(doc);
     await dialog.getByRole('combobox', { name: 'Category for offer-letter.txt' }).waitFor();
     expect((await dialog.getByRole('combobox', { name: 'Category for offer-letter.txt' }).inputValue()) === 'offer_letter', 'category not guessed from the file name');
     await dialog.getByRole('button', { name: 'Next: Attendance & access' }).click();
+    // This hire is added without the welcome email (the invitation has its own flow, e2e/add-employee-flow.cjs).
+    await dialog.getByText('Add without inviting').click();
     await dialog.getByRole('button', { name: 'Next: Review' }).click();
     await dialog.getByText('No existing record matches this person.').waitFor();
-    await dialog.getByText('Assembly Line ·').waitFor();
+    await dialog.getByTestId('hire-review').getByText('Assembly Line', { exact: true }).waitFor();
     await dialog.getByText('Line Quality Coach (new)').waitFor();
-    await dialog.getByText(/^1996-03-15 · \d+ on joining$/).waitFor();
+    await dialog.getByText(/^1996-03-15 \(\d+ on joining\)$/).waitFor();
     await dialog.locator('button[type=submit]').click();
     await hr.waitForURL(/\/employees\/[0-9a-f-]{36}$/, { timeout: 15000 });
     await hr.getByRole('heading', { name: 'Sunaina Patil' }).waitFor();
@@ -199,6 +202,10 @@ let current;
     await dialog.getByText('Someone already working here').click();
     await dialog.locator('input[name=firstName]').fill('Kavita');
     await dialog.locator('input[name=lastName]').fill(`Rane ${stamp}`);
+    // Add Employee asks for the personal phone and both emails by default (1 December 2026).
+    await dialog.locator('input[name=phone]').fill(`+91 98765 ${stamp.padStart(5, '0')}`);
+    await dialog.locator('input[name=workEmail]').fill(`kavita.${stamp}@demo.crew.local`);
+    await dialog.locator('input[name=personalEmail]').fill(`kavita.${stamp}@gmail.example`);
     await dialog.getByRole('button', { name: 'Next: Employment' }).click();
     await dialog.locator('h3', { hasText: 'Employment' }).waitFor();
     expect((await dialog.locator('input[name=dateOfJoining]').getAttribute('max')) === new Date().toISOString().slice(0, 10), 'an existing employee could join in the future');
@@ -209,13 +216,14 @@ let current;
     await dialog.locator('input[name=designation]').fill('machine operator');
     // Leave is never typed in at registration (27 Nov feedback): quantities are set in Leave management afterwards.
     expect((await dialog.getByTestId('hire-leave').count()) === 0, 'the registration form still asks for leave days');
-    for (const label of ['Department & reporting', 'Compensation', 'Documents', 'Attendance & access']) {
+    for (const label of ['Department & reporting', 'Compensation', 'Documentation', 'Attendance & access']) {
       await dialog.getByRole('button', { name: `Next: ${label}` }).click();
       await dialog.locator('h3', { hasText: label }).waitFor();
     }
-    expect((await dialog.locator('select[name=onboardingTemplateId]').inputValue()) === 'none', 'an existing employee got the joining checklist');
+    await dialog.getByText('Add without inviting').click();
     await dialog.getByRole('button', { name: 'Next: Review' }).click();
-    await dialog.getByText(`Already working here since 2019-04-01 · code KR-${stamp} · confirmed 2019-10-01`).waitFor();
+    await dialog.getByText('2019-04-01 (already working here)').waitFor();
+    await dialog.getByTestId('hire-review').getByText(`KR-${stamp}`, { exact: true }).waitFor();
     await dialog.locator('button[type=submit]').click();
     await hr.waitForURL(/\/employees\/[0-9a-f-]{36}$/, { timeout: 15000 });
     await hr.getByRole('heading', { name: `Kavita Rane ${stamp}` }).waitFor();

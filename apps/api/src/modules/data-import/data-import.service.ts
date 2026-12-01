@@ -24,6 +24,7 @@ import {
   type ImportSummary,
   type ImportType,
   LEAVE_FIELD_PREFIX,
+  SALARY_FIELD_PREFIX,
   MASTER_LIST_INFO,
   type MasterList,
   checkFieldValue,
@@ -51,7 +52,8 @@ import { EmployeesService } from '../employees/employees.service';
 import { ProfileService } from '../employees/profile.service';
 import { type ListEntry, listEntries, MasterDataService, matchEntry } from '../master-data/master-data.service';
 import { CandidatesService } from '../recruitment/candidates.service';
-import { employeeAdapter, employeeFieldsWithLeave } from './adapters/employees';
+import { employeeAdapter, employeeFieldsWithExtras } from './adapters/employees';
+import { compensationSettingsOf } from '../employees/compensation.service';
 import { candidateAdapter, clientAdapter, contactAdapter, departmentAdapter, masterAdapter } from './adapters/others';
 import { type Checked, type Doc, type FileIndex, type ImportAdapter, issue, lc, type ListNeed, type Lookups, type MappedRow } from './adapters/types';
 
@@ -243,7 +245,7 @@ export class DataImportService {
   /** Every field a column can be mapped to: the record's own, its custom fields and (employees) leave balances. */
   private async targetFields(tx: TenantTx, type: ImportType, defs?: Doc[]): Promise<ImportField[]> {
     const own = this.adapters[type].fields({ duplicates: 'skip', matchBy: [], addMissingValues: true });
-    const base = type === 'employees' ? employeeFieldsWithLeave(own, await tx.collection('leave_types').find({ archived_at: null }, { sort: { code: 1 } })) : own;
+    const base = type === 'employees' ? employeeFieldsWithExtras(own, await tx.collection('leave_types').find({ archived_at: null }, { sort: { code: 1 } }), await compensationSettingsOf(tx)) : own;
     const custom = (defs ?? (await this.customDefs(tx, type))).map((d): ImportField => ({
       key: `${CUSTOM_FIELD_PREFIX}${d.key as string}`, label: d.label, group: 'Custom fields', customFieldId: d.id,
       kind: d.type === 'date' ? 'date' : ['number', 'decimal', 'currency'].includes(d.type) ? 'number' : d.type === 'email' ? 'email' : d.type === 'phone' ? 'phone' : d.type === 'url' ? 'url' : ['checkbox', 'yes_no'].includes(d.type) ? 'bool' : OPTION_TYPES.includes(d.type) ? (d.type === 'multi_select' ? 'list' : 'choice') : 'text',
@@ -467,9 +469,20 @@ export class DataImportService {
     const mapped = stored.map((s) => this.mapRow(p, s.row, s.cells));
     const file = this.index(p, mapped);
     const summary = emptySummary(stored.length);
+    const kindOf = new Map(p.fields.map((f) => [f.key, f.kind]));
+    const checks = { missingMandatory: 0, invalidEmail: 0, invalidPhone: 0, invalidDate: 0, unrecognizedColumns: ((p.job.mapping ?? []) as Doc[]).filter((m) => !m.field).length };
+    summary.checks = checks;
     const out: Doc[] = [];
     for (let i = 0; i < stored.length; i++) {
       const { c, status, decision } = this.checkRow(p, mapped[i]!, file, stored[i]!.decision ?? null);
+      const kinds = new Set<string>();
+      for (const x of c.issues) {
+        if (/^(Missing mandatory field|Enter the|.* is required$)/.test(x.message)) kinds.add('missingMandatory');
+        else if (x.level === 'error' && kindOf.get(x.field) === 'email') kinds.add('invalidEmail');
+        else if (x.level === 'error' && kindOf.get(x.field) === 'phone') kinds.add('invalidPhone');
+        else if (x.level === 'error' && kindOf.get(x.field) === 'date') kinds.add('invalidDate');
+      }
+      for (const k of kinds) checks[k as keyof typeof checks]++;
       summary[status === 'valid' ? 'valid' : status === 'warning' ? 'warnings' : status === 'error' ? 'errors' : 'duplicates']++;
       if (status === 'valid' || status === 'warning') summary.new++;
       if (status === 'duplicate' && decision === 'create') summary.new++;
@@ -847,6 +860,7 @@ export class DataImportService {
           return `${values.slice(0, 40).join(', ')}${values.length > 40 ? ` and ${values.length - 40} more (Settings > Master data)` : ''}`;
         }
         if (f.key.startsWith(LEAVE_FIELD_PREFIX)) return 'Days available today, such as 12 or 7.5';
+        if (f.key.startsWith(SALARY_FIELD_PREFIX)) return 'The monthly amount, such as 25000 or 25000.50';
         return ({ date: 'A date: 2021-04-05 or 05/04/2021 (day first)', email: 'An email address', phone: 'A phone number with the country code for numbers outside India', number: 'A number', bool: 'Yes or No', url: 'A full web address (https://...)', list: 'Several values separated by ;' } as Record<string, string>)[f.kind] ?? 'Text';
       };
       const instructions: Cell[][] = [['Column', 'Required', 'Group', 'What to enter', 'Allowed values or format']];

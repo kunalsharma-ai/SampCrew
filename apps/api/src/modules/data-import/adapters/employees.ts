@@ -10,6 +10,13 @@ import {
   type ImportField,
   LEAVE_FIELD_PREFIX,
   MARITAL_STATUSES,
+  matchPersonByName,
+  MONEY_TEXT,
+  type PersonOption,
+  SALARY_FIELD_PREFIX,
+  salaryBreakupInput,
+  type CompensationComponent,
+  type CompensationSettingsInput,
   parseSheetDate,
   phoneError,
   sheetChoice,
@@ -19,7 +26,9 @@ import type { AuthzService } from '../../../platform/authz/authz.service';
 import { grantsFor } from '../../../platform/authz/policy';
 import type { MongoService as DatabaseService, TenantTx } from '../../../platform/database/mongo.service';
 import type { AssetsService } from '../../assets/assets.service';
+import { compensationSettingsOf } from '../../employees/compensation.service';
 import { EMPLOYEE_FIELDS } from '../../employees/employee-attrs';
+import { displayName } from '../../employees/employee-view';
 import type { EmployeesService } from '../../employees/employees.service';
 import type { ProfileService } from '../../employees/profile.service';
 import { listValue } from './lists';
@@ -42,7 +51,14 @@ interface EmployeeLookups extends Lookups {
   assets: Map<string, Doc>;
   /** Current job details of matched people, for updates. */
   jobs: Map<string, Doc>;
+  /** Everyone working here, by legal and preferred name, for managers typed by name. */
+  people: PersonOption[];
+  /** The company's salary components and pay days, for salary columns. */
+  salary: CompensationSettingsInput;
 }
+
+/** Fields the Add Employee form asks for by default; a new person imported without them is flagged. */
+const ADD_EMPLOYEE_REQUIRED = [['lastName', 'Last name'], ['phone', 'Personal phone number'], ['workEmail', 'Work email'], ['personalEmail', 'Personal email']] as const;
 
 const today = () => new Date().toISOString().slice(0, 10);
 const PLACEMENT = ['department', 'designation', 'location', 'managerCode', 'employmentType', 'grade'] as const;
@@ -58,7 +74,7 @@ export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService
       const s = await deps.authz.subject(tx);
       const visibleFilter = await deps.authz.filter('employees:read', EMPLOYEE_FIELDS, tx);
       const visible = new Set((await tx.collection('employees').find(visibleFilter, { projection: { _id: 1 } })).map((e) => e.id as string));
-      const people = await tx.collection('employees').find({ erased_at: null }, { projection: { employee_code: 1, work_email: 1, personal_email: 1, phone: 1, status: 1, first_name: 1, last_name: 1 } });
+      const people = await tx.collection('employees').find({ erased_at: null }, { projection: { employee_code: 1, work_email: 1, personal_email: 1, phone: 1, status: 1, first_name: 1, last_name: 1, preferred_name: 1 } });
       const lk: EmployeeLookups = {
         ...base,
         entities: await tx.collection('legal_entities').find({ archived_at: null }),
@@ -71,6 +87,8 @@ export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService
         maySetLeave: grantsFor(s, 'leave:approve').length > 0,
         assets: new Map((await tx.collection('assets').find({ archived_at: null }, { projection: { asset_code: 1, status: 1, name: 1 } })).map((a) => [lc(a.asset_code), a])),
         jobs: new Map(),
+        people: people.filter((e) => e.status !== 'exited').flatMap((e) => [...new Set([`${e.first_name} ${e.last_name ?? ''}`.trim(), displayName(e as never)])].map((name) => ({ id: e.id as string, name, code: (e.employee_code as string | null) ?? null, email: (e.work_email as string | null) ?? null }))),
+        salary: await compensationSettingsOf(tx),
       };
       for (const e of people) {
         const p: Person = {
@@ -184,6 +202,42 @@ export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService
         }
       }
 
+      // Reporting manager and HR manager typed by name (Add Employee redesign): linked when the name is someone's,
+      // otherwise kept as written.
+      const byName = (f: 'managerName' | 'hrManagerName'): { id?: string; name?: string } => {
+        const typed = (v[f] ?? '').replace(/\s+/g, ' ').trim();
+        if (!typed) return {};
+        const m = matchPersonByName(typed, lk.people);
+        if (m.person) return { id: m.person.id };
+        if (new Set(m.ambiguous.map((p) => p.id)).size > 1) { err(f, `More than one person is called ${typed}`, `Write their employee ID after the name, such as ${m.ambiguous[0]!.name} (${m.ambiguous[0]!.code})`); return {}; }
+        if (m.ambiguous.length) return { id: m.ambiguous[0]!.id };
+        if (f === 'managerName' && lc(typed) === lc([first, last].filter(Boolean).join(' '))) { err(f, 'Someone cannot report to themselves'); return {}; }
+        warn(f, `${typed} is not in SampCrew yet: the name is kept as written`, 'It is linked to their record when they are added earlier in this file or later by name');
+        return { name: typed };
+      };
+      let managerName: string | undefined;
+      if (v.managerName) {
+        if (v.managerCode) warn('managerName', 'The reporting manager employee ID is used; the name is ignored');
+        else {
+          // An employee ID written in the manager column (older files) links like the ID column, in SampCrew or this file.
+          const typed = v.managerName.trim();
+          const codeOf = lc(/\(([^)]+)\)\s*$/.exec(typed)?.[1] ?? typed);
+          const known = lk.byCode.get(codeOf);
+          const inFile = file.get('employeeCode')?.get(codeOf)?.[0];
+          if (codeOf === lc(code)) err('managerName', 'Someone cannot report to themselves');
+          else if (known && known.status !== 'exited' && known.visible) managerEmployeeId = known.id;
+          else if (!known && inFile) { managerRow = inFile; c.after.push(inFile); }
+          else { const m = byName('managerName'); if (m.id) managerEmployeeId = m.id; managerName = m.name; }
+        }
+      }
+      const hr = byName('hrManagerName');
+      let probationMonths: number | undefined;
+      if (v.probationMonths) {
+        const n = Number(v.probationMonths.replace(/\s*months?$/i, ''));
+        if (!Number.isInteger(n) || n < 0 || n > 24) err('probationMonths', `${v.probationMonths} is not a number of months`, 'Use a whole number from 0 to 24');
+        else probationMonths = n;
+      }
+
       // Dates and choices.
       const date = (f: string) => {
         if (!v[f]) return undefined;
@@ -194,6 +248,7 @@ export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService
       const dateOfJoining = date('dateOfJoining');
       const dateOfBirth = date('dateOfBirth');
       const confirmationDate = date('confirmationDate');
+      const salaryFrom = date('salaryEffectiveFrom');
       if (!updating && !v.dateOfJoining) err('dateOfJoining', 'Enter the date of joining');
       if (dateOfJoining && dateOfJoining > today() && !updating) warn('dateOfJoining', 'The joining date is in the future: they are added as pre-boarding');
       if (updating && dateOfJoining && job && job.date_of_joining !== dateOfJoining) warn('dateOfJoining', `The joining date in SampCrew (${job.date_of_joining}) is kept`);
@@ -211,6 +266,11 @@ export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService
       if (v.phone && entity) {
         const bad = phoneError(v.phone, entity.country_code ?? null);
         if (bad) err('phone', bad);
+      }
+      if (v.officePhone && entity) {
+        const bad = phoneError(v.officePhone, entity.country_code ?? null);
+        if (bad) err('officePhone', bad);
+        else if (v.phone && phoneKey(v.phone) === phoneKey(v.officePhone)) err('officePhone', 'The office number is the same as the personal number', 'Leave the office phone empty, or enter a different number');
       }
       if (v.emergencyPhone && entity) {
         const bad = phoneError(v.emergencyPhone, entity.country_code ?? null);
@@ -240,6 +300,27 @@ export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService
       }
       if (openingLeaveBalances.length && updating) warn(Object.keys(v).find((k) => k.startsWith(LEAVE_FIELD_PREFIX))!, 'Leave balances are set only for new people: adjust balances from Leave');
       if (openingLeaveBalances.length && !updating && !lk.maySetLeave) warn(Object.keys(v).find((k) => k.startsWith(LEAVE_FIELD_PREFIX))!, 'Leave balances are not imported: you cannot set leave balances');
+
+      // Salary components, each a monthly amount (Add Employee redesign).
+      let compensation: Doc | undefined;
+      const payCols = Object.entries(v).filter(([f, val]) => f.startsWith(SALARY_FIELD_PREFIX) && val);
+      if (payCols.length) {
+        const lines: Doc[] = [];
+        for (const [f, val] of payCols) {
+          const comp = lk.salary.components.find((x: CompensationComponent) => x.key === f.slice(SALARY_FIELD_PREFIX.length));
+          if (!comp) continue;
+          const amount = val.replace(/[,\s₹$£€]/g, '').replace(/^(inr|rs\.?)/i, '');
+          if (!MONEY_TEXT.test(amount)) { err(f, `${val} is not an amount`, 'Use a monthly amount such as 25000 or 25000.50'); continue; }
+          if (Number(amount) > 0) lines.push({ key: comp.key, label: comp.label, kind: comp.kind, monthly: amount });
+        }
+        if (updating) warn(payCols[0]![0], 'Salaries are set only for new people: revise the salary on their profile');
+        else if (lines.length) {
+          const parsed = salaryBreakupInput.safeParse({ currency: lk.salary.currency, lines, effectiveFrom: salaryFrom ?? dateOfJoining ?? today(), payDayFrom: lk.salary.payDayFrom, payDayTo: lk.salary.payDayTo });
+          if (!parsed.success) err(payCols[0]![0], parsed.error.issues[0]?.message ?? 'The salary breakup is not complete');
+          else if (dateOfJoining && parsed.data.effectiveFrom < dateOfJoining) err('salaryEffectiveFrom', `The salary cannot start before the joining date (${dateOfJoining})`);
+          else compensation = parsed.data;
+        }
+      }
 
       // Assets they hold.
       const assetIds: string[] = [];
@@ -283,10 +364,13 @@ export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService
         designationName: !des && desText ? desText : undefined,
         managerEmployeeId,
         managerRow,
+        managerName,
+        hrManagerEmployeeId: hr.id,
+        hrManagerName: hr.name,
         employmentType,
         grade: v.grade || undefined,
       };
-      c.data = { needs, profile, assetIds, placement, entityId: entity?.id, openingLeaveBalances: lk.maySetLeave ? openingLeaveBalances : [] };
+      c.data = { needs, profile, assetIds, placement, entityId: entity?.id, openingLeaveBalances: lk.maySetLeave ? openingLeaveBalances : [], compensation, probationMonths };
 
       if (updating) {
         const personal: Doc = {};
@@ -296,6 +380,9 @@ export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService
         if (v.workEmail) personal.workEmail = v.workEmail.toLowerCase();
         if (v.personalEmail) personal.personalEmail = v.personalEmail.toLowerCase();
         if (v.phone) personal.phone = v.phone;
+        if (v.officePhone) personal.officePhone = v.officePhone;
+        if (hr.id) Object.assign(personal, { hrManagerEmployeeId: hr.id, hrManagerName: null });
+        else if (hr.name) Object.assign(personal, { hrManagerName: hr.name, hrManagerEmployeeId: null });
         if (dateOfBirth) personal.dateOfBirth = dateOfBirth;
         if (gender) personal.gender = gender;
         c.data.personal = personal;
@@ -313,6 +400,12 @@ export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService
         return c;
       }
 
+      // A new person: the fields Add Employee asks for are flagged when missing (they can be added later).
+      for (const [f, label] of ADD_EMPLOYEE_REQUIRED) {
+        const has = f === 'lastName' ? Boolean(last) : Boolean(v[f]);
+        if (!has) warn(f, `Missing mandatory field: ${label}`, 'They are imported without it; add it on their profile before inviting them');
+      }
+
       // A new person: the same checks as the hire form.
       if (!c.issues.some((i) => i.level === 'error')) {
         const probe = createEmployeeInput.safeParse(hireInput(c, r, first, last, { dateOfJoining, dateOfBirth, confirmationDate, gender, hrWorkspaceId, probeIds: true }));
@@ -320,7 +413,7 @@ export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService
           for (const i of probe.error.issues) {
             const f = String(i.path[0] ?? 'row');
             if (f === 'minorConfirmed') { err('dateOfBirth', i.message, 'Add people who were under 18 when they joined from the hire form, where you confirm the paperwork'); continue; }
-            const field = ({ designationName: 'designation', departmentId: 'department', locationId: 'location', managerEmployeeId: 'managerCode', openingLeaveBalances: 'leave' } as Record<string, string>)[f] ?? f;
+            const field = ({ designationName: 'designation', departmentId: 'department', locationId: 'location', managerEmployeeId: 'managerCode', openingLeaveBalances: 'leave', compensation: 'salaryEffectiveFrom', hrManagerEmployeeId: 'hrManagerName' } as Record<string, string>)[f] ?? f;
             err(field, i.message);
           }
         }
@@ -401,6 +494,7 @@ function hireInput(c: Checked, r: MappedRow, first: string, last: string, h: Doc
     ...(v.workEmail ? { workEmail: v.workEmail.toLowerCase() } : {}),
     ...(v.personalEmail ? { personalEmail: v.personalEmail.toLowerCase() } : {}),
     ...(v.phone ? { phone: v.phone } : {}),
+    ...(v.officePhone ? { officePhone: v.officePhone } : {}),
     ...(h.dateOfBirth ? { dateOfBirth: h.dateOfBirth } : {}),
     ...(h.gender ? { gender: h.gender } : {}),
     dateOfJoining: h.dateOfJoining,
@@ -412,15 +506,26 @@ function hireInput(c: Checked, r: MappedRow, first: string, last: string, h: Doc
     ...(p.designationId ? { designationId: p.designationId } : p.designationName ? { designationName: p.designationName } : {}),
     ...(p.managerEmployeeId ? { managerEmployeeId: p.managerEmployeeId } : p.managerRow !== undefined && probe ? { managerEmployeeId: fake } : {}),
     ...(p.grade ? { grade: p.grade } : {}),
+    ...(!p.managerEmployeeId && p.managerRow === undefined && p.managerName ? { managerName: p.managerName } : {}),
+    ...(p.hrManagerEmployeeId ? { hrManagerEmployeeId: p.hrManagerEmployeeId } : p.hrManagerName ? { hrManagerName: p.hrManagerName } : {}),
+    ...(c.data.compensation ? { compensation: c.data.compensation } : {}),
     ...(c.data.openingLeaveBalances?.length ? { openingLeaveBalances: c.data.openingLeaveBalances } : {}),
     ...(h.hrWorkspaceId !== undefined ? { hrWorkspaceId: h.hrWorkspaceId } : {}),
-    probationMonths: 6,
+    probationMonths: c.data.probationMonths ?? 6,
+    form: 'import',
     loginMode: 'none',
     onboardingTemplateId: null,
   };
 }
 
-export const employeeFieldsWithLeave = (fields: ImportField[], leaveTypes: Doc[]): ImportField[] => [
-  ...fields,
+/** The employee fields plus a column per leave type (balance today) and per salary component (monthly amount). */
+export const employeeFieldsWithExtras = (fields: ImportField[], leaveTypes: Doc[], salary?: Pick<CompensationSettingsInput, 'components'>): ImportField[] => [
+  ...fields.filter((f) => f.key !== 'salaryEffectiveFrom'),
+  ...(salary?.components ?? []).filter((c) => c.enabled).map((c): ImportField => ({
+    key: `${SALARY_FIELD_PREFIX}${c.key}`, label: `${c.label} (monthly)`, group: 'Compensation', kind: 'number',
+    synonyms: [c.label, `${c.label} monthly`, `${c.label} per month`, `${c.label} amount`, c.key, ...(c.key === 'hra' ? ['house rent allowance'] : c.key === 'basic' ? ['basic salary', 'basic pay'] : c.key === 'special' ? ['special allowance'] : c.key === 'kra' ? ['kra', 'performance pay', 'variable pay'] : [])],
+    example: c.key === 'basic' ? '25000' : c.key === 'hra' ? '10000' : '', help: `${c.kind === 'deduction' ? 'Deducted' : 'Paid'} each month. Set the components in Settings > Salary components.`,
+  })),
+  ...fields.filter((f) => f.key === 'salaryEffectiveFrom'),
   ...leaveTypes.map((t) => ({ key: `${LEAVE_FIELD_PREFIX}${String(t.code).toUpperCase()}`, label: `Leave balance: ${t.name as string} (${String(t.code).toUpperCase()})`, group: 'Leave balances today', kind: 'number' as const, synonyms: [`${t.code} balance`, `${t.name} balance`, `leave ${t.code}`, String(t.code), String(t.name)], help: 'Days available today' })),
 ];

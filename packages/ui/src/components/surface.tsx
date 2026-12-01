@@ -149,10 +149,10 @@ export function Skeleton({ className }: { className?: string }) {
 
 const ALERT_ICON = { info: Info, warning: AlertTriangle, danger: XCircle, success: CheckCircle2 } as const;
 
-export function Alert({ tone = 'info', title, children, className }: { tone?: 'info' | 'warning' | 'danger' | 'success'; title?: ReactNode; children?: ReactNode; className?: string }) {
+export function Alert({ tone = 'info', title, children, className, 'data-testid': testId }: { tone?: 'info' | 'warning' | 'danger' | 'success'; title?: ReactNode; children?: ReactNode; className?: string; 'data-testid'?: string }) {
   const Glyph = ALERT_ICON[tone];
   return (
-    <div role={tone === 'danger' ? 'alert' : 'status'} className={cn('flex gap-2.5 rounded-md border px-4 py-3 text-[0.8125rem]', tones[tone], 'border-current/15', className)}>
+    <div role={tone === 'danger' ? 'alert' : 'status'} data-testid={testId} className={cn('flex gap-2.5 rounded-md border px-4 py-3 text-[0.8125rem]', tones[tone], 'border-current/15', className)}>
       <Glyph className="mt-px size-4 shrink-0" aria-hidden />
       <div className="min-w-0 flex-1">
         {title && <div className="font-semibold">{title}</div>}

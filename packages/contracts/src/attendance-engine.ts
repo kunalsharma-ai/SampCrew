@@ -35,6 +35,11 @@ export interface ShiftRule {
   overtimeEnabled: boolean;
   /** Overtime below this is ignored. */
   overtimeMinMinutes: number;
+  /**
+   * Flexible timing (1 December 2026): the person may start any time up to this many minutes after the start, and is
+   * expected to stay the shift's length from when they started. Late only after the window (and grace). 0: fixed.
+   */
+  flexMinutes?: number;
 }
 
 export interface EnginePunch {
@@ -195,21 +200,26 @@ export function computeDay(input: DayInput): DayResult {
   let late = 0;
   let early = 0;
   if (s && !isOff && firstIn !== null) {
-    const start = fromLocal(input.workDate, s.startMinutes, tz);
+    const flex = Math.max(0, s.flexMinutes ?? 0);
+    const windowStart = fromLocal(input.workDate, s.startMinutes, tz);
+    // A flexible timing starts when the person arrived, within the window; a fixed one at the shift start.
+    const start = flex ? Math.min(Math.max(firstIn, windowStart), windowStart + flex * 60_000) : windowStart;
     const end = start + shiftLength(s) * 60_000;
-    const lateBy = mins(firstIn - start);
+    const lateBy = mins(firstIn - (windowStart + flex * 60_000));
     // Half-day leave in the first half excuses a late start; in the second half it excuses leaving early.
     if (lateBy > s.graceLateMinutes && part !== 'first_half') {
       late = lateBy;
       flags.add('late');
-      explanation.push(`Arrived at ${clock(firstIn)}, ${lateBy} minutes after the shift start of ${fmtHhmm(s.startMinutes)} (grace ${s.graceLateMinutes} min).`);
+      explanation.push(flex
+        ? `Arrived at ${clock(firstIn)}, ${lateBy} minutes after the flexible start window closed at ${fmtHhmm((s.startMinutes + flex) % 1440)} (grace ${s.graceLateMinutes} min).`
+        : `Arrived at ${clock(firstIn)}, ${lateBy} minutes after the shift start of ${fmtHhmm(s.startMinutes)} (grace ${s.graceLateMinutes} min).`);
     }
     if (lastOut !== null) {
       const earlyBy = mins(end - lastOut);
       if (earlyBy > s.graceEarlyMinutes && part !== 'second_half') {
         early = earlyBy;
         flags.add('early_leave');
-        explanation.push(`Left at ${clock(lastOut)}, ${earlyBy} minutes before the shift end of ${fmtHhmm(s.endMinutes)} (grace ${s.graceEarlyMinutes} min).`);
+        explanation.push(`Left at ${clock(lastOut)}, ${earlyBy} minutes before ${flex ? `their day ended at ${clock(end)}` : `the shift end of ${fmtHhmm(s.endMinutes)}`} (grace ${s.graceEarlyMinutes} min).`);
       }
     }
   }

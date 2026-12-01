@@ -7,7 +7,7 @@ import { requestContext } from '../../platform/context/request-context';
 import { MongoService as DatabaseService, type TenantTx } from '../../platform/database/mongo.service';
 import { Errors } from '../../platform/http/errors';
 import { EMPLOYEE_FIELDS } from '../employees/employee-attrs';
-import { displayName, employeeNames, fieldById, memberNames } from '../employees/employee-view';
+import { legalName, employeeNames, fieldById, memberNames } from '../employees/employee-view';
 import { attrsOf, talentEmployee } from '../talent/talent-common';
 
 export const RULES_VERSION = 'attrition-rules-v1';
@@ -123,7 +123,7 @@ export class InsightsService {
           const sc = latest.get(e.id)!;
           const rv = reviewDocs.find((x) => x.employee_id === e.id && x.score_id === sc.id);
           return {
-            employeeId: e.id, name: displayName(e as never), department: departments.get(e.current_department_id) ?? null, score: sc.score, band: sc.band, factors: sc.factors,
+            employeeId: e.id, name: legalName(e as never), department: departments.get(e.current_department_id) ?? null, score: sc.score, band: sc.band, factors: sc.factors,
             computedOn: sc.computed_on, reviewOutcome: rv?.outcome ?? null, reviewedAt: rv?.created_at ?? null,
           };
         })

@@ -23,6 +23,7 @@ import { employeeAttrs } from '../employees/employee-attrs';
 import { listEntries } from '../master-data/master-data.service';
 import { candidateScopeFilter } from '../recruitment/recruitment-common';
 import { isSuperWorkspace } from '../communication/identity';
+import { mayConfigureEmployeeForm } from '../employees/employee-form';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Doc = Record<string, any>;
@@ -166,8 +167,8 @@ export class CustomFieldsService {
 
   async create(input: z.infer<typeof customFieldInput>) {
     return this.db.tenant(async (tx) => {
-      await this.requireSuper(tx);
-      return this.createIn(tx, input);
+      await this.requireSuper(tx, input.entity);
+      return this.createIn(tx, input, undefined, true);
     });
   }
 
@@ -176,18 +177,26 @@ export class CustomFieldsService {
    * hides, orders or removes fields. HR Workspaces fill the fields in. (A data import that adds a column as a new
    * field goes through createIn, under the import's own permission.)
    */
-  private async requireSuper(tx: TenantTx) {
-    await this.authz.require('fields:manage', undefined, tx);
+  private async requireSuper(tx: TenantTx, entity?: string | ((tx: TenantTx) => Promise<string | undefined>)) {
     const actor = requestContext.get()?.actor;
+    const kind = typeof entity === 'function' ? await entity(tx) : entity;
+    // Employee fields: an HR Workspace the Super Workspace allowed to set up the Add Employee form (1 December 2026).
+    if (kind === 'employee' && actor?.kind === 'user' && !(await isSuperWorkspace(tx, requestContext.tenantActor().membershipId)) && (await mayConfigureEmployeeForm(tx))) return;
+    await this.authz.require('fields:manage', undefined, tx);
     if (!actor || actor.kind !== 'user' || !(await isSuperWorkspace(tx, requestContext.tenantActor().membershipId))) {
       throw Errors.forbidden('Only the Super Workspace sets up forms and their fields (Settings > Form management)');
     }
   }
 
+  /** The kind of record a field belongs to, read when its access is checked. */
+  private entityOf(id: string) {
+    return async (tx: TenantTx) => ((await tx.collection('custom_fields').findOne({ id }, { projection: { entity: 1 } }))?.entity as string | undefined);
+  }
+
   /** create() inside a transaction the caller holds (a data import adds a field while it saves the column mapping). */
-  async createIn(tx: TenantTx, input: z.infer<typeof customFieldInput>, via?: string) {
+  async createIn(tx: TenantTx, input: z.infer<typeof customFieldInput>, via?: string, checked = false) {
     {
-      await this.authz.require('fields:manage', undefined, tx);
+      if (!checked) await this.authz.require('fields:manage', undefined, tx);
       const key = input.key ?? fieldKeyFromLabel(input.label);
       if (await tx.collection('custom_fields').exists({ entity: input.entity, key })) throw Errors.validation([{ path: input.key ? 'key' : 'label', message: `A field with the key ${key} already exists on ${CUSTOM_FIELD_ENTITY_LABEL[input.entity]}` }]);
       await this.validateRoles(tx, [...input.viewRoles, ...input.editRoles]);
@@ -211,7 +220,7 @@ export class CustomFieldsService {
 
   async update(id: string, input: z.infer<typeof customFieldUpdate>) {
     return this.db.tenant(async (tx) => {
-      await this.requireSuper(tx);
+      await this.requireSuper(tx, this.entityOf(id));
       const before = await tx.collection('custom_fields').findOne({ id });
       if (!before) throw Errors.notFound('Field');
       await this.ownField(tx, before);
@@ -265,7 +274,7 @@ export class CustomFieldsService {
 
   async archive(id: string, archived: boolean) {
     return this.db.tenant(async (tx) => {
-      await this.requireSuper(tx);
+      await this.requireSuper(tx, this.entityOf(id));
       const f = await tx.collection('custom_fields').findOne({ id });
       if (!f) throw Errors.notFound('Field');
       await this.ownField(tx, f);
@@ -278,7 +287,7 @@ export class CustomFieldsService {
   /** Deletes a field that never held a value. Fields with values must be archived, so no history is lost. */
   async remove(id: string) {
     return this.db.tenant(async (tx) => {
-      await this.requireSuper(tx);
+      await this.requireSuper(tx, this.entityOf(id));
       const f = await tx.collection('custom_fields').findOne({ id });
       if (!f) throw Errors.notFound('Field');
       await this.ownField(tx, f);
@@ -292,7 +301,7 @@ export class CustomFieldsService {
 
   async reorder(input: z.infer<typeof customFieldReorder>) {
     return this.db.tenant(async (tx) => {
-      await this.requireSuper(tx);
+      await this.requireSuper(tx, input.entity);
       const rows = await tx.collection('custom_fields').find({ entity: input.entity }, { projection: { _id: 1 } });
       const known = new Set(rows.map((r) => r.id as string));
       if (input.ids.some((x) => !known.has(x)) || new Set(input.ids).size !== input.ids.length) throw Errors.badRequest('invalid_order', 'The list must name fields of this form, once each');

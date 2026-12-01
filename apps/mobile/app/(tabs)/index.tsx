@@ -1,4 +1,4 @@
-import { workspaceLevelLabel, type HolidayGreetings } from '@crew/contracts';
+import { workspaceLevelLabel, dashboardName, type HolidayGreetings } from '@crew/contracts';
 import { HolidayGreetingCard } from '../../src/ui/holiday-greeting';
 import { AttendanceMonthCard } from '../../src/ui/attendance-calendar';
 import { useRouter } from 'expo-router';
@@ -73,7 +73,7 @@ export default function Home() {
     return reload();
   });
 
-  const firstName = me?.user.fullName.split(' ')[0] ?? '';
+  const firstName = (me ? dashboardName(me) : '');
   const level = app?.levelLabel ?? (me ? workspaceLevelLabel(me.levels, { withName: true }) : undefined);
   const toAck = data?.news?.filter((a) => a.requiresAck && !a.acknowledgedAt).length ?? 0;
   const leaveDays = data?.balances?.reduce((sum, b) => sum + Number(b.available ?? 0), 0);

@@ -2,7 +2,7 @@ import { type CustomFieldDefinition, EMPLOYEE_COLUMNS_CATALOGUE, EMPLOYEE_SORTS,
 import { PageHeader } from '@crew/ui';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import type { EmployeeFormSettings } from '@crew/contracts';
+import type { CompensationSettings, EmployeeFormSettings } from '@crew/contracts';
 import { load, loadOptional } from '@/lib/api';
 import type { AssignOptions } from '../onboarding-documents/types';
 import type { AssetList } from '../assets/types';
@@ -81,10 +81,11 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
     canHire ? loadOptional<WorkspaceLimits>('/workspace-limits') : null,
   ]);
   // The Super Workspace's Add Employee form rules and the onboarding document library (issue #89).
-  const [employeeForm, onboardingOptions] = canHire ? await Promise.all([
+  const [employeeForm, onboardingOptions, salary] = canHire ? await Promise.all([
     loadOptional<EmployeeFormSettings>('/employee-form'),
     me.features.includes('documents') ? loadOptional<AssignOptions>('/onboarding-documents/assign-options') : null,
-  ]) : [null, null];
+    loadOptional<CompensationSettings>('/compensation/settings'),
+  ]) : [null, null, null];
   // Bulk changes: for people who change others' records (not only their own).
   const beyondOwn = (perm: string) => !!me.permissions[perm] && me.permissions[perm] !== 'own';
   const canMove = beyondOwn('employees:lifecycle');
@@ -156,6 +157,7 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
         employeeForm={employeeForm}
         hireFields={hireFields}
         onboardingOptions={onboardingOptions}
+        salary={salary}
         canImport={can(me, 'imports:run') && me.features.includes('data_import')}
       />
     </>

@@ -3,6 +3,14 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import {
   attendanceRegistrationInput,
+  bulkInviteInput,
+  type BulkInviteInput,
+  salaryBreakupInput,
+  type SalaryBreakupInput,
+  compensationSettingsInput,
+  type CompensationSettingsInput,
+  inviteInput,
+  type InviteInput,
   confirmInput,
   employeeLoginActionInput,
   employeeLoginInput,
@@ -26,6 +34,7 @@ import { UuidPipe, ZodPipe } from '../../platform/http/zod';
 import { Doc } from '../../platform/openapi/openapi';
 import { sendFile } from '../../platform/export/tabular';
 import { AssetsService } from '../assets/assets.service';
+import { CompensationService } from './compensation.service';
 import { EmployeesService } from './employees.service';
 
 const linkInput = z.object({ membershipId: z.uuid() });
@@ -70,6 +79,7 @@ export class EmployeesController {
   constructor(
     private readonly employees: EmployeesService,
     private readonly assets: AssetsService,
+    private readonly compensation: CompensationService,
   ) {}
 
   @Get()
@@ -151,6 +161,43 @@ export class EmployeesController {
     // Add Employee (issue #91): the custom employee fields the Super Workspace made required are checked even when the
     // form sent none. Imports and offers create employees without them and fill them in later.
     return this.employees.create({ ...body, customFields: body.customFields ?? {} }, assetIds.length ? (tx, id) => this.assets.assignAtHire(tx, id, assetIds, 'Handed over when they were added') : undefined);
+  }
+
+  @Post('invitations')
+  @HttpCode(200)
+  @RequirePermission('employees:update')
+  @Doc({ summary: 'Send the welcome email with a temporary password to many people at once (after an import), optionally asking each for onboarding documents', body: bulkInviteInput })
+  bulkInvite(@Body(new ZodPipe(bulkInviteInput)) body: BulkInviteInput) {
+    return this.employees.bulkInvite(body);
+  }
+
+  @Post(':id/invitation')
+  @HttpCode(200)
+  @RequirePermission('employees:update')
+  @Doc({ summary: 'Send (or send again) the welcome email: the sign-in name, a new temporary password, how to sign in and the documents to upload. To the work email, the personal email or both', body: inviteInput })
+  invite(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(inviteInput)) body: InviteInput) {
+    return this.employees.invite(id, body.deliverTo);
+  }
+
+  @Get(':id/invitations')
+  @RequirePermission('employees:read')
+  @Doc({ summary: 'The welcome emails sent to this person, with their delivery status' })
+  invitations(@Param('id', UuidPipe) id: string) {
+    return this.employees.invitationHistory(id);
+  }
+
+  @Get(':id/compensation')
+  @RequirePermission('employees:read')
+  @Doc({ summary: 'The salary breakup (current and earlier revisions): HR who add employees and payroll only' })
+  compensationOf(@Param('id', UuidPipe) id: string) {
+    return this.compensation.history(id);
+  }
+
+  @Post(':id/compensation')
+  @RequirePermission('employees:update')
+  @Doc({ summary: 'Revise the salary breakup from a date (the earlier one is kept in the history)', body: salaryBreakupInput })
+  reviseCompensation(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(salaryBreakupInput)) body: SalaryBreakupInput) {
+    return this.compensation.revise(id, body);
   }
 
   @Get(':id')
@@ -308,5 +355,25 @@ export class EmployeesController {
   @Doc({ summary: 'Withdraw a scheduled exit' })
   withdraw(@Param('id', UuidPipe) id: string) {
     return this.employees.withdrawExit(id);
+  }
+}
+
+/** The company's salary components for Compensation on Add Employee (Super Workspace, or an HR Workspace it allowed). */
+@Controller('compensation')
+export class CompensationController {
+  constructor(private readonly compensation: CompensationService) {}
+
+  @Get('settings')
+  @RequirePermission('employees:read')
+  @Doc({ summary: 'The salary components (Basic, HRA, Special, Internet, KRA...), the currency and the usual pay days' })
+  settings() {
+    return this.compensation.settings();
+  }
+
+  @Put('settings')
+  @RequirePermission('employees:read')
+  @Doc({ summary: 'Rename, add, order or switch off salary components (Super Workspace, or an HR Workspace it allowed)', body: compensationSettingsInput })
+  save(@Body(new ZodPipe(compensationSettingsInput)) body: CompensationSettingsInput) {
+    return this.compensation.saveSettings(body);
   }
 }

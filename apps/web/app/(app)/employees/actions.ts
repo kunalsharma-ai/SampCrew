@@ -1,6 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { act, api, apiForm } from '@/lib/api';
+import type { InvitationView } from '@crew/contracts';
 import type { LoginDetails } from '@/lib/types';
 
 const refresh = (id?: string) => {
@@ -101,7 +102,7 @@ export async function completeHireAction(form: FormData) {
   } catch {
     return { ok: false as const, message: 'The form could not be read. Please try again.' };
   }
-  const hired = await act(() => api<{ employee: { id: string }; inviteUrl?: string; login?: { email: string; temporaryPassword: string } }>('/employees', { method: 'POST', body: payload.employee, idempotencyKey: String(form.get('idempotencyKey') ?? crypto.randomUUID()) }));
+  const hired = await act(() => api<{ employee: { id: string }; inviteUrl?: string; login?: { email: string; temporaryPassword: string }; invitation?: InvitationView | null; mailReady?: boolean }>('/employees', { method: 'POST', body: payload.employee, idempotencyKey: String(form.get('idempotencyKey') ?? crypto.randomUUID()) }));
   if (!hired.ok) return hired;
   const id = hired.data!.employee.id;
   const warnings: string[] = [];
@@ -129,7 +130,7 @@ export async function completeHireAction(form: FormData) {
   }
   if (payload.draftId) await act(() => api(`/employees/drafts/${payload.draftId}`, { method: 'DELETE' }));
   refresh();
-  return { ok: true as const, data: { employeeId: id, inviteUrl: hired.data!.inviteUrl ?? null, warnings, login: hired.data!.login ?? null } };
+  return { ok: true as const, data: { employeeId: id, inviteUrl: hired.data!.inviteUrl ?? null, warnings, login: hired.data!.login ?? null, invitation: hired.data!.invitation ? { emails: hired.data!.invitation.emails.map((x) => x.email), mailReady: hired.data!.mailReady !== false } : null } };
 }
 
 // Photo, login and attendance registration (SAMPLEDGE feedback, 2026-11-06) -----------------------------------
@@ -197,11 +198,11 @@ export async function createLocationAction(name: string, legalEntityId: string, 
 }
 
 /** Adds a shift from inside the hire wizard. The code is made from the name, with a number added if it is taken. */
-export async function createShiftAction(name: string, startTime: string, endTime: string) {
+export async function createShiftAction(name: string, startTime: string, endTime: string, flexMinutes = 0) {
   const base = name.toUpperCase().replace(/[^A-Z0-9]+/g, '').slice(0, 8) || 'SHIFT';
-  let r = await act(() => api<{ id: string; name: string; code: string; startTime: string; endTime: string }>('/shifts/templates', { method: 'POST', body: { code: base, name, startTime, endTime } }));
+  let r = await act(() => api<{ id: string; name: string; code: string; startTime: string; endTime: string }>('/shifts/templates', { method: 'POST', body: { code: base, name, startTime, endTime, flexMinutes } }));
   for (let i = 2; !r.ok && r.code === 'shift_exists' && i < 10; i++) {
-    r = await act(() => api<{ id: string; name: string; code: string; startTime: string; endTime: string }>('/shifts/templates', { method: 'POST', body: { code: `${base}${i}`, name, startTime, endTime } }));
+    r = await act(() => api<{ id: string; name: string; code: string; startTime: string; endTime: string }>('/shifts/templates', { method: 'POST', body: { code: `${base}${i}`, name, startTime, endTime, flexMinutes } }));
   }
   revalidatePath('/attendance');
   return r;
@@ -221,6 +222,20 @@ export async function saveEmployeeRecordAction(id: string, values: Record<string
 
 export async function savePageAccessAction(id: string, pages: string[]) {
   const r = await act(() => api(`/employees/${id}/page-access`, { method: 'PUT', body: { pages } }), 'Page access saved');
+  refresh(id);
+  return r;
+}
+
+// Add Employee redesign (1 December 2026): the welcome email and the salary breakup on the profile -----------------
+
+export async function sendInvitationAction(id: string, deliverTo: 'work' | 'personal' | 'both') {
+  const r = await act(() => api<import('@crew/contracts').InviteResult>(`/employees/${id}/invitation`, { method: 'POST', body: { deliverTo } }), 'Invitation sent');
+  refresh(id);
+  return r;
+}
+
+export async function reviseCompensationAction(id: string, body: import('@crew/contracts').SalaryBreakupInput) {
+  const r = await act(() => api(`/employees/${id}/compensation`, { method: 'POST', body }), 'Salary saved');
   refresh(id);
   return r;
 }

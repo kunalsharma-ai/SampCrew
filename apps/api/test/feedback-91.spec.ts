@@ -39,13 +39,16 @@ describe('Issue #91', () => {
   const hire = (token: string, body: Record<string, unknown>) =>
     api(app, token).post('/employees').send({ legalEntityId: t.legalEntityId, dateOfJoining: day(-60), probationMonths: 0, onboardingTemplateId: null, ...body });
 
+  let hrWsId: string;
   beforeAll(async () => {
     app = await createApp();
     pool = adminPool();
     t = await createTenant(pool, { plan: 'business' });
     owner = (await loginWithMfa(app, pool, t.ownerEmail)).accessToken;
     const h = await addMember(pool, t, { name: 'Hari HR' });
-    ok(await api(app, owner).post('/hr-workspaces').send({ name: 'Pune', code: 'PUN', kind: 'branch', features: ['leave', 'attendance_basic', 'core_hr', 'documents'], adminMembershipIds: [h.membershipId] }), 201);
+    // HR Workspaces set up the Add Employee form by default since 1 December 2026; these tests check the switched-off case.
+    hrWsId = ok(await api(app, owner).post('/hr-workspaces').send({ name: 'Pune', code: 'PUN', kind: 'branch', features: ['leave', 'attendance_basic', 'core_hr', 'documents'], adminMembershipIds: [h.membershipId] }), 201).id;
+    ok(await api(app, owner).put('/workspace-permissions').send({ level: 'hr', groupId: hrWsId, permissions: { 'employees.form': false } }));
     hr = (await login(app, h.email)).accessToken;
     const m = await addMember(pool, t, { name: 'Sana Staff' });
     const e = ok(await hire(owner, { firstName: 'Sana', lastName: 'Staff', dateOfJoining: '2024-01-15', membershipId: m.membershipId }), 201).employee;
@@ -82,9 +85,10 @@ describe('Issue #91', () => {
     expect(summary.requiredFields).toBe(1);
   });
 
-  it('Add Employee is one of the forms: no field but the first name is required, and every other one can be hidden', async () => {
+  it('Add Employee is one of the forms: only the first name is locked, and every other field can be hidden', async () => {
     const view = ok(await api(app, owner).get('/forms/add_employee'));
-    expect(view.resolved.filter((f: Any) => f.required).map((f: Any) => f.key)).toEqual(['firstName']);
+    // Since the Add Employee redesign (1 December 2026) the last name, personal phone and both emails start required.
+    expect(view.resolved.filter((f: Any) => f.required).map((f: Any) => f.key)).toEqual(['firstName', 'lastName', 'phone', 'workEmail', 'personalEmail']);
     expect(view.resolved.filter((f: Any) => f.locked).map((f: Any) => f.key)).toEqual(['firstName']);
     const hideAll = Object.fromEntries(view.resolved.filter((f: Any) => !f.locked).map((f: Any) => [f.key, rule({ visible: false })]));
     const saved = ok(await api(app, owner).put('/forms/add_employee').send({ workEmailDomains: ['acme.example'], enforceWorkEmailDomain: false, fields: { ...hideAll, workEmail: rule({ visible: false }) } }));

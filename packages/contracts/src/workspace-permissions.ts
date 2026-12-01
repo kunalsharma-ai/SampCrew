@@ -75,6 +75,7 @@ const HR_CURATED: WorkspacePermissionCategory[] = [
       item('employees.profiles', 'Manage employee profiles', 'Review the profile changes employees submit: approve, reject or ask for more.', ['profiles:review']),
       item('employees.sensitive', 'View bank, tax and ID details', 'Sensitive personal data (needs two-step verification).', ['employees:sensitive:read']),
       item('employees.import', 'Import employee data', 'Bring employees in from Excel or CSV and see the import history.', ['imports:run', 'imports:read']),
+      item('employees.form', 'Set up the Add Employee form', 'Add, rename, hide, require, reorder and delete Add Employee fields and custom employee fields, and change the salary components and their rules. Off: only the Super Workspace does this.', [], { default: true }),
       item('employees.export', 'Export employee data', 'Download the employee list as CSV or Excel.', ['employees:export']),
     ],
   },

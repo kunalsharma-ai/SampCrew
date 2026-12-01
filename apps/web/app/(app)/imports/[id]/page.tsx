@@ -7,6 +7,8 @@ import { load, loadOptional, loadSession } from '@/lib/api';
 import type { Me } from '@/lib/types';
 import { ImportWizard } from './wizard';
 import { DeleteRecordButton } from '@/components/delete-record-button';
+import { can } from '@/lib/nav';
+import type { AssignOptions } from '../../onboarding-documents/types';
 
 export const metadata: Metadata = { title: 'Import' };
 
@@ -19,6 +21,10 @@ export default async function ImportJobPage({ params }: { params: Promise<{ id: 
   const hrWorkspaces = job.type !== 'employees' ? [] : companyWide
     ? ((await loadOptional<{ items: { id: string; name: string }[] }>('/hr-workspaces?status=active'))?.items ?? []).map((w) => ({ id: w.id, name: w.name }))
     : me.levels.hrWorkspaces.filter((w) => w.status === 'active').map((w) => ({ id: w.id, name: w.name }));
+  // After an employee import: invite the people it added (welcome email with a temporary password).
+  const invite = job.type === 'employees' && can(me, 'employees:update') && can(me, 'users:manage')
+    ? { onboardingOptions: me.features.includes('documents') ? await loadOptional<AssignOptions>('/onboarding-documents/assign-options') : null }
+    : null;
   const info = IMPORT_TYPE_INFO[job.type];
   const what = job.list ? MASTER_LIST_INFO[job.list as keyof typeof MASTER_LIST_INFO]?.label ?? info.label : info.label;
   return (
@@ -29,7 +35,7 @@ export default async function ImportJobPage({ params }: { params: Promise<{ id: 
         description={`${job.fileName} · ${job.rowCount.toLocaleString('en-IN')} rows · ${job.headers.length} columns`}
         actions={job.status !== 'importing' ? <DeleteRecordButton kind="import-job" id={job.id} name={`#${job.number}`} after="/imports" /> : undefined}
       />
-      <ImportWizard initial={job} hrWorkspaces={hrWorkspaces} companyWide={companyWide} />
+      <ImportWizard initial={job} hrWorkspaces={hrWorkspaces} companyWide={companyWide} invite={invite} />
     </>
   );
 }
