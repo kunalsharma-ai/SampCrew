@@ -324,7 +324,8 @@ const statusOf = async (p, id) => {
     for (const ref of refs) assert(!own.includes(ref), `My Day lists someone else's request ${ref}`);
     for (const t of ['attendance-dashboard', 'overview-attendance', 'approvals-table']) assert((await priya.getByTestId(t).count()) === 0, `My Day shows ${t}`);
     assert((await priya.locator('nav[aria-label="Main"] a[href="/employees"]').count()) === 0, 'My Day still lists Employees in the menu');
-    assert((await nav.getByText('My Day', { exact: true }).count()) === 0, 'My Day is named in the menu');
+    // Issue #102 (myDayNav): in My Day the Dashboard entry is named My Day and opens the person's own day.
+    for (const a of await nav.locator('a').filter({ hasText: /^\s*My Day\s*$/ }).all()) assert((await a.getAttribute('href')) === '/my-day', 'the My Day menu entry does not open /my-day');
     // The Dashboard opens My Day while in it; nothing reloads into the organization view.
     await priya.goto(BASE + '/');
     await priya.waitForURL(/\/my-day$/);
