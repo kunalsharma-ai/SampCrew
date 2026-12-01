@@ -587,6 +587,7 @@ export function visibleNav(me: Me): NavGroup[] {
 
 /** Every tab address in the menu catalogue (for Menu management and for closing pages that are not in a menu). */
 export const MENU_TAB_HREFS: readonly string[] = [...new Set(flatNav(NAV).map((i) => i.href).filter(Boolean))];
+const SUPER_ONLY_TABS = new Set(flatNav(NAV).filter((i) => i.href && i.superOnly).map((i) => i.href));
 const TAB_PERMISSION = new Map(flatNav(NAV).filter((i) => i.href && i.permission).map((i) => [i.href, i.permission!] as const));
 
 /**
@@ -600,6 +601,8 @@ export function closedTab(me: Me, pathname: string): string | null {
   if (!tab || tab === '/') return null;
   // A page the person's permissions do not reach beyond their own record keeps its own handling (/no-access, or back
   // to their own page), as before the menu rules: only pages their access would otherwise open are closed.
+  // Super Workspace pages (SampCrew Support ...) say for themselves that they are for the Super Workspace.
+  if (SUPER_ONLY_TABS.has(tab)) return null;
   const perm = TAB_PERMISSION.get(tab);
   if (perm && (!me.permissions[perm] || me.permissions[perm] === 'own')) return null;
   // Employee Workspace: only the tabs of their menu (sections, and tabs opened to every Employee Workspace).
