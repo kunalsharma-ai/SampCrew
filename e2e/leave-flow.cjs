@@ -120,12 +120,16 @@ async function hrApprove(p, day) {
     await hr.getByTestId('leave-type-CL').waitFor();
     if (await hr.getByTestId('new-leave-type').count()) throw new Error('the HR Workspace must not create leave types until the Super Workspace allows it');
     current = sw;
+    const expectEnabled = async (l) => { for (let i = 0; i < 50 && (await l.isDisabled()); i++) await sw.waitForTimeout(200); };
     const togglePerm = async (want) => {
       await sw.goto(BASE + '/settings/workspace-permissions?level=hr&groupId=central');
       const cat = sw.getByTestId('perm-category-leave_management');
       if (!(await cat.getByTestId('perm-switch-leave.create_types').count())) await cat.getByRole('button', { name: /Leave/ }).first().click();
       const sw1 = cat.getByTestId('perm-switch-leave.create_types');
-      if ((await sw1.getAttribute('aria-checked')) !== String(want)) await sw1.click();
+      // Click until the switch shows the wanted state: a click before the page is interactive is lost (flaky on CI).
+      for (let i = 0; i < 5 && (await sw1.getAttribute('aria-checked')) !== String(want); i++) { await sw1.click(); await sw.waitForTimeout(300); }
+      if ((await sw1.getAttribute('aria-checked')) !== String(want)) throw new Error(`the Create leave types switch did not turn ${want ? 'on' : 'off'}`);
+      await expectEnabled(sw.getByTestId('perm-save'));
       await sw.getByTestId('perm-save').click();
       await sw.getByText('Permissions saved').waitFor();
     };
