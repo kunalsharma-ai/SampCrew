@@ -63,7 +63,7 @@ describe('learning content checks', () => {
     const paths = blockIssues(blocks).map((i) => i.path);
     expect(paths).toEqual(expect.arrayContaining(['blocks.1.completion', 'blocks.2.settings.passScore']));
     expect(paths.some((p) => p.startsWith('blocks.0'))).toBe(true);
-    const tracked = [contentBlock.parse({ id: 'v', kind: 'video', title: 'V', source: { type: 'url', url: 'https://youtu.be/abc123' }, completion: 'full', chapters: [{ at: 0, title: 'Intro' }, { at: 90, title: 'Exits' }] })] as ContentBlock[];
+    const tracked = [contentBlock.parse({ id: 'v', kind: 'video', title: 'V', source: { type: 'url', url: 'https://youtu.be/dQw4w9WgXcQ' }, completion: 'full', chapters: [{ at: 0, title: 'Intro' }, { at: 90, title: 'Exits' }] })] as ContentBlock[];
     expect(blockIssues(tracked)).toEqual([]);
     expect(blockIssues([{ ...tracked[0]!, chapters: [{ at: 90, title: 'B', required: true }, { at: 10, title: 'A', required: true }] } as ContentBlock]).map((i) => i.path)).toEqual(['blocks.0.chapters']);
   });
