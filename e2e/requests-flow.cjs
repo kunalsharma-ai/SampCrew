@@ -61,7 +61,10 @@ async function signIn(b, email, viewport = { width: 1440, height: 900 }) {
 /** The next weekday after today (tomorrow, or Monday from a Friday), as YYYY-MM-DD. */
 function nextWeekday(after = 1) {
   const d = new Date(Date.now() + after * 86_400_000);
-  while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d.setUTCDate(d.getUTCDate() + 1);
+  // Fixed-date public holidays in the demo company's calendar (Republic Day, Labour Day, Independence Day, Gandhi
+  // Jayanti, Christmas, New Year) are skipped too: leave on them is refused as "weekly offs or holidays".
+  const fixed = new Set(['01-01', '01-26', '05-01', '08-15', '10-02', '12-25']);
+  while (d.getUTCDay() === 0 || d.getUTCDay() === 6 || fixed.has(d.toISOString().slice(5, 10))) d.setUTCDate(d.getUTCDate() + 1);
   return d.toISOString().slice(0, 10);
 }
 
