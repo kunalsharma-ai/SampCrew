@@ -199,8 +199,9 @@ async function typeDate(input, date) {
     }
     created.length = 0;
     await emp.goto(`${BASE}/attendance?month=${month}`);
-    await emp.locator('[data-testid=my-schedule-calendar]:visible').locator(`[data-date="${holiday}"]`).waitFor({ timeout: 20000 }).catch((e) => fail(emp, e));
-    const kind = await emp.locator('[data-testid=my-schedule-calendar]:visible').locator(`[data-date="${holiday}"]`).getAttribute('data-kind');
+    const after = emp.locator('[data-testid=my-attendance-calendar]:visible').locator(`[data-date="${holiday}"]`);
+    await after.waitFor({ timeout: 20000 }).catch((e) => fail(emp, e));
+    const kind = (await after.getByText(reason).count()) ? 'holiday' : await after.getAttribute('data-tone');
     if (kind === 'holiday') throw new Error('the removed holiday is still on the employee calendar');
     ok('the employee cannot manage the schedule; HR changes and removes entries and the calendar follows');
 
