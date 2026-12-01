@@ -125,7 +125,9 @@ async function memberFlow(secret) {
   const nav = await q.locator('aside nav a, aside a').allTextContents();
   console.log('invitee nav:', nav.filter(Boolean).join(' | '));
   const r = await q.goto(BASE + '/settings/billing');
-  if (!q.url().includes('/no-access')) throw new Error('an Employee Workspace member reached billing: ' + q.url());
+  // Blocked either way: the no-access page, or (issue #102) the page saying it is not in the Employee Workspace.
+  const blocked = q.url().includes('/no-access') || (await q.getByTestId('menu-closed').waitFor({ timeout: 8000 }).then(() => true, () => false));
+  if (!blocked || (await q.getByTestId('billing-subscription').count()) > 0) throw new Error('an Employee Workspace member reached billing: ' + q.url());
   console.log('Employee Workspace member blocked from billing: OK');
   console.log('errors:', errs.join('\n') || 'none');
   await b.close();
