@@ -72,7 +72,7 @@ const announcementsGuard: RowGuard = async (ctx, op, before, after) => {
   if (op !== 'update' || !before || !after) return;
   const published = before.status === 'published' || before.status === 'archived';
   const newVersion = Number(after.version ?? 1) > Number(before.version ?? 1);
-  if (published && !newVersion && changed(before, after, ['title', 'body', 'body_html', 'requires_ack', 'legal_entity_id', 'department_id', 'location_id', 'audience', 'file_ids'])) {
+  if (published && !newVersion && changed(before, after, ['title', 'summary', 'body', 'body_html', 'cover_file_id', 'image_ids', 'requires_ack', 'legal_entity_id', 'department_id', 'location_id', 'audience', 'file_ids'])) {
     throw fail('a published announcement cannot be reworded or readdressed');
   }
   if (published && changed(before, after, ['published_at'])) throw fail('the publishing time cannot be changed');

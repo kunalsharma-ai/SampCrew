@@ -8,7 +8,13 @@ import { applyCompanyEmailTemplate } from '../../modules/mail-setup/email-templa
 import { companyMailRuntime } from '../../modules/mail-setup/mail-setup.service';
 
 /** A stored file sent with an email (for example a proposal PDF). */
-export interface EmailAttachment { filename: string; contentType: string; storageKey: string }
+export interface EmailAttachment {
+  filename: string;
+  contentType: string;
+  storageKey: string;
+  /** A picture shown inside the email (<img src="cid:...">) rather than listed as an attachment. */
+  cid?: string;
+}
 
 const MAX_ATTEMPTS = 5;
 /** How long a sender holds a message it took, so another server does not send it too. */
@@ -122,7 +128,7 @@ export class MailerService implements OnApplicationBootstrap, OnModuleDestroy {
           continue;
         }
         try {
-          const attachments = await Promise.all((m.attachments ?? []).map(async (a) => ({ filename: a.filename, contentType: a.contentType, content: await this.read(a.storageKey) })));
+          const attachments = await Promise.all((m.attachments ?? []).map(async (a) => ({ filename: a.filename, contentType: a.contentType, content: await this.read(a.storageKey), ...(a.cid ? { cid: a.cid, contentDisposition: 'inline' as const } : {}) })));
           // The company's own email design (Settings > Email templates), when it has one switched on.
           const made = await this.db.platform((tx) => applyCompanyEmailTemplate(tx, m));
           // An email can name its own reply address (an employee's approved-request email) and people in CC.
