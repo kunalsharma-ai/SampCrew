@@ -1,5 +1,5 @@
 import { COMMAND_RANGE_LABEL, COMMAND_RANGES, type CommandCenter, type ConsoleNotificationSummary } from '@crew/contracts';
-import { Badge, Card, CardBody, CardHeader, EmptyState, PageHeader, cn, type Tone } from '@crew/ui';
+import { AutoHelp, Badge, Card, CardBody, CardHeader, EmptyState, PageHeader, cn, type Tone } from '@crew/ui';
 import { Activity, AlertOctagon, AlertTriangle, ArrowRight, Briefcase, Building2, CheckCircle2, CreditCard, Info, Inbox, Network, Plus, Repeat, Sparkles, TrendingUp, Users, Wallet } from 'lucide-react';
 import type { Metadata } from 'next';
 import type { CSSProperties } from 'react';
@@ -67,7 +67,7 @@ export default async function CommandCenterPage({ searchParams }: { searchParams
           <span className="cc-orb hidden size-24 text-5xl lg:grid" style={{ '--orb': mood.color } as CSSProperties} data-worry={mood.worry ? 'true' : undefined} role="img" aria-label={mood.label} data-testid="console-mood"><span>{mood.emoji}</span></span>
           <div className="min-w-0">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[0.6875rem] font-semibold uppercase tracking-wide">SampCrew Console · {me.roleName ?? 'Console Admin'}</span>
-            <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">Command center</h1>
+            <div className="mt-2 flex items-center gap-1.5"><h1 id="console-title" className="text-2xl font-bold tracking-tight sm:text-3xl">Command center</h1><AutoHelp kind="page" text="Command center" describedBy="console-title" className="text-white/85" /></div>
             <p className="mt-1 max-w-2xl text-sm text-white/85">Welcome back, {me.fullName.split(' ')[0]}. Companies, workspaces, revenue, subscriptions, support and system health across SampCrew.</p>
             <p className="cc-pop mt-2 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold ring-1 ring-white/20" data-testid="console-mood-line"><span aria-hidden className="text-base">{mood.emoji}</span>{mood.label}</p>
             <div className="mt-4 flex flex-wrap gap-2">
