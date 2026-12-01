@@ -56,7 +56,10 @@ async function signIn(b, email, viewport = { width: 1440, height: 900 }) {
 const menuLinks = async (p) => p.locator('nav[aria-label="Main"] a[href]').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
 
 async function saveRequestTypes(p) {
+  // Wait for the save itself (a server action), not only an idle network: idle can come before the save starts.
+  const saved = p.waitForResponse((r) => r.request().method() === 'POST' && Boolean(r.request().headers()['next-action']));
   await p.getByTestId('save-request-settings').click();
+  await saved;
   await p.waitForLoadState('networkidle');
 }
 

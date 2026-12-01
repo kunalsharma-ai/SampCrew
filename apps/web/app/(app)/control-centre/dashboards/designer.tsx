@@ -39,11 +39,11 @@ export function DashboardDesigner({ view: initial, level: startLevel }: { view: 
           </button>
         ))}
       </div>
-      <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3" data-testid="design-cards">
+      <ul key={level} className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3" data-testid="design-cards">
         {defs.map((d) => {
           const c = designedCard({ ...view.design, [level]: cards }, level, d.key);
           return (
-            <li key={d.key} data-testid={`design-card-${d.key}`} data-hidden={c.hidden ? 'true' : 'false'}
+            <li key={`${d.kind}:${d.key}`} data-testid={`design-card-${d.key}`} data-hidden={c.hidden ? 'true' : 'false'}
               className={cn('rounded-2xl border border-border bg-surface p-3 shadow-card transition-opacity', c.hidden && 'opacity-55')} style={{ borderLeft: `4px solid ${c.color}` }}>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[0.6875rem] font-semibold uppercase tracking-wide text-fg-subtle">{d.kind === 'count' ? 'Figure' : 'Panel'}</span>
