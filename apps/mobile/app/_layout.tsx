@@ -137,7 +137,7 @@ function Gate() {
       <Stack.Screen name="announcements/index" options={{ title: 'Announcements', ...screenHelp('announcements') }} />
       <Stack.Screen name="payslips/index" options={{ title: 'Payslips', ...screenHelp('payslips') }} />
       <Stack.Screen name="directory" options={{ title: 'Directory', ...screenHelp('directory') }} />
-      <Stack.Screen name="hierarchy" options={{ title: 'Organization Hierarchy' }} />
+      <Stack.Screen name="hierarchy" options={{ title: 'Organization Hierarchy', ...screenHelp('hierarchy') }} />
       <Stack.Screen name="sessions" options={{ title: 'Login and sessions', ...screenHelp('sessions') }} />
       <Stack.Screen name="search" options={{ title: 'Search', ...screenHelp('search') }} />
       <Stack.Screen name="help/index" options={{ title: 'Help & Support', ...screenHelp('help') }} />

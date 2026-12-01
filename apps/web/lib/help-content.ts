@@ -551,6 +551,12 @@ export const WEB_HELP: HelpContent = {
       how: 'An Employee Workspace sees its own department. HR and Super Workspace open a department card for its people, filter by status or search by name.',
       where: 'Someone counts as absent only after their shift, grace period, holidays and weekly offs say so. Until then they are not checked in yet.',
     },
+    '/organization-hierarchy': {
+      title: 'Organization Hierarchy',
+      what: 'Who leads the company, its departments and who works in each, with designations and role tags such as Sales Manager or Director of IT.',
+      how: 'Search or use Find me, open and close branches, zoom and drag to move around. The Super Workspace adds, changes, moves and removes boxes and gives role tags.',
+      where: 'Everyone sees it. An HR Workspace changes it only after the Super Workspace hands it over in the Admin Control Centre.',
+    },
     '/holidays': {
       title: 'Holidays',
       what: 'Your holidays for the year from your holiday calendar and work schedule, the next one up front, and your weekly offs.',
