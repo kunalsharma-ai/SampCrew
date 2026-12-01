@@ -1,4 +1,4 @@
-import { workspaceLevelLabel } from '@crew/contracts';
+import { workspaceLevelLabel, dashboardName } from '@crew/contracts';
 import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { useBadges } from '../../src/lib/badges';
@@ -69,7 +69,7 @@ export default function Home() {
     return reload();
   });
 
-  const firstName = me?.user.fullName.split(' ')[0] ?? '';
+  const firstName = (me ? dashboardName(me) : '');
   const level = app?.levelLabel ?? (me ? workspaceLevelLabel(me.levels, { withName: true }) : undefined);
   const toAck = data?.news?.filter((a) => a.requiresAck && !a.acknowledgedAt).length ?? 0;
   const leaveDays = data?.balances?.reduce((sum, b) => sum + Number(b.available ?? 0), 0);

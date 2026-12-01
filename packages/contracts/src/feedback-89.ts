@@ -34,22 +34,31 @@ export const emailDomainOf = (email: string | null | undefined) => (email ?? '')
  */
 export const EMPLOYEE_FORM_FIELDS = [
   { key: 'firstName', label: 'First name', step: 'Personal details', locked: true },
-  { key: 'lastName', label: 'Last name', step: 'Personal details' },
+  { key: 'lastName', label: 'Last name', step: 'Personal details', defaultRequired: true },
   { key: 'preferredName', label: 'Preferred name', step: 'Personal details' },
-  { key: 'workEmail', label: 'Work email', step: 'Personal details' },
-  { key: 'personalEmail', label: 'Personal email', step: 'Personal details' },
-  { key: 'phone', label: 'Phone', step: 'Personal details' },
   { key: 'dateOfBirth', label: 'Date of birth', step: 'Personal details' },
   { key: 'gender', label: 'Gender', step: 'Personal details' },
-  { key: 'dateOfJoining', label: 'Date of joining', step: 'Employment', fallback: 'Today' },
+  { key: 'phone', label: 'Personal phone number', step: 'Personal details', defaultRequired: true },
+  { key: 'officePhone', label: 'Office phone number', step: 'Personal details' },
+  { key: 'workEmail', label: 'Work email', step: 'Personal details', defaultRequired: true },
+  { key: 'personalEmail', label: 'Personal email', step: 'Personal details', defaultRequired: true },
+  { key: 'country', label: 'Country', step: 'Personal details' },
+  { key: 'state', label: 'State', step: 'Personal details' },
+  { key: 'city', label: 'City', step: 'Personal details' },
+  { key: 'address', label: 'Full address', step: 'Personal details' },
+  { key: 'dateOfJoining', label: 'Joining date', step: 'Employment', fallback: 'Today' },
   { key: 'legalEntityId', label: 'Legal entity', step: 'Employment', fallback: 'The first legal entity' },
-  { key: 'employmentType', label: 'Employment type', step: 'Employment', fallback: 'Full time' },
   { key: 'designationId', label: 'Designation', step: 'Employment' },
+  { key: 'employmentType', label: 'Employment type', step: 'Employment', fallback: 'Full time' },
+  { key: 'probationMonths', label: 'Probation period', step: 'Employment', fallback: '6 months' },
+  { key: 'employeeCode', label: 'Employee ID / code', step: 'Employment', fallback: 'The next ID in your series' },
   { key: 'grade', label: 'Grade', step: 'Employment' },
   { key: 'departmentId', label: 'Department', step: 'Department & reporting' },
   { key: 'locationId', label: 'Location', step: 'Department & reporting' },
   { key: 'managerEmployeeId', label: 'Reporting manager', step: 'Department & reporting' },
-] as const satisfies readonly { key: string; label: string; step: string; locked?: boolean; noHide?: boolean; fallback?: string }[];
+  { key: 'hrManager', label: 'HR manager', step: 'Department & reporting' },
+  { key: 'compensation', label: 'Salary breakup', step: 'Compensation' },
+] as const satisfies readonly { key: string; label: string; step: string; locked?: boolean; noHide?: boolean; fallback?: string; defaultRequired?: boolean }[];
 export type EmployeeFormFieldKey = (typeof EMPLOYEE_FORM_FIELDS)[number]['key'];
 export const EMPLOYEE_FORM_FIELD_KEYS = EMPLOYEE_FORM_FIELDS.map((f) => f.key) as [EmployeeFormFieldKey, ...EmployeeFormFieldKey[]];
 
@@ -97,14 +106,19 @@ export interface EmployeeFormSettings extends EmployeeFormSettingsInput {
 export const DEFAULT_EMPLOYEE_FORM: EmployeeFormSettingsInput = { workEmailDomains: [], enforceWorkEmailDomain: false, fields: {} };
 
 /** Each built-in field's rule with the defaults filled in; locked fields are always shown and required. */
-export function resolveEmployeeForm(s: Pick<EmployeeFormSettingsInput, 'fields'>): EmployeeFormSettings['resolved'] {
+export function resolveEmployeeForm(s: Pick<EmployeeFormSettingsInput, 'fields'>, opts: { defaults?: boolean } = {}): EmployeeFormSettings['resolved'] {
+  const defaults = opts.defaults ?? true;
   return EMPLOYEE_FORM_FIELDS.map((f) => {
     const locked = 'locked' in f && f.locked === true;
     const noHide = 'noHide' in f && f.noHide === true;
     const r = s.fields[f.key];
     const visible = locked || noHide || (r?.visible ?? true);
     const fallback = 'fallback' in f ? f.fallback : null;
-    return { key: f.key, builtInLabel: f.label, label: r?.label || f.label, step: f.step, locked, noHide, visible, required: locked || (visible && (r?.required ?? false)), hint: r?.hint ?? null, placeholder: r?.placeholder ?? null, fallback };
+    // Since 1 December 2026 the Add Employee form asks for the last name, personal phone and both emails by default
+    // (Kunal's spec); the Super Workspace can still make them optional. Imports and recruitment hires do not apply
+    // these defaults (defaults: false): only rules the Super Workspace saved.
+    const byDefault = defaults && 'defaultRequired' in f && f.defaultRequired === true;
+    return { key: f.key, builtInLabel: f.label, label: r?.label || f.label, step: f.step, locked, noHide, visible, required: locked || (visible && (r?.required ?? byDefault)), hint: r?.hint ?? null, placeholder: r?.placeholder ?? null, fallback };
   });
 }
 
@@ -116,9 +130,9 @@ export function workEmailDomainError(email: string | null | undefined, s: Pick<E
 }
 
 /** The required fields left empty, by key, with the message to show. */
-export function missingEmployeeFields(values: Record<string, unknown>, s: Pick<EmployeeFormSettingsInput, 'fields'>, opts: { designationTyped?: boolean } = {}): Record<string, string> {
+export function missingEmployeeFields(values: Record<string, unknown>, s: Pick<EmployeeFormSettingsInput, 'fields'>, opts: { designationTyped?: boolean; defaults?: boolean } = {}): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const f of resolveEmployeeForm(s)) {
+  for (const f of resolveEmployeeForm(s, { defaults: opts.defaults })) {
     if (!f.required || f.locked) continue;
     const v = values[f.key];
     if (v === undefined || v === null || (typeof v === 'string' && !v.trim())) out[f.key] = `${f.label} is required`;

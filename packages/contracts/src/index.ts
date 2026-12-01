@@ -101,6 +101,7 @@ export * from './company-profile';
 export * from './employee-record';
 export * from './page-access';
 export * from './feedback-89';
+export * from './add-employee';
 export * from './forms';
 export * from './attendance-reports';
 export * from './onboarding-documents';

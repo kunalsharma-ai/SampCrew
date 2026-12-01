@@ -20,6 +20,7 @@ export interface ShiftRow {
   full_day_minutes: number;
   overtime_enabled: boolean;
   overtime_min_minutes: number;
+  flex_minutes?: number | null;
   color: string;
   archived_at?: Date | null;
 }
@@ -71,6 +72,7 @@ export const toRule = (s: ShiftRow): ShiftRule => ({
   fullDayMinutes: s.full_day_minutes,
   overtimeEnabled: s.overtime_enabled,
   overtimeMinMinutes: s.overtime_min_minutes,
+  flexMinutes: s.flex_minutes ?? 0,
 });
 
 /**

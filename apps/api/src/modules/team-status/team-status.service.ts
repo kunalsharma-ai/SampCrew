@@ -9,7 +9,7 @@ import { AttendanceAccessService } from '../attendance/attendance-access.service
 import { toRule, eventEmployees, type ShiftRow } from '../attendance/attendance-days.service';
 import { AttendanceService } from '../attendance/attendance.service';
 import { memberIdentities } from '../communication/identity';
-import { displayName } from '../employees/employee-view';
+import { legalName } from '../employees/employee-view';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Doc = Record<string, any>;
@@ -144,7 +144,7 @@ export class TeamStatusService {
           shift: day?.shift_template_id && shifts.has(day.shift_template_id) ? shifts.get(day.shift_template_id)! : null,
           punches: punches.get(e.id) ?? [],
         });
-        const name = displayName(e as never);
+        const name = legalName(e as never);
         const isMe = e.id === viewer.employeeId;
         const times = showsTimes || isMe;
         const leaveLabel = leave && (leave.name || leave.code) ? { code: leave.code ?? (leave.name ?? 'Leave').split(/\s+/).map((w) => w[0]).join('').toUpperCase(), name: leave.name ?? leave.code ?? 'Leave', color: leave.color } : leave ? { code: 'L', name: 'Leave', color: null } : null;
@@ -190,7 +190,7 @@ export class TeamStatusService {
         groups.set(k, [...(groups.get(k) ?? []), m]);
       }
       const heads = new Map(departments.map((d) => [d.id as string, d.head_membership_id as string | null]));
-      const headNames = new Map((await tx.collection('employees').find({ membership_id: { $in: [...heads.values()].filter(Boolean) } }, { projection: { membership_id: 1, first_name: 1, last_name: 1, preferred_name: 1 } })).map((e) => [e.membership_id as string, displayName(e as never)]));
+      const headNames = new Map((await tx.collection('employees').find({ membership_id: { $in: [...heads.values()].filter(Boolean) } }, { projection: { membership_id: 1, first_name: 1, last_name: 1, preferred_name: 1 } })).map((e) => [e.membership_id as string, legalName(e as never)]));
       const deptView = (k: string, list: TeamMemberView[]): TeamDepartmentView => {
         const counts = teamCounts(list.map((m) => m.status));
         const head = k !== NO_DEPARTMENT ? heads.get(k) : null;

@@ -24,7 +24,9 @@ import { FormsController, FormsService } from './modules/employees/forms';
 import { OnboardingDocumentsService } from './modules/document-center/onboarding-documents.service';
 import { DocumentCenterService } from './modules/document-center/document-center.service';
 import { DocumentsService } from './modules/documents/documents.service';
-import { DesignationsController, EmployeesController } from './modules/employees/employees.controller';
+import { CompensationController, DesignationsController, EmployeesController } from './modules/employees/employees.controller';
+import { CompensationService } from './modules/employees/compensation.service';
+import { InvitationsService } from './modules/employees/invitations.service';
 import { AssetsController, AssetsEmployeeController } from './modules/assets/assets.controller';
 import { AssetsService } from './modules/assets/assets.service';
 import { BgvController, BgvEmployeeController, BgvPortalController } from './modules/bgv/bgv.controller';
@@ -297,6 +299,7 @@ export const CONTROLLERS = [
   DocumentCenterController,
   OnboardingDocumentsController,
   EmployeeFormController,
+  CompensationController,
   FormsController,
   LeaveController,
   RequestsController,
@@ -479,6 +482,8 @@ export const CONTROLLERS = [
     DocumentCenterService,
     OnboardingDocumentsService,
     EmployeeFormService,
+    CompensationService,
+    InvitationsService,
     FormsService,
     AttendanceDaysService,
     AttendanceAccessService,

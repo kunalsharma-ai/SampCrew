@@ -1,5 +1,5 @@
 'use client';
-import { DEFAULT_APPEARANCE, DELETE_AREAS, FEATURE_ACTION_KEYS, NOTIFICATION_NAV, buildTheme, designLevelOf, presetChoices, workspaceLevelLabel, type Appearance, type AppearancePatch, type MemberPreferences, type WorkView } from '@crew/contracts';
+import { DEFAULT_APPEARANCE, DELETE_AREAS, FEATURE_ACTION_KEYS, NOTIFICATION_NAV, buildTheme, designLevelOf, presetChoices, workspaceLevelLabel, type Appearance, type AppearancePatch, type MemberPreferences, type WorkView, dashboardName } from '@crew/contracts';
 import { PagePending } from '@/components/page-pending';
 import { AutoHelp, Avatar, Badge, CrewLogo, Dialog, HelpProvider, Kbd, cn } from '@crew/ui';
 import {
@@ -322,7 +322,7 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
               <span className="hidden lg:inline"><Kbd>Ctrl</Kbd> <Kbd>K</Kbd></span>
             </button>
             <div className="flex min-w-0 flex-1 justify-center">
-              <WorkspaceSwitcher modes={modes} current={ws.current} pending={ws.pending} onSwitch={ws.switchTo} name={me.user.fullName} photo={me.employee ? photoUrl(me.employee) : null} />
+              <WorkspaceSwitcher modes={modes} current={ws.current} pending={ws.pending} onSwitch={ws.switchTo} name={dashboardName(me)} photo={me.employee ? photoUrl(me.employee) : null} />
             </div>
             <div className="ml-auto flex shrink-0 items-center gap-1">
               {/* The top bar keeps only check-in, notifications and theme (issue #83). Approvals, tasks, leave and help
@@ -336,7 +336,7 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
             </div>
           </header>
           {workView === 'myday' && currentMode?.myDay && (
-            <MyDayBanner mode={currentMode} workspace={modes.find((m) => m.context === currentMode.context && !m.myDay)} name={me.user.fullName} photo={me.employee ? photoUrl(me.employee) : null} pending={ws.pending}
+            <MyDayBanner mode={currentMode} workspace={modes.find((m) => m.context === currentMode.context && !m.myDay)} name={dashboardName(me)} photo={me.employee ? photoUrl(me.employee) : null} pending={ws.pending}
               onReturn={() => { const back = modes.find((m) => m.context === currentMode.context && !m.myDay); if (back) ws.switchTo(back); }} />
           )}
           <ModeSweep sweep={ws.sweep} />
@@ -534,9 +534,9 @@ function HeaderUser({ me }: { me: Me }) {
   return (
     <div className="ml-1 flex shrink-0 flex-col items-end gap-0.5" data-tour="account">
       <AccountMenu me={me} wrapperClassName="shrink-0" buttonClassName="flex items-center whitespace-nowrap gap-2.5 rounded-full py-1 pl-1 pr-3 hover:bg-bg-subtle" testId="account-menu-header">
-        <Avatar name={me.user.fullName} size={32} src={me.employee ? photoUrl(me.employee) : null} />
+        <Avatar name={dashboardName(me)} size={32} src={me.employee ? photoUrl(me.employee) : null} />
         <span className="hidden flex-col text-left leading-tight sm:flex">
-          <span className="text-[0.8125rem] font-semibold">Hi, {me.user.fullName.split(' ')[0]}</span>
+          <span className="text-[0.8125rem] font-semibold">Hi, {dashboardName(me)}</span>
           <span className="text-[0.6875rem] text-fg-subtle">{level}</span>
         </span>
       </AccountMenu>
@@ -560,7 +560,7 @@ function AccountMenu({ me, children, wrapperClassName, buttonClassName, up, test
       </button>
       <Popover open={open} onClose={close} up={up} className="w-56 p-1">
         <div className="border-b border-border px-2.5 pb-2 pt-1.5">
-          <div className="truncate text-[0.8125rem] font-medium">{me.user.fullName}</div>
+          <div className="truncate text-[0.8125rem] font-medium">{dashboardName(me)}</div>
           <div className="truncate text-[0.6875rem] text-fg-subtle">{me.user.email}</div>
           {me.subscription?.status === 'trialing' && me.subscription.trialEndsOn && (
             <Link href="/settings/billing" onClick={close} className="mt-1.5 inline-flex" data-testid="account-trial">

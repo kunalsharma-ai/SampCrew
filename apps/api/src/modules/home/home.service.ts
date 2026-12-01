@@ -14,7 +14,7 @@ import { AttendanceAccessService } from '../attendance/attendance-access.service
 import { AttendanceService } from '../attendance/attendance.service';
 import { ChatService } from '../communication/chat.service';
 import { EMPLOYEE_FIELDS } from '../employees/employee-attrs';
-import { accessLevels, displayName, fieldById } from '../employees/employee-view';
+import { accessLevels, legalName, fieldById } from '../employees/employee-view';
 import { AnnouncementsService } from '../helpdesk/announcements.service';
 import { HelpdeskService } from '../helpdesk/helpdesk.service';
 import { TasksService } from '../tasks/tasks.service';
@@ -372,7 +372,7 @@ export class HomeService {
       features.has('helpdesk') && hasPermission(s, 'helpdesk:manage').allowed ? this.helpdesk.summary() : Promise.resolve(null),
       features.has('announcements') && hasPermission(s, 'announcements:read').allowed ? this.announcements.feed({}, 3) : Promise.resolve(null),
     ]);
-    const name = new Map(people.map((p) => [p.id as string, displayName(p as never)]));
+    const name = new Map(people.map((p) => [p.id as string, legalName(p as never)]));
     const today = att?.today ?? null;
 
     const actions: HomeAction[] = [];

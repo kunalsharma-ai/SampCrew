@@ -21,6 +21,15 @@ interface QueuedEmail { id: string; tenant_id?: string | null; template?: string
  * else SMTP_URL from the environment. While email is not set up nothing is sent: messages are marked 'skipped' with
  * a clear reason, so the product never claims an email went out when it did not.
  */
+/**
+ * Emails that carry a temporary password (the welcome email of a new employee) are not kept once the queue is done
+ * with them: the body is replaced, so the password is not stored in the mail queue.
+ */
+function redacted(m: { template?: string | null }): Record<string, unknown> {
+  if (!m.template?.startsWith('employee.welcome')) return {};
+  return { text_body: '[Removed after sending: this email carried a temporary password.]', html_body: null };
+}
+
 @Injectable()
 export class MailerService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger('Mailer');
@@ -117,7 +126,7 @@ export class MailerService implements OnApplicationBootstrap, OnModuleDestroy {
         }
         const via = company ?? smtp;
         if (!via) {
-          await update(m.id, { status: 'skipped', last_error: 'Email delivery is not set up (Settings > Email setup in the workspace, or Super Admin Console > Integrations > Email)' });
+          await update(m.id, { status: 'skipped', last_error: 'Email delivery is not set up (Settings > Email setup in the workspace, or Super Admin Console > Integrations > Email)', ...redacted(m) });
           out.skipped++;
           continue;
         }
@@ -128,13 +137,13 @@ export class MailerService implements OnApplicationBootstrap, OnModuleDestroy {
           // An email can name its own reply address (an employee's approved-request email) and people in CC.
           const replyTo = m.reply_to ?? company?.replyTo ?? null;
           await via.transport.sendMail({ from: via.from, ...(replyTo ? { replyTo } : {}), to: m.to_email, ...(m.cc_emails?.length ? { cc: m.cc_emails } : {}), subject: made.subject, text: m.text_body, ...(made.html ? { html: made.html } : {}), attachments });
-          await update(m.id, { status: 'sent', sent_at: new Date(), last_error: null }, { attempts: 1 });
+          await update(m.id, { status: 'sent', sent_at: new Date(), last_error: null, ...redacted(m) }, { attempts: 1 });
           out.sent++;
         } catch (err) {
           const attempts = m.attempts + 1;
           const final = attempts >= MAX_ATTEMPTS;
           await update(m.id, {
-            attempts, last_error: (err as Error).message.slice(0, 1000), status: final ? 'failed' : 'queued',
+            attempts, last_error: (err as Error).message.slice(0, 1000), status: final ? 'failed' : 'queued', ...(final ? redacted(m) : {}),
             next_attempt_at: new Date(Date.now() + Math.min(30 * 2 ** attempts, 3600) * 1000),
           });
           this.logger.warn(`Email ${m.id} failed (attempt ${attempts}): ${(err as Error).message}`);

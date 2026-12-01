@@ -26,7 +26,7 @@ import { MongoService as DatabaseService, type TenantTx } from '../../platform/d
 import { type Cell, cellText, toXlsxBook, xDate, xDateTime, xHours } from '../../platform/export/tabular';
 import { Errors } from '../../platform/http/errors';
 import { csvCell } from '../payroll/payroll-common';
-import { displayName, fieldById } from '../employees/employee-view';
+import { legalName, fieldById } from '../employees/employee-view';
 import { AttendanceAccessService, type AttendanceViewer } from './attendance-access.service';
 import { AttendanceService } from './attendance.service';
 import { WorkModeService, zoneOfPunch } from './work-mode.service';
@@ -143,7 +143,7 @@ export class WorkforceService {
     let out = docs.map((e): Person => {
       const m = (e.membership_id as string | null) ?? null;
       return {
-        id: e.id, name: displayName(e as never), code: (e.employee_code as string) ?? '',
+        id: e.id, name: legalName(e as never), code: (e.employee_code as string) ?? '',
         level: m && v.superMemberships.has(m) ? 'super' : m && v.hrMemberships.has(m) ? 'hr' : 'employee',
         departmentId: e.current_department_id ?? null, designationId: e.current_designation_id ?? null, locationId: e.current_location_id ?? null,
         hrWorkspaceId: e.hr_workspace_id ?? null, managerId: e.current_manager_employee_id ?? null,

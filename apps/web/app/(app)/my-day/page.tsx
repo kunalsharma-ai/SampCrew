@@ -1,3 +1,4 @@
+import { dashboardName } from '@crew/contracts';
 import type { TeamStatusView } from '@crew/contracts';
 import type { EmployeeHome } from '@crew/contracts';
 import { PageHeader } from '@crew/ui';
@@ -47,7 +48,7 @@ export default async function MyDayPage() {
   const calendar = home ? await loadOptional<MyCalendar>(`/workspace/calendar?month=${home.month}`) : null;
   return (
     <div data-testid="my-day-page" data-level="employee" data-context={context ?? ''}>
-      <PageHeader title={`My Day, ${me.user.fullName.split(' ')[0]}`} eyebrow={`${context === 'super' ? 'Super Workspace' : 'HR Workspace'} · My Day`} description="Your own attendance, leave, requests, approvals and notifications. Nothing about anyone else's work." />
+      <PageHeader title={`My Day, ${dashboardName(me)}`} eyebrow={`${context === 'super' ? 'Super Workspace' : 'HR Workspace'} · My Day`} description="Your own attendance, leave, requests, approvals and notifications. Nothing about anyone else's work." />
       <div className="grid gap-5">
         {summary && summary.toDecide > 0 && (
           <Link href="/requests/approvals?tab=decide" className="group flex items-center justify-between gap-3 rounded-2xl border border-warning/40 bg-warning/10 px-4 py-3 shadow-card transition-transform hover:-translate-y-0.5" data-testid="my-day-pending-approvals">
@@ -58,7 +59,7 @@ export default async function MyDayPage() {
             <span className="inline-flex items-center gap-1 text-[0.8125rem] font-semibold text-accent">Review <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" /></span>
           </Link>
         )}
-        {me.employee && <EmployeeHomeView home={home} today={today} balances={balances} rewards={rewards} calendar={calendar} renderedAt={renderedAt} firstName={me.user.fullName.split(" ")[0]} teamMoods={teamMoods(team, true)} teamName={team?.departments[0]?.name} />}
+        {me.employee && <EmployeeHomeView home={home} today={today} balances={balances} rewards={rewards} calendar={calendar} renderedAt={renderedAt} firstName={dashboardName(me)} teamMoods={teamMoods(team, true)} teamName={team?.departments[0]?.name} />}
         {requests && (
           <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
             <section aria-labelledby="my-requests" className="rounded-2xl border border-border bg-surface p-5 shadow-card" data-testid="my-day-requests">

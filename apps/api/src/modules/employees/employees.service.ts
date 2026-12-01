@@ -41,6 +41,11 @@ import { DevicesService } from '../attendance/devices.service';
 import { definitionView, withListOptions } from '../custom-fields/custom-fields.service';
 import { OnboardingDocumentsService } from '../document-center/onboarding-documents.service';
 import { checkEmployeeForm } from './employee-form';
+import { CompensationService } from './compensation.service';
+import { InvitationsService } from './invitations.service';
+import { routeSwitchedOff } from '../../platform/authz/authz.service';
+import { addressSection, type BulkInviteInput, type InviteDelivery, type InviteResult, matchPersonByName, scheduleEntriesFor } from '@crew/contracts';
+import { hasPermission } from '../../platform/authz/policy';
 import { isSuperWorkspace } from '../communication/identity';
 import { LeaveService } from '../leave/leave.service';
 import { MembersService } from '../members/members.service';
@@ -89,7 +94,7 @@ function exportValue(r: EmployeeRow, c: EmployeeColumn): unknown {
 
 const PROFILE_COLUMNS: Record<string, string> = {
   firstName: 'first_name', lastName: 'last_name', preferredName: 'preferred_name', workEmail: 'work_email', personalEmail: 'personal_email',
-  phone: 'phone', dateOfBirth: 'date_of_birth', gender: 'gender',
+  phone: 'phone', dateOfBirth: 'date_of_birth', gender: 'gender', officePhone: 'office_phone', hrManagerEmployeeId: 'hr_manager_employee_id', hrManagerName: 'hr_manager_name',
 };
 const OWN_FIELDS = new Set(['preferredName', 'personalEmail', 'phone']);
 const SENSITIVE_COLUMNS = { bankAccount: 'bank_account_enc', bankRouting: 'bank_routing_enc', taxId: 'tax_id_enc', nationalId: 'national_id_enc' } as const;
@@ -132,6 +137,8 @@ export class EmployeesService {
     private readonly limits: WorkspaceLimitsService,
     private readonly onboardingDocs: OnboardingDocumentsService,
     private readonly customFields: CustomFieldsService,
+    private readonly invitations: InvitationsService,
+    private readonly compensation: CompensationService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -656,6 +663,10 @@ export class EmployeesService {
     // again behind each other. A hire that then fails leaves a gap in the numbers.
     const existing = input.joinedAs === 'existing';
     this.checkHireRules(input);
+    // The welcome email's temporary password (Add Employee redesign, 1 December 2026): made here, hashed when the login
+    // is created, emailed to the person and returned once so HR can hand it over when email is not set up.
+    const invitePassword = input.invitation ? temporaryPasswordValue() : undefined;
+    let invitation: Awaited<ReturnType<InvitationsService['queueWelcome']>> | undefined;
     // An existing employee may keep the code they already have; otherwise the next one in the series is reserved.
     const code = await this.db.tenant(async (tx) => {
       await this.mayCreate(tx, input.legalEntityId);
@@ -678,7 +689,15 @@ export class EmployeesService {
       const hrWorkspaceId = await this.hrWorkspaceFor(tx, input.hrWorkspaceId);
       await this.checkPlacement(tx, input, null);
       await this.checkPhoneForEntity(tx, input.phone, input.legalEntityId);
+      if (input.officePhone) await this.checkPhoneForEntity(tx, input.officePhone, input.legalEntityId, 'officePhone');
       const designationId = input.designationName ? await this.designationByName(tx, input.designationName) : (input.designationId ?? null);
+      // A department typed in (Add Employee or an import) is used when it exists and added when it does not.
+      if (input.departmentName) input = { ...input, departmentId: await this.departmentByName(tx, input.departmentName, input.legalEntityId) };
+      // Managers typed by name: someone in SampCrew when the name finds one person, otherwise kept as typed.
+      const manager = input.managerName ? await this.personByName(tx, input.managerName, 'managerName') : null;
+      if (manager?.id) input = { ...input, managerEmployeeId: manager.id };
+      const hrManager = input.hrManagerName ? await this.personByName(tx, input.hrManagerName, 'hrManagerName') : input.hrManagerEmployeeId ? { id: input.hrManagerEmployeeId, name: null } : null;
+      if (hrManager?.id && !(await tx.collection('employees').exists({ id: hrManager.id, status: { $ne: 'exited' } }))) throw Errors.badRequest('invalid_hr_manager', 'HR manager not found');
 
       const day = today();
       const startsLater = input.dateOfJoining > day;
@@ -715,6 +734,11 @@ export class EmployeesService {
           current_manager_employee_id: input.managerEmployeeId ?? null,
           current_grade: input.grade ?? null,
           hr_workspace_id: hrWorkspaceId,
+          office_phone: input.officePhone ?? null,
+          manager_name: manager && !manager.id ? manager.name : null,
+          hr_manager_employee_id: hrManager?.id ?? null,
+          hr_manager_name: hrManager && !hrManager.id ? hrManager.name : null,
+          work_arrangement: input.schedule?.arrangement ?? null,
         })
         .catch(uniqueAs('work_email_taken', 'Another current employee already uses this work email'))
         .catch(uniqueAs('employee_code_taken', 'This employee code is already used by someone else'));
@@ -737,6 +761,9 @@ export class EmployeesService {
       const loginMode = input.loginMode ?? (input.inviteToCrew ? 'invite' : 'none');
       if (input.membershipId) {
         await this.linkMembership(tx, row.id, input.membershipId);
+      } else if (invitePassword && input.workEmail) {
+        // The email invitation: a login with a temporary password; the welcome email goes once the documents are assigned.
+        await this.giveLogin(tx, row.id, 'password', invitePassword, input.access, { quiet: true });
       } else if (loginMode !== 'none' && input.workEmail) {
         const login = await this.giveLogin(tx, row.id, loginMode, input.initialPassword, input.access);
         inviteToken = login.inviteToken;
@@ -776,6 +803,16 @@ export class EmployeesService {
         this.authz.forget();
         await this.customFields.save('employee', row.id, input.customFields, { tx, creating: true });
       }
+      // Add Employee redesign (1 December 2026): the address on the profile, the salary breakup and the working days.
+      if (input.address && Object.values(input.address).some(Boolean)) {
+        const current = { line1: input.address.line1 ?? '', city: input.address.city ?? '', state: input.address.state ?? '', country: input.address.country ?? '' };
+        const address = addressSection.parse({ current, permanentSameAsCurrent: true, permanent: null });
+        await tx.collection('employee_profiles').upsert({ employee_id: row.id }, { employee_id: row.id, address, updated_by_membership_id: actor.membershipId }, { $set: { address, updated_by_membership_id: actor.membershipId } });
+      }
+      if (input.compensation) await this.compensation.setIn(tx, row.id, { ...input.compensation, effectiveFrom: input.compensation.effectiveFrom || input.dateOfJoining }, { atHire: true });
+      if (input.schedule) await this.scheduleForHire(tx, row.id, input.schedule, input.dateOfJoining, `${input.firstName} ${input.lastName}`.trim());
+      // The welcome email last, so it lists every document asked for above.
+      if (invitePassword && input.invitation) invitation = await this.invitations.queueWelcome(tx, row.id, input.invitation.deliverTo, invitePassword);
       // Hired straight into a permanent position: the leave rules' days on confirmation are credited now.
       if (!existing && status === 'active' && confirmedOn) await this.leave.creditOnConfirmation(tx, row.id, confirmedOn);
 
@@ -805,7 +842,126 @@ export class EmployeesService {
       return e;
     });
     const invite = inviteToken && !this.config.isProductionLike ? `${this.config.WEB_PUBLIC_URL}/accept-invite?token=${inviteToken}` : undefined;
-    return { employee: created, inviteUrl: invite, ...(temporaryPassword ? { login: { email: created.workEmail, temporaryPassword } } : {}) };
+    const sent = invitePassword ? { login: { email: created.workEmail, temporaryPassword: invitePassword }, invitation } : {};
+    return { employee: created, inviteUrl: invite, ...(temporaryPassword ? { login: { email: created.workEmail, temporaryPassword } } : {}), ...sent };
+  }
+
+  /** A department by its name (any case), added when the person may add departments. */
+  private async departmentByName(tx: TenantTx, typed: string, legalEntityId: string): Promise<string> {
+    const name = typed.trim().replace(/\s+/g, ' ');
+    const rows = await tx.collection('departments').find({ archived_at: null }, { projection: { name: 1, legal_entity_id: 1 } });
+    const same = rows.filter((r) => String(r.name).toLowerCase() === name.toLowerCase());
+    const fit = same.find((r) => !r.legal_entity_id || r.legal_entity_id === legalEntityId) ?? same[0];
+    if (fit) return fit.id as string;
+    const s = await this.authz.subject(tx);
+    if (!hasPermission(s, 'org:manage').allowed || routeSwitchedOff(s, '/org/departments', 'POST')) {
+      throw Errors.validation([{ path: 'departmentName', message: `There is no ${name} department yet, and you cannot add departments. Pick one from the list, or ask the Super Workspace to add it.` }]);
+    }
+    const row = await tx.collection('departments').insert({ name, code: null }).catch(uniqueAs('department_exists', 'A department with this name already exists'));
+    await this.audit.record(tx, { action: 'department.created', resourceType: 'department', resourceId: row.id, changes: { name, via: 'hire' } });
+    return row.id as string;
+  }
+
+  /** A manager typed by name: the one person in SampCrew it names, or the name as typed (null id). */
+  private async personByName(tx: TenantTx, typed: string, field: string): Promise<{ id: string | null; name: string }> {
+    const rows = await tx.collection('employees').find({ status: { $ne: 'exited' }, erased_at: null }, { projection: { first_name: 1, last_name: 1, preferred_name: 1, employee_code: 1, work_email: 1 } });
+    const people = rows.flatMap((r) => {
+      const base = { id: r.id as string, code: (r.employee_code as string | null) ?? null, email: (r.work_email as string | null) ?? null };
+      // Both the legal and the preferred name find the person.
+      const names = [...new Set([`${r.first_name} ${r.last_name ?? ''}`.trim(), displayName(r as never)])];
+      return names.map((name) => ({ ...base, name }));
+    });
+    const m = matchPersonByName(typed, people);
+    if (m.person) return { id: m.person.id, name: m.person.name };
+    if (new Set(m.ambiguous.map((p) => p.id)).size > 1) {
+      throw Errors.validation([{ path: field, message: `More than one person is called ${typed.trim()}: add their employee ID, such as ${m.ambiguous[0]!.name} (${m.ambiguous[0]!.code})` }]);
+    }
+    if (m.ambiguous.length) return { id: m.ambiguous[0]!.id, name: m.ambiguous[0]!.name };
+    return { id: null, name: typed.trim().replace(/\s+/g, ' ') };
+  }
+
+  /** The working days of a new hire as their own weekly offs and work from home days, from the joining date. */
+  private async scheduleForHire(tx: TenantTx, employeeId: string, schedule: NonNullable<CreateEmployeeInput['schedule']>, from: string, name: string) {
+    const me = requestContext.tenantActor().membershipId;
+    for (const entry of scheduleEntriesFor(schedule)) {
+      await tx.collection('work_schedule_rules').insert({
+        day_type: entry.dayType, pattern: 'weekly', start_date: from, end_date: null, weekdays: entry.weekdays,
+        reason: entry.dayType === 'wfh' ? `${schedule.arrangement === 'remote' ? 'Remote' : 'Hybrid'} work set at hire for ${name}` : `Working days set at hire for ${name}`,
+        holiday_kind: null, wfh_attendance: entry.dayType === 'wfh' ? 'check_in' : null, applies_to: 'selected', employee_ids: [employeeId], hr_workspace_ids: null,
+        created_by_membership_id: me, updated_by_membership_id: me,
+      });
+    }
+  }
+
+  /**
+   * Sends (or sends again) the welcome email with a new temporary password: to the work email, the personal email or
+   * both. A person without a login gets one now; a person who has never signed in gets a fresh temporary password. Someone
+   * who already signed in is not sent one: their password is their own (reset it from the profile instead).
+   */
+  async invite(id: string, deliverTo: InviteDelivery, opts: { documentItemIds?: string[] } = {}): Promise<InviteResult> {
+    const password = temporaryPasswordValue();
+    const hash = await hashPassword(password);
+    const out = await this.db.tenant(async (tx) => {
+      const e = await this.load(tx, id);
+      await this.authz.require('employees:update', employeeAttrs(e), tx);
+      await this.authz.require('users:manage', { legalEntityId: e.legalEntityId, departmentId: e.departmentId, locationId: e.locationId }, tx);
+      if (e.status === 'exited') throw Errors.conflict('employee_exited', 'This person has left; they cannot be invited');
+      if (!e.workEmail) throw Errors.badRequest('work_email_required', 'Add a work email first: it is their sign-in name');
+      if (opts.documentItemIds?.length) {
+        const cl = await tx.collection('onboarding_checklists').findOne({ employee_id: id, status: 'active' });
+        const have = cl ? new Set(await tx.collection('document_requests').distinct<string>('library_item_id', { checklist_id: cl.id, status: { $ne: 'cancelled' } })) : new Set<string>();
+        const wanted = opts.documentItemIds.filter((x) => !have.has(x));
+        if (wanted.length) await this.onboardingDocs.assignInTx(tx, id, { templateId: null, itemIds: wanted, note: null } as never);
+      }
+      if (!e.membershipId) {
+        await this.giveLogin(tx, id, 'password', password, undefined, { quiet: true });
+      } else {
+        const m = await tx.collection('memberships').findOne({ id: e.membershipId });
+        const u = m ? await tx.unscoped('users').findOne({ id: m.user_id }) : null;
+        if (!u) throw Errors.notFound('SampCrew login');
+        if (u.last_login_at || !u.must_change_password) throw Errors.conflict('already_signed_in', `${e.displayName} has already signed in with their own password. Use Reset password on their profile if they need a new one.`);
+        if (await tx.unscoped('memberships').count({ user_id: m!.user_id, tenant_id: { $ne: requestContext.tenantActor().tenantId }, status: 'active' })) {
+          throw Errors.conflict('shared_account', 'This email is also a SampCrew account in another company\'s workspace, so a temporary password cannot be set from here.');
+        }
+        await tx.unscoped('users').updateOne({ id: m!.user_id }, { $set: { password_hash: hash, must_change_password: true, failed_login_count: 0, locked_until: null } });
+        if (m!.status === 'invited') await tx.collection('memberships').updateOne({ id: m!.id }, { $set: { status: 'active', joined_at: new Date() } });
+      }
+      // Documents asked for before the login existed now belong to it.
+      const fresh = await this.load(tx, id);
+      if (fresh.membershipId) await tx.collection('document_requests').update({ employee_id: id, assignee_membership_id: null, status: { $ne: 'cancelled' } }, { $set: { assignee_membership_id: fresh.membershipId } });
+      const invitation = await this.invitations.queueWelcome(tx, id, deliverTo, password);
+      return { employeeId: id, name: e.displayName, invitation };
+    });
+    const mailReady = await this.mailReady();
+    return { ...out, temporaryPassword: password, mailReady };
+  }
+
+  /** Invitations for many people at once (after an import): each on its own, so one problem does not stop the rest. */
+  async bulkInvite(input: BulkInviteInput) {
+    const results: { employeeId: string; name: string | null; ok: boolean; message: string | null; emails: string[] }[] = [];
+    for (const id of input.employeeIds) {
+      try {
+        const r = await this.invite(id, input.deliverTo, { documentItemIds: input.documentItemIds });
+        results.push({ employeeId: id, name: r.name, ok: true, message: null, emails: r.invitation.emails.map((x) => x.email) });
+      } catch (err) {
+        const name = await this.db.tenant(async (tx) => { const e = await tx.collection('employees').findOne({ id }, { projection: { first_name: 1, last_name: 1, preferred_name: 1 } }); return e ? displayName(e as never) : null; }).catch(() => null);
+        results.push({ employeeId: id, name, ok: false, message: (err as Error).message, emails: [] });
+      }
+    }
+    return { sent: results.filter((r) => r.ok).length, failed: results.filter((r) => !r.ok).length, results, mailReady: await this.mailReady() };
+  }
+
+  /** The invitations sent to one person, with their delivery status. */
+  invitationHistory(id: string) {
+    return this.db.tenant(async (tx) => {
+      const e = await this.load(tx, id);
+      await this.authz.require('employees:read', employeeAttrs(e), tx);
+      return { items: await this.invitations.history(tx, id), mailReady: await this.mailReady() };
+    });
+  }
+
+  private mailReady() {
+    return this.invitations.mailReady();
   }
 
   /**
@@ -813,7 +969,7 @@ export class EmployeesService {
    * invitation, or a login that works now with a temporary password. A password SampCrew generates is returned once,
    * so HR can hand it over; one HR typed is not echoed back.
    */
-  private async giveLogin(tx: TenantTx, employeeId: string, mode: 'invite' | 'password', typedPassword?: string, access?: SetAccessRequest) {
+  private async giveLogin(tx: TenantTx, employeeId: string, mode: 'invite' | 'password', typedPassword?: string, access?: SetAccessRequest, opts: { quiet?: boolean } = {}) {
     const e = await this.load(tx, employeeId);
     if (!e.workEmail) throw Errors.badRequest('work_email_required', 'Add a work email first: it is the sign-in name');
     const manager = e.managerEmployeeId ? await tx.collection('employees').findOne({ id: e.managerEmployeeId }) : undefined;
@@ -834,7 +990,8 @@ export class EmployeesService {
       return { inviteToken: inv.token, temporaryPassword: undefined };
     }
     const generated = typedPassword ? undefined : temporaryPasswordValue();
-    const m = await this.members.createLoginWithPassword(tx, placement, typedPassword ?? generated!);
+    // quiet: the welcome email (with the password) replaces the "your login was created" notice.
+    const m = await this.members.createLoginWithPassword(tx, placement, typedPassword ?? generated!, { quiet: opts.quiet });
     await this.setMembership(tx, employeeId, m.membershipId);
     await this.onboarding.assignEmployeeTasks(tx, employeeId, m.membershipId);
     await this.event(tx, employeeId, 'linked_login', today(), { membershipId: m.membershipId, via: 'temporary_password' });
@@ -1177,11 +1334,11 @@ export class EmployeesService {
   }
 
   /** A local phone number (no country code) is checked against the country of the employee's legal entity. */
-  private async checkPhoneForEntity(tx: TenantTx, phone: string | null | undefined, legalEntityId: string | null | undefined) {
+  private async checkPhoneForEntity(tx: TenantTx, phone: string | null | undefined, legalEntityId: string | null | undefined, path = 'phone') {
     if (!phone || !legalEntityId) return;
     const entity = await tx.collection('legal_entities').findOne({ id: legalEntityId }, { projection: { country_code: 1 } });
     const bad = phoneError(phone, (entity?.country_code as string | undefined) ?? null);
-    if (bad) throw Errors.validation([{ path: 'phone', message: bad }]);
+    if (bad) throw Errors.validation([{ path, message: bad }]);
   }
 
   /** The designation with this name (any case), added to the list when there is none yet. */
@@ -1247,6 +1404,13 @@ export class EmployeesService {
         if (bad) throw Errors.validation([{ path: 'dateOfBirth', message: bad }]);
       }
       if (input.phone) await this.checkPhoneForEntity(tx, input.phone, before.legalEntityId);
+      if (input.officePhone) await this.checkPhoneForEntity(tx, input.officePhone, before.legalEntityId, 'officePhone');
+      // The HR manager is someone in SampCrew or a name as typed, never both.
+      if (input.hrManagerEmployeeId) {
+        if (input.hrManagerEmployeeId === id) throw Errors.validation([{ path: 'hrManagerEmployeeId', message: 'Someone cannot be their own HR manager' }]);
+        if (!(await tx.collection('employees').exists({ id: input.hrManagerEmployeeId, status: { $ne: 'exited' } }))) throw Errors.validation([{ path: 'hrManagerEmployeeId', message: 'HR manager not found' }]);
+        if (input.hrManagerName === undefined) { input = { ...input, hrManagerName: null }; keys.push('hrManagerName'); }
+      } else if (input.hrManagerName && input.hrManagerEmployeeId === undefined) { input = { ...input, hrManagerEmployeeId: null }; keys.push('hrManagerEmployeeId'); }
       const work = input.workEmail !== undefined ? input.workEmail : before.workEmail;
       const personal = input.personalEmail !== undefined ? input.personalEmail : (before.personalEmail as string | null);
       if ((input.workEmail || input.personalEmail) && work && personal && work.toLowerCase() === personal.toLowerCase()) {

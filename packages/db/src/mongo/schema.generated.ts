@@ -3332,6 +3332,69 @@ export const TABLES: Record<string, TableSpec> = {
     indexes: [],
     checks: [],
   },
+  employee_compensations: {
+    // The salary breakup of a person (Add Employee redesign, 1 December 2026): each component's monthly amount (Basic,
+    // HRA, Special, Internet, KRA...), when it starts and the days of the month salary is credited. A change is a new
+    // row, so the history is kept. Seen by HR who add employees and by payroll.
+    access: "tenant", grants: ["insert", "select"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      employee_id: {"required": true, "type": "uuid"},
+      currency: {"default": "INR", "required": true, "type": "string"},
+      // [{ key, label, kind: earning | variable | benefit | deduction, monthly: "25000.00" }]
+      lines: {"default": {"json": []}, "required": true, "type": "json"},
+      effective_from: {"required": true, "type": "date"},
+      pay_day_from: {"required": true, "type": "int"},
+      pay_day_to: {"required": true, "type": "int"},
+      note: {"type": "string"},
+      // Totals in minor units (paise), for lists and reports.
+      gross_monthly_minor: {"required": true, "type": "int"},
+      ctc_annual_minor: {"required": true, "type": "int"},
+      created_by_membership_id: {"type": "uuid"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "employee_compensations_pkey", "primary": true},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+    ],
+    indexes: [
+      {"cols": [{"col": "tenant_id"}, {"col": "employee_id"}, {"col": "effective_from", "desc": true}], "name": "employee_compensations_by_employee"},
+    ],
+    checks: [],
+  },
+  employee_invitations: {
+    // Welcome emails sent to a new employee (1 December 2026): to the work email, the personal email or both, with the
+    // sign-in name and the documents asked for. The temporary password is never stored here. Each address keeps its
+    // delivery status, copied from email_messages: "sent" only once the mail server accepted it.
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      employee_id: {"required": true, "type": "uuid"},
+      deliver_to: {"enum": ["work", "personal", "both"], "required": true, "type": "string"},
+      // [{ kind: work | personal, email, email_message_id, status: sending | sent | not_sent | failed, error, sent_at }]
+      emails: {"default": {"json": []}, "required": true, "type": "json"},
+      username: {"required": true, "type": "citext"},
+      documents: {"default": {"json": []}, "required": true, "type": "string[]"},
+      sent_by_membership_id: {"type": "uuid"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "employee_invitations_pkey", "primary": true},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+    ],
+    indexes: [
+      {"cols": [{"col": "tenant_id"}, {"col": "employee_id"}, {"col": "created_at", "desc": true}], "name": "employee_invitations_by_employee"},
+    ],
+    checks: [],
+  },
   employee_documents: {
     access: "tenant", grants: ["delete", "insert", "select", "update"],
     columns: {
@@ -3864,6 +3927,16 @@ export const TABLES: Record<string, TableSpec> = {
     columns: {
       // The data import that created it, if any.
       source_import_id: {"type": "uuid"},
+      // Add Employee redesign (1 December 2026): office phone besides the personal one; a reporting manager typed by
+      // name who is not in SampCrew (yet); the HR manager (someone in SampCrew or a name as typed); office, remote or
+      // hybrid work; and the last welcome email sent.
+      office_phone: {"type": "string"},
+      manager_name: {"type": "string"},
+      hr_manager_employee_id: {"type": "uuid"},
+      hr_manager_name: {"type": "string"},
+      work_arrangement: {"enum": ["office", "remote", "hybrid"], "type": "string"},
+      invited_at: {"type": "timestamp"},
+      invitation_id: {"type": "uuid"},
       confirmation_date: {"type": "date"},
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       current_department_id: {"type": "uuid"},
@@ -7838,6 +7911,9 @@ export const TABLES: Record<string, TableSpec> = {
       color: {"default": "#0f766e", "required": true, "type": "string"},
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       end_time: {"required": true, "type": "time"},
+      // Flexible timing (1 December 2026): people may start up to this many minutes after start_time and are late only
+      // after that; a full day is then full_day_minutes from their own start. 0 (or none): a fixed timing.
+      flex_minutes: {"default": 0, "type": "int"},
       full_day_minutes: {"default": 480, "required": true, "type": "int"},
       grace_early_minutes: {"default": 10, "required": true, "type": "int"},
       grace_late_minutes: {"default": 10, "required": true, "type": "int"},

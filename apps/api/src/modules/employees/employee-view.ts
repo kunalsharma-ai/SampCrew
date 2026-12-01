@@ -67,7 +67,7 @@ export async function employeeViews(tx: TenantTx, docs: Doc[]): Promise<Employee
     fieldById(tx, 'departments', docs.map((e) => e.current_department_id)),
     fieldById(tx, 'locations', docs.map((e) => e.current_location_id)),
     fieldById(tx, 'designations', docs.map((e) => e.current_designation_id)),
-    employeeNames(tx, docs.map((e) => e.current_manager_employee_id)),
+    employeeNames(tx, [...docs.map((e) => e.current_manager_employee_id), ...docs.map((e) => e.hr_manager_employee_id)]),
     fieldById(tx, 'memberships', docs.map((e) => e.membership_id), 'status'),
   ]);
   const [spaces, levels] = await Promise.all([fieldById(tx, 'hr_workspaces', docs.map((e) => e.hr_workspace_id)), accessLevels(tx, docs.map((e) => e.membership_id))]);
@@ -103,7 +103,12 @@ export async function employeeViews(tx: TenantTx, docs: Doc[]): Promise<Employee
     designationId: e.current_designation_id ?? null,
     designationName: designations.get(e.current_designation_id) ?? null,
     managerEmployeeId: e.current_manager_employee_id ?? null,
-    managerName: managers.get(e.current_manager_employee_id)?.name ?? null,
+    // A reporting manager typed by name who is not in SampCrew (yet) is kept as typed (Add Employee, 1 December 2026).
+    managerName: managers.get(e.current_manager_employee_id)?.name ?? e.manager_name ?? null,
+    hrManagerEmployeeId: e.hr_manager_employee_id ?? null,
+    hrManagerName: managers.get(e.hr_manager_employee_id)?.name ?? e.hr_manager_name ?? null,
+    officePhone: e.office_phone ?? null,
+    workArrangement: e.work_arrangement ?? null,
     grade: e.current_grade ?? null,
     membershipId: e.membership_id ?? null,
     loginStatus: logins.get(e.membership_id) ?? null,

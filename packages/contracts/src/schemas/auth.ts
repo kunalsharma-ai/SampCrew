@@ -90,6 +90,16 @@ export const initialPasswordRequest = z.object({ changeToken: z.string().min(10)
 
 export const selectTenantRequest = z.object({ selectToken: z.string().min(10), tenantId: z.uuid() });
 
+/**
+ * The name dashboards greet and show a person by (Kunal, 1 December 2026): the legal first and last name from their
+ * employee record, never the preferred name; without a record, the account's name.
+ */
+export function dashboardName(me: Pick<MeResponse, 'user' | 'employee'>): string {
+  const e = me.employee;
+  if (e?.firstName) return `${e.firstName} ${e.lastName ?? ''}`.trim();
+  return me.user.fullName;
+}
+
 export interface MeResponse {
   user: { id: string; email: string; fullName: string; mfaEnabled: boolean };
   tenant: {
@@ -118,7 +128,7 @@ export interface MeResponse {
   session: { mfa: boolean; locationPending?: boolean; idleMinutes?: number | null };
   tenants: { id: string; name: string; slug: string }[];
   /** This person's own employee record in the workspace, if their login is linked to one, for their photo. */
-  employee: { id: string; photoUpdatedAt: string | null } | null;
+  employee: { id: string; photoUpdatedAt: string | null; /** The legal first and last name on the record (never the preferred name). */ firstName?: string; lastName?: string | null } | null;
   /**
    * The levels of the company this person works at, which decide the products they can switch between: the Super
    * Workspace (company-wide administrators), the HR Workspaces they run, and their own Employee Workspace.

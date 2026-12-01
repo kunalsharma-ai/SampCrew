@@ -82,9 +82,10 @@ describe('Issue #91', () => {
     expect(summary.requiredFields).toBe(1);
   });
 
-  it('Add Employee is one of the forms: no field but the first name is required, and every other one can be hidden', async () => {
+  it('Add Employee is one of the forms: only the first name is locked, and every other field can be hidden', async () => {
     const view = ok(await api(app, owner).get('/forms/add_employee'));
-    expect(view.resolved.filter((f: Any) => f.required).map((f: Any) => f.key)).toEqual(['firstName']);
+    // Since the Add Employee redesign (1 December 2026) the last name, personal phone and both emails start required.
+    expect(view.resolved.filter((f: Any) => f.required).map((f: Any) => f.key)).toEqual(['firstName', 'lastName', 'phone', 'workEmail', 'personalEmail']);
     expect(view.resolved.filter((f: Any) => f.locked).map((f: Any) => f.key)).toEqual(['firstName']);
     const hideAll = Object.fromEntries(view.resolved.filter((f: Any) => !f.locked).map((f: Any) => [f.key, rule({ visible: false })]));
     const saved = ok(await api(app, owner).put('/forms/add_employee').send({ workEmailDomains: ['acme.example'], enforceWorkEmailDomain: false, fields: { ...hideAll, workEmail: rule({ visible: false }) } }));

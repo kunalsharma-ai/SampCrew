@@ -79,7 +79,8 @@ export const EMPLOYEE_IMPORT_FIELDS: ImportField[] = [
   { key: 'preferredName', label: 'Preferred name', group: P, kind: 'text', synonyms: ['nickname', 'known as', 'display name'] },
   { key: 'workEmail', label: 'Work email', group: E, kind: 'email', synonyms: ['email', 'email id', 'email address', 'official email', 'office email', 'company email', 'mail'], example: 'asha.verma@company.example' },
   { key: 'personalEmail', label: 'Personal email', group: P, kind: 'email', synonyms: ['private email', 'personal mail', 'home email', 'alternate email'], example: 'asha.verma@gmail.example' },
-  { key: 'phone', label: 'Phone number', group: P, kind: 'phone', synonyms: ['phone', 'mobile', 'mobile number', 'mobile no', 'contact number', 'contact no', 'cell', 'cell phone', 'telephone', 'phone no'], example: '+91 98201 23456' },
+  { key: 'phone', label: 'Personal phone number', group: P, kind: 'phone', synonyms: ['phone', 'phone number', 'mobile', 'mobile number', 'mobile no', 'contact number', 'contact no', 'cell', 'cell phone', 'telephone', 'phone no', 'personal phone', 'personal mobile', 'personal phone number'], example: '+91 98201 23456' },
+  { key: 'officePhone', label: 'Office phone number', group: E, kind: 'phone', synonyms: ['office phone', 'work phone', 'office number', 'office mobile', 'official phone', 'official mobile', 'landline', 'desk phone', 'extension'], example: '+91 124 456 7890', help: 'Optional. Must differ from the personal phone number.' },
   { key: 'dateOfBirth', label: 'Date of birth', group: P, kind: 'date', synonyms: ['dob', 'birth date', 'birthday', 'birthdate'], example: '1994-07-21' },
   { key: 'gender', label: 'Gender', group: P, kind: 'choice', choices: GENDERS, synonyms: ['sex'], example: 'female' },
   { key: 'nationality', label: 'Nationality', group: P, kind: 'text', synonyms: ['citizenship'] },
@@ -101,9 +102,13 @@ export const EMPLOYEE_IMPORT_FIELDS: ImportField[] = [
   { key: 'hrWorkspace', label: 'HR Workspace', group: E, kind: 'text', synonyms: ['hr team', 'hr group', 'business unit hr'], help: 'Super Workspace only. Left empty, everyone goes where the import settings say.' },
   { key: 'dateOfJoining', label: 'Date of joining', group: E, kind: 'date', required: true, synonyms: ['joining date', 'doj', 'date joined', 'start date', 'hire date', 'original date of joining', 'joined on'], example: '2021-04-05' },
   { key: 'confirmationDate', label: 'Confirmation date', group: E, kind: 'date', synonyms: ['date of confirmation', 'confirmed on'] },
-  { key: 'managerCode', label: 'Reporting manager employee ID', group: E, kind: 'text', synonyms: ['manager id', 'manager code', 'reporting manager', 'reports to', 'manager employee id', 'supervisor id', 'line manager'], example: 'FR-0007', help: 'Their manager may be in SampCrew already or in the same file.' },
+  { key: 'managerCode', label: 'Reporting manager employee ID', group: E, kind: 'text', synonyms: ['manager id', 'manager code', 'manager employee id', 'supervisor id', 'reporting manager id', 'reporting manager code'], example: 'FR-0007', help: 'Their manager may be in SampCrew already or in the same file.' },
+  { key: 'managerName', label: 'Reporting manager', group: E, kind: 'text', synonyms: ['reporting manager', 'reporting manager name', 'reports to', 'manager', 'manager name', 'line manager', 'supervisor', 'reporting to'], example: 'Priya Nair', help: 'Their name as you write it. Matched to someone in SampCrew or in this file when the name is theirs; otherwise kept as written.' },
+  { key: 'hrManagerName', label: 'HR manager', group: E, kind: 'text', synonyms: ['hr manager', 'hr manager name', 'hr', 'hr spoc', 'hr poc', 'hr business partner', 'hrbp', 'hr contact'], example: 'Meera Iyer', help: 'Their name as you write it. Matched to someone in SampCrew when the name is theirs; otherwise kept as written.' },
+  { key: 'probationMonths', label: 'Probation (months)', group: E, kind: 'number', synonyms: ['probation', 'probation period', 'probation months'], example: '6', help: 'Whole months, 0 to 24. Left empty, 6 months.' },
   { key: 'employmentType', label: 'Employment type', group: E, kind: 'choice', choices: EMPLOYMENT_TYPES, synonyms: ['employee type', 'type of employment', 'contract type', 'worker type'], example: 'full_time' },
   { key: 'grade', label: 'Grade', group: E, kind: 'text', synonyms: ['band', 'level', 'employee grade', 'job grade'] },
+  { key: 'salaryEffectiveFrom', label: 'Salary effective from', group: 'Compensation', kind: 'date', synonyms: ['salary effective date', 'salary start date', 'ctc effective from', 'effective from', 'salary from'], example: '2021-04-05', help: 'Left empty, the joining date. Used when the file has salary components.' },
   { key: 'highestQualification', label: 'Highest qualification', group: 'Education and skills', kind: 'text', masterList: 'education', synonyms: ['qualification', 'education', 'highest education', 'degree'] },
   { key: 'skills', label: 'Skills', group: 'Education and skills', kind: 'list', masterList: 'skill', synonyms: ['skill set', 'key skills', 'competencies'], help: 'Separate several with ; or ,' },
   { key: 'assetCodes', label: 'Assets held', group: 'Assets', kind: 'list', synonyms: ['assets', 'asset codes', 'asset id', 'laptop'], help: 'Asset codes separated by ;' },
@@ -176,6 +181,8 @@ export const IMPORT_FIELDS: Record<ImportType, ImportField[]> = {
 /** The prefix of a custom field's key in a mapping ("cf:uan_number"), and of a leave balance column ("leave:CL"). */
 export const CUSTOM_FIELD_PREFIX = 'cf:';
 export const LEAVE_FIELD_PREFIX = 'leave:';
+/** A salary component's monthly amount ("pay:basic"), from the company's salary components. */
+export const SALARY_FIELD_PREFIX = 'pay:';
 
 // Mapping suggestions --------------------------------------------------------------------------------------------------
 
@@ -316,6 +323,11 @@ export interface ImportSummary {
   updated: number;
   skipped: number;
   failed: number;
+  /**
+   * What the check found, in rows (Add Employee redesign, 1 December 2026): rows missing a mandatory field, with an
+   * email, phone number or date that is not valid, and columns of the file that are not imported.
+   */
+  checks?: { missingMandatory: number; invalidEmail: number; invalidPhone: number; invalidDate: number; unrecognizedColumns: number };
 }
 
 export interface ImportOptions {
