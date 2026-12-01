@@ -84,6 +84,8 @@ export interface ConfirmationDraftView {
   cc: RequestPerson[];
   suggested: RequestPerson[];
   mailReady: boolean;
+  /** The person's own connected work email the email goes out from (null: the company's address, replies to them). */
+  sendsFrom?: string | null;
   history: ConfirmationEmailView[];
 }
 

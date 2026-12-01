@@ -47,6 +47,8 @@ import { MasterDataService } from './modules/master-data/master-data.service';
 import { HrAdminService } from './modules/hr-admin/hr-admin.service';
 import { HierarchyController } from './modules/hierarchy/hierarchy.controller';
 import { WorkspaceLimitsController } from './modules/workspace-limits/workspace-limits.controller';
+import { EmailConnectionsController } from './modules/mail-setup/email-connections.controller';
+import { EmailConnectionsService } from './modules/mail-setup/email-connections.service';
 import { MailSetupController } from './modules/mail-setup/mail-setup.controller';
 import { MailSetupService } from './modules/mail-setup/mail-setup.service';
 import { EmailTemplatesController, EmailTemplatesService } from './modules/mail-setup/email-templates';
@@ -304,6 +306,7 @@ export const CONTROLLERS = [
   HierarchyController,
   WorkspaceLimitsController,
   MailSetupController,
+  EmailConnectionsController,
   EmailTemplatesController,
   WorkspacePermissionsController,
   AccessSyncController,
@@ -503,6 +506,7 @@ export const CONTROLLERS = [
     HierarchyService,
     WorkspaceLimitsService,
     MailSetupService,
+    EmailConnectionsService,
     EmailTemplatesService,
     WorkspacePermissionsService,
     AccessSyncService,

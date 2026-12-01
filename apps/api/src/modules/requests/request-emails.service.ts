@@ -137,7 +137,9 @@ export class RequestEmailsService {
         request: view, draft, to, cc,
         // Suggested people: approvers of this request, the manager and HR (the directory has everyone else).
         suggested: [...(await this.requests.peopleOf(tx, [...view.approvers.map((a) => a.membershipId), c.manager, ...c.hr.slice(0, 3)])).values()],
-        mailReady: await this.mailer.isConfigured(actor.tenantId),
+        mailReady: await this.mailer.isConfigured(actor.tenantId, actor.membershipId),
+        // With a connected work mailbox (Email connections), the email goes out from the person's own address.
+        sendsFrom: ((await this.mailer.ownMailboxOf(actor.tenantId, actor.membershipId))?.row.email as string | undefined) ?? null,
         history: await this.viewsOf(tx, history),
       };
     });
@@ -160,7 +162,7 @@ export class RequestEmailsService {
       // The record in the email is built here from the request, never from what the browser sent.
       const draft = confirmationDraft(await this.dataOf(tx, row, view, who.get(input.toIds[0]!)?.name ?? null));
       const message = await tx.collection('email_messages').insert({
-        tenant_id: actor.tenantId, to_email: toEmails.join(', '), cc_emails: ccEmails, reply_to: who.get(actor.membershipId)?.email ?? null,
+        tenant_id: actor.tenantId, to_email: toEmails.join(', '), cc_emails: ccEmails, reply_to: who.get(actor.membershipId)?.email ?? null, sender_membership_id: actor.membershipId,
         subject: input.subject, text_body: confirmationText(draft, input.body), html_body: confirmationHtml(draft, input.body, await this.companyName(tx)),
         template: `request.confirmation.${draft.formKey}`,
       });
@@ -194,7 +196,7 @@ export class RequestEmailsService {
       const draft = confirmationDraft(await this.dataOf(tx, row, view, null));
       const company = await this.companyName(tx);
       const message = await tx.collection('email_messages').insert({
-        tenant_id: actor.tenantId, to_email: (e.to_emails as string[]).join(', '), cc_emails: e.cc_emails, reply_to: (await memberIdentities(tx, [actor.membershipId])).get(actor.membershipId)?.email ?? null,
+        tenant_id: actor.tenantId, to_email: (e.to_emails as string[]).join(', '), cc_emails: e.cc_emails, reply_to: (await memberIdentities(tx, [actor.membershipId])).get(actor.membershipId)?.email ?? null, sender_membership_id: actor.membershipId,
         subject: e.subject, text_body: confirmationText(draft, e.body), html_body: confirmationHtml(draft, e.body, company), template: `request.confirmation.${e.form_key}`,
       });
       await tx.collection('request_emails').updateOne({ id: emailId }, { $set: { email_message_id: message.id, status: 'sending', error: null, sent_at: null }, $inc: { attempts: 1 } });

@@ -77,6 +77,7 @@ export const PERMISSIONS = [
   { key: 'users:read', module: 'Administration', description: 'View workspace members', phase: 1, scopes: ALL },
   { key: 'users:invite', module: 'Administration', description: 'Invite people to the workspace', phase: 1, scopes: TENANT_ONLY },
   { key: 'mail:configure', module: 'Administration', description: "Set up the company's own email server (Settings > Email setup) that invitations and notices are sent from", phase: 31, scopes: TENANT_ONLY, action: 'manage' },
+  { key: 'mail:connect', module: 'Administration', description: "Connect employees' own work mailboxes (Email connections) so their emails to HR and their reporting manager go out from their own address", phase: 34, scopes: TENANT_ONLY, action: 'manage' },
   { key: 'users:manage', module: 'Administration', description: 'Change member placement, suspend or reactivate members', phase: 1, scopes: ['department', 'entity', 'tenant'] },
   { key: 'roles:read', module: 'Administration', description: 'View roles and role assignments', phase: 1, scopes: TENANT_ONLY },
   { key: 'roles:manage', module: 'Administration', description: 'Create custom roles and assign roles to members', phase: 1, scopes: TENANT_ONLY, requiresMfa: true },

@@ -148,7 +148,7 @@ export const SYSTEM_ROLES: readonly RoleTemplate[] = [
     grants: {
       ...EMPLOYEE_SELF,
       'tenant:read': 'tenant', 'org:read': 'tenant', 'org:manage': 'tenant',
-      'users:read': 'tenant', 'users:invite': 'tenant', 'users:manage': 'tenant', 'roles:read': 'tenant', 'mail:configure': 'tenant',
+      'users:read': 'tenant', 'users:invite': 'tenant', 'users:manage': 'tenant', 'roles:read': 'tenant', 'mail:configure': 'tenant', 'mail:connect': 'tenant',
       'employees:read': 'tenant', 'employees:create': 'tenant', 'employees:update': 'tenant', 'employees:sensitive:read': 'tenant',
       'employees:lifecycle': 'tenant', 'documents:read': 'tenant', 'documents:manage': 'tenant',
       'leave:read': 'tenant', 'leave:approve': 'tenant', 'leave:configure': 'tenant', 'leave:allocate': 'tenant',
@@ -181,7 +181,7 @@ export const SYSTEM_ROLES: readonly RoleTemplate[] = [
       'helpdesk:manage': 'tenant', 'announcements:manage': 'tenant', 'reports:read': 'tenant',
       'tasks:assign': 'tenant', 'tasks:hr': 'tenant', 'profiles:review': 'tenant',
       'bgv:view': 'tenant', 'bgv:create': 'tenant', 'assets:view': 'tenant', 'assets:create': 'tenant', 'assets:edit': 'tenant', 'assets:approve': 'tenant',
-      'hierarchy:read': 'tenant', 'modules:assign': 'tenant',
+      'hierarchy:read': 'tenant', 'modules:assign': 'tenant', 'mail:connect': 'tenant',
     },
   },
   {
@@ -343,6 +343,9 @@ export const SPLIT_PERMISSIONS: Record<string, string> = {
   'masterdata:manage': 'org:manage',
   // The company's email server (issue #83): whoever could invite people company-wide sets up the mail they go out by.
   'mail:configure': 'users:invite',
+  // Email connections (1 December 2026): whoever could change employee records connects their work mailboxes, while
+  // the Super Workspace allows it for their HR Workspace (Workspace Permissions, off until switched on).
+  'mail:connect': 'employees:update',
 };
 
 /**

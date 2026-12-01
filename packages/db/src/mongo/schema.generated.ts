@@ -3350,6 +3350,45 @@ export const TABLES: Record<string, TableSpec> = {
     indexes: [],
     checks: [],
   },
+  email_connections: {
+    // Email connections (1 December 2026): one employee's own work mailbox, connected by the Super Workspace (or an HR
+    // Workspace it allowed) so the employee's emails to HR and their reporting manager go out from their own address.
+    // The password is in secrets_enc, encrypted with the field key; only secret_hint is ever shown.
+    access: "tenant", grants: ["delete", "insert", "select", "update"], touch: true,
+    columns: {
+      connected_at: {"type": "timestamp"},
+      connected_by: {"type": "uuid"},
+      connected_by_name: {"type": "string"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      // The work email the connection was made for (a changed work email must be connected again).
+      email: {"required": true, "type": "citext"},
+      employee_id: {"required": true, "type": "uuid"},
+      host: {"required": true, "type": "string"},
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      // The last sign-in check: when, whether it worked, the plain-words reason and the server's own answer.
+      last_check: {"type": "json"},
+      last_sent_at: {"type": "timestamp"},
+      port: {"required": true, "type": "int"},
+      provider: {"enum": ["microsoft365", "google", "zoho", "yahoo", "godaddy", "hostinger", "custom"], "required": true, "type": "string"},
+      secret_hint: {"type": "string"},
+      secrets_enc: {"default": "", "required": true, "type": "string"},
+      security: {"enum": ["starttls", "tls", "none"], "required": true, "type": "string"},
+      status: {"default": "failed", "enum": ["connected", "failed"], "required": true, "type": "string"},
+      tenant_id: {"required": true, "type": "uuid"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      username: {"required": true, "type": "string"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "email_connections_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}, {"col": "employee_id"}], "name": "email_connections_one_per_employee"},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+      {"cols": ["tenant_id", "employee_id"], "onDelete": "cascade", "ref": "employees", "refCols": ["tenant_id", "id"]},
+    ],
+    indexes: [],
+    checks: [],
+  },
   email_messages: {
     access: "tenant", grants: ["insert"],
     columns: {
@@ -3371,6 +3410,12 @@ export const TABLES: Record<string, TableSpec> = {
       cc_emails: {"default": {"json": []}, "required": true, "type": "string[]"},
       // Replies go to this address (the employee who sent an approved-request email).
       reply_to: {"type": "citext"},
+      // The person the email is from (an employee's approved-request email): with a connected work mailbox
+      // (email_connections) it goes out from their own address.
+      sender_membership_id: {"type": "uuid"},
+      // The address it actually went out from, and how: the sender's own mailbox, the company's server or SampCrew's.
+      sent_from: {"type": "citext"},
+      sent_via: {"enum": ["own_mailbox", "company", "sampcrew"], "type": "string"},
       to_email: {"required": true, "type": "citext"},
     },
     unique: [

@@ -21,6 +21,7 @@ const FOUNDATION: Record<string, string> = {
   AuthController: 'Sign-in, sign-out, invitations and workspace switching',
   MailSetupController: 'The company email server invitations and password resets go out by, needed on every plan',
   EmailTemplatesController: 'The company email design used for invitations, password resets and notices, which every plan sends',
+  EmailConnectionsController: "Each employee's own work mailbox, so their emails to HR and their manager (sent on every plan) go out from their own address",
   EmployeeFormController: 'How the Add Employee form works (work email domain, fields), part of Core HR on every plan',
   CompensationController: 'The salary components on Add Employee (1 December 2026), part of Core HR on every plan; payroll runs stay gated by the payroll module',
   FormsController: 'Form management (issue #91): the fields of every form, set up by the Super Workspace; custom fields on a module record check that module in CustomFieldsService',
