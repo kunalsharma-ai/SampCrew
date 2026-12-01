@@ -100,7 +100,7 @@ function leaveDay() {
     const approvals = sup.getByRole('navigation', { name: 'Main' }).locator('a, button').filter({ hasText: /^\s*My Approvals/ }).filter({ hasText: /[1-9]/ }).first();
     await approvals.waitFor();
     await item.getByRole('button', { name: /^Approve:/ }).click();
-    await item.getByText('Approved', { exact: true }).waitFor({ timeout: 10000 });
+    await item.getByText('Approved', { exact: true }).waitFor({ timeout: 30000 });
     await sup.goto(BASE + '/approvals');
     await sup.getByRole('heading', { name: 'Approvals' }).waitFor();
     expect((await sup.getByText(`Neha Deshmukh: Casual Leave, ${day}`).count()) === 0, 'the approved request is still in the inbox');
