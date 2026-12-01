@@ -223,11 +223,11 @@ async function rename(p, builtIn, name) {
     await hire.locator('input[name=firstName]').fill('Form');
     await hire.locator('input[name=lastName]').fill(`Check ${stamp}`);
     // Add Employee asks for the personal phone and both emails by default (1 December 2026).
-    await hire.locator('input[name=phone]').fill(`+91 98222 ${String(stamp).slice(-5).padStart(5, '0')}`);
+    await hire.locator('input[name=phone]').fill(`+91 98222 ${String(Date.now()).slice(-5)}`);
     await hire.locator('input[name=workEmail]').fill(`form.${stamp}@demo.crew.local`);
     await hire.locator('input[name=personalEmail]').fill(`form.${stamp}@gmail.example`);
     await hire.getByRole('button', { name: 'Next: Employment' }).click();
-    await hire.locator('h3', { hasText: 'Employment' }).waitFor();
+    await hire.locator('h3', { hasText: 'Employment' }).waitFor().catch((e) => fail(hr, e));
     expect(await hire.locator('input[name=grade]').count() === 0, 'Grade is hidden on Add Employee but still shown');
     expect(await hire.getByTestId('hire-leave').count() === 0, 'the registration form still asks for leave days');
     await hire.locator('[data-testid=hire-leave-rules], [data-testid=hire-leave-later]').first().waitFor();
@@ -282,9 +282,10 @@ async function rename(p, builtIn, name) {
     const laptop = op.locator('[data-extra=x_laptop_tag]');
     await laptop.waitFor();
     await op.getByTestId('work-location').fill('Home, Sector 62 Noida');
-    await op.getByTestId('send-request').click();
-    await op.getByText('Laptop tag is required').first().waitFor({ timeout: 15000 }).catch((e) => fail(op, e));
+    // The added field is required: Submit waits for it.
+    expect(await op.getByTestId('send-request').isDisabled(), 'Submit should wait for the required Laptop tag');
     await laptop.fill(`LT-${stamp}`);
+    expect(await op.getByTestId('send-request').isEnabled(), 'Submit should be on once the Laptop tag is filled in');
     await save(op, '05-wfh-request');
     await op.getByTestId('send-request').click();
     await op.waitForURL(/\/requests\/[0-9a-f-]{36}\?sent=1/, { timeout: 20000 }).catch((e) => fail(op, e));

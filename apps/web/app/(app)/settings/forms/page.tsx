@@ -38,9 +38,11 @@ export default async function FormsPage({ searchParams }: { searchParams: Promis
         <div className="grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
           <FormPicker forms={forms} current={key} />
           <div className="grid min-w-0 content-start gap-6" data-testid="form-manager" data-form={key}>
-            <FormEditor key={`${key}:${view.updatedAt ?? ''}`} view={view} />
+            {/* Keyed by form only: a save keeps the editor (and its "All changes saved" badge) in place. */}
+            <FormEditor key={key} view={view} />
             {view.form.entity && (
               <FieldsView
+                key={`${key}:fields`}
                 fields={view.customFields}
                 roles={(roles ?? []).map((r) => ({ key: r.key, name: r.name }))}
                 history={history}
