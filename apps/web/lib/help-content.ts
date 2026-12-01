@@ -369,8 +369,8 @@ export const WEB_HELP: HelpContent = {
     '/profile': {
       title: 'My profile',
       what: 'Everything HR keeps about you: personal and contact details, address, emergency contacts, education, previous employment, skills, bank and identity details, and your job details.',
-      how: 'Open a section and press Update. Your changes go to HR for approval and your current details stay until HR approves. Bank and identity numbers are shown masked.',
-      where: 'From your avatar menu. You are notified when HR approves, rejects or asks about an update.',
+      how: 'Open a section, press Update and then Add to my changes. Change as many sections as you like, and your photo with the camera button, then press Submit to HR once: HR gets one request with everything. Your current details stay until HR approves. Bank and identity numbers are shown masked.',
+      where: 'From your avatar menu. You are notified when HR decides, with the outcome of each change and HR\u2019s reason for any it rejected.',
     },
     '/profile/[employeeId]': {
       title: 'Employee profile',
@@ -380,14 +380,14 @@ export const WEB_HELP: HelpContent = {
     },
     '/profile/updates': {
       title: 'Profile updates',
-      what: 'Changes employees submitted to their profiles, waiting for HR review, and every earlier update.',
-      how: 'Open one to compare old and new values, then approve, reject or ask for more information.',
+      what: 'Changes employees submitted to their profiles, one request per Submit with every change in it, waiting for HR review, and every earlier update.',
+      how: 'Open one to compare old and new values and preview files and photos, then approve all, reject all, or approve some changes and reject others.',
       where: 'For HR. The same updates also show in Approvals.',
     },
     '/profile/updates/[id]': {
       title: 'Profile update',
-      what: 'One profile update: what is on record now, what the employee submitted, any proof they attached, and its history.',
-      how: 'Approve to update the official record at once, or reject or ask for information with remarks the employee will see.',
+      what: 'One profile update: every change the employee sent, what is on record now against the new value, the files and photo they attached, and its history.',
+      how: 'Each change is approved unless you press Reject on it and give a reason. Then approve all, reject all, or approve some and reject others in one go. Approved changes update the official record at once.',
       where: 'Opened from Profile updates, Approvals or a notification.',
     },
     '/announcements': {
