@@ -288,27 +288,44 @@ describe('Career Enquiry', () => {
   });
 
   describe('access per HR Workspace', () => {
-    it('an HR Workspace sees nothing until Super Workspace switches it on, then only its own applications and powers', async () => {
-      const off = await api(app, hrA).get('/career-enquiry/context');
-      expect(off.status).toBe(403);
-      expect(off.body.error.code).toBe('career_not_enabled');
+    it('an HR Workspace has Website Enquiries by default: its own and the company-wide applications; Super limits or switches it off', async () => {
+      // On by default (1 December 2026): HR Workspaces see website applications without Super Workspace doing anything.
+      expect((await api(app, hrA).get('/me')).body.careerEnquiry).toBe(true);
+      const ctx = await api(app, hrA).get('/career-enquiry/context');
+      expect(ctx.status, JSON.stringify(ctx.body)).toBe(200);
+      expect(ctx.body.caps).toEqual(expect.arrayContaining(['cv', 'contact', 'manage', 'interviews', 'crm']));
+      const all = await pool.find('career_applications', { tenant_id: t.id });
+      const mine = await api(app, hrA).get('/career-enquiry/applications');
+      expect(mine.status, JSON.stringify(mine.body)).toBe(200);
+      // Company-wide applications (not handed to one HR Workspace) are shared with every HR Workspace.
+      expect(mine.body.rows.map((r: { id: string }) => r.id).sort()).toEqual(all.filter((x) => !x.hr_workspace_id || x.hr_workspace_id === spaceA).map((x) => x.id).sort());
+      const access = await api(app, owner).get('/career-enquiry/access');
+      expect(access.body.rows.find((r: { key: string }) => r.key === spaceA)).toMatchObject({ enabled: true, byDefault: true });
 
+      // An application handed to another HR Workspace stays out of reach.
+      const wb = await api(app, owner).post('/hr-workspaces').send({ name: 'Delhi Hiring', features: ['recruitment'] });
+      expect(wb.status, JSON.stringify(wb.body)).toBe(201);
+      const other = all.find((x) => x.id !== firstId)!;
+      await pool.update('career_applications', { id: other.id }, { $set: { hr_workspace_id: wb.body.id } });
+      expect((await api(app, hrA).get(`/career-enquiry/applications/${other.id}`)).status).toBe(404);
+      await pool.update('career_applications', { id: other.id }, { $set: { hr_workspace_id: null } });
+
+      // Super Workspace limits the powers…
       const on = await api(app, owner).put('/career-enquiry/access').send({ changes: [{ key: spaceA, enabled: true, scope: 'all', caps: ['manage'] }] });
       expect(on.status, JSON.stringify(on.body)).toBe(200);
-      expect((await api(app, hrA).get('/me')).body.careerEnquiry).toBe(true);
-
-      const list = await api(app, hrA).get('/career-enquiry/applications');
-      expect(list.status, JSON.stringify(list.body)).toBe(200);
-      expect(list.body.rows.map((r: { id: string }) => r.id)).toEqual([firstId]);
-
       const prof = await api(app, hrA).get(`/career-enquiry/applications/${firstId}`);
       expect(prof.body.cv).toBeNull();
       expect(prof.body.can).toMatchObject({ manage: true, cv: false, contact: false, crm: false });
       expect((await api(app, hrA).post(`/career-enquiry/applications/${firstId}/calls`).send({ outcome: 'connected' })).status).toBe(403);
       expect((await api(app, hrA).post(`/career-enquiry/applications/${firstId}/move-to-crm`)).status).toBe(403);
 
-      const other = await pool.one('career_applications', { tenant_id: t.id, id: { $ne: firstId } });
-      expect((await api(app, hrA).get(`/career-enquiry/applications/${other!.id}`)).status).toBe(404);
+      // …or switches it off.
+      expect((await api(app, owner).put('/career-enquiry/access').send({ changes: [{ key: spaceA, enabled: false, scope: 'all', caps: [] }] })).status).toBe(200);
+      const off = await api(app, hrA).get('/career-enquiry/context');
+      expect(off.status).toBe(403);
+      expect(off.body.error.code).toBe('career_not_enabled');
+      expect((await api(app, hrA).get('/me')).body.careerEnquiry).toBe(false);
+      expect((await api(app, owner).put('/career-enquiry/access').send({ changes: [{ key: spaceA, enabled: true, scope: 'all', caps: ['manage'] }] })).status).toBe(200);
     });
   });
 

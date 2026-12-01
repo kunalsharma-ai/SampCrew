@@ -483,6 +483,15 @@ jobs:
           INTEGRATIONS_ALLOW_PRIVATE_URLS=true node apps/api/dist/main.js > api.log 2>&1 &
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login http-get://localhost:3001/login
           pnpm e2e:integration-hub
+      - name: Website Enquiries end-to-end flow (SampCrew fetches applications from a local stand-in website on 4061)
+        # The stand-in answers like the company website's read API and refuses anything but GET, so the flow also proves
+        # SampCrew never writes to the website. Loopback addresses need INTEGRATIONS_ALLOW_PRIVATE_URLS (local and test only).
+        run: |
+          pkill -f "dist/main.js" || true
+          pnpm db:reset
+          INTEGRATIONS_ALLOW_PRIVATE_URLS=true node apps/api/dist/main.js > api.log 2>&1 &
+          npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
+          pnpm e2e:website-enquiries
       - name: Billing with online payment (local Razorpay stand-in, keys typed into the Console)
         # The flow starts e2e/payments-stub.cjs on 4060 itself; no real Razorpay keys, money or network are used.
         # Needs a console admin and owner without MFA, so it runs on a fresh database.

@@ -11,8 +11,8 @@
  *    candidate gave, with the CV preview.
  * 4. Super Workspace logs a call, moves the application to Shortlisted with a comment (board and history show it),
  *    schedules a video interview, and moves the candidate to Candidate CRM, which opens the same candidate there.
- * 5. Before Super Workspace switches Career Enquiry on for the company-wide HR team, the recruiter has no Career
- *    Enquiry in the menu; after, they see the application.
+ * 5. HR Workspaces have Career Enquiry by default (1 December 2026): when Super Workspace switches it off for the
+ *    company-wide HR team, the recruiter loses it from the menu; switched back on, they see the application.
  */
 const path = require('node:path');
 const { chromium } = require('playwright');
@@ -189,7 +189,7 @@ async function tab(p, name) {
     page = rec;
     // The menu folds Recruitment's pages under one entry, so look for the links themselves (folded ones stay in the page, hidden).
     await rec.locator('nav[aria-label="Main"] a[href="/recruitment/candidates"]').first().waitFor({ state: 'attached' });
-    expect(await rec.locator('nav[aria-label="Main"] a[href="/career-enquiry"]').count() === 0, 'the recruiter sees Career Enquiry before it is switched on');
+    expect(await rec.locator('nav[aria-label="Main"] a[href="/career-enquiry"]').count() === 0, 'the recruiter still sees Career Enquiry after it was switched off');
     page = owner;
     await setCentralAccess(owner, true);
     await shot(owner, 'career-integration-access');
@@ -198,7 +198,7 @@ async function tab(p, name) {
     await rec.getByRole('navigation').getByRole('link', { name: 'Applications' }).click();
     await rec.waitForURL(/\/career-enquiry\/applications/);
     await rec.getByTestId('career-row').filter({ hasText: code }).waitFor();
-    ok('the recruiter got Career Enquiry only after Super Workspace switched it on for the company-wide HR team');
+    ok('switching Career Enquiry off for the company-wide HR team hides it from the recruiter; on again, they see the application');
 
     if (errs.length) throw new Error(`browser errors:\n${errs.join('\n')}`);
     console.log('career enquiry flow passed');

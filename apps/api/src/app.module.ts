@@ -87,6 +87,7 @@ import { CareerCrmService } from './modules/career-enquiry/career-crm.service';
 import { CareerJobsService } from './modules/career-enquiry/career-jobs.service';
 import { CareerSettingsService } from './modules/career-enquiry/career-settings.service';
 import { CareerSyncService } from './modules/career-enquiry/career-sync.service';
+import { CareerPullService } from './modules/career-enquiry/career-pull.service';
 import { CareerService } from './modules/career-enquiry/career.service';
 import { LateComingController, LeavePenaltiesController } from './modules/discipline/discipline.controller';
 import { DisciplineService } from './modules/discipline/discipline.service';
@@ -559,6 +560,7 @@ export const CONTROLLERS = [
     CareerAccessService,
     CareerService,
     CareerSyncService,
+    CareerPullService,
     CareerCrmService,
     CareerSettingsService,
     CareerJobsService,

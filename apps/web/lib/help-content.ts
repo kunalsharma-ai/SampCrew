@@ -744,6 +744,12 @@ export const WEB_HELP: HelpContent = {
       how: 'Filter, sort and save views. Select several to move, email or export them in bulk.',
       where: 'For recruiters.',
     },
+    '/website-enquiries': {
+      title: 'Website Enquiries',
+      what: 'Every job application and CV from your company website, in one inbox: the list on the left, the chosen applicant with their CV and every detail they wrote on the right.',
+      how: 'Open an applicant, read the CV, then press Add to Candidate CRM: the CV, experience, notice period, position, links and the message all go with them. Super Workspace can press Fetch now to read new applications from the website at once.',
+      where: 'Super Workspace sees every application. Each HR Workspace sees the company-wide ones and its own, unless Super Workspace switched it off in Career Integration.',
+    },
     '/career-enquiry': {
       title: 'Career Enquiry',
       what: 'Everything arriving from the website: totals by status, the pipeline, applications per week, interviews and follow-ups due.',
@@ -771,7 +777,7 @@ export const WEB_HELP: HelpContent = {
     '/settings/career-integration': {
       title: 'Career Integration',
       what: 'The link between your website and SampCrew: keys, connection test, field mapping, pipeline stages, access per HR Workspace and the sync log.',
-      how: 'Save the website, make the keys, paste them into the website’s super admin under Connections & keys, then test.',
+      how: 'Save the website and paste the website read key to bring in every application. For instant delivery, also make the keys and paste them into the website’s Connections & keys.',
       where: 'Super Workspace only. Keys are kept on the server and shown once.',
     },
     '/recruitment/crm': {
@@ -2360,9 +2366,13 @@ export const WEB_HELP: HelpContent = {
     '/settings/career-integration': {
       sections: {
         Website: { what: 'The website that sends applications, where new ones go, and what happens when one arrives.' },
+        'Bring in every application from the website': {
+          what: 'SampCrew reads every application your website has received, including ones sent before you connected, and checks for new ones every 5 minutes. It never changes the website.',
+          how: 'In the website super admin, System > Sampforce, make an API key with only careers:read. Paste it here, save, then press Fetch now.',
+        },
         'Keys for the website': { what: 'The three keys the website needs: SAMPCREW_API_URL, SAMPCREW_API_KEY and SAMPCREW_WEBHOOK_SECRET.', how: 'Make them, copy them at once and paste them into the website’s Connections & keys.' },
         'Field mapping': { what: 'Which website field fills each SampCrew field. The defaults match the Frequent Research website.' },
-        'Who works on applications': { what: 'Switch Career Enquiry on per HR Workspace, choose all or assigned only, and what it may do.' },
+        'Who works on applications': { what: 'Each HR Workspace has Website Enquiries on by default. Switch one off, choose all or assigned only, and what it may do.' },
         'Sync log': { what: 'Each application, CV and status update between the website and SampCrew, with failures to retry.' },
       },
     },

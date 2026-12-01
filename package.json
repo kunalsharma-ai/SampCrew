@@ -79,6 +79,7 @@
     "e2e:ats": "node e2e/ats-flow.cjs",
     "e2e:candidate-crm": "node e2e/candidate-crm-flow.cjs",
     "e2e:career-enquiry": "node e2e/career-enquiry-flow.cjs",
+    "e2e:website-enquiries": "node e2e/website-enquiries-flow.cjs",
     "e2e:requests": "node e2e/requests-flow.cjs",
     "e2e:control-centre": "node e2e/control-centre-flow.cjs",
     "e2e:hr-policies": "node e2e/hr-policies-flow.cjs",

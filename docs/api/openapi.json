@@ -69214,6 +69214,114 @@
         }
       }
     },
+    "/api/v1/career-enquiry/settings/fetch": {
+      "put": {
+        "tags": [
+          "CareerEnquiry"
+        ],
+        "summary": "Save the website read key (careers:read) SampCrew uses to fetch every application from the website",
+        "description": "Requires plan feature `recruitment`.",
+        "operationId": "CareerEnquiry_saveFetch",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "apiKey": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "const": ""
+                          },
+                          {
+                            "type": "string",
+                            "pattern": "^sfk_[A-Za-z0-9_-]{30,80}$"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "enabled": {
+                    "default": true,
+                    "type": "boolean"
+                  },
+                  "baseUrl": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/career-enquiry/fetch": {
+      "post": {
+        "tags": [
+          "CareerEnquiry"
+        ],
+        "summary": "Super Workspace: fetch applications from the website now (read only; the first time, every application it ever received)",
+        "description": "Requires plan feature `recruitment`.",
+        "operationId": "CareerEnquiry_fetchNow",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/career-enquiry/settings/mapping": {
       "put": {
         "tags": [

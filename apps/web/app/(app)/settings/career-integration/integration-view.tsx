@@ -7,7 +7,7 @@ import { NoticeBar } from '../../recruitment/crm/crm-ui';
 import { useRunner } from '../../recruitment/use-runner';
 import { CareerHero } from '../../career-enquiry/career-art';
 import {
-  generateKeysAction, retryAction, saveAccessAction, saveIntegrationAction, saveMappingAction, saveStagesAction, testConnectionAction,
+  fetchNowAction, generateKeysAction, retryAction, saveFetchAction, saveAccessAction, saveIntegrationAction, saveMappingAction, saveStagesAction, testConnectionAction,
 } from '../../career-enquiry/career-actions';
 import type { CareerContext } from '../../career-enquiry/career-types';
 import { ago, when } from '../../career-enquiry/career-ui';
@@ -19,6 +19,11 @@ export interface IntegrationSettings {
     apiUrl: string; endpoint: string; hasApiKey: boolean; apiKeyHint: string | null; apiKeyCreatedAt: string | null; hasWebhookSecret: boolean; lastReceivedAt: string | null; lastSuccessAt: string | null;
     lastError: string | null; lastErrorAt: string | null; receivedCount: number; lastFields: string[]; lastTest: { ok: boolean; message: string; inbound: string; at: string } | null;
     mapping: Record<string, string>; status: 'not_connected' | 'paused' | 'error' | 'connected' | 'waiting';
+    intakeProblem: string | null;
+    pull: {
+      hasKey: boolean; keyHint: string | null; enabled: boolean; baseUrl: string; customBaseUrl: boolean; lastPullAt: string | null; pulledCount: number; everyMinutes: number;
+      lastPull: { ok: boolean; message: string; read: number; imported: number; alreadyHere: number; failed: number; at: string } | null;
+    } | null;
   };
   fields: readonly { key: string; label: string; default: string; group: string }[];
   stages: CareerStage[];
@@ -76,6 +81,8 @@ export function IntegrationView({ ctx, settings, access, log, tab }: { ctx: Care
   const [mapping, setMapping] = useState<Record<string, string>>(i?.mapping ?? Object.fromEntries(settings.fields.map((x) => [x.key, x.default])));
   const [stages, setStages] = useState(settings.stages.map((s) => ({ key: s.key, label: s.label, kind: s.kind, active: s.active, system: s.system })));
   const [rows, setRows] = useState(access.rows);
+  const [readKey, setReadKey] = useState('');
+  const [pullOn, setPullOn] = useState(i?.pull?.enabled ?? true);
   const setF = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((x) => ({ ...x, [k]: e.target.value }));
   const status = STATUS[i?.status ?? 'not_connected']!;
 
@@ -153,6 +160,35 @@ export function IntegrationView({ ctx, settings, access, log, tab }: { ctx: Care
           </Card>
 
           <div className="grid content-start gap-6">
+            <Card className="border-accent/40 ring-1 ring-accent/20">
+              <CardHeader title="Bring in every application from the website"
+                description="Your website sends an application only once, at the moment it is submitted, and only while its keys are saved. With a read key, SampCrew also reads every application the website has ever received, and checks for new ones every few minutes. SampCrew never changes anything on the website." />
+              <CardBody className="grid gap-3 text-[0.8125rem]">
+                {!i ? <p className="text-fg-muted">Save the website first.</p> : (
+                  <>
+                    {i.pull?.lastPull && (
+                      <div className={`flex gap-2 rounded-lg p-3 ${i.pull.lastPull.ok ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger'}`} data-testid="career-fetch-result">
+                        {i.pull.lastPull.ok ? <Wifi className="size-4 shrink-0" /> : <WifiOff className="size-4 shrink-0" />}
+                        <span><span className="block font-medium">{i.pull.lastPull.message}</span><span className="block text-xs opacity-80">Fetched {ago(i.pull.lastPull.at)} · {i.pull.pulledCount} brought in so far</span></span>
+                      </div>
+                    )}
+                    <Field label="Website read key" hint={i.pull?.hasKey ? `Saved (${i.pull.keyHint}). Paste a new one to replace it.` : 'In the website super admin: System > Sampforce > Make an API key. Tick only “careers:read”, no IP limit. Paste the key that starts with sfk_.'}>
+                      {(p) => <Input {...p} type="password" autoComplete="off" value={readKey} onChange={(e) => setReadKey(e.target.value)} placeholder={i.pull?.hasKey ? '••••••••••••' : 'sfk_…'} className="font-mono text-xs" data-testid="career-read-key" />}
+                    </Field>
+                    <LabeledSwitch label={`Check the website for new applications every ${i.pull?.everyMinutes ?? 5} minutes`} checked={pullOn} onChange={setPullOn} />
+                    <p className="text-xs text-fg-subtle">Reads from <span className="font-mono">{i.pull?.baseUrl}</span></p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button loading={pending} onClick={() => run(() => saveFetchAction({ apiKey: readKey.trim() || undefined, enabled: pullOn }), () => setReadKey(''))} data-testid="career-read-key-save">Save read key</Button>
+                      <Button variant="secondary" loading={pending} disabled={!i.pull?.hasKey} onClick={() => run(fetchNowAction)} data-testid="career-fetch-now"><RefreshCw className="size-3.5" /> Fetch now</Button>
+                      {i.pull?.hasKey && <Button variant="ghost" onClick={() => run(() => saveFetchAction({ apiKey: null, enabled: false }))}><Trash2 className="size-3.5" /> Remove key</Button>}
+                    </div>
+                  </>
+                )}
+              </CardBody>
+            </Card>
+            {i?.intakeProblem && (
+              <Alert tone="warning" title="The website cannot send applications to this SampCrew address">{i.intakeProblem} Until then, the read key above still brings every application in.</Alert>
+            )}
             <Card>
               <CardHeader title="Keys for the website" description="Paste these three into the website’s super admin, under Connections & keys. SampCrew keeps only a fingerprint of the key and an encrypted secret." />
               <CardBody className="grid gap-3">
@@ -250,12 +286,12 @@ export function IntegrationView({ ctx, settings, access, log, tab }: { ctx: Care
 
       {current === 'access' && (
         <Card>
-          <CardHeader title="Who works on applications" description="Super Workspace always sees every application. Switch Career Enquiry on for each HR Workspace, choose whether it sees all of its applications or only those assigned to its people, and what it may do." />
+          <CardHeader title="Who works on applications" description="Super Workspace always sees every application. Each HR Workspace has Website Enquiries switched on by default and sees the company-wide applications plus its own. Switch one off, limit it to applications assigned to its people, or change what it may do." />
           <ul className="divide-y divide-border" data-testid="career-access">
             {rows.map((r, idx) => (
               <li key={r.key} className="grid gap-3 px-5 py-4">
                 <div className="flex flex-wrap items-center gap-3">
-                  <LabeledSwitch strong label={r.name} testId={`career-access-${r.central ? 'central' : r.name}`} checked={r.enabled} onChange={(v) => setRows((l) => l.map((x, j) => (j === idx ? { ...x, enabled: v, caps: v && !x.caps.length ? ['cv', 'contact', 'manage', 'interviews'] : x.caps } : x)))} />
+                  <LabeledSwitch strong label={r.name} testId={`career-access-${r.central ? 'central' : r.name}`} checked={r.enabled} onChange={(v) => setRows((l) => l.map((x, j) => (j === idx ? { ...x, enabled: v, caps: v && !x.caps.length ? ['cv', 'contact', 'manage', 'interviews', 'crm'] : x.caps } : x)))} />
                   <span className="text-xs text-fg-subtle">{r.applications} application{r.applications === 1 ? '' : 's'}{r.updatedBy ? ` · changed by ${r.updatedBy} ${ago(r.updatedAt)}` : ''}</span>
                   {r.enabled && (
                     <Select aria-label={`What ${r.name} sees`} className="ml-auto w-auto" value={r.scope} onChange={(e) => setRows((l) => l.map((x, j) => (j === idx ? { ...x, scope: e.target.value as 'all' | 'assigned' } : x)))}>

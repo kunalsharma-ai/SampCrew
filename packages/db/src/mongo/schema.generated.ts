@@ -2688,6 +2688,8 @@ export const TABLES: Record<string, TableSpec> = {
       candidate_id: {"required": true, "type": "uuid"},
       code: {"required": true, "type": "string"},
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      // The CRM remark holding the whole application, written once when it was added to Candidate CRM.
+      crm_summary_note_id: {"type": "uuid"},
       cv_file_id: {"type": "uuid"},
       // none: the website sent no CV; pending: being fetched from the website; stored; failed (retried).
       cv_state: {"default": "none", "enum": ["none", "pending", "stored", "failed"], "required": true, "type": "string"},
@@ -2703,6 +2705,8 @@ export const TABLES: Record<string, TableSpec> = {
       moved_to_crm_at: {"type": "timestamp"},
       moved_to_crm_by_membership_id: {"type": "uuid"},
       next_follow_up_at: {"type": "timestamp"},
+      // Website ids of later submissions kept on this application (the same person, the same open position).
+      other_external_ids: {"default": {"json": []}, "required": true, "type": "string[]"},
       position: {"type": "string"},
       resubmissions: {"default": 0, "required": true, "type": "int"},
       source: {"default": "website", "required": true, "type": "string"},
@@ -2755,9 +2759,22 @@ export const TABLES: Record<string, TableSpec> = {
       last_received_at: {"type": "timestamp"},
       last_success_at: {"type": "timestamp"},
       last_test: {"type": "json"},
+      // Fetching from the website (1 December 2026): the website's read key (careers:read only, encrypted with the
+      // field key, never sent to a browser), when the last fetch ran and what it found, and the newest application
+      // seen so far, so each fetch reads only what is new.
+      last_pull: {"type": "json"},
+      last_pull_at: {"type": "timestamp"},
+      last_pull_ok_at: {"type": "timestamp"},
       mapping: {"default": {"json": {}}, "required": true, "type": "json"},
       notify_on_new: {"default": true, "required": true, "type": "bool"},
       notify_super_workspace: {"default": true, "required": true, "type": "bool"},
+      pull_base_url: {"type": "string"},
+      pull_enabled: {"default": false, "required": true, "type": "bool"},
+      pull_key_enc: {"type": "string"},
+      pull_key_hint: {"type": "string"},
+      pull_key_saved_at: {"type": "timestamp"},
+      pull_since: {"type": "timestamp"},
+      pulled_count: {"default": 0, "required": true, "type": "int"},
       received_count: {"default": 0, "required": true, "type": "int"},
       send_status_updates: {"default": true, "required": true, "type": "bool"},
       status_webhook_url: {"type": "string"},
@@ -2884,6 +2901,8 @@ export const TABLES: Record<string, TableSpec> = {
       payload: {"default": {"json": {}}, "required": true, "type": "json"},
       status: {"default": "pending", "enum": ["pending", "running", "succeeded", "failed"], "required": true, "type": "string"},
       tenant_id: {"required": true, "type": "uuid"},
+      // How an inbound application arrived: push (the website sent it) or fetch (SampCrew read it from the website).
+      via: {"enum": ["push", "fetch"], "type": "string"},
       updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
     },
     unique: [

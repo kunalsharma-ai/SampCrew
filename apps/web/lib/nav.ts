@@ -265,8 +265,10 @@ export const NAV: NavGroup[] = [
     // Applications, CVs and enquiries from the company website (Settings > Career Integration connects it).
     label: 'Career Enquiry',
     items: [
+      // One inbox for every application from the website, for Super Workspace and HR Workspace (1 December 2026).
+      { href: '/website-enquiries', label: 'Website Enquiries', icon: 'inbox', feature: 'recruitment', careerEnquiry: true, keywords: 'website enquiries inquiries job applications cv resume applicants careers inbox add to crm' },
       { href: '/career-enquiry', label: 'Career dashboard', icon: 'briefcase-business', feature: 'recruitment', careerEnquiry: true, keywords: 'careers website applications cv enquiry' },
-      { href: '/career-enquiry/applications', label: 'Applications', icon: 'inbox', feature: 'recruitment', careerEnquiry: true, keywords: 'careers website cv resume applicants pipeline board' },
+      { href: '/career-enquiry/applications', label: 'Applications', icon: 'clipboard-list', feature: 'recruitment', careerEnquiry: true, keywords: 'careers website cv resume applicants pipeline board' },
       { href: '/career-enquiry/interviews', label: 'Career interviews', icon: 'calendar-clock', feature: 'recruitment', careerEnquiry: true },
       { href: '/settings/career-integration', label: 'Career Integration', icon: 'globe', feature: 'recruitment', careerEnquiry: true, superOnly: true, keywords: 'website careers api key webhook frequent research super admin connect sync field mapping stages' },
     ],

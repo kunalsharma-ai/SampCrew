@@ -198,7 +198,8 @@ export class CareerSyncService implements OnApplicationBootstrap, OnModuleDestro
 
     // The same website application sent again (the website's "send again"): answer with the one already received.
     if (externalId) {
-      const same = await apps.findOne({ integration_id: integrationId, external_id: externalId });
+      // (Also a later submission the website sent for an application that was already open: kept on that one.)
+      const same = await apps.findOne({ integration_id: integrationId, $or: [{ external_id: externalId }, { other_external_ids: externalId }] });
       if (same) {
         const c = await tx.collection('candidates').findOne({ id: same.candidate_id }, { projection: { candidate_code: 1 } });
         if (jobId) await this.succeedJob(tx, jobId, same.id);
@@ -238,7 +239,7 @@ export class CareerSyncService implements OnApplicationBootstrap, OnModuleDestro
     if (position) {
       const open = await apps.findOne({ candidate_id: candidateId, position: { $regex: `^${position.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' }, stage: { $nin: closed } });
       if (open) {
-        await apps.updateOne({ id: open.id }, { $inc: { resubmissions: 1 }, $set: { last_activity_at: now } });
+        await apps.updateOne({ id: open.id }, { $inc: { resubmissions: 1 }, $set: { last_activity_at: now }, ...(externalId ? { $addToSet: { other_external_ids: externalId } } : {}) });
         await careerEvent(tx, open.id, 'resubmitted', { detail: { externalId, website: integ.website_name }, actor: null });
         await this.queueFiles(tx, tenantId, open, candidateId, v, mapped.documents, integrationId);
         if (jobId) await this.succeedJob(tx, jobId, open.id);
@@ -265,8 +266,11 @@ export class CareerSyncService implements OnApplicationBootstrap, OnModuleDestro
     return { applicationId: app.id as string, code: app.code as string, candidateCode: cand!.candidate_code as string, duplicate: false, fresh: true };
   }
 
-  /** Notices, the candidate's acknowledgement, files and the CRM move, once the application itself is saved. */
-  private async afterReceive(tenantId: string, applicationId: string) {
+  /**
+   * Notices, the candidate's acknowledgement, files and the CRM move, once the application itself is saved. Quiet (an
+   * older application fetched from the website later): no notices and no acknowledgement email, files and CRM as usual.
+   */
+  async afterReceive(tenantId: string, applicationId: string, opts: { quiet?: boolean; runFiles?: boolean } = {}) {
     const jobs = await this.db.tenant(async (tx) => {
       const app = (await tx.collection('career_applications').findOne({ id: applicationId }))!;
       const integ = await tx.collection('career_integrations').findOne({ id: app.integration_id });
@@ -274,16 +278,16 @@ export class CareerSyncService implements OnApplicationBootstrap, OnModuleDestro
       if (fresh && integ) {
         const c = (await tx.collection('candidates').findOne({ id: app.candidate_id }))!;
         const who = `${c.first_name ?? ''} ${c.last_name ?? ''}`.trim();
-        if (integ.notify_on_new) {
+        if (integ.notify_on_new && !opts.quiet) {
           const to = await this.access.audience(tx, app, { superWorkspace: !!integ.notify_super_workspace });
           await this.notifications.notify(tx, {
             membershipIds: to, kind: app.kind === 'enquiry' ? 'career.enquiry_received' : 'career.application_received', priority: 'high', email: true,
             title: app.kind === 'enquiry' ? `New career enquiry from ${who}` : `New career application: ${who}${app.position ? ` for ${app.position}` : ''}`,
-            body: [app.code, integ.website_name, app.department].filter(Boolean).join(' · '), link: `/career-enquiry/applications/${app.id}`,
+            body: [app.code, integ.website_name, app.department].filter(Boolean).join(' · '), link: `/website-enquiries?id=${app.id}`,
             resource: { type: 'career_application', id: app.id }, dedupeKey: `career.received:${app.id}`,
           });
         }
-        if (integ.candidate_acknowledgement && c.email) {
+        if (integ.candidate_acknowledgement && c.email && !opts.quiet) {
           const org = String((await tx.collection('tenants').findOne({}, { projection: { name: 1 } }))?.name ?? '').replace(/\s*\(Demo\)$/, '');
           await this.notifications.queueEmail(tx, tenantId, c.email, `We received your ${app.kind === 'enquiry' ? 'enquiry' : 'application'}${app.position ? `: ${app.position}` : ''}`,
             `Dear ${who},\n\nThank you for your interest in ${org}. We have your ${app.kind === 'enquiry' ? 'career enquiry' : 'application'} (reference ${app.code}) and our hiring team will be in touch.\n\n${org}`,
@@ -295,7 +299,7 @@ export class CareerSyncService implements OnApplicationBootstrap, OnModuleDestro
       return (await tx.collection('career_sync_jobs').find({ application_id: applicationId, direction: 'cv', status: 'pending' }, { projection: { _id: 1 } })).map((j) => j.id as string);
     }, { tenantId });
     // Fetch files now so the CV is usually there when HR opens the application; failures are retried later.
-    for (const id of jobs) await this.runJob(tenantId, id).catch(() => undefined);
+    if (opts.runFiles !== false) for (const id of jobs) await this.runJob(tenantId, id).catch(() => undefined);
   }
 
   /** Queues the CV, the photo and supporting documents (or stores a CV the website sent inside the JSON). */
@@ -449,7 +453,7 @@ export class CareerSyncService implements OnApplicationBootstrap, OnModuleDestro
   }
 
   /** Records a failure: retried later on the back-off, or marked failed (and people told) after the last try. */
-  private async failJob(tenantId: string, jobId: string, err: Error, permanent: boolean) {
+  async failJob(tenantId: string, jobId: string, err: Error, permanent: boolean, opts: { quiet?: boolean } = {}) {
     await this.db.tenant(async (tx) => {
       const job = await tx.collection('career_sync_jobs').findOne({ id: jobId });
       if (!job) return;
@@ -464,7 +468,7 @@ export class CareerSyncService implements OnApplicationBootstrap, OnModuleDestro
       await tx.collection('career_integrations').updateOne({ id: job.integration_id }, { $set: { last_error: message, last_error_at: now } });
       if (job.direction === 'cv' && final && job.payload?.as === 'cv') await tx.collection('career_applications').updateOne({ id: job.application_id }, { $set: { cv_state: 'failed' } });
       if (job.application_id) await careerEvent(tx, job.application_id, 'sync_failed', { detail: { direction: job.direction, error: message, final }, actor: null });
-      if (final) {
+      if (final && !opts.quiet) {
         const integ = await tx.collection('career_integrations').findOne({ id: job.integration_id }, { projection: { default_hr_membership_id: 1 } });
         const supers = await this.superMembers(tx);
         await this.notifications.notify(tx, {
