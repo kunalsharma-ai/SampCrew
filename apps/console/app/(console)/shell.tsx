@@ -41,6 +41,11 @@ export function Shell({ me, nav, alerts, summary, live, branding, children }: { 
   useEffect(() => setOpen(false), [pathname]);
   useEffect(() => {
     const d = document.documentElement.dataset;
+    // The saved choice wins over the page's attributes: if React ever redraws the page, the head script's marks are lost.
+    let saved: string | null = null;
+    try { saved = localStorage.getItem('crew-theme'); } catch {}
+    if (saved === 'multicolor') { d.theme = 'light'; d.preset = 'multicolor'; d.backdrop = 'gradient'; }
+    else if (saved === 'light' || saved === 'dark') d.theme = saved;
     setThemeChoice(d.preset === 'multicolor' ? 'multicolor' : d.theme === 'dark' || (!d.theme && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light');
     setNeon(document.documentElement.dataset.style !== 'classic');
   }, []);
