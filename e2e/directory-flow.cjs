@@ -119,6 +119,11 @@ let current;
     await dialog.locator('input[name=firstName]').fill('Sunita');
     await dialog.locator('input[name=lastName]').fill('Patil');
     // The same name alone does not stop the form: two people may share a name, each with their own employee ID.
+    // Phone and both emails are required on this form (Add Employee redesign), so they are filled with fresh values.
+    const first = String(Date.now() % 100000).padStart(5, '0');
+    await dialog.locator('input[name=personalEmail]').fill(`twin.${first}@gmail.example`);
+    await dialog.locator('input[name=workEmail]').fill(`twin.${first}@demo.crew.local`);
+    await dialog.locator('input[name=phone]').fill(`+91 97${first.slice(0, 3)} ${first.slice(3)}123`);
     await dialog.getByRole('button', { name: 'Next: Employment' }).click();
     await dialog.locator('h3', { hasText: 'Employment' }).waitFor();
     await dialog.getByRole('button', { name: 'Back', exact: true }).click();
