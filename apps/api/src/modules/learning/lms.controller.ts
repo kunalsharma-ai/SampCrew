@@ -1,3 +1,4 @@
+import { Throttle } from '@nestjs/throttler';
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query, Req, Res, UploadedFile as File, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
@@ -453,6 +454,7 @@ export class CertificateVerifyController {
 
   @Get(':code')
   @Public()
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @Doc({ summary: 'Check a learning certificate by its verification code (public)' })
   verify(@Param('code', new ZodPipe(z.string().min(8).max(40))) code: string) {
     return this.certificates.verify(code);

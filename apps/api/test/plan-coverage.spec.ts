@@ -104,6 +104,7 @@ const PUBLIC_CHECKED_IN_SERVICE: Record<string, string> = {
   AssetsEmployeeController: 'signed, expiring links issued by a gated module',
   CustomFieldFilesController: 'signed, expiring links issued by a gated module',
   LearningFilesController: 'signed, expiring links issued by a gated module (learning)',
+  CertificateVerifyController: 'none (a certificate already issued by learning stays verifiable; random code, rate limited)',
   BillingWebhooksController: 'none (payment confirmations from Razorpay and Stripe, signed with the webhook secret)',
 };
 
