@@ -288,6 +288,12 @@ export const employeeListQuery = z.object({
   /** People added or updated by one data import. */
   importId: z.uuid().optional(),
   includeExited: z.enum(['true', 'false']).optional(),
+  /** Employees list filters (1 December 2026): the option chosen in each dropdown (staff status, department, workspace). */
+  staff: z.string().max(60).optional(),
+  dept: z.string().max(60).optional(),
+  level: z.string().max(60).optional(),
+  /** true: also return how many people each dropdown option matches. */
+  facets: z.enum(['true', 'false']).optional(),
   sort: z.enum(['name', 'code', 'joined', 'department', 'location', 'status']).default('name'),
   dir: z.enum(['asc', 'desc']).default('asc'),
 });

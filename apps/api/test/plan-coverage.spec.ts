@@ -47,6 +47,7 @@ const FOUNDATION: Record<string, string> = {
   HierarchyController: 'Company structure: HR Workspaces and module delegation (the max_hr_workspaces limit is checked in WorkspaceLimitsService and a database guard)',
   WorkspaceControlController: 'Workspaces: the Super Workspace manages what each HR Workspace and Employee Workspace gets; it only hands out modules the plan already gives (entitlements and HierarchyService check them)',
   AdminCentreController: 'Admin Control Centre (1 December 2026): the Super Workspace\'s list of the areas it controls (each limited to the services the plan gives), area hand-over saved as Workspace Permissions switches, and the company dashboard design',
+  EmployeeFiltersController: 'Employees list filters (1 December 2026): the staff status, department and workspace dropdowns of the Employees list, edited by the Super Workspace (or an HR Workspace it handed them to); part of Core HR on every plan',
   OrgHierarchyController: 'Organization Hierarchy and role tags (1 December 2026): the company tree every workspace sees, built by the Super Workspace (or an HR Workspace it handed it to); part of Core HR on every plan',
   WorkspacePermissionsController: 'Settings > Workspace Permissions: switches that only take permissions away from HR and Employee Workspaces, and the templates new HR Workspaces start from',
   WorkspaceLimitsController: 'Plan-based workspace limits (HR Workspaces, Employee Workspaces): used / allowed, shown wherever they are created',

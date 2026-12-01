@@ -7828,6 +7828,45 @@
             }
           },
           {
+            "name": "staff",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 60
+            }
+          },
+          {
+            "name": "dept",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 60
+            }
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 60
+            }
+          },
+          {
+            "name": "facets",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
             "name": "sort",
             "in": "query",
             "required": false,
@@ -8610,6 +8649,45 @@
             }
           },
           {
+            "name": "staff",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 60
+            }
+          },
+          {
+            "name": "dept",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 60
+            }
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 60
+            }
+          },
+          {
+            "name": "facets",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
             "name": "sort",
             "in": "query",
             "required": false,
@@ -8736,6 +8814,45 @@
           },
           {
             "name": "includeExited",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "staff",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 60
+            }
+          },
+          {
+            "name": "dept",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 60
+            }
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 60
+            }
+          },
+          {
+            "name": "facets",
             "in": "query",
             "required": false,
             "schema": {
@@ -10913,6 +11030,671 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/employee-filters": {
+      "get": {
+        "tags": [
+          "EmployeeFilters"
+        ],
+        "summary": "The Employees list filters (staff status, department, workspace) and whether you may change them",
+        "description": "Requires permission `employees:read`.",
+        "operationId": "EmployeeFilters_view",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "EmployeeFilters"
+        ],
+        "summary": "Change the Employees list filters (Super Workspace, or an HR Workspace it handed them to)",
+        "description": "Requires permission `employees:read`.",
+        "operationId": "EmployeeFilters_save",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "staff": {
+                    "type": "object",
+                    "properties": {
+                      "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      },
+                      "allLabel": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 60
+                      },
+                      "enabled": {
+                        "default": true,
+                        "type": "boolean"
+                      },
+                      "defaultOptionId": {
+                        "default": "all",
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^(?:[a-z][a-z0-9_]{0,39}|dept:[0-9a-f-]{36}|hrw:(?:[0-9a-f-]{36}|central))$"
+                          },
+                          {
+                            "type": "string",
+                            "const": "all"
+                          }
+                        ]
+                      },
+                      "autoOptions": {
+                        "default": true,
+                        "type": "boolean"
+                      },
+                      "options": {
+                        "maxItems": 80,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^(?:[a-z][a-z0-9_]{0,39}|dept:[0-9a-f-]{36}|hrw:(?:[0-9a-f-]{36}|central))$"
+                            },
+                            "label": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 60
+                            },
+                            "description": {
+                              "type": "string",
+                              "maxLength": 160
+                            },
+                            "hidden": {
+                              "default": false,
+                              "type": "boolean"
+                            },
+                            "rule": {
+                              "default": {},
+                              "type": "object",
+                              "properties": {
+                                "statuses": {
+                                  "maxItems": 5,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "enum": [
+                                      "pre_boarding",
+                                      "probation",
+                                      "active",
+                                      "notice",
+                                      "exited"
+                                    ]
+                                  }
+                                },
+                                "employmentTypes": {
+                                  "maxItems": 5,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "enum": [
+                                      "full_time",
+                                      "part_time",
+                                      "contract",
+                                      "intern",
+                                      "temporary"
+                                    ]
+                                  }
+                                },
+                                "exitTypes": {
+                                  "maxItems": 5,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "enum": [
+                                      "resignation",
+                                      "termination",
+                                      "retirement",
+                                      "contract_end",
+                                      "other"
+                                    ]
+                                  }
+                                },
+                                "leftBeforeConfirmation": {
+                                  "type": "boolean"
+                                },
+                                "leftWithinDays": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 3650
+                                },
+                                "shortNoticeDays": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 365
+                                },
+                                "departmentIds": {
+                                  "maxItems": 200,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  }
+                                },
+                                "noDepartment": {
+                                  "type": "boolean"
+                                },
+                                "levels": {
+                                  "maxItems": 4,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "enum": [
+                                      "super",
+                                      "hr",
+                                      "employee",
+                                      "none"
+                                    ]
+                                  }
+                                },
+                                "hrWorkspaceIds": {
+                                  "maxItems": 200,
+                                  "type": "array",
+                                  "items": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "central"
+                                      }
+                                    ]
+                                  }
+                                }
+                              },
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "label"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "label",
+                      "allLabel",
+                      "options"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "department": {
+                    "type": "object",
+                    "properties": {
+                      "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      },
+                      "allLabel": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 60
+                      },
+                      "enabled": {
+                        "default": true,
+                        "type": "boolean"
+                      },
+                      "defaultOptionId": {
+                        "default": "all",
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^(?:[a-z][a-z0-9_]{0,39}|dept:[0-9a-f-]{36}|hrw:(?:[0-9a-f-]{36}|central))$"
+                          },
+                          {
+                            "type": "string",
+                            "const": "all"
+                          }
+                        ]
+                      },
+                      "autoOptions": {
+                        "default": true,
+                        "type": "boolean"
+                      },
+                      "options": {
+                        "maxItems": 80,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^(?:[a-z][a-z0-9_]{0,39}|dept:[0-9a-f-]{36}|hrw:(?:[0-9a-f-]{36}|central))$"
+                            },
+                            "label": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 60
+                            },
+                            "description": {
+                              "type": "string",
+                              "maxLength": 160
+                            },
+                            "hidden": {
+                              "default": false,
+                              "type": "boolean"
+                            },
+                            "rule": {
+                              "default": {},
+                              "type": "object",
+                              "properties": {
+                                "statuses": {
+                                  "maxItems": 5,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "enum": [
+                                      "pre_boarding",
+                                      "probation",
+                                      "active",
+                                      "notice",
+                                      "exited"
+                                    ]
+                                  }
+                                },
+                                "employmentTypes": {
+                                  "maxItems": 5,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "enum": [
+                                      "full_time",
+                                      "part_time",
+                                      "contract",
+                                      "intern",
+                                      "temporary"
+                                    ]
+                                  }
+                                },
+                                "exitTypes": {
+                                  "maxItems": 5,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "enum": [
+                                      "resignation",
+                                      "termination",
+                                      "retirement",
+                                      "contract_end",
+                                      "other"
+                                    ]
+                                  }
+                                },
+                                "leftBeforeConfirmation": {
+                                  "type": "boolean"
+                                },
+                                "leftWithinDays": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 3650
+                                },
+                                "shortNoticeDays": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 365
+                                },
+                                "departmentIds": {
+                                  "maxItems": 200,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  }
+                                },
+                                "noDepartment": {
+                                  "type": "boolean"
+                                },
+                                "levels": {
+                                  "maxItems": 4,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "enum": [
+                                      "super",
+                                      "hr",
+                                      "employee",
+                                      "none"
+                                    ]
+                                  }
+                                },
+                                "hrWorkspaceIds": {
+                                  "maxItems": 200,
+                                  "type": "array",
+                                  "items": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "central"
+                                      }
+                                    ]
+                                  }
+                                }
+                              },
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "label"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "label",
+                      "allLabel",
+                      "options"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "workspace": {
+                    "type": "object",
+                    "properties": {
+                      "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40
+                      },
+                      "allLabel": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 60
+                      },
+                      "enabled": {
+                        "default": true,
+                        "type": "boolean"
+                      },
+                      "defaultOptionId": {
+                        "default": "all",
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^(?:[a-z][a-z0-9_]{0,39}|dept:[0-9a-f-]{36}|hrw:(?:[0-9a-f-]{36}|central))$"
+                          },
+                          {
+                            "type": "string",
+                            "const": "all"
+                          }
+                        ]
+                      },
+                      "autoOptions": {
+                        "default": true,
+                        "type": "boolean"
+                      },
+                      "options": {
+                        "maxItems": 80,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^(?:[a-z][a-z0-9_]{0,39}|dept:[0-9a-f-]{36}|hrw:(?:[0-9a-f-]{36}|central))$"
+                            },
+                            "label": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 60
+                            },
+                            "description": {
+                              "type": "string",
+                              "maxLength": 160
+                            },
+                            "hidden": {
+                              "default": false,
+                              "type": "boolean"
+                            },
+                            "rule": {
+                              "default": {},
+                              "type": "object",
+                              "properties": {
+                                "statuses": {
+                                  "maxItems": 5,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "enum": [
+                                      "pre_boarding",
+                                      "probation",
+                                      "active",
+                                      "notice",
+                                      "exited"
+                                    ]
+                                  }
+                                },
+                                "employmentTypes": {
+                                  "maxItems": 5,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "enum": [
+                                      "full_time",
+                                      "part_time",
+                                      "contract",
+                                      "intern",
+                                      "temporary"
+                                    ]
+                                  }
+                                },
+                                "exitTypes": {
+                                  "maxItems": 5,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "enum": [
+                                      "resignation",
+                                      "termination",
+                                      "retirement",
+                                      "contract_end",
+                                      "other"
+                                    ]
+                                  }
+                                },
+                                "leftBeforeConfirmation": {
+                                  "type": "boolean"
+                                },
+                                "leftWithinDays": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 3650
+                                },
+                                "shortNoticeDays": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 365
+                                },
+                                "departmentIds": {
+                                  "maxItems": 200,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  }
+                                },
+                                "noDepartment": {
+                                  "type": "boolean"
+                                },
+                                "levels": {
+                                  "maxItems": 4,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "enum": [
+                                      "super",
+                                      "hr",
+                                      "employee",
+                                      "none"
+                                    ]
+                                  }
+                                },
+                                "hrWorkspaceIds": {
+                                  "maxItems": 200,
+                                  "type": "array",
+                                  "items": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                      },
+                                      {
+                                        "type": "string",
+                                        "const": "central"
+                                      }
+                                    ]
+                                  }
+                                }
+                              },
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "label"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "label",
+                      "allLabel",
+                      "options"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "rev": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "staff",
+                  "department",
+                  "workspace"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/employee-filters/reset": {
+      "post": {
+        "tags": [
+          "EmployeeFilters"
+        ],
+        "summary": "Put one dropdown (or all three) of the Employees list filters back to the SampCrew defaults",
+        "description": "Requires permission `employees:read`.",
+        "operationId": "EmployeeFilters_reset",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "dropdown": {
+                    "type": "string",
+                    "enum": [
+                      "staff",
+                      "department",
+                      "workspace"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Success"

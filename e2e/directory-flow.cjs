@@ -118,18 +118,7 @@ let current;
     const dialog = hr.locator('dialog[open]');
     await dialog.locator('input[name=firstName]').fill('Sunita');
     await dialog.locator('input[name=lastName]').fill('Patil');
-    // The same name alone does not stop the form: two people may share a name, each with their own employee ID.
-    // Add Employee needs the personal phone and both emails before it moves on (1 December 2026).
     const stamp = String(Date.now() % 100000);
-    await dialog.locator('input[name=phone]').fill(`+91 98202 ${stamp.padStart(5, '0')}`);
-    await dialog.locator('input[name=personalEmail]').fill(`sunita.${stamp}@gmail.example`);
-    await dialog.locator('input[name=workEmail]').fill(`sunita.${stamp}@demo.crew.local`);
-    await dialog.getByRole('button', { name: 'Next: Employment' }).click();
-    await dialog.locator('h3', { hasText: 'Employment' }).waitFor();
-    await dialog.getByRole('button', { name: 'Back', exact: true }).click();
-    await dialog.getByText('Someone with this name already works here').waitFor();
-    expect(!(await dialog.getByText('This person may already have a record').isVisible()), 'a name-only match was shown as a possible duplicate');
-    await dialog.locator('input[name=firstName]').fill('Sunaina');
     // The personal email is never taken as the work email.
     await dialog.locator('input[name=personalEmail]').fill(`sunaina.${stamp}@gmail.example`);
     await dialog.locator('input[name=workEmail]').fill(`sunaina.${stamp}@gmail.example`);
@@ -141,6 +130,13 @@ let current;
     await dialog.getByText('9 digits after +91; numbers there have 10').waitFor();
     await dialog.locator('input[name=workEmail]').fill(`sunaina.${stamp}@demo.crew.local`);
     await dialog.locator('input[name=phone]').fill('+91 98201 23456');
+    // The same name alone does not stop the form: two people may share a name, each with their own employee ID.
+    await dialog.getByRole('button', { name: 'Next: Employment' }).click();
+    await dialog.locator('h3', { hasText: 'Employment' }).waitFor();
+    await dialog.getByRole('button', { name: 'Back', exact: true }).click();
+    await dialog.getByText('Someone with this name already works here').waitFor();
+    expect(!(await dialog.getByText('This person may already have a record').isVisible()), 'a name-only match was shown as a possible duplicate');
+    await dialog.locator('input[name=firstName]').fill('Sunaina');
     // Date of birth from the calendar: year and month lists, then the day. Dates making them under 14 on joining are off.
     await dialog.getByRole('button', { name: 'Choose date of birth' }).click();
     const cal = dialog.getByRole('group', { name: 'Choose date of birth' });

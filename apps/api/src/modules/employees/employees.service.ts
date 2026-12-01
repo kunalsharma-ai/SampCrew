@@ -1,9 +1,11 @@
 import { WorkspaceLimitsService } from '../workspace-limits/workspace-limits.service';
 import { CustomFieldsService } from '../custom-fields/custom-fields.service';
 import { checkFormRules } from './form-rules';
+import { loadEmployeeFilters } from './employee-filters';
 import { uniqueAs } from './unique';
 import { Inject, Injectable } from '@nestjs/common';
 import type { z } from 'zod';
+import { countFilterOptions, type EmployeeFilterCounts, pickedOption } from '@crew/contracts';
 import { ADULT_AGE, ageOn, catalogueDesignation, dateOfBirthError, fieldValueText, isMinorOn, PHOTO_MAX_BYTES, PHOTO_TYPES, phoneError, type SetAccessRequest } from '@crew/contracts';
 import type {
   attendanceRegistrationInput,
@@ -203,10 +205,20 @@ export class EmployeesService {
 
   /** The directory: people the caller may see that match the filters, as views, in the chosen order. */
   private async directory(tx: TenantTx, q: ListQuery, permission: 'employees:read' | 'employees:export' = 'employees:read'): Promise<EmployeeRow[]> {
+    return (await this.filteredDirectory(tx, q, permission)).rows;
+  }
+
+  /**
+   * The directory with the Employees list filters (1 December 2026) applied: the staff status, department and workspace
+   * dropdowns (q.staff, q.dept, q.level: option ids, rules from the company's settings), and with q.facets the number of
+   * people each option matches. Without any of them the directory works as before (current staff unless includeExited).
+   */
+  private async filteredDirectory(tx: TenantTx, q: ListQuery, permission: 'employees:read' | 'employees:export' = 'employees:read'): Promise<{ rows: EmployeeRow[]; counts: EmployeeFilterCounts | null }> {
+    const useFilters = !!(q.staff || q.dept || q.level || q.facets === 'true');
     const filter: Record<string, unknown> = { ...(await this.authz.filter(permission, EMPLOYEE_FIELDS, tx)) };
     const and: Record<string, unknown>[] = [filter];
     if (q.status) and.push({ status: q.status });
-    else if (q.includeExited !== 'true') and.push({ status: { $ne: 'exited' } });
+    else if (q.includeExited !== 'true' && !useFilters) and.push({ status: { $ne: 'exited' } });
     if (q.departmentId) and.push({ current_department_id: q.departmentId });
     if (q.legalEntityId) and.push({ current_legal_entity_id: q.legalEntityId });
     if (q.importId) {
@@ -222,10 +234,19 @@ export class EmployeesService {
         [`${e.firstName} ${e.lastName}`, e.preferredName ?? '', e.employeeCode, e.workEmail ?? '', ...(extra.get(e.id) ?? [])].some((v) => String(v).toLowerCase().includes(needle)),
       );
     }
+    let counts: EmployeeFilterCounts | null = null;
+    if (useFilters) {
+      const { dropdowns } = await loadEmployeeFilters(tx);
+      // A dropdown switched off by the Super Workspace does not filter; an unknown or hidden option means its default.
+      const picked = Object.fromEntries(dropdowns.map((d) => [d.key, d.enabled ? pickedOption(d, q[d.param]) : 'all']));
+      const out = countFilterOptions(rows, dropdowns, picked);
+      rows = out.matching;
+      if (q.facets === 'true') counts = out.counts;
+    }
     // Ordered on (sort key, id), in either direction, which is also the keyset for pagination.
     const key = SORT_KEYS[q.sort];
     const sign = q.dir === 'desc' ? -1 : 1;
-    return rows.sort((a, b) => sign * (cmp(key(a), key(b)) || cmp(a.id, b.id)));
+    return { rows: rows.sort((a, b) => sign * (cmp(key(a), key(b)) || cmp(a.id, b.id))), counts };
   }
 
   /** Values of custom fields marked searchable that the caller may see, per employee, as text. */
@@ -250,7 +271,7 @@ export class EmployeesService {
 
   async list(q: z.infer<typeof employeeListQuery>) {
     return this.db.tenant(async (tx) => {
-      const all = await this.directory(tx, q);
+      const { rows: all, counts } = await this.filteredDirectory(tx, q);
       const key = SORT_KEYS[q.sort];
       const cursor = decodeCursor(q.cursor);
       const sign = q.dir === 'desc' ? -1 : 1;
@@ -260,7 +281,7 @@ export class EmployeesService {
         .slice(0, q.limit + 1)
         .map(({ personalEmail: _p, phone: _ph, dateOfBirth: _d, gender: _g, exitReason: _x, ...rest }) => ({ ...rest, hasPersonalEmail: !!_p, sortKey: key(rest as EmployeeRow) }));
       const out = page(items as (EmployeeRow & { sortKey: string })[], q.limit, (r) => r.sortKey);
-      return { ...out, items: out.items.map(({ sortKey: _k, ...r }) => r), total: all.length };
+      return { ...out, items: out.items.map(({ sortKey: _k, ...r }) => r), total: all.length, ...(counts ? { facets: counts } : {}) };
     });
   }
 
@@ -278,7 +299,7 @@ export class EmployeesService {
       };
       const lines = [q.columns.map((c) => EXPORT_HEADERS[c]).join(',')];
       for (const r of rows) lines.push(q.columns.map((c) => cell(exportValue(r, c))).join(','));
-      await this.audit.record(tx, { action: 'employee.directory_exported', resourceType: 'employee', resourceId: null, changes: { format, rows: rows.length, columns: q.columns, filters: { q: q.q ?? null, status: q.status ?? null, departmentId: q.departmentId ?? null } } });
+      await this.audit.record(tx, { action: 'employee.directory_exported', resourceType: 'employee', resourceId: null, changes: { format, rows: rows.length, columns: q.columns, filters: { q: q.q ?? null, status: q.status ?? null, departmentId: q.departmentId ?? null, staff: q.staff ?? null, dept: q.dept ?? null, level: q.level ?? null } } });
       return { fileName: `employees-${new Date().toISOString().slice(0, 10)}.csv`, content: `﻿${lines.join('\r\n')}\r\n` };
     });
   }
