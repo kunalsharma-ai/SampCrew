@@ -1,4 +1,5 @@
-import { createContext, type CSSProperties, forwardRef, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes, useContext, useId } from 'react';
+import * as React from 'react';
+import { type CSSProperties, forwardRef, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes, useId } from 'react';
 import { cn } from '../cn';
 import { AutoHelp, type HelpProp } from './help';
 
@@ -36,16 +37,22 @@ export interface ManagedFieldRule {
   order?: number | null;
 }
 
-const FieldRulesContext = createContext<Record<string, ManagedFieldRule> | null>(null);
+/**
+ * Field is also rendered by server components, where React has no context. There the context is absent and Field
+ * shows the field as written; Form management rules only apply inside client forms (which is where FormFieldRules is).
+ */
+const FieldRulesContext = typeof React.createContext === 'function' ? React.createContext<Record<string, ManagedFieldRule> | null>(null) : null;
 
 /** Gives every Field below it (by `fieldKey`) the rules set up for the form in Form management. */
 export function FormFieldRules({ rules, children }: { rules: Record<string, ManagedFieldRule> | null | undefined; children: ReactNode }) {
+  if (!FieldRulesContext) return <>{children}</>;
   return <FieldRulesContext.Provider value={rules ?? null}>{children}</FieldRulesContext.Provider>;
 }
 
 /** The rule of one field from the nearest FormFieldRules, if any. */
 export function useFieldRule(fieldKey: string | undefined): ManagedFieldRule | undefined {
-  const rules = useContext(FieldRulesContext);
+  // The same branch on every render in one environment, so the rules of hooks hold.
+  const rules = FieldRulesContext ? React.useContext(FieldRulesContext) : null;
   return fieldKey && rules ? rules[fieldKey] : undefined;
 }
 
