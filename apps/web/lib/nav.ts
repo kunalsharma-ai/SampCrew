@@ -598,9 +598,10 @@ export function closedTab(me: Me, pathname: string): string | null {
   if (me.levels?.super) return null;
   const tab = menuTabForPath(MENU_TAB_HREFS, pathname);
   if (!tab || tab === '/') return null;
-  // A page the person's permissions do not reach keeps its own refusal (/no-access), as before the menu rules.
+  // A page the person's permissions do not reach beyond their own record keeps its own handling (/no-access, or back
+  // to their own page), as before the menu rules: only pages their access would otherwise open are closed.
   const perm = TAB_PERMISSION.get(tab);
-  if (perm && !me.permissions[perm]) return null;
+  if (perm && (!me.permissions[perm] || me.permissions[perm] === 'own')) return null;
   // Employee Workspace: only the tabs of their menu (sections, and tabs opened to every Employee Workspace).
   if (!isAdminLevel(me)) return employeeTab(me, { hidden: false })(tab) ? null : tab;
   // HR Workspace: every tab its access gives, less the ones switched off for HR Workspaces.
