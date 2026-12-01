@@ -1142,9 +1142,9 @@ export const WEB_HELP: HelpContent = {
     },
     '/settings/compensation': {
       title: 'Salary components',
-      what: 'The components of the salary breakup on Add Employee, in imports and on profiles: Basic Pay, HRA, Special Allowance, Internet, KRA and any your company adds, with the currency and the usual pay days.',
-      how: 'Rename, reorder, switch on or off, remove or add a component, and choose whether it is a fixed earning, variable pay, a benefit or a deduction. Then Save.',
-      where: 'Changed by the Super Workspace, or an HR Workspace it allowed to under Workspace Permissions. A component switched off stays on the salaries that already have it.',
+      what: 'The salary components on Add Employee, imports and profiles, and how each is worked out. It starts from your Annexure A (Basic 50% of fixed pay, HRA 40% of Basic, Special as the balance); every part is yours to change.',
+      how: 'Add, rename, reorder, switch off or remove components, choose how each counts, and set its rule: a percentage of the fixed pay or of another component, an amount per person, or the balance. Then Save.',
+      where: 'Changed by the Super Workspace and HR Workspaces, unless the Super Workspace switches it off under Workspace Permissions. Components switched off stay on salaries that have them.',
     },
     '/settings/email-templates': {
       title: 'Email templates',
@@ -1940,7 +1940,8 @@ export const WEB_HELP: HelpContent = {
   routes: {
     '/settings/compensation': {
       sections: {
-        Components: { what: 'Each salary component in the order Add Employee shows it, and how it counts: fixed earning, variable pay, benefit or deduction.', how: 'Use the arrows to reorder, untick On the form to hide one, and add new ones below.' },
+        Components: { what: 'Each salary component in the order Add Employee shows it, how it counts (fixed pay, variable pay, employer cost or deduction) and how it is worked out.', how: 'Arrows reorder, On the form hides one, the bin removes one; add new ones below. Worked out as: a percentage of the fixed pay or of another component, an amount per person, or the balancing figure.' },
+        'Try your rules': { what: 'The breakup Suggest breakup on Add Employee gives for a fixed pay, worked out with the rules on this page before you save.', how: 'Type a yearly fixed pay and change the rules above: the example follows.' },
         'Currency and pay days': { what: 'The currency salaries are written in and the days of the month salary is usually credited.', how: 'Add Employee starts with these days; HR can change them for one person.' },
       },
     },

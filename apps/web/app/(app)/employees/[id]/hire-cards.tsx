@@ -8,16 +8,16 @@ import { Copy, Mail, Pencil } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { reviseCompensationAction, sendInvitationAction } from '../actions';
-import { breakupError, DeliveryChoice, SalaryBreakupEditor } from '../hire-parts';
+import { breakupError, CompensationAnnexure, DeliveryChoice, SalaryBreakupEditor } from '../hire-parts';
 
 export interface CompensationView {
   id: string; currency: string; lines: { key: string; label: string; kind: string; monthly: string }[]; effectiveFrom: string; payDayFrom: number; payDayTo: number; note: string | null;
-  totals: { grossMonthly: string; grossAnnual: string; variableMonthly: string; benefitsMonthly: string; deductionsMonthly: string; takeHomeMonthly: string; ctcMonthly: string; ctcAnnual: string };
+  totals: { grossMonthly: string; grossAnnual: string; variableMonthly: string; benefitsMonthly: string; deductionsMonthly: string; takeHomeMonthly: string; takeHomeAnnual?: string; ctcMonthly: string; ctcAnnual: string };
   createdBy: string | null; createdAt: string;
 }
 
 /** The salary breakup on the profile: the current one, earlier revisions, and a new revision from a date. */
-export function CompensationCard({ employeeId, data, settings, canEdit, joining }: { employeeId: string; data: { current: CompensationView | null; history: CompensationView[] }; settings: CompensationSettings | null; canEdit: boolean; joining: string | null }) {
+export function CompensationCard({ employeeId, data, settings, canEdit, joining, person }: { employeeId: string; data: { current: CompensationView | null; history: CompensationView[] }; settings: CompensationSettings | null; canEdit: boolean; joining: string | null; person?: { name: string; joining: string | null; position: string | null; department: string | null } }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const c = data.current;
@@ -53,13 +53,11 @@ export function CompensationCard({ employeeId, data, settings, canEdit, joining 
         {c && (
           <>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {([['Annual CTC', c.totals.ctcAnnual], ['Gross a month', c.totals.grossMonthly], ['Variable a month', c.totals.variableMonthly], ['Take-home a month', c.totals.takeHomeMonthly]] as const).map(([k, v]) => (
+              {([['Total CTC a year', c.totals.ctcAnnual], ['Fixed pay a year', c.totals.grossAnnual], ['Variable a month', c.totals.variableMonthly], ['In hand a month', c.totals.takeHomeMonthly]] as const).map(([k, v]) => (
                 <div key={k} className="rounded-lg bg-bg-subtle px-3 py-2"><p className="text-xs text-fg-subtle">{k}</p><p className="font-semibold tabular-nums">{money(v)}</p></div>
               ))}
             </div>
-            <ul className="divide-y divide-border rounded-lg border border-border">
-              {c.lines.map((l) => <li key={l.key} className="flex items-center justify-between px-3 py-1.5"><span>{l.label} {l.kind !== 'earning' && <Badge tone={l.kind === 'deduction' ? 'danger' : 'accent'}>{l.kind === 'variable' ? 'Variable' : l.kind === 'benefit' ? 'Benefit' : 'Deduction'}</Badge>}</span><span className="tabular-nums">{money(l.monthly)}</span></li>)}
-            </ul>
+            <CompensationAnnexure lines={c.lines} currency={c.currency} components={settings?.components} person={person} />
             {data.history.length > 1 && (
               <details>
                 <summary className="cursor-pointer text-xs text-fg-subtle">Earlier revisions ({data.history.length - 1})</summary>
@@ -75,7 +73,7 @@ export function CompensationCard({ employeeId, data, settings, canEdit, joining 
         footer={<><Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button><Button onClick={save} loading={pending}>Save</Button></>}>
         {error && <Alert tone="danger" className="mb-3">{error}</Alert>}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <SalaryBreakupEditor currency={c?.currency ?? settings?.currency ?? 'INR'} lines={lines} onLines={setLines} effectiveFrom={from} onEffectiveFrom={setFrom}
+          <SalaryBreakupEditor components={settings?.components} currency={c?.currency ?? settings?.currency ?? 'INR'} lines={lines} onLines={setLines} effectiveFrom={from} onEffectiveFrom={setFrom}
             payDayFrom={days.from} payDayTo={days.to} onPayDays={(f, t) => setDays({ from: f, to: t })} joining={joining ?? ''} errors={errors} canSetUp={settings?.canChange ?? false} />
         </div>
         <p className="mt-3 text-xs text-fg-subtle">New CTC: {moneyLabel(compensationTotals(lines).ctcAnnual, c?.currency ?? settings?.currency ?? 'INR')} a year.</p>

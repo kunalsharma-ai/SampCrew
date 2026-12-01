@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   blankBreakup, compensationTotals, createEmployeeInput, DEFAULT_COMPENSATION_COMPONENTS, fromMinor, hireScheduleInput, inviteRecipients,
-  matchPersonByName, moneyLabel, payWindowLabel, salaryBreakupInput, scheduleEntriesFor, suggestBreakup, timingLabel, toMinor, weekdaysLabel,
+  compensationRulesError, componentRuleLabel, matchPersonByName, moneyLabel, payWindowLabel, salaryBreakupInput, scheduleEntriesFor, suggestBreakup, timingLabel, toMinor, weekdaysLabel,
   welcomeEmailHtml, welcomeEmailSubject, welcomeEmailText, type WelcomeEmailData,
 } from './index';
 
@@ -27,12 +27,35 @@ describe('Add Employee redesign: compensation', () => {
 
   it('starts with the switched-on components and suggests Basic 50%, HRA 40% of Basic, Special the rest', () => {
     const blank = blankBreakup(DEFAULT_COMPENSATION_COMPONENTS);
-    expect(blank.map((l) => l.key)).toEqual(['basic', 'hra', 'special', 'internet', 'kra']);
-    const withNet = blank.map((l) => (l.key === 'internet' ? { ...l, monthly: '1000' } : l));
+    expect(blank.map((l) => l.key)).toEqual(['basic', 'hra', 'transport', 'special', 'internet', 'kra', 'employee_pf', 'esi']);
+    const withNet = blank.map((l) => (l.key === 'transport' ? { ...l, monthly: '1000' } : l));
     const s = suggestBreakup(withNet, '50000');
     const by = Object.fromEntries(s.map((l) => [l.key, l.monthly]));
-    expect(by).toMatchObject({ basic: '25000', hra: '10000', special: '14000', internet: '1000' });
+    expect(by).toMatchObject({ basic: '25000', hra: '10000', special: '14000', transport: '1000' });
     expect(compensationTotals(s).grossMonthly).toBe(5000000);
+  });
+
+  it("matches the company's Annexure A example: fixed pay 3,60,000 a year, PF 43,200, in hand 26,400 a month", () => {
+    const blank = blankBreakup(DEFAULT_COMPENSATION_COMPONENTS);
+    const s = suggestBreakup(blank, '30000').map((l) => (l.key === 'employee_pf' ? { ...l, monthly: '3600' } : l));
+    const by = Object.fromEntries(s.map((l) => [l.key, l.monthly]));
+    expect(by).toMatchObject({ basic: '15000', hra: '6000', special: '9000' });
+    const t = compensationTotals(s);
+    expect([t.grossAnnual, t.ctcAnnual, t.takeHomeAnnual, t.takeHomeMonthly]).toEqual([36000000, 36000000, 31680000, 2640000]);
+  });
+
+  it("works out a breakup from the company's own rules, which it can change", () => {
+    const mine = DEFAULT_COMPENSATION_COMPONENTS.map((c) => (
+      c.key === 'basic' ? { ...c, percent: 40 } : c.key === 'hra' ? { ...c, percent: 50 } : c.key === 'employee_pf' ? { ...c, calc: 'percent' as const, percent: 12, percentOf: 'basic' } : c));
+    const s = suggestBreakup(blankBreakup(mine).map((l) => (l.key === 'transport' ? { ...l, monthly: '1600' } : l)), '50000', mine);
+    const by = Object.fromEntries(s.map((l) => [l.key, l.monthly]));
+    expect(by).toMatchObject({ basic: '20000', hra: '10000', transport: '1600', special: '18400', employee_pf: '2400' });
+    expect(componentRuleLabel(mine.find((c) => c.key === 'hra')!, mine)).toBe('50% of Basic Pay');
+    expect(componentRuleLabel(mine.find((c) => c.key === 'basic')!, mine)).toBe('40% of Fixed Pay');
+    const loop = mine.map((c) => (c.key === 'basic' ? { ...c, percentOf: 'hra' } : c));
+    expect(compensationRulesError(loop)).toMatch(/loop/);
+    expect(compensationRulesError(mine.map((c) => (c.key === 'transport' ? { ...c, calc: 'balance' as const } : c)))).toMatch(/Only one/);
+    expect(compensationRulesError(mine.filter((c) => c.key !== 'basic'))).toMatch(/removed/);
   });
 
   it('checks a breakup: one fixed earning, a pay window in order', () => {

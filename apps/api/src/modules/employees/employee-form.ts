@@ -115,8 +115,10 @@ export async function mayConfigureEmployeeForm(tx: TenantTx): Promise<boolean> {
   const groups = mine.some((r) => !((r.constraints?.hrWorkspaceIds ?? []) as string[]).length)
     ? [CENTRAL_GROUP]
     : [...new Set(mine.flatMap((r) => (r.constraints?.hrWorkspaceIds ?? []) as string[]))];
-  const saved = await tx.collection('level_permissions').find({ subject_type: 'hr_workspace', subject_id: { $in: groups } }, { projection: { permissions: 1 } });
-  return saved.some((r) => (r.permissions as Record<string, boolean> | undefined)?.[EMPLOYEE_FORM_SWITCH] === true);
+  // On by default (Kunal, 1 December 2026: HR sets up the form and the salary components too); the Super Workspace can
+  // switch it off for an HR Workspace under Workspace Permissions.
+  const saved = await tx.collection('level_permissions').find({ subject_type: 'hr_workspace', subject_id: { $in: groups } }, { projection: { subject_id: 1, permissions: 1 } });
+  return groups.some((g) => (saved.find((r) => r.subject_id === g)?.permissions as Record<string, boolean> | undefined)?.[EMPLOYEE_FORM_SWITCH] !== false);
 }
 
 @Injectable()

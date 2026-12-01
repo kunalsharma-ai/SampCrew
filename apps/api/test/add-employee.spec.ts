@@ -165,19 +165,29 @@ describe('Add Employee redesign', () => {
     expect(await pool.count('document_requests', { tenant_id: t.id, employee_id: neha!.id, status: { $ne: 'cancelled' } })).toBe(2);
   });
 
-  it('keeps the salary components in settings, changed by the Super Workspace or an HR Workspace it allowed', async () => {
+  it('keeps the salary components and their rules, changed by the Super Workspace and the HR Workspace unless switched off', async () => {
     const s = await api(app, hr).get('/compensation/settings');
     expect(s.status).toBe(200);
-    expect(s.body.components.map((c: { key: string }) => c.key)).toEqual(expect.arrayContaining(['basic', 'hra', 'special', 'internet', 'kra']));
-    expect(s.body.canChange).toBe(false);
-    const next = { currency: 'INR', payDayFrom: 1, payDayTo: 5, components: [...s.body.components, { key: 'meal', label: 'Meal card', kind: 'benefit', enabled: true }] };
+    expect(s.body.components.map((c: { key: string }) => c.key)).toEqual(expect.arrayContaining(['basic', 'hra', 'transport', 'special', 'internet', 'kra']));
+    expect(s.body.components.find((c: { key: string }) => c.key === 'hra')).toMatchObject({ calc: 'percent', percent: 40, percentOf: 'basic' });
+    // HR Workspaces set up the form and the salary components by default.
+    expect(s.body.canChange).toBe(true);
+    const comps = s.body.components.map((c: { key: string; percent: number | null }) => (c.key === 'basic' ? { ...c, percent: 45 } : c));
+    const next = { currency: 'INR', payDayFrom: 1, payDayTo: 5, components: [...comps, { key: 'meal', label: 'Meal card', kind: 'benefit', calc: 'percent', percent: 5, percentOf: 'basic', enabled: true }] };
+    const byHr = await api(app, hr).put('/compensation/settings').send(next);
+    expect(byHr.status, JSON.stringify(byHr.body)).toBe(200);
+    expect(byHr.body.components.find((c: { key: string }) => c.key === 'basic').percent).toBe(45);
+    expect(byHr.body.components.map((c: { key: string }) => c.key)).toContain('meal');
+    // Rules that cannot be worked out are refused.
+    const loop = next.components.map((c: { key: string }) => (c.key === 'basic' ? { ...c, calc: 'percent', percent: 50, percentOf: 'hra' } : c));
+    expect((await api(app, owner).put('/compensation/settings').send({ ...next, components: loop })).status).toBe(422);
+    // Settings > Workspace Permissions: the Super Workspace can switch it off for the HR Workspace.
+    const off = await api(app, owner).put('/workspace-permissions').send({ level: 'hr', groupId: 'central', permissions: { 'employees.form': false } });
+    expect(off.status, JSON.stringify(off.body)).toBeLessThan(300);
+    expect((await api(app, hr).get('/compensation/settings')).body.canChange).toBe(false);
     expect((await api(app, hr).put('/compensation/settings').send(next)).status).toBe(403);
-    const saved = await api(app, owner).put('/compensation/settings').send(next);
-    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
-    expect(saved.body.components.map((c: { key: string }) => c.key)).toContain('meal');
-    // Settings > Workspace Permissions: the Super Workspace lets the HR Workspace set up the form.
-    const perms = await api(app, owner).put('/workspace-permissions').send({ level: 'hr', groupId: 'central', permissions: { 'employees.form': true } });
-    expect(perms.status, JSON.stringify(perms.body)).toBeLessThan(300);
+    expect((await api(app, owner).put('/compensation/settings').send(next)).status).toBe(200);
+    await api(app, owner).put('/workspace-permissions').send({ level: 'hr', groupId: 'central', permissions: { 'employees.form': true } });
     expect((await api(app, hr).get('/compensation/settings')).body.canChange).toBe(true);
   });
 

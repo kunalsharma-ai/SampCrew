@@ -203,6 +203,9 @@ export function HireWizard(p: Props) {
   const lab = (k: EmployeeFormFieldKey, builtIn: string) => { const r = rules.get(k); return r && r.label !== r.builtInLabel ? r.label : builtIn; };
   const ruleHint = (k: EmployeeFormFieldKey) => rules.get(k)?.hint ?? undefined;
   const ph = (k: EmployeeFormFieldKey, builtIn?: string) => rules.get(k)?.placeholder || builtIn;
+  // Where a field sits within its step, once Form management saves an order for it (CSS order in the grid; 0 keeps the
+  // built-in order until then).
+  const ord = (k: EmployeeFormFieldKey) => ({ order: (rules.get(k) as { order?: number | null } | undefined)?.order ?? 0 });
   // Custom employee fields (Form management): their values go with the hire and are checked like on the profile.
   const extraFields = useMemo(() => (p.hireFields ?? []).filter((f) => f.enabled && !f.archivedAt && f.type !== 'file'), [p.hireFields]);
   const extraValues: Record<string, unknown> = (() => { try { return JSON.parse(str(v.customFields) || '{}') as Record<string, unknown>; } catch { return {}; } })();
@@ -630,10 +633,10 @@ export function HireWizard(p: Props) {
                 ))}
               </div>
             </fieldset>
-            <Field label={lab('firstName', 'First name')} required hint={ruleHint('firstName')} error={errors.firstName}>{(f) => <Input {...f} name="firstName" placeholder={ph('firstName')} value={str(v.firstName)} onChange={(e) => set('firstName', e.target.value)} maxLength={80} autoFocus />}</Field>
-            {show('lastName') && <Field label={lab('lastName', 'Last name')} required={req('lastName')} hint={ruleHint('lastName')} error={errors.lastName}>{(f) => <Input {...f} name="lastName" placeholder={ph('lastName')} value={str(v.lastName)} onChange={(e) => set('lastName', e.target.value)} maxLength={80} />}</Field>}
-            {show('preferredName') && <Field label={lab('preferredName', 'Preferred name')} required={req('preferredName')} error={errors.preferredName} hint={ruleHint('preferredName') ?? 'Shown across SampCrew instead of the first name'}>{(f) => <Input {...f} name="preferredName" placeholder={ph('preferredName')} value={str(v.preferredName)} onChange={(e) => set('preferredName', e.target.value)} maxLength={80} />}</Field>}
-            {show('dateOfBirth') && <Field
+            <Field style={ord('firstName')} label={lab('firstName', 'First name')} required hint={ruleHint('firstName')} error={errors.firstName}>{(f) => <Input {...f} name="firstName" placeholder={ph('firstName')} value={str(v.firstName)} onChange={(e) => set('firstName', e.target.value)} maxLength={80} autoFocus />}</Field>
+            {show('lastName') && <Field style={ord('lastName')} label={lab('lastName', 'Last name')} required={req('lastName')} hint={ruleHint('lastName')} error={errors.lastName}>{(f) => <Input {...f} name="lastName" placeholder={ph('lastName')} value={str(v.lastName)} onChange={(e) => set('lastName', e.target.value)} maxLength={80} />}</Field>}
+            {show('preferredName') && <Field style={ord('preferredName')} label={lab('preferredName', 'Preferred name')} required={req('preferredName')} error={errors.preferredName} hint={ruleHint('preferredName') ?? 'Shown across SampCrew instead of the first name'}>{(f) => <Input {...f} name="preferredName" placeholder={ph('preferredName')} value={str(v.preferredName)} onChange={(e) => set('preferredName', e.target.value)} maxLength={80} />}</Field>}
+            {show('dateOfBirth') && <Field style={ord('dateOfBirth')}
               label={lab('dateOfBirth', 'Date of birth')}
               required={req('dateOfBirth')}
               error={errors.dateOfBirth}
@@ -653,10 +656,10 @@ export function HireWizard(p: Props) {
                 />
               )}
             </Field>}
-            {show('phone') && <Field label={lab('phone', 'Personal phone number')} required={req('phone')} error={errors.phone} hint={errors.phone ? undefined : ruleHint('phone') ?? (country === 'IN' || !country ? 'With the country code, such as +91 98201 23456' : `With the country code, or a local ${country} number`)}>
+            {show('phone') && <Field style={ord('phone')} label={lab('phone', 'Personal phone number')} required={req('phone')} error={errors.phone} hint={errors.phone ? undefined : ruleHint('phone') ?? (country === 'IN' || !country ? 'With the country code, such as +91 98201 23456' : `With the country code, or a local ${country} number`)}>
               {(f) => <Input {...f} name="phone" type="tel" inputMode="tel" autoComplete="off" maxLength={40} placeholder={ph('phone')} value={str(v.phone)} onChange={(e) => set('phone', e.target.value)} onBlur={() => { const m = phoneError(str(v.phone), country); if (m) setErrors((er) => ({ ...er, phone: m })); }} />}
             </Field>}
-            {show('officePhone') && <Field label={lab('officePhone', 'Office phone number')} required={req('officePhone')} error={errors.officePhone} hint={errors.officePhone ? undefined : ruleHint('officePhone') ?? 'Optional. A desk or office mobile, different from the personal number'}>
+            {show('officePhone') && <Field style={ord('officePhone')} label={lab('officePhone', 'Office phone number')} required={req('officePhone')} error={errors.officePhone} hint={errors.officePhone ? undefined : ruleHint('officePhone') ?? 'Optional. A desk or office mobile, different from the personal number'}>
               {(f) => <Input {...f} name="officePhone" type="tel" inputMode="tel" autoComplete="off" maxLength={40} placeholder={ph('officePhone')} value={str(v.officePhone)} onChange={(e) => set('officePhone', e.target.value)} />}
             </Field>}
             {minor && (
@@ -673,7 +676,7 @@ export function HireWizard(p: Props) {
                 {errors.minorConfirmed && <p className="mt-1 text-xs text-danger">{errors.minorConfirmed}</p>}
               </div>
             )}
-            {show('workEmail') && <Field
+            {show('workEmail') && <Field style={ord('workEmail')}
               label={lab('workEmail', 'Work email')}
               required={req('workEmail')}
               error={errors.workEmail}
@@ -684,7 +687,7 @@ export function HireWizard(p: Props) {
                   placeholder={ph('workEmail', companyDomain ? `name@${companyDomain}` : 'name@yourcompany.com')} value={str(v.workEmail)} onChange={(e) => set('workEmail', e.target.value)} />
               )}
             </Field>}
-            {show('personalEmail') && <Field label={lab('personalEmail', 'Personal email')} required={req('personalEmail')} error={errors.personalEmail} hint={ruleHint('personalEmail') ?? 'Their own address, for contact outside work'}>
+            {show('personalEmail') && <Field style={ord('personalEmail')} label={lab('personalEmail', 'Personal email')} required={req('personalEmail')} error={errors.personalEmail} hint={ruleHint('personalEmail') ?? 'Their own address, for contact outside work'}>
               {(f) => <Input {...f} name="personalEmail" type="email" inputMode="email" autoComplete="off" data-1p-ignore data-lpignore="true" spellCheck={false} placeholder={ph('personalEmail')} value={str(v.personalEmail)} onChange={(e) => set('personalEmail', e.target.value)} />}
             </Field>}
             {show('workEmail') && !str(v.workEmail) && suggestedWorkEmail && (
@@ -693,7 +696,7 @@ export function HireWizard(p: Props) {
                 <button type="button" className="font-medium text-accent hover:underline" onClick={() => set('workEmail', suggestedWorkEmail)}>Use {suggestedWorkEmail}</button>
               </p>
             )}
-            {show('gender') && <Field label={lab('gender', 'Gender')} required={req('gender')} hint={ruleHint('gender')} error={errors.gender}>
+            {show('gender') && <Field style={ord('gender')} label={lab('gender', 'Gender')} required={req('gender')} hint={ruleHint('gender')} error={errors.gender}>
               {(f) => (
                 <Select {...f} name="gender" value={str(v.gender)} onChange={(e) => set('gender', e.target.value)}>
                   <option value="">Not recorded</option>{HIRE_GENDER_OPTIONS.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
@@ -703,10 +706,10 @@ export function HireWizard(p: Props) {
             {(show('country') || show('state') || show('city') || show('address')) && (
               <fieldset className="grid grid-cols-1 gap-4 sm:col-span-2 sm:grid-cols-3" data-testid="hire-address">
                 <legend className="mb-1 text-[0.8125rem] font-medium">Where they live</legend>
-                {show('country') && <Field label={lab('country', 'Country')} required={req('country')} error={errors.country}>{(f) => <Input {...f} name="country" autoComplete="off" maxLength={60} placeholder={ph('country', 'India')} value={str(v.country)} onChange={(e) => set('country', e.target.value)} />}</Field>}
-                {show('state') && <Field label={lab('state', 'State')} required={req('state')} error={errors.state}>{(f) => <Input {...f} name="state" autoComplete="off" maxLength={80} placeholder={ph('state', 'Haryana')} value={str(v.state)} onChange={(e) => set('state', e.target.value)} />}</Field>}
-                {show('city') && <Field label={lab('city', 'City')} required={req('city')} error={errors.city}>{(f) => <Input {...f} name="city" autoComplete="off" maxLength={80} placeholder={ph('city', 'Gurugram')} value={str(v.city)} onChange={(e) => set('city', e.target.value)} />}</Field>}
-                {show('address') && <Field label={lab('address', 'Full address')} required={req('address')} error={errors.address} className="sm:col-span-3">{(f) => <Input {...f} name="address" autoComplete="off" maxLength={200} placeholder={ph('address', 'House, street, area and PIN code')} value={str(v.address)} onChange={(e) => set('address', e.target.value)} />}</Field>}
+                {show('country') && <Field style={ord('country')} label={lab('country', 'Country')} required={req('country')} error={errors.country}>{(f) => <Input {...f} name="country" autoComplete="off" maxLength={60} placeholder={ph('country', 'India')} value={str(v.country)} onChange={(e) => set('country', e.target.value)} />}</Field>}
+                {show('state') && <Field style={ord('state')} label={lab('state', 'State')} required={req('state')} error={errors.state}>{(f) => <Input {...f} name="state" autoComplete="off" maxLength={80} placeholder={ph('state', 'Haryana')} value={str(v.state)} onChange={(e) => set('state', e.target.value)} />}</Field>}
+                {show('city') && <Field style={ord('city')} label={lab('city', 'City')} required={req('city')} error={errors.city}>{(f) => <Input {...f} name="city" autoComplete="off" maxLength={80} placeholder={ph('city', 'Gurugram')} value={str(v.city)} onChange={(e) => set('city', e.target.value)} />}</Field>}
+                {show('address') && <Field style={ord('address')} label={lab('address', 'Full address')} required={req('address')} error={errors.address} className="sm:col-span-3">{(f) => <Input {...f} name="address" autoComplete="off" maxLength={200} placeholder={ph('address', 'House, street, area and PIN code')} value={str(v.address)} onChange={(e) => set('address', e.target.value)} />}</Field>}
               </fieldset>
             )}
             {extraBlock('Personal details')}
@@ -741,7 +744,7 @@ export function HireWizard(p: Props) {
 
         {step === 1 && (
           <>
-            {show('dateOfJoining') && <Field
+            {show('dateOfJoining') && <Field style={ord('dateOfJoining')}
               label={lab('dateOfJoining', 'Joining date')}
               required={req('dateOfJoining')}
               error={errors.dateOfJoining}
@@ -759,7 +762,7 @@ export function HireWizard(p: Props) {
                 />
               )}
             </Field>}
-            {show('legalEntityId') && <Field label={lab('legalEntityId', 'Legal entity')} required={req('legalEntityId')} hint={ruleHint('legalEntityId')} error={errors.legalEntityId}>
+            {show('legalEntityId') && <Field style={ord('legalEntityId')} label={lab('legalEntityId', 'Legal entity')} required={req('legalEntityId')} hint={ruleHint('legalEntityId')} error={errors.legalEntityId}>
               {(f) => <Select {...f} name="legalEntityId" value={entity} onChange={(e) => set('legalEntityId', e.target.value)}>{p.entities.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select>}
             </Field>}
             {p.hrWorkspaces && (p.hrWorkspaces.options.length > 0 || !p.hrWorkspaces.central) && (
@@ -772,7 +775,7 @@ export function HireWizard(p: Props) {
                 )}
               </Field>
             )}
-            {show('designationId') && <Field
+            {show('designationId') && <Field style={ord('designationId')}
               label={lab('designationId', 'Designation')}
               required={req('designationId')}
               error={errors.designationName || errors.designationId}
@@ -788,12 +791,12 @@ export function HireWizard(p: Props) {
                 </>
               )}
             </Field>}
-            {show('employmentType') && <Field label={lab('employmentType', 'Employment type')} required={req('employmentType')} hint={ruleHint('employmentType')} error={errors.employmentType}>
+            {show('employmentType') && <Field style={ord('employmentType')} label={lab('employmentType', 'Employment type')} required={req('employmentType')} hint={ruleHint('employmentType')} error={errors.employmentType}>
               {(f) => <Select {...f} name="employmentType" value={str(v.employmentType)} onChange={(e) => set('employmentType', e.target.value)}>{Object.entries(TYPE_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>}
             </Field>}
-            {show('grade') && <Field label={lab('grade', 'Grade')} required={req('grade')} hint={ruleHint('grade')} error={errors.grade}>{(f) => <Input {...f} name="grade" placeholder={ph('grade')} value={str(v.grade)} onChange={(e) => set('grade', e.target.value)} maxLength={20} />}</Field>}
-            <Field label="Probation (months)" error={errors.probationMonths} hint="0 confirms them straight away">{(f) => <Input {...f} name="probationMonths" type="number" min={0} max={24} value={str(v.probationMonths)} onChange={(e) => set('probationMonths', e.target.value === '' ? '' : Number(e.target.value))} />}</Field>
-            <Field
+            {show('grade') && <Field style={ord('grade')} label={lab('grade', 'Grade')} required={req('grade')} hint={ruleHint('grade')} error={errors.grade}>{(f) => <Input {...f} name="grade" placeholder={ph('grade')} value={str(v.grade)} onChange={(e) => set('grade', e.target.value)} maxLength={20} />}</Field>}
+            <Field style={ord('probationMonths')} label="Probation (months)" error={errors.probationMonths} hint="0 confirms them straight away">{(f) => <Input {...f} name="probationMonths" type="number" min={0} max={24} value={str(v.probationMonths)} onChange={(e) => set('probationMonths', e.target.value === '' ? '' : Number(e.target.value))} />}</Field>
+            <Field style={ord('employeeCode')}
               label="Employee ID"
               error={errors.employeeCode}
               hint={existing ? `The ID they already have.${nextCode ? ` Leave empty to give them ${nextCode}.` : ' Leave empty for the next ID in your series.'}` : nextCode ? `Leave empty to give them ${nextCode}, the next ID in your series, or type your own.` : 'Leave empty for the next ID in your series, or type your own.'}
@@ -865,7 +868,7 @@ export function HireWizard(p: Props) {
 
         {step === 2 && (
           <>
-            {show('departmentId') && <Field label={lab('departmentId', 'Department')} required={req('departmentId')} error={errors.departmentId || errors.departmentName}
+            {show('departmentId') && <Field style={ord('departmentId')} label={lab('departmentId', 'Department')} required={req('departmentId')} error={errors.departmentId || errors.departmentName}
               hint={departmentText && !deptOptions.some((d) => d.name.toLowerCase() === departmentText.toLowerCase()) ? `"${departmentText}" is new: it is added to your departments with this hire` : ruleHint('departmentId') ?? 'Pick from the list or type a new one'}>
               {(f) => (
                 <>
@@ -874,16 +877,16 @@ export function HireWizard(p: Props) {
                 </>
               )}
             </Field>}
-            {show('locationId') && <Field label={lab('locationId', 'Location')} required={req('locationId')} hint={ruleHint('locationId')} error={errors.locationId}>
+            {show('locationId') && <Field style={ord('locationId')} label={lab('locationId', 'Location')} required={req('locationId')} hint={ruleHint('locationId')} error={errors.locationId}>
               {(f) => <Select {...f} name="locationId" value={str(v.locationId)} onChange={(e) => set('locationId', e.target.value)}><option value="">None</option>{locOptions.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</Select>}
             </Field>}
             {show('locationId') && addInline('location')}
             <datalist id="hire-people">{p.managers.filter((m) => m.status !== 'exited').map((m) => <option key={m.id} value={`${m.firstName} ${m.lastName ?? ''}`.trim()} label={`${m.employeeCode}${m.workEmail ? ` · ${m.workEmail}` : ''}`} />)}</datalist>
-            {show('managerEmployeeId') && <Field label={lab('managerEmployeeId', 'Reporting manager')} required={req('managerEmployeeId')} error={errors.managerEmployeeId || errors.managerName}
+            {show('managerEmployeeId') && <Field style={ord('managerEmployeeId')} label={lab('managerEmployeeId', 'Reporting manager')} required={req('managerEmployeeId')} error={errors.managerEmployeeId || errors.managerName}
               hint={managerPick.person ? `Linked to ${legalOf(managerPick.person.id)} (${managerPick.person.code}): they will see this person on their team and approve their leave and attendance` : str(v.manager).trim() ? (managerPick.ambiguous.length > 1 ? 'More than one person has this name: add their employee ID, such as Name (EMP-001)' : 'Not in SampCrew yet: the name is kept as written') : ruleHint('managerEmployeeId') ?? 'Type their name, or pick someone from the list'}>
               {(f) => <Input {...f} name="manager" list="hire-people" autoComplete="off" maxLength={160} placeholder={ph('managerEmployeeId', 'e.g. Priya Nair')} value={str(v.manager)} onChange={(e) => { set('manager', e.target.value); setErrors((er) => ({ ...er, managerName: '' })); }} data-testid="hire-manager" />}
             </Field>}
-            {show('hrManager') && <Field label={lab('hrManager', 'HR manager')} required={req('hrManager')} error={errors.hrManager || errors.hrManagerName}
+            {show('hrManager') && <Field style={ord('hrManager')} label={lab('hrManager', 'HR manager')} required={req('hrManager')} error={errors.hrManager || errors.hrManagerName}
               hint={hrPick.person ? `Linked to ${legalOf(hrPick.person.id)} (${hrPick.person.code}). Questions from the welcome email go to them` : str(v.hrManager).trim() ? (hrPick.ambiguous.length > 1 ? 'More than one person has this name: add their employee ID' : 'Not in SampCrew yet: the name is kept as written') : ruleHint('hrManager') ?? 'The HR person who looks after them'}>
               {(f) => <Input {...f} name="hrManager" list="hire-people" autoComplete="off" maxLength={160} placeholder={ph('hrManager', 'e.g. Meera Iyer')} value={str(v.hrManager)} onChange={(e) => { set('hrManager', e.target.value); setErrors((er) => ({ ...er, hrManagerName: '' })); }} data-testid="hire-hr-manager" />}
             </Field>}
@@ -895,6 +898,7 @@ export function HireWizard(p: Props) {
           <>
             {show('compensation') ? (
               <SalaryBreakupEditor
+                components={salary.components}
                 currency={salary.currency}
                 lines={salaryLines}
                 onLines={setSalaryLines}

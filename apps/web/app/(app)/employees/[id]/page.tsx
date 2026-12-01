@@ -84,7 +84,8 @@ export default async function EmployeePage({ params, searchParams }: { params: P
         )}
         {(pay || invitations) && (
           <div className="mt-6 grid gap-6 lg:grid-cols-2">
-            {pay && <CompensationCard employeeId={id} data={pay} settings={paySettings} canEdit={e.can.update} joining={e.dateOfJoining ?? null} />}
+            {pay && <CompensationCard employeeId={id} data={pay} settings={paySettings} canEdit={e.can.update} joining={e.dateOfJoining ?? null}
+              person={{ name: [e.firstName, e.lastName].filter(Boolean).join(' ') || e.displayName, joining: e.dateOfJoining ?? null, position: e.designationName ?? null, department: e.departmentName ?? null }} />}
             {invitations && <InvitationCard e={{ id, displayName: e.displayName, workEmail: e.workEmail ?? null, personalEmail: e.personalEmail ?? null, signedIn: Boolean(login?.lastLoginAt) || (login ? !login.mustChangePassword : false) }} data={invitations} canSend={Boolean(me.permissions['users:manage'])} />}
           </div>
         )}
