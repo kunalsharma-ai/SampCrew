@@ -25,6 +25,7 @@ const FOUNDATION: Record<string, string> = {
   EmployeeFormController: 'How the Add Employee form works (work email domain, fields), part of Core HR on every plan',
   CompensationController: 'The salary components on Add Employee (1 December 2026), part of Core HR on every plan; payroll runs stay gated by the payroll module',
   FormsController: 'Form management (issue #91): the fields of every form, set up by the Super Workspace; custom fields on a module record check that module in CustomFieldsService',
+  AttendanceCalendarController: 'The attendance calendar and weekly off (1 December 2026): the colour-coded month with holidays, festivals and weekly offs every level sees; punch data only exists where attendance is on, and the dashboards load it only then',
   HolidayCalendarController: 'The holiday calendar (holidays, festivals, events, weekends) and the dashboard greeting every level sees on every plan; marks feed attendance only where attendance is on',
   MeController: 'The signed-in person, their sessions, password and two-step verification',
   PasswordResetsController: 'Super Workspace record of forgot-password resets, a security baseline like the audit trail',

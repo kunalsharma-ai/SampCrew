@@ -300,6 +300,8 @@ async function moreNames(p) {
     await p.getByTestId('center-card-wfh').click();
     await p.getByText('Primary approver').waitFor();
     await p.getByLabel('Reason').fill('Phone test: plumber visiting at home');
+    // The work from home form asks where the person will work (typed request forms).
+    await p.getByTestId('work-location').fill('Home, Pune');
     await p.getByTestId('send-request').click();
     await p.getByTestId('request-sent').waitFor();
     assert(/REQ-/.test(await p.getByTestId('request-sent').innerText()), 'the phone request has no Request ID');

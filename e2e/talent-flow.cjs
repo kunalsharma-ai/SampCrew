@@ -155,7 +155,8 @@ async function writeReview(p, rating, label) {
   await arjun.goto(BASE + '/learning?tab=library');
   await arjun.getByTestId('library-item').filter({ hasText: 'Lean basics' }).getByRole('button', { name: 'Enrol' }).click();
   await arjun.locator('text=Enrolled. It is in your learning now.').waitFor({ timeout: 10000 }).catch((e) => shot(arjun, e));
-  await arjun.goto(BASE + '/learning?tab=in_progress');
+  // My Learning (simple LMS): a module just enrolled in, not started yet, is under All / Assigned, not In progress.
+  await arjun.goto(BASE + '/learning');
   await arjun.getByTestId('my-learning-item').filter({ hasText: 'Lean basics' }).getByTestId('open-learning').click();
   await arjun.getByTestId('mark-complete').click();
   await arjun.locator('text=/^Completed \\d+ \\w+ \\d{4}/').waitFor({ timeout: 10000 }).catch((e) => shot(arjun, e));

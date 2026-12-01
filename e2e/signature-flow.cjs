@@ -80,7 +80,7 @@ const agent = (token) => ({
     await hr.goto(BASE + '/settings/signature/company');
     await hr.locator('a[aria-current=page]', { hasText: 'Company signature' }).waitFor();
     await hr.getByLabel('Company name').fill(`Northwind Demo ${stamp}`);
-    await hr.getByLabel('Website').fill('https://northwind.example');
+    await hr.getByRole('textbox', { name: 'Website' }).fill('https://northwind.example');
     await hr.getByLabel('Disclaimer').fill('Confidential: for the named recipient only.');
     await hr.getByLabel('LinkedIn').fill('https://www.linkedin.com/company/northwind-demo');
     await hr.getByRole('button', { name: 'Save company settings' }).click();
