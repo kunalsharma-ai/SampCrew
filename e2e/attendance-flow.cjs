@@ -14,6 +14,7 @@
  * Also opens every new attendance screen and fails on any browser error.
  */
 const { chromium } = require('playwright');
+const { openToEmployees, closeToEmployees } = require('./menu-helper.cjs');
 require('./delete-password.cjs');
 const BASE = process.env.WEB_URL ?? 'http://localhost:3000';
 const PASSWORD = process.env.CREW_DEMO_PASSWORD;
@@ -88,11 +89,19 @@ const shot = async (p, e) => {
   await card.locator('button', { hasText: 'Approve' }).click();
   await sup.locator(`text=${summary}`).waitFor({ state: 'detached', timeout: 10000 }).catch((e) => shot(sup, e));
   ok('supervisor approved the correction from the inbox');
-  for (const path of ['/attendance/team', '/shifts']) {
-    await sup.goto(BASE + path);
-    if (sup.url().includes('/no-access') || sup.url().includes('/login')) throw new Error(`supervisor could not open ${path}`);
+  // Issue #102: Team attendance and Shifts are not in the Employee Workspace menu until the Super Workspace opens them.
+  await sup.goto(BASE + '/attendance/team');
+  await sup.getByTestId('menu-closed').waitFor();
+  await openToEmployees(['/attendance/team', '/shifts']);
+  try {
+    for (const path of ['/attendance/team', '/shifts']) {
+      await sup.goto(BASE + path);
+      if (sup.url().includes('/no-access') || sup.url().includes('/login') || (await sup.getByTestId('menu-closed').count())) throw new Error(`supervisor could not open ${path}`);
+    }
+  } finally {
+    await closeToEmployees(['/attendance/team', '/shifts']);
   }
-  ok('supervisor opens team attendance and shifts');
+  ok('supervisor opens team attendance and shifts once the Super Workspace opens them to Employee Workspaces');
 
   await op.goto(BASE + '/attendance');
   if (inPreviousMonth) {

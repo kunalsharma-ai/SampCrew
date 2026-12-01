@@ -438,7 +438,9 @@ export class RequestsService implements OnModuleInit {
     const names = r.approver_membership_ids.map((m: string) => people.get(m)?.name ?? 'someone').join(', ');
     const workflow = r.workflow as RequestWorkflow;
     await this.notifications.notify(tx, {
-      membershipIds: [r.requester_membership_id], kind: opts.resubmitted !== undefined ? 'request.updated' : 'request.submitted', includeActor: true,
+      // Issue #102: nobody is notified of what they did themselves; the request page already confirms it was sent. When
+      // someone else raised it for the person (an HR Workspace on their behalf), the person is told.
+      membershipIds: [r.requester_membership_id], kind: opts.resubmitted !== undefined ? 'request.updated' : 'request.submitted',
       title: `${ref}: ${label} ${opts.resubmitted !== undefined ? 'sent again' : 'submitted'}`,
       body: `${when}. Sent to ${names} (${REQUEST_WORKFLOW_LABELS[workflow].toLowerCase()}). You will be told as it is decided.`,
       link: `/requests/${id}`, resource: { type: 'staff_request', id },
@@ -978,7 +980,10 @@ export class RequestsService implements OnModuleInit {
     return this.db.tenant(async (tx) => {
       const oversees = await this.oversees(tx);
       const mineFilter = { approver_membership_ids: actor.membershipId };
-      const base = await tx.collection('staff_requests').find(oversees && q.view !== 'pending' ? {} : mineFilter, { sort: { created_at: -1 }, limit: 3000 });
+      // Issue #102 ("the list is not displaying in Requests & leave"): the counts and every view come from the same
+      // requests. Before, "Pending my approval" (the default view) counted only the caller's own approvals, so HR and the
+      // Super Workspace, who oversee everyone's requests without being named on them, saw 0 everywhere and an empty list.
+      const base = await tx.collection('staff_requests').find(oversees ? {} : mineFilter, { sort: { created_at: -1 }, limit: 3000 });
       const waiting = new Set((await tx.collection('approval_steps').find({ request_id: { $in: base.map((r) => r.approval_request_id).filter(Boolean) }, approver_membership_id: actor.membershipId, status: 'pending' }, { projection: { request_id: 1 } })).map((s) => s.request_id as string));
       const isMineWaiting = (r: Doc) => r.status === 'pending' && waiting.has(r.approval_request_id);
       const people = q.employee || q.workspace ? await this.peopleOf(tx, base.map((r) => r.requester_membership_id)) : new Map<string, RequestPerson>();

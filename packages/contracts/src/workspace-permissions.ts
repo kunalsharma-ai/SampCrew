@@ -205,7 +205,11 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(
  * permission, so every permission the level holds can be switched here and nothing is missing.
  */
 function build(curated: WorkspacePermissionCategory[], roleKey: string): WorkspacePermissionCategory[] {
-  const grants = Object.keys(SYSTEM_ROLES.find((r) => r.key === roleKey)?.grants ?? {});
+  const all = (SYSTEM_ROLES.find((r) => r.key === roleKey)?.grants ?? {}) as Record<string, string>;
+  // Issue #102 (permission audit): an HR Workspace person's own pages (their leave, punching, expenses ...) come from
+  // their Employee Workspace and are switched there. An HR switch for a permission the HR level holds only for the
+  // person's own record changed nothing, so the HR Workspace page lists only what HR does for other people.
+  const grants = Object.keys(all).filter((k) => roleKey !== 'hr_workspace' || all[k] !== 'own');
   const covered = new Set(curated.flatMap((c) => c.items.flatMap((i) => i.permissions)));
   const rest = new Map<string, WorkspacePermissionItem[]>();
   for (const p of PERMISSIONS) {

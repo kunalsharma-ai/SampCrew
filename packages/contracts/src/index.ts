@@ -114,3 +114,4 @@ export * from './career-enquiry';
 export * from './work-schedules';
 export * from './integration-hub';
 export * from './workspace-sections';
+export * from './workspace-menu';

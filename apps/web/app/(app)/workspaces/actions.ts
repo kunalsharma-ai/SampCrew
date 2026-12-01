@@ -1,5 +1,5 @@
 'use server';
-import type { EmployeeDefaultsView, EmployeeWorkspaceDetail, FieldRulesView, FieldState, HrWorkspaceControlDetail } from '@crew/contracts';
+import type { WorkspaceMenuInput, WorkspaceMenuView, EmployeeDefaultsView, EmployeeWorkspaceDetail, FieldRulesView, FieldState, HrWorkspaceControlDetail } from '@crew/contracts';
 import { revalidatePath } from 'next/cache';
 import { act, api } from '@/lib/api';
 
@@ -37,4 +37,12 @@ export async function setFieldRulesAction(scope: string, fields: Record<string, 
 /** Emails the person a link to choose a new password. */
 export async function sendPasswordResetAction(membershipId: string) {
   return act(() => api<{ sent: boolean; email: string }>(`/workspace-control/logins/${membershipId}/password-reset`, { method: 'POST' }), 'Sent. They get an email with a link to choose a new password.');
+}
+
+/** The Employee Workspace and HR Workspace menus (Menu management, issue #102). */
+export async function setMenuAction(input: WorkspaceMenuInput) {
+  const r = await act(() => api<WorkspaceMenuView>('/workspace-control/menu', { method: 'PUT', body: input }), 'Menu saved. Everyone sees it on their next page.');
+  refresh();
+  revalidatePath('/', 'layout');
+  return r;
 }

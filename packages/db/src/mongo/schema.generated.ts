@@ -8973,6 +8973,14 @@ export const TABLES: Record<string, TableSpec> = {
       employee_default_sections: {"type": "string[]"},
       employee_defaults_by_membership_id: {"type": "uuid"},
       employee_defaults_at: {"type": "timestamp"},
+      // Menu management (issue #102): tabs (web addresses) opened to every Employee Workspace beyond its sections, and
+      // HR Workspace tabs switched off for every HR Workspace. Set by the Super Workspace only.
+      employee_menu_extra: {"type": "string[]"},
+      // Section tabs kept out of the Employee Workspace menu (null: SampCrew's default list).
+      employee_menu_hidden: {"type": "string[]"},
+      hr_menu_off: {"type": "string[]"},
+      menu_by_membership_id: {"type": "uuid"},
+      menu_at: {"type": "timestamp"},
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
       key: {"default": "workspace", "enum": ["workspace"], "required": true, "type": "string"},
       tenant_id: {"required": true, "type": "uuid"},

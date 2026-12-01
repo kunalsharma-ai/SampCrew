@@ -20,12 +20,20 @@ const ok = (v: string | undefined, re: RegExp) => (v && re.test(v) ? v : undefin
  * The Super Workspace and HR who look after leave see everyone's under "All".
  */
 export async function DecideView({ sp }: { sp: Record<string, string | undefined> }) {
-  const view = VIEWS.some((v) => v.key === sp.view) ? sp.view! : 'pending';
+  const asked = VIEWS.some((v) => v.key === sp.view) ? sp.view! : null;
+  let view: string = asked ?? 'pending';
   const q = new URLSearchParams({ view, limit: '200' });
   const kind = (RAISABLE_KINDS as readonly string[]).includes(sp.kind ?? '') || sp.kind === 'leave_cancellation' ? sp.kind : undefined;
   const filters = { kind, employee: sp.employee?.trim().slice(0, 80) || undefined, from: ok(sp.from, /^\d{4}-\d{2}-\d{2}$/), to: ok(sp.to, /^\d{4}-\d{2}-\d{2}$/), workspace: ok(sp.workspace, /^(super|hr|employee)$/) };
   for (const [k, v] of Object.entries(filters)) if (v) q.set(k, v);
-  const list = await load<ApprovalsList>(`/requests/approvals?${q}`);
+  let list = await load<ApprovalsList>(`/requests/approvals?${q}`);
+  // Nothing waiting for this person, but requests to see (HR and Super Workspace see everyone's): open on All, so the
+  // list is never empty while there are requests (issue #102).
+  if (!asked && list.counts.pending === 0 && list.counts.all > 0) {
+    view = 'all';
+    q.set('view', view);
+    list = await load<ApprovalsList>(`/requests/approvals?${q}`);
+  }
   const href = (v: string) => { const n = new URLSearchParams(q); n.set('view', v); n.set('tab', 'decide'); n.delete('limit'); return `/requests/approvals?${n}`; };
   return (
     <>

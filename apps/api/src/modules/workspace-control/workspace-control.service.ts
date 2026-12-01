@@ -5,6 +5,7 @@ import {
   type EmployeeDefaultsInput, type EmployeeDefaultsView, type EmployeeSection, type EmployeeWorkspaceDetail, type EmployeeWorkspaceRow, type FeatureBadge,
   type FieldRuleRow, type FieldRulesInput, type FieldRulesView, type FieldState, type HrWorkspaceCard, type HrWorkspaceControlDetail, type LoginInfo,
   type PersonSectionsInput, type PersonSectionState, type SectionChange, type WorkspaceChangeRow, type WorkspaceControlOverview,
+  type WorkspaceMenuInput, type WorkspaceMenuView, workspaceMenuOf,
 } from '@crew/contracts';
 import { AuditService, type AuditInput } from '../../platform/audit/audit.service';
 import { requestContext } from '../../platform/context/request-context';
@@ -396,6 +397,44 @@ export class WorkspaceControlService {
       await this.audit.record(tx, { action: 'workspace.employee_defaults_changed', resourceType: 'workspace_modules', changes, metadata: { level: 'super', reset: next === null } });
     });
     return this.defaults();
+  }
+
+  // Menu management (issue #102) -----------------------------------------------------------------------------------------
+
+  /** The HR and Employee Workspace menus as the Super Workspace set them. */
+  menu(): Promise<WorkspaceMenuView> {
+    return this.db.tenant(async (tx) => {
+      await this.requireSuper(tx);
+      const d = await this.companyDefaults(tx);
+      const row = d.row;
+      const byId = (row?.menu_by_membership_id ?? null) as string | null;
+      const by = byId ? (await this.names(tx, [byId])).get(byId) ?? null : null;
+      return { ...workspaceMenuOf(row), employeeSections: d.sections, customised: Array.isArray(row?.employee_menu_hidden), updatedAt: iso(row?.menu_at), updatedBy: by };
+    });
+  }
+
+  /**
+   * Saves both menus at once: the predefined Employee Workspace sections (when given), the extra tabs opened to every
+   * Employee Workspace, and the HR Workspace tabs switched off. Only the Super Workspace; versioned and audited.
+   */
+  async setMenu(input: WorkspaceMenuInput): Promise<WorkspaceMenuView> {
+    await this.db.tenant(async (tx) => {
+      const me = await this.requireSuper(tx, { resourceType: 'workspace_modules', metadata: { reason: 'not_super_workspace', area: 'menu' } });
+      const before = await this.companyDefaults(tx);
+      const was = workspaceMenuOf(before.row);
+      const next = workspaceMenuOf({ employee_menu_extra: input.employeeExtra, employee_menu_hidden: input.employeeHidden ?? undefined, hr_menu_off: input.hrOff });
+      const changes: Doc = {};
+      for (const k of ['employeeExtra', 'employeeHidden', 'hrOff'] as const) if (was[k].join() !== next[k].join()) changes[k] = { from: was[k], to: next[k] };
+      const resetHidden = input.employeeHidden === null && Array.isArray(before.row?.employee_menu_hidden);
+      if (!Object.keys(changes).length && !resetHidden) return;
+      const set: Doc = { employee_menu_extra: next.employeeExtra, employee_menu_hidden: input.employeeHidden === null ? null : next.employeeHidden, hr_menu_off: next.hrOff, menu_by_membership_id: me, menu_at: new Date() };
+      if (before.row) await tx.collection('workspace_modules').updateOne({ id: before.row.id }, { $set: set });
+      else await tx.collection('workspace_modules').insert({ key: 'workspace', disabled_features: [], employee_level_off: [], employee_level_off_by_hr: [], hr_level_off: [], ...set });
+      const version = await tx.collection('config_versions').count({ target_type: 'company', action: 'workspace_menu_changed' });
+      await tx.collection('config_versions').insert({ level: 'super', target_type: 'company', target_id: 'workspace_menu', version: version + 1, action: 'workspace_menu_changed', changes, actor_membership_id: me, actor_label: requestContext.get()?.actor?.label ?? null });
+      await this.audit.record(tx, { action: 'workspace.menu_changed', resourceType: 'workspace_modules', changes, metadata: { level: 'super', reset: input.employeeHidden === null } });
+    });
+    return this.menu();
   }
 
   // Field rules --------------------------------------------------------------------------------------------------------

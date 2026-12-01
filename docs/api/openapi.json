@@ -17259,6 +17259,117 @@
         }
       }
     },
+    "/api/v1/workspace-control/menu": {
+      "get": {
+        "tags": [
+          "WorkspaceControl"
+        ],
+        "summary": "Super Workspace: the HR Workspace and Employee Workspace menus (tabs opened or switched off)",
+        "description": "Requires permission `hierarchy:read`.",
+        "operationId": "WorkspaceControl_menu",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "WorkspaceControl"
+        ],
+        "summary": "Super Workspace: change the Employee Workspace sections and extra tabs, and the HR Workspace tabs switched off",
+        "description": "Requires permission `hierarchy:read`.",
+        "operationId": "WorkspaceControl_setMenu",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "employeeExtra": {
+                    "maxItems": 150,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 120,
+                      "pattern": "^\\/[a-z0-9\\-/]*$"
+                    }
+                  },
+                  "employeeHidden": {
+                    "anyOf": [
+                      {
+                        "maxItems": 60,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 120,
+                          "pattern": "^\\/[a-z0-9\\-/]*$"
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "hrOff": {
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 120,
+                      "pattern": "^\\/[a-z0-9\\-/]*$"
+                    }
+                  }
+                },
+                "required": [
+                  "employeeExtra",
+                  "employeeHidden",
+                  "hrOff"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/workspace-control/field-rules": {
       "get": {
         "tags": [

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import { DELETE_CONFIRMATION_TTL_MS, SESSION_HOURS, effectiveSections, employeeDefaults, type LoginResponse, type MeResponse, type SignupRequest, type TokenPair } from '@crew/contracts';
+import { DELETE_CONFIRMATION_TTL_MS, SESSION_HOURS, effectiveSections, employeeDefaults, workspaceMenuOf, type LoginResponse, type MeResponse, type SignupRequest, type TokenPair } from '@crew/contracts';
 import { ConsoleSettingsService } from '../console/console-settings.service';
 import { ConsoleNotifyService } from '../../platform/notify/console-notify.service';
 import { mongo } from '@crew/db';
@@ -396,10 +396,12 @@ export class AuthService {
       }
       // Employee Workspace sections (30 November 2026): the predefined set plus what the Super Workspace added for this
       // person, minus what it removed. An Employee Workspace's menu, and an HR Workspace person's My Day, show these.
-      const company = await tx.collection('workspace_modules').findOne({ key: 'workspace' }, { projection: { employee_default_sections: 1 } });
+      const company = await tx.collection('workspace_modules').findOne({ key: 'workspace' }, { projection: { employee_default_sections: 1, employee_menu_extra: 1, employee_menu_hidden: 1, hr_menu_off: 1 } });
       const mine = await tx.collection('member_module_assignments').findOne({ membership_id: actor.membershipId }, { projection: { added_sections: 1, removed_sections: 1 } });
       const sections = effectiveSections(employeeDefaults(company?.employee_default_sections as string[] | null | undefined), (mine?.added_sections ?? []) as string[], (mine?.removed_sections ?? []) as string[]);
-      return { user, tenant, membership, roles, subject, ent, employee, levels, candidateCrm, careerEnquiry, sections, locationTracking: ((workMode?.location_tracking as string | undefined) ?? 'punch') as 'off' | 'punch' | 'real_time', disabledPermissions: (controls?.disabled_permissions as string[]) ?? [] };
+      // Menu management (issue #102): the tabs the Super Workspace opened to Employee Workspaces or closed to HR Workspaces.
+      const menu = workspaceMenuOf(company);
+      return { user, tenant, membership, roles, subject, ent, employee, levels, candidateCrm, careerEnquiry, sections, menu, locationTracking: ((workMode?.location_tracking as string | undefined) ?? 'punch') as 'off' | 'punch' | 'real_time', disabledPermissions: (controls?.disabled_permissions as string[]) ?? [] };
     });
     // Workspace switcher: only this user's own active workspaces.
     const { tenants, located } = await this.db.platform(async (tx) => {
@@ -429,6 +431,7 @@ export class AuthService {
       candidateCrm: data.candidateCrm,
       careerEnquiry: data.careerEnquiry,
       sections: data.sections,
+      menu: data.menu,
       deleteAreas: [...(data.subject.deleteAreas ?? [])].sort(),
     };
   }
