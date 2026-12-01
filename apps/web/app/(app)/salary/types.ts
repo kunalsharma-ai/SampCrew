@@ -36,7 +36,7 @@ export interface CycleStatement {
 
 export interface CycleView {
   month: string; monthLabel: string; canGenerate: boolean; autoDate: string;
-  cycle: null | { id: string; status: string; statusLabel: string; employees: number; exceptionCount: number; totals: Record<string, string>; generatedAt: string | null; automatic: boolean; finalisedAt: string | null; history: { at: string; byName?: string; action: string; from: string; to: string; note: string | null }[]; policyEffectiveFrom: string };
+  cycle: null | { id: string; status: string; statusLabel: string; employees: number; exceptionCount: number; totals: Record<string, string>; generatedAt: string | null; automatic: boolean; finalisedAt: string | null; history: { at: string; byName?: string; action: string; from?: string; to?: string; note: string | null }[]; policyEffectiveFrom: string };
   stages: { key: string; label: string; state: 'waiting' | 'current' | 'done'; by?: string | null; at?: string | null }[];
   statements: CycleStatement[];
   can?: { recalculate: boolean; next: { to: string; label: string; allowed: boolean } | null; sendBack: boolean; hold: boolean; adjust: boolean; pay: boolean; email: boolean; export: boolean };

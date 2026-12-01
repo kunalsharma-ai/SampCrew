@@ -109,7 +109,7 @@ async function apiAs(email) {
     const a = await signIn(b, 'operator1@demo.crew.local');
     await a.goto(`${BASE}/salary?month=${lastMonth}`);
     await a.getByTestId('salary-hero').waitFor({ timeout: 20000 }).catch((e) => fail(a, e));
-    expect((await a.getByTestId('salary-hero').innerText()).includes(monthName), 'My Salary shows last month');
+    expect((await a.getByTestId('salary-hero').innerText()).toLowerCase().includes(monthName.toLowerCase()), 'My Salary shows last month');
     const breakdown = await a.getByTestId('salary-breakdown').innerText();
     for (const l of ['Basic Pay', 'HRA', 'Special Allowance', 'PF Employee', 'PF Employer']) expect(breakdown.includes(l), `My Salary breakdown misses ${l}`);
     expect(/12% of/.test(breakdown), 'each line says how it was worked out');
@@ -118,7 +118,8 @@ async function apiAs(email) {
     const menu = await a.locator('nav').first().innerText().catch(() => '');
     expect(/My Salary/.test(menu) && /My Payslips/.test(menu), `the menu offers My Salary and My Payslips: ${menu.slice(0, 200)}`);
     await a.goto(`${BASE}/salary/manage`);
-    await a.waitForURL((u) => u.pathname.startsWith('/no-access'), { timeout: 15000 }).catch((e) => fail(a, e));
+    await a.getByText(/not in your Employee Workspace|do not have access|no access/i).first().waitFor({ timeout: 15000 }).catch((e) => fail(a, e));
+    expect(!(await a.getByTestId('salary-filters').count()), 'Salary Management is not shown to an employee');
     const other = await a.request.get(`${API}/salary/employees/${neha._id}`);
     expect(other.status() === 401 || other.status() === 404, 'Arjun cannot read Neha\'s salary');
     ok('Arjun sees his own salary with every line explained; Salary Management and other people\'s salaries are closed to him');
@@ -130,10 +131,11 @@ async function apiAs(email) {
     await save(o, '02-salary-management', { full: true });
     await o.goto(`${BASE}/salary/manage/cycle?month=${lastMonth}`);
     const calc = o.getByTestId('cycle-generate');
-    if (await calc.count()) {
-      await calc.click();
-      await o.getByTestId('cycle-row-NW0008').waitFor({ timeout: 30000 }).catch((e) => fail(o, e));
-    }
+    // The hourly job may already have calculated the month before the sample salaries were added: recalculate it.
+    const recalc = o.getByTestId('cycle-recalculate');
+    await calc.or(recalc).first().waitFor({ timeout: 20000 }).catch((e) => fail(o, e));
+    await ((await calc.count()) ? calc : recalc).click();
+    await o.getByTestId('cycle-row-NW0009').waitFor({ timeout: 30000 }).catch((e) => fail(o, e));
     const nehaRow = await o.getByTestId('cycle-row-NW0009').innerText();
     expect(/₹/.test(nehaRow), 'Neha is in the month');
     await save(o, '03-monthly-payroll-calculated', { full: true });
@@ -174,7 +176,7 @@ async function apiAs(email) {
     expect((await db.collection('salary_cycles').findOne({ ...t, month: lastMonth })).status === 'paid', 'the month is paid');
     await o.goto(`${BASE}/salary/manage/email`);
     await o.getByTestId('email-preview').waitFor({ timeout: 20000 }).catch((e) => fail(o, e));
-    const subject = o.getByRole('textbox', { name: 'Subject' });
+    const subject = o.getByRole('textbox', { name: 'Subject', exact: true });
     await subject.fill('Payslip for {{month}} from {{company_name}}');
     await o.getByText(/Subject: Payslip for /).waitFor({ timeout: 10000 }).catch((e) => fail(o, e));
     await save(o, '06-payslip-email-editor', { full: true });

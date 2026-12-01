@@ -10,6 +10,8 @@ import { addAdjustmentAction, advanceMonthAction, generateMonthAction, holdActio
 import type { CycleStatement, CycleView } from '../../types';
 import { EMAIL_LABEL, EMAIL_TONE, PAYMENT_TONE, dateLabel, money } from '../../ui';
 
+const HISTORY_ACTION: Record<string, string> = { calculated: 'Calculated', recalculated: 'Recalculated', advanced: 'Moved on', sent_back: 'Sent back', payment: 'Payment' };
+
 type Msg = { tone: 'success' | 'danger'; text: string } | null;
 
 function useRun() {
@@ -82,7 +84,7 @@ export function CycleBoard({ view }: { view: CycleView }) {
           )}
           {issues.length > 0 && (
             <Alert tone="warning" title={`${issues.length} ${issues.length === 1 ? 'person needs' : 'people need'} a look`}>
-              <ul className="list-disc pl-4">{issues.slice(0, 8).map((r) => <li key={r.id}><span className="font-medium">{r.name}:</span> {[...r.exceptions, ...r.warnings].join(' ')}</li>)}</ul>
+              <ul className="list-disc pl-4">{issues.slice(0, 8).map((r) => <li key={r.id}><span className="font-medium">{r.name}:</span> {[...new Set([...r.exceptions, ...r.warnings])].join(" ")}</li>)}</ul>
             </Alert>
           )}
         </CardBody>
@@ -140,8 +142,8 @@ export function CycleBoard({ view }: { view: CycleView }) {
             <ol className="grid gap-2 text-sm">
               {c.history.map((h, i) => (
                 <li key={i} className="flex flex-wrap gap-x-2 border-b border-border/60 pb-2 text-fg-muted">
-                  <span className="font-medium text-fg">{h.action === 'sent_back' ? 'Sent back' : h.action === 'payment' ? 'Payment' : 'Moved on'}</span>
-                  <span>{h.from.replace(/_/g, ' ')} → {h.to.replace(/_/g, ' ')}</span>
+                  <span className="font-medium text-fg">{HISTORY_ACTION[h.action] ?? h.action}</span>
+                  {h.from && h.to && h.from !== h.to && <span>{h.from.replace(/_/g, ' ')} → {h.to.replace(/_/g, ' ')}</span>}
                   {h.byName && <span>by {h.byName}</span>}
                   <span>{new Date(h.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</span>
                   {h.note && <span className="w-full text-fg">“{h.note}”</span>}

@@ -33,7 +33,7 @@ export default async function SalaryManagePage({ searchParams }: { searchParams:
           <Tile label="People with a salary" value={`${withSalary.length} / ${data.rows.length}`} hint={`Employed in ${data.monthLabel}`} />
           <Tile label={`${data.monthLabel} payroll`} value={data.cycleStatusLabel ?? 'Not calculated'} hint={data.cycleStatus ? 'Open Monthly payroll to review it' : 'Calculated on the 1st of the next month'} />
           <Tile label="Net pay this month" value={total ? money(total.toFixed(2)) : '–'} hint="People calculated in this month" />
-          <Tile label="With PF / ESI" value={`${data.rows.filter((r) => r.pfApplies).length} / ${data.rows.filter((r) => r.esiApplies).length}`} hint="From the salary policy and each profile" />
+          <Tile label="With PF / ESI" value={`${withSalary.filter((r) => r.pfApplies).length} / ${withSalary.filter((r) => r.esiApplies).length}`} hint="From the salary policy and each profile" />
         </div>
 
         {cycles.length > 0 && (
@@ -79,7 +79,7 @@ export default async function SalaryManagePage({ searchParams }: { searchParams:
                     <TD className="text-fg-muted">{r.department ?? '–'}</TD>
                     <TD>{r.categoryLabel}<div className="text-xs text-fg-subtle"><CalendarClock className="mr-1 inline size-3" aria-hidden />Pay {dateLabel(r.payDate)}</div></TD>
                     <TD className="text-right tabular-nums">{money(r.grossMonthly, r.currency)}</TD>
-                    <TD><span className="flex gap-1">{r.pfApplies ? <Badge tone="info">PF</Badge> : <Badge>No PF</Badge>}{r.esiApplies && <Badge tone="info">ESI</Badge>}</span></TD>
+                    <TD>{r.grossMonthly ? <span className="flex gap-1">{r.pfApplies ? <Badge tone="info">PF</Badge> : <Badge>No PF</Badge>}{r.esiApplies && <Badge tone="info">ESI</Badge>}</span> : '–'}</TD>
                     <TD className="text-right font-semibold tabular-nums">{r.statement ? money(r.statement.net, r.currency) : '–'}</TD>
                     <TD><Badge tone={CYCLE_TONE[r.payrollStatus] ?? 'neutral'}>{STATUS[r.payrollStatus] ?? r.payrollStatus}</Badge></TD>
                     <TD>{r.statement ? <Badge tone={PAYMENT_TONE[r.statement.paymentStatus]} dot>{r.statement.paymentStatus.replace('_', ' ')}</Badge> : '–'}</TD>
