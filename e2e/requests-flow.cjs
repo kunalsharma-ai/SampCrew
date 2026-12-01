@@ -322,7 +322,8 @@ const statusOf = async (p, id) => {
     for (const ref of refs) assert(!own.includes(ref), `My Day lists someone else's request ${ref}`);
     for (const t of ['attendance-dashboard', 'overview-attendance', 'approvals-table']) assert((await priya.getByTestId(t).count()) === 0, `My Day shows ${t}`);
     assert((await priya.locator('nav[aria-label="Main"] a[href="/employees"]').count()) === 0, 'My Day still lists Employees in the menu');
-    assert((await nav.getByText('My Day', { exact: true }).count()) === 0, 'My Day is named in the menu');
+    // In My Day the first menu link (Home, which opens /my-day) is called "My Day" (Workspace redesign); no other menu entry may be.
+    assert((await nav.locator('a:not([href="/"]):not([href="/my-day"]), button').getByText('My Day', { exact: true }).count()) === 0, 'My Day is named in the menu as another page');
     // The Dashboard opens My Day while in it; nothing reloads into the organization view.
     await priya.goto(BASE + '/');
     await priya.waitForURL(/\/my-day$/);
