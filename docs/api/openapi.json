@@ -27582,6 +27582,35 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "deleted": {
+                          "default": false,
+                          "type": "boolean"
+                        },
+                        "info": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 500
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "order": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 999
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       }
                     }
@@ -27699,6 +27728,52 @@
                             }
                           ]
                         },
+                        "calc": {
+                          "default": "amount",
+                          "type": "string",
+                          "enum": [
+                            "amount",
+                            "percent",
+                            "balance"
+                          ]
+                        },
+                        "percent": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 100
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "percentOf": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 42
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "calculatedAs": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 80
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "enabled": {
                           "default": true,
                           "type": "boolean"
@@ -27779,12 +27854,94 @@
         }
       }
     },
+    "/api/v1/forms/managers": {
+      "get": {
+        "tags": [
+          "Forms"
+        ],
+        "summary": "The HR Workspaces and whether each one manages forms",
+        "operationId": "Forms_managers",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Forms"
+        ],
+        "summary": "Hand Form management to an HR Workspace, or take it back (Super Workspace only)",
+        "operationId": "Forms_setManager",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "groupId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "on": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "groupId",
+                  "on"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/forms/{key}": {
       "get": {
         "tags": [
           "Forms"
         ],
-        "summary": "One form: its built-in fields' rules and its custom fields",
+        "summary": "One form: its fields' rules, its added fields and its custom fields",
         "operationId": "Forms_get",
         "security": [
           {
@@ -27821,7 +27978,7 @@
         "tags": [
           "Forms"
         ],
-        "summary": "Set up a form's built-in fields (Super Workspace only)",
+        "summary": "Set up a form's fields (Super Workspace, or an HR Workspace it handed Form management to)",
         "operationId": "Forms_save",
         "security": [
           {
@@ -27851,7 +28008,7 @@
                     "type": "object",
                     "propertyNames": {
                       "type": "string",
-                      "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,40}$"
+                      "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,48}$"
                     },
                     "additionalProperties": {
                       "type": "object",
@@ -27899,11 +28056,212 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "deleted": {
+                          "default": false,
+                          "type": "boolean"
+                        },
+                        "info": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 500
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "order": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 999
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       }
                     }
+                  },
+                  "extras": {
+                    "default": [],
+                    "maxItems": 40,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "pattern": "^x_[a-z0-9_]{1,40}$"
+                        },
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60
+                        },
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "short_text",
+                            "long_text",
+                            "number",
+                            "date",
+                            "dropdown",
+                            "yes_no",
+                            "email",
+                            "phone",
+                            "url"
+                          ]
+                        },
+                        "options": {
+                          "default": [],
+                          "maxItems": 50,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          }
+                        },
+                        "required": {
+                          "default": false,
+                          "type": "boolean"
+                        },
+                        "visible": {
+                          "default": true,
+                          "type": "boolean"
+                        },
+                        "deleted": {
+                          "default": false,
+                          "type": "boolean"
+                        },
+                        "hint": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 200
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "info": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 500
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "placeholder": {
+                          "default": null,
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 80
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "label",
+                        "type"
+                      ],
+                      "additionalProperties": false
+                    }
                   }
                 },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/forms/{key}/custom-info/{field}": {
+      "put": {
+        "tags": [
+          "Forms"
+        ],
+        "summary": "The text of the \"i\" button of one custom field",
+        "operationId": "Forms_saveCustomInfo",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "field",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "info": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "info"
+                ],
                 "additionalProperties": false
               }
             }
@@ -32013,6 +32371,7 @@
                     "maxLength": 120
                   },
                   "reason": {
+                    "default": "",
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 1000
@@ -32073,6 +32432,30 @@
                   "typedForm": {
                     "type": "boolean"
                   },
+                  "formExtras": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "pattern": "^x_[a-z0-9_]{1,40}$"
+                    },
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 2000
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
                   "primaryApproverId": {
                     "type": "string",
                     "format": "uuid",
@@ -32111,7 +32494,6 @@
                 },
                 "required": [
                   "kind",
-                  "reason",
                   "startDate",
                   "primaryApproverId"
                 ],
@@ -32207,6 +32589,7 @@
                     "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
                   },
                   "reason": {
+                    "default": "",
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 1000
@@ -32225,6 +32608,30 @@
                   },
                   "typedForm": {
                     "type": "boolean"
+                  },
+                  "formExtras": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "pattern": "^x_[a-z0-9_]{1,40}$"
+                    },
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 2000
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
                   },
                   "primaryApproverId": {
                     "type": "string",
@@ -32266,7 +32673,6 @@
                   "leaveTypeId",
                   "startDate",
                   "endDate",
-                  "reason",
                   "primaryApproverId"
                 ],
                 "additionalProperties": false
@@ -32490,6 +32896,7 @@
                 "type": "object",
                 "properties": {
                   "reason": {
+                    "default": "",
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 1000
@@ -32594,10 +33001,33 @@
                   "note": {
                     "type": "string",
                     "maxLength": 500
+                  },
+                  "formExtras": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "pattern": "^x_[a-z0-9_]{1,40}$"
+                    },
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 2000
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
                   }
                 },
                 "required": [
-                  "reason",
                   "startDate"
                 ],
                 "additionalProperties": false
@@ -32710,14 +33140,12 @@
                 "type": "object",
                 "properties": {
                   "reason": {
+                    "default": "",
                     "type": "string",
                     "minLength": 5,
                     "maxLength": 1000
                   }
                 },
-                "required": [
-                  "reason"
-                ],
                 "additionalProperties": false
               }
             }
@@ -61664,13 +62092,36 @@
                     "type": "string",
                     "minLength": 3,
                     "maxLength": 500
+                  },
+                  "formExtras": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "pattern": "^x_[a-z0-9_]{1,40}$"
+                    },
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 2000
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
                   }
                 },
                 "required": [
                   "categoryId",
                   "spentOn",
-                  "amount",
-                  "description"
+                  "amount"
                 ]
               }
             }
@@ -61978,7 +62429,6 @@
                     "maxLength": 200
                   },
                   "description": {
-                    "default": "",
                     "type": "string",
                     "maxLength": 2000
                   },
@@ -61993,7 +62443,6 @@
                     "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                   },
                   "weight": {
-                    "default": 0,
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 100
@@ -62033,6 +62482,30 @@
                       "required": [
                         "title",
                         "targetValue"
+                      ]
+                    }
+                  },
+                  "formExtras": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "pattern": "^x_[a-z0-9_]{1,40}$"
+                    },
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 2000
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
                       ]
                     }
                   }
@@ -62197,7 +62670,6 @@
                     "maxLength": 200
                   },
                   "description": {
-                    "default": "",
                     "type": "string",
                     "maxLength": 2000
                   },
@@ -62212,7 +62684,6 @@
                     "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                   },
                   "weight": {
-                    "default": 0,
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 100
@@ -62252,6 +62723,30 @@
                       "required": [
                         "title",
                         "targetValue"
+                      ]
+                    }
+                  },
+                  "formExtras": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "pattern": "^x_[a-z0-9_]{1,40}$"
+                    },
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 2000
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
                       ]
                     }
                   }
@@ -66596,12 +67091,35 @@
                     "type": "string",
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "formExtras": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "pattern": "^x_[a-z0-9_]{1,40}$"
+                    },
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 2000
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
                   }
                 },
                 "required": [
                   "categoryId",
-                  "subject",
-                  "description"
+                  "subject"
                 ]
               }
             }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { confirmationDraft, confirmationEmailInput, confirmationLabel, leaveFormKey, requestDetailsProblems, requestFormKey, type ConfirmationData } from './request-forms';
 import { requestInput } from './requests';
+import { formDefinition, resolveForm } from './forms';
 
 const U1 = '11111111-1111-4111-8111-111111111111';
 const U2 = '22222222-2222-4222-8222-222222222222';
@@ -38,13 +39,15 @@ describe('request forms', () => {
     expect(requestDetailsProblems('leave_cl', {})).toEqual([]);
   });
 
-  it('refuses a WFH request without a work location from the typed form, and keeps older apps working', () => {
+  it('leaves the WFH work location to Form management: required by default, and the Super Workspace may untick or delete it', () => {
     const wfh = { kind: 'wfh', startDate: '2026-12-03', endDate: '2026-12-03', reason: 'Plumber visiting the house', primaryApproverId: U1 };
-    const typed = requestInput.safeParse({ ...wfh, typedForm: true });
-    expect(typed.success).toBe(false);
-    expect(typed.error?.issues.some((i) => i.path.join('.') === 'details.workLocation')).toBe(true);
-    expect(requestInput.safeParse({ ...wfh, typedForm: true, details: { workLocation: 'Home, Pune' } }).success).toBe(true);
-    expect(requestInput.safeParse(wfh).success).toBe(true);
+    // The schema no longer insists; the server checks the form's rules instead (1 December 2026).
+    expect(requestInput.safeParse({ ...wfh, typedForm: true }).success).toBe(true);
+    expect(requestInput.safeParse({ kind: 'wfh', startDate: '2026-12-03', endDate: '2026-12-03', primaryApproverId: U1 }).success).toBe(true);
+    const def = formDefinition('request_wfh')!;
+    expect(resolveForm(def, {}).find((f) => f.key === 'workLocation')?.required).toBe(true);
+    expect(resolveForm(def, { workLocation: { visible: true, required: false } }).find((f) => f.key === 'workLocation')?.required).toBe(false);
+    expect(resolveForm(def, { workLocation: { deleted: true, visible: false, required: false } }).find((f) => f.key === 'workLocation')?.deleted).toBe(true);
   });
 
   it('drafts a formal email per request type that never asks for approval again', () => {
