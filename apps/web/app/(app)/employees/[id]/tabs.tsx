@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMfaRetry } from '@/components/mfa-step-up';
 import { DeleteRecordButton } from '@/components/delete-record-button';
+import { RoleTags } from '@/components/role-tags';
 import { AuthorityStatus } from '../../leave/authority-status';
 import { useState, useTransition, type ReactNode } from 'react';
 import type { ActionResult } from '@/lib/api';
@@ -126,7 +127,8 @@ export function OverviewTab({ e }: { e: EmployeeProfile }) {
             <Detail label="Probation ends">{e.probationEndDate}</Detail>
             <Detail label="Confirmed on">{e.confirmationDate}</Detail>
             <Detail label="Type">{humanize(e.employmentType)}</Detail>
-            <Detail label="Reports to">{e.managerEmployeeId ? <Link className="text-accent hover:underline" href={`/employees/${e.managerEmployeeId}`}>{e.managerName}</Link> : null}</Detail>
+            <Detail label="Reports to">{e.managerEmployeeId ? <span className="inline-flex flex-wrap items-center gap-1.5"><Link className="text-accent hover:underline" href={`/employees/${e.managerEmployeeId}`}>{e.managerName}</Link><RoleTags tags={e.managerRoleTags} size="xs" /></span> : null}</Detail>
+            <Detail label="HR manager">{e.hrManagerName ? <span className="inline-flex flex-wrap items-center gap-1.5">{e.hrManagerEmployeeId ? <Link className="text-accent hover:underline" href={`/employees/${e.hrManagerEmployeeId}`}>{e.hrManagerName}</Link> : e.hrManagerName}<RoleTags tags={e.hrManagerRoleTags} size="xs" /></span> : null}</Detail>
             {e.lastWorkingDay && <Detail label="Last working day">{e.lastWorkingDay}</Detail>}
           </dl>
         </CardBody>

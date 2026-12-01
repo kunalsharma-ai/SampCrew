@@ -126,6 +126,8 @@ export const NAV: NavGroup[] = [
       // The Employee Workspace menu (30 November 2026, Kunal's spec): My Day, My Profile, Request, My Approvals, Leave
       // Management, Attendance, Team Status and Holidays. HR and Super Workspace keep their own profile behind the avatar.
       { href: '/profile', label: 'My Profile', icon: 'user', employeeOnly: true, keywords: 'my profile personal details' },
+      // Everyone's company tree (1 December 2026): founders, directors, departments, managers and employees.
+      { href: '/organization-hierarchy', label: 'Organization Hierarchy', icon: 'network', keywords: 'organization hierarchy org chart tree company structure ceo founder director department manager reporting who reports to role tags' },
       { href: '/requests', label: 'Requests', icon: 'send', keywords: 'wfh work from home early leave late arrival comp off attendance regularization create request my requests track status pending approved rejected apply leave' },
       {
         // One entry for an Employee Workspace (Approvals I received and, for approvers, Waiting for my decision).

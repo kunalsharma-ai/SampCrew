@@ -197,6 +197,12 @@ export const MOBILE_MODULES = [
     features: [{ key: 'browse', name: 'Browse and search', description: 'Search colleagues by name, department or designation.' }],
   },
   {
+    // Everyone's company tree (1 December 2026), read only on the phone: built in the Web Portal.
+    key: 'hierarchy', name: 'Organization Hierarchy', icon: 'git-network', route: '/hierarchy', entitlement: null, defaultPlacement: 'more',
+    description: 'Who leads the company, its departments, managers and employees, with designations and role tags.',
+    features: [{ key: 'view', name: 'View the hierarchy', description: 'Browse and search the company tree.' }],
+  },
+  {
     key: 'profile', tabbable: true, name: 'My profile', icon: 'person-circle', route: '/me', entitlement: null, locked: true, defaultPlacement: 'more',
     description: 'Own details, photo, change requests, appearance and notification settings, and sign-out.',
     features: [{ key: 'edit', name: 'Change requests', description: 'Ask HR to change own details.' }],

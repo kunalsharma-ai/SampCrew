@@ -32,6 +32,7 @@ import { ApprovalsService } from '../approvals/approvals.service';
 import { EMPLOYEE_FIELDS, employeeAttrs } from './employee-attrs';
 import { accessLevels, displayName, fieldById } from './employee-view';
 import { EmployeesService } from './employees.service';
+import { checkFormRules } from './form-rules';
 import { mayManageArea } from '../workspace-control/hand-over';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -443,6 +444,11 @@ export class ProfileService implements OnModuleInit {
       for (const bag of [job, plain]) for (const k of Object.keys(bag)) if ((bag[k] ?? null) === (was[k] ?? null)) delete bag[k];
       if (plain.hrManagerEmployeeId === undefined && plain.hrManagerName !== undefined && !plain.hrManagerName && was.hrManagerEmployeeId) delete plain.hrManagerName;
       if (!Object.keys(job).length && !Object.keys(plain).length) throw Errors.badRequest('no_change', 'Nothing changes with these values');
+      // The Employee profile form as the Super Workspace set it up in Form management: a required field cannot be emptied.
+      const values: Record<string, unknown> = { ...job, ...plain };
+      if ('hrManagerName' in plain && !('hrManagerEmployeeId' in plain)) values.hrManagerEmployeeId = plain.hrManagerName;
+      if (plain.hrManagerName) values.hrManagerEmployeeId = plain.hrManagerName;
+      await checkFormRules(tx, 'employee_profile', values, Object.keys(values));
       if (job.managerEmployeeId === e.id) throw Errors.validation([{ path: 'managerEmployeeId', message: 'Someone cannot report to themselves' }]);
       const todayIso = new Date().toISOString().slice(0, 10);
       const effectiveFrom = input.effectiveFrom ?? (e.date_of_joining > todayIso ? e.date_of_joining : todayIso);

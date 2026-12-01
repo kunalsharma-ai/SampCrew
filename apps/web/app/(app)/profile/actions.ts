@@ -40,3 +40,12 @@ export async function decideProfileUpdateAction(id: string, decision: 'approve' 
 export async function uploadProfileDocumentAction(employeeId: string, form: FormData) {
   return act(() => apiForm<{ id: string; title: string; fileName: string }>(`/employees/${employeeId}/documents`, form));
 }
+
+/** HR or the Super Workspace changes job and reporting details from the profile (1 December 2026). */
+export async function editProfessionalAction(employeeId: string, body: Record<string, unknown>) {
+  const r = await act(() => api<{ updated: string[] }>(`/profile/${employeeId}/professional`, { method: 'PUT', body }), 'Saved. The job history is updated and the employee has been told.');
+  refresh();
+  revalidatePath(`/employees/${employeeId}`);
+  revalidatePath('/organization-hierarchy');
+  return r;
+}

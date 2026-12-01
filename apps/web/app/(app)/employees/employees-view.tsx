@@ -5,6 +5,7 @@ import { Contact, Copy, Download, FilePen, Search, Trash2, UserPlus } from 'luci
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
+import { RoleTags } from '@/components/role-tags';
 import { SavedViews } from '@/components/saved-views';
 import { photoUrl } from '@/lib/photo';
 import { useCreateParam } from '@/lib/use-create-param';
@@ -31,7 +32,7 @@ const COLUMNS: DataColumn<Employee>[] = [
       <Link href={`/employees/${e.id}`} className="flex items-center gap-3" onClick={(ev) => ev.stopPropagation()}>
         <Avatar name={e.legalName ?? e.displayName} size={32} src={photoUrl(e)} />
         <span>
-          <span className="block font-medium">{e.legalName ?? e.displayName}</span>
+          <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-medium">{e.legalName ?? e.displayName}<RoleTags tags={e.roleTags} size="xs" max={2} /></span>
           <span className="block text-xs text-fg-subtle">{e.designationName ?? 'No designation'}{e.membershipId ? '' : ' · no SampCrew login'}</span>
         </span>
       </Link>
@@ -42,7 +43,7 @@ const COLUMNS: DataColumn<Employee>[] = [
   { key: 'department', label: 'Department', sort: 'department', render: (e) => muted(e.departmentName) },
   { key: 'location', label: 'Location', sort: 'location', render: (e) => muted(e.locationName) },
   { key: 'entity', label: 'Legal entity', render: (e) => muted(e.legalEntityName) },
-  { key: 'manager', label: 'Manager', render: (e) => muted(e.managerName) },
+  { key: 'manager', label: 'Manager', render: (e) => (e.managerName ? <span className="flex flex-wrap items-center gap-1 text-fg-muted">{e.managerName}<RoleTags tags={e.managerRoleTags} size="xs" max={1} /></span> : muted(null)) },
   { key: 'workEmail', label: 'Work email', render: (e) => muted(e.workEmail) },
   { key: 'type', label: 'Employment type', render: (e) => muted(TYPE_LABEL[e.employmentType] ?? e.employmentType) },
   { key: 'joined', label: 'Joined', sort: 'joined', className: 'whitespace-nowrap', render: (e) => muted(e.dateOfJoining) },

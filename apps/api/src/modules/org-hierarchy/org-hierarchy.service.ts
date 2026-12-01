@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
-  HIERARCHY_SWITCH, ORG_MAX_DEPTH, ORG_MAX_NODES, ORG_NODE_LABEL, ORG_NODE_STYLE, depthOf, nodeKindFor, normaliseRoleTags, wouldCycle,
+  HIERARCHY_SWITCH, ORG_MAX_DEPTH, ORG_MAX_NODES, ORG_NODE_LABEL, ORG_NODE_STYLE, depthOf, nodeKindFor, normaliseRoleTags, treeHeight, wouldCycle,
   type OrgChartView, type OrgNodeInput, type OrgNodeKind, type OrgNodeMoveInput, type OrgNodeView, type OrgPersonView, type OrgTone, type RoleTagsInput,
 } from '@crew/contracts';
 import { AuditService } from '../../platform/audit/audit.service';
@@ -163,7 +163,14 @@ export class OrgHierarchyService {
         name: input.name, title: input.title, description: input.description, tone: input.tone, sort_order: order,
         created_by: me, updated_by: me,
       });
-      await this.audit.record(tx, { action: 'org_hierarchy.node_added', resourceType: 'org_chart_node', resourceId: row.id as string, changes: { kind: input.kind, name: input.name, employeeId: input.employeeId, parentId: input.parentId } });
+      // A box added at the top can head the tree: the boxes at the top move under it, keeping their order.
+      const tops = input.adoptTop && !input.parentId ? all.filter((n) => n.parentId === null).sort((a, b) => a.order - b.order) : [];
+      if (tops.length) {
+        if (treeHeight(all) + 1 > ORG_MAX_DEPTH) throw Errors.badRequest('hierarchy_too_deep', `The hierarchy goes at most ${ORG_MAX_DEPTH} levels deep`);
+        await tx.collection('org_chart_nodes').updateOne({ id: row.id as string }, { $set: { sort_order: 0 } });
+        for (const [i, n] of tops.entries()) await tx.collection('org_chart_nodes').updateOne({ id: n.id }, { $set: { parent_id: row.id, sort_order: i, updated_by: me } });
+      }
+      await this.audit.record(tx, { action: 'org_hierarchy.node_added', resourceType: 'org_chart_node', resourceId: row.id as string, changes: { kind: input.kind, name: input.name, employeeId: input.employeeId, parentId: input.parentId, ...(tops.length ? { headsTree: tops.length } : {}) } });
       return { id: row.id as string };
     });
   }
@@ -312,6 +319,16 @@ export class OrgHierarchyService {
       // Anyone left (a reporting loop) still gets a box at the top.
       for (const e of staff) if (!seen.has(e.id)) place(e, null, 1);
 
+      // One founder or CEO at the top heads everything else that sits at the top.
+      const top = out.filter((n) => n.parent_id === null);
+      const heads = top.filter((n) => n.kind === 'founder' || n.kind === 'ceo');
+      const tall = treeHeight(out.map((n) => ({ id: n.id as string, parentId: (n.parent_id as string | null) ?? null })));
+      if (heads.length === 1 && top.length > 1 && tall < ORG_MAX_DEPTH) {
+        const head = heads[0]!;
+        let i = out.filter((n) => n.parent_id === head.id).length;
+        for (const n of top) if (n !== head) { n.parent_id = head.id; n.sort_order = i++; }
+        head.sort_order = 0;
+      }
       await tx.collection('org_chart_nodes').delete({});
       if (out.length) await tx.collection('org_chart_nodes').insertMany(out);
       await this.audit.record(tx, { action: 'org_hierarchy.generated', resourceType: 'org_chart', resourceId: null, changes: { boxes: out.length, groupByDepartment } });

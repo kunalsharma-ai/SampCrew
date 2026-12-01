@@ -1,8 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   TEAM_STATUS_META, TEAM_STATUSES, teamCounts, teamHighlights, teamMemberStatus, zonedTime,
-  type TeamDepartmentView, type TeamGroup, type TeamMemberView, type TeamPunch, type TeamStatus, type TeamStatusView,
-} from '@crew/contracts';
+  type TeamDepartmentView, type TeamGroup, type TeamMemberView, type TeamPunch, type TeamStatus, type TeamStatusView, normaliseRoleTags } from '@crew/contracts';
 import { MongoService as DatabaseService, type TenantTx } from '../../platform/database/mongo.service';
 import { Errors } from '../../platform/http/errors';
 import { AttendanceAccessService } from '../attendance/attendance-access.service';
@@ -81,7 +80,7 @@ export class TeamStatusService {
       }
       const docs = await tx.collection('employees').find({ $and: [scope, ...employed] }, {
         limit: MAX_PEOPLE, sort: { first_name: 1, last_name: 1 },
-        projection: { first_name: 1, last_name: 1, preferred_name: 1, employee_code: 1, current_department_id: 1, current_designation_id: 1, membership_id: 1, photo_updated_at: 1, date_of_joining: 1, last_working_day: 1, current_location_id: 1, current_legal_entity_id: 1, status: 1 },
+        projection: { first_name: 1, last_name: 1, preferred_name: 1, employee_code: 1, current_department_id: 1, current_designation_id: 1, membership_id: 1, photo_updated_at: 1, role_tags: 1, date_of_joining: 1, last_working_day: 1, current_location_id: 1, current_legal_entity_id: 1, status: 1 },
       });
       // Each person's workspace level (Super, HR or Employee Workspace), for the Super Workspace's Workspaces view.
       const identities = await memberIdentities(tx, docs.map((e) => e.membership_id));
@@ -152,6 +151,7 @@ export class TeamStatusService {
           employeeId: e.id, name, initials: initials(name),
           photoUrl: e.photo_updated_at ? `/employee-photos/${e.id}?v=${new Date(e.photo_updated_at).getTime()}` : null,
           designation: designations.get(e.current_designation_id) ?? null,
+          roleTags: normaliseRoleTags(e.role_tags),
           department: deptName.get(e.current_department_id) ?? null, departmentId: (e.current_department_id as string | null) ?? null,
           employeeCode: viewer.level !== 'employee' ? (e.employee_code as string | null) ?? null : null,
           status: r.status,

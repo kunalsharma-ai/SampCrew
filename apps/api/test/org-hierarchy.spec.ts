@@ -189,5 +189,12 @@ describe('Organization Hierarchy and role tags', () => {
     const ids = nodes.filter((n) => n.employeeId).map((n) => n.employeeId);
     expect(new Set(ids).size).toBe(ids.length);
     for (const p of Object.values(people)) expect(ids).toContain(p.employeeId);
+
+    // A founder added at the top heads the whole tree: the boxes at the top move under it, in their order.
+    const tops = nodes.filter((n) => n.parentId === null).sort((a, b) => a.order - b.order).map((n) => n.id);
+    const f = ok(await api(app, owner).post('/org-hierarchy/nodes').send({ parentId: null, kind: 'founder', name: 'Manish Arora', title: 'CEO & Founder', adoptTop: true }), 201);
+    const after = ok(await api(app, owner).get('/org-hierarchy')).nodes as Any[];
+    expect(after.filter((n) => n.parentId === null).map((n) => n.id)).toEqual([f.id]);
+    expect(after.filter((n) => n.parentId === f.id).sort((a, b) => a.order - b.order).map((n) => n.id)).toEqual(tops);
   });
 });

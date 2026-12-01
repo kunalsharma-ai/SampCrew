@@ -125,6 +125,8 @@ export const orgNodeInput = z.object({
   departmentId: z.uuid().nullable().optional().transform((v) => v ?? null),
   description: optText(400),
   tone: z.enum(ORG_TONES).nullable().optional().transform((v) => v ?? null),
+  /** When adding at the top: the boxes now at the top move under the new box, so a founder or CEO heads the tree. */
+  adoptTop: z.boolean().optional(),
 }).strict().superRefine((v, ctx) => {
   if (v.kind === 'department') {
     if (!v.name && !v.departmentId) ctx.addIssue({ code: 'custom', path: ['name'], message: 'Name the department' });
@@ -205,6 +207,11 @@ export function wouldCycle(nodes: readonly { id: string; parentId: string | null
 }
 
 /** Depth of a box (root = 1). */
+/** How many levels the tallest branch has (0 for an empty tree). */
+export function treeHeight(nodes: readonly { id: string; parentId: string | null }[]): number {
+  return nodes.reduce((m, n) => Math.max(m, depthOf(nodes, n.id)), 0);
+}
+
 export function depthOf(nodes: readonly { id: string; parentId: string | null }[], id: string | null): number {
   const parent = new Map(nodes.map((n) => [n.id, n.parentId]));
   let d = 0;
