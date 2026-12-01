@@ -499,13 +499,16 @@ const statusOf = async (p, id) => {
       await sunitaPending(id);
       return db.collection('leave_requests').findOne({ _id: (await row(id)).leave_request_id });
     };
-    const emergency = await leaveCard('leave-eml', nextWeekday(56), async () => {
+    // Leave needs a working day: skip the company's holidays too (26 January is Republic Day in the demo calendar).
+    const holidays = new Set((await db.collection('holidays').find({}, { projection: { holiday_date: 1 } }).toArray()).map((h) => (h.holiday_date instanceof Date ? h.holiday_date.toISOString() : String(h.holiday_date)).slice(0, 10)));
+    const workday = (after) => { let n = after; let d = nextWeekday(n); while (holidays.has(d)) d = nextWeekday(++n); return d; };
+    const emergency = await leaveCard('leave-eml', workday(56), async () => {
       await neha.getByRole('heading', { name: 'Apply for Emergency Leave' }).waitFor();
       const label = await neha.$eval('[data-testid=leave-type]', (sel) => sel.options[sel.selectedIndex].text);
       assert(label.startsWith('Emergency Leave'), `the Emergency Leave card chose ${label}`);
     });
     assert(emergency && emergency.status === 'pending', 'the emergency leave was not booked as pending');
-    const halfDay = await leaveCard('leave-half-day', nextWeekday(62), async () => {
+    const halfDay = await leaveCard('leave-half-day', workday(62), async () => {
       await neha.getByRole('heading', { name: 'Apply for half-day leave' }).waitFor();
       assert((await neha.getByTestId('duration-half').getAttribute('aria-checked')) === 'true', 'the Half-Day Leave card did not choose half day');
       await neha.getByTestId('half-second_half').click();
