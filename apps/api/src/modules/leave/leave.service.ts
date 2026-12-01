@@ -13,6 +13,7 @@ import type {
 import { AuditService } from '../../platform/audit/audit.service';
 import { AuthzService } from '../../platform/authz/authz.service';
 import { leaveDayOverride, loadScheduleRules, personSchedule } from '../attendance/work-schedule-rules';
+import { weeklyOffOverride } from '../attendance/weekly-off-rules';
 import { grantCovers, grantsFor, hasPermission, type ResourceAttributes, type Subject } from '../../platform/authz/policy';
 import { requestContext } from '../../platform/context/request-context';
 import { MongoService as DatabaseService, membershipUserNames, type TenantTx, usersTable } from '../../platform/database/mongo.service';
@@ -671,7 +672,11 @@ export class LeaveService implements OnModuleInit {
     // Work schedule entries (issue #93) decide first: a holiday or weekly off there is not a leave day, a special
     // working or WFH day is one, whatever the calendar says.
     const rules = await loadScheduleRules(tx);
-    return rules.length ? { ...base, dayOverride: leaveDayOverride(rules, { id: e.id, hrWorkspaceId: e.hr_workspace_id ?? null }) } : base;
+    const sched = rules.length ? leaveDayOverride(rules, { id: e.id, hrWorkspaceId: e.hr_workspace_id ?? null }) : null;
+    // Weekly off settings (1 December 2026) replace the calendar's weekdays when the company or HR Workspace has one.
+    const offs = await weeklyOffOverride(tx, e.hr_workspace_id ?? null, base.weeklyOffs);
+    if (!sched && !offs) return base;
+    return { ...base, weeklyOffs: offs ? [] : base.weeklyOffs, dayOverride: (d: string) => sched?.(d) ?? offs?.(d) };
   }
 
   private async baseCalendarFor(tx: TenantTx, e: Pick<EmployeeLite, 'legal_entity_id' | 'location_id'>): Promise<WorkCalendar & { id: string | null }> {
@@ -706,6 +711,7 @@ export class LeaveService implements OnModuleInit {
       for (let d = from; d <= to && schedule.length < 400; d = addDays(d, 1)) {
         const r = at(d);
         if (r) schedule.push({ date: d, kind: r.day_type, label: r.reason });
+        else if (!cal.weeklyOffs.length && cal.dayOverride?.(d) === false) schedule.push({ date: d, kind: 'weekly_off', label: 'Weekly off' });
       }
       return { from, to, weeklyOffs: cal.weeklyOffs, holidays, schedule, requests: await this.requestViews(tx, rows) };
     });
