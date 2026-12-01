@@ -356,7 +356,7 @@ export class OverviewService {
     return [[
       { key: 'requests', label: 'Leave requests', value: t.total, hint: 'This month', tone: 'violet', icon: 'calendar-range', href: '/leave' },
       { key: 'approved', label: 'Approved', value: t.approved, hint: 'This month', tone: 'green', icon: 'check', href: '/leave' },
-      { key: 'pending', label: 'Pending', value: t.pending_all, hint: 'Waiting for a decision', tone: 'orange', icon: 'clock', href: '/approvals' },
+      { key: 'pending', label: 'Pending', value: t.pending_all, hint: 'Waiting for a decision', tone: 'orange', icon: 'clock', href: '/requests/approvals' },
       { key: 'rejected', label: 'Rejected', value: t.rejected, hint: 'This month', tone: 'pink', icon: 'x', href: '/leave' },
     ], [
       { kind: 'donut', key: 'types', title: 'Leave taken this year', slices: types.map((x) => ({ label: x.name, value: Number(x.days), color: x.color })), centerValue: String(Math.round(totalDays * 10) / 10), centerLabel: 'Days' },

@@ -229,7 +229,7 @@ export class HomeService {
       if (open) actions.push({ key: 'tasks', level: overdue ? 'warning' : 'attention', count: open, title: `${plural(open, 'task')} to do${overdue ? `, ${overdue} overdue` : ''}`, detail: `${tc.hr.open} from HR, ${tc.manager.open} from your manager`, href: '/tasks', cta: 'Open tasks' });
     }
     if (rest.profileAsks) actions.push({ key: 'profile-info', level: 'attention', count: rest.profileAsks, title: 'HR asked for more details on your profile update', detail: null, href: '/profile', cta: 'Complete profile' });
-    if (inbox.length) actions.push({ key: 'approvals', level: 'attention', count: inbox.length, title: `${plural(inbox.length, 'request')} waiting for your approval`, detail: null, href: '/approvals', cta: 'Review' });
+    if (inbox.length) actions.push({ key: 'approvals', level: 'attention', count: inbox.length, title: `${plural(inbox.length, 'request')} waiting for your approval`, detail: null, href: '/requests/approvals', cta: 'Review' });
 
     // Recent activity: what the person did (from the audit trail) and their punches, newest first.
     const activity: EmployeeHome['activity'] = [];
@@ -389,7 +389,7 @@ export class HomeService {
     const leaveApprovals = inboxBy.get('leave') ?? 0;
     if (leaveApprovals) actions.push({ key: 'leave-approvals', level: 'attention', count: leaveApprovals, title: `${plural(leaveApprovals, 'leave request')} waiting for you`, detail: null, href: '/approvals?category=leave', cta: 'Review' });
     const otherApprovals = inbox.length - leaveApprovals - (inboxBy.get('attendance') ?? 0);
-    if (otherApprovals > 0) actions.push({ key: 'approvals', level: 'attention', count: otherApprovals, title: `${plural(otherApprovals, 'other approval')} waiting for you`, detail: null, href: '/approvals', cta: 'Review' });
+    if (otherApprovals > 0) actions.push({ key: 'approvals', level: 'attention', count: otherApprovals, title: `${plural(otherApprovals, 'other approval')} waiting for you`, detail: null, href: '/requests/approvals', cta: 'Review' });
     if (data.profileUpdates) actions.push({ key: 'profile-updates', level: 'attention', count: data.profileUpdates, title: `${plural(data.profileUpdates, 'profile update')} to check`, detail: null, href: '/profile/updates', cta: 'Review' });
     const awaitingHr = (desk as { queue?: { awaitingHr: number } | null } | null)?.queue?.awaitingHr ?? null;
     if (awaitingHr) actions.push({ key: 'helpdesk', level: 'attention', count: awaitingHr, title: `${plural(awaitingHr, 'employee question')} waiting for HR`, detail: null, href: '/communication', cta: 'Answer' });

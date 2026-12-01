@@ -81,7 +81,7 @@ export class DashboardService {
       );
     }
     if (attendance) kpis.push({ key: 'attendance', label: 'Attendance today', value: attendance.rate, unit: 'percent', hint: attendance.expected ? `${attendance.present} of ${attendance.expected} in, ${attendance.late} late` : 'Nobody expected at work today', href: '/attendance/team' });
-    kpis.push({ key: 'approvals', label: 'Pending approvals', value: inbox.length, hint: 'Waiting for you', href: '/approvals' });
+    kpis.push({ key: 'approvals', label: 'Pending approvals', value: inbox.length, hint: 'Waiting for you', href: '/requests/approvals' });
     if (payroll?.latest) {
       kpis.push({ key: 'payroll', label: 'Last payroll (net)', value: Number(payroll.latest.net), unit: 'money', currency: payroll.latest.currency, hint: `${payroll.latest.period}, ${payroll.latest.status.replace('_', ' ')}`, href: `/payroll/runs/${payroll.latest.id}` });
     }

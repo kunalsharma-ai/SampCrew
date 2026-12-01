@@ -48,7 +48,7 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
                 </div>
               );
             })}
-            {run.approvalRequestId && run.status === 'waiting' && <p className="text-[0.8125rem] text-fg-muted">Waiting for a decision in <Link className="text-accent hover:underline" href="/approvals">Approvals</Link>.</p>}
+            {run.approvalRequestId && run.status === 'waiting' && <p className="text-[0.8125rem] text-fg-muted">Waiting for a decision in <Link className="text-accent hover:underline" href="/requests/approvals">My Approvals</Link>.</p>}
           </CardBody>
         </Card>
         <Card>

@@ -182,9 +182,9 @@ export const WEB_HELP: HelpContent = {
     },
     '/requests/approvals': {
       title: 'My Approvals',
-      what: 'Requests and leave applications that name you as an approver, from any workspace, with the employee, dates, reason, approvers and status.',
-      how: 'Filter by status, type, employee, dates or workspace. Approve, reject or ask for changes on the row, or open the request.',
-      where: 'For everyone who approves requests.',
+      what: 'Every approval in one list: requests and leave, expenses, documents, profile updates, payroll and the rest. What waits for your decision comes first, then your own requests and past decisions.',
+      how: 'Approve, reject or ask for changes on the card, or open it for its full history. An approved request of yours can be emailed as a formal record.',
+      where: 'For everyone, at every level.',
     },
     '/leave/apply': {
       title: 'Apply for leave',

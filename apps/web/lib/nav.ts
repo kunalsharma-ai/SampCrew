@@ -124,14 +124,10 @@ export const NAV: NavGroup[] = [
       // Management, Attendance, Team Status and Holidays. HR and Super Workspace keep their own profile behind the avatar.
       { href: '/profile', label: 'My Profile', icon: 'user', employeeOnly: true, keywords: 'my profile personal details' },
       { href: '/requests', label: 'Requests', icon: 'send', keywords: 'wfh work from home early leave late arrival comp off attendance regularization create request my requests track status pending approved rejected apply leave' },
-      {
-        // One entry for an Employee Workspace (Approvals I received and, for approvers, Waiting for my decision).
-        href: '', label: 'My Approvals', icon: 'inbox', collapseSingle: true, children: [
-          { href: '/requests/approvals', label: 'Requests & leave', icon: 'inbox', keywords: 'approve reject request changes pending my approval approved rejected email approved request' },
-          // Every level (issue #102): an Employee Workspace approves expenses, documents and profile updates here too.
-          { href: '/approvals', label: 'All approvals', icon: 'check', keywords: 'expenses documents profile updates payroll approvals' },
-        ],
-      },
+      // My Approvals is one menu entry and one page with every approval (1 December 2026, Kunal): requests and leave,
+      // expenses, documents, profile updates, payroll and the rest, with no sub-entries. Its count is the larger of the
+      // two waiting counts (requests are in the general approvals inbox too).
+      { href: '/requests/approvals', label: 'My Approvals', icon: 'inbox', countHrefs: ['/requests/approvals', '/approvals'], keywords: 'approve reject request changes pending my approval approved rejected email approved request leave expenses documents profile updates payroll approvals' },
       {
         // Leave Management is one page for the person's own leave; applying goes through Requests.
         href: '', label: 'Leave Management', icon: 'calendar', collapseSingle: true, children: [
