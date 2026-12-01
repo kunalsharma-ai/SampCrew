@@ -113,15 +113,16 @@ describe('Workspaces: Super Workspace permission management', () => {
     ok(await hire(hr), 201);
     ok(await hire(owner, { grade: 'G7' }), 201);
     ok(await api(app, owner).put('/workspace-control/field-rules?scope=all').send({ fields: { grade: 'optional' } }));
-    // One HR Workspace with its own rule: phone required there only.
+    // One HR Workspace with its own rule: gender required there only (the personal phone is required on the Add
+    // Employee form by default since 1 December 2026).
     const admin = await addMember(pool, t, { name: 'Bela Branch' });
     const ws = ok(await api(app, owner).post('/hr-workspaces').send({ name: 'Nagpur Branch', code: 'NAG30', kind: 'branch', features: ['leave', 'attendance_basic'], adminMembershipIds: [admin.membershipId] }), 201);
-    ok(await api(app, owner).put(`/workspace-control/field-rules?scope=${ws.id}`).send({ fields: { phone: 'required' } }));
+    ok(await api(app, owner).put(`/workspace-control/field-rules?scope=${ws.id}`).send({ fields: { gender: 'required' } }));
     const own = ok(await api(app, owner).get(`/workspace-control/field-rules?scope=${ws.id}`));
-    expect(own.rows.find((r: any) => r.key === 'phone')).toMatchObject({ own: 'required', effective: 'required', company: 'optional' });
+    expect(own.rows.find((r: any) => r.key === 'gender')).toMatchObject({ own: 'required', effective: 'required', company: 'optional' });
     expect((await hire(owner, { hrWorkspaceId: ws.id })).status).toBe(422);
     ok(await hire(owner), 201);
-    expect((await api(app, hr).put(`/workspace-control/field-rules?scope=${ws.id}`).send({ fields: { phone: null } })).status).toBe(403);
+    expect((await api(app, hr).put(`/workspace-control/field-rules?scope=${ws.id}`).send({ fields: { gender: null } })).status).toBe(403);
   });
 
   it('an HR Workspace shows its features as default or added badges with who and when, and its admins with login details', async () => {
