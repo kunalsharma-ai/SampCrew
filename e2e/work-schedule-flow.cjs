@@ -180,7 +180,8 @@ async function typeDate(input, date) {
 
     // 5. Only HR manages it; changing and removing.
     await emp.goto(BASE + '/attendance/schedule');
-    await see(emp, 'managed by HR Workspace and the Super Workspace');
+    // Kept out either way: the page says HR manages it, or (issue #102) shows that the page is not in the Employee Workspace.
+    await Promise.any([emp.getByText('managed by HR Workspace and the Super Workspace').first().waitFor({ timeout: 20000 }), emp.getByTestId('menu-closed').waitFor({ timeout: 20000 })]).catch((e) => fail(emp, e));
     if (await emp.getByTestId('add-schedule').count()) throw new Error('the employee can add schedule entries');
     await hr.goto(BASE + '/attendance/schedule');
     const holidayRow = hr.locator('[data-type=holiday]', { hasText: reason });
