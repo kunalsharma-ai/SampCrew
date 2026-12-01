@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { alpha } from '../lib/theme';
-import { Row, Text, useTheme } from './index';
+import { HelpTip, Row, Text, useTheme } from './index';
 
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const pad = (n: number) => String(n).padStart(2, '0');
 export const isoDay = (y: number, m: number, d: number) => `${y}-${pad(m)}-${pad(d)}`;
-export const monthOf = (date: string) => date.slice(0, 7);
+/** The month of a date ("2026-12"), this month for an empty one. */
+export const monthOf = (date: string) => (/^\d{4}-\d{2}/.test(date) ? date.slice(0, 7) : new Date().toISOString().slice(0, 7));
 export function shiftMonth(month: string, by: number) {
   const [y, m] = month.split('-').map(Number) as [number, number];
   const d = new Date(Date.UTC(y, m - 1 + by, 1));
@@ -108,14 +109,17 @@ export function MonthCalendar({
 }
 
 /** A date field that opens a month calendar to pick from, instead of typing YYYY-MM-DD. */
-export function DateField({ label, value, onChange, min, error, testID }: { label: string; value: string; onChange: (d: string) => void; min?: string; error?: string; testID?: string }) {
+export function DateField({ label, value, onChange, min, error, testID, required, info }: { label: string; value: string; onChange: (d: string) => void; min?: string; error?: string; testID?: string; required?: boolean; info?: string | null }) {
   const t = useTheme();
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState(monthOf(value));
-  const shown = new Date(`${value}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  const shown = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : 'Choose a date';
   return (
     <View style={{ gap: 4 }}>
-      <Text size={13} weight="600">{label}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Text size={13} weight="600" style={{ flexShrink: 1 }}>{required ? `${label} *` : label}</Text>
+        {info ? <HelpTip custom={{ title: label, what: info }} kind="field" /> : null}
+      </View>
       <Pressable
         testID={testID}
         accessibilityRole="button"

@@ -7,7 +7,8 @@ const APP = path.join(__dirname, '..', '..', 'app');
 function walk(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 }
-const sources = walk(APP).filter((f) => f.endsWith('.tsx')).map((f) => fs.readFileSync(f, 'utf8'));
+// The screens and the shared parts of src/ui (the check-in card has its own help).
+const sources = [...walk(APP), ...walk(path.join(__dirname, '..', 'ui'))].filter((f) => f.endsWith('.tsx')).map((f) => fs.readFileSync(f, 'utf8'));
 
 describe('mobile help content', () => {
   it('puts an "i" icon in the header of every screen that has a header', () => {

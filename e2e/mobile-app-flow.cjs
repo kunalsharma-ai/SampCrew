@@ -209,32 +209,34 @@ async function moreNames(p) {
     await p.goto(APP + '/attendance');
     await p.getByTestId('punches-card').waitFor();
     await p.waitForTimeout(1500);
-    // Start from "checked out", whatever an earlier run left (an open break, or still checked in).
+    // Start from "checked out", whatever an earlier run left (an open break, or still checked in). The check-in card
+    // (1 December 2026): one big button (Check in, Check out, End break) and a smaller one for the break.
+    const checkOut = async () => {
+      await p.getByTestId('punch-button').getByText('Check out').click();
+      await p.getByTestId('punch-confirm').click();
+      await p.getByTestId('punch-result').getByText(/Checked out at/).waitFor();
+    };
     for (let i = 0; i < 3; i++) {
       await p.waitForTimeout(1500);
-      if (await p.getByTestId('break-button').getByText('End break').isVisible().catch(() => false)) {
-        await p.getByTestId('break-button').click();
-        await p.getByTestId('punch-result').getByText(/Break ended at/).waitFor();
-        await p.getByTestId('punch-button').getByText('Punch out').waitFor();
-      }
-      if (await p.getByTestId('punch-button').getByText('Punch out').isVisible().catch(() => false)) {
+      if (await p.getByTestId('punch-button').getByText('End break').isVisible().catch(() => false)) {
         await p.getByTestId('punch-button').click();
-        await p.getByTestId('punch-result').getByText(/Punched out at/).waitFor();
+        await p.getByTestId('punch-result').getByText(/Break ended at/).waitFor();
+        await p.getByTestId('punch-button').getByText('Check out').waitFor();
       }
+      if (await p.getByTestId('punch-button').getByText('Check out').isVisible().catch(() => false)) await checkOut();
     }
-    await p.getByTestId('punch-button').getByText('Punch in').waitFor();
+    await p.getByTestId('punch-button').getByText(/^Check in/).waitFor();
     await p.getByTestId('punch-button').click();
-    await p.getByTestId('punch-result').getByText(/Punched in at/).waitFor();
+    await p.getByTestId('punch-result').getByText(/Checked in at/).waitFor();
     await p.getByTestId('break-button').getByText('Start break').click();
     await p.getByTestId('punch-result').getByText(/Break started at/).waitFor();
-    // During a break only "End break" is offered (no check-in or check-out).
-    await p.getByTestId('punch-button').waitFor({ state: 'detached' });
-    await p.getByTestId('break-button').getByText('End break').waitFor();
+    // During a break the big button ends the break; no second check-in, and no break button.
+    await p.getByTestId('punch-button').getByText('End break').waitFor();
+    await p.getByTestId('break-button').waitFor({ state: 'detached' });
     await save(p, 'phone-on-break');
-    await p.getByTestId('break-button').getByText('End break').click();
+    await p.getByTestId('punch-button').click();
     await p.getByTestId('punch-result').getByText(/Break ended at/).waitFor();
-    await p.getByTestId('punch-button').getByText('Punch out').click();
-    await p.getByTestId('punch-result').getByText(/Punched out at/).waitFor();
+    await checkOut();
     const today = await api(phoneToken, 'GET', '/attendance/today', undefined, 'mobile');
     const purposes = today.punches.slice(-4).map((x) => `${x.direction}:${x.purpose ?? '-'}`);
     assert(purposes.join(' ') === 'in:work out:break in:break out:work', `punches carry their purpose (${purposes.join(' ')})`);

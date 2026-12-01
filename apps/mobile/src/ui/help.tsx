@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, Text as RNText, View } from 'react-native';
+import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { ScaledText as RNText } from './scaled';
 import { type HelpKey, MOBILE_HELP } from '../lib/help';
 import { useAppearanceTheme } from '../lib/appearance';
 import { alpha } from '../lib/theme';
@@ -13,10 +14,11 @@ export type HelpKind = 'screen' | 'section' | 'field';
  * Its name is "More about this screen" (or section, field) rather than the thing's own label, so a screen reader user
  * or a test looking for the field itself still finds one control; the thing's title is read as the hint.
  */
-export function HelpTip({ help, kind = 'section' }: { help: HelpKey; kind?: HelpKind }) {
+export function HelpTip({ help, custom, kind = 'section', testID }: { help?: HelpKey; custom?: { title: string; what: string }; kind?: HelpKind; testID?: string }) {
   const t = useAppearanceTheme();
   const [open, setOpen] = useState(false);
-  const entry = MOBILE_HELP[help] as { title: string; what: string; how?: string; where?: string };
+  // custom: the "i" text the Super Workspace wrote for a field in Form management.
+  const entry = (custom ?? MOBILE_HELP[help ?? 'help']) as { title: string; what: string; how?: string; where?: string };
   const close = () => setOpen(false);
   const part = (label: string, body?: string) =>
     body ? (
@@ -28,7 +30,7 @@ export function HelpTip({ help, kind = 'section' }: { help: HelpKey; kind?: Help
   return (
     <>
       <Pressable
-        testID={`help-${help}`}
+        testID={testID ?? `help-${help ?? 'custom'}`}
         accessibilityRole="button"
         accessibilityLabel={`More about this ${kind}`}
         accessibilityHint={entry.title}

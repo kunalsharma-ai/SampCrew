@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, Text as RNText, View, type ViewStyle } from 'react-native';
+import { Animated, Pressable, View, type ViewStyle } from 'react-native';
+import { ScaledText as RNText } from './scaled';
 import { useMobileApp } from '../lib/mobile-app';
 import { alpha, NEON_TILES, type TileTone } from '../lib/theme';
 import { Button, Card, gradient, glow, Text, useTheme } from './index';

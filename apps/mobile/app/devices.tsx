@@ -1,3 +1,4 @@
+import { View } from 'react-native';
 import { useState } from 'react';
 import { useSession } from '../src/lib/session';
 import { Badge, Button, Card, Empty, errorText, fmt, ListItem, Notice, Row, Screen, Text, useLoad } from '../src/ui';
@@ -41,10 +42,10 @@ export default function Devices() {
             subtitle={`${d.platform} · app ${d.appVersion || '?'} · last seen ${fmt.dateTime(d.lastSeenAt)}${d.lastSyncAt ? ` · last punch sync ${fmt.dateTime(d.lastSyncAt)}` : ''}`}
             right={
               d.revokedAt ? <Badge>Signed out</Badge> : (
-                <Row>
+                <View style={{ alignItems: 'flex-end', gap: 6 }}>
                   {d.pushEnabled && <Badge tone="ok">Push</Badge>}
                   <Button title="Sign out" kind="secondary" onPress={() => out(d)} testID={d.id === device?.id ? "sign-out-this-device" : "sign-out-device"} />
-                </Row>
+                </View>
               )
             }
           />
