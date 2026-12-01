@@ -155,12 +155,12 @@ async function saveRequestTypes(p) {
     await owner.getByTestId('design-message').getByText(/Saved/).waitFor();
     await owner.getByTestId('design-level-employee').click();
     await owner.waitForURL(/level=employee/);
-    // The Employee Workspace cards (its own greeting card shows only there); the HR cards include two named Leave.
+    // The Employee Workspace cards (its own greeting card shows only there). The HR cards hold two named Leave ("On leave" and "Leave"), so the colour is found by its exact name.
     await owner.getByTestId('design-card-hero').waitFor();
     await owner.locator('[data-testid=design-level-employee][aria-selected=true]').waitFor();
     await owner.getByTestId('design-card-activity').waitFor();
     await owner.getByTestId('design-show-activity').click();
-    await owner.getByTestId('design-color-leave').fill('#e11d48');
+    await owner.getByLabel('Colour of Leave', { exact: true }).fill('#e11d48');
     await owner.getByTestId('design-save').click();
     await owner.getByTestId('design-message').getByText(/Saved/).waitFor();
     await shot(owner, '04-dashboard-cards', true);
