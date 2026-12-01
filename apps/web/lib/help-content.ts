@@ -1374,6 +1374,12 @@ export const WEB_HELP: HelpContent = {
       how: 'Switch sections on or off and save. Reset brings back the SampCrew basics.',
       where: 'People with personal additions or removals keep them.',
     },
+    '/workspaces/menu': {
+      title: 'Menu management',
+      what: 'Which tabs the Employee Workspace and HR Workspace menus show, for everyone at that level.',
+      how: 'Pick Employee Workspace or HR Workspace, switch tabs on or off, check the preview and save. Reset brings back the SampCrew menu.',
+      where: 'A tab in the menu never gives access: people still need the permission for the page.',
+    },
     '/workspaces/fields': {
       title: 'Field management',
       what: 'Rules for the Add Employee form: each field optional, required, hidden or locked.',

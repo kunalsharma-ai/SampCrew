@@ -23,6 +23,7 @@
  */
 const http = require('node:http');
 const { chromium } = require('playwright');
+const { openToEmployees, closeToEmployees } = require('./menu-helper.cjs');
 require('./delete-password.cjs');
 const { authenticator } = require('otplib');
 
@@ -173,6 +174,8 @@ async function wizard(p, key, name, values) {
     ok('SampConnect connects after it accepts the key, and its health check with SampCrew\'s key succeeds');
 
     // 4. Employee Workspace: shared integrations.
+    // Shared integrations is not in the Employee Workspace menu until the Super Workspace opens it (issue #102).
+    await openToEmployees(['/integrations']);
     const arjun = current = await signIn(b, 'operator1@demo.crew.local');
     await arjun.goto(WEB + '/integrations');
     await arjun.getByRole('heading', { name: 'Shared integrations' }).waitFor();
@@ -249,6 +252,7 @@ async function wizard(p, key, name, values) {
     console.error(errs.join('\n'));
     throw e;
   } finally {
+    await closeToEmployees(['/integrations']).catch(() => undefined);
     await b.close();
     stub.close();
   }

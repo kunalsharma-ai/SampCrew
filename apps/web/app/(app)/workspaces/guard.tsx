@@ -13,12 +13,13 @@ export function superOnly(me: Me) {
 }
 
 /** The tabs across the top of every Workspaces page. */
-export function WorkspacesTabs({ active }: { active: 'overview' | 'hr' | 'employees' | 'basics' | 'fields' }) {
+export function WorkspacesTabs({ active }: { active: 'overview' | 'hr' | 'employees' | 'basics' | 'menu' | 'fields' }) {
   const tabs = [
     { key: 'overview', label: 'Overview', href: '/workspaces' },
     { key: 'hr', label: 'HR Workspaces', href: '/workspaces/hr' },
     { key: 'employees', label: 'Employee Workspaces', href: '/workspaces/employees' },
     { key: 'basics', label: 'Features & permissions', href: '/workspaces/basics' },
+    { key: 'menu', label: 'Menu management', href: '/workspaces/menu' },
     { key: 'fields', label: 'Field management', href: '/workspaces/fields' },
   ] as const;
   return (

@@ -77,8 +77,11 @@ export default async function MyApprovalsPage({ searchParams }: { searchParams: 
     load<ApprovalsList>('/requests/approvals?view=pending&limit=1'),
   ]);
   const approver = decideCounts.counts.all > 0 || decideCounts.oversees;
-  // Older links (?view=...) open the decide view, as they did before.
-  const tab = approver && (sp.tab === 'decide' || (sp.view && sp.tab !== 'received')) ? 'decide' : 'received';
+  // Older links (?view=...) open the decide view, as they did before. With no tab asked for (the Requests & leave menu
+  // tab), HR and the Super Workspace, and anyone with decisions waiting, land on the requests to decide (issue #102:
+  // the list looked empty because it opened on their own requests).
+  const decideFirst = decideCounts.oversees || decideCounts.counts.pending > 0;
+  const tab = approver && (sp.tab === 'decide' || (sp.view && sp.tab !== 'received') || (!sp.tab && !sp.view && decideFirst)) ? 'decide' : 'received';
   const status = FILTERS.some((f) => f.key === sp.status) ? sp.status! : '';
   const list = tab === 'received' ? await load<RequestList>(`/requests?limit=200${status ? `&status=${status}` : ''}`) : null;
   const items = list?.items.filter((r) => r.kind !== 'leave_cancellation' || r.status !== 'cancelled') ?? [];

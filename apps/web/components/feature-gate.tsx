@@ -42,3 +42,22 @@ export function FeatureGate({ me, pathname, children }: { me: Pick<Me, 'features
     </div>
   );
 }
+
+/**
+ * A page whose menu tab is not in the person's workspace (issue #102): an Employee Workspace opens only its own menu's
+ * pages, and an HR Workspace does not open the tabs the Super Workspace switched off for HR Workspaces.
+ */
+export function MenuClosed({ employee }: { employee: boolean }) {
+  return (
+    <div data-testid="menu-closed" className="py-10">
+      <EmptyState
+        icon={<ToggleLeft className="size-6" aria-hidden />}
+        title={employee ? 'This page is not in your Employee Workspace' : 'This page is switched off for HR Workspaces'}
+        description={employee
+          ? 'Your Employee Workspace shows your own work. Pages about other people are for HR Workspace and Super Workspace. Your Super Workspace can add a page to the Employee Workspace menu.'
+          : 'Your Super Workspace switched this page off for HR Workspaces in Menu management. Nothing was deleted; it comes back when it is switched on again.'}
+        action={<Link href="/" className="text-sm font-medium text-accent hover:underline">Go to Home</Link>}
+      />
+    </div>
+  );
+}

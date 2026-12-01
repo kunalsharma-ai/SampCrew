@@ -140,6 +140,8 @@ export interface MeResponse {
   careerEnquiry?: boolean;
   /** Employee Workspace sections this person gets (predefined set, plus added, minus removed): their menu, and My Day. */
   sections?: string[];
+  /** Menu management (issue #102): tabs the Super Workspace opened to Employee Workspaces, and HR tabs it switched off. */
+  menu?: { employeeExtra: string[]; employeeHidden: string[]; hrOff: string[] };
   /** Areas this person may delete in (contracts delete-permissions.ts); every delete there also asks for their password. */
   deleteAreas?: string[];
 }
