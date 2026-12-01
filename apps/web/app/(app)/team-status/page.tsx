@@ -11,6 +11,7 @@ import { inMyDay } from '@/lib/my-day';
 import type { Me } from '@/lib/types';
 import { TeamLive } from './team-live';
 import { departmentTheme } from './team-theme';
+import { RoleTags } from '@/components/role-tags';
 
 export const metadata: Metadata = { title: 'Team Status' };
 
@@ -180,6 +181,7 @@ function MemberCard({ m, tz, index }: { m: TeamMemberView; tz: string; index: nu
           {m.isMe && <span className="rounded-full bg-accent-subtle px-1.5 text-[0.625rem] font-bold text-accent">You</span>}
         </div>
         <p className="truncate text-[0.6875rem] text-fg-subtle" data-testid="team-member-role">{[m.designation, m.department, m.employeeCode].filter(Boolean).join(' · ') || '—'}</p>
+        <RoleTags tags={m.roleTags} size="xs" max={1} className="mt-0.5" />
         <p className="mt-1.5 flex flex-wrap items-center gap-1.5">
           <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold text-white shadow-sm" style={{ background: meta.color }} data-testid="team-member-status">{meta.label}</span>
           {m.late && <span className="rounded-full bg-rose-500/12 px-1.5 py-0.5 text-[0.625rem] font-bold text-rose-600 dark:text-rose-300" data-testid="team-member-late">😟 Late{m.lateMinutes ? ` ${mins(m.lateMinutes)}` : ''}</span>}

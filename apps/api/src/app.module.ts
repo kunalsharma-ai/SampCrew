@@ -53,6 +53,8 @@ import { AccessSyncService } from './modules/access-sync/access-sync.service';
 import { WorkspaceControlController } from './modules/workspace-control/workspace-control.controller';
 import { WorkspaceControlService } from './modules/workspace-control/workspace-control.service';
 import { AdminCentreController, AdminCentreService } from './modules/workspace-control/admin-centre';
+import { OrgHierarchyController } from './modules/org-hierarchy/org-hierarchy.controller';
+import { OrgHierarchyService } from './modules/org-hierarchy/org-hierarchy.service';
 import { WorkspaceLimitsService } from './modules/workspace-limits/workspace-limits.service';
 import { HierarchyService } from './modules/hierarchy/hierarchy.service';
 import { FeatureLevelsService } from './modules/hierarchy/feature-levels.service';
@@ -297,6 +299,7 @@ export const CONTROLLERS = [
   PlatformAccessSyncController,
   WorkspaceControlController,
   AdminCentreController,
+  OrgHierarchyController,
   OnboardingController,
   TasksController,
   RecordDeletesController,
@@ -488,6 +491,7 @@ export const CONTROLLERS = [
     AccessSyncService,
     WorkspaceControlService,
     AdminCentreService,
+    OrgHierarchyService,
     FeatureLevelsService,
     EmployeeImportService,
     DataImportService,

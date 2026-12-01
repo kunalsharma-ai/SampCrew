@@ -8,6 +8,7 @@ import { useRunner } from '../../../recruitment/use-runner';
 import { addAdjustmentAction, cancelRunAction, computeRunAction, removeAdjustmentAction, submitRunAction, withdrawRunAction } from '../../actions';
 import { amount, days, RUN_STATUS, RUN_TONE } from '../../labels';
 import type { PayrollRunDetail } from '../../types';
+import { PersonTags } from '@/components/person-tags';
 
 export function RunView({ run, people }: { run: PayrollRunDetail; people: { id: string; code: string; name: string }[] }) {
   const { pending, notice, run: go } = useRunner();
@@ -111,7 +112,7 @@ export function RunView({ run, people }: { run: PayrollRunDetail; people: { id: 
             <TBody>
               {run.adjustments.map((a) => (
                 <TR key={a.id}>
-                  <TD>{a.employeeName}</TD>
+                  <TD>{a.employeeName}<PersonTags employeeId={a.employeeId} name={a.employeeName} className="ml-1.5" /></TD>
                   <TD>{a.label} <span className="text-xs text-fg-muted">{a.kind === 'earning' ? (a.taxable ? 'earning, taxable' : 'earning, not taxable') : 'deduction'}</span></TD>
                   <TD className="whitespace-nowrap text-right tabular-nums">{a.kind === 'deduction' ? '-' : ''}{money(a.amount)}</TD>
                   <TD className="text-fg-muted">{a.reason}</TD>

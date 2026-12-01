@@ -324,6 +324,8 @@ export interface NotificationView {
   /** How many events this notice stands for (chat messages from one conversation are folded into one). */
   count: number;
   actorName: string | null;
+  /** Who caused it, for their leadership tags next to the name. */
+  actorMembershipId?: string | null;
   /** The notice asks the person to do something (decide, complete, acknowledge); shown as "Action needed". */
   actionRequired: boolean;
   readAt: string | null;

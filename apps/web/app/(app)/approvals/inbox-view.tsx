@@ -8,6 +8,7 @@ import type { InboxItem, SameDayLeaveDetails } from '@/lib/types';
 import { leavePenaltyAction } from '../attendance/late/actions';
 import { decideAction } from '../leave/actions';
 import { DeleteRecordButton } from '@/components/delete-record-button';
+import { PersonTags } from '@/components/person-tags';
 import { RECORD_KIND_OF_APPROVAL } from '@crew/contracts';
 import { ProfileChangeList } from '@/components/profile-changes';
 import type { ProfileChange } from '@/lib/types';
@@ -64,6 +65,11 @@ function Item({ item, result: decidedResult, onDecided }: { item: InboxItem; res
             {item.stepCount > 1 && <Badge tone="info">Step {item.stepSeq} of {item.stepCount}</Badge>}
             {item.viaRole && <Badge>As {item.viaRole.replace(/_/g, ' ')}</Badge>}
           </div>
+          {(item.subjectName ?? item.requestedBy) && (
+            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[0.8125rem] font-medium" data-testid="approval-person">
+              {item.subjectName ?? item.requestedBy}<PersonTags name={item.subjectName ?? item.requestedBy} max={3} />
+            </div>
+          )}
           <p className="mt-1 text-sm text-fg">{item.summary}</p>
           {item.details?.sameDayLeave && <SameDayPenalty requestId={item.resourceId} d={item.details.sameDayLeave} />}
           {isProfile && item.details?.profileChanges && (

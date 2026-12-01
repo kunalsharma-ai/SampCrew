@@ -4,6 +4,7 @@ import { Check } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { peopleAction } from './actions';
 import type { Person } from './types';
+import { PersonTags } from '@/components/person-tags';
 
 function usePeople(q: string) {
   const [people, setPeople] = useState<Person[]>([]);
@@ -30,7 +31,7 @@ export function PeoplePicker({ selected, onToggle, single }: { selected: string[
           <li key={p.membershipId}>
             <button type="button" onClick={() => onToggle(p)} className={cn('flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[0.8125rem] hover:bg-bg-subtle', selected.includes(p.membershipId) && 'bg-accent-subtle/60')}>
               <span className="min-w-0">
-                <span className="flex flex-wrap items-center gap-1.5"><span className="font-medium">{p.name}</span><Badge tone={p.level === 'super' ? 'ember' : p.level === 'hr' ? 'info' : 'neutral'}>{p.levelLabel}</Badge></span>
+                <span className="flex flex-wrap items-center gap-1.5"><span className="font-medium">{p.name}</span><PersonTags membershipId={p.membershipId} name={p.name} /><Badge tone={p.level === 'super' ? 'ember' : p.level === 'hr' ? 'info' : 'neutral'}>{p.levelLabel}</Badge></span>
                 <span className="block truncate text-xs text-fg-muted" data-testid="person-identity">{[p.workspace, p.employeeCode && `Employee ID ${p.employeeCode}`, p.email].filter(Boolean).join(' · ')}</span>
                 <span className="block truncate text-[0.6875rem] text-fg-subtle">{[p.designation, p.department].filter(Boolean).join(' · ') || 'No department'}</span>
               </span>

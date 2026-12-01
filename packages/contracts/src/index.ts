@@ -121,3 +121,4 @@ export * from './workspace-sections';
 export * from './workspace-menu';
 export * from './admin-centre';
 export * from './dashboard-design';
+export * from './org-hierarchy';

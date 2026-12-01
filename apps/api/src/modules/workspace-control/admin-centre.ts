@@ -88,6 +88,10 @@ export class AdminCentreService {
     out.forms = forms ? `${forms} form${forms === 1 ? '' : 's'} set up by your company` : 'Every form as SampCrew made it';
     const types = await tx.collection('leave_types').count({ archived_at: null });
     if (types) out.leave_types = `${types} leave type${types === 1 ? '' : 's'}`;
+    // Organization Hierarchy (1 December 2026): how big the tree is and how many people carry a role tag.
+    const boxes = await tx.collection('org_chart_nodes').count({});
+    const tagged = await tx.collection('employees').count({ status: { $ne: 'exited' }, 'role_tags.0': { $exists: true } });
+    out.hierarchy = boxes ? `${boxes} ${boxes === 1 ? 'box' : 'boxes'} on the tree, ${tagged} ${tagged === 1 ? 'person' : 'people'} tagged` : 'Not built yet';
     return out;
   }
 

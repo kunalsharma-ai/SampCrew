@@ -147,6 +147,7 @@ const HR_CURATED: WorkspacePermissionCategory[] = [
       // Admin Control Centre (1 December 2026): areas only the Super Workspace changes until it hands them over.
       item('admin.requests', 'Manage request types', 'Add, rename, hide and delete request types and choose how each is approved. Off: only the Super Workspace does this.', [], { default: false }),
       item('admin.dashboards', 'Design dashboard cards', 'Remove, rename and colour the cards of the HR Workspace and Employee Workspace dashboards. Off: only the Super Workspace does this.', [], { default: false }),
+      item('admin.hierarchy', 'Build the Organization Hierarchy and role tags', 'Add, move and remove people and departments in the Organization Hierarchy, and give people role tags. Off: only the Super Workspace does this; everyone still sees the hierarchy.', [], { default: false }),
       item('admin.email_templates', 'Design email templates', 'Import and change the email templates SampCrew sends. Off: only the Super Workspace does this.', [], { default: false }),
     ],
   },

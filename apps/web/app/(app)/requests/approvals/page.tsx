@@ -12,6 +12,7 @@ import { KindTile, StatusChip } from '../kind-visual';
 import type { ApprovalsList, RequestList } from '../types';
 import { RowActions } from './row-actions';
 import { EmailApprovalButton, EmailStatusChip } from './email-approval';
+import { PersonTags } from '@/components/person-tags';
 
 export const metadata: Metadata = { title: 'My Approvals' };
 
@@ -41,7 +42,7 @@ function ApprovalCard({ r }: { r: RequestView }) {
               <span className="font-mono text-[0.6875rem] text-fg-subtle" data-testid="received-ref">{r.ref}</span>
             </div>
             <dl className="mt-2 grid gap-x-6 gap-y-1.5 text-[0.8125rem] sm:grid-cols-2 xl:grid-cols-3">
-              <div><dt className="text-[0.6875rem] text-fg-subtle">Employee</dt><dd className="font-medium text-fg">{r.requester.name}{r.requester.employeeCode ? <span className="font-mono text-xs text-fg-muted"> · {r.requester.employeeCode}</span> : null}</dd></div>
+              <div><dt className="text-[0.6875rem] text-fg-subtle">Employee</dt><dd className="font-medium text-fg">{r.requester.name}<PersonTags membershipId={r.requester.membershipId} name={r.requester.name} className="ml-1.5" />{r.requester.employeeCode ? <span className="font-mono text-xs text-fg-muted"> · {r.requester.employeeCode}</span> : null}</dd></div>
               <div><dt className="text-[0.6875rem] text-fg-subtle">Request date</dt><dd className="text-fg">{day(r.createdAt)}</dd></div>
               <div><dt className="text-[0.6875rem] text-fg-subtle">Requested for</dt><dd className="text-fg">{r.when}{r.leave ? ` · ${r.leave.days} day${r.leave.days === '1' || r.leave.days === '1.00' ? '' : 's'}` : ''}</dd></div>
               <div><dt className="text-[0.6875rem] text-fg-subtle">{r.status === 'rejected' ? 'Rejected by' : 'Approved by'}</dt><dd className="text-fg" data-testid="approved-by">

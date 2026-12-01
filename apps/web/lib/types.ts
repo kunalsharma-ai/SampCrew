@@ -1,5 +1,5 @@
 import type { LeaveApprovalRules, LeaveEligibility, LeaveTypePolicy } from '@crew/contracts';
-import type { MeResponse, MemberAccess } from '@crew/contracts';
+import type { MeResponse, MemberAccess, RoleTag } from '@crew/contracts';
 
 export type Me = MeResponse;
 
@@ -74,6 +74,12 @@ export interface Employee {
   accessLevel?: 'super' | 'hr' | 'employee' | null;
   accessLabel?: string | null;
   defaultShiftId?: string | null;
+  /** Role tags shown next to the name (1 December 2026), and those of the reporting manager and HR manager. */
+  roleTags?: RoleTag[];
+  managerRoleTags?: RoleTag[];
+  hrManagerEmployeeId?: string | null;
+  hrManagerName?: string | null;
+  hrManagerRoleTags?: RoleTag[];
 }
 export interface EmployeeProfile extends Employee {
   isSelf: boolean;
@@ -421,7 +427,11 @@ export interface FullProfile {
     location: { name: string; address: string | null } | null; company: { name: string; address: string | null } | null;
     shift: { name: string; start: string; end: string } | null; workingDays: string[];
     workspaceAccess?: string | null; assignedWorkspace?: string | null;
+    designationId?: string | null; departmentId?: string | null; locationId?: string | null; legalEntityId?: string | null; officePhone?: string | null;
+    managerEmployeeId?: string | null; managerName?: string | null; managerDesignation?: string | null; managerRoleTags?: RoleTag[]; managerPhotoUpdatedAt?: string | null;
+    hrManagerEmployeeId?: string | null; hrManager?: string | null; hrManagerDesignation?: string | null; hrManagerRoleTags?: RoleTag[]; hrManagerPhotoUpdatedAt?: string | null;
   };
+  roleTags?: RoleTag[];
   sections: {
     personal: { firstName: string; middleName?: string | null; lastName: string; preferredName: string | null; dateOfBirth: string | null; gender: string | null; personalEmail: string | null; phone: string | null; nationality: string | null; maritalStatus: string | null; bloodGroup: string | null };
     address: { current: PostalAddressView | null; permanentSameAsCurrent: boolean; permanent: PostalAddressView | null } | null;
@@ -434,7 +444,7 @@ export interface FullProfile {
   };
   updates: Partial<Record<ProfileSectionKey | 'photo', ProfileUpdateBrief>>;
   draft: ProfileDraft | null; openUpdate: ProfileUpdate | null; lastUpdate: ProfileUpdate | null;
-  can: { submit: boolean; editDirect: boolean; editSensitive: boolean; seeSensitive: boolean; review: boolean };
+  can: { submit: boolean; editDirect: boolean; editSensitive: boolean; seeSensitive: boolean; review: boolean; editJob?: boolean; editContact?: boolean; editTags?: boolean };
 }
 export interface ProfileUpdate {
   id: string; section: ProfileSectionKey | 'photo'; sections: string[]; sectionLabels: string[]; sectionLabel: string; status: string;

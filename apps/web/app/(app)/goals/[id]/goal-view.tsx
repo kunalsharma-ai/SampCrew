@@ -12,6 +12,7 @@ import type { Alignable, GoalDetail } from '../../talent/types';
 import { GoalDialog } from '../goal-form';
 import { DeleteRecordButton } from '@/components/delete-record-button';
 import { FormExtraValues } from '@/components/form-extras';
+import { PersonTags } from '@/components/person-tags';
 
 export function GoalView({ goal, alignable }: { goal: GoalDetail; alignable: Alignable[] }) {
   const router = useRouter();
@@ -140,7 +141,7 @@ export function GoalView({ goal, alignable }: { goal: GoalDetail; alignable: Ali
                   {goal.children.map((c) => (
                     <div key={c.id}>
                       <Link className="font-medium text-accent hover:underline" href={`/goals/${c.id}`}>{c.title}</Link>
-                      <div className="text-xs text-fg-muted">{c.employeeName} · {GOAL_STATUS[c.status]}</div>
+                      <div className="text-xs text-fg-muted">{c.employeeName}<PersonTags name={c.employeeName} className="ml-1.5" /> · {GOAL_STATUS[c.status]}</div>
                       <Progress label="Progress at this check-in" value={c.progress} />
                     </div>
                   ))}

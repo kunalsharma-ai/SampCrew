@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { PHOTO_MAX_BYTES, PROFILE_SECTIONS, profileChangeInput, profileChangesQuery, profileDecisionInput, profileDraftSectionInput, profileDraftSubmitInput, type ProfileSection } from '@crew/contracts';
+import { PHOTO_MAX_BYTES, PROFILE_SECTIONS, professionalEditInput, profileChangeInput, profileChangesQuery, profileDecisionInput, profileDraftSectionInput, profileDraftSubmitInput, type ProfileSection } from '@crew/contracts';
 import type { Response } from 'express';
 import { z } from 'zod';
 import { RequireFeature } from '../../platform/authz/decorators';
@@ -131,6 +131,12 @@ export class ProfileController {
   @Doc({ summary: 'Submit one section of my own profile straight to HR (joins my update already waiting for HR); HR approves it before it is applied', body: profileChangeInput })
   submit(@Param('employeeId', UuidPipe) employeeId: string, @Body(new ZodPipe(profileChangeInput)) body: z.infer<typeof profileChangeInput>) {
     return this.profile.submit(employeeId, body);
+  }
+
+  @Put(':employeeId/professional')
+  @Doc({ summary: 'HR or the Super Workspace changes job and reporting details (designation, department, reporting manager, HR manager, office, work email) from the profile', body: professionalEditInput })
+  editProfessional(@Param('employeeId', UuidPipe) employeeId: string, @Body(new ZodPipe(professionalEditInput)) body: z.infer<typeof professionalEditInput>) {
+    return this.profile.editProfessional(employeeId, body);
   }
 
   @Put(':employeeId/sections/:section')

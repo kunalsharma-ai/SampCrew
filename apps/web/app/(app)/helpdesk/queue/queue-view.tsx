@@ -9,6 +9,7 @@ import { useFormRules } from '@/lib/form-rules';
 import { createCaseAction, searchEmployeesAction } from '../actions';
 import { dateTime, PRIORITY, PRIORITY_TONE, STATUS, STATUS_TONE, TARGET, TARGET_TONE } from '../labels';
 import type { CaseRow, Category } from '../types';
+import { PersonTags } from '@/components/person-tags';
 
 export function QueueView({ cases, categories, filters }: { cases: CaseRow[]; categories: Category[]; filters: { status: string; assigned: string; q: string } }) {
   const router = useRouter();
@@ -56,7 +57,7 @@ export function QueueView({ cases, categories, filters }: { cases: CaseRow[]; ca
                     <Link className="font-medium text-accent hover:underline" href={`/helpdesk/${c.id}`}>{c.ref}</Link> {c.subject}
                     <div className="text-xs text-fg-muted">{c.categoryName}{c.confidential ? ' · confidential' : ''} · {dateTime(c.createdAt)}</div>
                   </TD>
-                  <TD>{c.employeeName}</TD>
+                  <TD>{c.employeeName}<PersonTags employeeId={c.employeeId} name={c.employeeName} className="ml-1.5" /></TD>
                   <TD><Badge tone={STATUS_TONE[c.status]}>{STATUS[c.status]}</Badge></TD>
                   <TD><Badge tone={PRIORITY_TONE[c.priority]}>{PRIORITY[c.priority]}</Badge></TD>
                   <TD><Badge tone={TARGET_TONE[c.firstResponse]}>{TARGET[c.firstResponse]}</Badge></TD>

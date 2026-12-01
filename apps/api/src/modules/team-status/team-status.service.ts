@@ -1,8 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   TEAM_STATUS_META, TEAM_STATUSES, teamCounts, teamHighlights, teamMemberStatus, zonedTime,
-  type TeamDepartmentView, type TeamGroup, type TeamMemberView, type TeamPunch, type TeamStatus, type TeamStatusView,
-} from '@crew/contracts';
+  type TeamDepartmentView, type TeamGroup, type TeamMemberView, type TeamPunch, type TeamStatus, type TeamStatusView } from '@crew/contracts';
 import { MongoService as DatabaseService, type TenantTx } from '../../platform/database/mongo.service';
 import { Errors } from '../../platform/http/errors';
 import { AttendanceAccessService } from '../attendance/attendance-access.service';
@@ -10,6 +9,7 @@ import { toRule, eventEmployees, type ShiftRow } from '../attendance/attendance-
 import { AttendanceService } from '../attendance/attendance.service';
 import { memberIdentities } from '../communication/identity';
 import { legalName } from '../employees/employee-view';
+import { roleTagsFor } from '../org-hierarchy/role-tags';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Doc = Record<string, any>;
@@ -81,7 +81,7 @@ export class TeamStatusService {
       }
       const docs = await tx.collection('employees').find({ $and: [scope, ...employed] }, {
         limit: MAX_PEOPLE, sort: { first_name: 1, last_name: 1 },
-        projection: { first_name: 1, last_name: 1, preferred_name: 1, employee_code: 1, current_department_id: 1, current_designation_id: 1, membership_id: 1, photo_updated_at: 1, date_of_joining: 1, last_working_day: 1, current_location_id: 1, current_legal_entity_id: 1, status: 1 },
+        projection: { first_name: 1, last_name: 1, preferred_name: 1, employee_code: 1, current_department_id: 1, current_designation_id: 1, membership_id: 1, photo_updated_at: 1, role_tags: 1, date_of_joining: 1, last_working_day: 1, current_location_id: 1, current_legal_entity_id: 1, status: 1 },
       });
       // Each person's workspace level (Super, HR or Employee Workspace), for the Super Workspace's Workspaces view.
       const identities = await memberIdentities(tx, docs.map((e) => e.membership_id));
@@ -129,6 +129,7 @@ export class TeamStatusService {
       }
       const wfh = new Set((ids.length ? await tx.collection('staff_requests').find({ employee_id: { $in: ids }, kind: 'wfh', status: 'approved', start_date: { $lte: today }, end_date: { $gte: today } }, { projection: { employee_id: 1 } }) : []).map((r) => r.employee_id as string));
       const holiday = await tx.collection('holidays').findOne({ holiday_date: today, is_optional: false }, { projection: { name: 1 } });
+      const tags = await roleTagsFor(tx, people.map((e) => e.id));
       const designations = new Map((await tx.collection('designations').find({ id: { $in: [...new Set(people.map((e) => e.current_designation_id).filter(Boolean))] } }, { projection: { name: 1 } })).map((d) => [d.id as string, d.name as string]));
 
       // Kunal, 30 November 2026: colleagues see when each other checked in, so times show at every level.
@@ -152,6 +153,7 @@ export class TeamStatusService {
           employeeId: e.id, name, initials: initials(name),
           photoUrl: e.photo_updated_at ? `/employee-photos/${e.id}?v=${new Date(e.photo_updated_at).getTime()}` : null,
           designation: designations.get(e.current_designation_id) ?? null,
+          roleTags: tags.get(e.id) ?? [],
           department: deptName.get(e.current_department_id) ?? null, departmentId: (e.current_department_id as string | null) ?? null,
           employeeCode: viewer.level !== 'employee' ? (e.employee_code as string | null) ?? null : null,
           status: r.status,

@@ -5,7 +5,10 @@ import { Camera, Clock, Download, FileUp, Lock, Pencil, Plus, Send, ShieldCheck,
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, useTransition } from 'react';
+import { RoleTags } from '@/components/role-tags';
+import { RoleTagsEditor } from '@/components/role-tags-editor';
 import { SubNav } from '@/components/sub-nav';
+import { ProfessionalForm, type ProfessionalOptions } from './professional-form';
 import { useFormRules } from '@/lib/form-rules';
 import type { ActionResult } from '@/lib/api';
 import { photoUrl } from '@/lib/photo';
@@ -107,12 +110,12 @@ function DocPicker({ employeeId, documentId, onChange, category, title }: { empl
   );
 }
 
-export function ProfileView({ profile, tab: initialTab }: { profile: FullProfile; tab?: string }) {
+export function ProfileView({ profile, tab: initialTab, options }: { profile: FullProfile; tab?: string; options?: ProfessionalOptions | null }) {
   const router = useRouter();
   const p = profile;
   const s = p.sections;
   const tab: Tab = TABS.some(([k]) => k === initialTab) ? (initialTab as Tab) : 'personal';
-  const [editing, setEditing] = useState<ProfileSectionKey | null>(null);
+  const [editing, setEditing] = useState<ProfileSectionKey | 'professional' | null>(null);
   const [notice, setNotice] = useState<{ tone: 'success' | 'danger'; text: string; fields?: Record<string, string> } | null>(null);
   const [pending, start] = useTransition();
   const canEdit = (section: ProfileSectionKey) => (p.can.submit || (p.can.editDirect && (!['bank', 'identity'].includes(section) || p.can.editSensitive)));
@@ -189,6 +192,12 @@ export function ProfileView({ profile, tab: initialTab }: { profile: FullProfile
             <h2 className="text-xl font-semibold" data-testid="profile-legal-name">{p.employee.legalName || p.employee.name}</h2>
             {p.employee.preferredName && <div className="text-[0.8125rem] text-fg-muted">Preferred name: {p.employee.preferredName}</div>}
             <p className="text-sm text-fg-muted">{[p.professional.designation, p.professional.department, p.employee.code].filter(Boolean).join(' · ')}</p>
+            {(p.roleTags?.length || p.can.editTags) ? (
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <RoleTags tags={p.roleTags} size="md" />
+                {p.can.editTags && <RoleTagsEditor employeeId={p.employee.id} name={p.employee.legalName || p.employee.name} tags={p.roleTags ?? []} designation={p.professional.designation} department={p.professional.department} compact />}
+              </div>
+            ) : null}
             {!p.self && <Link className="mt-1 inline-block text-sm font-medium text-accent hover:underline" href={`/employees/${p.employee.id}`}>Employee record, documents and job history</Link>}
           </div>
           <div className="grid w-full max-w-xs gap-1.5 sm:w-64">
@@ -226,8 +235,13 @@ export function ProfileView({ profile, tab: initialTab }: { profile: FullProfile
 
       {tab === 'professional' && (
         <Card>
-          <CardHeader title="Professional details" description="Set by HR. Ask HR if anything here is wrong." action={<Badge tone="neutral"><Lock className="size-3" aria-hidden /> HR managed</Badge>} />
-          <Rows rows={[
+          <CardHeader
+            title="Professional details"
+            description={p.self ? 'Set by HR. Ask HR if anything here is wrong.' : (p.can.editJob || p.can.editContact) ? 'You can change these directly. Job changes are kept in the job history and the employee is told.' : undefined}
+            action={(p.can.editJob || p.can.editContact) && options ? (editing !== 'professional' && <Button size="sm" variant="secondary" data-testid="edit-professional" onClick={() => { setNotice(null); setEditing('professional'); }}><Pencil className="size-3.5" />Edit</Button>) : <Badge tone="neutral"><Lock className="size-3" aria-hidden /> HR managed</Badge>}
+          />
+          <ManagerCards p={p} />
+          {editing === 'professional' && options ? <ProfessionalForm profile={p} options={options} onDone={() => setEditing(null)} /> : <Rows rows={[
             ['Employee ID', p.professional.employeeCode], ['Designation', p.professional.designation], ['Department', p.professional.department],
             ['Workspace access', p.professional.workspaceAccess ?? 'None (no login)'], ['Assigned workspace', p.professional.assignedWorkspace ?? 'Central group'], ['Reporting manager', p.professional.manager],
             ['Employment type', label(p.professional.employmentType)], ['Status', label(p.professional.status)], ['Date of joining', day(p.professional.dateOfJoining)],
@@ -236,7 +250,8 @@ export function ProfileView({ profile, tab: initialTab }: { profile: FullProfile
             ['Company', p.professional.company ? <>{p.professional.company.name}{p.professional.company.address && <div className="text-xs font-normal text-fg-muted">{p.professional.company.address}</div>}</> : null],
             ['Shift', p.professional.shift ? `${p.professional.shift.name} (${p.professional.shift.start} to ${p.professional.shift.end})` : 'Standard hours'],
             ['Working days', p.professional.workingDays.join(', ')],
-          ]} />
+            ['Office phone', p.professional.officePhone],
+          ]} />}
         </Card>
       )}
 
@@ -410,6 +425,39 @@ function ChangesPanel({ profile: p }: { profile: FullProfile }) {
           </span>
         </Alert>
       )}
+    </div>
+  );
+}
+
+/**
+ * The person's reporting manager and HR manager as cards with their photo and role tags (1 December 2026), so someone
+ * new knows at once who they report to and who looks after them in HR.
+ */
+function ManagerCards({ p }: { p: FullProfile }) {
+  const pro = p.professional;
+  const cards = [
+    { key: 'manager', heading: 'Reporting manager', id: pro.managerEmployeeId, name: pro.managerName ?? pro.manager, designation: pro.managerDesignation, tags: pro.managerRoleTags, photoAt: pro.managerPhotoUpdatedAt, tone: 'from-sky-500/15' },
+    { key: 'hr', heading: 'HR manager', id: pro.hrManagerEmployeeId, name: pro.hrManager, designation: pro.hrManagerDesignation, tags: pro.hrManagerRoleTags, photoAt: pro.hrManagerPhotoUpdatedAt, tone: 'from-rose-500/15' },
+  ];
+  return (
+    <div className="grid gap-3 px-5 pb-4 sm:grid-cols-2" data-testid="manager-cards">
+      {cards.map((c) => {
+        const src = c.id ? photoUrl({ id: c.id, photoUpdatedAt: c.photoAt ?? null }) : null;
+        const body = (
+          <div className={cn('flex items-center gap-3 rounded-xl border border-border bg-gradient-to-br to-transparent p-3 transition-shadow hover:shadow-md', c.tone)} data-testid={`manager-card-${c.key}`}>
+            {src ? <img src={src} alt="" className="size-11 rounded-full object-cover ring-2 ring-white/70" /> : (
+              <div className="grid size-11 shrink-0 place-items-center rounded-full bg-accent/15 text-sm font-semibold text-accent" aria-hidden>{c.name ? c.name.split(' ').map((w) => w[0]).slice(0, 2).join('') : '?'}</div>
+            )}
+            <div className="min-w-0">
+              <div className="text-[0.6875rem] font-semibold uppercase tracking-wide text-fg-subtle">{c.heading}</div>
+              <div className="truncate text-sm font-semibold">{c.name ?? 'Not set yet'}</div>
+              {c.designation && <div className="truncate text-xs text-fg-muted">{c.designation}</div>}
+              <RoleTags tags={c.tags} size="xs" className="mt-1" />
+            </div>
+          </div>
+        );
+        return c.id && !p.self ? <Link key={c.key} href={`/profile/${c.id}`} className="block">{body}</Link> : <div key={c.key}>{body}</div>;
+      })}
     </div>
   );
 }

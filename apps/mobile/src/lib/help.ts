@@ -239,6 +239,7 @@ export const MOBILE_HELP = {
   announcements: { title: 'Announcements', what: 'Company announcements addressed to you.', how: 'Tap one to read it, and acknowledge it if asked.' },
   payslips: { title: 'Payslips', what: 'Your published payslips, newest first.' },
   directory: { title: 'Directory', what: 'Colleagues you may see, with their department and designation.', how: 'Search by name.' },
+  hierarchy: { title: 'Organization Hierarchy', what: 'Who leads the company, its departments and who works in each, with their designations and role tags.', how: 'Tap a box to open or close its branch, or search by name, title, department or tag.', where: 'Your Super Workspace builds it in the Web Portal.' },
   sessions: { title: 'Login and sessions', what: 'Your last sign-in, recent sign-ins and the devices signed in now.', how: 'Sign out other devices if you see one you do not recognise.' },
   search: { title: 'Search', what: 'Search people, messages, documents, learning and announcements you can see.', how: 'Type at least two letters.' },
 

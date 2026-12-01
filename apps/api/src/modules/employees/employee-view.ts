@@ -1,6 +1,7 @@
 import { ACCESS_LEVEL_LABEL } from '@crew/contracts';
 import type { TenantTx } from '../../platform/database/mongo.service';
 import { levelRoles } from '../members/access';
+import { roleTagsFor } from '../org-hierarchy/role-tags';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Doc = Record<string, any>;
@@ -71,6 +72,8 @@ export async function employeeViews(tx: TenantTx, docs: Doc[]): Promise<Employee
     fieldById(tx, 'memberships', docs.map((e) => e.membership_id), 'status'),
   ]);
   const [spaces, levels] = await Promise.all([fieldById(tx, 'hr_workspaces', docs.map((e) => e.hr_workspace_id)), accessLevels(tx, docs.map((e) => e.membership_id))]);
+  // Leadership tags from the one central source (given tags and those from the hierarchy).
+  const tags = await roleTagsFor(tx, [...docs.map((e) => e.id), ...docs.map((e) => e.current_manager_employee_id), ...docs.map((e) => e.hr_manager_employee_id)]);
   return docs.map((e) => ({
     id: e.id,
     employeeCode: e.employee_code,
@@ -107,6 +110,10 @@ export async function employeeViews(tx: TenantTx, docs: Doc[]): Promise<Employee
     managerName: managers.get(e.current_manager_employee_id)?.name ?? e.manager_name ?? null,
     hrManagerEmployeeId: e.hr_manager_employee_id ?? null,
     hrManagerName: managers.get(e.hr_manager_employee_id)?.name ?? e.hr_manager_name ?? null,
+    // Role tags (1 December 2026): shown next to the person's name, their reporting manager's and their HR manager's.
+    roleTags: tags.get(e.id) ?? [],
+    managerRoleTags: tags.get(e.current_manager_employee_id) ?? [],
+    hrManagerRoleTags: tags.get(e.hr_manager_employee_id) ?? [],
     officePhone: e.office_phone ?? null,
     workArrangement: e.work_arrangement ?? null,
     invitedAt: e.invited_at ? new Date(e.invited_at).toISOString() : null,

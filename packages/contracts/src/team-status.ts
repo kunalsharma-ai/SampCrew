@@ -184,6 +184,8 @@ export interface TeamMemberView {
   initials: string;
   photoUrl: string | null;
   designation: string | null;
+  /** Role tags (1 December 2026), shown next to the name. */
+  roleTags?: import('./org-hierarchy').RoleTag[];
   department: string | null;
   departmentId: string | null;
   employeeCode: string | null;
