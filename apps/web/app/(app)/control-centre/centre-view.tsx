@@ -17,9 +17,9 @@ export function CentreView({ view: initial }: { view: AdminCentreView }) {
   const isSuper = view.viewer === 'super';
   const servicesOn = view.services.filter((s) => s.on);
 
-  const flip = (area: AdminAreaView, groupId: string, on: boolean) => start(async () => {
+  const flip = (area: AdminAreaView, groupId: string, on: boolean, sw?: string) => start(async () => {
     setMsg(null);
-    const r = await handOverAction({ area: area.key, groupId, on });
+    const r = await handOverAction({ area: area.key, groupId, on, ...(sw ? { switch: sw } : {}) });
     if (!r.ok) { setMsg({ ok: false, text: r.message }); return; }
     if (r.data) setView(r.data);
     setMsg({ ok: true, text: r.message ?? 'Saved' });
@@ -65,8 +65,9 @@ export function CentreView({ view: initial }: { view: AdminCentreView }) {
   );
 }
 
-function AreaCard({ area: a, color, isSuper, pending, onFlip }: { area: AdminAreaView; color: string; isSuper: boolean; pending: boolean; onFlip: (a: AdminAreaView, groupId: string, on: boolean) => void }) {
-  const handed = a.handOver.filter((h) => h.on).length;
+function AreaCard({ area: a, color, isSuper, pending, onFlip }: { area: AdminAreaView; color: string; isSuper: boolean; pending: boolean; onFlip: (a: AdminAreaView, groupId: string, on: boolean, sw?: string) => void }) {
+  const parts = a.switches ?? [];
+  const handed = parts.length ? parts.filter((sw) => sw.handOver.some((h) => h.on)).length : a.handOver.filter((h) => h.on).length;
   return (
     <article data-testid={`cc-area-${a.key}`} data-available={a.available ? 'true' : 'false'}
       className={cn('relative flex flex-col gap-3 overflow-hidden rounded-2xl border border-border bg-surface p-4 shadow-card transition-shadow hover:shadow-pop', !a.available && 'opacity-60')}
@@ -78,6 +79,7 @@ function AreaCard({ area: a, color, isSuper, pending, onFlip }: { area: AdminAre
         </div>
         {!a.available
           ? <Badge tone="neutral">Not in your plan</Badge>
+          : parts.length ? <Badge tone={handed ? 'success' : 'neutral'}>{handed ? `HR can use ${handed} of ${parts.length}` : 'Super Workspace only'}</Badge>
           : a.hrSwitch === null ? <Badge tone="info"><Lock className="mr-1 inline size-3" aria-hidden />Super Workspace only</Badge>
             : <Badge tone={handed ? 'success' : 'neutral'} >{handed ? `HR can change it (${handed})` : 'Super Workspace only'}</Badge>}
       </div>
@@ -90,7 +92,29 @@ function AreaCard({ area: a, color, isSuper, pending, onFlip }: { area: AdminAre
           {a.links.map((l) => <Link key={l.href} href={l.href} className="rounded-md px-2 py-1 text-xs font-medium text-accent hover:bg-bg-subtle">{l.label}</Link>)}
         </div>
       )}
-      {a.available && a.hrSwitch === null && a.superOnlyReason && <p className="text-xs text-fg-muted">{a.superOnlyReason}</p>}
+      {a.available && parts.length > 0 && isSuper && (
+        <details className="group rounded-xl bg-bg-subtle/60 px-3 py-2" data-testid={`cc-handover-${a.key}`}>
+          <summary className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-fg-muted"><Users className="size-3.5" aria-hidden />Let HR Workspaces do this too, part by part</summary>
+          <div className="mt-2 grid gap-3">
+            {parts.map((sw) => (
+              <div key={sw.key} data-testid={`cc-part-${sw.key}`}>
+                <p className="text-[0.8125rem] font-semibold">{sw.label}</p>
+                <p className="text-[0.6875rem] text-fg-subtle">{sw.description}</p>
+                <ul className="mt-1 grid gap-1">
+                  {sw.handOver.map((h) => (
+                    <li key={h.groupId} className="flex items-center justify-between gap-3 text-[0.8125rem]">
+                      <span className="min-w-0 truncate">{h.name}</span>
+                      <Switch checked={h.on} disabled={pending} onChange={(v) => onFlip(a, h.groupId, v, sw.key)} label={`${h.name}: ${sw.label}`} testId={`cc-switch-${sw.key}-${h.groupId}`} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+          <p className="mt-2 text-[0.6875rem] text-fg-subtle">Saved as the HR Workspace&apos;s Workspace Permissions. Off: only the Super Workspace does it. HR Workspace people still type their password for every delete and only reach their own HR Workspace&apos;s records.</p>
+        </details>
+      )}
+      {a.available && a.hrSwitch === null && !parts.length && a.superOnlyReason && <p className="text-xs text-fg-muted">{a.superOnlyReason}</p>}
       {a.available && a.hrSwitch && isSuper && (
         <details className="group rounded-xl bg-bg-subtle/60 px-3 py-2" data-testid={`cc-handover-${a.key}`}>
           <summary className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-fg-muted"><Users className="size-3.5" aria-hidden />Let HR Workspaces change this too</summary>
