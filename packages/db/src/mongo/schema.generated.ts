@@ -521,6 +521,8 @@ export const TABLES: Record<string, TableSpec> = {
       body: {"required": true, "type": "string"},
       body_html: {"type": "string"},
       category: {"default": "general", "enum": ["general", "policy", "event", "holiday", "celebration", "safety", "benefits", "it", "other"], "required": true, "type": "string"},
+      // Rich announcements (migration 0310): the cover picture (a comm_files image) shown big at the top.
+      cover_file_id: {"type": "uuid"},
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       created_by_membership_id: {"required": true, "type": "uuid"},
       deleted_at: {"type": "timestamp"},
@@ -528,9 +530,14 @@ export const TABLES: Record<string, TableSpec> = {
       department_id: {"type": "uuid"},
       edited_at: {"type": "timestamp"},
       edited_by_membership_id: {"type": "uuid"},
+      // When it was last emailed to its audience (send_email), and which version went out.
+      emailed_at: {"type": "timestamp"},
+      emailed_version: {"type": "int"},
       expires_on: {"type": "date"},
       file_ids: {"default": {"json": []}, "required": true, "type": "uuid[]"},
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      // Pictures inside the body (uploaded comm_files), worked out from body_html on every save.
+      image_ids: {"default": {"json": []}, "required": true, "type": "uuid[]"},
       legal_entity_id: {"type": "uuid"},
       location_id: {"type": "uuid"},
       pinned: {"default": false, "required": true, "type": "bool"},
@@ -543,8 +550,15 @@ export const TABLES: Record<string, TableSpec> = {
       reminded_at: {"type": "timestamp"},
       requires_ack: {"default": false, "required": true, "type": "bool"},
       scheduled_by_membership_id: {"type": "uuid"},
+      // Also email it to the audience when it is published.
+      send_email: {"default": false, "required": true, "type": "bool"},
       status: {"default": "draft", "enum": ["draft", "scheduled", "published", "archived"], "required": true, "type": "string"},
+      // A line or two under the subject (feed card, email preview).
+      summary: {"default": "", "required": true, "type": "string"},
       tenant_id: {"required": true, "type": "uuid"},
+      // The designed banner: none, diwali, festive, celebration, holiday, winter, company, wellbeing or safety.
+      theme: {"default": "none", "enum": ["none", "diwali", "festive", "celebration", "holiday", "winter", "company", "wellbeing", "safety"], "required": true, "type": "string"},
+      // The subject (the post's headline and the email subject).
       title: {"required": true, "type": "string"},
       updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       // Raised on every change to the wording, audience or files after publishing.
@@ -570,6 +584,63 @@ export const TABLES: Record<string, TableSpec> = {
       "CHECK (((length(title) >= 3) AND (length(title) <= 200)))",
       "CHECK (((length(body) >= 1) AND (length(body) <= 20000)))",
     ],
+  },
+  announcement_emails: {
+    // Rich announcements (migration 0310): each email copy of an announcement, one row per person and version. Its
+    // delivery status is read from email_messages, so HR sees who was emailed and whether it went out.
+    access: "tenant", grants: ["insert", "select"],
+    columns: {
+      address: {"required": true, "type": "string"},
+      announcement_id: {"required": true, "type": "uuid"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      email_message_id: {"required": true, "type": "uuid"},
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      membership_id: {"required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      version: {"default": 1, "required": true, "type": "int"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "announcement_emails_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}, {"col": "announcement_id"}, {"col": "membership_id"}, {"col": "version"}], "name": "announcement_emails_once"},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+      {"cols": ["tenant_id", "announcement_id"], "onDelete": "cascade", "ref": "announcements", "refCols": ["tenant_id", "id"]},
+    ],
+    indexes: [],
+    checks: [],
+  },
+  announcement_templates: {
+    // Rich announcements (migration 0310): templates a Super Workspace or HR Workspace saved for later (beside the ready
+    // ones in contracts). Starting an announcement from one copies it; changing the template later changes nothing sent.
+    access: "tenant", grants: ["delete", "insert", "select", "update"], touch: true,
+    columns: {
+      body_html: {"required": true, "type": "string"},
+      category: {"default": "general", "enum": ["general", "policy", "event", "holiday", "celebration", "safety", "benefits", "it", "other"], "required": true, "type": "string"},
+      cover_file_id: {"type": "uuid"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      created_by_membership_id: {"required": true, "type": "uuid"},
+      description: {"default": "", "required": true, "type": "string"},
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      image_ids: {"default": {"json": []}, "required": true, "type": "uuid[]"},
+      name: {"required": true, "type": "string"},
+      priority: {"default": "normal", "enum": ["normal", "important", "urgent"], "required": true, "type": "string"},
+      summary: {"default": "", "required": true, "type": "string"},
+      tenant_id: {"required": true, "type": "uuid"},
+      theme: {"default": "none", "enum": ["none", "diwali", "festive", "celebration", "holiday", "winter", "company", "wellbeing", "safety"], "required": true, "type": "string"},
+      title: {"required": true, "type": "string"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_by_membership_id: {"type": "uuid"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "announcement_templates_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}, {"col": "id"}], "name": "announcement_templates_tenant_id_id_key"},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+    ],
+    indexes: [],
+    checks: [],
   },
   api_keys: {
     access: "tenant", grants: ["insert", "select", "update"], triggers: ["api_keys_guard"],

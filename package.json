@@ -87,6 +87,7 @@
     "e2e:employee-filters": "node e2e/employee-filters-flow.cjs",
     "e2e:workspace-redesign": "node e2e/workspace-redesign-flow.cjs",
     "e2e:feedback-102": "node e2e/feedback-102-flow.cjs",
+    "e2e:rich-announcements": "node e2e/rich-announcements-flow.cjs",
     "e2e:hardening": "node e2e/hardening-flow.cjs",
     "e2e:delete-permissions": "node e2e/delete-permissions-flow.cjs",
     "e2e:delete-everything": "node e2e/delete-everything-flow.cjs",

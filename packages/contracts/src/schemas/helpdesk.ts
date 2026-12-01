@@ -82,16 +82,28 @@ export const ANNOUNCEMENT_CATEGORY_LABELS: Record<AnnouncementCategory, string> 
 };
 export const ANNOUNCEMENT_PRIORITIES = ['normal', 'important', 'urgent'] as const;
 export type AnnouncementPriority = (typeof ANNOUNCEMENT_PRIORITIES)[number];
+/** The designed banner of an announcement (see announcement-posts.ts for each theme's colours). */
+export const ANNOUNCEMENT_THEMES = ['none', 'diwali', 'festive', 'celebration', 'holiday', 'winter', 'company', 'wellbeing', 'safety'] as const;
+export type AnnouncementTheme = (typeof ANNOUNCEMENT_THEMES)[number];
 export const ANNOUNCEMENT_STATUSES = ['draft', 'scheduled', 'published', 'archived'] as const;
 export type AnnouncementStatus = (typeof ANNOUNCEMENT_STATUSES)[number];
 
 export const announcementInput = z
   .object({
+    /** The subject: the post's headline, and the email subject when it is also emailed. */
     title: text(3, 200),
+    /** A line or two under the subject: the feed card and the email preview show it. */
+    summary: z.string().trim().max(300).default(''),
     /** Plain text. With `html`, it is worked out from the HTML on the server and this is ignored. */
     body: z.string().trim().max(10_000).default(''),
     /** Rich text (bold, lists, links ...), cleaned on the server. */
-    html: z.string().max(100_000).nullable().default(null),
+    html: z.string().max(300_000).nullable().default(null),
+    /** A picture uploaded with POST /announcements/files, shown big at the top (and in the email). */
+    coverFileId: z.uuid().nullable().default(null),
+    /** The designed banner (used when there is no cover picture, and for the email header). */
+    theme: z.enum(ANNOUNCEMENT_THEMES).default('none'),
+    /** Also email it to everyone in the audience when it is published (with its pictures and attachments). */
+    sendEmail: z.boolean().default(false),
     /**
      * Who it is for: everyone, or any mix of departments, designations, groups and people. Null keeps the older
      * way of addressing (legal entity, department and location below, all empty for everyone).
@@ -113,7 +125,7 @@ export const announcementInput = z
     /** On a published announcement whose wording changes: ask everyone to acknowledge the new version again. */
     askAgain: z.boolean().default(false),
   })
-  .refine((a) => (a.html ? a.html.replace(/<[^>]+>/g, '').trim().length > 0 : a.body.length > 0), { message: 'Write the message', path: ['body'] });
+  .refine((a) => (a.html ? a.html.replace(/<[^>]+>/g, '').trim().length > 0 || /<img\b/i.test(a.html) : a.body.length > 0), { message: 'Write the message', path: ['body'] });
 export type AnnouncementInput = z.infer<typeof announcementInput>;
 /** Publishing now, or at a later time. */
 export const announcementPublishInput = z.object({ publishAt: z.iso.datetime({ offset: true }).nullable().default(null) });

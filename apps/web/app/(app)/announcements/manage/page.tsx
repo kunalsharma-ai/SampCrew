@@ -1,4 +1,5 @@
-import { PageHeader } from '@crew/ui';
+import { PageHeader, buttonClass } from '@crew/ui';
+import Link from 'next/link';
 import type { Metadata } from 'next';
 import { load } from '@/lib/api';
 import type { Announcement } from '../../helpdesk/types';
@@ -11,7 +12,8 @@ export default async function ManageAnnouncementsPage({ searchParams }: { search
   const items = await load<Announcement[]>(`/announcements/manage${deleted ? '?deleted=true' : ''}`);
   return (
     <>
-      <PageHeader title="Manage announcements" description="Write an announcement, choose who it is for, then publish it now or schedule it. Publishing notifies everyone in the audience. Edits after publishing are saved as new versions." />
+      <PageHeader title="Manage announcements" description="Write an announcement as a full post (or start from a template), choose who it is for, then publish it now or schedule it. Publishing notifies everyone in the audience, and can email them too. Edits after publishing are saved as new versions."
+        actions={<Link className={buttonClass('secondary', 'sm')} href="/announcements/manage/templates">Templates</Link>} />
       <ManageAnnouncements items={items} deleted={deleted} />
     </>
   );

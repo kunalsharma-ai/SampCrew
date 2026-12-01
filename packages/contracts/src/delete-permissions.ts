@@ -306,6 +306,7 @@ export const WORKSPACE_DELETE_ACTIONS: readonly DeleteAction[] = [
   d('communication/groups/*', 'communication', 'Communication group'),
   p('announcements/*/archive', 'communication', 'Announcement (archive)'),
   d('announcements/*', 'communication', 'Announcement'),
+  d('announcements/templates/*', 'communication', 'Announcement template'),
   p('helpdesk/categories/*/archive', 'communication', 'Helpdesk category (archive)'),
   d('helpdesk/articles/*', 'communication', 'Helpdesk article'),
   // assets

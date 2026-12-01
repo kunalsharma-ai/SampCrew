@@ -404,14 +404,14 @@ export const WEB_HELP: HelpContent = {
     },
     '/announcements': {
       title: 'Announcements',
-      what: 'Company news published to you by HR or internal communications, with urgent ones and pinned ones first.',
-      how: 'Open an announcement to read it and download its files. Filter by category or show only unread ones. If it asks you to acknowledge, press I have read this; if HR changes it later you may be asked again.',
+      what: 'Company news published to you by HR or internal communications, as posts with a cover, with urgent ones and pinned ones first.',
+      how: 'Open an announcement to read the full post and open its attachments. Filter by category or show only unread ones. If it asks you to acknowledge, press I have read this; if HR changes it later you may be asked again.',
       where: 'For everyone. New announcements also appear on Home and in notifications.',
     },
     '/announcements/[id]': {
       title: 'Announcement',
-      what: 'One published announcement and who it was sent to.',
-      how: 'Read it and acknowledge it if asked.',
+      what: 'One announcement as a full post: subject, summary, cover, the message with its pictures and tables, and attachments.',
+      how: 'Read it, open or download the attachments, and acknowledge it if asked.',
       where: 'Opened from Announcements, Home or a notification.',
     },
     '/announcements/manage': {
@@ -428,8 +428,26 @@ export const WEB_HELP: HelpContent = {
     },
     '/announcements/manage/new': {
       title: 'New announcement',
-      what: 'Write an announcement with formatting and files, and choose who it is for.',
-      how: 'Pick the audience, category and priority, write it, then save a draft, publish now or schedule it for later. Urgent ones are also emailed.',
+      what: 'Write an announcement as a full post: subject, summary, cover picture or themed banner, formatted message with pictures, and attachments.',
+      how: 'Start from a template (Diwali, holidays, town halls ...) or paste your own; its look is kept. Choose the audience, tick Also send it as an email if you like, preview it, then publish now or schedule it.',
+      where: 'For the people who manage announcements.',
+    },
+    '/announcements/manage/templates': {
+      title: 'Announcement templates',
+      what: 'Ready templates for festivals, holidays and company news, and the templates your workspace saved.',
+      how: 'Use one to start an announcement, or make, edit and delete your own. Changing a template does not change announcements made from it.',
+      where: 'For the people who manage announcements.',
+    },
+    '/announcements/manage/templates/new': {
+      title: 'New announcement template',
+      what: 'A subject, summary, cover, theme and message to start announcements from.',
+      how: 'Give it a name, write or paste the content, then save it. It shows under Start from a template.',
+      where: 'For the people who manage announcements.',
+    },
+    '/announcements/manage/templates/[id]': {
+      title: 'Edit announcement template',
+      what: 'One of your saved announcement templates.',
+      how: 'Change it and save. Announcements already made from it stay as they are.',
       where: 'For the people who manage announcements.',
     },
     '/announcements/manage/[id]/edit': {

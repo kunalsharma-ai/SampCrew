@@ -30,6 +30,7 @@ import { m0270WorkspaceSections } from './0270_workspace_sections';
 import { m0280RequestEmailsTeamStatus } from './0280_request_emails_team_status';
 import { m0281DaySessions } from './0281_day_sessions';
 import { m0290AddEmployeeRedesign } from './0290_add_employee_redesign';
+import { m0310RichAnnouncements } from './0310_rich_announcements';
 import { m0370ProfileUpdateBundles } from './0370_profile_update_bundles';
 import { m0380FormFullControl } from './0380_form_full_control';
 import { m0390MySalary } from './0390_my_salary';
@@ -73,6 +74,7 @@ export const MONGO_MIGRATIONS: MongoMigration[] = [
   m0280RequestEmailsTeamStatus,
   m0281DaySessions,
   m0290AddEmployeeRedesign,
+  m0310RichAnnouncements,
   m0370ProfileUpdateBundles,
   m0380FormFullControl,
   m0390MySalary,

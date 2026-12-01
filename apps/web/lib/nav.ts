@@ -463,7 +463,7 @@ export function myDayNav(nav: NavGroup[], me: Pick<Me, 'sections' | 'menu'>): Na
  * The pages that are only about the person's own work. The HR Workspace view leaves them out for someone who has My
  * Day (30 November 2026: "do not mention My Work or Engagement & relationship in the HR Workspace"); they are in My Day.
  */
-const PERSONAL_HREFS = new Set(['/leave', '/leave/apply', '/profile', '/recognition', '/surveys', '/payslips', '/expenses', '/appraisal', '/goals', '/learning', '/assets/mine', '/onboarding-documents/mine', '/recruitment/interviews', '/settings/signature']);
+const PERSONAL_HREFS = new Set(['/leave', '/leave/apply', '/profile', '/recognition', '/surveys', '/payslips', '/salary', '/salary/payslips', '/expenses', '/appraisal', '/goals', '/learning', '/assets/mine', '/onboarding-documents/mine', '/recruitment/interviews', '/settings/signature']);
 
 /**
  * Whether a tab is in an Employee Workspace menu (issue #102): one of the person's own sections' pages (never an HR page

@@ -127,3 +127,4 @@ export * from './employee-filters';
 export * from './hr-policies';
 export * from './hr-policy-templates';
 export * from './salary';
+export * from './announcement-posts';
