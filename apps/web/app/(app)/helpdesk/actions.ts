@@ -157,6 +157,25 @@ export async function deleteAnnouncementAction(id: string) {
   return r;
 }
 
+export async function emailAnnouncementAction(id: string) {
+  const r = await act(() => api<{ emailed: number }>(`/announcements/${id}/email`, { method: 'POST' }), 'Emailed.');
+  refresh(`/announcements/manage/${id}`);
+  return r.ok && r.data ? { ...r, message: r.data.emailed ? `Emailed to ${r.data.emailed} ${r.data.emailed === 1 ? 'person' : 'people'}. Delivery shows next to each name.` : 'Everyone in the audience already has this version by email.' } : r;
+}
+
+/** Saves a template (new, or changes to a saved one). */
+export async function saveAnnouncementTemplateAction(id: string | null, body: Body) {
+  const r = await act(() => api<{ id: string }>(id ? `/announcements/templates/${id}` : '/announcements/templates', { method: id ? 'PUT' : 'POST', body }), 'Template saved. It is ready under Start from a template.');
+  refresh('/announcements/manage/templates', '/announcements/manage/new');
+  return r;
+}
+
+export async function deleteAnnouncementTemplateAction(id: string) {
+  const r = await act(() => api(`/announcements/templates/${id}`, { method: 'DELETE' }), 'Template deleted.');
+  refresh('/announcements/manage/templates', '/announcements/manage/new');
+  return r;
+}
+
 export async function uploadAnnouncementFileAction(form: FormData) {
   return act(() => apiForm<AnnouncementFile>('/announcements/files', form));
 }

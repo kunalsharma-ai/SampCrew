@@ -231,7 +231,7 @@ export class AnnouncementsService implements OnApplicationBootstrap, OnModuleDes
       kind: updated ? 'announcement.updated' : 'announcement',
       category: 'announcements',
       title: `${prefix ? `${prefix}: ` : ''}${ask}${a.title}`,
-      body: String(a.body ?? '').slice(0, 200),
+      body: String(a.summary || a.body || '').slice(0, 200),
       link: link(a.id),
       priority: NOTICE_PRIORITY[(a.priority ?? 'normal') as AnnouncementPriority],
       dedupeKey: `announcement:${a.id}:${a.ack_version ?? 1}`,

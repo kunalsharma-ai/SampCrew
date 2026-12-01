@@ -323,6 +323,8 @@ export class CommFilesController {
     res.setHeader('content-disposition', contentDisposition('attachment', f.fileName));
     res.setHeader('cache-control', 'private, no-store');
     res.setHeader('x-content-type-options', 'nosniff');
+    // A signed picture may be shown by the phone app's browser build, which runs on another origin.
+    if (/^image\/(png|jpeg|webp|gif)$/.test(f.contentType)) res.setHeader('cross-origin-resource-policy', 'cross-origin');
     f.stream.pipe(res);
   }
 }

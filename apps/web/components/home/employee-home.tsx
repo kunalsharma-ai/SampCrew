@@ -1,11 +1,12 @@
 'use client';
-import { myDayGreeting, unverifiedReason, type EmployeeHome, type GreetingMood, type HomeCalendarDay } from '@crew/contracts';
+import { ANNOUNCEMENT_THEME_SPECS, myDayGreeting, unverifiedReason, type AnnouncementTheme, type EmployeeHome, type GreetingMood, type HomeCalendarDay } from '@crew/contracts';
 import { Alert, Badge, Button, Card, CardHeader, cn, type Tone } from '@crew/ui';
 import {
   AlarmClock, CalendarCheck2, CalendarDays, CalendarOff, ChevronLeft, ChevronRight, CircleDot, Clock3, Coffee, GraduationCap, Home as HomeIcon, LogIn, LogOut,
   Medal, Megaphone, PartyPopper, Plane, Star, TimerReset, TriangleAlert, Trophy, UserCheck, UserX, Sunrise, CircleCheckBig, BellRing, Moon, Sparkles,
 } from 'lucide-react';
 import Link from 'next/link';
+import { bannerStyle } from '@/components/announcements/post';
 import { ExportDialogButton } from '@/app/(app)/attendance/export-dialog';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState, useTransition, type ReactNode } from 'react';
@@ -551,10 +552,14 @@ export function AnnouncementsCard({ a }: { a: NonNullable<EmployeeHome['announce
         <ul className="divide-y divide-border border-t border-border">
           {a.items.map((n) => (
             <li key={n.id}>
-              <Link href="/announcements" className="flex gap-3 px-5 py-2.5 hover:bg-bg-subtle">
-                <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', n.read ? 'bg-transparent' : 'bg-accent')} aria-hidden />
+              <Link href={`/announcements/${n.id}`} className="flex gap-3 px-5 py-2.5 hover:bg-bg-subtle">
+                <span className="relative grid size-9 shrink-0 place-items-center rounded-lg text-base" style={bannerStyle((n.theme ?? 'none') as AnnouncementTheme)} aria-hidden>
+                  {ANNOUNCEMENT_THEME_SPECS[(n.theme ?? 'none') as AnnouncementTheme]?.motif ?? '📣'}
+                  {!n.read && <span className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-accent ring-2 ring-surface" />}
+                </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2"><span className={cn('truncate text-[0.8125rem]', !n.read && 'font-semibold')}>{n.title}</span>{n.priority !== 'normal' && n.priority !== 'low' && <Badge tone={PRIORITY_TONE[n.priority]}>{n.priority === 'urgent' ? 'Urgent' : 'Important'}</Badge>}{n.needsAck && <Badge tone="accent">Acknowledge</Badge>}</span>
+                  {n.summary && <span className="block truncate text-[0.75rem] text-fg-muted">{n.summary}</span>}
                   <span className="block truncate text-[0.6875rem] text-fg-subtle" suppressHydrationWarning>{n.author ? `From ${n.author}${n.authorLevel ? `, ${n.authorLevel}` : ''}` : 'From HR'} · {relative(n.publishedAt)}{n.read ? '' : ' · Unread'}</span>
                 </span>
               </Link>

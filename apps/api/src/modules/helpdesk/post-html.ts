@@ -44,7 +44,7 @@ export function safePostHtml(html: string): string {
       // Links open in a new tab; a link to anything but a web page, email or phone number keeps only its text.
       a: (_tag, attribs) => (/^(https?:\/\/|mailto:|tel:)/i.test((attribs.href ?? '').trim())
         ? { tagName: 'a', attribs: { href: attribs.href!.trim(), target: '_blank', rel: 'noopener noreferrer' } }
-        : { tagName: 'span', attribs: {} }),
+        : { tagName: 'span', attribs: {} as Record<string, string> }),
       img: (_tag, attribs) => {
         const m = POST_IMAGE_SRC.exec((attribs.src ?? '').trim());
         const size = (v?: string) => (v && /^\d{1,4}$/.test(v) && Number(v) <= 2000 ? v : undefined);

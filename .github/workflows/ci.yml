@@ -146,7 +146,7 @@ jobs:
           node apps/api/dist/main.js > api.log 2>&1 &
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
           pnpm e2e:workspace-redesign
-      - name: Issue 102 end-to-end flow (menu management, no self notices, Requests & leave for HR, master data)
+      - name: Issue 102 and rich announcements end-to-end flows (menus, Requests & leave for HR, Diwali post with email)
         # On a fresh demo workspace: the flow changes the menus and puts them back, and raises a request.
         run: |
           pkill -f "dist/main.js" || true
@@ -154,6 +154,7 @@ jobs:
           node apps/api/dist/main.js > api.log 2>&1 &
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
           pnpm e2e:feedback-102
+          pnpm e2e:rich-announcements
       - name: Role-based Home and notification center end-to-end flow
         # On a fresh demo workspace: the flow punches the operator in and out, assigns a course and adds an HR Workspace.
         run: |

@@ -260,7 +260,7 @@ export class HomeService {
           const who = by.get(a.id) ?? null;
           const level = who ? levels.get(who) : undefined;
           return {
-            id: a.id as string, title: a.title as string, priority: (a.priority as string) ?? 'normal', category: (a.category as string | null) ?? null, publishedAt: iso(a.publishedAt),
+            id: a.id as string, title: a.title as string, summary: (a.summary as string | undefined) ?? '', theme: (a.theme as string | undefined) ?? 'none', priority: (a.priority as string) ?? 'normal', category: (a.category as string | null) ?? null, publishedAt: iso(a.publishedAt),
             author: (a.publishedByName as string | null) ?? null, authorLevel: level ? PLATFORM_LEVEL_LABEL[level] : null, read: Boolean(a.readAt), needsAck: Boolean(a.needsAck),
           };
         }),

@@ -3,7 +3,7 @@ import { Alert, Button, buttonClass } from '@crew/ui';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRunner } from '../../../recruitment/use-runner';
-import { archiveAnnouncementAction, deleteAnnouncementAction, publishAnnouncementAction, remindAnnouncementAction, unscheduleAnnouncementAction } from '../../../helpdesk/actions';
+import { archiveAnnouncementAction, deleteAnnouncementAction, emailAnnouncementAction, publishAnnouncementAction, remindAnnouncementAction, unscheduleAnnouncementAction } from '../../../helpdesk/actions';
 import type { Announcement } from '../../../helpdesk/types';
 
 /** What HR can do with one announcement, depending on its state. */
@@ -19,6 +19,12 @@ export function ReceiptActions({ a }: { a: Announcement & { canRemind: boolean; 
         {a.status === 'published' && <Link className={buttonClass('ghost', 'sm')} href={`/announcements/${a.id}`}>See it as employees do</Link>}
         {a.status === 'draft' && <Button data-feature="announcements.publish" size="sm" loading={pending} onClick={() => confirm(`Publish "${a.title}" now and notify ${a.audienceLabel}?`) && run(() => publishAnnouncementAction(a.id))}>Publish now</Button>}
         {a.status === 'scheduled' && <Button size="sm" variant="secondary" loading={pending} onClick={() => run(() => unscheduleAnnouncementAction(a.id))}>Unschedule</Button>}
+        {a.status === 'published' && (
+          <Button size="sm" variant="secondary" loading={pending} data-testid="announcement-email-now"
+            onClick={() => confirm(a.emailedVersion === a.version ? 'Email it to anyone in the audience who has not had this version by email yet?' : `Email "${a.title}" to everyone in the audience now?`) && run(() => emailAnnouncementAction(a.id))}>
+            {a.emailedAt ? 'Email anyone not emailed yet' : 'Email it to everyone'}
+          </Button>
+        )}
         {a.status === 'published' && a.requiresAck && (
           <Button size="sm" variant="secondary" loading={pending} disabled={!a.canRemind} title={a.canRemind ? undefined : 'You can remind people once an hour'} onClick={() => run(() => remindAnnouncementAction(a.id))}>Remind those who have not acknowledged</Button>
         )}

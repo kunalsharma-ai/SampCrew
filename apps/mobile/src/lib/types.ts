@@ -120,12 +120,27 @@ export interface Notification {
   actorName?: string | null;
   updatedAt?: string;
 }
+export interface AnnouncementFile { id: string; name: string; type: string; size: number; href: string }
 export interface Announcement {
   id: string;
+  /** The subject. */
   title: string;
+  summary?: string;
   body: string;
+  /** Rich text, cleaned on the server (older announcements have only plain text). */
+  html?: string | null;
+  theme?: import('@crew/contracts').AnnouncementTheme;
+  cover?: AnnouncementFile | null;
+  /** Signed links for the cover and pictures, by file id (relative to the server). */
+  media?: Record<string, string>;
+  files?: AnnouncementFile[];
+  category?: string;
+  categoryLabel?: string;
+  priority?: 'normal' | 'important' | 'urgent';
   pinned: boolean;
   requiresAck: boolean;
+  needsAck?: boolean;
+  acknowledgedEarlierAt?: string | null;
   publishedAt: string;
   publishedByName: string | null;
   readAt: string | null;

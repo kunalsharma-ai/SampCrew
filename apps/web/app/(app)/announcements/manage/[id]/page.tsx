@@ -1,19 +1,26 @@
-import { Alert, Badge, Card, CardBody, CardHeader, PageHeader, Stat, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
+import { Alert, Badge, Card, CardHeader, PageHeader, Stat, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { RichTextView } from '@/components/rich-text';
+import { PostArticle } from '@/components/announcements/post';
 import { load } from '@/lib/api';
 import { ANN_PRIORITY_LABEL, ANN_PRIORITY_TONE, ANN_STATUS_LABEL, ANN_STATUS_TONE, dateTime } from '../../../helpdesk/labels';
 import type { Announcement } from '../../../helpdesk/types';
-import { AnnouncementFiles } from '../../announcement-files';
 import { ReceiptActions } from './receipt-actions';
 
 export const metadata: Metadata = { title: 'Read receipts' };
 
+const EMAIL_LABEL = { queued: 'On the way', sent: 'Sent', failed: 'Failed', not_sent: 'Email not set up' } as const;
+const EMAIL_TONE = { queued: 'info', sent: 'success', failed: 'danger', not_sent: 'warning' } as const;
+
 interface Detail extends Announcement {
-  people: { employeeId: string | null; membershipId: string; name: string; departmentName: string | null; readAt: string | null; acknowledgedAt: string | null; acknowledgedEarlierAt: string | null }[];
+  people: {
+    employeeId: string | null; membershipId: string; name: string; departmentName: string | null; readAt: string | null; acknowledgedAt: string | null; acknowledgedEarlierAt: string | null;
+    email: { status: 'queued' | 'sent' | 'failed' | 'not_sent'; version: number; error: string | null; sentAt: string | null } | null;
+  }[];
   remindedAt: string | null;
   canRemind: boolean;
+  canEmail: boolean;
+  emailCounts: { queued: number; sent: number; failed: number; not_sent: number };
 }
 
 /** One announcement for HR: who it reaches, who has read and acknowledged it, and what can be done next. */
@@ -36,19 +43,17 @@ export default async function ReceiptsPage({ params, searchParams }: { params: P
           <Stat label="Audience" value={a.people.length} hint="People it is addressed to now" />
           <Stat label="Read" value={read} />
           {a.requiresAck && <Stat label="Acknowledged" value={acked} hint={`${a.people.length - acked} still to acknowledge`} />}
+          {(a.sendEmail || a.emailedAt) && <Stat label="Emailed" value={a.emailCounts.sent} hint={`${a.emailCounts.queued} on the way · ${a.emailCounts.failed + a.emailCounts.not_sent} not delivered`} />}
           <Stat label="Version" value={a.version} hint={a.editedAt ? `Edited ${dateTime(a.editedAt)}${a.editedByName ? ` by ${a.editedByName}` : ''}` : 'Not edited'} />
         </div>
-        <Card>
-          <CardHeader title="Message" action={<div className="flex flex-wrap gap-1.5"><Badge tone={ANN_STATUS_TONE[a.status]}>{ANN_STATUS_LABEL[a.status]}</Badge><Badge>{a.categoryLabel}</Badge>{a.priority !== 'normal' && <Badge tone={ANN_PRIORITY_TONE[a.priority]}>{ANN_PRIORITY_LABEL[a.priority]}</Badge>}</div>} />
-          <CardBody className="grid gap-3">
-            {a.html ? <RichTextView html={a.html} /> : <div className="whitespace-pre-wrap text-[0.8125rem]">{a.body}</div>}
-            <AnnouncementFiles files={a.files} />
-          </CardBody>
-        </Card>
+        <div className="grid gap-2">
+          <div className="flex flex-wrap gap-1.5"><Badge tone={ANN_STATUS_TONE[a.status]}>{ANN_STATUS_LABEL[a.status]}</Badge>{a.priority !== 'normal' && <Badge tone={ANN_PRIORITY_TONE[a.priority]}>{ANN_PRIORITY_LABEL[a.priority]}</Badge>}{a.sendEmail && <Badge tone="info">Also emailed</Badge>}</div>
+          <PostArticle post={a} />
+        </div>
         <Card>
           <CardHeader title="People" />
           <Table>
-            <THead><tr><TH>Name</TH><TH>Department</TH><TH>Read</TH>{a.requiresAck && <TH>Acknowledged</TH>}</tr></THead>
+            <THead><tr><TH>Name</TH><TH>Department</TH><TH>Read</TH>{a.requiresAck && <TH>Acknowledged</TH>}{(a.sendEmail || a.emailedAt) && <TH>Email</TH>}</tr></THead>
             <TBody>
               {a.people.map((p) => (
                 <TR key={p.membershipId}>
@@ -56,6 +61,9 @@ export default async function ReceiptsPage({ params, searchParams }: { params: P
                   <TD className="text-fg-muted">{p.departmentName ?? '–'}</TD>
                   <TD>{p.readAt ? dateTime(p.readAt) : <Badge>Not yet</Badge>}</TD>
                   {a.requiresAck && <TD>{p.acknowledgedAt ? dateTime(p.acknowledgedAt) : p.acknowledgedEarlierAt ? <Badge tone="warning">Earlier version only</Badge> : <Badge tone="warning">Not yet</Badge>}</TD>}
+                  {(a.sendEmail || a.emailedAt) && (
+                    <TD>{!p.email ? <Badge>Not emailed</Badge> : <span title={p.email.error ?? undefined}><Badge tone={EMAIL_TONE[p.email.status]}>{EMAIL_LABEL[p.email.status]}</Badge>{p.email.version < a.version && <span className="ml-1 text-xs text-fg-muted">v{p.email.version}</span>}</span>}</TD>
+                  )}
                 </TR>
               ))}
             </TBody>
