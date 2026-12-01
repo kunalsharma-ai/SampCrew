@@ -66424,6 +66424,11 @@
                     "minLength": 3,
                     "maxLength": 200
                   },
+                  "summary": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 300
+                  },
                   "body": {
                     "default": "",
                     "type": "string",
@@ -66434,12 +66439,44 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "maxLength": 100000
+                        "maxLength": 300000
                       },
                       {
                         "type": "null"
                       }
                     ]
+                  },
+                  "coverFileId": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "theme": {
+                    "default": "none",
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "diwali",
+                      "festive",
+                      "celebration",
+                      "holiday",
+                      "winter",
+                      "company",
+                      "wellbeing",
+                      "safety"
+                    ]
+                  },
+                  "sendEmail": {
+                    "default": false,
+                    "type": "boolean"
                   },
                   "audience": {
                     "default": null,
@@ -66748,6 +66785,330 @@
         }
       }
     },
+    "/api/v1/announcements/templates": {
+      "get": {
+        "tags": [
+          "Announcements"
+        ],
+        "summary": "Templates to start an announcement from: the workspace’s own, then the ready ones (Diwali, Holi, Christmas, holidays, events ...)",
+        "description": "Requires permission `announcements:manage`.\n\nRequires plan feature `announcements`.",
+        "operationId": "Announcements_templates",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Announcements"
+        ],
+        "summary": "Save a template (subject, summary, rich body, theme, cover) for later announcements",
+        "description": "Requires permission `announcements:manage`.\n\nRequires plan feature `announcements`.",
+        "operationId": "Announcements_createTemplate",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 80
+                  },
+                  "description": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 200
+                  },
+                  "summary": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "html": {
+                    "type": "string",
+                    "maxLength": 300000
+                  },
+                  "category": {
+                    "default": "general",
+                    "type": "string",
+                    "enum": [
+                      "general",
+                      "policy",
+                      "event",
+                      "holiday",
+                      "celebration",
+                      "safety",
+                      "benefits",
+                      "it",
+                      "other"
+                    ]
+                  },
+                  "priority": {
+                    "default": "normal",
+                    "type": "string",
+                    "enum": [
+                      "normal",
+                      "important",
+                      "urgent"
+                    ]
+                  },
+                  "theme": {
+                    "default": "none",
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "diwali",
+                      "festive",
+                      "celebration",
+                      "holiday",
+                      "winter",
+                      "company",
+                      "wellbeing",
+                      "safety"
+                    ]
+                  },
+                  "coverFileId": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "name",
+                  "title",
+                  "html"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/announcements/templates/{id}": {
+      "put": {
+        "tags": [
+          "Announcements"
+        ],
+        "summary": "Change a saved template (announcements made from it do not change)",
+        "description": "Requires permission `announcements:manage`.\n\nRequires plan feature `announcements`.",
+        "operationId": "Announcements_updateTemplate",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 80
+                  },
+                  "description": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 200
+                  },
+                  "summary": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "html": {
+                    "type": "string",
+                    "maxLength": 300000
+                  },
+                  "category": {
+                    "default": "general",
+                    "type": "string",
+                    "enum": [
+                      "general",
+                      "policy",
+                      "event",
+                      "holiday",
+                      "celebration",
+                      "safety",
+                      "benefits",
+                      "it",
+                      "other"
+                    ]
+                  },
+                  "priority": {
+                    "default": "normal",
+                    "type": "string",
+                    "enum": [
+                      "normal",
+                      "important",
+                      "urgent"
+                    ]
+                  },
+                  "theme": {
+                    "default": "none",
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "diwali",
+                      "festive",
+                      "celebration",
+                      "holiday",
+                      "winter",
+                      "company",
+                      "wellbeing",
+                      "safety"
+                    ]
+                  },
+                  "coverFileId": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "name",
+                  "title",
+                  "html"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Announcements"
+        ],
+        "summary": "Delete a saved template",
+        "description": "Requires permission `announcements:manage`.\n\nRequires plan feature `announcements`.",
+        "operationId": "Announcements_removeTemplate",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/announcements/files": {
       "post": {
         "tags": [
@@ -66892,6 +67253,11 @@
                     "minLength": 3,
                     "maxLength": 200
                   },
+                  "summary": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 300
+                  },
                   "body": {
                     "default": "",
                     "type": "string",
@@ -66902,12 +67268,44 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "maxLength": 100000
+                        "maxLength": 300000
                       },
                       {
                         "type": "null"
                       }
                     ]
+                  },
+                  "coverFileId": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "theme": {
+                    "default": "none",
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "diwali",
+                      "festive",
+                      "celebration",
+                      "holiday",
+                      "winter",
+                      "company",
+                      "wellbeing",
+                      "safety"
+                    ]
+                  },
+                  "sendEmail": {
+                    "default": false,
+                    "type": "boolean"
                   },
                   "audience": {
                     "default": null,
@@ -67229,6 +67627,46 @@
             }
           }
         },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/announcements/{id}/email": {
+      "post": {
+        "tags": [
+          "Announcements"
+        ],
+        "summary": "Email a published announcement (with its pictures and attachments) to everyone in its audience who has not had this version by email",
+        "description": "Requires permission `announcements:manage`.\n\nRequires plan feature `announcements`.",
+        "operationId": "Announcements_email",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success"
