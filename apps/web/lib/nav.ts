@@ -432,7 +432,7 @@ export function myDayNav(nav: NavGroup[], me: Pick<Me, 'sections' | 'menu'>): Na
     ...g,
     items: g.items.flatMap((i): NavItem[] => {
       // Dashboard opens the person's own day (/my-day) while they are in My Day.
-      if (i.href === '/') return [{ ...i, href: '/my-day', label: i.employeeLabel ?? i.label }];
+      if (i.href === '/') return [{ ...i, href: '/my-day' }];
       if (!i.children) return mine(i.href) ? [i] : [];
       const kids = i.children.filter((c) => mine(c.href));
       // An HR parent (Recruitment, Learning administration) never shows in My Day: its personal pages stand alone.
