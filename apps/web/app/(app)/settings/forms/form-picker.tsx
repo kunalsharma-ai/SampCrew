@@ -1,8 +1,9 @@
 'use client';
 import { FORM_AREA_LABEL, FORM_AREAS, FORM_LEVEL_LABEL, type FormKey, type FormSummary } from '@crew/contracts';
-import { cn, Input } from '@crew/ui';
+import { cn, Input, Select } from '@crew/ui';
 import { Search } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 
 const LEVEL_SHORT = { super: 'Super', hr: 'HR', employee: 'Employee' } as const;
@@ -13,13 +14,25 @@ const LEVEL_SHORT = { super: 'Super', hr: 'HR', employee: 'Employee' } as const;
  */
 export function FormPicker({ forms, current }: { forms: FormSummary[]; current: FormKey }) {
   const [q, setQ] = useState('');
+  const router = useRouter();
   const groups = useMemo(() => {
     const term = q.trim().toLowerCase();
     const hit = (f: FormSummary) => !term || `${f.label} ${f.where} ${f.usedBy}`.toLowerCase().includes(term);
     return FORM_AREAS.map((a) => ({ area: a, forms: forms.filter((f) => f.area === a && hit(f)) })).filter((g) => g.forms.length);
   }, [forms, q]);
   return (
-    <nav aria-label="Forms" className="grid min-w-0 content-start gap-4 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto lg:pr-1" data-testid="form-picker">
+    <>
+    {/* On a phone or small tablet a list of every form would push the editor far down: one dropdown instead. */}
+    <label className="grid gap-1.5 lg:hidden" data-testid="form-picker-compact">
+      <span className="text-[0.8125rem] font-medium text-fg">Form to set up</span>
+      <Select value={current} onChange={(e) => router.push(`/settings/forms?form=${e.target.value}`)} aria-label="Form to set up">
+        {FORM_AREAS.map((a) => {
+          const inArea = forms.filter((f) => f.area === a);
+          return inArea.length ? <optgroup key={a} label={FORM_AREA_LABEL[a]}>{inArea.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}</optgroup> : null;
+        })}
+      </Select>
+    </label>
+    <nav aria-label="Forms" className="hidden min-w-0 lg:grid content-start gap-4 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto lg:pr-1" data-testid="form-picker">
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-subtle" aria-hidden />
         <Input aria-label="Find a form" placeholder={`Find a form (${forms.length} forms)`} value={q} onChange={(e) => setQ(e.target.value)} className="pl-9" data-testid="form-search" />
@@ -53,5 +66,6 @@ export function FormPicker({ forms, current }: { forms: FormSummary[]; current: 
       ))}
       {!groups.length && <p className="px-1 text-[0.8125rem] text-fg-muted">No form matches “{q}”.</p>}
     </nav>
+    </>
   );
 }

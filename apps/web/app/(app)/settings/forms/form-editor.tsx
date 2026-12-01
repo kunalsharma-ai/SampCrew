@@ -229,7 +229,7 @@ function FormHero({ view, stats, status, onPreview }: { view: FormView; stats: {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <div className="text-[0.6875rem] font-semibold uppercase tracking-wider text-accent">You are setting up</div>
-          <h2 className="mt-1 text-xl font-semibold text-fg">{view.form.label} form</h2>
+          <h2 className="mt-1 text-xl font-semibold text-fg">{/form\b/i.test(view.form.label) ? view.form.label : `${view.form.label} form`}</h2>
           <p className="mt-1 max-w-2xl text-[0.8125rem] text-fg-muted">{view.form.where}</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {view.form.levels.map((l) => <Badge key={l} tone="accent">{FORM_LEVEL_LABEL[l]}</Badge>)}

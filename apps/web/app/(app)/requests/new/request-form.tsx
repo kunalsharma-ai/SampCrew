@@ -223,10 +223,10 @@ export function RequestForm({ options, categories, initial, today, fromCard = fa
           </div>
           <dl className="grid gap-3 p-4 text-[0.8125rem]">
             <div><dt className="text-xs text-fg-subtle">When</dt><dd className="font-medium text-fg" data-testid="request-when">{when || 'Choose the date'}</dd></div>
-            {cat.kind === 'wfh' && workLocation.trim() && <div><dt className="text-xs text-fg-subtle">Work location</dt><dd className="break-words font-medium text-fg">{workLocation}</dd></div>}
+            {cat.kind === 'wfh' && workLocation.trim() && <div><dt className="text-xs text-fg-subtle">{form.label('workLocation', 'Work location')}</dt><dd className="break-words font-medium text-fg">{workLocation}</dd></div>}
             {cat.kind === 'comp_off' && extraHours && <div><dt className="text-xs text-fg-subtle">Extra hours worked</dt><dd className="font-medium text-fg">{extraHours} h</dd></div>}
             {correction && <div><dt className="text-xs text-fg-subtle">Correction</dt><dd className="font-medium text-fg">{REQUEST_CORRECTION_LABELS[correction]}</dd></div>}
-            <div><dt className="text-xs text-fg-subtle">Reason</dt><dd className="line-clamp-3 break-words text-fg">{reason || <span className="text-fg-subtle">Not written yet</span>}</dd></div>
+            {form.show('reason') && <div><dt className="text-xs text-fg-subtle">{form.label('reason', 'Reason')}</dt><dd className="line-clamp-3 break-words text-fg">{reason || <span className="text-fg-subtle">Not written yet</span>}</dd></div>}
             <div><dt className="text-xs text-fg-subtle">How it is approved</dt><dd className="text-fg">{REQUEST_WORKFLOW_LABELS[cat.workflow]}</dd></div>
             <div><dt className="mb-1.5 text-xs text-fg-subtle">Goes to</dt><dd><PickedSummary value={picked} onChange={setPicked} /></dd></div>
           </dl>
