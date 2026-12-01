@@ -1,3 +1,4 @@
+import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { leaveStatus } from '../../src/lib/labels';
@@ -114,10 +115,10 @@ function LeaveBody() {
               title={`${r.leaveTypeName}, ${r.days} day${r.days === '1.00' ? '' : 's'}`}
               subtitle={`${fmt.date(r.startDate)}${r.endDate !== r.startDate ? ` to ${fmt.date(r.endDate)}` : ''}${r.reason ? ` · ${r.reason}` : ''}${authorityText(r)}`}
               right={
-                <Row>
+                <View style={{ alignItems: 'flex-end', gap: 6 }}>
                   <Badge tone={s.tone}>{s.label}</Badge>
                   {(r.status === 'pending' || (r.status === 'approved' && r.startDate > today)) && hasFeature('leave.cancel') && <Button title="Cancel" kind="secondary" onPress={() => cancel(r.id)} />}
-                </Row>
+                </View>
               }
             />
           );

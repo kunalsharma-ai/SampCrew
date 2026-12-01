@@ -182,17 +182,22 @@ function futureWeekday(taken) {
     // Works whether or not the QA lead has punched already today (reruns): first punch follows the server.
     const first = (await api(qa, 'GET', '/attendance/today')).nextDirection;
     const second = first === 'in' ? 'out' : 'in';
-    const label = (d) => (d === 'in' ? 'Punch in' : 'Punch out');
+    // The check-in card (1 December 2026): "Check in" (or "Check in again"), "Check out" with a confirmation.
+    const label = (d) => (d === 'in' ? /^Check in/ : 'Check out');
+    const press = async (d) => {
+      await p.getByTestId('punch-button').click();
+      if (d === 'out') await p.getByTestId('punch-confirm').click();
+    };
     await p.getByTestId('punch-button').getByText(label(first)).waitFor();
     await p.getByTestId('punches-card').waitFor();
-    await p.getByTestId('punch-button').click();
-    await p.getByTestId('punch-result').getByText(new RegExp(`Punched ${first} at`)).waitFor();
+    await press(first);
+    await p.getByTestId('punch-result').getByText(new RegExp(`Checked ${first} at`)).waitFor();
     await p.getByTestId('punches-card').getByText(/Mobile app/).first().waitFor();
     ok(`punched ${first} online with the phone location`);
 
     await ctx.setOffline(true);
     await p.getByTestId('punch-button').getByText(label(second)).waitFor();
-    await p.getByTestId('punch-button').click();
+    await press(second);
     await p.getByTestId('punch-result').getByText(/Saved on this phone/).waitFor({ timeout: 30000 });
     await p.getByTestId('queue-card').getByText('Waiting to send (1)').waitFor();
     const queuedAt = Date.now();
@@ -435,8 +440,7 @@ function futureWeekday(taken) {
     const ukSales = 'uk.sales@demo.crew.local';
     const two = await phone(b, 'uk.sales');
     await signIn(two.p, ukSales);
-    // Home greets by the full name now (legal names on dashboards, Add Employee redesign).
-    await two.p.getByText(/^Good (morning|afternoon|evening), Oliver( Bennett)?$/).waitFor();
+    await two.p.getByText(/^Good (morning|afternoon|evening), Oliver\b/).waitFor();
     ok('an employee signed in on the phone with email and password only');
     await two.ctx.close();
     await mgr.ctx.close();

@@ -6,7 +6,11 @@ import { Pressable, View } from 'react-native';
 import { useBadges } from '../../src/lib/badges';
 import { dayStatus, leaveStatus } from '../../src/lib/labels';
 import { useMobileApp } from '../../src/lib/mobile-app';
+import { dashboardLevelOf, useDashboardDesign, widgetDesign } from '../../src/lib/company-settings';
+import { dayPunches, dayView } from '../../src/lib/punch';
 import { useSession } from '../../src/lib/session';
+import { usePunch } from '../../src/lib/use-punch';
+import { PunchCard, useDayView } from '../../src/ui/punch-card';
 import type { Announcement, AppraisalBrief, AttendanceRange, Balance, Conversation, EmployeeDocument, InboxItem, LearningAssignment, LeaveRequest, MyRewards, Notification, TaskCounts, TeamAttendance, Today } from '../../src/lib/types';
 import { Badge, Button, Card, CardTitle, DemoBanner, Empty, fmt, Hero, ListItem, Meter, Notice, QuickActions, Screen, Text, Tile, TileGrid, useLoad, useReloadOnFocus, useTheme } from '../../src/ui';
 import { CountBadge, Icon, IconRow, MODULE_TONE, Section, SkeletonCard } from '../../src/ui/kit';
@@ -38,7 +42,12 @@ export default function Home() {
   const badges = useBadges();
   const router = useRouter();
   const t = useTheme();
-  const widgets = app?.widgets.map((w) => w.key) ?? [];
+  // The company's dashboard design (Admin Control Centre > Dashboard cards): removed cards are not drawn, renamed ones
+  // carry the company's name and colour. It follows changes within seconds (see useDashboardDesign).
+  const design = useDashboardDesign();
+  const dLevel = dashboardLevelOf(me?.levels);
+  const dsg = (k: string) => widgetDesign(design, dLevel, k);
+  const widgets = (app?.widgets.map((w) => w.key) ?? []).filter((k) => !dsg(k).hidden);
   const on = (k: string) => widgets.includes(k);
   const isEmployee = !!me?.employee;
   const tz = me?.tenant.timezone;
@@ -81,24 +90,23 @@ export default function Home() {
   const openLearning = data?.learning?.filter((a) => a.status === 'assigned' || a.status === 'in_progress') ?? [];
   const day = data?.today?.day;
   const go = (route: string) => router.push(route as never);
+  // Check in, breaks and check out right on Home (the attendance.today widget), the same card as on Attendance.
+  const punchNow = usePunch({ timeZone: data?.today?.timeZone, reload });
+  const view = useDayView((now) => dayView(dayPunches(data?.today?.punches ?? [], queue.pending), data?.today?.shift ?? null, now, data?.today?.state), [data?.today, queue.pending]);
 
   const tile = (k: string) => {
     if (!data) return null;
     switch (k) {
-      case 'attendance.today':
-        return data.today && (
-          <Tile key={k} testID="tile-today" tone="violet" icon="time" value={day ? (dayStatus[day.status] ?? day.status) : data.today.nextDirection === 'in' ? 'Not in' : 'In'} label="Today" hint={data.today.shift ? `${data.today.shift.start} to ${data.today.shift.end}` : 'No shift planned'} onPress={() => go('/attendance')} />
-        );
       case 'approvals.pending':
-        return data.inbox && <Tile key={k} testID="tile-approvals" tone="teal" icon="checkmark-done" value={String(data.inbox.length)} label="Approvals" hint="Waiting for you" onPress={() => go('/approvals')} />;
+        return data.inbox && <Tile key={k} testID="tile-approvals" tone="teal" color={dsg(k).color} icon="checkmark-done" value={String(data.inbox.length)} label={dsg(k).label ?? 'Approvals'} hint="Waiting for you" onPress={() => go('/approvals')} />;
       case 'leave.balance':
-        return data.balances && <Tile key={k} testID="tile-leave" tone="orange" icon="sunny" value={String(Number((leaveDays ?? 0).toFixed(1)))} label="Leave days left" hint={`${data.balances.length} leave type${data.balances.length === 1 ? '' : 's'}`} onPress={() => go('/leave')} />;
+        return data.balances && <Tile key={k} testID="tile-leave" tone="orange" color={dsg(k).color} icon="sunny" value={String(Number((leaveDays ?? 0).toFixed(1)))} label={dsg(k).label ?? 'Leave days left'} hint={`${data.balances.length} leave type${data.balances.length === 1 ? '' : 's'}`} onPress={() => go('/leave')} />;
       case 'notifications.unread':
-        return data.notes && <Tile key={k} testID="tile-notifications" tone="blue" icon="notifications" value={String(data.notes.unread)} label="Unread" hint="Notifications" onPress={() => go('/notifications')} />;
+        return data.notes && <Tile key={k} testID="tile-notifications" tone="blue" color={dsg(k).color} icon="notifications" value={String(data.notes.unread)} label={dsg(k).label ?? 'Unread'} hint="Notifications" onPress={() => go('/notifications')} />;
       case 'learning.assigned':
-        return data.learning && <Tile key={k} testID="tile-learning" tone="green" icon="school" value={String(openLearning.length)} label="Courses to do" hint={openLearning.some((a) => a.overdue) ? 'Some are overdue' : 'Assigned to you'} onPress={() => go('/learning')} />;
+        return data.learning && <Tile key={k} testID="tile-learning" tone="green" color={dsg(k).color} icon="school" value={String(openLearning.length)} label={dsg(k).label ?? 'Courses to do'} hint={openLearning.some((a) => a.overdue) ? 'Some are overdue' : 'Assigned to you'} onPress={() => go('/learning')} />;
       case 'attendance.team':
-        return data.team && <Tile key={k} testID="tile-team" tone="pink" icon="people" value={`${(data.team.summary.present ?? 0) + (data.team.summary.in_progress ?? 0)}/${data.team.summary.total ?? 0}`} label="In today" hint={`${data.team.summary.late ?? 0} late · ${data.team.summary.on_leave ?? 0} on leave`} onPress={() => go('/attendance/team')} />;
+        return data.team && <Tile key={k} testID="tile-team" tone="pink" color={dsg(k).color} icon="people" value={`${(data.team.summary.present ?? 0) + (data.team.summary.in_progress ?? 0)}/${data.team.summary.total ?? 0}`} label={dsg(k).label ?? 'In today'} hint={`${data.team.summary.late ?? 0} late · ${data.team.summary.on_leave ?? 0} on leave`} onPress={() => go('/attendance/team')} />;
       default:
         return null;
     }
@@ -109,24 +117,31 @@ export default function Home() {
     switch (k) {
       case 'attendance.today':
         return data.today && (
-          <View key={k} style={{ gap: 12 }}>
-          <Card testID="home-today">
-            <CardTitle right={data.today.day && <Badge>{dayStatus[data.today.day.status] ?? data.today.day.status}</Badge>} help="home.today">Today</CardTitle>
-            <Text muted size={14}>
-              {data.today.shift ? `${data.today.shift.name}, ${data.today.shift.start} to ${data.today.shift.end}` : 'No shift planned'}
-              {data.today.holidayName ? ` · ${data.today.holidayName}` : ''}
-              {data.today.state === 'on_break' ? ' · on a break' : ''}
-            </Text>
-            <Button title={data.today.state === 'on_break' ? 'End break' : data.today.nextDirection === 'in' ? 'Punch in' : 'Punch out'} onPress={() => go('/attendance')} />
-          </Card>
-          {/* The same colour-coded month as the Attendance tab (1 December 2026). */}
-          {isEmployee && <AttendanceMonthCard testID="home-attendance-calendar" title={`${fmt.month(month)} at a glance`} />}
+          <View key={k} testID="home-today" style={{ gap: 8 }}>
+            <PunchCard
+              testID="home-punch-card"
+              view={view}
+              timeZone={data.today.timeZone}
+              shiftName={data.today.shift ? `${data.today.shift.name}, ${data.today.shift.start} to ${data.today.shift.end}` : null}
+              breaksOn={has('attendance.breaks')}
+              punchOn={has('attendance.punch')}
+              busy={punchNow.busy}
+              pressed={punchNow.pressed}
+              result={punchNow.result}
+              onPunch={(kind, direction) => void punchNow.run(kind, direction)}
+              waiting={queue.pending.length}
+            />
+            {(data.today.holidayName || (day && day.status !== 'in_progress')) ? (
+              <Notice tone="info">{[data.today.holidayName, day ? `Today: ${dayStatus[day.status] ?? day.status}` : null].filter(Boolean).join(' · ')}</Notice>
+            ) : null}
+            {/* The same colour-coded month as the Attendance tab (1 December 2026). */}
+            {isEmployee && <AttendanceMonthCard testID="home-attendance-calendar" title={`${fmt.month(month)} at a glance`} />}
           </View>
         );
       case 'attendance.summary':
         return data.monthDays && (
           <Card key={k} testID="home-month">
-            <CardTitle>{fmt.month(month)}</CardTitle>
+            <CardTitle color={dsg(k).color}>{dsg(k).label ?? fmt.month(month)}</CardTitle>
             <Meter label="Days present" value={data.monthDays.summary.present} max={Math.max(1, data.monthDays.days.filter((d) => !['weekly_off', 'holiday'].includes(d.status)).length)} caption={`${data.monthDays.summary.present} present · ${data.monthDays.summary.late} late`} />
             <Text muted size={13}>{`${hours(data.monthDays.summary.workedMinutes)} worked · ${data.monthDays.summary.absent} absent · ${data.monthDays.summary.onLeave} on leave`}</Text>
             <Button title="My attendance" kind="secondary" onPress={() => go('/attendance/history')} />
@@ -136,7 +151,7 @@ export default function Home() {
       case 'approvals.pending':
         return data.inbox && data.inbox.length > 0 && (
           <Card key={k}>
-            <CardTitle help="home.approvals">Waiting for your approval</CardTitle>
+            <CardTitle help="home.approvals" color={dsg(k).color}>{dsg(k).label ?? 'Waiting for your approval'}</CardTitle>
             <Text muted size={14}>{`${data.inbox.length} request${data.inbox.length === 1 ? '' : 's'}`}</Text>
             <Button title="Review requests" kind="secondary" onPress={() => go('/approvals')} testID="home-approvals" />
           </Card>
@@ -144,7 +159,7 @@ export default function Home() {
       case 'leave.pending':
         return data.requests && pendingLeave.length > 0 && (
           <Card key={k} testID="home-leave-pending">
-            <CardTitle>Leave waiting for approval</CardTitle>
+            <CardTitle color={dsg(k).color}>{dsg(k).label ?? 'Leave waiting for approval'}</CardTitle>
             {pendingLeave.slice(0, 3).map((r) => (
               <ListItem key={r.id} title={r.leaveTypeName} subtitle={`${fmt.date(r.startDate)}${r.endDate !== r.startDate ? ` to ${fmt.date(r.endDate)}` : ''} · ${r.days} day${r.days === '1' ? '' : 's'}`} right={<Badge tone={leaveStatus[r.status]?.tone}>{leaveStatus[r.status]?.label ?? r.status}</Badge>} onPress={() => go('/leave')} />
             ))}
@@ -153,7 +168,7 @@ export default function Home() {
       case 'tasks.pending':
         return (data.taskCounts || data.appraisals?.some((a) => a.stage === 'self') || data.rewards?.rewards.length) ? (
           <Card key={k} testID="home-workspace">
-            <CardTitle help="home.workspace">My workspace</CardTitle>
+            <CardTitle help="home.workspace" color={dsg(k).color}>{dsg(k).label ?? 'My workspace'}</CardTitle>
             {data.taskCounts && (
               <ListItem
                 testID="home-tasks"
@@ -180,7 +195,7 @@ export default function Home() {
       case 'chat.recent':
         return data.chats && (
           <Card key={k} testID="home-chats">
-            <CardTitle right={badges.chat ? <CountBadge n={badges.chat} /> : undefined}>Recent messages</CardTitle>
+            <CardTitle right={badges.chat ? <CountBadge n={badges.chat} /> : undefined} color={dsg(k).color}>{dsg(k).label ?? 'Recent messages'}</CardTitle>
             {data.chats.items.length === 0 && <Empty>No conversations yet.</Empty>}
             {data.chats.items.slice(0, 3).map((c) => (
               <IconRow key={c.id} icon={c.kind === 'direct' ? 'person' : 'people'} tone="blue" title={c.title} subtitle={c.lastMessage ? `${c.lastMessage.body || 'Attachment'} · ${fmt.dateTime(c.lastMessage.at)}` : undefined} badge={c.muted ? 0 : c.unread} onPress={() => go(`/chat/${c.id}`)} />
@@ -190,7 +205,7 @@ export default function Home() {
       case 'learning.assigned':
         return data.learning && openLearning.length > 0 && (
           <Card key={k} testID="home-learning">
-            <CardTitle>Learning to do</CardTitle>
+            <CardTitle color={dsg(k).color}>{dsg(k).label ?? 'Learning to do'}</CardTitle>
             {openLearning.slice(0, 3).map((a) => (
               <IconRow key={a.id} icon="school" tone="green" title={a.courseTitle} subtitle={a.dueOn ? `Due ${fmt.date(a.dueOn)}` : 'No due date'} right={a.overdue ? <Badge tone="danger">Overdue</Badge> : undefined} onPress={() => go('/learning')} />
             ))}
@@ -199,7 +214,7 @@ export default function Home() {
       case 'announcements.latest':
         return data.news && (
           <Card key={k} testID="home-announcements">
-            <CardTitle right={toAck > 0 ? <Badge tone="warn">{`${toAck} to acknowledge`}</Badge> : undefined} help="home.announcements">Announcements</CardTitle>
+            <CardTitle right={toAck > 0 ? <Badge tone="warn">{`${toAck} to acknowledge`}</Badge> : undefined} help="home.announcements" color={dsg(k).color}>{dsg(k).label ?? 'Announcements'}</CardTitle>
             {data.news.length === 0 && <Empty>No announcements.</Empty>}
             {data.news.slice(0, 5).map((a) => (
               <ListItem
@@ -222,7 +237,7 @@ export default function Home() {
       case 'notifications.unread':
         return data.notes && (
           <Card key={k}>
-            <CardTitle right={data.notes.unread > 0 ? <Badge tone="info">{`${data.notes.unread} unread`}</Badge> : undefined} help="home.notifications">Notifications</CardTitle>
+            <CardTitle right={data.notes.unread > 0 ? <Badge tone="info">{`${data.notes.unread} unread`}</Badge> : undefined} help="home.notifications" color={dsg(k).color}>{dsg(k).label ?? 'Notifications'}</CardTitle>
             {data.notes.items.length === 0 && <Empty>Nothing new.</Empty>}
             {data.notes.items.map((n) => (
               <ListItem key={n.id} title={n.title} subtitle={fmt.dateTime(n.createdAt)} right={!n.readAt ? <Badge tone="info">New</Badge> : undefined} />
@@ -268,6 +283,8 @@ export default function Home() {
       )}
 
       {!app || (!data && loading) ? <SkeletonCard lines={3} /> : null}
+      {/* Check in first, as on the Web Portal's My Day: the day's main action right under the greeting. */}
+      {on('attendance.today') ? card('attendance.today') : null}
       {tiles.length > 0 && <TileGrid>{tiles}</TileGrid>}
 
       {app && app.quickActions.length > 0 && (
@@ -275,7 +292,7 @@ export default function Home() {
           <Section title="Quick actions" />
           <QuickActions
             actions={app.quickActions.map((a) => ({
-              label: a.key === 'attendance.punch' && data?.today ? (data.today.nextDirection === 'out' ? 'Punch out' : 'Punch in') : a.name,
+              label: a.key === 'attendance.punch' && data?.today ? (view.state === 'on_break' ? 'End break' : view.next === 'out' ? 'Check out' : 'Check in') : a.name,
               icon: a.icon,
               tone: MODULE_TONE[a.module] ?? 'violet',
               onPress: () => go(a.route),
@@ -285,7 +302,7 @@ export default function Home() {
         </>
       )}
 
-      {widgets.map(card)}
+      {widgets.filter((k) => k !== 'attendance.today').map(card)}
       {app && app.widgets.length === 0 && app.quickActions.length === 0 && (
         <Card>
           <Text muted>Your company has not chosen anything for the Home screen yet. Use the bottom bar or More to open a module.</Text>

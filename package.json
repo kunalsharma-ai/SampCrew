@@ -50,6 +50,8 @@
     "e2e:mobile": "node e2e/mobile-flow.cjs",
     "e2e:mobile-workspace": "node e2e/mobile-workspace-flow.cjs",
     "e2e:mobile-app": "node e2e/mobile-app-flow.cjs",
+    "e2e:mobile-redesign": "node e2e/mobile-redesign-flow.cjs",
+    "e2e:mobile-layout": "node e2e/mobile-layout-audit.cjs",
     "e2e:workspace": "node e2e/workspace-flow.cjs",
     "e2e:profile-changes": "node e2e/profile-changes-flow.cjs",
     "e2e:helpdesk": "node e2e/helpdesk-flow.cjs",
