@@ -2,7 +2,7 @@
 import type { HierarchyMemberRow } from '@crew/contracts';
 import { Alert, Button, Card, CardBody, CardHeader, Dialog, EmptyState, Field, Input, Select, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { ArrowRightLeft, Search, Users } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { assignToHrWorkspaceAction } from '../actions';

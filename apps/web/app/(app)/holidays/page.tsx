@@ -2,7 +2,7 @@ import type { ScheduleCalendarDay } from '@crew/contracts';
 import { Alert, EmptyState, PageHeader, cn } from '@crew/ui';
 import { CalendarHeart, ChevronLeft, ChevronRight, PartyPopper, Sun } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { loadOptional, load } from '@/lib/api';
 import { todayIn } from '@/lib/time';
 import type { Me } from '@/lib/types';

@@ -1,5 +1,5 @@
 import { Badge, Card, CardBody, CardHeader } from '@crew/ui';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import type { LateMonth } from '@/lib/types';
 
 const deduction = (basis: string, value: string) => (basis === 'percent' ? `${value}% of the month's gross pay` : `${value} day${value === '1' ? "'s" : "s'"} pay`);

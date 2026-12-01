@@ -1,7 +1,7 @@
 'use client';
 import { Alert, Button, Card, EmptyState, Table, TBody, TD, TH, THead, TR, buttonClass } from '@crew/ui';
 import { Building2, Pencil, Plus } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { useCreateParam } from '@/lib/use-create-param';

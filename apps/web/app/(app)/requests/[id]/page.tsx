@@ -3,7 +3,7 @@ import { REQUEST_CORRECTION_LABELS, REQUEST_FORM_PROFILES, REQUEST_WORKFLOW_LABE
 import { Alert, Avatar, cn } from '@crew/ui';
 import { ArrowLeft, ArrowRight, Check, Clock3, Eye, Paperclip, X } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import { KindTile, StatusChip } from '../kind-visual';
 import { at, EVENT, Progress } from '../request-timeline';

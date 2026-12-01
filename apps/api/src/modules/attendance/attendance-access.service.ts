@@ -115,7 +115,11 @@ export class AttendanceAccessService {
    * Everyone at Super Workspace and HR Workspace level in the company, and the HR Workspaces each HR person looks
    * after. Needs no signed-in person, so background jobs can use it too.
    */
-  async levelMemberships(tx: TenantTx): Promise<{ superMemberships: Set<string>; hrMemberships: Set<string>; adminsByGroup: Map<string, Set<string>> }> {
+  levelMemberships(tx: TenantTx): Promise<{ superMemberships: Set<string>; hrMemberships: Set<string>; adminsByGroup: Map<string, Set<string>> }> {
+    return tx.memo('attendance.level_memberships', () => this.loadLevelMemberships(tx));
+  }
+
+  private async loadLevelMemberships(tx: TenantTx): Promise<{ superMemberships: Set<string>; hrMemberships: Set<string>; adminsByGroup: Map<string, Set<string>> }> {
     const levelRoles = new Map((await tx.collection('roles').find({ is_system: true, key: { $in: ['super_workspace', 'hr_workspace'] } }, { projection: { key: 1 } })).map((r) => [r.id as string, r.key as string]));
     const assignments = await tx.collection('role_assignments').find({ role_id: { $in: [...levelRoles.keys()] } }, { projection: { membership_id: 1, role_id: 1, constraints: 1 } });
     const active = new Set(await tx.collection('memberships').distinct<string>('id', { id: { $in: assignments.map((a) => a.membership_id) }, status: 'active' }));

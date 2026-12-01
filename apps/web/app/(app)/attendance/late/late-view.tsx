@@ -1,7 +1,7 @@
 'use client';
 import { Alert, Badge, Button, Card, CardHeader, Dialog, EmptyState, Field, Table, TBody, TD, TH, THead, TR, Textarea } from '@crew/ui';
 import { AlarmClock, Bell } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import type { ActionResult } from '@/lib/api';

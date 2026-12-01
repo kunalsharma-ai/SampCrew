@@ -2,7 +2,7 @@
 import { BLOCK_LABEL, type LearnerQuestion, type QuizAnswers } from '@crew/contracts';
 import { Alert, Badge, Button, Card, CardBody, CardHeader, Field, Input, Table, TBody, TD, TH, THead, TR, Textarea, buttonClass, cn } from '@crew/ui';
 import { Award, CheckCircle2, ChevronLeft, ChevronRight, Circle, Clock, ExternalLink, FileText, Lock, Paperclip, X } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { RichTextView } from '@/components/rich-text';

@@ -1,7 +1,7 @@
 'use client';
 import { Button, buttonClass, Card, Input, Select, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { CalendarClock, Download, FileCheck2, FileWarning, Filter, KanbanSquare, List, Phone, Search, UsersRound } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { NoticeBar } from '../../recruitment/crm/crm-ui';

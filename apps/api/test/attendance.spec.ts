@@ -106,6 +106,31 @@ describe('attendance', () => {
       expect(today.body.day.flags).toContain('outside_geofence');
     });
 
+    it('dates a punch at the button press (at most 20 s back), marks web breaks for the phone, and reports its timing', async () => {
+      const op = await token('operator2');
+      const where = { latitude: 18.5205, longitude: 73.8568, accuracyM: 20 };
+      const before = Date.now();
+      const first = await api(app, op).post('/attendance/punch').send({ clientEventId: 'web-test-0201', ...where, waitedMs: 5_000 });
+      expect(first.status, JSON.stringify(first.body)).toBe(201);
+      // Server-Timing tells the browser (and the slow-request log) how much of the request was the database.
+      expect(first.headers['server-timing']).toMatch(/^app;dur=[\d.]+, db;dur=[\d.]+;desc="\d+ tx \d+ cmd"$/);
+      const brk = await api(app, op).post('/attendance/punch').send({ clientEventId: 'web-test-0202', ...where, note: 'Break', waitedMs: 600_000 });
+      expect(brk.status, JSON.stringify(brk.body)).toBe(201);
+      const after = Date.now();
+      const today = await api(app, op).get('/attendance/today');
+      const [p1, p2] = today.body.punches as { at: string; direction: string; purpose: string | null }[];
+      // The wait while the location was read is taken off; a long wait is capped at 20 seconds.
+      expect(Date.parse(p1!.at)).toBeLessThanOrEqual(after - 5_000);
+      expect(Date.parse(p1!.at)).toBeGreaterThanOrEqual(before - 5_000 - 50);
+      expect(Date.parse(p2!.at)).toBeGreaterThanOrEqual(before - 20_000 - 50);
+      // Dating back never puts a punch before the one already saved: the day keeps the order the buttons were pressed.
+      expect(Date.parse(p2!.at)).toBeGreaterThan(Date.parse(p1!.at));
+      expect(p1).toMatchObject({ direction: 'in' });
+      // A break started on the web counts as a break on the phone too.
+      expect(p2).toMatchObject({ direction: 'out', purpose: 'break' });
+      expect(today.body.state).toBe('on_break');
+    });
+
     it('refuses punches outside an enforced geofence, or without a location, and audits the refusal', async () => {
       expect((await api(app, hrAdmin).put('/attendance/policies').send({ locationId: pune, geofenceMode: 'enforce', defaultShiftId: null })).status).toBe(200);
       const peer = await token('peer');

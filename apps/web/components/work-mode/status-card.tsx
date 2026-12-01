@@ -5,8 +5,8 @@ import { Building2, Home, LocateFixed, LogIn, LogOut, MapPin, Repeat, ShieldChec
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { checkpointAction } from '@/app/(app)/attendance/work-mode-actions';
-import { punchAction } from '@/app/(app)/attendance/actions';
-import { locateOnce, punchLocation } from '@/lib/locate';
+import { punch as punchNow, useAttendanceToday } from '@/lib/attendance-live';
+import { locateOnce } from '@/lib/locate';
 import { clock } from '@/lib/time';
 import type { AttendanceToday, WorkModeStateKey } from '@/lib/types';
 import { DEFAULT_LABELS, HoursSplit } from './parts';
@@ -26,9 +26,13 @@ const ZONE_TEXT: Record<string, string> = { office: 'at the office', remote: 'aw
  * verification) as a big animated card, the check-in / check-out button, office and away hours, and a location update.
  * The location is read only when the person presses a button here; it is never tracked in the background.
  */
-export function WorkModeStatusCard({ today }: { today: AttendanceToday }) {
+export function WorkModeStatusCard({ today: rendered }: { today: AttendanceToday }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const [, startRefresh] = useTransition();
+  // The shared reading: the check-in shows here the moment it is pressed (here or in the top bar).
+  const { today: live, saving } = useAttendanceToday(rendered);
+  const today = live ?? rendered;
   const [notice, setNotice] = useState<{ tone: 'success' | 'warning' | 'danger' | 'info'; text: string } | null>(null);
   const wm = today.workMode!;
   const labels = wm.labels ?? DEFAULT_LABELS;
@@ -58,21 +62,20 @@ export function WorkModeStatusCard({ today }: { today: AttendanceToday }) {
     return parts.join(', ');
   })();
 
-  const punch = () => start(async () => {
+  const punch = async () => {
     setNotice(null);
-    const { where, refused } = await punchLocation(today);
-    if (refused) { setNotice({ tone: 'danger', text: refused }); return; }
-    const r = await punchAction({ ...where, direction: next });
-    if (!r.ok) { setNotice({ tone: 'danger', text: r.message }); return; }
-    const p = r.data!.punch;
+    const r = await punchNow(next);
+    if (!r.ok) { setNotice({ tone: 'danger', text: r.message ?? 'The punch was not saved.' }); return; }
+    const p = r.punch!;
+    const where = r.where ?? {};
     const unverified = p.workZone === 'unverified';
     setNotice({
       tone: unverified ? 'warning' : 'success',
       text: `${p.direction === 'in' ? 'Checked in' : 'Checked out'}${p.workZone === 'office' ? ` at ${p.place ?? 'the office'}` : p.workZone === 'remote' ? ', away from the office' : ''}.${unverified ? ` ${unverifiedReason(where.locationStatus === 'ok' ? 'poor_accuracy' : where.locationStatus === 'denied' ? 'denied' : where.locationStatus ? 'unavailable' : 'no_location', { accuracyM: where.accuracyM ?? null, maxAccuracyM: wm.maxAccuracyM ?? null })} Until then today waits for HR; it is never assumed to be home.` : ''}`,
     });
-    window.dispatchEvent(new Event('crew:punched'));
-    router.refresh();
-  });
+    // The month's table below comes from the server: it catches up in the background.
+    startRefresh(() => router.refresh());
+  };
 
   const update = () => start(async () => {
     setNotice(null);
@@ -101,7 +104,7 @@ export function WorkModeStatusCard({ today }: { today: AttendanceToday }) {
         </div>
         <div className="flex flex-wrap items-center gap-2 md:justify-end">
           {today.allowed.web && today.dayType !== undefined && (
-            <Button size="lg" onClick={punch} loading={pending} disabled={today.locked} data-testid="wm-punch" className="min-w-40">
+            <Button size="lg" onClick={() => void punch()} loading={pending} disabled={today.locked || Boolean(saving)} data-testid="wm-punch" className="min-w-40">
               {next === 'in' ? <LogIn className="size-4" /> : <LogOut className="size-4" />} {next === 'in' ? 'Check in' : 'Check out'}
             </Button>
           )}

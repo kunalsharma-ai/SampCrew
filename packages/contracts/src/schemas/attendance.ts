@@ -50,7 +50,15 @@ export const punchInput = z.object({
   /** Why there are no coordinates: the person refused, or the device could not get a fix in time. */
   locationStatus: z.enum(['ok', 'denied', 'unavailable', 'timeout']).optional(),
   note: z.string().trim().max(300).optional(),
+  /**
+   * How long ago the person pressed the button, measured by the browser while it read the location. The punch is
+   * recorded at the press, not when the request arrives, so a slow location reading never makes anyone late. At most
+   * PUNCH_MAX_WAIT_MS; anything older is recorded at arrival.
+   */
+  waitedMs: z.number().int().min(0).max(600_000).optional(),
 }).refine((v) => (v.latitude === undefined) === (v.longitude === undefined), { message: 'Send both latitude and longitude', path: ['longitude'] });
+/** The longest wait between pressing Check in and the request arriving that is taken back off the punch time. */
+export const PUNCH_MAX_WAIT_MS = 20_000;
 export type PunchInput = z.infer<typeof punchInput>;
 
 export const qrPunchInput = z.object({

@@ -14,16 +14,17 @@ import {
   Palette, UserRound, PanelLeftClose, PanelLeftOpen, Plus, Star, UserPlus, Focus, History, ArrowRight, CornerDownLeft,
   Handshake, Building, FileStack, Tags, Orbit,
 } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, useTransition } from 'react';
 import { applyAppearance } from '@/lib/appearance-client';
 import { photoUrl } from '@/lib/photo';
 import { WEB_HELP } from '@/lib/help-content';
+import { signalVisit } from '@/lib/shell-signal';
 import { ICONS } from '@/lib/icons';
 import { accountLinks, closedTab, flatNav, isAdminLevel, hrWorkspaceNav, inWorkspaces, myDayNav, workspacesNav, type HomeViewKey, type NavGroup, type NavItem, type QuickAction, type WorkspaceContext, type WorkspaceMode } from '@/lib/nav';
 import type { Me, Notification } from '@/lib/types';
-import { paletteSearchAction, recordSessionLocationAction, recordVisitAction, resetAppearanceAction, saveAppearanceAction, saveFavouritesAction, syncAppearanceCookieAction } from './experience-actions';
+import { paletteSearchAction, recordSessionLocationAction, resetAppearanceAction, saveAppearanceAction, saveFavouritesAction, syncAppearanceCookieAction } from './experience-actions';
 import { ChatWidget } from '@/components/chat-widget';
 import { FirstLoginTour } from './first-login-tour';
 import { ThemePanel } from './theme-panel';
@@ -271,7 +272,8 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
       const label = (exact?.label ?? (title && title !== 'SampCrew' ? title : item?.label ?? '')).slice(0, 120);
       if (!label || pathname === '/') return;
       const href = pathname + window.location.search;
-      void recordVisitAction(href.length <= 200 ? href : pathname, label).then((r) => { if (r.ok) setRecents(r.data!.recents); });
+      // A plain request, not a server action, so it never holds up the next click (lib/shell-signal.ts).
+      void signalVisit(href.length <= 200 ? href : pathname, label).then((r) => { if (r) setRecents(r.recents); });
     }, 600);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -1,7 +1,7 @@
 import { Alert, Badge, Card, CardBody, CardHeader, PageHeader } from '@crew/ui';
 import { ArrowLeft, Paperclip } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import { RichTextView } from '@/components/rich-text';
 import { loadAudienceOptions } from '../../audience-options';

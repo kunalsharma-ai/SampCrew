@@ -106,7 +106,11 @@ export class WorkModeService implements OnModuleInit {
 
   // ---------------------------------------------------------------------------------------------------------- settings
 
-  async settings(tx: TenantTx): Promise<WorkModeSettings> {
+  settings(tx: TenantTx): Promise<WorkModeSettings> {
+    return tx.memo('work_mode.settings', () => this.loadSettings(tx));
+  }
+
+  private async loadSettings(tx: TenantTx): Promise<WorkModeSettings> {
     let row = await tx.collection('work_mode_settings').findOne({});
     if (!row) {
       // A company created after the migration: its settings start with the defaults, classifying from today.
@@ -194,12 +198,12 @@ export class WorkModeService implements OnModuleInit {
 
   /** Office geofences: company locations with a position and a radius, not archived and switched on for attendance. */
   private async offices(tx: TenantTx) {
-    const rows = await tx.collection('locations').find({ archived_at: null, latitude: { $ne: null }, geofence_radius_m: { $ne: null } });
+    const rows = await tx.memo('work_mode.offices', () => tx.collection('locations').find({ archived_at: null, latitude: { $ne: null }, geofence_radius_m: { $ne: null } }));
     return rows.filter((l) => l.geofence_active !== false);
   }
 
   private async assignment(tx: TenantTx, employeeId: string) {
-    return tx.collection('work_assignments').findOne({ employee_id: employeeId });
+    return tx.memo(`work_mode.assignment:${employeeId}`, () => tx.collection('work_assignments').findOne({ employee_id: employeeId }));
   }
 
   /** Every office and approved site a person's punches are checked against. */
@@ -212,7 +216,7 @@ export class WorkModeService implements OnModuleInit {
       countsAs: own.has(l.id) || settings.otherOffices === 'office' ? 'office' : 'remote',
     }));
     const siteIds = new Set<string>((a?.site_ids as string[]) ?? []);
-    const sites = (await tx.collection('work_sites').find({ archived_at: null, active: true }))
+    const sites = (await tx.memo('work_mode.sites', () => tx.collection('work_sites').find({ archived_at: null, active: true })))
       .filter((x) => x.everyone || siteIds.has(x.id))
       .map((x): WorkPlace => ({ id: x.id, name: x.name, kind: 'site', lat: Number(x.latitude), lon: Number(x.longitude), radiusM: x.radius_m, countsAs: x.counts_as }));
     return [...offices, ...sites];
@@ -274,12 +278,16 @@ export class WorkModeService implements OnModuleInit {
       zone: p.zone.zone, verification: p.zone.verification, distance_m: p.zone.distanceM,
       place_id: p.zone.place?.id ?? null, place_name: p.zone.place?.name ?? null, place_kind: p.zone.place?.kind ?? null,
     });
-    if (e.membership_id) {
+    // Issue #102: a person's own punch is not notified back to them (a device or kiosk punch still is), so a punch the
+    // person made themselves skips the notice work entirely unless the location could not be verified.
+    const actor = requestContext.get()?.actor;
+    const own = actor?.kind === 'user' && actor.membershipId === e.membership_id;
+    if (e.membership_id && (!own || p.zone.zone === 'unverified')) {
       const prefs = await this.noticePrefs(tx, e.membership_id);
       const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: e.tz }).format(ev.captured_at);
       const where = p.zone.place?.name ?? (p.zone.zone === 'remote' ? 'away from the office' : p.zone.zone === 'unverified' ? 'location not verified' : 'office');
       const key: AttendanceNoticeKey = ev.direction === 'in' ? 'check_in' : 'check_out';
-      if (prefs[key]) {
+      if (prefs[key] && !own) {
         await this.notifications.notify(tx, {
           // Issue #102: a person's own punch is not notified back to them (a device or kiosk punch still is).
           membershipIds: [e.membership_id], kind: `attendance.${key}`, priority: 'low',

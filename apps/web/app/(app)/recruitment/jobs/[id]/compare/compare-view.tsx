@@ -1,7 +1,7 @@
 'use client';
 import { Alert, Badge, Card, Select, Table, TBody, TD, TH, THead, TR, cn } from '@crew/ui';
 import { Trophy } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import type { Application, Stage } from '@/lib/types';
 import { moveAction } from '../../../actions';
 import { OFFER_STATUS, SOURCE } from '../../../labels';

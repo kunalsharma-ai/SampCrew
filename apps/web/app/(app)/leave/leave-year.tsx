@@ -1,6 +1,6 @@
 import { Card, CardHeader, buttonClass, cn } from '@crew/ui';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import type { LeaveCalendarData } from '@/lib/types';
 import { iso, monthRange, pad } from './month';
 

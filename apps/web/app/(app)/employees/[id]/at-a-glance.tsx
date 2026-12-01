@@ -1,6 +1,6 @@
 import { Badge, Card, CardBody, CardHeader } from '@crew/ui';
 import { Award, BookOpen, Briefcase, CalendarDays, Clock, FileText, LifeBuoy, Target, Wallet } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import type { ReactNode } from 'react';
 
 /** The Employee 360 summary from GET /employees/:id/360. A null area is hidden by the viewer's access or the plan. */

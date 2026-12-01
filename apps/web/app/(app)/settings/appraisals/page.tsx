@@ -1,6 +1,6 @@
 import { Badge, Card, CardHeader, EmptyState, PageHeader, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load, loadOptional } from '@/lib/api';
 import type { AppraisalCycle, AppraisalForm, Department } from '@/lib/types';
 import { day } from '../../appraisal/appraisal-ui';

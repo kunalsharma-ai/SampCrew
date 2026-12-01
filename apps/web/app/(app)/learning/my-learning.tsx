@@ -1,7 +1,7 @@
 'use client';
 import { Alert, Badge, Button, Card, EmptyState, Input, Select, buttonClass } from '@crew/ui';
 import { Award, BookOpen, Clock, GraduationCap, Search } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useMemo, useState } from 'react';
 import { KpiRow } from '@/components/neon';
 import { SubNav } from '@/components/sub-nav';

@@ -2,7 +2,7 @@ import type { WorkspaceControlOverview } from '@crew/contracts';
 import { Card, CardBody, CardHeader, PageHeader } from '@crew/ui';
 import { Activity, LayoutGrid, Network, SlidersHorizontal, Sparkles, UserCheck, UsersRound } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import type { Me } from '@/lib/types';
 import { superOnly, WorkspacesTabs } from './guard';

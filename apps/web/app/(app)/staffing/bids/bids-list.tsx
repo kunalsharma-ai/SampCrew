@@ -2,7 +2,7 @@
 import { BID_STATUSES, formatAmount } from '@crew/contracts';
 import { Badge, Card, type DataColumn, DataTable, EmptyState, Input, Select, Stat } from '@crew/ui';
 import { Handshake, Search } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { BID_STATUS_LABEL, BID_STATUS_TONE, type BidSummary, type Client } from '../types';

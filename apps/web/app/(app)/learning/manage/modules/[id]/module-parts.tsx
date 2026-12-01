@@ -2,7 +2,7 @@
 import { EMPTY_LEARNING_AUDIENCE, type LearningAudience } from '@crew/contracts';
 import { Alert, Badge, Button, Card, CardBody, CardHeader, Checkbox, DatePicker, Dialog, Field, Input, Table, TBody, TD, TH, THead, TR, Textarea, buttonClass, cn } from '@crew/ui';
 import { Archive, Download, RotateCcw, Send, X } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useState } from 'react';
 import { useRunner } from '../../../../recruitment/use-runner';
 import { archiveModuleAction, assignModuleAction, cancelEnrolmentAction, publishModuleAction, stopAudienceAction, unscheduleModuleAction } from '../../../actions';

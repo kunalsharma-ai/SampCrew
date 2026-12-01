@@ -5,7 +5,7 @@ import { useMfaRetry } from '@/components/mfa-step-up';
 import { useCreateParam } from '@/lib/use-create-param';
 import { Alert, Avatar, Badge, Button, Card, Dialog, EmptyState, Field, Input, Select, StatusPill, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { Copy, Search, ShieldCheck, UserPlus, Users } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import type { SetAccessRequest } from '@crew/contracts';

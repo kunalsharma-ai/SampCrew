@@ -1,6 +1,6 @@
 import { buttonClass, PageHeader } from '@crew/ui';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { CustomFieldsCard, type FieldValue } from '@/components/custom-fields-card';
 import { load, loadOptional } from '@/lib/api';
 import type { FullProfile, Me } from '@/lib/types';

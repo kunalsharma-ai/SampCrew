@@ -2,7 +2,7 @@ import { confirmationLabel, requestDateLabel, type RequestView } from '@crew/con
 import { EmptyState, PageHeader, cn } from '@crew/ui';
 import { BadgeCheck, CalendarDays, CheckCircle2, Clock3, Inbox, ListChecks, Send, XCircle } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import { LiveRefresh } from '../[id]/request-actions';
 import { KindTile, StatusChip } from '../kind-visual';

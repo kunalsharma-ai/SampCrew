@@ -2,7 +2,7 @@
 import { ASSET_CONDITION_LABEL, ASSET_CONDITIONS, ASSET_STATUS_LABEL, ASSET_STATUSES } from '@crew/contracts';
 import { Alert, Badge, Button, buttonClass, Card, CardBody, DatePicker, Dialog, EmptyState, Field, Input, Select, Stat, Table, TBody, TD, TH, THead, TR, Textarea } from '@crew/ui';
 import { FileSpreadsheet, Laptop, Plus, Search } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { createAssetAction } from './actions';

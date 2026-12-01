@@ -3,7 +3,7 @@ import { DOCUMENT_STATUS_LABEL } from '@crew/contracts';
 import { Badge, buttonClass, Card, CardHeader, Input, PageHeader, Select, Stat } from '@crew/ui';
 import { AlertTriangle, CheckCircle2, Clock, Download, FileStack, FileWarning, Inbox, ShieldCheck } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { SubNav, type SubNavItem } from '@/components/sub-nav';
 import { load, loadOptional } from '@/lib/api';
 import { CatalogueManager } from './catalogue-ui';

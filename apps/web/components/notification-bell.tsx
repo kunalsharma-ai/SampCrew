@@ -2,7 +2,7 @@
 import { NOTIFICATION_CATEGORIES, type NotificationView } from '@crew/contracts';
 import { cn } from '@crew/ui';
 import { Bell, Check, CheckCheck, MailOpen, Settings2 } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { ICONS } from '@/lib/icons';

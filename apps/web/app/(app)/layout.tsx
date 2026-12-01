@@ -2,7 +2,7 @@ import { designLevelOf, welcomeSceneFor, type MemberPreferences, type Notificati
 import { RememberWelcome } from '@/components/remember-welcome';
 import { cookies, headers } from 'next/headers';
 import { DemoBanner, WelcomeIntro } from '@crew/ui';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { loadOptional, loadSession } from '@/lib/api';
 import { DeletePasswordProvider } from '@/components/delete-guard';
 import { MfaStepUpProvider } from '@/components/mfa-step-up';

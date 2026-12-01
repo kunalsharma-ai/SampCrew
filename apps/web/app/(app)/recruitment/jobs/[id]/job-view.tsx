@@ -1,7 +1,7 @@
 'use client';
 import { Alert, Badge, Button, Card, CardBody, CardHeader, EmptyState, Select, buttonClass, cn } from '@crew/ui';
 import { Columns3, ExternalLink, GripVertical, Mail, Plus, UserX } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { ResourceDialog } from '@/components/resource-form';

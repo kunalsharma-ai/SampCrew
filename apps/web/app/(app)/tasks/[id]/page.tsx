@@ -1,6 +1,6 @@
 import { PageHeader } from '@crew/ui';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import type { WorkTaskDetail } from '@/lib/types';
 import { TaskDetail } from './task-detail';

@@ -5,6 +5,8 @@ export interface MongoSettings {
   url: string;
   maxPoolSize?: number;
   appName?: string;
+  /** Emit commandStarted events (the API counts each request's database commands with them). */
+  monitorCommands?: boolean;
 }
 
 /**
@@ -19,6 +21,7 @@ export function createMongoClient(settings: MongoSettings): MongoClient {
     readConcern: { level: 'majority' },
     writeConcern: { w: 'majority' },
     ignoreUndefined: true,
+    monitorCommands: settings.monitorCommands ?? false,
   });
 }
 

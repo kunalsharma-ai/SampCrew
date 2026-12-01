@@ -45,10 +45,12 @@ export function WelcomeIntro({ scene, name, workspace, logoSrc }: { scene: Scene
     setGreeting(timeGreeting(new Date().getHours()));
     setPhase('in');
     const timers = [
-      window.setTimeout(() => setStep(1), still ? 300 : 900),
-      window.setTimeout(() => setStep(2), still ? 600 : 1700),
-      window.setTimeout(() => setPhase('out'), still ? 1100 : 3000),
-      window.setTimeout(() => setPhase('off'), still ? 1500 : 3900),
+      // Kept short (1 December 2026, Kunal: "reduce loading time"): the dashboard underneath is ready well within it,
+      // and the top bar's Check in must be reachable straight after signing in. It used to hold the screen for 3 s.
+      window.setTimeout(() => setStep(1), still ? 250 : 450),
+      window.setTimeout(() => setStep(2), still ? 500 : 900),
+      window.setTimeout(() => setPhase('out'), still ? 800 : 1400),
+      window.setTimeout(() => setPhase('off'), still ? 1200 : 2300),
     ];
     return () => timers.forEach((t) => window.clearTimeout(t));
   }, []);

@@ -1,5 +1,5 @@
 'use client';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useCreateParam } from '@/lib/use-create-param';
 import { Alert, Button, Card, CardHeader, Dialog, EmptyState, Field, Input, Select, StatusPill, Table, TBody, TD, TH, THead, TR, Textarea } from '@crew/ui';
 import { CalendarPlus, ChevronDown, ChevronUp, Paperclip, X } from 'lucide-react';

@@ -2,7 +2,7 @@
 import { ACCOUNT_TYPES, BLOOD_GROUPS, EDUCATION_LEVEL_LABELS, EDUCATION_LEVELS, MARITAL_STATUSES, PROFILE_SECTION_LABELS } from '@crew/contracts';
 import { Alert, Badge, Button, Card, CardHeader, Checkbox, cn, DatePicker, Field, Input, Select, type Tone } from '@crew/ui';
 import { Download, FileUp, Lock, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, useTransition } from 'react';
 import { SubNav } from '@/components/sub-nav';

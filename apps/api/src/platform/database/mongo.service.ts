@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger, type OnModuleDestroy } from '@nestjs/common
 import type { ClientSession, Db, MongoClient, TransactionOptions } from 'mongodb';
 import { mongo } from '@crew/db';
 import { APP_CONFIG, type AppConfig } from '../config/config';
-import { requestContext } from '../context/request-context';
+import { requestContext, type DbTiming } from '../context/request-context';
 import { ScopeViolationError, type Scope, type Table } from './mongo-scope';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -50,6 +50,31 @@ abstract class BaseTx {
     protected readonly db: Db,
     protected readonly tables: Record<string, mongo.TableSpec>,
   ) {}
+
+  private readMemo: Map<string, Promise<unknown>> | null = null;
+
+  /**
+   * Lets this transaction remember reads made through memo(): for hot paths (a check-in, the attendance view) that
+   * read the same settings, policies, shifts and calendars several times and never change them. Off by default, so
+   * a transaction that writes one of those and reads it again always sees its own write.
+   */
+  rememberReads(): this {
+    this.readMemo ??= new Map();
+    return this;
+  }
+
+  /** The first answer of `load` for `key` in this transaction, when rememberReads() is on; otherwise `load()`. */
+  memo<T>(key: string, load: () => Promise<T>): Promise<T> {
+    if (!this.readMemo) return load();
+    let hit = this.readMemo.get(key) as Promise<T> | undefined;
+    if (!hit) {
+      hit = load();
+      this.readMemo.set(key, hit);
+      // A failed read is not remembered: the next call tries again.
+      hit.catch(() => this.readMemo?.delete(key));
+    }
+    return hit;
+  }
 
   /** Runs `job` inside this transaction, after the rest of the work and just before commit. */
   defer(job: () => Promise<unknown>): void {
@@ -161,6 +186,8 @@ export class MongoService implements OnModuleDestroy {
   private client: MongoClient | null = null;
   private connecting: Promise<MongoClient> | null = null;
   private readonly dbName: string;
+  /** The request each open session works for, by session id, so database commands are counted per request. */
+  private readonly sessionTiming = new Map<string, DbTiming>();
   tables: Record<string, mongo.TableSpec> = mongo.TABLES;
 
   constructor(@Inject(APP_CONFIG) private readonly config: AppConfig) {
@@ -222,6 +249,11 @@ export class MongoService implements OnModuleDestroy {
     const client = await this.connect();
     const db = client.db(this.dbName!);
     const session = client.startSession({ causalConsistency: true });
+    const timing = requestContext.get()?.timing;
+    const sessionKey = timing ? sessionKeyOf(session.id) : null;
+    if (timing && sessionKey) this.sessionTiming.set(sessionKey, timing);
+    const began = performance.now();
+    if (timing) timing.transactions++;
     try {
       // Two transactions writing the same document: MongoDB aborts one with a transient error and the whole callback
       // runs again, a bounded number of times. Anything else ends the transaction, as an error did in PostgreSQL.
@@ -246,6 +278,8 @@ export class MongoService implements OnModuleDestroy {
         }
       }
     } finally {
+      if (timing) timing.ms += performance.now() - began;
+      if (sessionKey) this.sessionTiming.delete(sessionKey);
       await session.endSession();
     }
   }
@@ -270,7 +304,13 @@ export class MongoService implements OnModuleDestroy {
   private connect(): Promise<MongoClient> {
     if (this.client) return Promise.resolve(this.client);
     this.connecting ??= (async () => {
-      const client = mongo.createMongoClient({ url: this.config.MONGODB_URL, maxPoolSize: this.config.MONGODB_POOL_MAX });
+      const client = mongo.createMongoClient({ url: this.config.MONGODB_URL, maxPoolSize: this.config.MONGODB_POOL_MAX, monitorCommands: true });
+      // Each command counts toward the request whose transaction sent it (Server-Timing, slow request log).
+      client.on('commandStarted', (ev) => {
+        const key = sessionKeyOf((ev.command as { lsid?: unknown }).lsid);
+        const t = key ? this.sessionTiming.get(key) : undefined;
+        if (t) t.commands++;
+      });
       try {
         await client.connect();
         await mongo.assertTransactionsSupported(client);
@@ -292,6 +332,12 @@ export async function countBy(tx: TenantTx | PlatformTx, table: string, field: s
   // Aggregation results come back with the group key as `id` (see Table.aggregate).
   const rows = await tx.collection(table).aggregate<{ id: string; n: number }>([{ $match: { ...filter, [field]: { $in: ids } } }, { $group: { _id: '$' + field, n: { $sum: 1 } } }]);
   return new Map(rows.map((r) => [r.id, r.n]));
+}
+
+/** A driver session id ({ id: Binary }) as a map key. */
+function sessionKeyOf(lsid: unknown): string | null {
+  const id = (lsid as { id?: { toString(enc: string): string } } | undefined)?.id;
+  return id ? id.toString('hex') : null;
 }
 
 /** Any of the three transaction kinds. */

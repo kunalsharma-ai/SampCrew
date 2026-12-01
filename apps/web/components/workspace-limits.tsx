@@ -1,7 +1,7 @@
 import { WORKSPACE_LIMIT_HINT, workspaceLimitAdvice, type WorkspaceLimitKind, type WorkspaceLimits, type WorkspaceLimitUsage } from '@crew/contracts';
 import { Alert, buttonClass, Card, CardBody, CardHeader, cn } from '@crew/ui';
 import { ArrowUpRight } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 
 /** Where the upgrade option leads: Plan & billing, opened on the plans and add-ons that give more of this limit. */
 export const workspaceLimitUpgradeHref = (kind: WorkspaceLimitKind) => `/settings/billing?limit=${kind === 'hr' ? 'max_hr_workspaces' : 'max_employee_workspaces'}`;

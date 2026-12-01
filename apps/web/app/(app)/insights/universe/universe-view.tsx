@@ -3,7 +3,7 @@ import { changes, crossLinks, headcount, snapshot, timeline, type UniverseChange
 import { Badge, Button, Card, CardHeader, Checkbox, EmptyState, Stat, Table, TBody, TD, TH, THead, TR, cn } from '@crew/ui';
 import { Box, LayoutList, Orbit, Pause, Play, X } from 'lucide-react';
 import dynamic from 'next/dynamic';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useEffect, useMemo, useState } from 'react';
 
 // three.js is loaded only here, and only when the 3D view is shown.

@@ -1,6 +1,6 @@
 import { Alert, Badge, Card, CardBody, PageHeader } from '@crew/ui';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { RichTextView } from '@/components/rich-text';
 import { load } from '@/lib/api';
 import { ANN_PRIORITY_LABEL, ANN_PRIORITY_TONE, dateTime } from '../../helpdesk/labels';

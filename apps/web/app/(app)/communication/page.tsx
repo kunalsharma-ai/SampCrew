@@ -1,7 +1,7 @@
 import { Badge, Card, CardBody, CardHeader, EmptyState, PageHeader, Stat, buttonClass } from '@crew/ui';
 import { Inbox, Mail, MessagesSquare, Send } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { redirect } from 'next/navigation';
 import { load } from '@/lib/api';
 import { can } from '@/lib/nav';

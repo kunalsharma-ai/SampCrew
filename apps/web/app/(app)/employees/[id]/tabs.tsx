@@ -3,7 +3,7 @@ import { useFormRules } from '@/lib/form-rules';
 import { dateOfBirthError, dateOfBirthRange, phoneError } from '@crew/contracts';
 import { Alert, Badge, Button, Card, CardBody, CardHeader, DatePicker, Dialog, EmptyState, Field, Input, Select, StatusPill, Table, TBody, TD, TH, THead, TR, Textarea } from '@crew/ui';
 import { CheckCircle2, Circle, Download, Eye, FileText, Lock, Pencil, Upload } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useMfaRetry } from '@/components/mfa-step-up';
 import { DeleteRecordButton } from '@/components/delete-record-button';

@@ -1,7 +1,7 @@
 'use client';
 import { Alert, Badge, Button, Card, CardBody, CardHeader, EmptyState, Field, Input, Select, Textarea } from '@crew/ui';
 import { History, Pencil } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useRunner } from '../../recruitment/use-runner';

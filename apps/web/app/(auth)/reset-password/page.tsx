@@ -1,6 +1,6 @@
 import { Alert } from '@crew/ui';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { api } from '@/lib/api';
 import { ResetView } from './reset-view';
 

@@ -4,7 +4,7 @@ import { Alert, Card, CardHeader, EmptyState, PageHeader, Table, TBody, TD, TH, 
 import { CalendarDays } from 'lucide-react';
 import type { Metadata } from 'next';
 import { ModuleNotices } from '@/components/module-notices';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { currentWorkView } from '@/lib/work-view';
 import { ApiError, api, load } from '@/lib/api';
 import { allowed, ModuleOverview } from '@/components/module-overview';

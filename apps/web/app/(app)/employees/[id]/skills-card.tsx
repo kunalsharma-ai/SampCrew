@@ -2,7 +2,7 @@
 import { type EmployeeSkill, SKILL_LEVEL_LABEL } from '@crew/contracts';
 import { Alert, Badge, Button, Card, CardHeader, Dialog, Input, Select } from '@crew/ui';
 import { Pencil, Plus, X } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useState, useTransition } from 'react';
 import { saveSkillsAction } from '../../insights/universe/lens-actions';
 

@@ -1,6 +1,6 @@
 'use client';
 import { Alert, Badge, Button, Card, CardHeader, Table, TBody, TD, TH, THead, TR, buttonClass } from '@crew/ui';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRunner } from '../../recruitment/use-runner';
 import { archiveAnnouncementAction, deleteAnnouncementAction, publishAnnouncementAction, unscheduleAnnouncementAction } from '../../helpdesk/actions';
 import { ANN_PRIORITY_LABEL, ANN_PRIORITY_TONE, ANN_STATUS_LABEL, ANN_STATUS_TONE, dateTime } from '../../helpdesk/labels';

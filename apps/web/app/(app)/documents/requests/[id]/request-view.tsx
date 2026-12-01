@@ -1,7 +1,7 @@
 'use client';
 import { REQUEST_FILE_LABEL } from '@crew/contracts';
 import { Alert, Badge, Button, Card, CardHeader, Dialog, Field, Textarea } from '@crew/ui';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { cancelRequestAction, openedRequestAction, startReviewAction } from '../../actions';

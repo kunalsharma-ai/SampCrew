@@ -1,7 +1,6 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { act, api } from '@/lib/api';
-import type { AttendanceToday } from '@/lib/types';
 
 /** Form selects send "true"/"false" and numbers as strings; turn them into JSON types. */
 function typed(values: Record<string, unknown>, opts: { bools?: string[]; numbers?: string[]; nulls?: string[] } = {}) {
@@ -16,16 +15,7 @@ const refresh = (...paths: string[]) => {
   for (const p of ['/attendance', '/approvals', ...paths]) revalidatePath(p);
 };
 
-export async function punchAction(body: { latitude?: number; longitude?: number; accuracyM?: number; locationStatus?: 'ok' | 'denied' | 'unavailable' | 'timeout'; direction?: 'in' | 'out'; note?: string }) {
-  const r = await act(
-    () => api<{ punch: { direction: string; geofence: string; distanceM: number | null; workZone?: string | null; place?: string | null }; duplicate: boolean }>('/attendance/punch', {
-      method: 'POST',
-      body: { ...body, source: 'web', clientEventId: `web-${crypto.randomUUID()}` },
-    }),
-  );
-  refresh();
-  return r;
-}
+// Check-in, check-out and breaks go through app/attendance-punch (lib/attendance-live.ts), not a server action.
 
 export async function qrPunchAction(code: string) {
   const r = await act(() => api<{ punch: { direction: string; capturedAt: string }; duplicate: boolean }>('/attendance/qr-punch', { method: 'POST', body: { code } }));
@@ -201,10 +191,6 @@ export async function simulateAction(id: string, scenario: string, date?: string
 }
 
 /** Today's attendance for the top bar's check-in button; null when the person has no employee record. */
-export async function attendanceTodayAction() {
-  return act(() => api<AttendanceToday>('/attendance/today'));
-}
-
 /** People the export can be narrowed to: everyone the viewer may see in the period, searchable. */
 export async function exportPeopleAction(from: string, to: string, q: string) {
   const qs = new URLSearchParams({ from, to, pageSize: '200', ...(q ? { q } : {}) });

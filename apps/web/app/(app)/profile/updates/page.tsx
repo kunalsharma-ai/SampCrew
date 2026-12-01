@@ -1,7 +1,7 @@
 import { ModuleNotices } from '@/components/module-notices';
 import { Badge, buttonClass, Card, CardHeader, EmptyState, PageHeader, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { SubNav } from '@/components/sub-nav';
 import { load } from '@/lib/api';
 import type { ProfileUpdate } from '@/lib/types';

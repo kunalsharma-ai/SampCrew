@@ -2,7 +2,7 @@
 import type { WorkspaceMenuView } from '@crew/contracts';
 import { Alert, Badge, Button, cn, Switch } from '@crew/ui';
 import { Eye, LayoutList, Network, UsersRound } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
 import type { MenuTabRow } from '@/lib/nav';

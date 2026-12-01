@@ -1,7 +1,7 @@
 'use client';
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { Plus, Wallet } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ResourceDialog } from '@/components/resource-form';

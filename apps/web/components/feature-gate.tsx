@@ -2,7 +2,7 @@
 import { partForWebPath } from '@crew/contracts';
 import { EmptyState } from '@crew/ui';
 import { ToggleLeft } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import type { ReactNode } from 'react';
 import type { Me } from '@/lib/types';
 

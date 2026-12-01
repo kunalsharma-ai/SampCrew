@@ -5,7 +5,7 @@ import {
 import { Avatar, Button, EmptyState, Input, cn } from '@crew/ui';
 import { ArrowLeft, ArrowRight, Search, Users } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import { inMyDay } from '@/lib/my-day';
 import type { Me } from '@/lib/types';

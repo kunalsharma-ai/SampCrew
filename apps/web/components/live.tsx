@@ -5,8 +5,8 @@ import { X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { armAudioUnlock, claimNotice, playNotificationSound } from '@/lib/notification-sound';
-import { markNotificationReadAction, notificationLiveCountsAction, notificationPreferencesAction } from '@/app/(app)/shell-actions';
-import { deliveredAction } from '@/app/(app)/communication/actions';
+import { markNotificationReadAction, notificationPreferencesAction } from '@/app/(app)/shell-actions';
+import { liveCounts, signalDelivered } from '@/lib/shell-signal';
 
 type Handler = (data: any) => void; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -58,7 +58,10 @@ export function useRefreshOn(types: string[]) {
   useEffect(() => {
     if (!live) return;
     let t: ReturnType<typeof setTimeout> | null = null;
-    const fire = () => {
+    const fire = (data?: { self?: boolean }) => {
+      // What the person just did themselves (signing in, their own punch) is already on their screen: re-rendering
+      // the whole page for it made pages load twice right after opening (1 December 2026).
+      if (data?.self) return;
       if (t) return;
       t = setTimeout(() => {
         t = null;
@@ -134,7 +137,7 @@ export function LiveProvider({ initial, byCategory: initialByCategory, actionNee
     if (countsTimer.current) return;
     countsTimer.current = setTimeout(() => {
       countsTimer.current = null;
-      void notificationLiveCountsAction().then((c) => {
+      void liveCounts().then((c) => {
         if (!c) return;
         setByCategory(c.byCategory);
         setActionNeeded(c.actionNeeded);
@@ -183,7 +186,7 @@ export function LiveProvider({ initial, byCategory: initialByCategory, actionNee
       es = new EventSource('/live');
       es.addEventListener('ready', () => {
         // Messages that arrived while this browser was away are delivered now.
-        void deliveredAction().catch(() => undefined);
+        void signalDelivered();
         failures = 0;
         setConnected(true);
         if (fallback) {
@@ -243,7 +246,7 @@ export function LiveProvider({ initial, byCategory: initialByCategory, actionNee
           // A chat message reached this browser: tell the sender it was delivered (at most every few seconds).
           if (type === 'chat.message' && Date.now() - lastDelivered > 3000) {
             lastDelivered = Date.now();
-            void deliveredAction().catch(() => undefined);
+            void signalDelivered();
           }
           emit(type, d);
         });

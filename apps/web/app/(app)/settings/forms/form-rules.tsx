@@ -1,7 +1,7 @@
 'use client';
 import type { FormFieldRule, FormKey, FormSummary, FormView } from '@crew/contracts';
 import { Alert, Button, Card, CardHeader, Checkbox, EmptyState, Field, Input, Table, TBody, TD, TH, THead, TR, cn } from '@crew/ui';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { saveFormAction } from './actions';

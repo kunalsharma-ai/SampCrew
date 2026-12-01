@@ -7,5 +7,5 @@ export function contextMiddleware(req: Request, res: Response, next: NextFunctio
   const incoming = req.headers['x-request-id'];
   const requestId = typeof incoming === 'string' && /^[A-Za-z0-9._-]{8,64}$/.test(incoming) ? incoming : randomUUID();
   res.setHeader('x-request-id', requestId);
-  requestContext.run({ requestId, ip: req.ip, userAgent: req.headers['user-agent'] }, () => next());
+  requestContext.run({ requestId, ip: req.ip, userAgent: req.headers['user-agent'], timing: { transactions: 0, commands: 0, ms: 0 } }, () => next());
 }

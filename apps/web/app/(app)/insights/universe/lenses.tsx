@@ -5,7 +5,7 @@ import {
 } from '@crew/contracts';
 import { Alert, Badge, Button, buttonClass, Card, CardHeader, EmptyState, Field, Input, Select, Stat, Table, TBody, TD, TH, THead, TR, Textarea, cn } from '@crew/ui';
 import { BriefcaseBusiness, Globe2, Minus, Plus, RotateCcw, RotateCw, Save, Trash2 } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { geoGraticule10, geoOrthographic, geoPath, type GeoPermissibleObjects } from 'd3-geo';
 import { Fragment, useEffect, useMemo, useRef, useState, useTransition } from 'react';

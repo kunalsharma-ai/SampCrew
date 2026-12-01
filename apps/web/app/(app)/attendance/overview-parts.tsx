@@ -1,7 +1,7 @@
 import { ATTENDANCE_BUCKET_LABEL, type AttendanceBucket, type AttendanceTotals, type AttendanceTrendPoint } from '@crew/contracts';
 import { Badge, Card } from '@crew/ui';
 import { ChevronLeft, ChevronRight, Download } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { dateLabel, type Period, periodQuery } from '@/lib/attendance-period';
 import { ExportDialogButton } from './export-dialog';
 

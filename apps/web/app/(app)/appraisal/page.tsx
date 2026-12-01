@@ -2,7 +2,7 @@ import { ModuleNotices } from '@/components/module-notices';
 import { buttonClass, Card, CardHeader, EmptyState, PageHeader, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { Award } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { SubNav } from '@/components/sub-nav';
 import { load, loadOptional } from '@/lib/api';
 import type { AppraisalSummary, Me } from '@/lib/types';

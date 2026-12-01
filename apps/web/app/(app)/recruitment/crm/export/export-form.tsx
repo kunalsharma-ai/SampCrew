@@ -2,7 +2,7 @@
 import { CRM_DEFAULT_EXPORT } from '@crew/contracts';
 import { Badge, Button, Card, CardBody, CardHeader, Checkbox, EmptyState, Field, Select, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { Download } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useState } from 'react';
 import { when } from '../crm-ui';
 

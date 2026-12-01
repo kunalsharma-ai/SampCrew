@@ -1,7 +1,7 @@
 'use client';
 import { Alert, Badge, Button, Card, CardBody, CardHeader, EmptyState, Field, Input, Textarea } from '@crew/ui';
 import { ClipboardCheck, Paperclip } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useState } from 'react';
 import { useRunner } from '../../../recruitment/use-runner';
 import { gradeAttemptAction, reviewSubmissionAction } from '../../actions';

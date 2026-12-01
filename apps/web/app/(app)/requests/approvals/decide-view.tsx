@@ -1,7 +1,7 @@
 import { RAISABLE_KINDS, REQUEST_KIND_DEFS, requestDateLabel, type RequestView } from '@crew/contracts';
 import { Button, EmptyState, Input, Select, cn } from '@crew/ui';
 import { ArrowRight, Inbox } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import { KindTile, StatusChip } from '../kind-visual';
 import type { ApprovalsList } from '../types';

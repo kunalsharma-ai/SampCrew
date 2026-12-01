@@ -1,5 +1,5 @@
 import { Badge, Card, CardHeader, EmptyState, Stat, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import type { LeaveDashboard, LeaveHistoryRow, LeaveReport } from '@/lib/types';
 import { AuthorityStatus } from '../authority-status';
 

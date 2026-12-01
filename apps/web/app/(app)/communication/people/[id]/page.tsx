@@ -1,7 +1,7 @@
 import { Badge, Card, CardBody, CardHeader, EmptyState, PageHeader, buttonClass } from '@crew/ui';
 import { ArrowLeft, Mail } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import { RECIPIENT_LABEL, RECIPIENT_TONE, type EmployeeRecord } from '../../types';
 import { HrChatButton } from './hr-chat-button';

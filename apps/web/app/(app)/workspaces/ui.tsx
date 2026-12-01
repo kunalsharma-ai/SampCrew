@@ -2,7 +2,7 @@
 import type { EmployeeDefaultsView, FeatureBadge, FieldRuleRow, FieldState, LoginInfo, PersonSectionState } from '@crew/contracts';
 import { Alert, Badge, Button, Card, CardBody, cn, Switch } from '@crew/ui';
 import { CheckCircle2, ChevronDown, KeyRound, Lock, Mail, MinusCircle, PlusCircle, ShieldCheck, ShieldOff } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
 import { loginLabel, loginTone } from './login-status';

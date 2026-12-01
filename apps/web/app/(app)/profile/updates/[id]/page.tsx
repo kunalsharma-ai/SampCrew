@@ -1,7 +1,7 @@
 import { Badge, Card, CardHeader, PageHeader, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { Download } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import type { ProfileUpdateDetail } from '@/lib/types';
 import { STATUS } from '../status';

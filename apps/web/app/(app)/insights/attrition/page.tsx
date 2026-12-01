@@ -1,6 +1,6 @@
 import { Alert, Badge, Card, CardBody, CardHeader, EmptyState, PageHeader, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import { BAND, OUTCOME, RULE_TEXT } from '../labels';
 import type { AttritionList, Band } from '../types';

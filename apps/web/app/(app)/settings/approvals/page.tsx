@@ -1,5 +1,5 @@
 import { PageHeader } from '@crew/ui';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import type { Metadata } from 'next';
 import { load, loadOptional } from '@/lib/api';
 import type { LeaveType, Role } from '@/lib/types';

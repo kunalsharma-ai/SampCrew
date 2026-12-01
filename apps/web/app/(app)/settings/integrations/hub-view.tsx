@@ -2,7 +2,7 @@
 import { DEFAULT_HUB_SHARE, HUB_ACTION_LABEL, type HubCatalogueItem, type HubConnectionView, type HubLogView, type HubShare } from '@crew/contracts';
 import { Alert, Badge, Button, buttonClass, Card, CardBody, CardHeader, cn, Dialog, EmptyState, Field, Input, Stat } from '@crew/ui';
 import { ArrowRight, BookOpen, Check, ExternalLink, Plug, Search, ShieldCheck } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
 import { useMfaRetry } from '@/components/mfa-step-up';

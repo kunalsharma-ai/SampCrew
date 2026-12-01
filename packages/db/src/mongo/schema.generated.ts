@@ -1521,6 +1521,7 @@ export const TABLES: Record<string, TableSpec> = {
       {"cols": ["tenant_id", "employee_id"], "onDelete": "cascade", "ref": "employees", "refCols": ["tenant_id", "id"]},
     ],
     indexes: [
+      {"cols": [{"col": "tenant_id"}, {"col": "employee_id"}, {"col": "kind"}, {"col": "captured_at"}], "name": "attendance_locations_employee_kind"},
       {"cols": [{"col": "tenant_id"}, {"col": "employee_id"}, {"col": "captured_at"}], "name": "attendance_locations_employee"},
       {"cols": [{"col": "tenant_id"}, {"col": "captured_at"}], "name": "attendance_locations_time"},
     ],
@@ -3082,7 +3083,9 @@ export const TABLES: Record<string, TableSpec> = {
       {"cols": ["tenant_id", "device_id"], "onDelete": "cascade", "ref": "attendance_devices", "refCols": ["tenant_id", "id"]},
       {"cols": ["tenant_id", "employee_id"], "onDelete": "cascade", "ref": "employees", "refCols": ["tenant_id", "id"]},
     ],
-    indexes: [],
+    indexes: [
+      {"cols": [{"col": "tenant_id"}, {"col": "employee_id"}], "name": "device_user_mappings_employee"},
+    ],
     checks: [
       "CHECK ((device_user_id ~ '^[A-Za-z0-9_-]{1,32}$'::text))",
     ],
@@ -6588,7 +6591,9 @@ export const TABLES: Record<string, TableSpec> = {
       {"cols": ["tenant_id", "employee_id"], "onDelete": "cascade", "ref": "employees", "refCols": ["tenant_id", "id"]},
       {"cols": ["tenant_id", "approval_request_id"], "onDelete": "no_action", "ref": "approval_requests", "refCols": ["tenant_id", "id"]},
     ],
-    indexes: [],
+    indexes: [
+      {"cols": [{"col": "tenant_id"}, {"col": "employee_id"}, {"col": "work_date"}], "name": "overtime_claims_employee_date"},
+    ],
     checks: [
       "CHECK (((minutes >= 1) AND (minutes <= 1440)))",
       "CHECK ((length(reason) <= 500))",
@@ -6878,7 +6883,9 @@ export const TABLES: Record<string, TableSpec> = {
       {"cols": [{"col": "key"}], "name": "platform_feature_states_key"},
     ],
     fks: [],
-    indexes: [],
+    indexes: [
+      {"cols": [{"col": "state"}], "name": "platform_feature_states_state"},
+    ],
     checks: [],
   },
   password_resets: {

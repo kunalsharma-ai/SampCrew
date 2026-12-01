@@ -1,6 +1,6 @@
 'use client';
 import { Alert, Button, Card, CardBody, CardHeader, EmptyState, Select, StatusPill, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useRunner } from '../../../../recruitment/use-runner';

@@ -1,7 +1,7 @@
 import { Badge, Card, CardBody, CardHeader, EmptyState, PageHeader, StatusPill, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { FileText } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import type { LeaveRequest, Me } from '@/lib/types';
 import { AuthorityStatus } from '../../authority-status';

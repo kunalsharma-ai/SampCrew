@@ -5,47 +5,19 @@ import {
   AlarmClock, CalendarCheck2, CalendarDays, CalendarOff, ChevronLeft, ChevronRight, CircleDot, Clock3, Coffee, GraduationCap, Home as HomeIcon, LogIn, LogOut,
   Medal, Megaphone, PartyPopper, Plane, Star, TimerReset, TriangleAlert, Trophy, UserCheck, UserX, Sunrise, CircleCheckBig, BellRing, Moon, Sparkles,
 } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { ExportDialogButton } from '@/app/(app)/attendance/export-dialog';
-import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState, useTransition, type ReactNode } from 'react';
-import { punchAction } from '@/app/(app)/attendance/actions';
-import { punchLocation } from '@/lib/locate';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { punch as punchNow, useAttendanceToday } from '@/lib/attendance-live';
+import { BREAK_NOTE, startsBreak, tally } from '@/lib/attendance-day';
+import { DayTracker } from '@/components/attendance/day-tracker';
 import { hm } from '@/lib/time';
 import { serverNow, syncServerClock, useServerNow } from '@/lib/server-clock';
 import type { AttendanceToday, LeaveBalance, MyCalendar, MyRewards } from '@/lib/types';
 import { ActionCenter, Empty, MoodOrb, MoodStrip, Progress, relative, SectionError, shortDate, StatCard, type MoodCount } from './ui';
 
 const toMin = (t: string) => { const [h, m] = t.split(':').map(Number); return (h ?? 0) * 60 + (m ?? 0); };
-/** The punch note that marks a check-out as the start of a break (the next check-in ends it). */
-export const BREAK_NOTE = 'Break';
-
-/** Worked and break minutes from today's punches, counting an open check-in (or break) up to now. */
-export function tally(punches: AttendanceToday['punches'], now: number) {
-  let worked = 0;
-  let breaks = 0;
-  let inAt: number | null = null;
-  let outAt: number | null = null;
-  for (const p of punches) {
-    const at = Date.parse(p.at);
-    if (p.direction === 'in') {
-      if (outAt !== null) breaks += at - outAt;
-      inAt = at;
-      outAt = null;
-    } else if (inAt !== null) {
-      worked += at - inAt;
-      inAt = null;
-      outAt = at;
-    }
-  }
-  const open = inAt !== null;
-  if (inAt !== null) worked += now - inAt;
-  const last = punches.at(-1);
-  const onBreak = !open && last?.direction === 'out' && last.note === BREAK_NOTE;
-  if (onBreak && outAt !== null) breaks += now - outAt;
-  const lastOut = [...punches].reverse().find((p) => p.direction === 'out' && p.note !== BREAK_NOTE)?.at ?? null;
-  return { worked: Math.max(0, Math.round(worked / 60000)), breaks: Math.round(breaks / 60000), open, onBreak, firstIn: punches.find((p) => p.direction === 'in')?.at ?? null, lastOut: open || onBreak ? null : lastOut };
-}
+export { BREAK_NOTE, tally } from '@/lib/attendance-day';
 
 type Phase = 'not_in' | 'working' | 'on_break' | 'done';
 
@@ -79,7 +51,7 @@ function breakTimes(punches: AttendanceToday['punches']) {
   let start: string | null = null;
   let end: string | null = null;
   punches.forEach((p, i) => {
-    if (p.direction === 'out' && p.note === BREAK_NOTE) {
+    if (startsBreak(p)) {
       start = p.at;
       end = punches.slice(i + 1).find((q) => q.direction === 'in')?.at ?? null;
     }
@@ -92,12 +64,14 @@ function breakTimes(punches: AttendanceToday['punches']) {
  * clock in the organization's time zone, four animated cards for check in, break in, break out and check out, and the
  * day's summary. The button the person needs now is the one that glows.
  */
-export function AttendanceHero({ today, renderedAt, firstName = '' }: { today: AttendanceToday; renderedAt: number; firstName?: string }) {
-  const router = useRouter();
+export function AttendanceHero({ today: rendered, renderedAt, firstName = '' }: { today: AttendanceToday; renderedAt: number; firstName?: string }) {
+  // The shared reading: a punch from here, the top bar or another card shows at once everywhere.
+  const { today: live, saving } = useAttendanceToday(rendered);
+  const today = live ?? rendered;
   // A fresh server reading with today's attendance sets the page clock before it starts ticking.
-  useEffect(() => { if (today.serverTime) syncServerClock(today.serverTime); }, [today.serverTime]);
-  const now = useServerNow(today.serverTime ?? renderedAt, 1000);
-  const [pending, start] = useTransition();
+  useEffect(() => { if (rendered.serverTime) syncServerClock(rendered.serverTime); }, [rendered.serverTime]);
+  const now = useServerNow(rendered.serverTime ?? renderedAt, 1000);
+  const pending = Boolean(saving);
   const [notice, setNotice] = useState<{ tone: Tone; text: string } | null>(null);
   const tz = today.timeZone;
   const t = tally(today.punches, now);
@@ -133,26 +107,19 @@ export function AttendanceHero({ today, renderedAt, firstName = '' }: { today: A
   const face = early ? '😕' : MOOD_FACE[greeting.mood];
   const faceLabel = early ? 'Concerned: you left early' : greeting.mood === 'late' ? 'Worried: you came in late' : greeting.mood === 'reminder' ? 'Worried: you have not checked in' : 'Your mood today';
 
-  const punch = (direction: 'in' | 'out', note?: string, done?: string) => start(async () => {
+  const punch = async (direction: 'in' | 'out', note?: string, done?: string) => {
     setNotice(null);
-    const { where, refused } = await punchLocation(today);
-    const fix = where;
-    if (refused) {
-      setNotice({ tone: 'danger', text: refused });
-      return;
-    }
-    const r = await punchAction({ ...where, direction, ...(note ? { note } : {}) });
-    if (!r.ok) setNotice({ tone: 'danger', text: r.message });
+    const r = await punchNow(direction, note);
+    const fix = r.where ?? {};
+    if (!r.ok) setNotice({ tone: 'danger', text: r.message ?? 'The punch was not saved.' });
     else {
-      const pz = r.data!.punch;
+      const pz = r.punch!;
       const outside = pz.geofence === 'outside' && !pz.workZone;
       const where = pz.workZone === 'office' ? ` at ${pz.place ?? 'the office'}` : pz.workZone === 'remote' ? ', away from the office' : '';
       const unverified = pz.workZone === 'unverified';
       setNotice({ tone: outside || unverified ? 'warning' : 'success', text: `${done ?? (direction === 'in' ? 'Checked in' : 'Checked out')}${where} at ${clock(new Date(serverNow()).toISOString())}.${outside ? ' You appear to be away from your workplace; this is recorded.' : ''}${unverified ? ` ${unverifiedReason(fix.locationStatus === 'ok' ? 'poor_accuracy' : fix.locationStatus === 'denied' ? 'denied' : fix.locationStatus ? 'unavailable' : 'no_location', { accuracyM: fix.accuracyM ?? null, maxAccuracyM: today.workMode?.maxAccuracyM ?? null })} Until then today waits for verification.` : ''}` });
-      window.dispatchEvent(new Event('crew:punched')); // the top bar's check-in button follows
-      router.refresh();
     }
-  });
+  };
 
   const PHASE_LABEL: Record<Phase, string> = { not_in: off ? (today.holidayName ?? 'Weekly off') : 'Not checked in', working: 'Working', on_break: 'On a break', done: 'Checked out' };
   const cards: { key: string; title: string; time: string; icon: typeof LogIn; color: string; done: boolean; action: ReactNode }[] = [
@@ -236,6 +203,9 @@ export function AttendanceHero({ today, renderedAt, firstName = '' }: { today: A
         })}
       </div>
       {!canPunch && <p className="text-sm text-fg-muted">{today.locked ? 'This day is locked by HR.' : 'Web check-in is off; use the mobile app or the site kiosk.'}</p>}
+
+      {/* Shift done and breaks taken, in bold (1 December 2026) */}
+      {today.dayType === 'working' || today.punches.length ? <DayTracker today={today} now={now} /> : null}
 
       {/* The day's summary */}
       <Card className="md-rise overflow-hidden" data-testid="daily-summary">

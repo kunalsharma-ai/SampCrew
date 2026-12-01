@@ -1,7 +1,7 @@
 'use client';
 import { Alert, Badge, Button, buttonClass, Card, CardBody, CardHeader, EmptyState, Stat, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { Download, Plus, Users } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useState } from 'react';
 import { ResourceDialog } from '@/components/resource-form';
 import { useRunner } from '../../../recruitment/use-runner';

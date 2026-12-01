@@ -2,7 +2,7 @@
 import { FEE_BILLING_LABEL, formatAmount } from '@crew/contracts';
 import { Alert, Badge, Button, Card, CardHeader, Dialog, Field, Input, PageHeader, Table, TBody, TD, TH, THead, TR, Textarea, buttonClass, cn } from '@crew/ui';
 import { AlertTriangle, Check, Clock, Download, Eye, FileSignature, Mail, Pencil, Send, Trash2, Trophy, Undo2, X } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import type { InboxItem } from '@/lib/types';
