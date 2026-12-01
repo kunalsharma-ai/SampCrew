@@ -1158,6 +1158,12 @@ export const WEB_HELP: HelpContent = {
       how: 'Fill in the SMTP server, port, user name, password and From address, save, then send a test email.',
       where: 'Super Workspace. Without it, the server SAMPLEDGE set up is used; with neither, no email is sent.',
     },
+    '/email-connections': {
+      title: 'Email connections',
+      what: "Every employee's work email from Add Employee, in one list, so their emails to HR and their reporting manager (such as approved-request emails) go out from their own mailbox.",
+      how: 'Find the person, type their email password (or app password) and press Connect. Green means connected; red says what is wrong and how to fix it. Test send proves it works.',
+      where: 'Super Workspace for everyone. An HR Workspace for its own people, once the Super Workspace switches it on here.',
+    },
     '/settings/support': {
       title: 'Support access',
       what: 'Lets the Sampledge support team see your workspace for a limited time to help you.',
@@ -1443,6 +1449,8 @@ export const WEB_HELP: HelpContent = {
   },
 
   sections: {
+    // Email connections (1 December 2026)
+    'Let HR Workspaces connect email': { what: 'Which HR Workspaces may connect the work email of the employees they look after.', how: 'Switch one on to allow it, off to stop it. The Super Workspace can always connect everyone.' },
     // Workspaces (30 November 2026)
     'Latest changes': { what: 'Who gave or took away features and sections, for which workspace, and when.', how: 'The newest change is first.' },
     'How it works': { what: 'How features pass from the Console to the Super Workspace and on to HR and Employee Workspaces.', how: 'Open the basics to see what every employee gets.' },

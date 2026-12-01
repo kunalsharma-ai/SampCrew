@@ -152,7 +152,7 @@ function optionsOf(row: Record<string, unknown>, config: Pick<AppConfig, 'fieldK
  * Resolves the server's name once and connects to that address (keeping the name for the TLS certificate check),
  * so a company's settings cannot reach into the installation's private network, also not by changing DNS later.
  */
-async function connectable(o: SMTPTransport.Options, allowPrivate: boolean): Promise<SMTPTransport.Options> {
+export async function connectable(o: SMTPTransport.Options, allowPrivate: boolean): Promise<SMTPTransport.Options> {
   const name = o.host as string;
   const address = isIP(name) ? name : (await lookup(name)).address;
   if (!allowPrivate && isPrivateAddress(address)) throw new Error(`${name} points to a private network address, which SampCrew does not connect to`);

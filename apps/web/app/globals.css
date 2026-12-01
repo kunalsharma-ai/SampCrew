@@ -132,3 +132,34 @@
 .dash-tile:hover { box-shadow: 0 16px 30px -14px color-mix(in srgb, var(--tile, #6366f1) 60%, transparent); }
 .dash-tile .dash-tile-icon { background: linear-gradient(145deg, color-mix(in srgb, var(--tile) 80%, white), var(--tile)); color: white; box-shadow: inset 0 1px 1px rgba(255,255,255,0.5), 0 6px 14px -4px color-mix(in srgb, var(--tile) 70%, transparent); }
 @media (prefers-reduced-motion: reduce) { .dash-orb, .dash-orb > span, .dash-pop, .dash-shine::after, .dash-drift, .dash-spin-slow { animation: none !important; } }
+
+/* Email connections (1 December 2026): a calm list where each row turns green with a small pop once connected. */
+.ec-hero { background: linear-gradient(120deg, color-mix(in srgb, var(--success) 9%, var(--color-surface, #fff)) 0%, var(--color-surface, #fff) 55%); }
+.ec-ring { transition: stroke-dasharray 0.9s cubic-bezier(.2,.8,.2,1); }
+.ec-row { display: flex; flex-direction: column; gap: 0.75rem; padding: 0.875rem 1rem; transition: background-color 0.4s ease; border-left: 3px solid transparent; }
+@media (min-width: 640px) { .ec-row { flex-direction: row; align-items: flex-start; justify-content: space-between; } }
+.ec-row-connected { border-left-color: var(--success); }
+.ec-row-failed { border-left-color: var(--danger); background: color-mix(in srgb, var(--danger) 4%, transparent); }
+.ec-row-checking { border-left-color: var(--accent); background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.ec-row-celebrate { animation: ec-glow 2.2s ease-out; }
+.ec-status { display: inline-flex; align-items: center; gap: 0.35rem; border-radius: 999px; padding: 0.25rem 0.7rem; font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+.ec-connected { background: var(--success-subtle); color: var(--success); }
+.ec-failed { background: var(--danger-subtle); color: var(--danger); }
+.ec-idle { background: var(--color-bg-subtle, #f3f4f6); color: var(--color-fg-muted, #6b7280); }
+.ec-missing { background: var(--warning-subtle); color: var(--warning); }
+.ec-checking { background: var(--accent-subtle); color: var(--accent); }
+.ec-pop { animation: ec-pop 0.55s cubic-bezier(.2,1.6,.4,1); }
+.ec-fly { animation: ec-fly 1.1s ease-in-out infinite; }
+.ec-dot { position: absolute; right: -1px; bottom: -1px; width: 0.8rem; height: 0.8rem; border-radius: 999px; background: var(--success); border: 2px solid var(--color-surface, #fff); }
+.ec-dot::after { content: ''; position: absolute; inset: -2px; border-radius: 999px; border: 2px solid var(--success); animation: ec-ping 2.4s ease-out infinite; }
+.ec-problem { border-radius: 0.5rem; border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent); background: var(--danger-subtle); padding: 0.5rem 0.75rem; font-size: 0.8125rem; color: var(--danger); }
+.ec-chip { display: inline-flex; align-items: center; gap: 0.35rem; border-radius: 999px; border: 1px solid var(--color-border, #e5e7eb); padding: 0.25rem 0.7rem; font-size: 0.8125rem; color: var(--color-fg-muted, #6b7280); }
+.ec-chip:hover { background: var(--color-bg-subtle, #f3f4f6); }
+.ec-chip-ok { color: var(--success); border-color: color-mix(in srgb, var(--success) 35%, transparent); }
+.ec-chip-bad { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 35%, transparent); }
+.ec-chip-warn { color: var(--warning); border-color: color-mix(in srgb, var(--warning) 35%, transparent); }
+@keyframes ec-pop { 0% { transform: scale(0.2); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@keyframes ec-fly { 0%, 100% { transform: translateX(-2px) rotate(-6deg); } 50% { transform: translateX(3px) rotate(6deg); } }
+@keyframes ec-ping { 0% { transform: scale(1); opacity: 0.7; } 70%, 100% { transform: scale(2.1); opacity: 0; } }
+@keyframes ec-glow { 0% { background: color-mix(in srgb, var(--success) 18%, transparent); } 100% { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .ec-pop, .ec-fly, .ec-dot::after, .ec-row-celebrate, .ec-ring { animation: none !important; transition: none !important; } }

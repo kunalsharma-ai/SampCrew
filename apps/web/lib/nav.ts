@@ -188,6 +188,8 @@ export const NAV: NavGroup[] = [
     label: 'Employee management',
     items: [
       { href: '/people', label: 'Logins & access', icon: 'users', permission: 'users:read', beyondOwn: true },
+      // Every employee's own work mailbox (1 December 2026): Super Workspace, and HR Workspaces it allowed.
+      { href: '/email-connections', label: 'Email connections', icon: 'mail-check', permission: 'mail:connect', adminOnly: true, keywords: 'email connect mailbox password work email smtp outlook gmail send from own address employee email' },
       {
         href: '', label: 'Organization', icon: 'network', children: [
           { href: '/organization', label: 'Structure', icon: 'building', permission: 'org:read' },

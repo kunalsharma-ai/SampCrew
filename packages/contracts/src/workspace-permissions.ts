@@ -76,6 +76,7 @@ const HR_CURATED: WorkspacePermissionCategory[] = [
       item('employees.sensitive', 'View bank, tax and ID details', 'Sensitive personal data (needs two-step verification).', ['employees:sensitive:read']),
       item('employees.import', 'Import employee data', 'Bring employees in from Excel or CSV and see the import history.', ['imports:run', 'imports:read']),
       item('employees.export', 'Export employee data', 'Download the employee list as CSV or Excel.', ['employees:export']),
+      item('employees.email_connections', "Connect employees' work email", "Type the mailbox password of the employees this HR Workspace looks after on Email connections, so their emails to HR and their reporting manager go out from their own address. Off until the Super Workspace allows it.", ['mail:connect'], { default: false }),
     ],
   },
   {
