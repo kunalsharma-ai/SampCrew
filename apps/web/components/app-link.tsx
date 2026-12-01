@@ -9,6 +9,7 @@ import type { ComponentProps } from 'react';
  * on screen that was hundreds of wasted API calls per page, competing with the page the person actually opened.
  * Links here load their page when clicked, once. A link can still ask for prefetching with prefetch={true}.
  */
-export default function Link(props: ComponentProps<typeof NextLink>) {
+// 'key' is left out: React never passes it to a component, and two copies of @types/react in the workspace disagree on its type.
+export default function Link(props: Omit<ComponentProps<typeof NextLink>, 'key'>) {
   return <NextLink prefetch={false} {...props} />;
 }
