@@ -166,10 +166,11 @@ export const ADMIN_AREAS: readonly AdminAreaDef[] = [
 /**
  * The Super Workspace's menu leaves out the pages about a person's own work (no check-in, no raising requests or
  * leave, no My Day, no "My work"). A Super Workspace person who also holds an HR Workspace uses that HR Workspace's
- * My Day for their own day. Attendance stays: for the Super Workspace it is the dashboard of every employee.
+ * My Day for their own day. Attendance stays: for the Super Workspace it is the dashboard of every employee. The
+ * Holiday calendar stays too: the Super Workspace marks the company's days on it.
  */
 export const SUPER_MENU_HIDDEN: readonly string[] = [
-  '/requests', '/leave', '/tasks', '/profile', '/holidays', '/payslips', '/expenses', '/appraisal', '/goals', '/learning', '/assets/mine',
+  '/requests', '/leave', '/tasks', '/profile', '/payslips', '/expenses', '/appraisal', '/goals', '/learning', '/assets/mine',
   '/onboarding-documents/mine', '/recruitment/interviews', '/recognition', '/surveys', '/settings/signature',
 ];
 

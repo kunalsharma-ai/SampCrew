@@ -162,10 +162,11 @@ async function typeDate(input, date) {
     // 4. The employee sees the same days.
     const emp = await signIn(b, EMPLOYEE);
     await emp.goto(`${BASE}/attendance?month=${month}`);
-    const mine = emp.locator('[data-testid=my-schedule-calendar]:visible');
+    // Attendance shows the colour-coded attendance calendar (1 December 2026): each day carries its tone, a holiday its name.
+    const mine = emp.locator('[data-testid=my-attendance-calendar]:visible');
     await mine.waitFor({ timeout: 20000 }).catch((e) => fail(emp, e));
-    await mine.locator(`[data-date="${holiday}"][data-kind=holiday]`).waitFor().catch((e) => fail(emp, e));
-    await mine.locator(`[data-date="${friday}"][data-kind=wfh]`).waitFor().catch((e) => fail(emp, e));
+    await mine.locator(`[data-date="${holiday}"]`).waitFor().catch((e) => fail(emp, e));
+    await mine.locator(`[data-date="${friday}"][data-tone=wfh]`).waitFor().catch((e) => fail(emp, e));
     if (!(await mine.locator(`[data-date="${holiday}"]`).getByText(reason).count())) throw new Error('the holiday has no label on the employee calendar');
     await save(emp, '04-employee-attendance-calendar');
     await emp.goto(`${BASE}/leave?month=${month}`);
