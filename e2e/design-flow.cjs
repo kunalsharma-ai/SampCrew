@@ -112,6 +112,8 @@ const save = async (p, name) => { if (SHOTS) { await p.waitForTimeout(700); awai
     await emp.goto(WEB + '/settings/appearance');
     await emp.getByRole('radio', { name: 'Rose Quartz' }).click();
     await emp.waitForFunction((a) => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() !== a, before, { timeout: 15000 });
+    // The palette shows at once and is saved to the server right after: wait for "Saved" before reloading.
+    await emp.getByText('Saved', { exact: true }).first().waitFor({ timeout: 15000 });
     await emp.reload();
     expect((await look(emp)).accent !== before, 'the chosen palette should stay after a reload');
     await emp.getByRole('radio', { name: 'Workspace design' }).click();
