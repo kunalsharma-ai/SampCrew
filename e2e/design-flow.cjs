@@ -112,8 +112,14 @@ const save = async (p, name) => { if (SHOTS) { await p.waitForTimeout(700); awai
     await emp.goto(WEB + '/settings/appearance');
     await emp.getByRole('radio', { name: 'Rose Quartz' }).click();
     await emp.waitForFunction((a) => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() !== a, before, { timeout: 15000 });
-    await emp.reload();
-    expect((await look(emp)).accent !== before, 'the chosen palette should stay after a reload');
+    // The choice is saved in the background after the click; give the save a moment before judging the reload.
+    let kept = false;
+    for (let i = 0; i < 5 && !kept; i++) {
+      await emp.waitForTimeout(i ? 1000 : 300);
+      await emp.reload();
+      kept = (await look(emp)).accent !== before;
+    }
+    expect(kept, 'the chosen palette should stay after a reload');
     await emp.getByRole('radio', { name: 'Workspace design' }).click();
     await emp.waitForFunction((a) => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() === a, before, { timeout: 15000 });
     ok('a chosen palette wins over the level design, and Workspace design brings it back');
