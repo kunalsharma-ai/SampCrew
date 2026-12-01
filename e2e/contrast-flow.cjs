@@ -116,7 +116,8 @@ async function check(page) {
     const textOf = (el) => (el?.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 70);
     // Text inside a picture (role="img", e.g. the email signature preview, drawn in the company's own colours) is
     // part of that picture, as are elements marked data-contrast-exempt.
-    const exempt = (el) => Boolean(el?.closest('[role="img"], [data-contrast-exempt]'));
+    // WCAG also exempts controls that are switched off (disabled) and purely decorative text (aria-hidden).
+    const exempt = (el) => Boolean(el?.closest('[role="img"], [data-contrast-exempt], [aria-hidden="true"], :disabled, [aria-disabled="true"]'));
     const violations = r.violations.flatMap((v) => v.nodes.filter((n) => !exempt(document.querySelector(n.target[0]))).map((n) => {
       const d = n.any[0]?.data ?? {};
       return { target: n.target.join(' '), text: textOf(document.querySelector(n.target[0])), fg: d.fgColor, bg: d.bgColor, ratio: d.contrastRatio, needed: d.expectedContrastRatio };
@@ -137,6 +138,10 @@ async function check(page) {
         if (n.target.length !== 1) continue;
         const el = document.querySelector(n.target[0]);
         if (!el || exempt(el)) continue;
+        // Floating parts are hidden while measuring (below), so text inside them cannot be measured this way.
+        let floating = false;
+        for (let q = el; q && q !== document.body; q = q.parentElement) if (getComputedStyle(q).position === 'fixed' && !q.classList.contains('crew-ambient')) { floating = true; break; }
+        if (floating) continue;
         const cs = getComputedStyle(el);
         // SVG text is painted with fill, not color.
         const paint = el instanceof SVGElement ? cs.fill : cs.color;
@@ -285,7 +290,10 @@ async function noImportWorkspace() {
           const pages = CRAWL && !person.expect ? await menuPages(page) : person.pages;
           for (const variant of VARIANTS) {
             await api(token, 'PUT', '/me/preferences/appearance', variant.appearance);
-            await page.emulateMedia({ colorScheme: variant.os });
+            if (page.isClosed() || !(await page.emulateMedia({ colorScheme: variant.os }).then(() => true, () => false))) {
+              page = await ctx.newPage();
+              await page.emulateMedia({ colorScheme: variant.os });
+            }
             for (const p of pages) {
               const label = `${person.level} ${p} (${variant.key}, ${width.key})`;
               try {

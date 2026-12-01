@@ -61,10 +61,10 @@ function Highlights({ counts, h, tone = 'light' }: { counts: TeamCounts; h: Team
       {chips.map((c) => (
         <li key={c.k} data-testid={`team-highlight-${c.k}`}
           className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.75rem] font-semibold shadow-sm backdrop-blur',
-            tone === 'dark' ? 'bg-white/15 text-white ring-1 ring-white/25' : 'bg-surface text-fg ring-1 ring-border', c.n === 0 && 'opacity-60')}>
+            tone === 'dark' ? 'bg-black/20 text-white ring-1 ring-white/25' : 'bg-surface text-fg ring-1 ring-border', c.n === 0 && 'border border-dashed border-current/40 shadow-none')}>
           <span aria-hidden className="text-[0.95rem] leading-none">{c.emoji}</span>
           {c.color && <span aria-hidden className="size-2 rounded-full" style={{ background: c.color }} />}
-          <span className="tabular">{c.n}</span><span className="font-medium opacity-85">{c.label}</span>
+          <span className="tabular">{c.n}</span><span className="font-medium">{c.label}</span>
         </li>
       ))}
     </ul>
@@ -112,12 +112,12 @@ function DepartmentCard({ d, group, index }: { d: TeamDepartmentView; group: Tea
       className="md-rise group relative flex flex-col overflow-hidden rounded-3xl border border-border bg-surface shadow-card transition-[transform,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-pop"
       style={{ animationDelay: `${Math.min(index, 12) * 45}ms` }}>
       <div className="relative overflow-hidden px-4 pb-4 pt-4 text-white" style={{ background: `linear-gradient(135deg, ${t.from}, ${t.to})` }}>
-        <span aria-hidden className="absolute -right-6 -top-10 size-36 rounded-full bg-white/20 blur-2xl" />
+        <span aria-hidden className="absolute -right-6 -top-10 size-36 rounded-full bg-black/20 blur-2xl" />
         <span aria-hidden className="absolute -bottom-12 left-6 size-28 rounded-full bg-black/10 blur-2xl" />
         <div className="relative flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h3 className="truncate text-[1.0625rem] font-bold drop-shadow-sm">{d.name}</h3>
-            <p className="mt-0.5 truncate text-[0.75rem] text-white/85">{d.head ? `Head: ${d.head}` : 'No head set'} · {d.counts.total} {d.counts.total === 1 ? 'person' : 'people'}</p>
+            <p className="mt-0.5 truncate text-[0.75rem] text-white/95">{d.head ? `Head: ${d.head}` : 'No head set'} · {d.counts.total} {d.counts.total === 1 ? 'person' : 'people'}</p>
             <div className="mt-3 flex -space-x-2" aria-hidden>
               {d.faces.map((f) => (
                 <span key={f.name} className="relative rounded-full ring-2 ring-white/80">
@@ -268,11 +268,11 @@ export default async function TeamStatusPage({ searchParams }: { searchParams: P
         <span aria-hidden className="absolute -bottom-24 left-1/3 size-56 rounded-full bg-black/15 blur-3xl" />
         <div className="relative flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-[0.75rem] font-semibold uppercase tracking-[0.14em] text-white/80">{date}</p>
+            <p className="text-[0.75rem] font-semibold uppercase tracking-[0.14em] text-white/95">{date}</p>
             <h1 className="mt-1 flex items-center gap-2 text-[1.75rem] font-extrabold leading-tight drop-shadow-sm">
               <span aria-hidden className="md-float inline-block" style={{ filter: 'drop-shadow(0 6px 8px rgba(0,0,0,0.3))' }}>{theme?.emoji ?? '👥'}</span> Team Status
             </h1>
-            <p className="mt-1 max-w-xl text-[0.875rem] text-white/85">
+            <p className="mt-1 max-w-xl text-[0.875rem] text-white/95">
               {org && !openDept ? 'Who is in, on a break, working from home, on leave or not in yet, department by department.' : `Everyone in ${openDept?.name ?? 'your department'} today: check-in times, breaks, leave and who came in late.`}
             </p>
           </div>
@@ -283,24 +283,24 @@ export default async function TeamStatusPage({ searchParams }: { searchParams: P
         <div className="relative mt-5 flex flex-wrap items-center gap-5">
           <div className="relative grid size-24 shrink-0 place-items-center rounded-full bg-white/15 shadow-[inset_0_2px_10px_rgba(255,255,255,0.35)]" style={{ background: `conic-gradient(rgba(255,255,255,0.95) ${pct * 3.6}deg, rgba(255,255,255,0.18) 0)` }}>
             <span className="grid size-[4.75rem] place-items-center rounded-full text-center" style={{ background: `linear-gradient(135deg, ${heroFrom}, ${heroTo})` }}>
-              <span><span className="block text-2xl font-extrabold tabular leading-none">{pct}%</span><span className="text-[0.625rem] font-semibold uppercase tracking-wide text-white/80">available</span></span>
+              <span><span className="block text-2xl font-extrabold tabular leading-none">{pct}%</span><span className="text-[0.625rem] font-semibold uppercase tracking-wide text-white/95">available</span></span>
             </span>
           </div>
           <div className="min-w-0">
             <p className="text-[0.6875rem] font-semibold uppercase tracking-wide text-white/75">{scopeName}</p>
-            <p className="text-3xl font-extrabold tabular"><span data-testid="team-available">{counts.available}</span><span className="text-lg font-semibold text-white/80"> / {counts.total} available now</span></p>
+            <p className="text-3xl font-extrabold tabular"><span data-testid="team-available">{counts.available}</span><span className="text-lg font-semibold text-white/95"> / {counts.total} available now</span></p>
             <div className="mt-2 grid grid-cols-4 gap-x-4 gap-y-1 sm:grid-cols-8">
               {ORDER.map((s) => (
                 <div key={s} className="text-center" data-testid={`team-count-${s}`}>
                   <div className="text-lg font-extrabold tabular">{counts[s]}</div>
-                  <div className="text-[0.625rem] font-medium text-white/80">{STATUS_EMOJI[s]} {TEAM_STATUS_META[s].short}</div>
+                  <div className="text-[0.625rem] font-medium text-white/95">{STATUS_EMOJI[s]} {TEAM_STATUS_META[s].short}</div>
                 </div>
               ))}
             </div>
           </div>
         </div>
         <div className="relative mt-4"><Highlights counts={counts} h={highlights} tone="dark" /></div>
-        <StatusBar counts={counts} className="relative mt-4 bg-white/20" />
+        <StatusBar counts={counts} className="relative mt-4 bg-black/20" />
       </section>
 
       {v.groups && !openDept && (
@@ -314,7 +314,7 @@ export default async function TeamStatusPage({ searchParams }: { searchParams: P
                 <span aria-hidden className="grid size-11 place-items-center rounded-xl bg-gradient-to-br from-indigo-500/20 to-fuchsia-500/20 text-[1.4rem]">{g.emoji}</span>
                 <span className="min-w-0">
                   <span className="block text-[0.875rem] font-bold">{g.label}</span>
-                  <span className={cn('block text-[0.6875rem]', on ? 'opacity-80' : 'text-fg-subtle')}>{c ? `${c.available} of ${c.total} available` : g.hint}</span>
+                  <span className={cn('block text-[0.6875rem]', on ? 'opacity-95' : 'text-fg-subtle')}>{c ? `${c.available} of ${c.total} available` : g.hint}</span>
                 </span>
               </Link>
             );

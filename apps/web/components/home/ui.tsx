@@ -98,8 +98,8 @@ export function MoodOrb({ emoji, color, size = 56, worry = false, label, classNa
 
 /** The look of each level's dashboard banner: its own colours, emoji and decoration, never a copy of another level's. */
 export const HERO_THEMES = {
-  super: { background: 'radial-gradient(120% 140% at 100% 0%, #f59e0b 0%, transparent 42%), linear-gradient(130deg, #0b1027 0%, #1e1b4b 40%, #3730a3 75%, #7c3aed 100%)', orb: '#f59e0b', emoji: '👑', decor: ['🏢', '🌍', '📈', '✨'], blob: 'bg-amber-300/30', chip: 'bg-white/10 ring-amber-200/30' },
-  hr: { background: 'radial-gradient(120% 140% at 0% 100%, #a3e635 0%, transparent 38%), linear-gradient(125deg, #064e3b 0%, #047857 35%, #0d9488 68%, #0891b2 100%)', orb: '#10b981', emoji: '🤝', decor: ['🧑‍💼', '📋', '🌱', '💬'], blob: 'bg-lime-300/30', chip: 'bg-white/12 ring-emerald-100/30' },
+  super: { background: 'radial-gradient(120% 140% at 100% 0%, rgba(180,83,9,0.9) 0%, transparent 42%), linear-gradient(130deg, #0b1027 0%, #1e1b4b 40%, #3730a3 75%, #7c3aed 100%)', orb: '#f59e0b', emoji: '👑', decor: ['🏢', '🌍', '📈', '✨'], blob: 'bg-amber-700/30', chip: 'bg-black/20 ring-amber-200/30' },
+  hr: { background: 'radial-gradient(120% 140% at 0% 100%, rgba(63,98,18,0.9) 0%, transparent 38%), linear-gradient(125deg, #064e3b 0%, #047857 35%, #0f766e 68%, #0e7490 100%)', orb: '#10b981', emoji: '🤝', decor: ['🧑‍💼', '📋', '🌱', '💬'], blob: 'bg-emerald-950/40', chip: 'bg-black/20 ring-emerald-100/30' },
 } as const;
 export type HeroTheme = keyof typeof HERO_THEMES;
 
@@ -112,10 +112,10 @@ export function MoodStrip({ moods, dark = false }: { moods: MoodCount[]; dark?: 
         const body = (
           <>
             <span className="dash-pop text-xl leading-none" style={{ animationDelay: `${i * 80}ms` }} aria-hidden>{m.emoji}</span>
-            <span className="flex flex-col leading-tight"><span className="text-base font-bold tabular">{m.count}</span><span className={cn('text-[0.6875rem]', dark ? 'text-white/80' : 'text-fg-muted')}>{m.label}</span></span>
+            <span className="flex flex-col leading-tight"><span className="text-base font-bold tabular">{m.count}</span><span className={cn('text-[0.6875rem]', dark ? 'text-white/95' : 'text-fg-muted')}>{m.label}</span></span>
           </>
         );
-        const cls = cn('flex items-center gap-2 rounded-xl px-3 py-1.5 ring-1 backdrop-blur transition-transform hover:-translate-y-0.5', dark ? 'bg-white/12 ring-white/20' : 'bg-surface ring-border');
+        const cls = cn('flex items-center gap-2 rounded-xl px-3 py-1.5 ring-1 backdrop-blur transition-transform hover:-translate-y-0.5', dark ? 'bg-black/20 ring-white/20' : 'bg-surface ring-border');
         return m.href ? <Link key={m.key} href={m.href} className={cls} data-testid={`mood-${m.key}`}>{body}</Link> : <div key={m.key} className={cls} data-testid={`mood-${m.key}`}>{body}</div>;
       })}
     </div>
@@ -257,7 +257,7 @@ export function HomeHeader({ name, level, workspace, timeZone, renderedAt, child
     return (
       <div className="md-rise relative mb-5 overflow-hidden rounded-3xl p-5 text-white shadow-pop sm:p-6" style={{ background: th.background }} data-testid="home-header" data-variant="hero" data-theme={theme}>
         <span aria-hidden className={cn('dash-drift absolute -right-16 -top-20 size-64 rounded-full blur-3xl', th.blob)} />
-        <span aria-hidden className="dash-drift absolute -bottom-24 left-10 size-56 rounded-full bg-white/10 blur-3xl" style={{ animationDelay: '-4s' }} />
+        <span aria-hidden className="dash-drift absolute -bottom-24 left-10 size-56 rounded-full bg-black/10 blur-3xl" style={{ animationDelay: '-4s' }} />
         {th.decor.map((e, i) => (
           <span key={e} aria-hidden className="md-float pointer-events-none absolute hidden text-2xl opacity-80 xl:block" style={{ right: `${26 + i * 6}%`, top: i % 2 ? '4%' : '11%', animationDelay: `${i * -1.3}s`, filter: 'drop-shadow(0 6px 6px rgba(0,0,0,0.3))' }}>{e}</span>
         ))}
@@ -266,16 +266,16 @@ export function HomeHeader({ name, level, workspace, timeZone, renderedAt, child
           <div className="flex min-w-0 gap-4">
             <MoodOrb emoji={th.emoji} color={th.orb} size={72} className="mt-1 hidden sm:grid" />
             <div className="min-w-0">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[0.6875rem] font-semibold uppercase tracking-wide backdrop-blur" data-testid="home-level">{level}</span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-black/20 px-2.5 py-1 text-[0.6875rem] font-semibold uppercase tracking-wide backdrop-blur" data-testid="home-level">{level}</span>
             <div className="mt-2 flex items-center gap-1.5">
               <h1 id="home-title" className="text-2xl font-bold tracking-tight sm:text-3xl">{greeting}, {name}</h1>
               <AutoHelp kind="page" describedBy="home-title" />
             </div>
-            <p className="mt-1 text-sm text-white/85">{workspace} · <span suppressHydrationWarning>{date}</span></p>
+            <p className="mt-1 text-sm text-white/95">{workspace} · <span suppressHydrationWarning>{date}</span></p>
             {stats && stats.length > 0 && (
               <div className="mt-4 flex flex-wrap gap-2" data-testid="home-hero-stats">
                 {stats.map((x) => {
-                  const body = <><span className="text-lg font-bold tabular">{x.value}</span><span className="text-[0.6875rem] text-white/80">{x.label}</span></>;
+                  const body = <><span className="text-lg font-bold tabular">{x.value}</span><span className="text-[0.6875rem] text-white/95">{x.label}</span></>;
                   const cls = cn('dash-shine flex min-w-24 flex-col rounded-xl px-3 py-2 ring-1 backdrop-blur transition-colors', th.chip);
                   return x.href ? <Link key={x.label} href={x.href} className={cn(cls, 'hover:bg-white/20')}>{body}</Link> : <div key={x.label} className={cls}>{body}</div>;
                 })}
@@ -285,9 +285,9 @@ export function HomeHeader({ name, level, workspace, timeZone, renderedAt, child
             </div>
           </div>
           <div className="flex flex-col items-stretch gap-3 lg:items-end">
-            <div className="rounded-2xl bg-white/12 px-5 py-3 text-center ring-1 ring-white/25 backdrop-blur" data-testid="home-clock">
-              <div className="font-bold tabular tracking-tight"><span className="text-3xl sm:text-4xl" suppressHydrationWarning>{time}</span><span className="ml-1 text-sm text-white/75" suppressHydrationWarning>{seconds}s</span></div>
-              <div className="text-[0.6875rem] text-white/70">{timeZone.replaceAll('_', ' ')}</div>
+            <div className="rounded-2xl bg-black/20 px-5 py-3 text-center ring-1 ring-white/25 backdrop-blur" data-testid="home-clock">
+              <div className="font-bold tabular tracking-tight"><span className="text-3xl sm:text-4xl" suppressHydrationWarning>{time}</span><span className="ml-1 text-sm text-white/95" suppressHydrationWarning>{seconds}s</span></div>
+              <div className="text-[0.6875rem] text-white/90">{timeZone.replaceAll('_', ' ')}</div>
             </div>
             {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
           </div>

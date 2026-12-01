@@ -412,7 +412,7 @@ const STATUS = {
   dark: { success: '#4ade80', warning: '#fbbf24', danger: '#f87171', info: '#38bdf8' },
 };
 /** The strongest tint the neon backdrop gives the page, as a share of one theme colour over the background. */
-export const WASH = 0.22;
+export const WASH = 0.3;
 const COLORBLIND = ['#0072b2', '#e69f00', '#009e73', '#cc79a7', '#56b4e9'];
 
 export function buildTheme(a: Pick<Appearance, 'preset' | 'primary' | 'secondary' | 'accent' | 'contrast' | 'chartPalette'>, mode: 'light' | 'dark', level: DesignLevel = 'employee'): ThemeTokens {

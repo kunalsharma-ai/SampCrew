@@ -14,6 +14,8 @@
   --color-bg-subtle: var(--bg-subtle);
   --color-surface: var(--surface);
   --color-surface-raised: var(--surface-raised);
+  /* Some pages name a raised panel "bg-elevated"; without this alias it was transparent (white text on white in dark). */
+  --color-bg-elevated: var(--surface-raised);
   --color-fg: var(--fg);
   --color-fg-muted: var(--fg-muted);
   --color-fg-subtle: var(--fg-subtle);
@@ -438,7 +440,7 @@
 .crew-tile-orange { --tile-1: #b23a0a; --tile-2: #a14b08; }
 .crew-tile-blue { --tile-1: #1d4ed8; --tile-2: #0369a1; }
 .crew-tile-pink { --tile-1: #be185d; --tile-2: #9d174d; }
-.crew-tile-green { --tile-1: #15803d; --tile-2: #047857; }
+.crew-tile-green { --tile-1: #166534; --tile-2: #065f46; }
 :root[data-style="neon"] .crew-tile {
   color: #ffffff;
   background: linear-gradient(135deg, var(--tile-1), var(--tile-2));
@@ -456,7 +458,7 @@
   pointer-events: none;
 }
 :root[data-style="neon"] .crew-tile .crew-tile-icon { background: rgb(255 255 255 / 0.18); color: #ffffff; }
-:root[data-style="neon"] .crew-tile .crew-tile-muted { color: rgb(255 255 255 / 0.94); }
+:root[data-style="neon"] .crew-tile .crew-tile-muted { color: #ffffff; }
 :root[data-style="neon"] .crew-tile .crew-tile-chip { background: rgb(0 0 0 / 0.22); color: #ffffff; }
 :root:not([data-style="neon"]) .crew-tile { background: var(--surface); color: var(--fg); border: 1px solid var(--border); box-shadow: var(--shadow-card); }
 :root:not([data-style="neon"]) .crew-tile .crew-tile-icon { background: color-mix(in srgb, var(--tile-1) 12%, var(--surface)); color: var(--tile-1); }
