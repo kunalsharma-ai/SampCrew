@@ -93,7 +93,8 @@ async function typeDate(input, date) {
   const empApi = await apiAs(EMPLOYEE);
   // A Monday at least three weeks ahead, so leave can be asked for around it.
   let holiday = plus(new Date().toISOString().slice(0, 10), 21);
-  while (new Date(`${holiday}T00:00:00Z`).getUTCDay() !== 1) holiday = plus(holiday, 1);
+  // A Monday whose Friday falls in the same month, so the person's month preview shows both days.
+  while (new Date(`${holiday}T00:00:00Z`).getUTCDay() !== 1 || plus(holiday, 4).slice(0, 7) !== holiday.slice(0, 7)) holiday = plus(holiday, 1);
   const month = holiday.slice(0, 7);
   const friday = plus(holiday, 4);
   const reason = `Founders Day ${stamp}`;
