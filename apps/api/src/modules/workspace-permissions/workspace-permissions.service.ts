@@ -8,7 +8,8 @@ import { AuditService } from '../../platform/audit/audit.service';
 import { AuthzService } from '../../platform/authz/authz.service';
 import { hasPermission, type Subject } from '../../platform/authz/policy';
 import { MongoService as DatabaseService, membershipUserNames, type TenantTx } from '../../platform/database/mongo.service';
-import { loadEntitlements } from '../../platform/entitlements/entitlements.service';
+import { levelFeatures } from '../../platform/entitlements/entitlements.service';
+import { editRevision, guardEdit } from '../access-sync/edit-guard';
 import { Errors } from '../../platform/http/errors';
 import { NotificationService } from '../../platform/notify/notification.service';
 
@@ -89,13 +90,11 @@ export class WorkspacePermissionsService {
       const group = level === 'employee' ? 'all' : groupId ?? hrGroups[0]?.id ?? CENTRAL_GROUP;
       if (level === 'hr' && !hrGroups.some((g) => g.id === group)) throw Errors.notFound('HR Workspace');
       const row = await tx.collection('level_permissions').findOne({ subject_type: SUBJECT[level], subject_id: group });
-      // Modules the level has: the company's, minus what the Super Workspace switched off for the level, and for an HR
-      // Workspace only the modules it was given.
-      const ent = await loadEntitlements(tx);
-      const modules = await tx.collection('workspace_modules').findOne({ key: 'workspace' });
-      const off = new Set(((level === 'hr' ? modules?.hr_level_off : modules?.employee_level_off) ?? []) as string[]);
+      // Modules the level has, from the one resolver every request uses (company, Console and platform switches, the
+      // Super Workspace's level switches, and for an HR Workspace only what it was given and the Console lets it have).
       const space = spaces.find((w) => w.id === group);
-      const has = (f: string | null) => !f || (ent.features.has(f) && !off.has(f) && (!space || ((space.features ?? []) as string[]).includes(f)));
+      const levelHas = await levelFeatures(tx, level, space ? (space.id as string) : null);
+      const has = (f: string | null) => !f || levelHas.has(f);
       const templates = allowed === 'all'
         ? await Promise.all(PERMISSION_TEMPLATE_KEYS.filter((k) => k !== 'custom' && (k === 'all' || TEMPLATE_SUBJECT[k as 'hr_default' | 'employee_default'].level === level)).map(async (k) => ({
           key: k, label: PERMISSION_TEMPLATE_LABEL[k], permissions: await templateSwitches(tx, level, { template: k }),
@@ -108,6 +107,7 @@ export class WorkspacePermissionsService {
         level, groupId: group,
         groupName: level === 'employee' ? 'All Employee Workspaces' : hrGroups.find((g) => g.id === group)?.name ?? 'HR Workspace',
         updatedAt: row?.updated_at ? new Date(row.updated_at).toISOString() : null, updatedBy: by, template: (row?.template as string | undefined) ?? null,
+        rev: await editRevision(tx, `workspace_permissions:${level}:${group}`),
         categories: workspacePermissionCategories(level).map((c) => ({
           key: c.key, label: c.label, description: c.description, feature: c.feature, moduleOff: !has(c.feature),
           items: c.items.map((i) => ({
@@ -132,6 +132,7 @@ export class WorkspacePermissionsService {
       }
       if (input.level === 'hr' && input.groupId !== CENTRAL_GROUP && !(await tx.collection('hr_workspaces').exists({ id: input.groupId, status: { $ne: 'archived' } }))) throw Errors.notFound('HR Workspace');
       const permissions = clean(input.level, input.permissions);
+      await guardEdit(tx, `workspace_permissions:${input.level}:${input.groupId}`, input.rev);
       const before = await tx.collection('level_permissions').findOne({ subject_type: SUBJECT[input.level], subject_id: input.groupId });
       const items = workspacePermissionItems(input.level);
       const prev = Object.fromEntries(items.filter((i) => !i.locked).map((i) => [i.key, workspacePermissionOn(i, before?.permissions)]));

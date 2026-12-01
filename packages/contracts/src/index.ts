@@ -95,6 +95,7 @@ export * from './data-import';
 export * from './candidate-crm';
 export * from './help';
 export * from './workspace-permissions';
+export * from './access-sync';
 export * from './console';
 export * from './delete-permissions';
 export * from './company-profile';

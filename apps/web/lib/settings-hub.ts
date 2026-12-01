@@ -22,6 +22,7 @@ const CATEGORIES: { key: string; label: string; description: string }[] = [
 
 const PAGES: Record<string, { category: string; description: string; keywords?: string }> = {
   '/settings/workspace': { category: 'organization', description: 'Company name, logo, time zone and working week.', keywords: 'company profile timezone logo' },
+  '/settings/sync-status': { category: 'access', description: 'Every change to features, permissions and settings, the workspaces it reached, and whether it was delivered.', keywords: 'sync status changes delivered failed retry propagation' },
   '/settings/workspace-permissions': { category: 'access', description: 'What each HR Workspace and the Employee Workspaces may do, with templates.', keywords: 'permissions access templates select all hr employee rights' },
   '/settings/hr-admin': { category: 'access', description: 'Modules for each workspace level and the admin shortcuts.', keywords: 'features modules switch' },
   '/settings/roles': { category: 'access', description: 'Who holds Super, HR and Employee Workspace access.', keywords: 'roles levels users' },

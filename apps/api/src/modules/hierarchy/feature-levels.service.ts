@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { editRevision, guardEdit } from '../access-sync/edit-guard';
 import {
   ADMIN_ONLY_FEATURES,
   BOOLEAN_FEATURES,
@@ -62,9 +63,10 @@ export class FeatureLevelsService {
     });
   }
 
-  setLevels(changes: { key: string; target: FeatureTarget; enabled: boolean }[]) {
+  setLevels(changes: { key: string; target: FeatureTarget; enabled: boolean }[], rev?: number) {
     return this.db.tenant(async (tx) => {
       await this.authz.require('modules:manage', undefined, tx);
+      await guardEdit(tx, 'feature_levels', rev);
       const e = await loadEntitlements(tx);
       const row = (await tx.collection('workspace_modules').findOne({ key: 'workspace' })) ?? ({} as Doc);
       const lists = {
@@ -121,7 +123,7 @@ export class FeatureLevelsService {
     return 'plan';
   }
 
-  private async matrixRows(tx: TenantTx): Promise<{ items: FeatureLevelRow[] }> {
+  private async matrixRows(tx: TenantTx): Promise<{ items: FeatureLevelRow[]; rev: number }> {
     const e = await loadEntitlements(tx);
     const row = (await tx.collection('workspace_modules').findOne({ key: 'workspace' })) ?? ({} as Doc);
     const company = list(row.disabled_features);
@@ -149,7 +151,7 @@ export class FeatureLevelsService {
       const employeeCell: FeatureCell = ADMIN_ONLY_FEATURES.has(moduleOfFeature(f.key)) ? { on: false, indicator: 'restricted', restrictedBy: 'level', editable: false } : level(employee, employeeByHr);
       return { key: f.key, name: f.name, module: f.module, parent: f.parent, audience: f.audience, company: companyCell, hr: level(hr), employee: employeeCell };
     });
-    return { items };
+    return { items, rev: await editRevision(tx, 'feature_levels') };
   }
 
   // HR Workspace > Employee Workspace ---------------------------------------------------------------------------------------
@@ -169,13 +171,13 @@ export class FeatureLevelsService {
       const s = await this.authz.subject(tx);
       const scopes = await this.scopes(tx, s);
       const chosen = scopes.find((x) => x.id === scope) ?? scopes[0];
-      if (!chosen) return { scopes, scope: null, items: [] };
+      if (!chosen) return { scopes, scope: null, items: [], rev: 0 };
       if (scope !== chosen.id && scope !== 'central') throw Errors.notFound('HR Workspace');
-      return { scopes, scope: chosen, items: await this.employeeRows(tx, chosen.id) };
+      return { scopes, scope: chosen, items: await this.employeeRows(tx, chosen.id), rev: await editRevision(tx, `employee_features:${chosen.id}`) };
     });
   }
 
-  setEmployeeFeatures(scope: string, changes: { key: string; enabled: boolean }[]) {
+  setEmployeeFeatures(scope: string, changes: { key: string; enabled: boolean }[], rev?: number) {
     return this.db.tenant(async (tx) => {
       const s = await this.authz.subject(tx);
       const scopes = await this.scopes(tx, s);
@@ -183,6 +185,7 @@ export class FeatureLevelsService {
         await this.db.tenant((t) => this.audit.record(t, { action: 'delegation.denied', resourceType: 'employee_features', resourceId: scope === 'central' ? null : scope, metadata: { reason: 'out_of_scope', scope } })).catch(() => undefined);
         throw scope === 'central' ? Errors.forbidden() : Errors.notFound('HR Workspace');
       }
+      await guardEdit(tx, `employee_features:${scope}`, rev);
       const rows = new Map((await this.employeeRows(tx, scope)).map((r) => [r.key, r]));
       const w = scope === 'central' ? null : await tx.collection('hr_workspaces').findOne({ id: scope });
       const doc = scope === 'central' ? await tx.collection('workspace_modules').findOne({ key: 'workspace' }) : w;
@@ -207,7 +210,7 @@ export class FeatureLevelsService {
           changes: { switchedOff: { from: before, to: after } }, metadata: { scope: scope === 'central' ? 'central' : (w?.name as string) },
         });
       }
-      return { scopes, scope: scopes.find((x) => x.id === scope)!, items: await this.employeeRows(tx, scope) };
+      return { scopes, scope: scopes.find((x) => x.id === scope)!, items: await this.employeeRows(tx, scope), rev: await editRevision(tx, `employee_features:${scope}`) };
     });
   }
 
