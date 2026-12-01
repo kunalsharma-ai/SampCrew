@@ -1254,6 +1254,12 @@ export const WEB_HELP: HelpContent = {
       how: 'Search by a word such as leave, holidays or permissions, or open a category. Each setting lives on one page only.',
       where: 'For the Super Workspace and HR Workspaces; your own account settings are here too.',
     },
+    '/settings/sync-status': {
+      title: 'Sync status',
+      what: 'Every change to features, permissions, forms and settings, made by the Console Admin, the Super Workspace or an HR Workspace, and how it reached the workspaces below.',
+      how: 'Each row shows who, what, when, which HR Workspaces and how many people it reached, and whether it was delivered. A failed one is retried on its own; Send again tries now.',
+      where: 'The Super Workspace sees every change; an HR Workspace sees company-wide ones and those for its own HR Workspaces.',
+    },
     '/settings/workspace-permissions': {
       title: 'Workspace Permissions',
       what: 'What each HR Workspace and the Employee Workspaces may do, by category: employees, leave, attendance, departments, reports, settings and each module.',
@@ -1471,6 +1477,8 @@ export const WEB_HELP: HelpContent = {
     'HR Workspaces': { what: 'Each HR Workspace with the weekly off its people follow: the company days or its own.', how: 'Press Change on one to give it its own days or send it back to the company.' },
     Changes: { what: 'Every weekly off change: who made it, for whom and from which date.', how: 'The newest change is first.' },
     Weekends: { what: 'The regular weekly off that every calendar and dashboard shows.', how: 'Change it on Attendance > Weekly off.' },
+    // Access sync (1 December 2026)
+    'Changes to features and permissions': { what: 'Each change with who made it, at which level, what it changed and the workspaces it reached.', how: 'Filter by status. Delivered changes reached everyone; Retrying and Failed ones are sent again.' },
     // Workspaces (30 November 2026)
     'Latest changes': { what: 'Who gave or took away features and sections, for which workspace, and when.', how: 'The newest change is first.' },
     'How it works': { what: 'How features pass from the Console to the Super Workspace and on to HR and Employee Workspaces.', how: 'Open the basics to see what every employee gets.' },

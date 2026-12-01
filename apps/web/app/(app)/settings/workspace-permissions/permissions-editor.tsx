@@ -42,7 +42,7 @@ export function PermissionsEditor({ view, canEdit }: { view: WorkspacePermission
     setNotice({ tone: 'info', text: `${t.label} applied on screen. Press Save Changes to keep it.` });
   };
   const save = () => start(async () => {
-    const r = await saveWorkspacePermissionsAction({ level: view.level, groupId: view.groupId, permissions: switches(), template });
+    const r = await saveWorkspacePermissionsAction({ level: view.level, groupId: view.groupId, permissions: switches(), template, rev: view.rev });
     setNotice(r.ok ? { tone: 'success', text: r.message ?? 'Saved' } : { tone: 'danger', text: r.message ?? 'Could not save' });
     if (r.ok) router.refresh();
   });

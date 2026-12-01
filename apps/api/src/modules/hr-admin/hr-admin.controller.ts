@@ -31,7 +31,7 @@ export class HrAdminController {
   @RequirePermission('modules:manage')
   @Doc({ summary: 'Switch modules or pages on or off for the company, the HR Workspace level or the Employee Workspace level', body: featureLevelsInput })
   setFeatures(@Body(new ZodPipe(featureLevelsInput)) body: z.infer<typeof featureLevelsInput>) {
-    return this.levels.setLevels(body.changes);
+    return this.levels.setLevels(body.changes, body.rev);
   }
 
   @Get('modules')

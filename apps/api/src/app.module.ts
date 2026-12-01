@@ -48,6 +48,8 @@ import { MailSetupService } from './modules/mail-setup/mail-setup.service';
 import { EmailTemplatesController, EmailTemplatesService } from './modules/mail-setup/email-templates';
 import { WorkspacePermissionsController } from './modules/workspace-permissions/workspace-permissions.controller';
 import { WorkspacePermissionsService } from './modules/workspace-permissions/workspace-permissions.service';
+import { AccessSyncController, PlatformAccessSyncController } from './modules/access-sync/access-sync.controller';
+import { AccessSyncService } from './modules/access-sync/access-sync.service';
 import { WorkspaceControlController } from './modules/workspace-control/workspace-control.controller';
 import { WorkspaceControlService } from './modules/workspace-control/workspace-control.service';
 import { AdminCentreController, AdminCentreService } from './modules/workspace-control/admin-centre';
@@ -291,6 +293,8 @@ export const CONTROLLERS = [
   MailSetupController,
   EmailTemplatesController,
   WorkspacePermissionsController,
+  AccessSyncController,
+  PlatformAccessSyncController,
   WorkspaceControlController,
   AdminCentreController,
   OnboardingController,
@@ -481,6 +485,7 @@ export const CONTROLLERS = [
     MailSetupService,
     EmailTemplatesService,
     WorkspacePermissionsService,
+    AccessSyncService,
     WorkspaceControlService,
     AdminCentreService,
     FeatureLevelsService,
