@@ -128,7 +128,8 @@ const alertText = (p, re) => p.getByText(re).first().waitFor();
     await hrNav.getByRole('link', { name: /^SampCrew Chat/ }).waitFor();
     if (await hrNav.getByRole('link', { name: /^(Ask HR|HR helpdesk)/ }).count()) throw new Error('HR still sees Ask HR or HR helpdesk in the menu');
     await hrNav.getByRole('link', { name: /^SampCrew Chat/ }).locator('[aria-label$="waiting"]').waitFor();
-    await hr.getByTestId('helpdesk-awaiting').waitFor();
+    // The HR dashboard can show the helpdesk panel in more than one place.
+    await hr.getByTestId('helpdesk-awaiting').first().waitFor();
     await hr.goto(BASE + '/helpdesk');
     await hr.waitForURL(/\/helpdesk\/queue/);
     await hr.getByPlaceholder('HR-0042, subject or name').fill(ref);
