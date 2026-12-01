@@ -134,7 +134,9 @@ export async function recompute(tx: TenantTx, notifications: NotificationService
   const p = moduleProgress(v.blocks, state);
   const score = moduleScore(v.blocks, state, scores);
   const quizzes = v.blocks.filter((b) => b.kind === 'quiz' && b.required);
-  const passed = quizzes.length ? quizzes.every((q) => state[q.id]?.passed === true) : p.complete ? true : null;
+  const passed = quizzes.length
+    ? quizzes.every((q) => state[q.id]?.passed === true) ? true : quizzes.some((q) => state[q.id]?.passed === false) ? false : null
+    : p.complete ? true : null;
   const set: Doc = { ...extra, progress: state, progress_percent: p.percent, score_percent: score, passed: quizzes.some((q) => state[q.id]?.passed === false) && !p.complete ? false : passed, last_activity_at: new Date() };
   if (a.status === 'assigned' && (Object.keys(extra.progress ?? {}).length || extra.started)) { set.status = 'in_progress'; set.started_at = a.started_at ?? new Date(); }
   delete set.started;

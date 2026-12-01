@@ -239,7 +239,7 @@ export function Player({ initial, startAt }: { initial: PlayerView; startAt?: st
   if (!block) return <Alert tone="info">This course has no content yet.</Alert>;
   const manual = block.completion === 'manual' && !block.state.done && open && !view.classroom;
   const go = (i: number) => { setError(null); setIndex(i); window.scrollTo({ top: 0, behavior: 'smooth' }); };
-  const nextAssessment = view.blocks.findIndex((b) => b.kind === 'quiz' || b.kind === 'assignment');
+  const nextAssessment = view.blocks.findIndex((b) => (b.kind === 'quiz' || b.kind === 'assignment') && !b.state.done);
   const Icon = KIND_ICON[block.kind] ?? FileText;
   const complete = () => start(async () => {
     const msg = await report(block, { action: 'complete', seconds: Math.min(600, Math.round((Date.now() - shownAt.current) / 1000)) });
@@ -251,7 +251,7 @@ export function Player({ initial, startAt }: { initial: PlayerView; startAt?: st
     <div className="grid gap-5">
       <CourseHeader view={view} />
       {(view.status === 'completed' || view.stage === 'passed') && <Finished view={view} celebrate={celebrate} />}
-      {unlocked && view.status !== 'completed' && nextAssessment >= 0 && (
+      {unlocked && view.status !== 'completed' && nextAssessment >= 0 && nextAssessment !== index && (
         <div className="ln-pop flex flex-wrap items-center gap-3 rounded-2xl border border-accent/40 bg-accent/10 p-4" data-testid="assessment-unlocked">
           <span className="grid size-10 place-items-center rounded-full bg-accent text-accent-fg"><CheckCircle2 className="size-5" aria-hidden /></span>
           <span className="flex-1 text-sm"><span className="font-semibold">Learning done!</span> The {view.blocks[nextAssessment]!.kind === 'quiz' ? 'quiz' : 'assignment'} is open now.</span>

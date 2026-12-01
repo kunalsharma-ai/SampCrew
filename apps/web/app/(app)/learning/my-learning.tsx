@@ -33,7 +33,7 @@ function action(i: MyItem): { label: string; primary: boolean } {
 
 function ResultChip({ item }: { item: MyItem }) {
   if (item.stage === 'passed') return <span className="inline-flex items-center gap-1 text-xs font-medium text-success"><CheckCircle2 className="size-3.5" aria-hidden />Passed{item.scorePercent !== null ? ` · ${scoreLabel(item.scorePercent)}` : ''}</span>;
-  if (item.stage === 'failed' || item.passed === false) return <span className="inline-flex items-center gap-1 text-xs font-medium text-danger"><XCircle className="size-3.5" aria-hidden />Not passed{item.scorePercent !== null ? ` · ${scoreLabel(item.scorePercent)}` : ''}</span>;
+  if (item.stage === 'failed') return <span className="inline-flex items-center gap-1 text-xs font-medium text-danger"><XCircle className="size-3.5" aria-hidden />Not passed{item.scorePercent !== null ? ` · ${scoreLabel(item.scorePercent)}` : ''}</span>;
   if (item.hasAssessment && item.passPercent !== null && item.status !== 'completed') return <span className="text-xs text-fg-muted">Pass mark {item.passPercent}%</span>;
   return null;
 }
