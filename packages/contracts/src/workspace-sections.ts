@@ -59,6 +59,8 @@ export const EMPLOYEE_SECTIONS = [
   { key: 'help', label: 'Help & Support', group: 'Work', hrefs: ['/help'], parts: ['core_hr.help_centre', 'core_hr.help_queries'], hint: 'Guides and raising a query' },
   { key: 'documents', label: 'Documents', group: 'Work', hrefs: ['/documents'], parts: [], hint: 'Documents shared with them' },
   // Employee services (My work)
+  // My Salary and My Payslips (1 December 2026): a person's own salary, at every level, always on (the plan's payroll module still decides).
+  { key: 'salary', label: 'My Salary & My Payslips', group: 'Employee services', hrefs: ['/salary', '/salary/payslips'], parts: [], basic: true, hint: 'Their own salary, deductions and payslips' },
   { key: 'payslips', label: 'Payslips', group: 'Employee services', hrefs: ['/payslips'], parts: ['payroll.payslips'], hint: 'Their payslips' },
   { key: 'expenses', label: 'Expenses', group: 'Employee services', hrefs: ['/expenses'], parts: ['expenses.claims'], hint: 'Claim expenses' },
   { key: 'appraisal', label: 'Appraisal', group: 'Employee services', hrefs: ['/appraisal'], parts: ['performance.my_appraisal'], hint: 'Their appraisal' },

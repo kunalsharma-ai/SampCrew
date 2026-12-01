@@ -273,6 +273,14 @@ jobs:
           node apps/api/dist/main.js > api.log 2>&1 &
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
           pnpm e2e:add-employee
+      - name: My Salary and payroll end-to-end flow
+        # On a fresh demo workspace: sample salaries, a month through every review stage, payslip PDF and email, payment, policy and reports.
+        run: |
+          pkill -f "dist/main.js" || true
+          pnpm db:reset
+          node apps/api/dist/main.js > api.log 2>&1 &
+          npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
+          pnpm e2e:my-salary
       - name: Learning & Development end-to-end flow
         # On a fresh demo workspace: the flow creates an HR Workspace, changes learning permissions and publishes modules.
         run: |

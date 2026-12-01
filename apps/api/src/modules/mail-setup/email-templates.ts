@@ -17,8 +17,8 @@ const keyPipe = new ZodPipe(z.enum(EMAIL_TEMPLATE_KEYS));
 
 /** The finished email for a queued message: the company's template for its kind, else its layout, else unchanged. */
 export async function applyCompanyEmailTemplate(tx: PlatformTx, m: { tenant_id?: string | null; template?: string | null; to_email: string; subject: string; text_body: string; html_body?: string | null }): Promise<{ subject: string; html: string | null }> {
-  // The welcome email of a new employee is a finished design of its own: never wrapped in another layout.
-  if (!m.tenant_id || m.template === 'email_template.test' || m.template?.startsWith('employee.welcome')) return { subject: m.subject, html: m.html_body ?? null };
+  // The welcome email of a new employee and the payslip email are finished designs of their own: never wrapped in another layout.
+  if (!m.tenant_id || m.template === 'email_template.test' || m.template?.startsWith('employee.welcome') || m.template?.startsWith('salary.payslip')) return { subject: m.subject, html: m.html_body ?? null };
   const rows = await tx.collection('email_templates').find({ tenant_id: m.tenant_id, active: true, key: { $in: [emailTemplateGroup(m.template), 'layout'] } });
   const t = rows.find((r) => r.key !== 'layout') ?? rows[0];
   if (!t) return { subject: m.subject, html: m.html_body ?? null };

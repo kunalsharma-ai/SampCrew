@@ -3,6 +3,7 @@ import { CENTRAL_GROUP, EMPLOYEE_LEVEL_PERMISSIONS, HR_LEVEL_PERMISSIONS } from 
 import { DELETE_AREA_LIST, deleteSwitchKey, recordKindsOfArea } from './delete-permissions';
 import { PERMISSIONS } from './permissions';
 import { SYSTEM_ROLES } from './roles';
+import { SALARY_PERMISSIONS } from './salary';
 
 /**
  * Settings > Workspace Permissions: one place where the Super Workspace decides what HR Workspace and Employee
@@ -104,6 +105,11 @@ const HR_CURATED: WorkspacePermissionCategory[] = [
       item('attendance.manage', 'Manage attendance records and settings', 'Attendance policies, geofences, locks and devices.', ['attendance:configure', 'devices:manage']),
       ...attendanceFlags(HR_LEVEL_PERMISSIONS),
     ],
+  },
+  {
+    key: 'salary_management', label: 'Salary Management', feature: 'payroll',
+    description: 'My Salary, Salary Management, the monthly salary cycle and payslip emails (1 December 2026). Each switch is checked by the salary module itself.',
+    items: SALARY_PERMISSIONS.map((p) => item(p.key, p.label, p.description, [], { default: p.default })),
   },
   {
     key: 'department_management', label: 'Department Management', feature: null,

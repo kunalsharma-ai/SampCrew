@@ -184,6 +184,9 @@ export const NAV: NavGroup[] = [
   {
     label: 'My work',
     items: [
+      // My Salary and My Payslips (1 December 2026): everyone's own salary, at every level.
+      { href: '/salary', label: 'My Salary', icon: 'wallet', feature: 'payroll', keywords: 'salary pay net gross deductions pf esi' },
+      { href: '/salary/payslips', label: 'My Payslips', icon: 'file-text', feature: 'payroll', keywords: 'payslip salary slip pdf' },
       { href: '/payslips', label: 'Payslips', icon: 'file-text', permission: 'payslips:read', feature: 'payroll' },
       { href: '/expenses', label: 'Expenses', icon: 'receipt', permission: 'expenses:submit', feature: 'expenses' },
       { href: '/appraisal', label: 'Appraisal', icon: 'award', permission: 'performance:read', feature: 'performance' },
@@ -273,6 +276,8 @@ export const NAV: NavGroup[] = [
         href: '', label: 'Payroll', icon: 'wallet', children: [
           { href: '/payroll', label: 'Payroll runs', icon: 'wallet', permission: 'payroll:read', feature: 'payroll' },
           { href: '/payroll/salaries', label: 'Salaries', icon: 'banknote', permission: 'payroll:read', feature: 'payroll' },
+          // Salary Management (1 December 2026): Super Workspace, and HR Workspace within its Salary Management switches.
+          { href: '/salary/manage', label: 'Salary Management', icon: 'banknote', feature: 'payroll', adminOnly: true, keywords: 'salary payroll monthly cycle payslip email pf esi pt policy reports' },
         ],
       },
     ],

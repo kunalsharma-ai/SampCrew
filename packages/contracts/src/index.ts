@@ -126,3 +126,4 @@ export * from './org-hierarchy';
 export * from './employee-filters';
 export * from './hr-policies';
 export * from './hr-policy-templates';
+export * from './salary';
