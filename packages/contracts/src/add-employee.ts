@@ -65,42 +65,107 @@ export const moneyLabel = (minor: number, currency = 'INR') => `${CURRENCY_SYMBO
  *  - earning   fixed monthly pay (Basic, HRA, Special, Internet...): part of the gross;
  *  - variable  pay that depends on results (KRA / performance pay, bonus): part of the CTC, not the fixed gross;
  *  - benefit   what the employer pays on top (employer PF, insurance): part of the CTC only;
- *  - deduction taken from the gross (employee PF, professional tax): lowers the take-home pay.
+ *  - deduction taken from the fixed pay (Provident Fund, ESI): lowers the in-hand salary.
  */
 export const COMPENSATION_KINDS = ['earning', 'variable', 'benefit', 'deduction'] as const;
 export type CompensationKind = (typeof COMPENSATION_KINDS)[number];
 export const COMPENSATION_KIND_LABEL: Record<CompensationKind, string> = {
-  earning: 'Fixed earnings', variable: 'Variable pay (KRA)', benefit: 'Employer benefits', deduction: 'Deductions',
+  earning: 'Fixed pay', variable: 'Variable pay', benefit: 'Employer cost', deduction: 'Deductions',
 };
 export const COMPENSATION_KIND_HELP: Record<CompensationKind, string> = {
-  earning: 'Paid every month. Adds up to the gross salary.',
-  variable: 'Paid on results (KRA, incentives, bonus). Counted in the CTC, not in the fixed gross.',
+  earning: 'Paid every month. Adds up to the total fixed cost to company.',
+  variable: 'Paid on results (Internet Allowance, KRA, bonus) where it applies. Counted in the CTC, not in the fixed pay.',
   benefit: 'Paid by the company on top of the salary. Counted in the CTC only.',
-  deduction: 'Taken from the gross salary. Lowers the take-home pay.',
+  deduction: 'Taken from the fixed pay (Provident Fund, ESI). Lowers the in-hand salary.',
 };
+
+/**
+ * How a component's amount is worked out when HR suggests a breakup from the fixed pay (Kunal, 1 December 2026: every
+ * rule is the company's to set, none is fixed):
+ *  - amount   typed for each person (Transport, Internet...);
+ *  - percent  a percentage of the total fixed pay ('fixed') or of another component (HRA 40% of Basic);
+ *  - balance  what is left of the fixed pay after the other fixed components (Special Allowance).
+ */
+export const COMPENSATION_CALCS = ['amount', 'percent', 'balance'] as const;
+export type CompensationCalc = (typeof COMPENSATION_CALCS)[number];
+export const COMPENSATION_CALC_LABEL: Record<CompensationCalc, string> = {
+  amount: 'Amount typed for each person', percent: 'Percentage', balance: 'Balancing figure (rest of the fixed pay)',
+};
+/** "Of" for a percentage: the total fixed pay, or another component's key. */
+export const FIXED_PAY = 'fixed';
 
 export interface CompensationComponent {
   key: string;
   label: string;
   kind: CompensationKind;
   description: string | null;
+  /** How the amount is worked out (amount typed when not set). */
+  calc?: CompensationCalc;
+  /** For a percentage: how much, 0 to 100. */
+  percent?: number | null;
+  /** For a percentage: of the total fixed pay ('fixed') or of another component (its key). */
+  percentOf?: string | null;
+  /** A note shown on the annexure instead of the worked-out rule, such as "As per company policy". */
+  calculatedAs?: string | null;
   /** Shown on Add Employee and in imports. A component switched off stays on the records that hold it. */
   enabled: boolean;
 }
 
-/** The salary breakup SampCrew starts with. The Super Workspace renames, adds, orders and switches them off. */
+/**
+ * The salary breakup SampCrew starts with, as on the company's Annexure A (Compensation Breakup, 1 December 2026):
+ * fixed pay (Basic 50% of fixed pay, HRA 40% of Basic, Transport, Special Allowance as the balancing figure), variable
+ * pay (Internet Allowance, KRA) and deductions (Provident Fund, ESI). The Super Workspace renames, adds, orders and
+ * switches them off.
+ */
 export const DEFAULT_COMPENSATION_COMPONENTS: readonly CompensationComponent[] = [
-  { key: 'basic', label: 'Basic Pay', kind: 'earning', description: 'The base salary, usually 40-50% of the gross. PF and gratuity are worked out on it.', enabled: true },
-  { key: 'hra', label: 'House Rent Allowance (HRA)', kind: 'earning', description: 'Towards rent. Partly tax-free for people who pay rent.', enabled: true },
-  { key: 'special', label: 'Special Allowance', kind: 'earning', description: 'The balance of the fixed salary after the other components.', enabled: true },
-  { key: 'internet', label: 'Internet Allowance', kind: 'earning', description: 'Towards internet and phone bills for work.', enabled: true },
-  { key: 'conveyance', label: 'Conveyance Allowance', kind: 'earning', description: 'Towards travel to work.', enabled: false },
-  { key: 'kra', label: 'KRA / Performance Pay', kind: 'variable', description: 'Paid on the Key Result Areas agreed for the role.', enabled: true },
-  { key: 'bonus', label: 'Annual Bonus', kind: 'variable', description: 'A yearly bonus, written here as a monthly amount.', enabled: false },
-  { key: 'employer_pf', label: 'Employer PF Contribution', kind: 'benefit', description: "The company's share of provident fund.", enabled: false },
-  { key: 'employee_pf', label: 'Employee PF', kind: 'deduction', description: "The employee's share of provident fund.", enabled: false },
-  { key: 'professional_tax', label: 'Professional Tax', kind: 'deduction', description: 'State professional tax, where it applies.', enabled: false },
+  { key: 'basic', label: 'Basic Pay', kind: 'earning', calc: 'percent', percent: 50, percentOf: FIXED_PAY, description: 'The base salary. PF and gratuity are worked out on it.', enabled: true },
+  { key: 'hra', label: 'House Rental Allowance', kind: 'earning', calc: 'percent', percent: 40, percentOf: 'basic', description: 'Towards rent. Partly tax-free for people who pay rent.', enabled: true },
+  { key: 'transport', label: 'Transport Allowance', kind: 'earning', calc: 'amount', description: 'Towards travel to work.', enabled: true },
+  { key: 'special', label: 'Special Allowance', kind: 'earning', calc: 'balance', description: 'The balance of the fixed pay after the other components.', enabled: true },
+  { key: 'internet', label: 'Internet Allowance', kind: 'variable', calc: 'amount', calculatedAs: 'Where applicable', description: 'Towards internet and phone bills for work.', enabled: true },
+  { key: 'kra', label: 'KRA', kind: 'variable', calc: 'amount', calculatedAs: 'Where applicable', description: 'Paid on the Key Result Areas agreed for the role.', enabled: true },
+  { key: 'bonus', label: 'Annual Bonus', kind: 'variable', calc: 'amount', description: 'A yearly bonus, written here as a monthly amount.', enabled: false },
+  { key: 'employer_pf', label: 'Employer PF Contribution', kind: 'benefit', calc: 'amount', description: "The company's share of provident fund.", enabled: false },
+  { key: 'employee_pf', label: 'Provident Fund', kind: 'deduction', calc: 'amount', description: 'Provident fund taken from the salary.', enabled: true },
+  { key: 'esi', label: 'ESI', kind: 'deduction', calc: 'amount', description: "Employees' State Insurance, where it applies.", enabled: true },
+  { key: 'professional_tax', label: 'Professional Tax', kind: 'deduction', calc: 'amount', description: 'State professional tax, where it applies.', enabled: false },
 ];
+
+/** How a component is worked out, in words for the annexure: "50% of Fixed Pay", "40% of Basic Pay", "Balancing figure". */
+export function componentRuleLabel(c: Pick<CompensationComponent, 'calc' | 'percent' | 'percentOf' | 'calculatedAs'>, components: readonly Pick<CompensationComponent, 'key' | 'label'>[]): string | null {
+  if (c.calculatedAs) return c.calculatedAs;
+  if (c.calc === 'balance') return 'Balancing figure';
+  if (c.calc === 'percent' && c.percent != null) {
+    const of = !c.percentOf || c.percentOf === FIXED_PAY ? 'Fixed Pay' : components.find((x) => x.key === c.percentOf)?.label ?? c.percentOf;
+    return `${c.percent}% of ${of}`;
+  }
+  return null;
+}
+
+/** Why these components' rules cannot be saved, or null: percentages need a base that exists, no loops, one balance. */
+export function compensationRulesError(components: readonly CompensationComponent[]): string | null {
+  const byKey = new Map(components.map((c) => [c.key, c]));
+  const balances = components.filter((c) => c.calc === 'balance');
+  if (balances.length > 1) return `Only one component can be the balancing figure (${balances.map((c) => c.label).join(', ')})`;
+  if (balances[0] && balances[0].kind !== 'earning') return `${balances[0].label}: the balancing figure must be fixed pay`;
+  for (const c of components) {
+    if (c.calc !== 'percent') continue;
+    if (c.percent == null || !(c.percent >= 0 && c.percent <= 100)) return `${c.label}: give a percentage from 0 to 100`;
+    const of = c.percentOf ?? FIXED_PAY;
+    if (of === c.key) return `${c.label} cannot be a percentage of itself`;
+    if (of !== FIXED_PAY && !byKey.has(of)) return `${c.label}: the component it is a percentage of was removed`;
+    // Follow the chain: a loop (A of B, B of A) can never be worked out.
+    const seen = new Set([c.key]);
+    let cur = byKey.get(of);
+    while (cur && cur.calc === 'percent' && (cur.percentOf ?? FIXED_PAY) !== FIXED_PAY) {
+      if (seen.has(cur.key)) return `${c.label}: the percentages go round in a loop`;
+      seen.add(cur.key);
+      cur = byKey.get(cur.percentOf!);
+    }
+    if (cur && seen.has(cur.key)) return `${c.label}: the percentages go round in a loop`;
+  }
+  return null;
+}
 
 const componentKey = z.string().trim().regex(/^[a-z][a-z0-9_]{1,40}$/, 'Use lowercase letters, digits and _ (start with a letter)');
 export const compensationComponentInput = z.object({
@@ -108,6 +173,10 @@ export const compensationComponentInput = z.object({
   label: z.string().trim().min(2, 'Give the component a name').max(60),
   kind: z.enum(COMPENSATION_KINDS),
   description: z.string().trim().max(200).nullable().default(null),
+  calc: z.enum(COMPENSATION_CALCS).default('amount'),
+  percent: z.number().min(0).max(100).nullable().default(null),
+  percentOf: z.string().trim().max(42).nullable().default(null),
+  calculatedAs: z.string().trim().max(80).nullable().default(null),
   enabled: z.boolean().default(true),
 }).strict();
 
@@ -117,7 +186,8 @@ export const compensationSettingsInput = z.object({
   components: z.array(compensationComponentInput).min(1).max(30)
     .refine((l) => new Set(l.map((c) => c.key)).size === l.length, 'Each component key once')
     .refine((l) => new Set(l.map((c) => c.label.toLowerCase())).size === l.length, 'Each component name once')
-    .refine((l) => l.some((c) => c.enabled && c.kind === 'earning'), 'Keep at least one fixed earning switched on'),
+    .refine((l) => l.some((c) => c.enabled && c.kind === 'earning'), 'Keep at least one fixed earning switched on')
+    .superRefine((l, ctx) => { const e = compensationRulesError(l); if (e) ctx.addIssue({ code: 'custom', message: e }); }),
   /** When salary is usually credited: from this day of the month to that one (the default on Add Employee). */
   payDayFrom: z.number().int().min(1).max(31).default(1),
   payDayTo: z.number().int().min(1).max(31).default(7),
@@ -130,7 +200,7 @@ export interface CompensationSettings extends CompensationSettingsInput {
   canChange: boolean;
 }
 
-export const DEFAULT_COMPENSATION_SETTINGS: CompensationSettingsInput = { currency: 'INR', components: DEFAULT_COMPENSATION_COMPONENTS.map((c) => ({ ...c })), payDayFrom: 1, payDayTo: 7 };
+export const DEFAULT_COMPENSATION_SETTINGS: CompensationSettingsInput = { currency: 'INR', components: DEFAULT_COMPENSATION_COMPONENTS.map((c) => ({ ...c, calc: c.calc ?? 'amount', percent: c.percent ?? null, percentOf: c.percentOf ?? null, calculatedAs: c.calculatedAs ?? null })), payDayFrom: 1, payDayTo: 7 };
 
 /** A label from a component name: "Internet Allowance" -> internet_allowance. */
 export function componentKeyFromLabel(label: string): string {
@@ -176,6 +246,8 @@ export interface CompensationTotals {
   grossAnnual: number;
   /** Gross less deductions. */
   takeHomeMonthly: number;
+  /** In-hand salary a year: the fixed pay less the deductions. */
+  takeHomeAnnual: number;
   /** Fixed + variable + benefits. */
   ctcMonthly: number;
   ctcAnnual: number;
@@ -191,7 +263,7 @@ export function compensationTotals(lines: readonly { kind: CompensationKind; mon
   const ctc = fixed + variable + benefits;
   return {
     fixedMonthly: fixed, variableMonthly: variable, benefitsMonthly: benefits, deductionsMonthly: deductions,
-    grossMonthly: fixed, grossAnnual: fixed * 12, takeHomeMonthly: Math.max(0, fixed - deductions), ctcMonthly: ctc, ctcAnnual: ctc * 12,
+    grossMonthly: fixed, grossAnnual: fixed * 12, takeHomeMonthly: Math.max(0, fixed - deductions), takeHomeAnnual: Math.max(0, fixed - deductions) * 12, ctcMonthly: ctc, ctcAnnual: ctc * 12,
   };
 }
 
@@ -218,20 +290,39 @@ export function blankBreakup(components: readonly CompensationComponent[]): Comp
 }
 
 /**
- * A suggested breakup from a monthly gross: Basic 50%, HRA 40% of Basic (20%), then the other fixed earnings left as
- * they are and Special Allowance takes the rest. HR can change every amount afterwards.
+ * A suggested breakup from the monthly fixed pay, by each component's rule (the company's own, see
+ * COMPENSATION_CALCS): percentages of the fixed pay or of another component, amounts kept as typed, and the balancing
+ * figure taking what is left of the fixed pay. One-off components without a rule keep their amount. HR can change
+ * every amount afterwards.
  */
-export function suggestBreakup(lines: readonly CompensationLineInput[], grossMonthly: string): CompensationLineInput[] {
-  const gross = toMinor(grossMonthly);
-  if (!gross) return [...lines];
-  const basic = Math.round(gross * 0.5);
-  const hra = Math.round(basic * 0.4);
+export function suggestBreakup(lines: readonly CompensationLineInput[], fixedMonthly: string, components: readonly CompensationComponent[] = DEFAULT_COMPENSATION_COMPONENTS): CompensationLineInput[] {
+  const fixed = toMinor(fixedMonthly);
+  if (!fixed) return [...lines];
   const out = lines.map((l) => ({ ...l }));
-  const set = (key: string, minor: number) => { const l = out.find((x) => x.key === key); if (l) l.monthly = fromMinor(minor).replace(/\.00$/, ''); };
-  set('basic', basic);
-  set('hra', hra);
-  const others = out.filter((l) => l.kind === 'earning' && !['basic', 'hra', 'special'].includes(l.key)).reduce((n, l) => n + toMinor(l.monthly), 0);
-  set('special', Math.max(0, gross - basic - hra - others));
+  const rule = new Map(components.map((c) => [c.key, c]));
+  const amount = new Map<string, number>();
+  for (const l of out) if ((rule.get(l.key)?.calc ?? 'amount') === 'amount') amount.set(l.key, toMinor(l.monthly));
+  // Percentages, in as many passes as the chain needs (HRA waits for Basic).
+  const pending = out.filter((l) => rule.get(l.key)?.calc === 'percent');
+  for (let pass = 0; pending.length && pass <= components.length; pass++) {
+    for (let i = pending.length - 1; i >= 0; i--) {
+      const c = rule.get(pending[i]!.key)!;
+      const of = c.percentOf ?? FIXED_PAY;
+      const base = of === FIXED_PAY ? fixed : amount.get(of);
+      if (base === undefined) { if (!out.some((l) => l.key === of)) { amount.set(c.key, 0); pending.splice(i, 1); } continue; }
+      amount.set(c.key, Math.round((base * (c.percent ?? 0)) / 100));
+      pending.splice(i, 1);
+    }
+  }
+  const balance = out.find((l) => rule.get(l.key)?.calc === 'balance');
+  if (balance) {
+    const others = out.filter((l) => l.kind === 'earning' && l.key !== balance.key).reduce((n, l) => n + (amount.get(l.key) ?? toMinor(l.monthly)), 0);
+    amount.set(balance.key, Math.max(0, fixed - others));
+  }
+  for (const l of out) {
+    const c = rule.get(l.key);
+    if (c && c.calc && c.calc !== 'amount' && amount.has(l.key)) l.monthly = fromMinor(amount.get(l.key)!).replace(/\.00$/, '');
+  }
   return out;
 }
 

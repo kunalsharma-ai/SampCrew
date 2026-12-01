@@ -1,4 +1,4 @@
-import { forwardRef, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes, useId } from 'react';
+import { type CSSProperties, forwardRef, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes, useId } from 'react';
 import { cn } from '../cn';
 import { AutoHelp, type HelpProp } from './help';
 
@@ -27,17 +27,19 @@ export interface FieldProps {
   error?: string;
   required?: boolean;
   className?: string;
+  /** Inline style, such as the CSS order a form gives the field. */
+  style?: CSSProperties;
   /** Help for the "i" icon; by default it is looked up by the label in the app's help content. false hides it. */
   help?: HelpProp;
   children: (props: { id: string; 'aria-invalid'?: boolean; 'aria-describedby'?: string }) => ReactNode;
 }
 
 /** Label + control + hint/error with correct ARIA wiring. */
-export function Field({ label, hint, error, required, className, help, children }: FieldProps) {
+export function Field({ label, hint, error, required, className, style, help, children }: FieldProps) {
   const id = useId();
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
   return (
-    <div className={cn('flex flex-col gap-1.5', className)}>
+    <div className={cn('flex flex-col gap-1.5', className)} style={style}>
       <div className="flex items-center gap-1">
         <label id={`${id}-label`} htmlFor={id} className="text-[0.8125rem] font-medium text-fg">
           {label}

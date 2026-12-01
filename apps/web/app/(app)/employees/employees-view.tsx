@@ -1,7 +1,7 @@
 'use client';
 import type { CustomFieldDefinition, SavedView, ViewState } from '@crew/contracts';
 import { Alert, Avatar, Button, Card, type DataColumn, DataTable, EmptyState, Input, Select, buttonClass } from '@crew/ui';
-import { Contact, Copy, Download, FilePen, Search, Trash2, Upload, UserPlus } from 'lucide-react';
+import { Contact, Copy, Download, FilePen, Search, Trash2, UserPlus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
@@ -14,6 +14,7 @@ import type { DeviceOption, ShiftOption } from './[id]/profile-extras';
 import { TemporaryPassword } from './[id]/profile-extras';
 import { discardHireDraftAction } from './actions';
 import { BulkChange } from './bulk-change';
+import { ImportEmployeesButton } from './import-employees';
 import type { CompensationSettings, EmployeeFormSettings } from '@crew/contracts';
 import type { AssignOptions } from '../onboarding-documents/types';
 import { type AssetOption, type EmployeeDraft, HIRE_STEPS, HireWizard, type LeavePolicyOption } from './hire-wizard';
@@ -218,7 +219,7 @@ export function EmployeesView(props: Props) {
                 <Download className="size-3.5" /> Export Excel
               </a>
               {/* Issue #93: bulk import (Excel or CSV) sits beside Add employee. */}
-              {canHire && props.canImport && <Link className={buttonClass('secondary', 'sm')} href="/imports/new?type=employees" data-testid="import-employees"><Upload className="size-3.5" /> Import employees</Link>}
+              {canHire && props.canImport && <ImportEmployeesButton />}
               {canHire && (props.setupPending && props.canManageOrg
                 ? <Link className={buttonClass('primary', 'sm')} href="/setup"><UserPlus className="size-4" /> Add employee</Link>
                 : <Button size="sm" onClick={() => { setDraft(null); setHireOpen(true); }}><UserPlus className="size-4" /> Add employee</Button>)}

@@ -39,13 +39,16 @@ describe('Issue #91', () => {
   const hire = (token: string, body: Record<string, unknown>) =>
     api(app, token).post('/employees').send({ legalEntityId: t.legalEntityId, dateOfJoining: day(-60), probationMonths: 0, onboardingTemplateId: null, ...body });
 
+  let hrWsId: string;
   beforeAll(async () => {
     app = await createApp();
     pool = adminPool();
     t = await createTenant(pool, { plan: 'business' });
     owner = (await loginWithMfa(app, pool, t.ownerEmail)).accessToken;
     const h = await addMember(pool, t, { name: 'Hari HR' });
-    ok(await api(app, owner).post('/hr-workspaces').send({ name: 'Pune', code: 'PUN', kind: 'branch', features: ['leave', 'attendance_basic', 'core_hr', 'documents'], adminMembershipIds: [h.membershipId] }), 201);
+    // HR Workspaces set up the Add Employee form by default since 1 December 2026; these tests check the switched-off case.
+    hrWsId = ok(await api(app, owner).post('/hr-workspaces').send({ name: 'Pune', code: 'PUN', kind: 'branch', features: ['leave', 'attendance_basic', 'core_hr', 'documents'], adminMembershipIds: [h.membershipId] }), 201).id;
+    ok(await api(app, owner).put('/workspace-permissions').send({ level: 'hr', groupId: hrWsId, permissions: { 'employees.form': false } }));
     hr = (await login(app, h.email)).accessToken;
     const m = await addMember(pool, t, { name: 'Sana Staff' });
     const e = ok(await hire(owner, { firstName: 'Sana', lastName: 'Staff', dateOfJoining: '2024-01-15', membershipId: m.membershipId }), 201).employee;

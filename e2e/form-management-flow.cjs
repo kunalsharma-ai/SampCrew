@@ -8,7 +8,7 @@
  *
  * 1. Super Workspace, Form management: every form is listed; the Leave request form gets a renamed, required reason
  *    with a placeholder and a custom "Cover person" field; Add Employee hides Grade and gets a custom employee field.
- * 2. HR Workspace: the old Custom fields and Employee form links open Form management read-only, without Save.
+ * 2. HR Workspace: the old links open Form management; HR sets up the Add Employee form, other forms are read-only.
  * 3. HR Workspace, Add Employee: the custom employee field is on the form, Grade is not, and no leave days are asked.
  * 4. Employee Workspace, Leave: counts, then My requests (collapses and expands), then the calendar, then My leave
  *    types at the bottom; applying follows the form (required reason with its new label, the custom field), and the
@@ -145,17 +145,17 @@ async function addField(p, label) {
     expect(rules.resolved[0].required && rules.resolved[0].label === reason, `the reason rule did not save: ${JSON.stringify(rules.resolved)}`);
     ok('Super Workspace: the Leave request form has a required, renamed reason and a custom field');
 
-    // 2. HR Workspace: read-only, from the old links too.
+    // 2. HR Workspace: sets up the Add Employee form too (on by default since 1 December 2026), from the old links too;
+    //    other forms stay read-only.
     const hr = await signIn(b, 'hr.admin@demo.crew.local');
     await hr.goto(BASE + '/settings/employee-form');
     await hr.waitForURL(/\/settings\/forms\?form=add_employee/, { timeout: 15000 }).catch((e) => fail(hr, e));
-    await see(hr, 'Only the Super Workspace sets up forms');
-    expect(await hr.getByTestId('employee-form-save').count() === 0, 'HR must not see Save on Form management');
+    await hr.getByTestId('employee-form-save').waitFor({ timeout: 15000 }).catch((e) => fail(hr, e));
     await hr.goto(BASE + '/settings/custom-fields?entity=leave_request');
     await hr.waitForURL(/\/settings\/forms\?form=leave_request/, { timeout: 15000 }).catch((e) => fail(hr, e));
     await hr.getByRole('table', { name: 'Custom fields' }).getByText(cover).waitFor();
     expect(await hr.getByTestId('form-add-field').count() === 0, 'HR must not add form fields');
-    ok('HR Workspace: Form management opens read-only from the old links');
+    ok('HR Workspace: sets up the Add Employee form; the leave request form stays read-only');
 
     // 3. HR Workspace: Add Employee follows the form.
     await hr.goto(BASE + '/employees');

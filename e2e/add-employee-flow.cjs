@@ -8,7 +8,7 @@
  * 1. Super Workspace (the owner): Settings > Salary components adds a component, which then shows on Add employee.
  * 2. Add employee, all seven sections: personal details with both emails and phones and the address, employment,
  *    a new department typed in, the reporting manager and HR manager typed by name and linked, a salary breakup from
- *    a monthly gross, onboarding documents ticked, a hybrid week, then the review and an invitation to both emails.
+ *    a yearly fixed pay, onboarding documents ticked, a hybrid week, then the review and an invitation to both emails.
  *    The person is a real record: compensation, department, managers, invitation and two welcome emails in the queue.
  * 3. The profile shows the salary breakup and the welcome email history.
  * 4. Import employees: a file with salary and manager columns is checked (missing mandatory fields, invalid emails,
@@ -87,7 +87,12 @@ async function signIn(b, email) {
     await owner.getByTestId('save-components').click();
     await owner.getByText('Saved. Add Employee').first().waitFor({ timeout: 15000 }).catch((e) => fail(owner, e));
     await save(owner, '01-salary-components');
-    ok('the Super Workspace adds a salary component');
+    // Every rule is the company's: the example follows the rules as they are changed, before saving.
+    await owner.getByTestId('rule-preview').getByText('50% of Fixed Pay').waitFor();
+    await owner.getByLabel('Basic Pay percentage').fill('40');
+    await owner.getByTestId('rule-preview').getByText('40% of Fixed Pay').waitFor();
+    await owner.getByLabel('Basic Pay percentage').fill('50');
+    ok('the Super Workspace adds a salary component and sets the rules');
 
     // 2. Add employee, every section.
     const first = 'Ananya';
@@ -98,6 +103,12 @@ async function signIn(b, email) {
     // The HR Workspace adds the person (the Super Workspace's button opens company setup while it is pending).
     const hr = await signIn(b, 'hr.admin@demo.crew.local');
     await hr.getByText(/Priya Nair/).first().waitFor({ timeout: 15000 }).catch((e) => fail(hr, e));
+    // The HR Workspace sets up the salary components and the Add Employee form too, unless the Super Workspace switches
+    // it off.
+    await hr.goto(BASE + '/settings/compensation');
+    await hr.getByTestId('save-components').waitFor({ timeout: 15000 }).catch((e) => fail(hr, e));
+    await save(hr, '01b-salary-components-hr');
+    ok('the HR Workspace may change the salary components');
     await hr.goto(BASE + '/employees');
     const d = hr.locator('dialog[open]');
     // The toolbar button opens the guided form (tried again while the page is still hydrating).
@@ -132,14 +143,15 @@ async function signIn(b, email) {
     await d.getByText(/Linked to Priya Nair/).first().waitFor({ timeout: 10000 }).catch((e) => fail(hr, e));
     await save(hr, '03-department-reporting', { el: d });
     await next('Compensation');
-    // The new component is on the form, and a monthly gross splits into Basic, HRA and Special Allowance.
+    // The new component is on the form, and a yearly fixed pay splits into Basic, HRA and Special Allowance.
     await d.getByText(shift).first().waitFor({ timeout: 10000 }).catch((e) => fail(hr, e));
-    await d.getByTestId('salary-gross-input').fill('60000');
+    // Fixed pay is agreed a year, as on the company's annexure: 7,20,000 a year is 60,000 a month.
+    await d.getByTestId('salary-gross-input').fill('720000');
     await d.getByRole('button', { name: 'Suggest breakup' }).click();
     expect(Number((await d.getByTestId('pay-basic').inputValue()).replace(/,/g, '')) === 30000, 'Basic should be half of the gross');
     await d.getByTestId('pay-internet').fill('1000');
     await d.getByTestId('pay-kra').fill('5000');
-    await d.getByTestId('salary-gross').getByText(/61,000/).waitFor({ timeout: 5000 }).catch((e) => fail(hr, e));
+    await d.getByTestId('salary-gross').getByText(/60,000/).waitFor({ timeout: 5000 }).catch((e) => fail(hr, e));
     await save(hr, '04-compensation', { el: d });
     await next('Documentation');
     const docs = await d.getByTestId('onboarding-picked-count').count();
@@ -192,7 +204,10 @@ async function signIn(b, email) {
 
     // 3. The profile.
     await hr.goto(BASE + `/employees/${e._id}`);
-    await hr.getByTestId('compensation-card').getByText('Annual CTC').waitFor({ timeout: 15000 }).catch((err) => fail(hr, err));
+    const annexure = hr.getByTestId('compensation-card').getByTestId('compensation-annexure');
+    await annexure.getByText('Total Fixed Cost to Company').waitFor({ timeout: 15000 }).catch((err) => fail(hr, err));
+    await annexure.getByText('50% of Fixed Pay').waitFor();
+    await annexure.getByText(/7,92,000/).first().waitFor();
     await hr.getByTestId('invitation-card').getByText(personal).waitFor({ timeout: 10000 }).catch((err) => fail(hr, err));
     await save(hr, '09-profile-cards', { el: hr.getByTestId('compensation-card') });
     ok('the profile shows the salary breakup and both welcome emails');
@@ -208,9 +223,18 @@ async function signIn(b, email) {
       `${code(3)},Northwind Manufacturing (Demo),Rahul,Iyer ${stamp},${mail(3)},,${phone(3)},${dept},Research Analyst,2025-06-03,Kabir Mehta ${stamp},25000,10000,S`,
       `${code(4)},Northwind Manufacturing (Demo),Meera,Das ${stamp},not-an-email,meera@gmail.example,${phone(4)},${dept},Research Analyst,2025-06-03,,,,S`,
     ].join('\n'));
-    await owner.goto(BASE + '/imports/new?type=employees');
-    await owner.getByTestId('import-file').setInputFiles(csv);
-    await owner.getByRole('button', { name: 'Upload and match columns' }).click();
+    // Import from Excel sits beside Add employee: the file is attached right there, with the template one click away.
+    await owner.goto(BASE + '/employees');
+    await save(owner, '00-employees-import-button');
+    await owner.getByTestId('import-employees').click();
+    const imp = owner.getByTestId('import-employees-dialog');
+    await imp.waitFor({ timeout: 10000 }).catch((err) => fail(owner, err));
+    const tpl = await owner.request.get(BASE + (await imp.getByTestId('import-employees-template').getAttribute('href')));
+    expect(tpl.status() === 200 && /spreadsheetml/.test(tpl.headers()['content-type'] ?? ''), `the template did not download: ${tpl.status()}`);
+    await imp.getByTestId('import-employees-file').setInputFiles(csv);
+    await imp.getByText('employees.csv').waitFor();
+    await save(owner, '00-import-attach', { el: owner.locator('dialog[open]') });
+    await owner.getByTestId('import-employees-upload').click();
     await owner.waitForURL(/\/imports\/[0-9a-f-]{36}$/, { timeout: 20000 }).catch((err) => fail(owner, err));
     await owner.getByText('Match your columns').first().waitFor({ timeout: 15000 });
     for (const btn of await owner.locator('[data-testid^="confirm-"]').all()) await btn.click().catch(() => {});

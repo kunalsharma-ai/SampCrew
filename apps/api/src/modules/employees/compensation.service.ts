@@ -26,7 +26,7 @@ export interface CompensationView {
   payDayFrom: number;
   payDayTo: number;
   note: string | null;
-  totals: { grossMonthly: string; grossAnnual: string; variableMonthly: string; benefitsMonthly: string; deductionsMonthly: string; takeHomeMonthly: string; ctcMonthly: string; ctcAnnual: string };
+  totals: { grossMonthly: string; grossAnnual: string; variableMonthly: string; benefitsMonthly: string; deductionsMonthly: string; takeHomeMonthly: string; takeHomeAnnual: string; ctcMonthly: string; ctcAnnual: string };
   createdBy: string | null;
   createdAt: string;
 }
@@ -131,7 +131,7 @@ export class CompensationService {
         id: r.id, currency: r.currency, lines: r.lines, effectiveFrom: r.effective_from, payDayFrom: r.pay_day_from, payDayTo: r.pay_day_to, note: r.note ?? null,
         totals: {
           grossMonthly: fromMinor(t.grossMonthly), grossAnnual: fromMinor(t.grossAnnual), variableMonthly: fromMinor(t.variableMonthly), benefitsMonthly: fromMinor(t.benefitsMonthly),
-          deductionsMonthly: fromMinor(t.deductionsMonthly), takeHomeMonthly: fromMinor(t.takeHomeMonthly), ctcMonthly: fromMinor(t.ctcMonthly), ctcAnnual: fromMinor(t.ctcAnnual),
+          deductionsMonthly: fromMinor(t.deductionsMonthly), takeHomeMonthly: fromMinor(t.takeHomeMonthly), takeHomeAnnual: fromMinor(t.takeHomeAnnual), ctcMonthly: fromMinor(t.ctcMonthly), ctcAnnual: fromMinor(t.ctcAnnual),
         },
         createdBy: r.created_by_membership_id ? names.get(r.created_by_membership_id) ?? null : null, createdAt: iso(r.created_at)!,
       };

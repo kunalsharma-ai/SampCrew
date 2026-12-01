@@ -1,8 +1,8 @@
 'use client';
 import {
-  COMPENSATION_KIND_HELP, COMPENSATION_KIND_LABEL, COMPENSATION_KINDS, compensationShare, compensationTotals, componentKeyFromLabel, CURRENCY_SYMBOL, INVITE_DELIVERY,
-  INVITE_DELIVERY_LABEL, MONEY_TEXT, moneyLabel, ordinal, payWindowLabel, suggestBreakup, toMinor, WEEKDAY_SHORT, WORK_ARRANGEMENT_LABEL, WORK_ARRANGEMENTS,
-  type CompensationKind, type CompensationLineInput, type InviteDelivery, type WorkArrangement,
+  COMPENSATION_KIND_HELP, COMPENSATION_KIND_LABEL, COMPENSATION_KINDS, compensationShare, compensationTotals, componentKeyFromLabel, componentRuleLabel, CURRENCY_SYMBOL, DEFAULT_COMPENSATION_COMPONENTS, INVITE_DELIVERY,
+  INVITE_DELIVERY_LABEL, MONEY_TEXT, fromMinor, moneyLabel, ordinal, payWindowLabel, suggestBreakup, toMinor, WEEKDAY_SHORT, WORK_ARRANGEMENT_LABEL, WORK_ARRANGEMENTS,
+  type CompensationComponent, type CompensationKind, type CompensationLineInput, type InviteDelivery, type WorkArrangement,
 } from '@crew/contracts';
 import { Badge, Button, DatePicker, Field, Input, Select, cn } from '@crew/ui';
 import { Briefcase, Building2, Home, Laptop, Mail, Plus, Sparkles, Trash2, Wallet } from 'lucide-react';
@@ -12,7 +12,7 @@ const KIND_TONE: Record<CompensationKind, string> = { earning: 'bg-accent', vari
 
 /**
  * The salary breakup on Add Employee (1 December 2026): the company's components with a monthly amount each, the
- * gross, CTC and take-home worked out as HR types, a suggested split from a monthly gross, when the salary starts and
+ * fixed pay, CTC and in-hand salary worked out as HR types, a suggested split from the fixed pay, when the salary starts and
  * the days of the month it is credited.
  */
 export function SalaryBreakupEditor(p: {
@@ -27,8 +27,13 @@ export function SalaryBreakupEditor(p: {
   joining: string;
   errors: Record<string, string>;
   canSetUp: boolean;
+  /** The company's components with their rules, for Suggest breakup. */
+  components?: readonly CompensationComponent[];
 }) {
   const [gross, setGross] = useState('');
+  // Fixed pay is usually agreed a year (as on the compensation annexure); the breakup is kept a month.
+  const [per, setPer] = useState<'year' | 'month'>('year');
+  const monthlyGross = per === 'year' ? fromMinor(Math.round(toMinor(gross) / 12)) : gross;
   const [adding, setAdding] = useState<{ label: string; kind: CompensationKind } | null>(null);
   const t = compensationTotals(p.lines);
   const sym = CURRENCY_SYMBOL[p.currency] ?? `${p.currency} `;
@@ -47,9 +52,9 @@ export function SalaryBreakupEditor(p: {
             <p className="mt-1 text-xs text-white/80">{money(t.ctcMonthly)} a month, fixed + variable + benefits</p>
           </div>
           <dl className="grid grid-cols-3 gap-4 text-right text-sm">
-            <div><dt className="text-[0.6875rem] uppercase tracking-wide text-white/70">Gross / month</dt><dd className="font-semibold" data-testid="salary-gross">{money(t.grossMonthly)}</dd></div>
+            <div><dt className="text-[0.6875rem] uppercase tracking-wide text-white/70">Fixed / month</dt><dd className="font-semibold" data-testid="salary-gross">{money(t.grossMonthly)}</dd></div>
             <div><dt className="text-[0.6875rem] uppercase tracking-wide text-white/70">Variable</dt><dd className="font-semibold">{money(t.variableMonthly)}</dd></div>
-            <div><dt className="text-[0.6875rem] uppercase tracking-wide text-white/70">Take-home</dt><dd className="font-semibold">{money(t.takeHomeMonthly)}</dd></div>
+            <div><dt className="text-[0.6875rem] uppercase tracking-wide text-white/70">In hand / month</dt><dd className="font-semibold">{money(t.takeHomeMonthly)}</dd></div>
           </dl>
         </div>
         {any && (
@@ -62,10 +67,11 @@ export function SalaryBreakupEditor(p: {
       </div>
 
       <div className="flex flex-wrap items-end gap-2 rounded-xl border border-dashed border-border p-3">
-        <Field label="Quick start: monthly gross" hint="Splits it as Basic 50%, HRA 40% of Basic and Special Allowance the rest. Change any amount after." className="min-w-56 flex-1">
-          {(f) => <Input {...f} inputMode="decimal" placeholder={`${sym}50,000`} value={gross} onChange={(e) => setGross(e.target.value)} data-testid="salary-gross-input" />}
+        <Field label="Quick start: total fixed pay" hint="Splits it by your company's rules (Settings > Salary components), such as Basic 50% of the fixed pay, HRA 40% of Basic and Special Allowance as the balancing figure. Change any amount after." className="min-w-56 flex-1">
+          {(f) => <Input {...f} inputMode="decimal" placeholder={per === 'year' ? `${sym}3,60,000` : `${sym}30,000`} value={gross} onChange={(e) => setGross(e.target.value)} data-testid="salary-gross-input" />}
         </Field>
-        <Button type="button" variant="secondary" onClick={() => gross && p.onLines(suggestBreakup(p.lines, gross))} disabled={!toMinor(gross)}><Sparkles className="size-3.5" /> Suggest breakup</Button>
+        <Field label="Per">{(f) => <Select {...f} value={per} onChange={(e) => setPer(e.target.value as 'year' | 'month')} data-testid="salary-gross-per"><option value="year">Year</option><option value="month">Month</option></Select>}</Field>
+        <Button type="button" variant="secondary" onClick={() => gross && p.onLines(suggestBreakup(p.lines, monthlyGross, p.components))} disabled={!toMinor(gross)}><Sparkles className="size-3.5" /> Suggest breakup</Button>
       </div>
 
       {COMPENSATION_KINDS.map((kind) => {
@@ -80,12 +86,13 @@ export function SalaryBreakupEditor(p: {
             {rows.map((l) => {
               const bad = l.monthly && !MONEY_TEXT.test(l.monthly.replace(/[,\s]/g, ''));
               return (
-                <div key={l.key} className="grid grid-cols-[1fr_minmax(7rem,10rem)_3rem] items-center gap-3 rounded-lg border border-border bg-surface px-3 py-2">
+                <div key={l.key} className="grid grid-cols-[1fr_minmax(7rem,10rem)_3rem] items-center gap-3 rounded-lg border border-border bg-surface px-3 py-2 sm:grid-cols-[1fr_minmax(7rem,10rem)_7rem_3rem]">
                   <label htmlFor={`pay-${l.key}`} className="min-w-0 truncate text-[0.8125rem] font-medium text-fg">{l.label}</label>
                   <div className="relative">
                     <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-fg-subtle">{sym.trim()}</span>
                     <Input id={`pay-${l.key}`} inputMode="decimal" aria-invalid={bad || undefined} className={cn('pl-8 text-right tabular-nums', bad && 'border-danger')} placeholder="0" value={l.monthly} onChange={(e) => set(l.key, e.target.value)} data-testid={`pay-${l.key}`} />
                   </div>
+                  <span className="hidden text-right text-xs tabular-nums text-fg-muted sm:block">{toMinor(l.monthly) > 0 ? `${money(toMinor(l.monthly) * 12)} a year` : ''}</span>
                   <span className="text-right text-xs tabular-nums text-fg-subtle">{toMinor(l.monthly) > 0 ? `${compensationShare(l, t)}%` : ''}</span>
                 </div>
               );
@@ -228,3 +235,70 @@ export function ReviewCard({ title, icon: Icon = Briefcase, onEdit, rows, testId
 }
 
 export { Badge };
+
+const ANNEXURE_SECTIONS: { title: string; kinds: CompensationKind[] }[] = [
+  { title: 'Component of Pay (Fixed)', kinds: ['earning'] },
+  { title: 'Component of Pay (Variable)', kinds: ['variable', 'benefit'] },
+  { title: 'Deduction', kinds: ['deduction'] },
+];
+
+/**
+ * The salary breakup laid out as the company's Annexure A (Compensation Breakup): each component with how it is
+ * worked out and its annual and monthly amount, the total fixed cost to company, the total CTC, the deductions and
+ * the in-hand salary a year and a month.
+ */
+export function CompensationAnnexure({ lines, currency, components, person }: {
+  lines: { key: string; label: string; kind: string; monthly: string }[];
+  currency: string;
+  components?: readonly CompensationComponent[];
+  person?: { name: string; joining?: string | null; position?: string | null; department?: string | null };
+}) {
+  const t = compensationTotals(lines.map((l) => ({ ...l, kind: l.kind as CompensationKind })));
+  const money = (minor: number) => moneyLabel(minor, currency);
+  const rule = (key: string) => { const c = (components ?? DEFAULT_COMPENSATION_COMPONENTS).find((x) => x.key === key); return c ? componentRuleLabel(c, components ?? DEFAULT_COMPENSATION_COMPONENTS) : null; };
+  const Row = ({ label, how, minor, strong }: { label: string; how?: string | null; minor: number; strong?: boolean }) => (
+    <tr className={cn('border-t border-border', strong && 'bg-bg-subtle font-semibold')}>
+      <td className="px-3 py-1.5">{label}</td>
+      <td className="px-3 py-1.5 text-fg-muted">{how ?? ''}</td>
+      <td className="px-3 py-1.5 text-right tabular-nums">{money(minor * 12)}</td>
+      <td className="px-3 py-1.5 text-right tabular-nums">{money(minor)}</td>
+    </tr>
+  );
+  const section = (sec: (typeof ANNEXURE_SECTIONS)[number]) => {
+    const rows = lines.filter((l) => sec.kinds.includes(l.kind as CompensationKind) && toMinor(l.monthly) > 0);
+    if (!rows.length && sec.kinds[0] !== 'earning') return null;
+    return (
+      <tbody key={sec.title}>
+        <tr className="border-t border-border text-xs uppercase tracking-wide text-fg-subtle">
+          <th scope="col" className="px-3 py-1.5 text-left font-semibold">{sec.title}</th>
+          <th scope="col" className="px-3 py-1.5 text-left font-semibold">Calculated as</th>
+          <th scope="col" className="px-3 py-1.5 text-right font-semibold">Annual</th>
+          <th scope="col" className="px-3 py-1.5 text-right font-semibold">Monthly</th>
+        </tr>
+        {rows.map((l) => <Row key={l.key} label={l.label} how={rule(l.key)} minor={toMinor(l.monthly)} />)}
+        {sec.kinds[0] === 'earning' && <Row label="Total Fixed Cost to Company" how="Sum of all components" minor={t.fixedMonthly} strong />}
+      </tbody>
+    );
+  };
+  return (
+    <div className="overflow-x-auto rounded-xl border border-border" data-testid="compensation-annexure">
+      <div className="border-b border-border bg-bg-subtle px-3 py-2">
+        <p className="text-[0.8125rem] font-semibold">Annexure A: Compensation Breakup</p>
+        {person && (
+          <dl className="mt-1 grid grid-cols-2 gap-x-4 gap-y-0.5 text-xs text-fg-muted sm:grid-cols-4">
+            <div><dt className="inline">Full name: </dt><dd className="inline text-fg">{person.name}</dd></div>
+            <div><dt className="inline">Date of joining: </dt><dd className="inline text-fg">{person.joining ?? '-'}</dd></div>
+            <div><dt className="inline">Job position: </dt><dd className="inline text-fg">{person.position ?? '-'}</dd></div>
+            <div><dt className="inline">Department: </dt><dd className="inline text-fg">{person.department ?? '-'}</dd></div>
+          </dl>
+        )}
+      </div>
+      <table className="w-full min-w-[32rem] text-[0.8125rem]">
+        {ANNEXURE_SECTIONS.slice(0, 2).map(section)}
+        <tbody><Row label="Total CTC" how="Fixed + variable pay" minor={t.ctcMonthly} strong /></tbody>
+        {section(ANNEXURE_SECTIONS[2]!)}
+        <tbody><Row label="In hand Salary" how="Fixed pay less deductions" minor={t.takeHomeMonthly} strong /></tbody>
+      </table>
+    </div>
+  );
+}

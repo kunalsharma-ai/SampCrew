@@ -110,8 +110,13 @@ export async function hasHrFormSwitch(tx: TenantTx, switches: readonly string[])
   const groups = mine.some((r) => !((r.constraints?.hrWorkspaceIds ?? []) as string[]).length)
     ? [CENTRAL_GROUP]
     : [...new Set(mine.flatMap((r) => (r.constraints?.hrWorkspaceIds ?? []) as string[]))];
-  const saved = await tx.collection('level_permissions').find({ subject_type: 'hr_workspace', subject_id: { $in: groups } }, { projection: { permissions: 1 } });
-  return saved.some((r) => switches.some((k) => (r.permissions as Record<string, boolean> | undefined)?.[k] === true));
+  // A switch never saved has its default: "Set up the Add Employee form" is on by default (Kunal, 1 December 2026),
+  // "Manage Form management" is off until the Super Workspace hands it over.
+  const saved = await tx.collection('level_permissions').find({ subject_type: 'hr_workspace', subject_id: { $in: groups } }, { projection: { subject_id: 1, permissions: 1 } });
+  return groups.some((g) => {
+    const p = saved.find((r) => r.subject_id === g)?.permissions as Record<string, boolean> | undefined;
+    return switches.some((k) => (k === EMPLOYEE_FORM_SWITCH ? p?.[k] !== false : p?.[k] === true));
+  });
 }
 
 /**
