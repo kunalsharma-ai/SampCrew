@@ -91,8 +91,9 @@ export function TeamAttendanceCalendar({ data, monthLink, title = 'Team attendan
             const total = Math.max(1, d.onTime + d.late + d.absent + d.leave + d.missing);
             return (
               <Link key={d.date} href={`/attendance/team?date=${d.date}`} className={cn('ac-day', `ac-t-${tone}`, d.date === data.today && 'ac-today', future && 'ac-future')} style={{ ['--ac' as string]: ATTENDANCE_TONE_INFO[tone].color }} data-date={d.date} data-tone={tone}
-                aria-label={`${d.date}: ${d.off ? d.off.name : `${d.present} present, ${d.late} late, ${d.absent} absent, ${d.leave} on leave`}`}>
-                <span className="ac-day-top"><span className="ac-num">{Number(d.date.slice(8))}</span><span className="ac-day-emoji" aria-hidden>{d.off?.emoji ?? d.event?.emoji ?? ''}</span></span>
+>
+                <span className="sr-only">{`${d.date}: ${d.off ? d.off.name : `${d.present} present, ${d.late} late, ${d.absent} absent, ${d.leave} on leave`}`}</span>
+                <span className="ac-day-top"><span className="ac-num" aria-hidden>{Number(d.date.slice(8))}</span><span className="ac-day-emoji" aria-hidden>{d.off?.emoji ?? d.event?.emoji ?? ''}</span></span>
                 {d.off ? <span className="ac-off-name">{d.off.name}</span> : future ? <span className="ac-off-name ac-muted">{d.event?.name ?? ''}</span> : (
                   <>
                     <span className="ac-hours"><b>{d.present}/{exp}</b><span>in</span></span>

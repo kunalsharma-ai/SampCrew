@@ -81,7 +81,6 @@ export function FilterMenu({ dropdown, counts, value, onChange }: {
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={`${dropdown.label}: ${chosen?.label ?? dropdown.allLabel}`}
         onClick={() => setOpen((o) => !o)}
         className={cn(
           'flex h-11 w-full items-center gap-2.5 rounded-lg border px-3 text-left transition-colors sm:w-auto sm:min-w-48 sm:max-w-72',
@@ -90,7 +89,7 @@ export function FilterMenu({ dropdown, counts, value, onChange }: {
       >
         <Icon className={cn('size-4 shrink-0', isDefault ? 'text-fg-subtle' : 'text-accent')} aria-hidden />
         <span className="min-w-0 flex-1 leading-tight">
-          <span className="block truncate text-[0.6875rem] font-medium uppercase tracking-wide text-fg-subtle">{dropdown.label}</span>
+          <span className="block truncate text-[0.6875rem] font-medium uppercase tracking-wide text-fg-subtle">{dropdown.label}<span className="sr-only">:</span></span>
           <span className="block truncate text-[0.8125rem] font-semibold">{chosen?.label ?? dropdown.allLabel}</span>
         </span>
         {count(value) !== undefined && <span className="shrink-0 rounded-full bg-surface-sunken px-1.5 text-xs font-semibold tabular-nums text-fg-muted" data-testid={`filter-${dropdown.key}-count`}>{count(value)}</span>}

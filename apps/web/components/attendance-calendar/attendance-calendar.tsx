@@ -98,7 +98,7 @@ export function AttendanceCalendar({ data, monthLink, title, description, testId
 
       <div className="ac-grid-wrap">
         <div className="ac-week" aria-hidden>{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <div key={d}>{d}</div>)}</div>
-        <div className="ac-grid" role="grid" aria-label={`Attendance for ${monthTitle(data.month)}`}>
+        <div className="ac-grid" role="group" aria-label={`Attendance for ${monthTitle(data.month)}`}>
           {cells.map((c, i) => (c ? <DayCell key={c.date} c={c} tz={tz} today={data.today} active={open === c.date} onOpen={() => setOpen(open === c.date ? null : c.date)} compact={compact} /> : <div key={`x${i}`} className="ac-empty" aria-hidden />))}
         </div>
       </div>
@@ -135,17 +135,16 @@ function DayCell({ c, tz, today, active, onOpen, compact }: { c: AttendanceCalen
   return (
     <button
       type="button"
-      role="gridcell"
       className={cn('ac-day', `ac-t-${c.tone}`, isToday && 'ac-today', active && 'ac-active', c.date > today && 'ac-future')}
       style={toneStyle(c.tone)}
       data-date={c.date}
       data-tone={c.tone}
-      aria-label={label}
       aria-pressed={active}
       onClick={onOpen}
     >
+      <span className="sr-only">{label}</span>
       <span className="ac-day-top">
-        <span className="ac-num">{Number(c.date.slice(8))}</span>
+        <span className="ac-num" aria-hidden>{Number(c.date.slice(8))}</span>
         <span className="ac-day-emoji" aria-hidden>{c.off?.emoji ?? c.event?.emoji ?? (c.tone === 'upcoming' || c.tone === 'not_joined' ? '' : info.emoji)}</span>
       </span>
       {c.off && !worked ? (

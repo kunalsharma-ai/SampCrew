@@ -156,10 +156,10 @@ async function rename(p, builtIn, name) {
     ok('Super Workspace: every form listed and searchable; Add Employee deletes Grade, keeps the first name with its reason; a custom employee field added');
 
     await pick(owner, 'leave_request', 'Leave request');
-    await owner.getByLabel('Require Reason', { exact: true }).check();
+    await owner.getByLabel('Required: Reason', { exact: true }).check();
     await saved(owner);
     await rename(owner, 'Reason', reason);
-    await owner.getByLabel('Edit Reason: help, placeholder and "i" text').click();
+    await owner.getByRole('button', { name: /^(Details|i text set) for Reason$/ }).click();
     let d = dialogOf(owner);
     await d.getByLabel('Placeholder for Reason').fill('For example: family function');
     await d.getByTestId('form-info-text').fill('Your approver reads this before deciding.');
