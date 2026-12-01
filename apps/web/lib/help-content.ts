@@ -557,6 +557,24 @@ export const WEB_HELP: HelpContent = {
       how: 'Search or use Find me, open and close branches, zoom and drag to move around. The Super Workspace adds, changes, moves and removes boxes and gives role tags.',
       where: 'Everyone sees it. An HR Workspace changes it only after the Super Workspace hands it over in the Admin Control Centre.',
     },
+    '/hr-policies': {
+      title: 'HR Policies',
+      what: 'The company policies that apply to you, grouped as monetary, non-monetary, statutory, department and operational, with where you stand on each.',
+      how: 'Open a policy to read its clauses, tick it (or Select all), tick the declaration and press Submit Acknowledgment. Use Raise a concern if you disagree or need clarification: that never marks a policy accepted.',
+      where: 'Everyone sees the policies that apply to them. The Super Workspace creates, publishes and tracks them; an HR Workspace manages them or sees reports only after the Super Workspace hands that over in the Admin Control Centre.',
+    },
+    '/hr-policies/[id]': {
+      title: 'Policy',
+      what: 'One policy as it applies to you: its clauses, what changed since you last acknowledged it, attachments, your acknowledgment history and concerns.',
+      how: 'Read the clauses, then acknowledge it here or from the list. Raise a concern about the whole policy or one clause.',
+      where: 'Acknowledging records that the policy was presented and read; it is not agreement and never waives a legal right.',
+    },
+    '/hr-policies/manage/[id]': {
+      title: 'Edit policy',
+      what: 'A policy and its clauses: category, dates, who it applies to, acknowledgment and deadline, attachments, appraisal and salary links.',
+      how: 'Save keeps a draft of your changes. Publish makes them a new version; SampCrew asks for a fresh acknowledgment only when the words people acknowledge changed, unless you choose otherwise.',
+      where: 'Earlier versions and every acknowledgment stay in the history, even after a policy is edited, archived or deleted.',
+    },
     '/holidays': {
       title: 'Holidays',
       what: 'Your holidays for the year from your holiday calendar and work schedule, the next one up front, and your weekly offs.',
