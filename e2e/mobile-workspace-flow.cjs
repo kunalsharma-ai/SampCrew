@@ -229,17 +229,16 @@ const soon = (d) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
     await p.getByTestId('send-skills').click();
     await p.getByText('Sent to HR. Your profile changes once HR approves it.').waitFor();
     const updates = (await api(hr, 'GET', '/profile/updates')).filter((u) => u.employee.name.startsWith('Neha') && u.status === 'pending');
-    for (const section of ['address', 'bank', 'skills']) {
-      const u = updates.find((x) => x.section === section);
-      assert(u, `the ${section} update waits for HR`);
-      await api(hr, 'POST', `/profile/updates/${u.id}/decide`, { decision: 'approve' });
-    }
+    // Each section sent from the phone joins her one open request (1 December 2026): HR gets one request with all three.
+    assert(updates.length === 1, `one request waits for HR (${updates.length})`);
+    for (const section of ['address', 'bank', 'skills']) assert(updates[0].sections.includes(section), `the ${section} change is in it`);
+    await api(hr, 'POST', `/profile/updates/${updates[0].id}/decide`, { decision: 'approve' });
     await p.reload();
     await p.getByTestId('profile-address').getByText(new RegExp(city)).waitFor();
     const bankText = await p.getByTestId('profile-bank').innerText();
     assert(bankText.includes(account.slice(-4)) && !bankText.includes(account), 'the new account shows masked');
     await p.getByTestId('profile-skills').getByText('Line balancing, Kaizen').waitFor();
-    ok('changes address, bank account (typed twice, shown masked) and skills; HR approves each');
+    ok('changes address, bank account (typed twice, shown masked) and skills; HR approves them as one request');
 
     // 7. Her manager evaluates on the phone, HR finalises and shares it on the phone, and she sees the result.
     // SHOTS_DIR=<folder> also saves screenshots of the review screens (for PRs and docs).

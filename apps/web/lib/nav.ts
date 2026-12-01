@@ -593,6 +593,9 @@ const TAB_PERMISSION = new Map(flatNav(NAV).filter((i) => i.href && i.permission
  */
 export function closedTab(me: Me, pathname: string): string | null {
   if (me.levels?.super) return null;
+  // One profile update opens for the employee who sent it (their changes and HR's decision on each); the API shows it
+  // only to them and to people who may review their profile (1 December 2026).
+  if (/^\/profile\/updates\/[0-9a-f-]{36}$/i.test(pathname)) return null;
   const tab = menuTabForPath(MENU_TAB_HREFS, pathname);
   if (!tab || tab === '/') return null;
   // A page the person's permissions do not reach beyond their own record keeps its own handling (/no-access, or back

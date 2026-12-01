@@ -369,8 +369,8 @@ export const WEB_HELP: HelpContent = {
     '/profile': {
       title: 'My profile',
       what: 'Everything HR keeps about you: personal and contact details, address, emergency contacts, education, previous employment, skills, bank and identity details, and your job details.',
-      how: 'Open a section and press Update. Your changes go to HR for approval and your current details stay until HR approves. Bank and identity numbers are shown masked.',
-      where: 'From your avatar menu. You are notified when HR approves, rejects or asks about an update.',
+      how: 'Press Update, then Add to my changes, in as many sections as you like (the camera button changes your photo). Then press Submit to HR once: HR gets one request. Nothing changes until HR approves.',
+      where: 'From your avatar menu. You are notified when HR decides, with the outcome of each change and HR\u2019s reason for any it rejected.',
     },
     '/profile/[employeeId]': {
       title: 'Employee profile',
@@ -380,14 +380,14 @@ export const WEB_HELP: HelpContent = {
     },
     '/profile/updates': {
       title: 'Profile updates',
-      what: 'Changes employees submitted to their profiles, waiting for HR review, and every earlier update.',
-      how: 'Open one to compare old and new values, then approve, reject or ask for more information.',
+      what: 'Changes employees submitted to their profiles, one request per Submit with every change in it, waiting for HR review, and every earlier update.',
+      how: 'Open one to compare old and new values and preview files and photos, then approve all, reject all, or approve some changes and reject others.',
       where: 'For HR. The same updates also show in Approvals.',
     },
     '/profile/updates/[id]': {
       title: 'Profile update',
-      what: 'One profile update: what is on record now, what the employee submitted, any proof they attached, and its history.',
-      how: 'Approve to update the official record at once, or reject or ask for information with remarks the employee will see.',
+      what: 'One profile update: every change the employee sent, what is on record now against the new value, the files and photo they attached, and its history.',
+      how: 'Each change is approved unless you press Reject on it and give a reason. Then approve all, reject all, or approve some and reject others in one go. Approved changes update the official record at once.',
       where: 'Opened from Profile updates, Approvals or a notification.',
     },
     '/announcements': {
@@ -1570,6 +1570,7 @@ export const WEB_HELP: HelpContent = {
     'HR Workspace documents': { what: 'Documents this HR Workspace submitted or keeps, with their status and history.' },
     'Request details': { what: 'The request ID, its type, when and by whom it was submitted, its status and who decides it now.' },
     'Supporting documents': { what: 'Files attached to the request, such as a receipt. Opening one is recorded.' },
+    'Every change the employee sent': { what: 'A profile update: each field the employee changed, what is on record against the new value, with files and the photo.', how: 'Open a file or photo to check it. Use Decide change by change to approve some and reject others.' },
     'Your decision': { what: 'Approve or reject this request. Your remarks are shared with the person who asked.', how: 'Remarks are needed when you reject.' },
     'Approval history': { what: 'Every step of the approval chain in order: who decided it, when, and their remarks, then the final decision.' },
     'Messages to HR waiting for a reply': { what: 'Conversations where an employee wrote to HR last. Anyone in the HR team can answer.' },

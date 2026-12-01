@@ -77,12 +77,11 @@ describe('employee profile and profile updates', () => {
     const item = inbox.find((i) => i.resourceType === 'profile_update');
     expect(item).toMatchObject({ label: 'Profile update', link: `/profile/updates/${addressUpdate}` });
     expect(String(item!.summary)).toMatch(/^Asha Test \(.+, Engineering\): Address, 2 changes, submitted \d{4}-\d{2}-\d{2}$/);
-    // The same section submitted again replaces the open update.
+    // The same section submitted again joins the open update: HR still has one request.
     expect((await as('asha').post(`/profile/${people.asha.employeeId}/updates`).send({ section: 'address', data: address })).status).toBe(201);
-    expect(ok(await as('hr').get(`/profile/updates/${addressUpdate}`)).status).toBe('superseded');
+    expect(ok(await as('hr').get(`/profile/updates/${addressUpdate}`)).status).toBe('pending');
     const pending = ok(await as('hr').get('/profile/updates')) as unknown as { id: string }[];
-    expect(pending).toHaveLength(1);
-    addressUpdate = pending[0]!.id;
+    expect(pending.map((x) => x.id)).toEqual([addressUpdate]);
   });
 
   it('protected and unchanged data is refused; the manager and other employees cannot review', async () => {
@@ -102,12 +101,15 @@ describe('employee profile and profile updates', () => {
     expect(await notes('asha', 'profile_update.info_requested')).toBe(1);
     expect((ok(await as('hr').get('/approvals/inbox')) as unknown as { resourceType: string }[]).filter((i) => i.resourceType === 'profile_update')).toHaveLength(0);
     const address = { current: { line1: 'Flat 4B, 12 MG Road', line2: '', city: 'Pune', state: 'Maharashtra', postalCode: '411001', country: 'India' }, permanentSameAsCurrent: true, permanent: null };
+    // The corrected details go back into the same update, which waits for HR again.
     const again = ok(await as('asha').post(`/profile/${people.asha.employeeId}/updates`).send({ section: 'address', data: address }), 201);
+    expect(again).toMatchObject({ id: addressUpdate, status: 'pending' });
     const approved = ok(await as('hr').post(`/profile/updates/${again.id}/decide`).send({ decision: 'approve', remarks: 'Matches the proof' }));
-    expect(approved).toMatchObject({ status: 'approved', remarks: 'Matches the proof', decidedBy: 'Hana HR' });
-    expect(approved.history.map((h: { action: string }) => h.action)).toEqual(['submitted', 'approved']);
+    expect(approved).toMatchObject({ status: 'approved', remarks: 'Matches the proof', decidedBy: 'Hana HR', outcome: 'All 2 changes approved' });
+    expect(approved.history.map((h: { action: string }) => h.action)).toEqual(['submitted', 'updated', 'info_requested', 'resubmitted', 'approved']);
+    expect(approved.changes.every((c: { decision: string }) => c.decision === 'approved')).toBe(true);
     expect(ok(await as('asha').get('/profile/me')).sections.address.current.line1).toBe('Flat 4B, 12 MG Road');
-    expect(await notes('asha', 'approval.approved')).toBe(1);
+    expect(await notes('asha', 'profile_update.approved')).toBe(1);
     expect(await pool.count('audit_events', { tenant_id: t.id, action: 'profile_update.approved' })).toBe(1);
   });
 
@@ -149,7 +151,8 @@ describe('employee profile and profile updates', () => {
     const data = { aadhaar: '1234 5678 9012', pan: 'abcde1234f', otherIdType: null, otherIdNumber: null, identityDocumentId: doc.id, addressProofDocumentId: null };
     const u = ok(await as('asha').post(`/profile/${people.asha.employeeId}/updates`).send({ section: 'identity', data }), 201);
     const review = ok(await as('hr').get(`/profile/updates/${u.id}`));
-    expect(review.documents).toEqual([expect.objectContaining({ id: doc.id, fileName: 'pan.pdf' })]);
+    expect(review.documents).toEqual([expect.objectContaining({ id: doc.id, fileName: 'pan.pdf', contentType: 'application/pdf' })]);
+    expect(review.changes.find((c: { field: string }) => c.field === 'identityDocumentId')).toMatchObject({ kind: 'file', old: null, new: 'PAN card (pan.pdf)', newFile: { id: doc.id, fileName: 'pan.pdf' } });
     expect(review.changes.find((c: { field: string }) => c.field === 'pan')).toMatchObject({ new: '••••••234F' });
     ok(await as('hr').post(`/profile/updates/${u.id}/decide`).send({ decision: 'approve' }));
     expect(ok(await as('asha').get('/profile/me')).sections.identity).toMatchObject({ aadhaar: '••••••••9012', pan: '••••••234F', identityDocumentId: doc.id });

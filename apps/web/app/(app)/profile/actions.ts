@@ -1,7 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { act, api, apiForm } from '@/lib/api';
-import type { ProfileUpdate, ProfileUpdateDetail } from '@/lib/types';
+import type { ProfileDraft, ProfileUpdate, ProfileUpdateDetail } from '@/lib/types';
 
 const refresh = () => {
   revalidatePath('/profile', 'layout');
@@ -11,6 +11,39 @@ const refresh = () => {
 /** The employee submits a section for HR to approve. */
 export async function submitProfileUpdateAction(employeeId: string, section: string, data: unknown, note?: string) {
   const r = await act(() => api<ProfileUpdate>(`/profile/${employeeId}/updates`, { method: 'POST', body: { section, data, note: note || null } }), 'Sent to HR for approval. Your current details stay until HR approves.');
+  refresh();
+  return r;
+}
+
+/** The employee keeps a section's new values in their draft; nothing goes to HR until they press Submit. */
+export async function saveDraftSectionAction(section: string, data: unknown) {
+  const r = await act(() => api<{ draft: ProfileDraft | null }>(`/profile/me/draft/sections/${section}`, { method: 'PUT', body: { data } }), 'Added to your changes. Press "Submit to HR" when you have made all your changes.');
+  revalidatePath('/profile', 'layout');
+  return r;
+}
+
+export async function discardDraftSectionAction(section: string) {
+  const r = await act(() => api<{ draft: ProfileDraft | null }>(`/profile/me/draft/sections/${section}`, { method: 'DELETE' }), 'Removed from your changes.');
+  revalidatePath('/profile', 'layout');
+  return r;
+}
+
+export async function discardDraftAction() {
+  const r = await act(() => api<{ draft: null }>('/profile/me/draft', { method: 'DELETE' }), 'Your unsent changes were discarded.');
+  revalidatePath('/profile', 'layout');
+  return r;
+}
+
+/** A new photo goes into the draft and replaces the current one once HR approves. */
+export async function draftPhotoAction(form: FormData) {
+  const r = await act(() => apiForm<{ draft: ProfileDraft | null }>('/profile/me/draft/photo', form, { method: 'PUT' }), 'New photo added to your changes.');
+  revalidatePath('/profile', 'layout');
+  return r;
+}
+
+/** Everything in the draft goes to HR as one request. */
+export async function submitDraftAction(note?: string) {
+  const r = await act(() => api<ProfileUpdate>('/profile/me/draft/submit', { method: 'POST', body: { note: note || null } }), 'Sent to HR as one request. Your current details stay until HR approves.');
   refresh();
   return r;
 }
@@ -29,9 +62,10 @@ export async function cancelProfileUpdateAction(id: string) {
   return r;
 }
 
-export async function decideProfileUpdateAction(id: string, decision: 'approve' | 'reject' | 'request_info', remarks?: string) {
-  const msg = { approve: 'Approved. The employee record is updated and the employee told.', reject: 'Rejected. The employee has your reason.', request_info: 'Sent back to the employee with your question.' }[decision];
-  const r = await act(() => api<ProfileUpdateDetail>(`/profile/updates/${id}/decide`, { method: 'POST', body: { decision, remarks: remarks || null } }), msg);
+export async function decideProfileUpdateAction(id: string, decision: 'approve' | 'reject' | 'request_info', remarks?: string, fields?: Record<string, { decision: 'approve' | 'reject'; reason?: string | null }>) {
+  const split = fields && Object.values(fields).some((f) => f.decision === 'reject') && Object.values(fields).some((f) => f.decision === 'approve');
+  const msg = split ? 'Decided. The approved changes are on the record and the employee has your reasons for the rest.' : { approve: 'Approved. The employee record is updated and the employee told.', reject: 'Rejected. The employee has your reason.', request_info: 'Sent back to the employee with your question.' }[decision];
+  const r = await act(() => api<ProfileUpdateDetail>(`/profile/updates/${id}/decide`, { method: 'POST', body: { decision, remarks: remarks || null, ...(fields ? { fields } : {}) } }), msg);
   refresh();
   return r;
 }

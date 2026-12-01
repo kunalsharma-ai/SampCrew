@@ -18802,6 +18802,249 @@
         }
       }
     },
+    "/api/v1/profile/me/draft/sections/{section}": {
+      "put": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Keep new values for one section in my draft (nothing goes to HR until I submit)",
+        "description": "Requires plan feature `core_hr`.",
+        "operationId": "Profile_saveDraft",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "section",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "data": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "data"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Take one section (or \"photo\") out of my draft",
+        "description": "Requires plan feature `core_hr`.",
+        "operationId": "Profile_discardSection",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "section",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/profile/me/draft/photo": {
+      "put": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Put a new photo in my draft (multipart/form-data: file). PNG, JPEG or WebP up to 5 MB. It replaces my photo once HR approves.",
+        "description": "Requires plan feature `core_hr`.",
+        "operationId": "Profile_draftPhoto",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "The new photo in my draft",
+        "description": "Requires plan feature `core_hr`.",
+        "operationId": "Profile_draftPhotoFile",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/profile/me/draft": {
+      "delete": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Throw my whole draft away",
+        "description": "Requires plan feature `core_hr`.",
+        "operationId": "Profile_discardDraft",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/profile/me/draft/submit": {
+      "post": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Send every change in my draft to HR as one profile update",
+        "description": "Requires plan feature `core_hr`.",
+        "operationId": "Profile_submitDraft",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "note": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/profile/sections": {
       "get": {
         "tags": [
@@ -18947,12 +19190,65 @@
         }
       }
     },
+    "/api/v1/profile/updates/{id}/photo": {
+      "get": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "The new photo in a profile update, or (which=old, while it waits) the photo on record",
+        "description": "Requires plan feature `core_hr`.",
+        "operationId": "Profile_photo",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "which",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "new",
+              "type": "string",
+              "enum": [
+                "new",
+                "old"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/profile/updates/{id}/decide": {
       "post": {
         "tags": [
           "Profile"
         ],
-        "summary": "Approve, reject or ask for more information (reject and ask need remarks)",
+        "summary": "Approve all, reject all (with a reason), approve some changes and reject others (fields), or ask for more information",
         "description": "Requires plan feature `core_hr`.",
         "operationId": "Profile_decide",
         "security": [
@@ -18996,6 +19292,39 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "fields": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "maxLength": 80
+                    },
+                    "additionalProperties": {
+                      "type": "object",
+                      "properties": {
+                        "decision": {
+                          "type": "string",
+                          "enum": [
+                            "approve",
+                            "reject"
+                          ]
+                        },
+                        "reason": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 500
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "decision"
+                      ]
+                    }
                   }
                 },
                 "required": [
@@ -19107,7 +19436,7 @@
         "tags": [
           "Profile"
         ],
-        "summary": "Submit a profile update for my own profile; HR approves it before it is applied",
+        "summary": "Submit one section of my own profile straight to HR (joins my update already waiting for HR); HR approves it before it is applied",
         "description": "Requires plan feature `core_hr`.",
         "operationId": "Profile_submit",
         "security": [

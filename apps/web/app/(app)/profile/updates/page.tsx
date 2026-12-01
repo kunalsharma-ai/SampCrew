@@ -17,20 +17,20 @@ export default async function ProfileUpdatesPage({ searchParams }: { searchParam
   const rows = await load<ProfileUpdate[]>(`/profile/updates?status=${all ? 'all' : 'pending'}`);
   return (
     <>
-      <PageHeader title="Profile updates" description="Changes employees made to their profiles. Compare old and new values, open any proof, then approve, reject or ask for more information." />
+      <PageHeader title="Profile updates" description="Each request holds every change an employee made before pressing Submit. Compare old and new values, preview any file or photo, then approve all, reject all, or decide change by change." />
       <ModuleNotices category="profile" label="Profile" />
       <SubNav label="Profile update views" items={[{ href: '/profile/updates', label: 'Waiting', count: all ? undefined : rows.filter((r) => r.status === 'pending').length }, { href: '/profile/updates?status=all', label: 'All updates' }]} current={all ? '/profile/updates?status=all' : '/profile/updates'} />
       <Card>
         <CardHeader title={all ? 'All profile updates' : 'Waiting for review'} />
         {rows.length ? (
           <Table aria-label="Profile updates">
-            <THead><tr><TH>Employee</TH><TH>Section</TH><TH>Changes</TH><TH>Submitted</TH><TH>Status</TH><TH><span className="sr-only">Open</span></TH></tr></THead>
+            <THead><tr><TH>Employee</TH><TH>Sections</TH><TH>Changes</TH><TH>Submitted</TH><TH>Status</TH><TH><span className="sr-only">Open</span></TH></tr></THead>
             <TBody>
               {rows.map((r) => (
                 <TR key={r.id}>
                   <TD><div className="font-medium">{r.employee.name}</div><div className="text-xs text-fg-subtle">{[r.employee.code, r.employee.department].filter(Boolean).join(' · ')}</div></TD>
                   <TD>{r.sectionLabel}</TD>
-                  <TD className="max-w-xs truncate text-sm text-fg-muted">{r.changes.map((c) => c.label).join(', ')}</TD>
+                  <TD className="max-w-xs text-sm text-fg-muted"><b className="text-fg tabular">{r.counts.total}</b> <span className="truncate">{r.changes.slice(0, 4).map((c) => c.label).join(', ')}{r.changes.length > 4 ? '…' : ''}</span></TD>
                   <TD className="whitespace-nowrap text-sm">{when(r.createdAt)}</TD>
                   <TD><Badge tone={STATUS[r.status]?.[1] ?? 'neutral'} dot>{STATUS[r.status]?.[0] ?? r.status}</Badge></TD>
                   <TD><Link className={buttonClass(r.canDecide ? 'primary' : 'secondary', 'sm')} href={`/profile/updates/${r.id}`}>{r.canDecide ? 'Review' : 'Open'}<span className="sr-only"> {r.employee.name} {r.sectionLabel}</span></Link></TD>
