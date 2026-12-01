@@ -1,3 +1,5 @@
+import { buttonClass } from '@crew/ui';
+import { Download } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from '@/components/app-link';
 import { load } from '@/lib/api';
@@ -14,10 +16,12 @@ export default async function CertificatePage({ params }: { params: Promise<{ id
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
-        <Link href={`/learning/my/${id}`} className="text-sm text-fg-muted hover:underline">Back to the module</Link>
-        <PrintButton />
+        <Link href={`/learning/my/${id}`} className="text-sm text-fg-muted hover:underline">Back to the course</Link>
+        {c.certificateNo ? <a href={`/learning-certificates/${id}`} className={buttonClass('primary', 'sm')} data-testid="download-certificate"><Download className="size-4" aria-hidden />Download PDF</a> : <PrintButton />}
       </div>
-      <article className="mx-auto grid w-full max-w-3xl gap-6 rounded-2xl border-4 border-double border-accent/50 bg-bg-elevated p-10 text-center shadow-sm print:border-black print:shadow-none" data-testid="certificate">
+      {/* The certificate itself, in the company's design (the same PDF as the download). */}
+      {c.certificateNo && <iframe title="Your certificate" src={`/learning-certificates/${id}?view=1`} className="aspect-[1.414] w-full rounded-2xl border border-border bg-white shadow-sm" data-testid="certificate-pdf" />}
+      {!c.certificateNo && <article className="mx-auto grid w-full max-w-3xl gap-6 rounded-2xl border-4 border-double border-accent/50 bg-bg-elevated p-10 text-center shadow-sm print:border-black print:shadow-none" data-testid="certificate">
         <p className="text-xs font-semibold uppercase tracking-[0.3em] text-accent">{c.certificateNo ? 'Certificate of completion' : 'Completion record'}</p>
         <div className="grid gap-1">
           <p className="text-sm text-fg-muted">This is to certify that</p>
@@ -38,7 +42,7 @@ export default async function CertificatePage({ params }: { params: Promise<{ id
           <span>Issued by {c.issuedBy}</span>
           <span>Module by {creatorLabel(c.creator)}</span>
         </footer>
-      </article>
+      </article>}
     </div>
   );
 }

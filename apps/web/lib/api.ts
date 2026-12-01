@@ -175,3 +175,12 @@ export async function apiDownload(path: string) {
   const token = await accessToken();
   return fetch(`${API_URL}/api/v1${path}`, { headers: { 'x-crew-client': 'web', ...(await clientIp()), ...(token ? { authorization: `Bearer ${token}` } : {}) }, cache: 'no-store' });
 }
+
+/** Like apiDownload, for a file the API makes from a JSON body (a preview, for example). */
+export async function apiPostDownload(path: string, body: unknown) {
+  const token = await accessToken();
+  return fetch(`${API_URL}/api/v1${path}`, {
+    method: 'POST', cache: 'no-store', body: JSON.stringify(body),
+    headers: { 'content-type': 'application/json', 'x-crew-client': 'web', ...(await clientIp()), ...(token ? { authorization: `Bearer ${token}` } : {}) },
+  });
+}

@@ -12,13 +12,15 @@ export const metadata: Metadata = { title: 'My learning' };
 
 export default async function LearningPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab: t } = await searchParams;
-  const tab: MyTab = (MY_TABS as readonly string[]).includes(t ?? '') ? (t as MyTab) : 'all';
+  // Older links: "not_started" is now "Assigned" and "overdue" shows under Upcoming.
+  const asked = t === 'not_started' ? 'assigned' : t === 'overdue' ? 'upcoming' : t;
+  const tab: MyTab = (MY_TABS as readonly string[]).includes(asked ?? '') ? (asked as MyTab) : 'all';
   const [my, access, me] = await Promise.all([load<MyLearning>('/learning/my'), load<LearningAccessView>('/learning/access'), load<Me>('/me')]);
   return (
     <>
       <PageHeader
         title="My learning"
-        description="Learning assigned to you and learning you chose, with your progress, scores, deadlines and certificates."
+        description="Your courses, assessments, deadlines and certificates in one place."
         actions={access.manager ? <Link className={buttonClass('secondary', 'sm')} href="/learning/manage" data-testid="learning-manage-link">Learning management</Link> : undefined}
       />
       {access.manager && <ModuleOverview module="learning" actions={allowed(me, [
@@ -28,7 +30,7 @@ export default async function LearningPage({ searchParams }: { searchParams: Pro
         ...(access.caps.reports ? [{ label: 'Reports', href: '/learning/manage/reports', icon: 'file-text' }] : []),
       ])} />}
       <ModuleNotices category="learning" label="Learning" />
-      <MyLearningView my={my} tab={tab} learner={access.learner} />
+      <MyLearningView my={my} tab={tab} learner={access.learner} name={me.user.fullName} />
     </>
   );
 }

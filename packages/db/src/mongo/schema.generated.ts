@@ -424,7 +424,7 @@ export const TABLES: Record<string, TableSpec> = {
       credits: {"default": 0, "required": true, "type": "int"},
       error: {"type": "string"},
       evidence: {"default": {"json": []}, "required": true, "type": "json"},
-      feature: {"enum": ["assistant", "helpdesk_draft", "workflow_draft"], "required": true, "type": "string"},
+      feature: {"enum": ["assistant", "helpdesk_draft", "workflow_draft", "learning_assist"], "required": true, "type": "string"},
       feedback: {"type": "string"},
       feedback_at: {"type": "timestamp"},
       helpful: {"type": "bool"},
@@ -3052,6 +3052,21 @@ export const TABLES: Record<string, TableSpec> = {
       audience_assignment_id: {"type": "uuid"},
       due_soon_notified_at: {"type": "timestamp"},
       overdue_notified_at: {"type": "timestamp"},
+      // The plain stage shown everywhere (learningStage in contracts), when the learning items were all done, and
+      // the reminders already sent for a waiting assessment and for a retake.
+      stage: {"default": "not_started", "enum": ["not_started", "in_progress", "learning_completed", "assessment_pending", "submitted", "passed", "failed", "completed", "overdue", "cancelled"], "required": true, "type": "string"},
+      content_done_at: {"type": "timestamp"},
+      assessment_reminded_at: {"type": "timestamp"},
+      retake_reminded_at: {"type": "timestamp"},
+      // Migration 0361: what the assigner chose for these people: start date, mandatory, priority, reminders, tries
+      // allowed on each assessment (null: the assessment's own setting) and a note to them.
+      starts_on: {"type": "date"},
+      mandatory: {"default": true, "required": true, "type": "bool"},
+      priority: {"enum": ["low", "normal", "high", "urgent"], "type": "string"},
+      reminders_off: {"default": false, "required": true, "type": "bool"},
+      remind_days: {"type": "int"},
+      max_attempts: {"type": "int"},
+      assign_note: {"type": "string"},
       source: {"enum": ["assigned", "self_enrolled", "audience"], "required": true, "type": "string"},
       started_at: {"type": "timestamp"},
       status: {"default": "assigned", "enum": ["assigned", "in_progress", "completed", "cancelled"], "required": true, "type": "string"},
@@ -3124,6 +3139,16 @@ export const TABLES: Record<string, TableSpec> = {
       certificate: {"default": false, "required": true, "type": "bool"},
       default_due_days: {"type": "int"},
       updated_by_membership_id: {"type": "uuid"},
+      // The simple Learning studio (migration 0360): learning objectives, where the material comes from, the task
+      // priority, and whether quizzes and assignments wait until the learning items are done.
+      objectives: {"default": {"json": []}, "required": true, "type": "string[]"},
+      source_name: {"type": "string"},
+      source_url: {"type": "string"},
+      priority: {"default": "normal", "enum": ["low", "normal", "high", "urgent"], "required": true, "type": "string"},
+      gate_assessment: {"default": false, "required": true, "type": "bool"},
+      // Migration 0361: how to take the training, and the date after which nobody new is assigned it.
+      instructions: {"default": "", "required": true, "type": "string"},
+      expires_on: {"type": "date"},
     },
     unique: [
       {"cols": [{"col": "id"}], "name": "courses_pkey", "primary": true},
@@ -3997,7 +4022,8 @@ export const TABLES: Record<string, TableSpec> = {
       acknowledged_at: {"type": "timestamp"},
       assigned_by_membership_id: {"required": true, "type": "uuid"},
       assignee_membership_id: {"type": "uuid"},
-      category: {"enum": ["hr", "manager"], "required": true, "type": "string"},
+      // learning: made and kept up to date by Learning, one per enrolment (course_assignment_id).
+      category: {"enum": ["hr", "manager", "learning"], "required": true, "type": "string"},
       completed_at: {"type": "timestamp"},
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       description: {"type": "string"},
@@ -4011,7 +4037,7 @@ export const TABLES: Record<string, TableSpec> = {
       // Every change: [{at, by, action, status, remarks}].
       history: {"default": {"json": []}, "required": true, "type": "json"},
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
-      kind: {"enum": ["general", "document", "acknowledgement"], "required": true, "type": "string"},
+      kind: {"enum": ["general", "document", "acknowledgement", "learning"], "required": true, "type": "string"},
       priority: {"default": "normal", "enum": ["low", "normal", "high", "urgent"], "required": true, "type": "string"},
       reviewer_remarks: {"type": "string"},
       // When the employee first opened it (clears the "new" count).
@@ -4025,10 +4051,15 @@ export const TABLES: Record<string, TableSpec> = {
       // A task made for a document request (migration 0100): the request, and its status shown on the task.
       request_id: {"type": "uuid"},
       request_status: {"type": "string"},
+      // A learning task (migration 0360): its enrolment, the learning stage it shows, and where it opens.
+      course_assignment_id: {"type": "uuid"},
+      learning_stage: {"type": "string"},
+      link: {"type": "string"},
     },
     unique: [
       {"cols": [{"col": "id"}], "name": "employee_tasks_pkey", "primary": true},
       {"cols": [{"col": "tenant_id"}, {"col": "id"}], "name": "employee_tasks_tenant_id_id_key"},
+      {"cols": [{"col": "tenant_id"}, {"col": "course_assignment_id"}], "name": "employee_tasks_learning", "where": [{"col": "course_assignment_id", "op": "notnull"}]},
     ],
     fks: [
       {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
@@ -4512,10 +4543,14 @@ export const TABLES: Record<string, TableSpec> = {
       title: {"required": true, "type": "string"},
       updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       weight: {"default": 0, "required": true, "type": "int"},
+      // learning: a goal Learning keeps for one enrolment (migration 0360); its progress follows the course.
+      source: {"default": "manual", "enum": ["manual", "learning"], "required": true, "type": "string"},
+      course_assignment_id: {"type": "uuid"},
     },
     unique: [
       {"cols": [{"col": "id"}], "name": "goals_pkey", "primary": true},
       {"cols": [{"col": "tenant_id"}, {"col": "id"}], "name": "goals_tenant_id_id_key"},
+      {"cols": [{"col": "tenant_id"}, {"col": "course_assignment_id"}], "name": "goals_learning", "where": [{"col": "course_assignment_id", "op": "notnull"}]},
     ],
     fks: [
       {"cols": ["tenant_id", "parent_goal_id"], "onDelete": "no_action", "ref": "goals", "refCols": ["tenant_id", "id"]},
@@ -5714,6 +5749,8 @@ export const TABLES: Record<string, TableSpec> = {
       scope: {"default": {"json": []}, "required": true, "type": "string[]"},
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
       keep_enrolling: {"default": false, "required": true, "type": "bool"},
+      // Migration 0361: the assignment options copied to everyone it enrols (start date, mandatory, priority...).
+      options: {"default": {"json": {}}, "required": true, "type": "json"},
       tenant_id: {"required": true, "type": "uuid"},
       updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
     },
@@ -5763,7 +5800,8 @@ export const TABLES: Record<string, TableSpec> = {
       employee_id: {"type": "uuid"},
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
       name: {"required": true, "type": "string"},
-      purpose: {"default": "content", "enum": ["content", "submission"], "required": true, "type": "string"},
+      // branding: the certificate logo and signature (Learning settings).
+      purpose: {"default": "content", "enum": ["content", "submission", "branding"], "required": true, "type": "string"},
       sha256: {"required": true, "type": "string"},
       size: {"required": true, "type": "int"},
       storage_key: {"required": true, "type": "string"},
@@ -5783,6 +5821,71 @@ export const TABLES: Record<string, TableSpec> = {
     checks: [
       "CHECK (((length(name) >= 1) AND (length(name) <= 200)))",
     ],
+  },
+  learning_settings: {
+    // Learning settings for the company (Super Workspace): defaults for new courses, upload limits, the optional AI
+    // helpers, reminders and who hears about completions. One row; missing means the defaults (learning-studio.ts).
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      settings: {"default": {"json": {}}, "required": true, "type": "json"},
+      certificate: {"default": {"json": {}}, "required": true, "type": "json"},
+      updated_by_membership_id: {"type": "uuid"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "learning_settings_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}], "name": "learning_settings_one"},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+    ],
+    indexes: [],
+    checks: [],
+  },
+  learning_certificates: {
+    // A certificate issued when someone passes a course: what it said when it was issued (so it never changes), and
+    // the code anyone can use to check it on the public verification page. Revoked certificates stay, marked.
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      certificate_no: {"required": true, "type": "string"},
+      verify_code: {"required": true, "type": "string"},
+      course_assignment_id: {"required": true, "type": "uuid"},
+      course_id: {"required": true, "type": "uuid"},
+      employee_id: {"required": true, "type": "uuid"},
+      employee_name: {"required": true, "type": "string"},
+      course_title: {"required": true, "type": "string"},
+      category: {"default": "", "required": true, "type": "string"},
+      company_name: {"required": true, "type": "string"},
+      completed_on: {"required": true, "type": "date"},
+      score_percent: {"type": "decimal", "scale": 1},
+      // Migration 0361: the marks behind the score (e.g. 45 of 50) and the course subject, as issued.
+      marks_earned: {"type": "decimal", "scale": 2},
+      marks_total: {"type": "decimal", "scale": 2},
+      subject: {"default": "", "required": true, "type": "string"},
+      version: {"type": "int"},
+      issued_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      revoked_at: {"type": "timestamp"},
+      revoked_reason: {"type": "string"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "learning_certificates_pkey", "primary": true},
+      {"cols": [{"col": "verify_code"}], "name": "learning_certificates_code"},
+      {"cols": [{"col": "tenant_id"}, {"col": "course_assignment_id"}], "name": "learning_certificates_enrolment"},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+    ],
+    indexes: [
+      {"cols": [{"col": "tenant_id"}, {"col": "employee_id"}, {"col": "issued_at", "desc": true}], "name": "learning_certificates_employee"},
+    ],
+    checks: [],
   },
   learning_hr_permissions: {
     // What the Super Workspace lets each HR Workspace do in Learning (hr_workspace_id null: company-wide HR admins).
@@ -5851,10 +5954,17 @@ export const TABLES: Record<string, TableSpec> = {
       graded_by_membership_id: {"type": "uuid"},
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
       manual_marks: {"default": {"json": {}}, "required": true, "type": "json"},
+      // Migration 0361: the reviewer's remark on each question, shown to the learner with the result.
+      remarks: {"default": {"json": {}}, "required": true, "type": "json"},
       passed: {"type": "bool"},
       percent: {"type": "decimal", "scale": 1},
       result: {"type": "json"},
       seed: {"required": true, "type": "string"},
+      // Quizzes set to publish results by hand: the result is held (the learner sees "submitted") until HR releases it.
+      result_held: {"default": false, "required": true, "type": "bool"},
+      released_at: {"type": "timestamp"},
+      // Marks the SampCrew AI suggested for written answers ({questionId: {marks, reason}}), for the reviewer.
+      ai_suggestions: {"type": "json"},
       status: {"default": "in_progress", "enum": ["in_progress", "submitted", "pending_review", "graded"], "required": true, "type": "string"},
       submitted_at: {"type": "timestamp"},
       tenant_id: {"required": true, "type": "uuid"},

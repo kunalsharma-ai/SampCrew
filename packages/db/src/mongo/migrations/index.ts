@@ -32,6 +32,8 @@ import { m0281DaySessions } from './0281_day_sessions';
 import { m0290AddEmployeeRedesign } from './0290_add_employee_redesign';
 import { m0310RichAnnouncements } from './0310_rich_announcements';
 import { m0320SpeedIndexes } from './0320_speed_indexes';
+import { m0360LearningStudio } from './0360_learning_studio';
+import { m0361LearningProgramme } from './0361_learning_programme';
 import { m0370ProfileUpdateBundles } from './0370_profile_update_bundles';
 import { m0380FormFullControl } from './0380_form_full_control';
 import { m0390MySalary } from './0390_my_salary';
@@ -77,6 +79,8 @@ export const MONGO_MIGRATIONS: MongoMigration[] = [
   m0290AddEmployeeRedesign,
   m0310RichAnnouncements,
   m0320SpeedIndexes,
+  m0360LearningStudio,
+  m0361LearningProgramme,
   m0370ProfileUpdateBundles,
   m0380FormFullControl,
   m0390MySalary,

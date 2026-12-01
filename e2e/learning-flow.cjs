@@ -17,6 +17,11 @@
  *    and its report only shows its own people.
  * 5. The operator's module is completed with a certificate; the Super Workspace dashboard and Excel export show it.
  * 6. The Super Workspace publishes a change as version 2; the operator's record stays on version 1.
+ * The redesign adds: Learning settings and certificate design (preview PDF), the assessment locked until the learning is
+ * done, the one-question-at-a-time attempt screen with review and confirm, the certificate PDF with a public
+ * verification page, the certificates list (withdraw and restore) and report filters by stage.
+ * 7. The full programme: item notes, pass mark in marks, assigning through the reporting manager filter with options,
+ *    the Failed / reattempt tab and the pass celebration with the certificate.
  * Fails on any browser error.
  */
 const fs = require('node:fs');
@@ -77,13 +82,13 @@ async function signIn(b, email, viewport = { width: 1440, height: 960 }) {
   }
 }
 
-async function shot(p, name) {
+async function shot(p, name, opts = {}) {
   if (!SHOTS) return;
   fs.mkdirSync(SHOTS, { recursive: true });
   await p.waitForLoadState('networkidle').catch(() => {});
   // Long pages are shot at the visible part (the app shell is fixed, so full-page shots of tall pages break it).
   const tall = await p.evaluate(() => document.documentElement.scrollHeight > 1700);
-  await p.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: !tall });
+  await p.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: !tall && opts.fullPage !== false });
 }
 
 /** A one-page PDF, so the handbook is a real document the browser can show. */
@@ -139,6 +144,17 @@ const block = (p, kind) => p.locator(`[data-testid="block-editor"][data-kind="${
       await sup.waitForFunction(([sel]) => document.querySelector(sel)?.getAttribute('aria-checked') === 'true', [`[data-testid="cap-${ws.body.id}-${cap}"]`], { timeout: 10000 });
     }
     await shot(sup, '06-permissions');
+    await sup.getByTestId('learning-settings').waitFor();
+    await sup.getByTestId('cert-company').fill('Pune Plant Industries');
+    await sup.getByTestId('save-certificate-design').click();
+    await sup.getByText('Certificate design saved.').waitFor({ timeout: 15000 });
+    await sup.getByTestId('certificate-design').scrollIntoViewIfNeeded();
+    const [previewRes] = await Promise.all([
+      sup.waitForResponse((r) => r.url().includes('/learning-certificate-preview'), { timeout: 20000 }),
+      sup.getByTestId('preview-certificate').click(),
+    ]);
+    expect(previewRes.status() === 200 && (previewRes.headers()['content-type'] ?? '').includes('pdf'), `certificate preview: ${previewRes.status()} ${previewRes.headers()['content-type']}`);
+    await shot(sup, '13-learning-settings');
     ok('HR Workspaces start with view only; the Super Workspace let Pune Plant HR grade and see reports');
 
     // 2. Build the module in the wizard.
@@ -163,6 +179,8 @@ const block = (p, kind) => p.locator(`[data-testid="block-editor"][data-kind="${
     await block(sup, 'video').locator('input[type=file]').setInputFiles(VIDEO);
     await block(sup, 'video').getByText('File uploaded').waitFor({ timeout: 20000 });
     await block(sup, 'video').locator('[data-testid^="title-"]').fill('Fire exits and alarms');
+    await block(sup, 'video').locator('[data-testid^="subject-"]').fill('Evacuation');
+    await block(sup, 'video').locator('[data-testid^="keynotes-"]').fill('Use the stairs, never the lift\nMeet at the assembly point');
 
     await sup.getByTestId('add-document').click();
     await block(sup, 'document').getByRole('radio', { name: 'Upload a file' }).click();
@@ -183,6 +201,7 @@ const block = (p, kind) => p.locator(`[data-testid="block-editor"][data-kind="${
     await q2.getByLabel('Question type').selectOption('true_false');
     await q2.getByTestId('question-text').fill('You may block a fire exit for a few minutes.');
     await q2.getByLabel('False is correct').check();
+    await quiz.getByTestId('pass-marks').fill('2');
 
     await sup.getByTestId('add-assignment').click();
     const asg = block(sup, 'assignment');
@@ -217,6 +236,8 @@ const block = (p, kind) => p.locator(`[data-testid="block-editor"][data-kind="${
     expect((await card.innerText()).includes('Aarav Mehta · Learning & Development Manager · Super Workspace'), 'the card names the creator with their level');
     await shot(arjun, '01-my-learning');
     await card.getByTestId('open-learning').click();
+    // The assessment stays locked until the learning before it is done.
+    await arjun.locator('nav[aria-label="Course content"]').getByLabel('Locked').first().waitFor();
     await arjun.getByTestId('mark-complete').click(); // Welcome (text)
     const video = arjun.locator('video');
     await video.waitFor();
@@ -227,19 +248,31 @@ const block = (p, kind) => p.locator(`[data-testid="block-editor"][data-kind="${
     expect((await video.evaluate((v) => v.currentTime)) < 2, 'seeking past what was watched is held back');
     await video.evaluate((v) => { v.muted = true; return v.play(); });
     await arjun.locator('[aria-current="step"]', { hasText: 'Fire exits and alarms' }).getByLabel('Done', { exact: true }).waitFor({ timeout: 30000 });
+    const notes = await arjun.getByTestId('item-notes').innerText();
+    expect(/evacuation/i.test(notes) && notes.includes('Meet at the assembly point'), `item notes: ${notes}`);
     await shot(arjun, '02-player-video');
     ok('the operator watched the video to the end and it counted');
 
     await arjun.getByTestId('next-step').click();
     await arjun.locator('iframe[title="Safety handbook"]').waitFor();
     await arjun.getByTestId('mark-complete').click();
+    expect(!(await arjun.getByTestId('assessment-locked').count()), 'the quiz opens once the learning is done');
+    await arjun.getByText(/^2 of \d+ marks$/).waitFor({ timeout: 15000 }); // the pass mark shows in marks
     await arjun.getByTestId('start-quiz').click();
-    await arjun.getByLabel('Use the stairs').check();
-    await arjun.getByLabel('False', { exact: true }).check();
-    await arjun.getByTestId('submit-quiz').click();
-    await arjun.getByText('You scored 100%: passed').waitFor({ timeout: 15000 });
+    const attempt = arjun.getByTestId('quiz-attempt');
+    await attempt.getByText('Use the stairs', { exact: true }).click();
+    await shot(arjun, '14-attempt-screen');
+    await attempt.getByTestId('next-question').click();
+    await attempt.getByText('False', { exact: true }).click();
+    await attempt.getByTestId('review-answers').click();
+    await attempt.getByTestId('quiz-review-answers').waitFor();
+    await attempt.getByTestId('submit-quiz').click();
+    await arjun.getByTestId('confirm-submit').click();
+    const result = arjun.getByTestId('quiz-result');
+    await result.getByText('You passed!').waitFor({ timeout: 15000 });
+    expect((await result.innerText()).includes('100%'), 'scored 100%');
     await shot(arjun, '03-player-quiz-result');
-    ok('the operator passed the quiz, marked on the server');
+    ok('the assessment unlocked after the learning; the operator answered one question at a time, reviewed, confirmed and passed');
 
     await arjun.getByTestId('next-step').click();
     await arjun.getByLabel('Written response').fill('A loose cable under my desk: I tied it with a clip.');
@@ -273,21 +306,29 @@ const block = (p, kind) => p.locator(`[data-testid="block-editor"][data-kind="${
     await hr.goto(BASE + '/learning/manage/reports');
     const rows = hr.getByTestId('report-row');
     await rows.first().waitFor();
-    const reportText = await hr.locator('main').innerText();
+    const reportText = (await rows.allInnerTexts()).join('\n');
     expect(!/Aarav Mehta|Priya Nair|Farhan Qureshi/.test(reportText), 'the HR Workspace report shows only its own people');
     const people = new Set((await rows.allInnerTexts()).map((t) => t.split('\n')[0].trim()));
     expect([...people].sort().join() === 'Arjun Kulkarni,Neha Deshmukh', `Pune Plant HR sees its two operators only, saw ${[...people]}`);
     ok('Pune Plant HR asked for a resubmission, approved it with a score, and reports only on its own people');
 
     // 5. Completion, certificate, dashboard and export.
-    await arjun.goto(BASE + '/learning?tab=completed');
-    await arjun.getByTestId('my-learning-item').filter({ hasText: TITLE }).getByRole('link', { name: 'Certificate' }).click();
-    const cert = arjun.getByTestId('certificate');
-    await cert.waitFor();
-    const certText = await cert.innerText();
-    expect(certText.includes('Arjun Kulkarni') && /SC-\d{4}-[A-Z0-9]{8}/.test(certText) && certText.includes('Score'), `certificate: ${certText}`);
+    await arjun.goto(BASE + '/learning?tab=certificates');
+    const mine = arjun.getByTestId('my-certificate').filter({ hasText: TITLE });
+    await mine.waitFor();
+    const certText = await mine.innerText();
+    expect(/SC-\d{4}-[A-Z0-9]{8}/.test(certText) && certText.includes('Pune Plant Industries'), `certificate card: ${certText}`);
     await shot(arjun, '10-certificate');
-    ok('the module is completed with a numbered certificate');
+    const [pdf] = await Promise.all([arjun.waitForEvent('download'), mine.getByRole('link', { name: 'Download PDF' }).click()]);
+    expect(fs.readFileSync(await pdf.path()).subarray(0, 4).toString() === '%PDF', 'the certificate downloads as a PDF');
+    const verifyHref = await mine.getByRole('link', { name: 'Verify' }).getAttribute('href');
+    const visitor = await (await b.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1 })).newPage();
+    watch(visitor, 'visitor');
+    await visitor.goto(BASE + verifyHref);
+    expect((await visitor.getByTestId('certificate-status').innerText()).includes('Genuine certificate'), 'anyone can verify the certificate');
+    expect((await visitor.getByTestId('certificate-check').innerText()).includes('Arjun Kulkarni'), 'the verify page names the learner');
+    await shot(visitor, '15-certificate-verify');
+    ok('the module is completed with a numbered, branded certificate PDF that anyone can verify');
 
     await sup.goto(BASE + '/learning/manage');
     await sup.getByTestId('learning-dashboard').waitFor();
@@ -298,11 +339,30 @@ const block = (p, kind) => p.locator(`[data-testid="block-editor"][data-kind="${
     await sup.goto(`${BASE}/learning/manage/reports?moduleId=${moduleId}&status=completed`);
     await sup.getByTestId('report-row').filter({ hasText: 'Arjun Kulkarni' }).waitFor();
     await shot(sup, '09-reports');
+    await sup.goto(`${BASE}/learning/manage/reports?stage=passed`);
+    await sup.getByTestId('report-row').filter({ hasText: 'Arjun Kulkarni' }).waitFor();
+    expect(!(await sup.getByTestId('report-row').filter({ hasText: 'Neha Deshmukh' }).count()), 'the stage filter leaves out people who have not passed');
     const [download] = await Promise.all([sup.waitForEvent('download'), sup.getByTestId('export-learning').click()]);
     expect(/learning-report-.*\.xlsx$/.test(download.suggestedFilename()), `export file ${download.suggestedFilename()}`);
     const file = await download.path();
     expect(fs.readFileSync(file).subarray(0, 2).toString() === 'PK', 'the export is an Excel file');
     ok('the Super Workspace dashboard and Excel export include the completion');
+
+    // The certificates list: the Super Workspace can withdraw a certificate and the public page says so.
+    await sup.goto(BASE + '/learning/manage/certificates');
+    const issued = sup.getByTestId('issued-certificate').filter({ hasText: 'Arjun Kulkarni' });
+    await issued.waitFor();
+    await shot(sup, '16-certificates');
+    await issued.getByTestId('revoke-certificate').click();
+    await sup.getByTestId('revoke-reason').fill('Issued by mistake');
+    await sup.getByTestId('confirm-revoke').click();
+    await issued.getByText('Withdrawn').waitFor({ timeout: 15000 });
+    await visitor.reload();
+    expect((await visitor.getByTestId('certificate-status').innerText()).includes('withdrawn'), 'the verify page shows the withdrawal');
+    await issued.getByTestId('revoke-certificate').click();
+    await sup.getByTestId('confirm-revoke').click();
+    await issued.getByText('Valid').waitFor({ timeout: 15000 });
+    ok('the Super Workspace withdrew and restored the certificate; the verify page followed');
 
     // 6. A new version leaves finished records alone.
     await sup.goto(`${BASE}/learning/manage/modules/${moduleId}`);
@@ -318,6 +378,70 @@ const block = (p, kind) => p.locator(`[data-testid="block-editor"][data-kind="${
     const hist = await sup.locator('main').innerText();
     expect(hist.includes(TITLE) && hist.includes('Version 1') && hist.includes('Completed'), 'the finished record stays on version 1');
     ok('version 2 published; the completed record keeps version 1');
+
+    // 7. The full programme: a reporting manager's team picked through the people filters, optional, urgent, two
+    //    tries, a note from HR; a failed first try shows under Failed / reattempt; passing on the second try shows
+    //    the celebration with the certificate.
+    const q = (n, text) => ({ id: `q${n}`, type: 'single', text, options: [{ id: 'a', text: 'Right answer' }, { id: 'b', text: 'Wrong answer' }], correct: ['a'], marks: 5 });
+    const care = await api(owner, 'POST', '/learning/modules', {
+      title: 'Customer Care Basics', category: 'Workplace Safety', creatorName: 'Anita Rao', certificate: true, gateAssessment: true, difficulty: 'intermediate',
+      instructions: 'Read the lesson, then take the test. You need 10 of 10 marks.',
+      blocks: [
+        { id: 'read', kind: 'text', title: 'Greeting a customer', body: '<p>Smile, use their name and listen.</p>', completion: 'manual', subject: 'Greeting', keynotes: 'Smile\nUse their name\nListen first' },
+        { id: 'test', kind: 'quiz', title: 'Final test', settings: { passPercent: 100, passMarks: 10, maxAttempts: 1, allowRetake: true, finalAssessment: true }, questions: [q(1, 'How do you greet a customer?'), q(2, 'What do you do first?')] },
+      ],
+    });
+    expect(care.status === 201, `module 2: ${care.status} ${JSON.stringify(care.body)}`);
+    const pub = await api(owner, 'POST', `/learning/modules/${care.body.id}/publish`, { note: 'v1' });
+    expect(pub.status === 201, `publish 2: ${pub.status}`);
+    await sup.goto(`${BASE}/learning/manage/modules/${care.body.id}?tab=assign`);
+    await sup.getByTestId('audience-managers').getByText(/Sunita Patil/).waitFor();
+    await sup.getByTestId('people-filter-manager').selectOption({ label: 'Sunita Patil' });
+    await sup.getByTestId('people-results').getByRole('button', { name: /Arjun Kulkarni/ }).click();
+    await sup.getByTestId('assign-priority').selectOption('urgent');
+    await sup.getByTestId('assign-max-attempts').fill('2');
+    await sup.getByTestId('assign-mandatory').uncheck();
+    await sup.getByTestId('assign-instructions').fill('Finish before the customer audit.');
+    await shot(sup, '17-assign-options');
+    await sup.getByTestId('assign-module').click();
+    await sup.getByText(/^Assigned to 1 person/).waitFor({ timeout: 15000 });
+    ok('the Super Workspace found Arjun through the reporting manager filter and assigned it optional, urgent, with two tries');
+
+    await arjun.goto(BASE + '/learning');
+    const careCard = arjun.getByTestId('my-learning-item').filter({ hasText: 'Customer Care Basics' });
+    await careCard.waitFor();
+    expect((await careCard.innerText()).includes('Optional'), 'the card says it is optional');
+    await careCard.getByTestId('open-learning').click();
+    await arjun.getByText('Finish before the customer audit.').waitFor();
+    await arjun.getByTestId('item-notes').getByText('Listen first').waitFor();
+    await arjun.getByTestId('mark-complete').click();
+    await arjun.getByTestId('next-step').click();
+    const takeQuiz = async (answer) => {
+      await arjun.getByTestId('start-quiz').click();
+      const at = arjun.getByTestId('quiz-attempt');
+      await at.getByText('Right answer', { exact: true }).click();
+      await at.getByTestId('next-question').click();
+      await at.getByText(answer, { exact: true }).click();
+      await at.getByTestId('review-answers').click();
+      await at.getByTestId('submit-quiz').click();
+      await arjun.getByTestId('confirm-submit').click();
+    };
+    await takeQuiz('Wrong answer');
+    await arjun.getByTestId('quiz-result').getByText(/not pass|Not passed/i).first().waitFor({ timeout: 15000 });
+    await arjun.goto(BASE + '/learning?tab=retry');
+    const retry = arjun.getByTestId('my-learning-item').filter({ hasText: 'Customer Care Basics' });
+    await retry.waitFor();
+    await shot(arjun, '18-reattempt-tab');
+    await retry.getByTestId('open-learning').click();
+    await arjun.locator('nav[aria-label="Course content"]').getByText('Final test').click();
+    await takeQuiz('Right answer');
+    const party = arjun.getByTestId('achievement');
+    await party.waitFor({ timeout: 15000 });
+    expect((await party.getByTestId('achievement-score').innerText()).includes('10'), 'the celebration shows the marks');
+    await party.getByTestId('achievement-download').waitFor();
+    await arjun.waitForTimeout(3000);
+    await shot(arjun, '19-pass-celebration', { fullPage: false });
+    ok('the first try failed and showed under Failed / reattempt; the second passed with the celebration and certificate');
 
     // The phone layout of My learning.
     if (SHOTS) {

@@ -1,13 +1,13 @@
 'use client';
-import { EMPTY_LEARNING_AUDIENCE, type LearningAudience } from '@crew/contracts';
-import { Alert, Badge, Button, Card, CardBody, CardHeader, Checkbox, DatePicker, Dialog, Field, Input, Table, TBody, TD, TH, THead, TR, Textarea, buttonClass, cn } from '@crew/ui';
+import { EMPTY_LEARNING_AUDIENCE, audienceIsEmpty, type LearningAudience } from '@crew/contracts';
+import { Alert, Badge, Button, Card, CardBody, CardHeader, Checkbox, DatePicker, Dialog, Field, Input, Select, Table, TBody, TD, TH, THead, TR, Textarea, buttonClass, cn } from '@crew/ui';
 import { Archive, Download, RotateCcw, Send, X } from 'lucide-react';
 import Link from '@/components/app-link';
 import { useState } from 'react';
 import { useRunner } from '../../../../recruitment/use-runner';
 import { archiveModuleAction, assignModuleAction, cancelEnrolmentAction, publishModuleAction, stopAudienceAction, unscheduleModuleAction } from '../../../actions';
 import { dateLabel, DueLabel, LearnerStatusBadge, ProgressBar, scoreLabel } from '../../../labels';
-import type { EnrolmentRow, LearningAccessView, LearningOptions, ModuleDetail, Tally } from '../../../types';
+import type { AssignOptionsView, EnrolmentRow, LearningAccessView, LearningOptions, ModuleDetail, Tally } from '../../../types';
 import { PersonTags } from '@/components/person-tags';
 
 export function ModuleActions({ module: m }: { module: ModuleDetail }) {
@@ -76,19 +76,33 @@ function Chips({ label, all, chosen, onToggle, testId }: { label: string; all: {
 
 const EMPLOYMENT = [{ id: 'full_time', name: 'Full time' }, { id: 'part_time', name: 'Part time' }, { id: 'contract', name: 'Contract' }, { id: 'intern', name: 'Intern' }, { id: 'temporary', name: 'Temporary' }];
 
+const NO_OPTIONS: Required<AssignOptionsView> = { startsOn: null, mandatory: true, priority: null, reminders: true, remindDaysBefore: null, maxAttempts: null, instructions: '' };
+
+function optionSummary(o: AssignOptionsView) {
+  return [o.mandatory === false ? 'Optional' : 'Mandatory', o.startsOn && `starts ${dateLabel(o.startsOn)}`, o.priority && `${o.priority} priority`, o.maxAttempts != null && (o.maxAttempts ? `${o.maxAttempts} attempts` : 'unlimited attempts'), o.reminders === false && 'no reminders'].filter(Boolean).join(' · ');
+}
+
 export function AssignPanel({ module: m, options, access }: { module: ModuleDetail; options: LearningOptions; access: LearningAccessView }) {
   const { pending, notice, run } = useRunner();
   const [a, setA] = useState<LearningAudience>(EMPTY_LEARNING_AUDIENCE);
   const [due, setDue] = useState('');
   const [keep, setKeep] = useState(false);
   const [q, setQ] = useState('');
-  const toggle = (key: 'hrWorkspaceIds' | 'departmentIds' | 'designationIds' | 'locationIds' | 'employeeIds', id: string) => setA({ ...a, [key]: a[key].includes(id) ? a[key].filter((x) => x !== id) : [...a[key], id] });
-  const people = q.trim().length >= 2 ? options.people.filter((p) => `${p.name} ${p.code}`.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 10) : [];
+  const [f, setF] = useState({ dept: '', role: '', manager: '', ws: '' });
+  const [opt, setOpt] = useState<Required<AssignOptionsView>>(NO_OPTIONS);
+  const toggle = (key: 'hrWorkspaceIds' | 'departmentIds' | 'designationIds' | 'locationIds' | 'employeeIds' | 'managerIds', id: string) => setA({ ...a, [key]: a[key].includes(id) ? a[key].filter((x) => x !== id) : [...a[key], id] });
+  const filtering = !!(f.dept || f.role || f.manager || f.ws);
+  const people = q.trim().length >= 2 || filtering ? options.people.filter((p) =>
+    (!q.trim() || `${p.name} ${p.code}`.toLowerCase().includes(q.trim().toLowerCase()))
+    && (!f.dept || p.departmentId === f.dept) && (!f.role || p.designationId === f.role) && (!f.manager || p.managerId === f.manager)
+    && (!f.ws || (f.ws === 'central' ? !p.hrWorkspaceId : p.hrWorkspaceId === f.ws))).slice(0, 50) : [];
   const names = new Map(options.people.map((p) => [p.id, p.name]));
-  const empty = !a.all && !a.central && !a.employeeIds.length && !a.hrWorkspaceIds.length && !a.departmentIds.length && !a.designationIds.length && !a.locationIds.length && !a.employmentTypes.length;
+  const managers = options.managers ?? [];
+  const empty = audienceIsEmpty(a);
   const reach = a.all ? options.people.length : new Set([
-    ...options.people.filter((p) => a.employeeIds.includes(p.id) || (p.hrWorkspaceId && a.hrWorkspaceIds.includes(p.hrWorkspaceId)) || (a.central && !p.hrWorkspaceId)).map((p) => p.id),
+    ...options.people.filter((p) => a.employeeIds.includes(p.id) || (p.hrWorkspaceId && a.hrWorkspaceIds.includes(p.hrWorkspaceId)) || (a.central && !p.hrWorkspaceId) || (p.managerId && a.managerIds.includes(p.managerId))).map((p) => p.id),
   ]).size;
+  const nameOf = (list: { id: string; name: string }[], id: string | null | undefined) => (id ? list.find((x) => x.id === id)?.name : null) ?? null;
   if (m.status !== 'published') return <Alert tone="info">Publish the module before assigning it.</Alert>;
   if (!access.caps.assign) return <Alert tone="warning">Your Super Workspace has not let your HR Workspace assign learning.</Alert>;
   return (
@@ -105,25 +119,51 @@ export function AssignPanel({ module: m, options, access }: { module: ModuleDeta
               <Chips label="Job roles" all={options.designations} chosen={a.designationIds} onToggle={(id) => toggle('designationIds', id)} testId="audience-designations" />
               <Chips label="Locations" all={options.locations} chosen={a.locationIds} onToggle={(id) => toggle('locationIds', id)} testId="audience-locations" />
               <Chips label="Employment types" all={EMPLOYMENT} chosen={a.employmentTypes} onToggle={(id) => setA({ ...a, employmentTypes: a.employmentTypes.includes(id as never) ? a.employmentTypes.filter((x) => x !== id) : [...a.employmentTypes, id as LearningAudience['employmentTypes'][number]] })} testId="audience-employment" />
+              {managers.length > 0 && <Chips label="Reporting managers' teams" all={managers.map((x) => ({ id: x.id, name: `${x.name} (${x.team})` }))} chosen={a.managerIds} onToggle={(id) => toggle('managerIds', id)} testId="audience-managers" />}
               <div className="grid gap-1.5">
                 <span className="text-xs font-medium">Specific people</span>
                 <div className="flex flex-wrap gap-1.5">{a.employeeIds.map((id) => <Badge key={id}>{names.get(id) ?? 'Employee'}<button type="button" aria-label={`Remove ${names.get(id) ?? 'person'}`} onClick={() => toggle('employeeIds', id)}><X className="size-3" /></button></Badge>)}</div>
-                <Input aria-label="Find people" placeholder="Type a name or employee ID" value={q} onChange={(e) => setQ(e.target.value)} className="max-w-sm" data-testid="audience-people" />
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+                  <Input aria-label="Find people" placeholder="Name or employee ID" value={q} onChange={(e) => setQ(e.target.value)} className="lg:col-span-1" data-testid="audience-people" />
+                  <Select aria-label="Department" value={f.dept} onChange={(e) => setF({ ...f, dept: e.target.value })} data-testid="people-filter-department"><option value="">Any department</option>{options.departments.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select>
+                  <Select aria-label="Designation" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}><option value="">Any designation</option>{options.designations.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select>
+                  <Select aria-label="Reporting manager" value={f.manager} onChange={(e) => setF({ ...f, manager: e.target.value })} data-testid="people-filter-manager"><option value="">Any reporting manager</option>{managers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select>
+                  <Select aria-label="Workspace" value={f.ws} onChange={(e) => setF({ ...f, ws: e.target.value })}><option value="">Any workspace</option>{options.canAssignCentral && <option value="central">Central group</option>}{options.hrWorkspaces.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select>
+                </div>
                 {people.length > 0 && (
-                  <ul className="grid max-w-sm gap-0.5 rounded-lg border border-border p-1">
-                    {people.map((p) => <li key={p.id}><button type="button" className="w-full rounded-md px-2 py-1 text-left text-[0.8125rem] hover:bg-bg-subtle" onClick={() => { if (!a.employeeIds.includes(p.id)) toggle('employeeIds', p.id); setQ(''); }}>{p.name} <span className="text-xs text-fg-subtle">{p.code}</span></button></li>)}
-                  </ul>
+                  <div className="grid gap-1 rounded-lg border border-border p-1" data-testid="people-results">
+                    <div className="flex items-center justify-between px-2 pt-1 text-xs text-fg-muted">
+                      <span>{people.length === 50 ? 'First 50 matches' : `${people.length} match${people.length === 1 ? '' : 'es'}`}</span>
+                      <button type="button" className="font-medium text-accent hover:underline" onClick={() => setA({ ...a, employeeIds: [...new Set([...a.employeeIds, ...people.map((p) => p.id)])] })} data-testid="people-add-all">Add all</button>
+                    </div>
+                    <ul className="grid max-h-64 gap-0.5 overflow-y-auto">
+                      {people.map((p) => {
+                        const picked = a.employeeIds.includes(p.id);
+                        const meta = [p.code, nameOf(options.departments, p.departmentId), nameOf(options.designations, p.designationId), nameOf(managers, p.managerId) && `reports to ${nameOf(managers, p.managerId)}`].filter(Boolean).join(' · ');
+                        return <li key={p.id}><button type="button" className={cn('flex w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-[0.8125rem] hover:bg-bg-subtle', picked && 'bg-accent/10')} onClick={() => toggle('employeeIds', p.id)}><span>{p.name} <span className="text-xs text-fg-subtle">{meta}</span></span>{picked && <Badge tone="info">Added</Badge>}</button></li>;
+                      })}
+                    </ul>
+                  </div>
                 )}
               </div>
             </>
           )}
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Due date" hint={m.defaultDueDays ? `Empty: due ${m.defaultDueDays} days after enrolling` : 'Optional'}>{(p) => <DatePicker id={p.id} value={due} min={new Date().toISOString().slice(0, 10)} onChange={setDue} calendarLabel="Choose the due date" />}</Field>
-            <div className="pt-6"><Checkbox label="Keep enrolling new people" description="New joiners and transfers who match are enrolled automatically" checked={keep} onChange={(e) => setKeep(e.target.checked)} /></div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <Field label="Start date" hint="Optional. It shows as upcoming until then">{(p) => <DatePicker id={p.id} value={opt.startsOn ?? ''} min={new Date().toISOString().slice(0, 10)} onChange={(v) => setOpt({ ...opt, startsOn: v || null })} calendarLabel="Choose the start date" />}</Field>
+            <Field label="Due date" hint={m.defaultDueDays ? `Empty: due ${m.defaultDueDays} days after enrolling` : 'Optional'}>{(p) => <DatePicker id={p.id} value={due} min={opt.startsOn || new Date().toISOString().slice(0, 10)} onChange={setDue} calendarLabel="Choose the due date" />}</Field>
+            <Field label="Priority">{(p) => <Select {...p} value={opt.priority ?? ''} onChange={(e) => setOpt({ ...opt, priority: e.target.value || null })} data-testid="assign-priority"><option value="">The module’s own ({m.priority ?? 'normal'})</option><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></Select>}</Field>
+            <Field label="Attempts allowed on each assessment" hint="Empty uses the assessment’s setting. 0 means no limit">{(p) => <Input {...p} type="number" min={0} max={20} value={opt.maxAttempts ?? ''} onChange={(e) => setOpt({ ...opt, maxAttempts: e.target.value === '' ? null : Number(e.target.value) })} data-testid="assign-max-attempts" />}</Field>
+            <Field label="Remind before the due date (days)" hint="Empty uses Learning settings">{(p) => <Input {...p} type="number" min={1} max={30} disabled={!opt.reminders} value={opt.remindDaysBefore ?? ''} onChange={(e) => setOpt({ ...opt, remindDaysBefore: e.target.value === '' ? null : Number(e.target.value) })} />}</Field>
+            <div className="grid content-start gap-2 pt-6">
+              <Checkbox label="Mandatory" description="Untick to offer it as optional learning" checked={opt.mandatory} onChange={(e) => setOpt({ ...opt, mandatory: e.target.checked })} data-testid="assign-mandatory" />
+              <Checkbox label="Send reminders" checked={opt.reminders} onChange={(e) => setOpt({ ...opt, reminders: e.target.checked })} />
+              <Checkbox label="Keep enrolling new people" description="New joiners and transfers who match are enrolled automatically" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
+            </div>
           </div>
+          <Field label="Instructions for the learners" hint="Optional. Shown on the course and in the notice">{(p) => <Textarea {...p} rows={2} maxLength={2000} value={opt.instructions} onChange={(e) => setOpt({ ...opt, instructions: e.target.value })} data-testid="assign-instructions" />}</Field>
           {notice && <Alert tone={notice.tone}>{notice.text}</Alert>}
           <div className="flex flex-wrap items-center gap-3">
-            <Button loading={pending} disabled={empty} data-testid="assign-module" onClick={() => run(() => assignModuleAction(m.id, a, due || null, keep), () => { setA(EMPTY_LEARNING_AUDIENCE); setDue(''); setKeep(false); })}>Assign</Button>
+            <Button loading={pending} disabled={empty} data-testid="assign-module" onClick={() => run(() => assignModuleAction(m.id, a, due || null, keep, opt), () => { setA(EMPTY_LEARNING_AUDIENCE); setDue(''); setKeep(false); setOpt(NO_OPTIONS); })}>Assign</Button>
             {!empty && (a.all || !a.departmentIds.length && !a.designationIds.length && !a.locationIds.length && !a.employmentTypes.length) && <span className="text-xs text-fg-muted">Reaches about {reach} {reach === 1 ? 'person' : 'people'}</span>}
           </div>
         </CardBody>
@@ -136,7 +176,7 @@ export function AssignPanel({ module: m, options, access }: { module: ModuleDeta
             <TBody>
               {m.audiences.map((x) => (
                 <TR key={x.id}>
-                  <TD className="font-medium">{x.description}</TD>
+                  <TD className="font-medium">{x.description}{x.options && Object.keys(x.options).length > 0 && <span className="block text-xs font-normal text-fg-muted">{optionSummary(x.options)}</span>}</TD>
                   <TD className="text-fg-muted">{x.dueOn ? dateLabel(x.dueOn) : '—'}</TD>
                   <TD className="text-right tabular-nums">{x.enrolled}</TD>
                   <TD>{x.keepEnrolling && x.active ? <Badge tone="info">Enrolled automatically</Badge> : <span className="text-xs text-fg-subtle">Not added</span>}</TD>

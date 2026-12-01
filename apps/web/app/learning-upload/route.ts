@@ -10,7 +10,9 @@ export async function POST(req: Request) {
   const origin = req.headers.get('origin');
   const host = req.headers.get('x-forwarded-host') ?? req.headers.get('host');
   if (!origin || !host || new URL(origin).host !== host) return NextResponse.json({ ok: false, message: 'Upload refused' }, { status: 403 });
-  const purpose = new URL(req.url).searchParams.get('purpose') === 'submission' ? 'submission' : 'content';
+  const asked = new URL(req.url).searchParams.get('purpose');
+  // Branding: the certificate logo and signature (the API lets only the Super Workspace upload them).
+  const purpose = asked === 'submission' || asked === 'branding' ? asked : 'content';
   let form: FormData;
   try {
     form = await req.formData();

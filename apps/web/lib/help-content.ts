@@ -1023,8 +1023,13 @@ export const WEB_HELP: HelpContent = {
     },
     '/learning/manage/reviews': {
       title: 'Learning reviews',
-      what: 'Assignment submissions and written quiz answers waiting for a reviewer.',
-      how: 'Approve with a score, ask for a resubmission or mark it not passed, with feedback. The learner is told.',
+      what: 'Assignment submissions, written quiz answers waiting for marks, and results waiting to be released.',
+      how: 'Approve with a score, ask for a resubmission or mark it not passed, with feedback. AI can suggest marks if it is switched on; you decide. The learner is told.',
+    },
+    '/learning/manage/certificates': {
+      title: 'Certificates',
+      what: 'Every learning certificate issued to the people you may report on, with its number and verification page.',
+      how: 'Download the PDF or open the public verification page. The Super Workspace can withdraw or restore a certificate.',
     },
     '/learning/manage/reports': {
       title: 'Learning reports',
@@ -1040,8 +1045,8 @@ export const WEB_HELP: HelpContent = {
       what: 'One person’s progress through one module: each item, quiz attempts and assignment submissions.',
     },
     '/learning/manage/settings': {
-      title: 'Learning permissions',
-      what: 'What each HR Workspace may do in Learning, and your own learning categories.',
+      title: 'Learning settings',
+      what: 'Defaults for new courses, uploads, reminders, the optional AI helpers, the certificate design, what each HR Workspace may do in Learning, and your learning categories.',
       how: 'Switch powers on per HR Workspace. Only viewing is on by default.',
       where: 'For the Super Workspace only.',
     },
@@ -1626,6 +1631,10 @@ export const WEB_HELP: HelpContent = {
     Version: { what: 'The date this version of the policy applies from and what changed. Earlier versions are listed.' },
     // Email connections (1 December 2026)
     'Let HR Workspaces connect email': { what: 'Which HR Workspaces may connect the work email of the employees they look after.', how: 'Switch one on to allow it, off to stop it. The Super Workspace can always connect everyone.' },
+    // My Learning redesign (1 December 2026)
+    'Results waiting to be released': { what: 'Marked quiz results that the course holds back until HR releases them.', how: 'Select results and release them. Each learner is told their score.' },
+    'Learning settings': { what: 'Defaults for new courses, allowed uploads, reminders, notices and the optional AI helpers.', how: 'Change and save. New courses start with these defaults.' },
+    'Certificate design': { what: 'How certificates look: your company name, logo, colours, signatory and layout.', how: 'Preview the PDF, then save. New downloads use the design.' },
     // Workspaces (30 November 2026)
     'Latest changes': { what: 'Who gave or took away features and sections, for which workspace, and when.', how: 'The newest change is first.' },
     'How it works': { what: 'How features pass from the Console to the Super Workspace and on to HR and Employee Workspaces.', how: 'Open the basics to see what every employee gets.' },
