@@ -136,6 +136,8 @@ async function signIn(p, email, { code } = {}) {
 const tab = async (p, name, moreName = name) => {
   const named = (n) => new RegExp(`^\\W*${n}$`);
   const inBar = p.getByRole('tab', { name: named(name) });
+  // Wait for the bar itself first: right after sign-in it may not be drawn yet, and the module would be sought in More.
+  await p.getByRole('tab', { name: named('More') }).waitFor();
   if (await inBar.isVisible().catch(() => false)) return inBar.click();
   await p.getByRole('tab', { name: named('More') }).click();
   const more = p.getByTestId('more-list');
