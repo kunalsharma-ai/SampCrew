@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, Param, Post, Put, Query } from '@nestjs/common';
-import { orgChartGenerateInput, orgChartSettingsInput, orgNodeInput, orgNodeMoveInput, roleTagsInput } from '@crew/contracts';
+import { orgChartGenerateInput, orgChartSettingsInput, orgNodeInput, orgNodeMoveInput, roleTagCatalogueInput, roleTagSettings, roleTagsInput } from '@crew/contracts';
 import { z } from 'zod';
 import { UuidPipe, ZodPipe } from '../../platform/http/zod';
 import { Doc } from '../../platform/openapi/openapi';
@@ -68,6 +68,36 @@ export class OrgHierarchyController {
   @Doc({ summary: 'Start the hierarchy from departments and reporting lines (replaces the boxes there are)', body: orgChartGenerateInput })
   generate(@Body(new ZodPipe(orgChartGenerateInput)) body: z.infer<typeof orgChartGenerateInput>) {
     return this.chart.generate(body.groupByDepartment);
+  }
+
+  @Get('role-tags')
+  @Doc({ summary: 'Everyone with a leadership tag (given, or from the hierarchy), for showing next to names on every screen' })
+  tagDirectory() {
+    return this.chart.tagDirectory();
+  }
+
+  @Get('role-tags/setup')
+  @Doc({ summary: 'The leadership designations the Super Workspace allows, the automatic-tag switches, and what the caller may do' })
+  tagSetup() {
+    return this.chart.tagSetupView();
+  }
+
+  @Put('role-tags/catalogue')
+  @Doc({ summary: 'Super Workspace: the leadership designations people may be given', body: roleTagCatalogueInput })
+  saveCatalogue(@Body(new ZodPipe(roleTagCatalogueInput)) body: z.infer<typeof roleTagCatalogueInput>) {
+    return this.chart.saveCatalogue(body.items);
+  }
+
+  @Put('role-tags/settings')
+  @Doc({ summary: 'Super Workspace: the tags SampCrew gives from the hierarchy, and whether HR picks from the list', body: roleTagSettings })
+  saveTagSettings(@Body(new ZodPipe(roleTagSettings)) body: z.infer<typeof roleTagSettings>) {
+    return this.chart.saveTagSettings(body);
+  }
+
+  @Get('role-tags/:employeeId/history')
+  @Doc({ summary: 'Who changed a person\'s leadership tags, and when' })
+  tagHistory(@Param('employeeId', UuidPipe) employeeId: string) {
+    return this.chart.tagHistory(employeeId);
   }
 
   @Put('role-tags/:employeeId')

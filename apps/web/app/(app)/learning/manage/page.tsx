@@ -6,6 +6,7 @@ import { ChartPanel, DonutChart, KpiRow, MeterRows } from '@/components/neon';
 import { load } from '@/lib/api';
 import { dateLabel, scoreLabel } from '../labels';
 import type { Group, LearningAccessView, LearningDashboard } from '../types';
+import { PersonTags } from '@/components/person-tags';
 
 export const metadata: Metadata = { title: 'Learning management' };
 
@@ -90,7 +91,7 @@ export default async function LearningDashboardPage() {
                 <ul className="divide-y divide-border">
                   {d.recentCompletions.map((r) => (
                     <li key={r.id} className="flex items-center justify-between gap-3 px-5 py-2.5 text-[0.8125rem]">
-                      <span><Link href={`/learning/manage/learners/${r.employeeId}`} className="font-medium hover:underline">{r.employeeName}</Link><span className="block text-xs text-fg-muted">{r.moduleTitle}</span></span>
+                      <span><Link href={`/learning/manage/learners/${r.employeeId}`} className="font-medium hover:underline">{r.employeeName}<PersonTags employeeId={r.employeeId} name={r.employeeName} className="ml-1.5" /></Link><span className="block text-xs text-fg-muted">{r.moduleTitle}</span></span>
                       <span className="text-right text-xs text-fg-muted">{dateLabel(r.completedOn)}{r.scorePercent !== null && <Badge tone="success" className="ml-2">{r.scorePercent}%</Badge>}</span>
                     </li>
                   ))}
@@ -103,7 +104,7 @@ export default async function LearningDashboardPage() {
                 <ul className="divide-y divide-border">
                   {d.overdueList.map((r) => (
                     <li key={r.id} className="flex items-center justify-between gap-3 px-5 py-2.5 text-[0.8125rem]">
-                      <span><Link href={`/learning/manage/learners/${r.employeeId}`} className="font-medium hover:underline">{r.employeeName}</Link><span className="block text-xs text-fg-muted">{r.moduleTitle} · {r.hrWorkspace ?? 'Central group'}</span></span>
+                      <span><Link href={`/learning/manage/learners/${r.employeeId}`} className="font-medium hover:underline">{r.employeeName}<PersonTags employeeId={r.employeeId} name={r.employeeName} className="ml-1.5" /></Link><span className="block text-xs text-fg-muted">{r.moduleTitle} · {r.hrWorkspace ?? 'Central group'}</span></span>
                       <span className="text-xs font-medium text-danger">Due {dateLabel(r.dueOn)}</span>
                     </li>
                   ))}

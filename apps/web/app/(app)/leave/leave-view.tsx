@@ -11,6 +11,7 @@ import { cancelLeaveAction, leaveFormAction, type LeaveRoute, modifyLeaveAction,
 import { FieldInput, RecordFieldsButton } from '@/components/custom-fields-card';
 import { DeleteRecordButton } from '@/components/delete-record-button';
 import { checkFieldValue, type FormView } from '@crew/contracts';
+import { PersonTags } from '@/components/person-tags';
 
 export function ApplyLeave({ balances }: { balances: LeaveBalance[] }) {
   const [open, setOpen, prefill] = useCreateParam('leave', ['date']);
@@ -307,7 +308,7 @@ export function TeamAway({ rows }: { rows: LeaveRequest[] }) {
           <TBody>
             {rows.map((r) => (
               <TR key={r.id}>
-                <TD className="font-medium">{r.employeeName}</TD>
+                <TD className="font-medium">{r.employeeName}<PersonTags employeeId={r.employeeId} name={r.employeeName} className="ml-1.5" /></TD>
                 <TD>{r.leaveTypeName}</TD>
                 <TD className="whitespace-nowrap">{r.startDate}</TD>
                 <TD className="whitespace-nowrap">{r.endDate}</TD>

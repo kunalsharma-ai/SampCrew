@@ -8,6 +8,7 @@ import { archiveValueAction, hideRecognitionAction, recogniseAction, saveValueAc
 import { dateTime } from '../talent/labels';
 import type { Colleague, CompanyValue, Recognition } from '../talent/types';
 import { DeleteRecordButton } from '@/components/delete-record-button';
+import { PersonTags } from '@/components/person-tags';
 
 export function RecognitionView({ feed, values, moderator }: { feed: Recognition[]; values: CompanyValue[]; moderator: boolean }) {
   const { pending, notice, run } = useRunner();
@@ -30,7 +31,7 @@ export function RecognitionView({ feed, values, moderator }: { feed: Recognition
             <CardBody className="flex gap-3">
               <Avatar name={r.fromName} />
               <div className="min-w-0 flex-1 text-[0.8125rem]">
-                <div><span className="font-medium">{r.fromName}</span> recognised <span className="font-medium">{r.toName}</span>{r.toDepartmentName && <span className="text-fg-muted"> · {r.toDepartmentName}</span>}</div>
+                <div><span className="font-medium">{r.fromName}</span><PersonTags name={r.fromName} max={1} className="ml-1" /> recognised <span className="font-medium">{r.toName}</span><PersonTags name={r.toName} max={1} className="ml-1" />{r.toDepartmentName && <span className="text-fg-muted"> · {r.toDepartmentName}</span>}</div>
                 <p className="mt-1 whitespace-pre-wrap text-fg">{r.message}</p>
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-fg-muted">
                   {r.valueName && <Badge tone="ember">{r.valueName}</Badge>}

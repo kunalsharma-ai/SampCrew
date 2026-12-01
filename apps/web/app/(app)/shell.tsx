@@ -35,6 +35,7 @@ import { useOptionalLive } from '@/components/live';
 import { FeatureGate, MenuClosed, SuperAdminOnly } from '@/components/feature-gate';
 import { useDesignLevel } from '@/lib/design-level';
 import { ModeSweep, MyDayBanner, WorkspaceSwitcher, useWorkspaceSwitch } from '@/components/workspace-switcher';
+import { PersonTags } from '@/components/person-tags';
 
 export { ICONS };
 
@@ -542,7 +543,7 @@ function HeaderUser({ me }: { me: Me }) {
         <Avatar name={dashboardName(me)} size={32} src={me.employee ? photoUrl(me.employee) : null} />
         <span className="hidden flex-col text-left leading-tight sm:flex">
           <span className="text-[0.8125rem] font-semibold">Hi, {dashboardName(me)}</span>
-          <span className="text-[0.6875rem] text-fg-subtle">{level}</span>
+          <span className="flex items-center gap-1 text-[0.6875rem] text-fg-subtle" data-testid="header-level">{level}<PersonTags employeeId={me.employee?.id} membershipId={me.membership.id} max={1} /></span>
         </span>
       </AccountMenu>
     </div>

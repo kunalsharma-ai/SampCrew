@@ -6,6 +6,7 @@ import { profileUpdateStatus } from '../src/lib/labels';
 import { useSession } from '../src/lib/session';
 import type { MyProfile } from '../src/lib/types';
 import { Badge, Button, Card, CardTitle, Choice, Empty, Field, fmt, Loading, Meter, Notice, Row, Screen, Text, useLoad, useReloadOnFocus } from '../src/ui';
+import { PersonTags } from '../src/ui/role-tags';
 
 const line = (label: string, value: string | null | undefined) => (
   <View key={label} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
@@ -103,6 +104,7 @@ export default function ProfileScreen() {
       {msg && !editing && <Notice tone={msg.tone} testID="profile-message">{msg.text}</Notice>}
       <Card testID="profile-header">
         <Text size={18} weight="700">{p.employee.name}</Text>
+        <PersonTags employeeId={p.employee.id} max={3} small={false} />
         <Text muted size={13}>{[p.employee.code, p.professional.designation, p.professional.department].filter(Boolean).join(' · ')}</Text>
         <Meter label="Profile complete" value={p.completeness} max={100} caption={`${p.completeness}%`} />
       </Card>
@@ -110,6 +112,7 @@ export default function ProfileScreen() {
       <Card testID="profile-work">
         <CardTitle help="profile.work">Work details</CardTitle>
         {line('Manager', p.professional.manager)}
+        <PersonTags name={p.professional.manager} max={3} />
         {line('Location', p.professional.location?.name)}
         {line('Joined', fmt.date(p.professional.dateOfJoining))}
         {line('Work email', p.professional.workEmail)}

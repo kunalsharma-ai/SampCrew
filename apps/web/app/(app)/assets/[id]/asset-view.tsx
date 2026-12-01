@@ -9,6 +9,7 @@ import { AssetDialog } from '../inventory-view';
 import { dateTime, day, EVENT_LABEL, size, today } from '../labels';
 import type { AssetDetail, Category } from '../types';
 import { DeleteRecordButton } from '@/components/delete-record-button';
+import { PersonTags } from '@/components/person-tags';
 
 type Done = (r: { ok: boolean; message?: string }) => void;
 const cond = (c: string | null) => (c ? ASSET_CONDITION_LABEL[c as keyof typeof ASSET_CONDITION_LABEL] ?? c : '');
@@ -40,7 +41,7 @@ export function AssetView({ a, categories, currency }: { a: AssetDetail; categor
             <Card>
               <CardHeader title="Current holder" />
               <CardBody className="grid gap-3 text-[0.8125rem] sm:grid-cols-2">
-                <Fact label="Employee"><a className="text-accent hover:underline" href={`/employees/${current.employeeId}`}>{current.employeeName}</a>{current.employeeCode ? ` (${current.employeeCode})` : ''}</Fact>
+                <Fact label="Employee"><a className="text-accent hover:underline" href={`/employees/${current.employeeId}`}>{current.employeeName}<PersonTags employeeId={current.employeeId} name={current.employeeName} className="ml-1.5" /></a>{current.employeeCode ? ` (${current.employeeCode})` : ''}</Fact>
                 <Fact label="Department">{[current.department, current.designation].filter(Boolean).join(' · ') || '—'}</Fact>
                 <Fact label="Assigned on">{day(current.assignedOn)} in {cond(current.conditionAtAssignment).toLowerCase()} condition{current.assignedBy ? `, by ${current.assignedBy}` : ''}</Fact>
                 <Fact label="Expected back">{day(current.expectedReturnOn) || 'Not set'}</Fact>
@@ -61,7 +62,7 @@ export function AssetView({ a, categories, currency }: { a: AssetDetail; categor
                 <TBody>
                   {a.assignments.map((x) => (
                     <TR key={x.id}>
-                      <TD>{x.employeeName}<div className="text-xs text-fg-muted">{[x.employeeCode, x.department].filter(Boolean).join(' · ')}</div></TD>
+                      <TD>{x.employeeName}<PersonTags employeeId={x.employeeId} name={x.employeeName} className="ml-1.5" /><div className="text-xs text-fg-muted">{[x.employeeCode, x.department].filter(Boolean).join(' · ')}</div></TD>
                       <TD>{day(x.assignedOn)}<div className="text-xs text-fg-muted">{cond(x.conditionAtAssignment)}</div></TD>
                       <TD>{x.acknowledgement ? dateTime(x.acknowledgement.at) : x.requiresAcknowledgement ? <Badge tone="warning">Waiting</Badge> : '—'}</TD>
                       <TD>{x.returnedOn ? <>{day(x.returnedOn)}<div className="text-xs text-fg-muted">{cond(x.conditionAtReturn)}{x.receivedBy ? ` · received by ${x.receivedBy}` : ''}{x.returnNotes ? ` · ${x.returnNotes}` : ''}</div></> : <Badge tone="info">Holding</Badge>}</TD>

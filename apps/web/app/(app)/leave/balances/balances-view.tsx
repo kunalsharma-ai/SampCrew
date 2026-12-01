@@ -7,6 +7,7 @@ import { useState, useTransition } from 'react';
 import type { Department, LeaveAdjustment, LeaveOverview, LeaveType } from '@/lib/types';
 import { adjustLeaveAction } from './actions';
 import { DeleteRecordButton } from '@/components/delete-record-button';
+import { PersonTags } from '@/components/person-tags';
 
 type Row = LeaveOverview['rows'][number];
 
@@ -121,7 +122,7 @@ export function AdjustmentHistory({ rows, year }: { rows: LeaveAdjustment[]; yea
             {rows.map((r) => (
               <TR key={r.id} data-testid="adjustment-row">
                 <TD className="whitespace-nowrap text-fg-muted" suppressHydrationWarning>{new Date(r.createdAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</TD>
-                <TD><div className="font-medium">{r.employeeName}</div><div className="text-xs text-fg-muted">{r.employeeCode}</div></TD>
+                <TD><div className="font-medium">{r.employeeName}<PersonTags employeeId={r.employeeId} name={r.employeeName} className="ml-1.5" /></div><div className="text-xs text-fg-muted">{r.employeeCode}</div></TD>
                 <TD>{r.leaveTypeName ?? '—'}{r.opening && <Badge className="ml-1.5">Opening balance</Badge>}</TD>
                 <TD className={`text-right tabular-nums ${Number(r.quantity) < 0 ? 'text-danger' : 'text-success'}`}>{Number(r.quantity) > 0 ? '+' : ''}{r.quantity}</TD>
                 <TD className="max-w-md text-fg-muted">{r.note ?? '—'}</TD>

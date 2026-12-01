@@ -15,6 +15,7 @@ import { hm } from '@/lib/time';
 import { serverNow, syncServerClock, useServerNow } from '@/lib/server-clock';
 import type { AttendanceToday, LeaveBalance, MyCalendar, MyRewards } from '@/lib/types';
 import { ActionCenter, Empty, MoodOrb, MoodStrip, Progress, relative, SectionError, shortDate, StatCard, type MoodCount } from './ui';
+import { PersonTags } from '@/components/person-tags';
 
 const toMin = (t: string) => { const [h, m] = t.split(':').map(Number); return (h ?? 0) * 60 + (m ?? 0); };
 /** The punch note that marks a check-out as the start of a break (the next check-in ends it). */
@@ -555,7 +556,7 @@ export function AnnouncementsCard({ a }: { a: NonNullable<EmployeeHome['announce
                 <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', n.read ? 'bg-transparent' : 'bg-accent')} aria-hidden />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2"><span className={cn('truncate text-[0.8125rem]', !n.read && 'font-semibold')}>{n.title}</span>{n.priority !== 'normal' && n.priority !== 'low' && <Badge tone={PRIORITY_TONE[n.priority]}>{n.priority === 'urgent' ? 'Urgent' : 'Important'}</Badge>}{n.needsAck && <Badge tone="accent">Acknowledge</Badge>}</span>
-                  <span className="block truncate text-[0.6875rem] text-fg-subtle" suppressHydrationWarning>{n.author ? `From ${n.author}${n.authorLevel ? `, ${n.authorLevel}` : ''}` : 'From HR'} · {relative(n.publishedAt)}{n.read ? '' : ' · Unread'}</span>
+                  <span className="block truncate text-[0.6875rem] text-fg-subtle" suppressHydrationWarning>{n.author ? <>From {n.author}<PersonTags name={n.author} max={1} className="mx-1" />{n.authorLevel ? `, ${n.authorLevel}` : ''}</> : 'From HR'} · {relative(n.publishedAt)}{n.read ? '' : ' · Unread'}</span>
                 </span>
               </Link>
             </li>

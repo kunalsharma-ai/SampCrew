@@ -10322,6 +10322,10 @@ export const TABLES: Record<string, TableSpec> = {
       tenant_id: {"required": true, "type": "uuid"},
       title: {"default": "Organization Hierarchy", "required": true, "type": "string"},
       tagline: {"type": "string"},
+      // Leadership tags (1 December 2026): the designations the Super Workspace allows ([{ label, kind, description }])
+      // and the tags SampCrew gives by itself ({ reportingManager, departmentHead, hrManager, hrCatalogueOnly }).
+      role_tag_catalogue: {"type": "json"},
+      role_tag_settings: {"type": "json"},
       updated_by: {"type": "uuid"},
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},

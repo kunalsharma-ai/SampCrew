@@ -9,6 +9,7 @@ import { ExportDialogButton } from '../export-dialog';
 import type { Me } from '@/lib/types';
 import { addDays, dayLabel, hm, STATUS_LABEL, todayIn } from '@/lib/time';
 import type { AttendanceDay, Department, Location } from '@/lib/types';
+import { PersonTags } from '@/components/person-tags';
 
 export const metadata: Metadata = { title: 'Team attendance' };
 
@@ -95,7 +96,7 @@ export default async function TeamAttendancePage({ searchParams }: { searchParam
                 const tz = tzOf.get(r.location ?? '') ?? 'UTC';
                 return (
                   <TR key={r.employeeId}>
-                    <TD><Link className="font-medium hover:underline" href={`/attendance/day/${r.employeeId}/${date}`}>{r.employeeName}</Link><div className="text-xs text-fg-subtle">{r.employeeCode}</div></TD>
+                    <TD><Link className="font-medium hover:underline" href={`/attendance/day/${r.employeeId}/${date}`}>{r.employeeName}<PersonTags employeeId={r.employeeId} name={r.employeeName} className="ml-1.5" /></Link><div className="text-xs text-fg-subtle">{r.employeeCode}</div></TD>
                     <TD className="text-fg-muted">{r.department ?? '—'}</TD>
                     <TD className="text-fg-muted">{r.shiftCode ?? '—'}</TD>
                     <TD><StatusPill status={r.status} /></TD>

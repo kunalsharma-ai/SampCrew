@@ -17,6 +17,7 @@ import type { Department, Designation, Employee, EmployeeDocument, EmployeeProfi
 import {
   archiveDocumentAction, jobChangeAction, lifecycleAction, saveSensitiveAction, sensitiveAction, taskStatusAction, updateEmployeeAction, uploadDocumentAction,
 } from '../actions';
+import { PersonTags } from '@/components/person-tags';
 
 const humanize = (s: string) => s.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
 
@@ -314,7 +315,7 @@ export function JobTab({ e, history, reports, departments, entities, locations, 
           <CardHeader title={`Direct reports (${reports.length})`} />
           <CardBody>
             {reports.length ? (
-              <ul className="grid gap-2">{reports.map((r) => <li key={r.id}><Link className="text-sm text-accent hover:underline" href={`/employees/${r.id}`}>{r.displayName}</Link> <span className="text-xs text-fg-subtle">{r.designationName}</span></li>)}</ul>
+              <ul className="grid gap-2">{reports.map((r) => <li key={r.id}><Link className="text-sm text-accent hover:underline" href={`/employees/${r.id}`}>{r.displayName}</Link><PersonTags employeeId={r.id} name={r.displayName} className="ml-1.5" /> <span className="text-xs text-fg-subtle">{r.designationName}</span></li>)}</ul>
             ) : <p className="text-sm text-fg-subtle">No one reports to {e.displayName}.</p>}
           </CardBody>
         </Card>
@@ -581,7 +582,7 @@ export function TaskList({ tasks, showEmployee }: { tasks: OnboardingTask[]; sho
             <div className="min-w-0 flex-1">
               <div className={`text-sm ${t.status !== 'open' ? 'text-fg-subtle line-through' : 'font-medium'}`}>{t.title}</div>
               <div className="text-xs text-fg-subtle">
-                {showEmployee && <><Link className="text-accent hover:underline" href={`/employees/${t.employeeId}?tab=onboarding`}>{t.employeeName}</Link> · </>}
+                {showEmployee && <><Link className="text-accent hover:underline" href={`/employees/${t.employeeId}?tab=onboarding`}>{t.employeeName}<PersonTags employeeId={t.employeeId} name={t.employeeName} className="ml-1.5" /></Link> · </>}
                 {OWNER_LABEL[t.owner]}{t.assigneeName ? ` (${t.assigneeName})` : t.owner === 'it' ? ' queue' : ''}
                 {t.dueOn && <> · due {t.dueOn}</>}
                 {t.completedBy && <> · done by {t.completedBy}</>}
