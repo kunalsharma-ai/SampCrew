@@ -25,12 +25,12 @@ export function DayTracker({ today, now, className }: { today: AttendanceToday; 
     <section className={cn('grid gap-3 md:grid-cols-2', className)} data-testid="day-tracker" aria-label="Your shift and breaks today">
       {/* Shift progress */}
       <div
-        className={cn('relative overflow-hidden rounded-2xl border p-4 shadow-card', done ? 'border-transparent bg-gradient-to-br from-emerald-600 to-teal-600 text-white' : 'border-border bg-surface')}
+        className={cn('relative overflow-hidden rounded-2xl border p-4 shadow-card', done ? 'border-transparent bg-gradient-to-br from-emerald-700 to-teal-700 text-white' : 'border-border bg-surface')}
         data-testid="shift-progress" data-complete={done ? 'true' : 'false'}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className={cn('text-[0.6875rem] font-semibold uppercase tracking-wider', done ? 'text-white/85' : 'text-fg-subtle')}>{shiftLabel(expected)}</p>
+            <p className={cn('text-[0.6875rem] font-semibold uppercase tracking-wider', done ? 'text-white' : 'text-fg-subtle')}>{shiftLabel(expected)}</p>
             {done ? (
               <p className="mt-1 flex items-center gap-2 text-xl font-extrabold leading-tight" data-testid="shift-complete">
                 <PartyPopper className="size-6 shrink-0" aria-hidden />{shiftLabel(expected).replace(' shift', '')} shift completed
@@ -40,7 +40,7 @@ export function DayTracker({ today, now, className }: { today: AttendanceToday; 
                 {mins(t.worked)} <span className="text-sm font-semibold text-fg-muted">worked of {mins(expected)}</span>
               </p>
             )}
-            <p className={cn('mt-1 text-xs', done ? 'text-white/90' : 'text-fg-muted')}>
+            <p className={cn('mt-1 text-xs', done ? 'text-white' : 'text-fg-muted')}>
               {done ? (extra ? `${mins(t.worked)} worked, ${mins(extra)} more than the shift. Well done!` : `${mins(t.worked)} worked. Well done!`)
                 : !started ? 'Check in to start your day.'
                 : t.open ? `${mins(expected - t.worked)} to go.` : `${mins(expected - t.worked)} left of your shift.`}
@@ -53,7 +53,7 @@ export function DayTracker({ today, now, className }: { today: AttendanceToday; 
         <div className={cn('mt-3 h-2.5 overflow-hidden rounded-full', done ? 'bg-white/25' : 'bg-bg-subtle')} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Shift done">
           <div className={cn('h-full rounded-full transition-[width] duration-500', done ? 'bg-white' : 'bg-gradient-to-r from-accent to-emerald-500')} style={{ width: `${pct}%` }} />
         </div>
-        <p className={cn('mt-1 text-right text-[0.6875rem] font-semibold tabular', done ? 'text-white/90' : 'text-fg-subtle')}>{pct}%</p>
+        <p className={cn('mt-1 text-right text-[0.6875rem] font-semibold tabular', done ? 'text-white' : 'text-fg-subtle')}>{pct}%</p>
       </div>
 
       {/* Breaks */}
