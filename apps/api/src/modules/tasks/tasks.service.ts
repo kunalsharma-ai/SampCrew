@@ -5,6 +5,7 @@ import {
   fileAllowed,
   OPEN_TASK_STATUSES,
   type TaskCategory,
+  type AnyTaskCategory,
   type TaskDocumentSpec,
   type TaskInput,
   type taskListQuery,
@@ -110,8 +111,11 @@ export class TasksService implements OnModuleInit {
       const mine = !!s?.employeeId && s.employeeId === t.employee_id;
       return {
         id: t.id as string,
-        category: t.category as TaskCategory,
+        category: t.category as AnyTaskCategory,
         kind: t.kind as string,
+        // Learning tasks follow the course: their stage and where to open it.
+        learningStage: (t.learning_stage ?? null) as string | null,
+        link: (t.link ?? null) as string | null,
         title: t.title as string,
         description: (t.description ?? null) as string | null,
         priority: t.priority as string,
@@ -157,9 +161,15 @@ export class TasksService implements OnModuleInit {
     const s = await this.authz.subject(tx);
     const isEmployee = !!s.employeeId && s.employeeId === t.employee_id;
     const isAssigner = t.assigned_by_membership_id === requestContext.tenantActor().membershipId;
-    const canManage = isAssigner || coversOther(s, CATEGORY_PERMISSION[t.category as TaskCategory], e);
+    const learning = t.category === 'learning';
+    const canManage = !learning && (isAssigner || coversOther(s, CATEGORY_PERMISSION[t.category as TaskCategory], e));
     if (!isEmployee && !canManage) throw Errors.notFound('Task');
     return { t, e, s, isEmployee, canManage: canManage && !isEmployee };
+  }
+
+  /** Learning tasks change only through the course itself. */
+  private notLearning(t: Doc) {
+    if (t.category === 'learning') throw Errors.conflict('learning_task', 'This task follows the course. Open it in My Learning to carry on.');
   }
 
   // Reading -------------------------------------------------------------------------------------------------------
@@ -186,7 +196,9 @@ export class TasksService implements OnModuleInit {
         const ids = await tx.collection('employees').distinct<string>('id', scope);
         or.push({ category: c, employee_id: { $in: ids.filter((id) => id !== s.employeeId) } });
       }
-      const tasks = await tx.collection('employee_tasks').find({ $or: or, ...cat, ...statusFilter }, { sort: { created_at: -1 }, limit: 500 });
+      // Learning tasks are followed in Learning reports, not here.
+      if (q.category === 'learning') return [];
+      const tasks = await tx.collection('employee_tasks').find({ $or: or, category: q.category ?? { $ne: 'learning' }, ...statusFilter }, { sort: { created_at: -1 }, limit: 500 });
       return this.views(tx, tasks, s);
     });
   }
@@ -195,11 +207,11 @@ export class TasksService implements OnModuleInit {
   async counts() {
     return this.db.tenant(async (tx) => {
       const s = await this.authz.subject(tx);
-      const out = { hr: { open: 0, new: 0, overdue: 0, review: 0 }, manager: { open: 0, new: 0, overdue: 0, review: 0 }, toReview: 0, documentsToVerify: 0 };
+      const out = { hr: { open: 0, new: 0, overdue: 0, review: 0 }, manager: { open: 0, new: 0, overdue: 0, review: 0 }, learning: { open: 0, new: 0, overdue: 0, review: 0 }, toReview: 0, documentsToVerify: 0 };
       if (s.employeeId) {
         const today = istToday();
         for (const t of await tx.collection('employee_tasks').find({ employee_id: s.employeeId, status: { $in: [...OPEN_TASK_STATUSES, 'pending_review'] } }, { projection: { category: 1, status: 1, due_on: 1, seen_at: 1 } })) {
-          const c = out[t.category as TaskCategory];
+          const c = out[t.category as AnyTaskCategory];
           if (t.status === 'pending_review') c.review += 1;
           else c.open += 1;
           if (!t.seen_at && t.status === 'new') c.new += 1;
@@ -207,7 +219,7 @@ export class TasksService implements OnModuleInit {
         }
       }
       const actor = requestContext.tenantActor();
-      out.toReview = await tx.collection('employee_tasks').count({ assigned_by_membership_id: actor.membershipId, status: 'pending_review', kind: { $ne: 'document' } });
+      out.toReview = await tx.collection('employee_tasks').count({ assigned_by_membership_id: actor.membershipId, status: 'pending_review', kind: { $nin: ['document', 'learning'] } });
       if (grantsFor(s, 'tasks:hr').some((g) => g.scope !== 'own')) {
         const scope = await this.authz.filter('tasks:hr', EMPLOYEE_FIELDS, tx);
         const ids = (await tx.collection('employees').distinct<string>('id', scope)).filter((id) => id !== s.employeeId);
@@ -287,6 +299,7 @@ export class TasksService implements OnModuleInit {
   async update(id: string, input: z.infer<typeof taskUpdateInput>) {
     return this.db.tenant(async (tx) => {
       const { t, s, canManage } = await this.load(tx, id);
+      this.notLearning(t);
       if (!canManage) throw Errors.forbidden('Only the person who assigned this task, or HR, can change it');
       if (['completed', 'cancelled'].includes(t.status)) throw Errors.conflict('invalid_state', 'This task is closed');
       const set: Doc = {};
@@ -318,6 +331,7 @@ export class TasksService implements OnModuleInit {
   async progress(id: string, input: z.infer<typeof taskProgressInput>) {
     return this.db.tenant(async (tx) => {
       const { t, s, isEmployee } = await this.load(tx, id);
+      this.notLearning(t);
       if (!isEmployee) throw Errors.forbidden('Only the person the task is for can update its progress');
       if (['completed', 'cancelled'].includes(t.status)) throw Errors.conflict('invalid_state', 'This task is closed');
       if (t.kind === 'document' && (input.status === 'pending_review' || input.status === 'completed')) {
@@ -349,6 +363,7 @@ export class TasksService implements OnModuleInit {
   async review(id: string, input: z.infer<typeof taskReviewInput>) {
     return this.db.tenant(async (tx) => {
       const { t, s, canManage } = await this.load(tx, id);
+      this.notLearning(t);
       if (!canManage) throw Errors.forbidden('Only the person who assigned this task, or HR, can review it');
       if (t.status === 'cancelled') throw Errors.conflict('invalid_state', 'This task is cancelled');
       if (input.action === 'complete' && t.kind === 'document' && t.status !== 'completed') throw Errors.badRequest('verify_document', 'Verify the uploaded document to complete this task');
@@ -398,6 +413,7 @@ export class TasksService implements OnModuleInit {
     }
     return this.db.tenant(async (tx) => {
       const { t, s, isEmployee } = await this.load(tx, id);
+      this.notLearning(t);
       if (!isEmployee) throw Errors.forbidden('Only the person the task is for can upload its document');
       if (t.kind !== 'document') throw Errors.badRequest('not_document_task', 'This task does not ask for a document');
       if (!['new', 'not_started', 'in_progress', 'reopened'].includes(t.status)) {
@@ -426,6 +442,7 @@ export class TasksService implements OnModuleInit {
     }
     const reqId = await this.db.tenant(async (tx) => {
       const { t, canManage } = await this.load(tx, id);
+      this.notLearning(t);
       if (!canManage) throw Errors.notFound('Task');
       if (t.status !== 'pending_review' || !t.verification_request_id) throw Errors.conflict('invalid_state', 'There is no upload waiting for verification');
       return t.verification_request_id as string;

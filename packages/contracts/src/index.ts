@@ -89,6 +89,7 @@ export * from './assets';
 export * from './custom-fields';
 export * from './hr-admin';
 export * from './learning';
+export * from './learning-studio';
 export * from './mobile-app';
 export * from './master-data';
 export * from './data-import';

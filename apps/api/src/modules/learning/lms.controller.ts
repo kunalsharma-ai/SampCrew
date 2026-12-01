@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query, Req, 
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
   assignModuleInput, type AssignModuleInput, blockProgressInput, gradeAttemptInput, LEARNING_MEDIA_MAX_BYTES, learningCategoryInput, learningModuleInput, type LearningModuleInput,
+  certificateSettingsInput, type CertificateSettings, generateQuestionsInput, type GenerateQuestionsInput, importTextInput, learningSettingsInput, type LearningSettings,
   learningPermissionsInput, learningReportQuery, type LearningReportQuery, moduleListQuery, publishModuleInput, quizAnswersInput, reviewSubmissionInput, submissionInput, SUBMISSION_STATUSES,
 } from '@crew/contracts';
 import type { Request, Response } from 'express';
@@ -12,12 +13,27 @@ import { UuidPipe, ZodPipe } from '../../platform/http/zod';
 import { Doc } from '../../platform/openapi/openapi';
 import { sendFile, toXlsx } from '../../platform/export/tabular';
 import type { UploadedFile } from '../documents/documents.service';
+import { CertificatesService } from './certificates.service';
 import { LearnerService } from './learner.service';
+import { LearningStudioService } from './learning-studio.service';
 import { LearningReportsService } from './learning-reports.service';
 import { LmsService } from './lms.service';
 
 const fileQuery = z.object({ exp: z.coerce.number().int(), sig: z.string().min(10).max(200) });
-const uploadQuery = z.object({ purpose: z.enum(['content', 'submission']).default('content') });
+const uploadQuery = z.object({ purpose: z.enum(['content', 'submission', 'branding']).default('content') });
+const marksQuery = z.object({ defaultMarks: z.coerce.number().min(0.5).max(100).default(1) });
+const releaseInput = z.object({ ids: z.array(z.string().uuid()).min(1).max(500) }).strict();
+const revokeInput = z.object({ reason: z.string().trim().max(500).default(''), restore: z.boolean().default(false) }).strict()
+  .refine((v) => v.restore || v.reason.length >= 3, { message: 'Give a reason', path: ['reason'] });
+const QUESTION_FILE_MAX = 10 * 1024 * 1024;
+
+function sendPdf(res: Response, f: { fileName: string; content: Buffer }, disposition: 'inline' | 'attachment' = 'attachment') {
+  res.setHeader('content-type', 'application/pdf');
+  res.setHeader('content-disposition', contentDisposition(disposition, f.fileName));
+  res.setHeader('cache-control', 'private, no-store');
+  res.setHeader('x-content-type-options', 'nosniff');
+  res.send(f.content);
+}
 const blockParam = z.string().regex(/^[a-z0-9_-]{1,40}$/);
 const reasonInput = z.object({ reason: z.string().trim().min(3).max(500) });
 const reviewQuery = z.object({ status: z.enum([...SUBMISSION_STATUSES, 'all']).default('submitted') });
@@ -31,7 +47,75 @@ const archiveInput = z.object({ restore: z.boolean().default(false) });
 @Controller('learning')
 @RequireFeature('learning')
 export class LmsController {
-  constructor(private readonly lms: LmsService, private readonly learner: LearnerService, private readonly reports: LearningReportsService) {}
+  constructor(
+    private readonly lms: LmsService,
+    private readonly learner: LearnerService,
+    private readonly reports: LearningReportsService,
+    private readonly studio: LearningStudioService,
+    private readonly certificates: CertificatesService,
+  ) {}
+
+  // Settings and certificate design -------------------------------------------------------------------------------
+
+  @Get('settings')
+  @RequirePermission('learning:read')
+  @Doc({ summary: 'Learning settings, certificate design and whether the AI helpers are available' })
+  settings() {
+    return this.studio.settings();
+  }
+
+  @Put('settings')
+  @RequirePermission('learning:read')
+  @Doc({ summary: 'Change Learning settings (Super Workspace)', body: learningSettingsInput })
+  saveSettings(@Body(new ZodPipe(learningSettingsInput)) body: LearningSettings) {
+    return this.studio.saveSettings(body);
+  }
+
+  @Put('settings/certificate')
+  @RequirePermission('learning:read')
+  @Doc({ summary: 'Change the certificate design (Super Workspace)', body: certificateSettingsInput })
+  saveCertificate(@Body(new ZodPipe(certificateSettingsInput)) body: CertificateSettings) {
+    return this.studio.saveCertificate(body);
+  }
+
+  @Post('settings/certificate/preview.pdf')
+  @HttpCode(200)
+  @RequirePermission('learning:read')
+  @Doc({ summary: 'A sample certificate in a design, before saving it (Super Workspace)', body: certificateSettingsInput })
+  async previewCertificate(@Body(new ZodPipe(certificateSettingsInput)) body: CertificateSettings, @Res() res: Response) {
+    sendPdf(res, await this.certificates.preview(body), 'inline');
+  }
+
+  // Question import and AI ----------------------------------------------------------------------------------------
+
+  @Post('questions/import-text')
+  @RequirePermission('learning:read')
+  @Doc({ summary: 'Read a pasted questionnaire into questions for review (wording, options, order and marks kept)', body: importTextInput })
+  importText(@Body(new ZodPipe(importTextInput)) body: z.infer<typeof importTextInput>) {
+    return this.studio.importText(body.text, body.defaultMarks);
+  }
+
+  @Post('questions/import-file')
+  @RequirePermission('learning:read')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: QUESTION_FILE_MAX, files: 1 } }))
+  @Doc({ summary: 'Read a questionnaire from Word, PDF, Excel, CSV or text into questions for review', query: marksQuery })
+  importFile(@File() file: UploadedFile | undefined, @Query(new ZodPipe(marksQuery)) q: z.infer<typeof marksQuery>) {
+    return this.studio.importFile(file, q.defaultMarks);
+  }
+
+  @Get('questions/template.xlsx')
+  @RequirePermission('learning:read')
+  @Doc({ summary: 'The Excel template for questionnaires' })
+  template(@Res() res: Response) {
+    sendFile(res, { fileName: 'questionnaire-template.xlsx', content: this.studio.template() }, 'xlsx');
+  }
+
+  @Post('questions/generate')
+  @RequirePermission('learning:read')
+  @Doc({ summary: 'Draft questions with AI from the course content (optional; the author reviews them)', body: generateQuestionsInput })
+  generate(@Body(new ZodPipe(generateQuestionsInput)) body: GenerateQuestionsInput) {
+    return this.studio.generate(body);
+  }
 
   @Get('access')
   @RequirePermission('learning:read')
@@ -227,6 +311,36 @@ export class LmsController {
     return this.learner.certificate(id);
   }
 
+  @Get('my/:id/certificate.pdf')
+  @RequirePermission('learning:read')
+  @Doc({ summary: 'My certificate as a PDF, in my company’s design' })
+  async certificatePdf(@Param('id', UuidPipe) id: string, @Res() res: Response) {
+    sendPdf(res, await this.certificates.mine(id));
+  }
+
+  // Certificates issued -------------------------------------------------------------------------------------------
+
+  @Get('certificates')
+  @RequirePermission('learning:read')
+  @Doc({ summary: 'Certificates issued to the people you may report on' })
+  issued() {
+    return this.certificates.list();
+  }
+
+  @Get('enrolments/:id/certificate.pdf')
+  @RequirePermission('learning:read')
+  @Doc({ summary: 'A learner’s certificate as a PDF (HR and Super Workspace)' })
+  async learnerCertificate(@Param('id', UuidPipe) id: string, @Res() res: Response) {
+    sendPdf(res, await this.certificates.forLearner(id));
+  }
+
+  @Post('certificates/:id/revoke')
+  @RequirePermission('learning:read')
+  @Doc({ summary: 'Withdraw a certificate, or restore it (Super Workspace)', body: revokeInput })
+  revoke(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(revokeInput)) body: z.infer<typeof revokeInput>) {
+    return this.certificates.revoke(id, body.reason, body.restore);
+  }
+
   // Files ---------------------------------------------------------------------------------------------------------
 
   @Post('files')
@@ -308,6 +422,40 @@ export class LmsController {
   @Doc({ summary: 'Mark the written answers of a quiz attempt', body: gradeAttemptInput })
   grade(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(gradeAttemptInput)) body: z.infer<typeof gradeAttemptInput>) {
     return this.reports.gradeAttempt(id, body.marks, body.feedback);
+  }
+
+  @Post('reviews/attempts/:id/ai-suggest')
+  @RequirePermission('learning:read')
+  @Doc({ summary: 'Ask AI to suggest marks for the written answers (the reviewer decides)' })
+  aiSuggest(@Param('id', UuidPipe) id: string) {
+    return this.studio.suggestMarks(id);
+  }
+
+  @Get('reviews/results')
+  @RequirePermission('learning:read')
+  @Doc({ summary: 'Marked results waiting to be released to learners' })
+  held() {
+    return this.reports.heldResults();
+  }
+
+  @Post('reviews/results/release')
+  @RequirePermission('learning:read')
+  @Doc({ summary: 'Release marked results to learners', body: releaseInput })
+  release(@Body(new ZodPipe(releaseInput)) body: z.infer<typeof releaseInput>) {
+    return this.reports.releaseResults(body.ids);
+  }
+}
+
+/** The public page behind a certificate's QR code: anyone can confirm it is genuine. */
+@Controller('certificates')
+export class CertificateVerifyController {
+  constructor(private readonly certificates: CertificatesService) {}
+
+  @Get(':code')
+  @Public()
+  @Doc({ summary: 'Check a learning certificate by its verification code (public)' })
+  verify(@Param('code', new ZodPipe(z.string().min(8).max(40))) code: string) {
+    return this.certificates.verify(code);
   }
 }
 

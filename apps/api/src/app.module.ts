@@ -177,7 +177,9 @@ import { GoalsService } from './modules/talent/goals.service';
 import { LearningService } from './modules/talent/learning.service';
 import { LearnerService } from './modules/learning/learner.service';
 import { LearningReportsService } from './modules/learning/learning-reports.service';
-import { LearningFilesController, LmsController } from './modules/learning/lms.controller';
+import { CertificateVerifyController, LearningFilesController, LmsController } from './modules/learning/lms.controller';
+import { CertificatesService } from './modules/learning/certificates.service';
+import { LearningStudioService } from './modules/learning/learning-studio.service';
 import { LmsService } from './modules/learning/lms.service';
 import { ReviewsService } from './modules/talent/reviews.service';
 import { EngagementController, GoalsController, LearningController, ReviewsController, TalentPeopleController } from './modules/talent/talent.controller';
@@ -350,6 +352,7 @@ export const CONTROLLERS = [
   PublicHelpController,
   CommFilesController,
   LmsController,
+  CertificateVerifyController,
   LearningFilesController,
   MobileAppController,
   MobileAppAdminController,
@@ -518,6 +521,8 @@ export const CONTROLLERS = [
     LearningService,
     LmsService,
     LearnerService,
+    LearningStudioService,
+    CertificatesService,
     LearningReportsService,
     EngagementService,
     HelpdeskService,

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
 import {
-  ALL_LEARNING_FILE_TYPES, audienceIsEmpty, blockIssues, type ContentBlock, DEFAULT_HR_LEARNING_CAPS, formatOf, LEARNING_CATEGORIES, LEARNING_FILE_MAX_BYTES,
+  ALL_LEARNING_FILE_TYPES, audienceIsEmpty, blockIssues, type ContentBlock, DEFAULT_HR_LEARNING_CAPS, fileGroupOf, formatOf, LEARNING_CATEGORIES, LEARNING_FILE_GROUPS, LEARNING_FILE_MAX_BYTES,
   LEARNING_FILE_TYPES, LEARNING_LANGUAGES, LEARNING_MEDIA_MAX_BYTES, LEARNING_SKILLS, learningAudience, type AssignModuleInput, type LearningAudience, type LearningCap,
   type LearningModuleInput,
 } from '@crew/contracts';
@@ -18,7 +18,8 @@ import type { UploadedFile } from '../documents/documents.service';
 import { safeHtml } from '../communication/audience';
 import { displayName } from '../employees/employee-view';
 import { CENTRAL, hrCapsMap, learningAccess, type LearningAccess } from './learning-access';
-import { addDays, creatorOf, CURRENT, describeAudience, type Doc, OPEN, parseBlocks, resolveAudience, today } from './learning-common';
+import { addDays, creatorOf, CURRENT, describeAudience, type Doc, OPEN, parseBlocks, recompute, resolveAudience, today } from './learning-common';
+import { loadLearningSettings, syncLearningLinks } from './learning-links';
 
 const OLE = [0xd0, 0xcf, 0x11, 0xe0];
 const ZIP = [0x50, 0x4b, 0x03, 0x04];
@@ -126,9 +127,14 @@ export class LmsService implements OnApplicationBootstrap, OnModuleDestroy {
     }
     let reminded = 0;
     const now = today();
-    for (const a of await tx.collection('course_assignments').find({ status: { $in: OPEN }, due_on: { $ne: null, $lte: addDays(now, 3) } }, { limit: 500 })) {
+    const { settings } = await loadLearningSettings(tx);
+    const r = settings.reminders;
+    for (const a of await tx.collection('course_assignments').find({ status: { $in: OPEN }, due_on: { $ne: null, $lte: addDays(now, r.dueSoonDays) } }, { limit: 500 })) {
       const overdue = a.due_on < now;
+      // The stage (and with it My Tasks and My Goals) turns overdue the day after the due date.
+      if (overdue && !['overdue', 'submitted', 'failed'].includes(a.stage)) await recompute(tx, this.notifications, a);
       if (overdue ? a.overdue_notified_at : a.due_soon_notified_at) continue;
+      if (overdue ? !r.overdue : !r.dueSoonDays) continue;
       const e = await tx.collection('employees').findOne({ id: a.employee_id }, { projection: { membership_id: 1, status: 1 } });
       const c = await tx.collection('courses').findOne({ id: a.course_id }, { projection: { title: 1 } });
       if (e?.membership_id && CURRENT.includes(e.status) && c) {
@@ -140,6 +146,35 @@ export class LmsService implements OnApplicationBootstrap, OnModuleDestroy {
         reminded++;
       }
       await tx.collection('course_assignments').updateOne({ id: a.id, status: { $in: OPEN } }, { $set: overdue ? { overdue_notified_at: new Date() } : { due_soon_notified_at: new Date() } });
+    }
+    // Learning done but the assignment not started for a few days, and failed attempts that can be retaken.
+    const remind = async (a: Doc, kind: string, title: string, field: string) => {
+      const e = await tx.collection('employees').findOne({ id: a.employee_id }, { projection: { membership_id: 1, status: 1 } });
+      if (e?.membership_id && CURRENT.includes(e.status)) {
+        await this.notifications.notify(tx, { membershipIds: [e.membership_id], kind, title, link: `/learning/my/${a.id}`, dedupeKey: `${kind}:${a.id}`, resource: { type: 'course_assignment', id: a.id } });
+        reminded++;
+      }
+      await tx.collection('course_assignments').updateOne({ id: a.id }, { $set: { [field]: new Date() } });
+    };
+    if (r.pendingAssessmentDays) {
+      const before = new Date(Date.now() - r.pendingAssessmentDays * 86_400_000);
+      for (const a of await tx.collection('course_assignments').find({ status: { $in: OPEN }, stage: 'assessment_pending', content_done_at: { $lte: before }, assessment_reminded_at: null }, { limit: 200 })) {
+        const c = await tx.collection('courses').findOne({ id: a.course_id }, { projection: { title: 1 } });
+        await remind(a, 'learning.assessment_pending', `Your assignment for ${c?.title ?? 'your course'} is waiting`, 'assessment_reminded_at');
+      }
+    }
+    if (r.retake) {
+      for (const a of await tx.collection('course_assignments').find({ status: { $in: OPEN }, stage: 'in_progress', retake_reminded_at: null, passed: false }, { limit: 200 })) {
+        const c = await tx.collection('courses').findOne({ id: a.course_id }, { projection: { title: 1 } });
+        await remind(a, 'learning.retake', `You can retake the assessment for ${c?.title ?? 'your course'}`, 'retake_reminded_at');
+      }
+    }
+    // Enrolments from before the redesign get their My Tasks and My Goals entries.
+    const open = await tx.collection('course_assignments').distinct<string>('id', { status: { $in: OPEN } });
+    const linked = new Set(await tx.collection('goals').distinct<string>('course_assignment_id', { course_assignment_id: { $in: open } }));
+    for (const id of open.filter((x) => !linked.has(x)).slice(0, 200)) {
+      const a = await tx.collection('course_assignments').findOne({ id });
+      if (a) await recompute(tx, this.notifications, a);
     }
     return { published, enrolled, reminded };
   }
@@ -242,17 +277,31 @@ export class LmsService implements OnApplicationBootstrap, OnModuleDestroy {
 
   // Files -------------------------------------------------------------------------------------------------------
 
-  async upload(file: UploadedFile | undefined, purpose: 'content' | 'submission') {
+  async upload(file: UploadedFile | undefined, purpose: 'content' | 'submission' | 'branding') {
     if (!file) throw Errors.badRequest('no_file', 'Choose a file');
-    if (!ALL_LEARNING_FILE_TYPES.includes(file.mimetype)) throw Errors.badRequest('unsupported_type', 'Upload a video (MP4, WebM), audio (MP3, M4A, WAV, OGG), PDF, Word, PowerPoint, text or image file');
+    // Browsers name CSV files differently; and some send ZIP packages as application/x-zip-compressed.
+    if (['application/vnd.ms-excel', 'application/csv'].includes(file.mimetype) && /\.csv$/i.test(file.originalname)) file.mimetype = 'text/csv';
+    if (['application/x-zip-compressed', 'application/x-zip'].includes(file.mimetype)) file.mimetype = 'application/zip';
+    const types = purpose === 'branding' ? ['image/png', 'image/jpeg'] : ALL_LEARNING_FILE_TYPES;
+    if (!types.includes(file.mimetype)) {
+      throw Errors.badRequest('unsupported_type', purpose === 'branding' ? 'Use a PNG or JPEG image' : 'Upload a video (MP4, WebM), audio (MP3, M4A, WAV, OGG), PDF, Word, Excel, CSV, PowerPoint, ZIP, text or image file');
+    }
     const media = (LEARNING_FILE_TYPES.video as readonly string[]).includes(file.mimetype) || (LEARNING_FILE_TYPES.audio as readonly string[]).includes(file.mimetype);
     const max = media ? LEARNING_MEDIA_MAX_BYTES : LEARNING_FILE_MAX_BYTES;
     if (file.size <= 0 || file.size > max) throw Errors.badRequest('file_too_large', media ? 'Videos and audio can be up to 50 MB. For longer videos, use a link to where it is hosted.' : 'Files can be up to 25 MB');
-    if (!contentMatches(file.mimetype, file.buffer.subarray(0, 512))) throw Errors.badRequest('content_mismatch', 'The file content does not match its type');
+    if (file.mimetype === 'text/csv' ? file.buffer.subarray(0, 512).includes(0) : !contentMatches(file.mimetype, file.buffer.subarray(0, 512))) throw Errors.badRequest('content_mismatch', 'The file content does not match its type');
     const actor = requestContext.tenantActor();
     const employeeId = await this.db.tenant(async (tx) => {
       const a = await this.access(tx);
       if (purpose === 'content' && !(a.has('create') || a.has('edit'))) throw Errors.forbiddenCode('learning_permission', 'You cannot add learning content.');
+      if (purpose === 'branding' && !a.isSuper) throw Errors.forbiddenCode('learning_permission', 'Only the Super Workspace sets the certificate design.');
+      if (purpose === 'content') {
+        // The Super Workspace decides which kinds of files and how large (Learning settings).
+        const { settings } = await loadLearningSettings(tx);
+        const group = fileGroupOf(file.mimetype);
+        if (!group || !settings.fileGroups.includes(group)) throw Errors.badRequest('type_not_allowed', `${group ? LEARNING_FILE_GROUPS[group].label : 'This kind of file'} is not allowed in Learning settings`);
+        if (file.size > settings.maxUploadMb * 1024 * 1024) throw Errors.badRequest('file_too_large', `Files can be up to ${settings.maxUploadMb} MB (Learning settings)`);
+      }
       if (purpose === 'submission' && !a.subject.employeeId) throw Errors.badRequest('no_employee_record', 'Your login is not linked to an employee record yet. Ask HR to link it.');
       return purpose === 'submission' ? a.subject.employeeId! : null;
     });
@@ -283,6 +332,8 @@ export class LmsService implements OnApplicationBootstrap, OnModuleDestroy {
         const e = f.employee_id ? await tx.collection('employees').findOne({ id: f.employee_id }) : undefined;
         ok = !!e && (e.id === a.subject.employeeId || a.covers('grade', e) || a.covers('view', e));
       }
+      // The certificate logo and signature show on everyone's certificates.
+      if (!ok && f.purpose === 'branding') ok = true;
       if (!ok && f.purpose === 'content') {
         ok = a.has('view');
         if (!ok && a.subject.employeeId) {
@@ -386,6 +437,8 @@ export class LmsService implements OnApplicationBootstrap, OnModuleDestroy {
         ...(await this.summary(tx, c, a, stats)),
         description: c.description as string, customDifficulty: c.custom_difficulty ?? '', creatorName: c.creator_name ?? '', creatorDesignation: c.creator_designation ?? '',
         defaultDueDays: c.default_due_days ?? null, hrWorkspaceId: c.owner_hr_workspace_id ?? null,
+        objectives: (c.objectives as string[] | undefined) ?? [], sourceName: (c.source_name as string | null) ?? '', sourceUrl: (c.source_url as string | null) ?? null,
+        priority: (c.priority as string | undefined) ?? 'normal', gateAssessment: !!c.gate_assessment,
         // Answers and marking schemes only for people who may edit the module.
         blocks: canEdit || a.isSuper ? parseBlocks(c.blocks) : [],
         versions: versions.map((v) => ({ version: v.version as number, note: v.note as string, publishedAt: v.created_at, title: v.title as string })),
@@ -414,6 +467,7 @@ export class LmsService implements OnApplicationBootstrap, OnModuleDestroy {
       skill_names: [...new Set(input.skills)], difficulty: input.difficulty, custom_difficulty: input.difficulty === 'custom' ? input.customDifficulty || null : null,
       duration_minutes: input.durationMinutes, creator_name: input.creatorName, creator_designation: input.creatorDesignation || null, cover_file_id: input.coverFileId,
       tags: [...new Set(input.tags)], language: input.language, self_enrol: input.selfEnrol, certificate: input.certificate, default_due_days: input.defaultDueDays,
+      objectives: input.objectives, source_name: input.sourceName || null, source_url: input.sourceUrl, priority: input.priority, gate_assessment: input.gateAssessment,
       // Rich text keeps only safe formatting, so it can be shown to learners as it was written.
       blocks: input.blocks.map((b) => (b.kind === 'text' ? { ...b, body: safeHtml(b.body) } : b)), format: formatOf(input.blocks),
     };
@@ -558,10 +612,12 @@ export class LmsService implements OnApplicationBootstrap, OnModuleDestroy {
         already++;
         continue;
       }
-      await table.insert({
+      const row = await table.insert({
         employee_id: e.id, course_id: c.id, source: opts.audienceId ? 'audience' : 'assigned', assigned_by_membership_id: opts.by, due_on: due,
         version: c.version, version_id: c.published_version_id, audience_assignment_id: opts.audienceId,
       });
+      // Its My Tasks entry and My Goals goal, straight away.
+      await recompute(tx, this.notifications, row);
       enrolled++;
       if (e.membership_id) notify.push(e.membership_id);
     }
@@ -569,7 +625,8 @@ export class LmsService implements OnApplicationBootstrap, OnModuleDestroy {
       const creator = await creatorOf(tx, c);
       await this.notifications.notify(tx, {
         membershipIds: notify, kind: 'learning.assigned', title: `New learning assigned: ${c.title}${due ? `, due ${due}` : ''}`,
-        body: `From ${[creator.name, creator.workspace].filter(Boolean).join(', ')}`, link: '/learning', actorMembershipId: opts.by,
+        body: `From ${[creator.name, creator.workspace].filter(Boolean).join(', ')}. It is in your My Tasks and My Goals too.`, link: '/learning', actorMembershipId: opts.by,
+        email: c.priority === 'high' || c.priority === 'urgent',
       });
     }
     if (opts.audienceId && enrolled) await tx.collection('learning_audiences').updateOne({ id: opts.audienceId }, { $inc: { enrolled } });
@@ -614,7 +671,9 @@ export class LmsService implements OnApplicationBootstrap, OnModuleDestroy {
       const e = row && (await tx.collection('employees').findOne({ id: row.employee_id }));
       if (!row || !e || !a.covers('assign', e)) throw Errors.notFound('Enrolment');
       if (!OPEN.includes(row.status)) throw Errors.conflict('invalid_state', 'Only learning that is not finished can be removed');
-      await tx.collection('course_assignments').updateOne({ id }, { $set: { status: 'cancelled', cancelled_reason: reason } });
+      await tx.collection('course_assignments').updateOne({ id }, { $set: { status: 'cancelled', cancelled_reason: reason, stage: 'cancelled' } });
+      const c = await tx.collection('courses').findOne({ id: row.course_id });
+      if (c) await syncLearningLinks(tx, { ...row, status: 'cancelled', stage: 'cancelled' }, c, 'cancelled');
       await this.audit.record(tx, { action: 'learning.cancelled', resourceType: 'course_assignment', resourceId: id, metadata: { reason } });
       return { status: 'cancelled' };
     });

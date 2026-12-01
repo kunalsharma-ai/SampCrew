@@ -39,6 +39,8 @@ async function goalViews(tx: TenantTx, goals: Doc[]) {
     periodStart: g.period_start as string, periodEnd: g.period_end as string, weight: g.weight as number, status: g.status as string,
     progress: Number(g.progress), confidence: g.confidence ?? null, lastCheckinAt: g.last_checkin_at ?? null, parentGoalId: (g.parent_goal_id as string | null) ?? null,
     keyResultCount: krs.filter((k) => k.goal_id === g.id).length, updatedAt: g.updated_at,
+    // A goal Learning keeps for a course: it follows the course and opens it.
+    source: ((g.source as string | undefined) ?? 'manual') as 'manual' | 'learning', link: g.course_assignment_id ? `/learning/my/${g.course_assignment_id}` : null,
   }));
 }
 
@@ -94,6 +96,9 @@ export class GoalsService {
   }
 
   private async writable(tx: TenantTx, g: GoalRow) {
+    if (await tx.collection('goals').exists({ id: g.id, source: 'learning' })) {
+      throw Errors.conflict('learning_goal', 'This goal follows a course in Learning and updates by itself. Open the course to carry on.');
+    }
     const e = await talentEmployee(tx, g.employee_id);
     const s = await this.readable(tx, e);
     if (!this.canManage(s, e)) throw Errors.forbidden('Only the goal owner or their manager can change this goal');

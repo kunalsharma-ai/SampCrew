@@ -1,11 +1,12 @@
 import { randomBytes } from 'node:crypto';
 import {
-  certificateNumber, contentBlock, type ContentBlock, dueState, learnerStatus, type LearningAudience, moduleProgress, moduleScore, type BlockState,
+  certificateNumber, contentBlock, type ContentBlock, dueState, learnerStatus, type LearningAudience, type LearningStage, moduleProgress, moduleScore, type BlockState,
 } from '@crew/contracts';
 import type { TenantTx } from '../../platform/database/mongo.service';
 import { Errors } from '../../platform/http/errors';
 import type { NotificationService } from '../../platform/notify/notification.service';
 import { displayName } from '../employees/employee-view';
+import { contentItems, courseWatchers, enrolmentFacts, issueCertificate, loadLearningSettings, stageOf, syncLearningLinks } from './learning-links';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Doc = Record<string, any>;
@@ -111,13 +112,16 @@ export function enrolmentRow(a: Doc, course: Doc | undefined, p: Doc | undefined
     assignedOn: a.created_at ? new Date(a.created_at).toISOString().slice(0, 10) : null, completedOn: (a.completed_on as string | null) ?? null,
     completedAt: a.completed_at ? new Date(a.completed_at).toISOString() : null, timeSpentMinutes: Math.round(((a.time_spent_seconds as number) ?? 0) / 60),
     certificateNo: (a.certificate_no as string | null) ?? null, source: a.source as string,
+    stage: ((a.status === 'cancelled' ? 'cancelled' : status === 'overdue' && !['submitted', 'failed'].includes(a.stage) ? 'overdue' : (a.stage ?? 'not_started')) as LearningStage),
+    creatorMembershipId: (course?.created_by_membership_id as string | null) ?? null,
   };
 }
 export type EnrolmentRow = ReturnType<typeof enrolmentRow>;
 
 /**
- * Works out an enrolment's progress, score and status from its records and saves them; completes it when every
- * required item is done (with a certificate when the module issues one) and tells the learner.
+ * Works out an enrolment's progress, score, stage and status from its records and saves them; completes it when every
+ * required item is done (with a certificate when the module issues one and the learner passed), keeps the learner's
+ * My Tasks entry and My Goals goal in step, and tells the learner and the course creator what changed.
  */
 export async function recompute(tx: TenantTx, notifications: NotificationService, a: Doc, extra: Doc = {}): Promise<Doc> {
   const v = await versionOf(tx, a);
@@ -132,29 +136,63 @@ export async function recompute(tx: TenantTx, notifications: NotificationService
   const quizzes = v.blocks.filter((b) => b.kind === 'quiz' && b.required);
   const passed = quizzes.length ? quizzes.every((q) => state[q.id]?.passed === true) : p.complete ? true : null;
   const set: Doc = { ...extra, progress: state, progress_percent: p.percent, score_percent: score, passed: quizzes.some((q) => state[q.id]?.passed === false) && !p.complete ? false : passed, last_activity_at: new Date() };
-  if (a.status === 'assigned') { set.status = 'in_progress'; set.started_at = a.started_at ?? new Date(); }
+  if (a.status === 'assigned' && (Object.keys(extra.progress ?? {}).length || extra.started)) { set.status = 'in_progress'; set.started_at = a.started_at ?? new Date(); }
+  delete set.started;
+  const c = await tx.collection('courses').findOne({ id: a.course_id });
   let completed = false;
   if (p.complete && OPEN.includes(a.status)) {
-    const c = await tx.collection('courses').findOne({ id: a.course_id });
     const on = today();
     Object.assign(set, {
       status: 'completed', completed_on: on, completed_at: new Date(), started_at: a.started_at ?? new Date(),
       expires_on: c?.validity_months ? addMonthsIso(on, c.validity_months) : null,
-      certificate_no: c?.certificate ? certificateNumber(new Date().getUTCFullYear(), randomBytes(6).toString('hex')) : null,
+      certificate_no: c?.certificate && set.passed !== false ? certificateNumber(new Date().getUTCFullYear(), randomBytes(6).toString('hex')) : null,
     });
     completed = true;
   }
+  const merged = { ...a, ...set };
+  const facts = await enrolmentFacts(tx, merged, v.blocks, state);
+  const stage = stageOf(merged, facts);
+  set.stage = stage;
+  const firstContentDone = facts.contentDone && !a.content_done_at && contentItems(v.blocks).length > 0;
+  if (firstContentDone) set.content_done_at = new Date();
+  const newlyFailed = stage === 'failed' && a.stage !== 'failed';
   await tx.collection('course_assignments').updateOne({ id: a.id, status: { $in: OPEN } }, { $set: set });
+  const after = { ...a, ...set };
+  if (!c) return after;
+  const who = await syncLearningLinks(tx, after, c, stage);
+  if (completed && after.certificate_no) await issueCertificate(tx, after, c, v.title);
+  const { settings } = await loadLearningSettings(tx);
+  const watchers = settings.notifyCreator ? await courseWatchers(tx, after, c, who?.membershipId ?? null) : [];
+  const name = who?.employeeName ?? 'A learner';
+  const link = `/learning/my/${a.id}`;
+  const manage = `/learning/manage/modules/${a.course_id}`;
   if (completed) {
-    const e = await tx.collection('employees').findOne({ id: a.employee_id }, { projection: { membership_id: 1 } });
-    if (e?.membership_id) {
+    if (who?.membershipId) {
       await notifications.notify(tx, {
-        membershipIds: [e.membership_id], kind: 'learning.completed', title: `You completed ${v.title}${score !== null ? ` with ${score}%` : ''}`,
-        link: `/learning/my/${a.id}`, resource: { type: 'course_assignment', id: a.id },
+        membershipIds: [who.membershipId], kind: after.certificate_no ? 'learning.passed' : 'learning.completed', includeActor: true,
+        title: `${after.certificate_no ? 'Congratulations! You passed' : 'You completed'} ${v.title}${score !== null ? ` with ${score}%` : ''}`,
+        body: after.certificate_no ? 'Your certificate is ready to download.' : undefined, link: after.certificate_no ? `${link}/certificate` : link, resource: { type: 'course_assignment', id: a.id },
       });
     }
+    await notifications.notify(tx, {
+      membershipIds: watchers, kind: 'learning.learner_completed', title: `${name} ${after.certificate_no || stage === 'passed' ? 'passed' : 'completed'} ${v.title}${score !== null ? ` (${score}%)` : ''}`,
+      link: manage, resource: { type: 'course_assignment', id: a.id }, dedupeKey: `learning.completed:${a.id}`,
+    });
+  } else {
+    if (firstContentDone) {
+      await notifications.notify(tx, {
+        membershipIds: watchers, kind: 'learning.content_done', title: `${name} finished the learning material of ${v.title}`,
+        body: facts.hasAssessment ? 'The assignment is unlocked for them now.' : undefined, link: manage, dedupeKey: `learning.content:${a.id}`,
+      });
+    }
+    if (newlyFailed) {
+      if (who?.membershipId) {
+        await notifications.notify(tx, { membershipIds: [who.membershipId], kind: 'learning.failed', includeActor: true, title: `You did not reach the pass mark in ${v.title}`, body: facts.failedOut ? 'You have used all your tries. Ask HR if you can try again.' : 'Review the material and try again.', link });
+      }
+      await notifications.notify(tx, { membershipIds: watchers, kind: 'learning.learner_failed', title: `${name} did not pass ${v.title}`, link: manage, dedupeKey: `learning.failed:${a.id}` });
+    }
   }
-  return { ...a, ...set };
+  return after;
 }
 
 function addMonthsIso(date: string, months: number): string {

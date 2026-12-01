@@ -47,14 +47,17 @@ export const BLOCK_LABEL: Record<BlockKind, string> = {
   text: 'Text', video: 'Video', audio: 'Audio', document: 'Document / PDF', presentation: 'Presentation', external: 'External link', image: 'Image', quiz: 'Quiz / test', assignment: 'Assignment',
 };
 
-export const QUESTION_TYPES = ['single', 'multiple', 'true_false', 'exact', 'short', 'long', 'matching', 'scenario'] as const;
+export const QUESTION_TYPES = ['single', 'multiple', 'true_false', 'exact', 'short', 'long', 'matching', 'scenario', 'practical'] as const;
 export type QuestionType = (typeof QUESTION_TYPES)[number];
 export const QUESTION_LABEL: Record<QuestionType, string> = {
   single: 'Multiple choice (one answer)', multiple: 'Multiple select', true_false: 'True / false', exact: 'Single answer (typed)',
-  short: 'Short answer (graded by a reviewer)', long: 'Long answer (graded by a reviewer)', matching: 'Matching', scenario: 'Scenario-based',
+  short: 'Short answer (marked by a reviewer)', long: 'Descriptive answer (marked by a reviewer)', matching: 'Matching', scenario: 'Scenario-based',
+  practical: 'Practical task (marked by a reviewer, with feedback)',
 };
-/** Question types a person marks by hand. */
-export const MANUAL_QUESTION_TYPES: readonly QuestionType[] = ['short', 'long'];
+/** Question types a person marks by hand (AI can suggest marks, a reviewer decides). */
+export const MANUAL_QUESTION_TYPES: readonly QuestionType[] = ['short', 'long', 'practical'];
+/** Closed-ended question types SampCrew marks by itself. */
+export const AUTO_QUESTION_TYPES: readonly QuestionType[] = ['single', 'multiple', 'true_false', 'exact', 'matching', 'scenario'];
 
 export const SUBMISSION_TYPES = ['text', 'file', 'link'] as const;
 export type SubmissionType = (typeof SUBMISSION_TYPES)[number];
@@ -89,8 +92,17 @@ export type BlockSource = z.infer<typeof source>;
 export const COMPLETION_RULES = ['full', 'percent', 'manual', 'open'] as const;
 export type CompletionRule = (typeof COMPLETION_RULES)[number];
 export const COMPLETION_RULE_LABEL: Record<CompletionRule, string> = {
-  full: 'Watch or listen to all of it', percent: 'Watch or listen to a minimum percentage', manual: 'Learner marks it complete', open: 'Opening it counts',
+  full: 'Watch or listen to all of it', percent: 'Watch or listen to a minimum percentage', manual: 'Learner confirms they finished it', open: 'Opening it counts',
 };
+
+/** A chapter (timestamp) of a video or audio: where it starts, its name, and whether it must be watched. */
+export const mediaChapter = z.object({
+  at: z.number().int().min(0).max(360_000),
+  title: z.string().trim().min(1, 'Name the chapter').max(160),
+  required: z.boolean().default(true),
+});
+export type MediaChapter = z.infer<typeof mediaChapter>;
+const chapters = z.array(mediaChapter).max(60).default([]);
 
 const optionId = z.string().regex(/^[a-z0-9_-]{1,40}$/);
 const question = z.object({
@@ -126,6 +138,15 @@ export const quizSettings = z.object({
   allowRetake: z.boolean().default(true),
   /** A final assessment: its score is the module's score when it has one. */
   finalAssessment: z.boolean().default(false),
+  /**
+   * Negative marking: the share of a question's marks taken off for a wrong (not blank) answer to a question SampCrew
+   * marks by itself, e.g. 0.25. The total never goes below zero. 0: off.
+   */
+  negativeMarking: z.number().min(0).max(1).default(0),
+  /** auto: the learner sees the result when they submit; manual: HR publishes results (Learning > Reviews). */
+  resultRelease: z.enum(['auto', 'manual']).default('auto'),
+  /** Let the SampCrew AI suggest marks for written answers. A reviewer always decides; nothing is marked by AI alone. */
+  aiEvaluation: z.boolean().default(false),
 });
 export type QuizSettings = z.infer<typeof quizSettings>;
 
@@ -148,11 +169,11 @@ export const contentBlock = z.discriminatedUnion('kind', [
   z.object({ ...blockBase, kind: z.literal('text'), body: z.string().max(100_000).default(''), attachmentFileIds: z.array(z.uuid()).max(10).default([]), completion: z.enum(['open', 'manual']).default('manual') }),
   z.object({
     ...blockBase, kind: z.literal('video'), source, durationMinutes: z.number().int().min(1).max(1000).nullable().default(null), coverFileId: z.uuid().nullable().default(null),
-    completion: z.enum(COMPLETION_RULES).default('full'), minPercent: z.number().int().min(10).max(100).default(90),
+    completion: z.enum(COMPLETION_RULES).default('full'), minPercent: z.number().int().min(10).max(100).default(90), chapters,
   }),
   z.object({
     ...blockBase, kind: z.literal('audio'), source, durationMinutes: z.number().int().min(1).max(1000).nullable().default(null), coverFileId: z.uuid().nullable().default(null),
-    completion: z.enum(COMPLETION_RULES).default('full'), minPercent: z.number().int().min(10).max(100).default(90),
+    completion: z.enum(COMPLETION_RULES).default('full'), minPercent: z.number().int().min(10).max(100).default(90), chapters,
   }),
   z.object({ ...blockBase, kind: z.literal('document'), source, coverFileId: z.uuid().nullable().default(null), completion: z.enum(['open', 'manual']).default('manual') }),
   z.object({ ...blockBase, kind: z.literal('presentation'), source, completion: z.enum(['open', 'manual']).default('manual') }),
@@ -198,8 +219,14 @@ export function blockIssues(blocks: ContentBlock[]): { path: string; message: st
         for (const m of questionIssues(q)) out.push({ path: `blocks.${i}.questions.${j}`, message: `Question ${j + 1}: ${m}` });
       });
     }
-    if ((b.kind === 'video' || b.kind === 'audio') && b.source.type === 'url' && embedUrl(b.source.url) && (b.completion === 'full' || b.completion === 'percent')) {
-      out.push({ path: `blocks.${i}.completion`, message: 'YouTube and Vimeo players do not report how much was watched: choose "Learner marks it complete" or "Opening it counts"' });
+    // YouTube and Vimeo report the time watched through their players, and so do uploaded and direct media files.
+    // Any other page cannot tell SampCrew what was watched, so the learner confirms it instead.
+    if ((b.kind === 'video' || b.kind === 'audio') && b.source.type === 'url' && !embedUrl(b.source.url) && !isDirectMediaUrl(b.source.url) && (b.completion === 'full' || b.completion === 'percent')) {
+      out.push({ path: `blocks.${i}.completion`, message: 'This link is not a YouTube, Vimeo or media file link, so SampCrew cannot see how much was watched: choose "Learner confirms they finished it"' });
+    }
+    if (b.kind === 'video' || b.kind === 'audio') {
+      const ats = b.chapters.map((c) => c.at);
+      if (ats.some((x, k) => k > 0 && x <= ats[k - 1]!)) out.push({ path: `blocks.${i}.chapters`, message: 'Put the chapters in time order, each starting after the one before' });
     }
     if (b.kind === 'assignment') {
       if (b.settings.passScore > b.settings.maxScore) out.push({ path: `blocks.${i}.settings.passScore`, message: 'The passing score is above the maximum score' });
@@ -260,6 +287,14 @@ export const learningModuleInput = z.object({
   certificate: z.boolean().default(false),
   /** Days after enrolment the module is due, when the assignment does not set a date. */
   defaultDueDays: z.number().int().min(1).max(365).nullable().default(null),
+  /** What a learner will be able to do afterwards, one per line on the course page. */
+  objectives: z.array(z.string().trim().min(1).max(300)).max(20).default([]),
+  /** Where the material comes from (YouTube, Coursera, an internal team...) and its original address. */
+  sourceName: z.string().trim().max(120).default(''),
+  sourceUrl: httpsUrl.nullable().default(null),
+  priority: z.enum(['low', 'normal', 'high', 'urgent']).default('normal'),
+  /** Quizzes and assignments open only after every required learning item is done. */
+  gateAssessment: z.boolean().default(true),
   /** For an HR Workspace admin of several HR Workspaces: which one owns the module. Ignored for the Super Workspace. */
   hrWorkspaceId: z.uuid().nullable().default(null),
   blocks: z.array(contentBlock).max(60).default([]),
@@ -346,6 +381,10 @@ export const learningReportQuery = z.object({
   departmentId: z.uuid().optional(),
   designationId: z.uuid().optional(),
   status: z.enum(['not_started', 'in_progress', 'completed', 'overdue']).optional(),
+  /** The plain stage (learningStage), the result, and who created the course (a membership id). */
+  stage: z.enum(['not_started', 'in_progress', 'learning_completed', 'assessment_pending', 'submitted', 'passed', 'failed', 'completed', 'overdue']).optional(),
+  result: z.enum(['passed', 'failed', 'pending']).optional(),
+  creatorId: z.uuid().optional(),
   from: z.iso.date().optional(),
   to: z.iso.date().optional(),
   minScore: z.coerce.number().min(0).max(100).optional(),
@@ -358,7 +397,7 @@ export type LearningReportQuery = z.infer<typeof learningReportQuery>;
 
 const norm = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase();
 
-export interface QuestionResult { id: string; earned: number; marks: number; correct: boolean | null; manual: boolean }
+export interface QuestionResult { id: string; earned: number; marks: number; correct: boolean | null; manual: boolean; answered?: boolean; penalty?: number }
 export interface QuizResult {
   earned: number; total: number;
   /** Rounded to one decimal; null while answers still wait for a reviewer. */
@@ -366,6 +405,12 @@ export interface QuizResult {
   passed: boolean | null;
   pendingReview: boolean;
   questions: QuestionResult[];
+  /** Questions answered right, answered wrong (or partly right), and left blank. Written answers count once marked. */
+  correctCount?: number;
+  incorrectCount?: number;
+  unansweredCount?: number;
+  /** Marks taken off by negative marking. */
+  penalty?: number;
 }
 
 /**
@@ -374,14 +419,15 @@ export interface QuizResult {
  * marks in proportion to the pairs matched. Short and long answers wait for a reviewer (`manualMarks` once given).
  */
 export function gradeQuiz(quiz: Pick<QuizBlock, 'questions' | 'settings'>, answers: QuizAnswers, manualMarks: Record<string, number> = {}): QuizResult {
+  const negative = quiz.settings.negativeMarking ?? 0;
   const questions: QuestionResult[] = quiz.questions.map((q) => {
     const a = answers[q.id];
     const list = Array.isArray(a) ? a : typeof a === 'string' && a ? [a] : [];
+    const answered = typeof a === 'string' ? a.trim().length > 0 : list.some((x) => String(x).trim().length > 0);
     if (MANUAL_QUESTION_TYPES.includes(q.type)) {
       const given = manualMarks[q.id];
-      const answered = typeof a === 'string' ? a.trim().length > 0 : list.length > 0;
-      if (!answered) return { id: q.id, earned: 0, marks: q.marks, correct: false, manual: true };
-      return given === undefined ? { id: q.id, earned: 0, marks: q.marks, correct: null, manual: true } : { id: q.id, earned: Math.min(given, q.marks), marks: q.marks, correct: given >= q.marks / 2, manual: true };
+      if (!answered) return { id: q.id, earned: 0, marks: q.marks, correct: false, manual: true, answered: false };
+      return given === undefined ? { id: q.id, earned: 0, marks: q.marks, correct: null, manual: true, answered: true } : { id: q.id, earned: Math.min(given, q.marks), marks: q.marks, correct: given >= q.marks / 2, manual: true, answered: true };
     }
     let earned = 0;
     if (q.type === 'multiple') {
@@ -396,13 +442,20 @@ export function gradeQuiz(quiz: Pick<QuizBlock, 'questions' | 'settings'>, answe
     } else {
       earned = list.length === 1 && q.correct.includes(list[0]!) ? q.marks : 0;
     }
-    return { id: q.id, earned, marks: q.marks, correct: earned >= q.marks, manual: false };
+    const penalty = negative && answered && earned < q.marks && earned === 0 ? Math.round(q.marks * negative * 100) / 100 : 0;
+    return { id: q.id, earned, marks: q.marks, correct: earned >= q.marks, manual: false, answered, penalty };
   });
   const total = questions.reduce((n, q) => n + q.marks, 0);
-  const earned = questions.reduce((n, q) => n + q.earned, 0);
+  const penalty = Math.round(questions.reduce((n, q) => n + (q.penalty ?? 0), 0) * 100) / 100;
+  const earned = Math.max(0, Math.round((questions.reduce((n, q) => n + q.earned, 0) - penalty) * 100) / 100);
   const pendingReview = questions.some((q) => q.manual && q.correct === null);
   const percent = pendingReview ? null : total ? Math.round((earned / total) * 1000) / 10 : 0;
-  return { earned, total, percent, passed: percent === null ? null : percent >= quiz.settings.passPercent, pendingReview, questions };
+  return {
+    earned, total, percent, passed: percent === null ? null : percent >= quiz.settings.passPercent, pendingReview, questions, penalty,
+    correctCount: questions.filter((q) => q.answered !== false && q.correct === true).length,
+    incorrectCount: questions.filter((q) => q.answered !== false && q.correct === false).length,
+    unansweredCount: questions.filter((q) => q.answered === false).length,
+  };
 }
 
 /** A question as the learner sees it: no correct answers, explanations or accepted answers; matching items shuffled. */
@@ -441,6 +494,9 @@ export interface BlockState {
   passed?: boolean | null;
   submission?: SubmissionStatus | null;
   attempts?: number;
+  /** Video and audio: the furthest second reached by watching, and the chapters (by position) watched. */
+  furthest?: number;
+  chapters?: number[];
 }
 
 /** Whether a media block's rule is met at this point (seconds reached of the length). */
@@ -506,10 +562,32 @@ export function certificateNumber(year: number, random: string): string {
 export const LEARNING_FILE_TYPES = {
   video: ['video/mp4', 'video/webm'],
   audio: ['audio/mpeg', 'audio/mp4', 'audio/wav', 'audio/ogg', 'audio/webm'],
-  document: ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/msword', 'text/plain'],
+  document: [
+    'application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/msword', 'text/plain',
+    // Spreadsheets, CSV and ZIP packages are offered as downloads.
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-excel', 'text/csv', 'application/zip',
+  ],
   presentation: ['application/vnd.openxmlformats-officedocument.presentationml.presentation', 'application/vnd.ms-powerpoint', 'application/pdf'],
   image: ['image/png', 'image/jpeg', 'image/webp', 'image/gif'],
 } as const;
+
+/** The groups of file types a Super Workspace can allow in Learning settings, with the types each covers. */
+export const LEARNING_FILE_GROUPS = {
+  video: { label: 'Video (MP4, WebM)', types: LEARNING_FILE_TYPES.video },
+  audio: { label: 'Audio (MP3, M4A, WAV, OGG)', types: LEARNING_FILE_TYPES.audio },
+  pdf: { label: 'PDF', types: ['application/pdf'] },
+  word: { label: 'Word and text', types: ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/msword', 'text/plain'] },
+  excel: { label: 'Excel and CSV', types: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-excel', 'text/csv'] },
+  powerpoint: { label: 'PowerPoint', types: ['application/vnd.openxmlformats-officedocument.presentationml.presentation', 'application/vnd.ms-powerpoint'] },
+  image: { label: 'Images', types: LEARNING_FILE_TYPES.image },
+  zip: { label: 'ZIP packages', types: ['application/zip'] },
+} as const;
+export type LearningFileGroup = keyof typeof LEARNING_FILE_GROUPS;
+export const LEARNING_FILE_GROUP_KEYS = Object.keys(LEARNING_FILE_GROUPS) as LearningFileGroup[];
+export function fileGroupOf(type: string): LearningFileGroup | null {
+  for (const k of LEARNING_FILE_GROUP_KEYS) if ((LEARNING_FILE_GROUPS[k].types as readonly string[]).includes(type)) return k;
+  return null;
+}
 export const LEARNING_MEDIA_MAX_BYTES = 50 * 1024 * 1024;
 export const LEARNING_FILE_MAX_BYTES = 25 * 1024 * 1024;
 export const ALL_LEARNING_FILE_TYPES: readonly string[] = [...new Set(Object.values(LEARNING_FILE_TYPES).flat())];
@@ -522,6 +600,8 @@ export function embedUrl(url: string): string | null {
     if (host === 'youtube.com' && u.pathname === '/watch' && u.searchParams.get('v')) return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(u.searchParams.get('v')!)}`;
     if (host === 'youtu.be' && u.pathname.length > 1) return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(u.pathname.slice(1))}`;
     if (host === 'youtube.com' && u.pathname.startsWith('/embed/')) return `https://www.youtube-nocookie.com${u.pathname}`;
+    if (host === 'youtube.com' && u.pathname.startsWith('/shorts/')) return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(u.pathname.slice(8))}`;
+    if (host === 'youtube.com' && u.pathname.startsWith('/live/')) return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(u.pathname.slice(6))}`;
     if (host === 'vimeo.com' && /^\/\d+$/.test(u.pathname)) return `https://player.vimeo.com/video${u.pathname}`;
     if (host === 'player.vimeo.com') return url;
     return null;
@@ -535,10 +615,19 @@ export function embedUrl(url: string): string | null {
  * modules: the link as a video, document or external item, or the description as text. The learner marks it done
  * (classroom attendance is confirmed by a manager or HR).
  */
+/** A link straight to a video or audio file (played by the browser's own player, so watching can be tracked). */
+export function isDirectMediaUrl(url: string): boolean {
+  try {
+    return /\.(mp4|webm|ogv|m4v|mov|mp3|m4a|wav|ogg|oga|aac)$/i.test(new URL(url).pathname);
+  } catch {
+    return false;
+  }
+}
+
 export function legacyCourseBlocks(c: { title: string; description?: string | null; format: string; content_url?: string | null; duration_minutes?: number | null }): ContentBlock[] {
   const base = { id: 'course', title: c.title.slice(0, 200), description: (c.description ?? '').slice(0, 4000), required: true };
   const url = c.content_url && /^https:\/\//.test(c.content_url) ? c.content_url : null;
-  if (url && c.format === 'video') return [{ ...base, kind: 'video', source: { type: 'url', url }, durationMinutes: c.duration_minutes ?? null, coverFileId: null, completion: 'manual', minPercent: 90 }];
+  if (url && c.format === 'video') return [{ ...base, kind: 'video', source: { type: 'url', url }, durationMinutes: c.duration_minutes ?? null, coverFileId: null, completion: 'manual', minPercent: 90, chapters: [] }];
   if (url && c.format === 'document') return [{ ...base, kind: 'document', source: { type: 'url', url }, coverFileId: null, completion: 'manual' }];
   if (url) return [{ ...base, kind: 'external', url, completion: 'manual' }];
   return [{ ...base, kind: 'text', body: '', attachmentFileIds: [], completion: 'manual' }];
