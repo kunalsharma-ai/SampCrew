@@ -90,7 +90,10 @@ export function StatusPill({ status }: { status: string }) {
   );
 }
 
-/** A person's photo when they have one (src), otherwise their initials on a colour picked from the name. */
+/**
+ * A person's photo when they have one (src), otherwise their initials on a colour picked from the name. The colours
+ * are OKLCH at a fixed lightness, so every hue (yellow and lime included) keeps the white initials at 4.5:1 or more.
+ */
 export function Avatar({ name, size = 32, className, src }: { name: string; size?: number; className?: string; src?: string | null }) {
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((s) => s[0]!.toUpperCase()).join('');
   const hue = [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
@@ -104,7 +107,7 @@ export function Avatar({ name, size = 32, className, src }: { name: string; size
     <span
       aria-hidden
       className={cn('inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white', className)}
-      style={{ width: size, height: size, fontSize: size * 0.38, background: `linear-gradient(135deg, hsl(${hue} 65% 55%), hsl(${(hue + 40) % 360} 70% 45%))` }}
+      style={{ width: size, height: size, fontSize: size * 0.38, background: `linear-gradient(135deg, oklch(0.52 0.15 ${hue}), oklch(0.44 0.15 ${(hue + 40) % 360}))` }}
     >
       {initials}
     </span>
@@ -149,10 +152,10 @@ export function Skeleton({ className }: { className?: string }) {
 
 const ALERT_ICON = { info: Info, warning: AlertTriangle, danger: XCircle, success: CheckCircle2 } as const;
 
-export function Alert({ tone = 'info', title, children, className }: { tone?: 'info' | 'warning' | 'danger' | 'success'; title?: ReactNode; children?: ReactNode; className?: string }) {
+export function Alert({ tone = 'info', title, children, className, 'data-testid': testId }: { tone?: 'info' | 'warning' | 'danger' | 'success'; title?: ReactNode; children?: ReactNode; className?: string; 'data-testid'?: string }) {
   const Glyph = ALERT_ICON[tone];
   return (
-    <div role={tone === 'danger' ? 'alert' : 'status'} className={cn('flex gap-2.5 rounded-md border px-4 py-3 text-[0.8125rem]', tones[tone], 'border-current/15', className)}>
+    <div role={tone === 'danger' ? 'alert' : 'status'} data-testid={testId} className={cn('flex gap-2.5 rounded-md border px-4 py-3 text-[0.8125rem]', tones[tone], 'border-current/15', className)}>
       <Glyph className="mt-px size-4 shrink-0" aria-hidden />
       <div className="min-w-0 flex-1">
         {title && <div className="font-semibold">{title}</div>}

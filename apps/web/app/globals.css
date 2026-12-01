@@ -64,8 +64,8 @@
   background: linear-gradient(145deg, color-mix(in srgb, var(--c) 62%, white) 0%, var(--c) 55%, color-mix(in srgb, var(--c) 78%, black) 100%);
   box-shadow: 0 12px 22px -12px var(--c), inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -2px 0 rgba(0, 0, 0, 0.14);
 }
-.crew-req-chip { color: color-mix(in srgb, var(--c) 78%, black); background: color-mix(in srgb, var(--c) 12%, transparent); }
-.crew-req-action { color: color-mix(in srgb, var(--c) 88%, black); }
+.crew-req-chip { color: color-mix(in srgb, var(--c) 58%, black); background: color-mix(in srgb, var(--c) 12%, transparent); }
+.crew-req-action { color: color-mix(in srgb, var(--c) 68%, black); }
 :root[data-theme='dark'] .crew-req-chip { color: color-mix(in srgb, var(--c) 55%, white); background: color-mix(in srgb, var(--c) 22%, transparent); }
 :root[data-theme='dark'] .crew-req-action { color: color-mix(in srgb, var(--c) 55%, white); }
 @media (prefers-color-scheme: dark) {

@@ -1,5 +1,5 @@
 import {
-  TEAM_MOOD, TEAM_STATUS_META, TEAM_STATUSES, teamMood,
+  TEAM_MOOD, TEAM_STATUS_META, TEAM_STATUSES, deepen, teamMood,
   type TeamCounts, type TeamDepartmentView, type TeamGroup, type TeamHighlights, type TeamMemberView, type TeamStatus, type TeamStatusView,
 } from '@crew/contracts';
 import { Avatar, Button, EmptyState, Input, cn } from '@crew/ui';
@@ -256,8 +256,8 @@ export default async function TeamStatusPage({ searchParams }: { searchParams: P
   const theme = openDept ? departmentTheme(openDept.name) : null;
   const date = new Date(`${v.date}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
   const pct = counts.total ? Math.round((counts.available / counts.total) * 100) : 0;
-  const heroFrom = theme?.from ?? (v.viewerLevel === 'super' ? '#4f46e5' : v.viewerLevel === 'hr' ? '#0d9488' : '#7c3aed');
-  const heroTo = theme?.to ?? (v.viewerLevel === 'super' ? '#db2777' : v.viewerLevel === 'hr' ? '#2563eb' : '#f97316');
+  const heroFrom = theme?.from ?? deepen(v.viewerLevel === 'super' ? '#4f46e5' : v.viewerLevel === 'hr' ? '#0d9488' : '#7c3aed');
+  const heroTo = theme?.to ?? deepen(v.viewerLevel === 'super' ? '#db2777' : v.viewerLevel === 'hr' ? '#2563eb' : '#f97316');
   const scopeName = openDept ? openDept.name : org ? (GROUPS.find((g) => g.key === group)!.label === 'Organization' ? 'Whole organization' : GROUPS.find((g) => g.key === group)!.label) : 'Your department';
 
   return (

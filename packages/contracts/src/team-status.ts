@@ -14,15 +14,16 @@
 export const TEAM_STATUSES = ['checked_in', 'on_break', 'wfh', 'on_leave', 'not_checked_in', 'absent', 'checked_out', 'day_off'] as const;
 export type TeamStatus = (typeof TEAM_STATUSES)[number];
 
+/** Status colours carry white labels (chips, counts), so each one reads at 4.5:1 or more with white (1 December 2026). */
 export const TEAM_STATUS_META: Record<TeamStatus, { label: string; short: string; color: string; order: number }> = {
-  checked_in: { label: 'Checked in', short: 'In', color: '#16a34a', order: 1 },
+  checked_in: { label: 'Checked in', short: 'In', color: '#15803d', order: 1 },
   wfh: { label: 'Working from home', short: 'WFH', color: '#2563eb', order: 2 },
-  on_break: { label: 'On a break', short: 'Break', color: '#ea580c', order: 3 },
+  on_break: { label: 'On a break', short: 'Break', color: '#c2410c', order: 3 },
   on_leave: { label: 'On leave', short: 'Leave', color: '#9333ea', order: 4 },
-  not_checked_in: { label: 'Not checked in yet', short: 'Not in', color: '#94a3b8', order: 5 },
+  not_checked_in: { label: 'Not checked in yet', short: 'Not in', color: '#64748b', order: 5 },
   absent: { label: 'Absent', short: 'Absent', color: '#dc2626', order: 6 },
   checked_out: { label: 'Checked out', short: 'Out', color: '#475569', order: 7 },
-  day_off: { label: 'Day off', short: 'Off', color: '#0d9488', order: 8 },
+  day_off: { label: 'Day off', short: 'Off', color: '#0f766e', order: 8 },
 };
 
 /** A punch as Team Status reads it: a check-out with the note "Break" starts a break, the next check-in ends it. */

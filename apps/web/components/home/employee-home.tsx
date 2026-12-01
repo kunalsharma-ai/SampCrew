@@ -1,5 +1,5 @@
 'use client';
-import { myDayGreeting, unverifiedReason, type EmployeeHome, type GreetingMood, type HomeCalendarDay } from '@crew/contracts';
+import { deepen, myDayGreeting, unverifiedReason, type EmployeeHome, type GreetingMood, type HomeCalendarDay } from '@crew/contracts';
 import { Alert, Badge, Button, Card, CardHeader, cn, type Tone } from '@crew/ui';
 import {
   AlarmClock, CalendarCheck2, CalendarDays, CalendarOff, ChevronLeft, ChevronRight, CircleDot, Clock3, Coffee, GraduationCap, Home as HomeIcon, LogIn, LogOut,
@@ -179,37 +179,37 @@ export function AttendanceHero({ today, renderedAt, firstName = '' }: { today: A
   return (
     <section className="grid gap-4" data-testid="attendance-hero" aria-label="Today">
       {/* Greeting and live clock */}
-      <div className="md-rise relative overflow-hidden rounded-3xl p-5 text-white shadow-pop sm:p-6" style={{ background: `linear-gradient(135deg, ${tone.from}, ${tone.to})` }} data-testid="my-day-greeting" data-mood={greeting.mood}>
-        <span aria-hidden className="md-float absolute -right-12 -top-16 size-56 rounded-full bg-white/15 blur-2xl" />
-        <span aria-hidden className="absolute -bottom-20 left-1/3 size-48 rounded-full blur-3xl" style={{ background: `${tone.accent}55` }} />
+      <div className="md-rise relative overflow-hidden rounded-3xl p-5 text-white shadow-pop sm:p-6" style={{ background: `linear-gradient(135deg, ${deepen(tone.from, 6)}, ${deepen(tone.to, 6)})` }} data-testid="my-day-greeting" data-mood={greeting.mood}>
+        <span aria-hidden className="md-float absolute -right-12 -top-16 size-56 rounded-full bg-white/10 blur-2xl" />
+        <span aria-hidden className="absolute -bottom-20 left-1/3 size-48 rounded-full blur-3xl" style={{ background: `${deepen(tone.accent)}55` }} />
         <div className="relative grid gap-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
           <div className="min-w-0">
-            <p className="text-sm font-medium text-white/85" data-testid="greeting-salutation">{greeting.salutation}</p>
+            <p className="text-sm font-medium text-white/95" data-testid="greeting-salutation">{greeting.salutation}</p>
             <h2 className="mt-1 flex items-start gap-2 text-2xl font-bold leading-tight tracking-tight sm:text-[1.75rem]" data-testid="greeting-headline">
-              <span className="md-float mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl bg-white/20 backdrop-blur"><MoodIcon className="size-5" aria-hidden /></span>
+              <span className="md-float mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl bg-black/20 backdrop-blur"><MoodIcon className="size-5" aria-hidden /></span>
               <span>{greeting.headline}</span>
             </h2>
             <p className="mt-2 max-w-xl text-[0.875rem] text-white/90" data-testid="greeting-message">{greeting.message}</p>
             <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-              {greeting.badge && <span className="rounded-full bg-white/20 px-2.5 py-1 font-semibold backdrop-blur" data-testid="greeting-badge">{greeting.badge}</span>}
+              {greeting.badge && <span className="rounded-full bg-black/20 px-2.5 py-1 font-semibold backdrop-blur" data-testid="greeting-badge">{greeting.badge}</span>}
               <span className="inline-flex items-center gap-1.5 rounded-full bg-black/15 px-2.5 py-1 font-semibold" data-testid="attendance-phase" data-phase={phase}>
                 <span className={cn('size-2 rounded-full bg-white', phase === 'working' && 'animate-pulse')} aria-hidden />{PHASE_LABEL[phase]}
               </span>
-              {today.shift ? <span className="text-white/80">{today.shift.name}: {today.shift.start} to {today.shift.end}{today.shift.graceLateMinutes ? `, ${today.shift.graceLateMinutes} min grace` : ''}</span> : <span className="text-white/80">No shift set, 8 hours expected</span>}
-              {early && <span className="rounded-full bg-white/20 px-2 py-0.5 font-semibold">Left {hm(day!.earlyLeaveMinutes)} early</span>}
-              {missing && <span className="rounded-full bg-white/20 px-2 py-0.5 font-semibold">Missing punch</span>}
+              {today.shift ? <span className="text-white/95">{today.shift.name}: {today.shift.start} to {today.shift.end}{today.shift.graceLateMinutes ? `, ${today.shift.graceLateMinutes} min grace` : ''}</span> : <span className="text-white/95">No shift set, 8 hours expected</span>}
+              {early && <span className="rounded-full bg-black/20 px-2 py-0.5 font-semibold">Left {hm(day!.earlyLeaveMinutes)} early</span>}
+              {missing && <span className="rounded-full bg-black/20 px-2 py-0.5 font-semibold">Missing punch</span>}
             </div>
           </div>
           <div className="flex items-center gap-4">
           <MoodOrb emoji={face} color={tone.accent} size={88} worry={early || greeting.mood === 'late' || greeting.mood === 'reminder'} label={faceLabel} className="hidden sm:grid" />
-          <div className="rounded-2xl bg-white/12 px-5 py-4 text-center ring-1 ring-white/25 backdrop-blur lg:min-w-64" data-testid="live-clock" aria-label={`Time now ${part('hour')}:${part('minute')} ${part('dayPeriod')}`}>
+          <div className="rounded-2xl bg-black/15 px-5 py-4 text-center ring-1 ring-white/25 backdrop-blur lg:min-w-64" data-testid="live-clock" aria-label={`Time now ${part('hour')}:${part('minute')} ${part('dayPeriod')}`}>
             <div className="flex items-baseline justify-center gap-1 font-bold tabular tracking-tight">
               <span className="text-4xl sm:text-5xl">{part('hour')}<span className="md-tick">:</span>{part('minute')}</span>
-              <span className="text-xl text-white/85 sm:text-2xl">:{part('second')}</span>
-              <span className="ml-1 text-sm font-semibold text-white/85">{part('dayPeriod')}</span>
+              <span className="text-xl text-white/95 sm:text-2xl">:{part('second')}</span>
+              <span className="ml-1 text-sm font-semibold text-white/95">{part('dayPeriod')}</span>
             </div>
             <div className="mt-1 text-[0.8125rem] font-medium text-white/90" data-testid="clock-date">{dateLine}</div>
-            <div className="text-[0.6875rem] text-white/70">{tz.replaceAll('_', ' ')}</div>
+            <div className="text-[0.6875rem] text-white/90">{tz.replaceAll('_', ' ')}</div>
           </div>
           </div>
         </div>

@@ -1,5 +1,5 @@
 'use client';
-import { DEFAULT_APPEARANCE, DELETE_AREAS, FEATURE_ACTION_KEYS, NOTIFICATION_NAV, buildTheme, designLevelOf, presetChoices, workspaceLevelLabel, type Appearance, type AppearancePatch, type MemberPreferences, type WorkView } from '@crew/contracts';
+import { DEFAULT_APPEARANCE, DELETE_AREAS, FEATURE_ACTION_KEYS, NOTIFICATION_NAV, buildTheme, designLevelOf, presetChoices, themeChoiceOf, themeChoicePatch, workspaceLevelLabel, type Appearance, type AppearancePatch, type MemberPreferences, type WorkView } from '@crew/contracts';
 import { PagePending } from '@/components/page-pending';
 import { AutoHelp, Avatar, Badge, CrewLogo, Dialog, HelpProvider, Kbd, cn } from '@crew/ui';
 import {
@@ -12,7 +12,7 @@ import {
   Activity, Bot, Plug, Sparkles, TrendingDown, Workflow,
   Lock, LockKeyhole, UserX,
   Palette, UserRound, PanelLeftClose, PanelLeftOpen, Plus, Star, UserPlus, Focus, History, ArrowRight, CornerDownLeft,
-  Handshake, Building, FileStack, Tags, Orbit,
+  Handshake, Building, FileStack, Tags, Orbit, Rainbow,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -177,8 +177,6 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
   const currentMode = modes.find((m) => m.key === ws.current);
   const [themesOpen, setThemesOpen] = useState(false);
   const hasChat = me.features.includes('helpdesk') && Boolean(me.permissions['helpdesk:use']);
-  // Employee Workspace people change their theme from the account menu (Appearance), so the top bar stays clear.
-  const employeeLevel = !me.levels || (!me.levels.super && !me.levels.companyHr && me.levels.hrWorkspaces.length === 0);
   const punchable = Boolean(me.employee) && me.features.includes('attendance_basic') && Boolean(me.permissions['attendance:punch']);
   const state = useExperienceState(prefs, cookieAppearance);
   const openThemes = useCallback(() => setThemesOpen(true), []);
@@ -330,8 +328,9 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
                   removed (30 November 2026); the bottom-right corner is the chat. */}
               {punchable && <HeaderPunch />}
               {notifications && <span data-tour="notifications" className="contents"><NotificationBell /></span>}
-              {/* On a phone the theme moves to the account menu's Appearance, so the switcher fits. */}
-              {!employeeLevel && <span className="hidden sm:contents"><ThemeMenu /></span>}
+              {/* The Employee Workspace (and My Day) has Light / Dark / Multicolor right in the header (1 December 2026);
+                  the other levels keep the full theme menu, which moves to the account menu's Appearance on a phone. */}
+              {designLevel === 'employee' ? <ThemeSwitch /> : <span className="hidden sm:contents"><ThemeMenu /></span>}
               <HeaderUser me={me} />
             </div>
           </header>
@@ -684,6 +683,57 @@ export function PresetSwatch({ preset, mode, size = 'sm' }: { preset: string; mo
     <span className={cn('relative inline-flex overflow-hidden rounded-full border border-border', size === 'sm' ? 'size-5' : 'size-8')} style={{ background: t.bg }} aria-hidden>
       <span className="absolute inset-0" style={{ background: `conic-gradient(from 200deg, ${t['glow-1']}, ${t['glow-2']}, ${t['glow-3']}, ${t['glow-1']})`, clipPath: 'polygon(50% 0, 100% 0, 100% 100%, 50% 100%)' }} />
     </span>
+  );
+}
+
+/** Whether the computer is set to dark, kept up to date when it changes. */
+function useSystemDark() {
+  const [dark, setDark] = useState(false);
+  useEffect(() => {
+    const m = window.matchMedia?.('(prefers-color-scheme: dark)');
+    if (!m) return;
+    setDark(m.matches);
+    const on = (e: MediaQueryListEvent) => setDark(e.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  return dark;
+}
+
+const THEME_SWITCH = [
+  { key: 'light', label: 'Light', icon: Sun },
+  { key: 'dark', label: 'Dark', icon: Moon },
+  { key: 'multicolor', label: 'Multicolor', icon: Rainbow },
+] as const;
+
+/**
+ * Light / Dark / Multicolor in the Employee Workspace header (1 December 2026, Kunal). The choice is saved to the
+ * person's appearance, so it follows them to every device and the phone app; the page changes at once.
+ */
+function ThemeSwitch() {
+  const { appearance, update } = useExperience();
+  const current = themeChoiceOf(appearance, useSystemDark());
+  return (
+    <div role="radiogroup" aria-label="Theme" data-testid="theme-switch" className="crew-theme-switch flex shrink-0 items-center gap-0.5 rounded-full border border-border bg-surface/80 p-0.5 shadow-card">
+      {THEME_SWITCH.map(({ key, label, icon: Icon }) => (
+        <button
+          key={key}
+          type="button"
+          role="radio"
+          aria-checked={current === key}
+          aria-label={label}
+          title={`${label} theme`}
+          data-choice={key}
+          onClick={() => { if (current !== key) void update(themeChoicePatch(key, appearance)); }}
+          className={cn(
+            'flex size-7 items-center justify-center rounded-full transition-colors sm:size-8',
+            current === key ? (key === 'multicolor' ? 'crew-multicolor-chip text-white' : 'bg-accent text-accent-fg') : 'text-fg-muted hover:bg-bg-subtle hover:text-fg',
+          )}
+        >
+          <Icon className="size-4" aria-hidden />
+        </button>
+      ))}
+    </div>
   );
 }
 

@@ -11,10 +11,10 @@ const YEAR = 31_536_000;
 
 /** How each mode looks: its icon and its colours (the moving pill, the sweep and the banner). */
 const LOOK: Record<WorkspaceMode['key'], { icon: typeof Building2; pill: string; sweep: string }> = {
-  super: { icon: Building2, pill: 'from-indigo-600 via-violet-600 to-fuchsia-600', sweep: 'rgba(99,102,241,0.28)' },
-  'super-workspaces': { icon: LayoutGrid, pill: 'from-sky-600 via-blue-600 to-indigo-600', sweep: 'rgba(37,99,235,0.26)' },
-  hr: { icon: UsersRound, pill: 'from-teal-600 via-emerald-600 to-cyan-600', sweep: 'rgba(13,148,136,0.28)' },
-  'hr-myday': { icon: Sun, pill: 'from-amber-500 via-orange-500 to-rose-500', sweep: 'rgba(249,115,22,0.26)' },
+  super: { icon: Building2, pill: 'from-indigo-600 via-violet-700 to-fuchsia-700', sweep: 'rgba(99,102,241,0.28)' },
+  'super-workspaces': { icon: LayoutGrid, pill: 'from-sky-700 via-blue-700 to-indigo-600', sweep: 'rgba(37,99,235,0.26)' },
+  hr: { icon: UsersRound, pill: 'from-teal-700 via-emerald-700 to-cyan-700', sweep: 'rgba(13,148,136,0.28)' },
+  'hr-myday': { icon: Sun, pill: 'from-amber-700 via-orange-700 to-rose-700', sweep: 'rgba(249,115,22,0.26)' },
 };
 
 /** The option shown as chosen: Workspaces while a Workspaces page is open, My Day while the HR Workspace is in My Day. */

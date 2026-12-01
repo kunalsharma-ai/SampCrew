@@ -44,7 +44,7 @@ export default async function HolidaysPage({ searchParams }: { searchParams: Pro
       ) : (
         <div className="grid gap-5">
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-            <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-fuchsia-500 via-violet-500 to-indigo-600 p-5 text-white shadow-pop" data-testid="next-holiday">
+            <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-fuchsia-700 via-violet-700 to-indigo-700 p-5 text-white shadow-pop" data-testid="next-holiday">
               <span aria-hidden className="absolute -right-10 -top-12 size-44 rounded-full bg-white/15 blur-2xl" />
               <p className="relative flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-white/80"><PartyPopper className="size-4" /> Next holiday</p>
               {next ? (
@@ -69,8 +69,8 @@ export default async function HolidaysPage({ searchParams }: { searchParams: Pro
                     {list.map((h) => {
                       const past = h.date < today;
                       return (
-                        <li key={h.date} className={cn('flex items-center gap-3', past && 'opacity-55')} data-testid="holiday">
-                          <span className={cn('grid size-11 shrink-0 place-items-center rounded-xl text-center leading-none', h.date === next?.date ? 'bg-gradient-to-br from-fuchsia-500 to-indigo-600 text-white' : 'bg-bg-subtle text-fg')}>
+                        <li key={h.date} className="flex items-center gap-3" data-testid="holiday" data-past={past || undefined}>
+                          <span className={cn('grid size-11 shrink-0 place-items-center rounded-xl text-center leading-none', h.date === next?.date ? 'bg-gradient-to-br from-fuchsia-700 to-indigo-600 text-white' : past ? 'border border-dashed border-border-strong text-fg-muted' : 'bg-bg-subtle text-fg')}>
                             <span><span className="block text-base font-bold tabular">{fmt(h.date, { day: 'numeric' })}</span><span className="block text-[0.5625rem] font-semibold uppercase">{fmt(h.date, { weekday: 'short' })}</span></span>
                           </span>
                           <span className="min-w-0"><span className="block truncate text-[0.8125rem] font-medium text-fg">{h.label ?? 'Holiday'}</span><span className="text-[0.6875rem] text-fg-subtle">{past ? 'Passed' : h.source === 'schedule' ? 'Work schedule' : 'Holiday calendar'}</span></span>

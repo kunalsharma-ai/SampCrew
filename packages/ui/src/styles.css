@@ -64,6 +64,22 @@
   }
 }
 
+/*
+ * `dark:` utilities follow the theme the person chose, not only the computer's setting (1 December 2026). Without
+ * this, someone who pinned Light on a dark computer got light-on-light text (and Dark on a light computer the
+ * reverse): Tailwind's default `dark:` is the prefers-color-scheme media query alone.
+ */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
+}
+
 :root {
   color-scheme: light;
   --bg: #f7f7fb;
@@ -344,6 +360,10 @@
   --surface: #1c1440;
   --surface-raised: #241a52;
   --accent-subtle: rgb(255 255 255 / 0.12);
+  /* Accent text (unread counts, links) needs a light accent on the night panel, and filled accent a dark label. */
+  --accent: #c4b5fd;
+  --accent-hover: #ddd6fe;
+  --accent-fg: #1c1440;
   --success: #4ade80;
   --warning: #fbbf24;
   /* Utilities read the --color-* aliases, which resolve at the root, so the aliases are re-pointed here too. */
@@ -356,6 +376,9 @@
   --color-surface: var(--surface);
   --color-surface-raised: var(--surface-raised);
   --color-accent-subtle: var(--accent-subtle);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-fg: var(--accent-fg);
   --color-success: var(--success);
   --color-warning: var(--warning);
   background:
@@ -396,7 +419,7 @@
 .crew-tile { position: relative; overflow: hidden; border-radius: var(--radius-xl); }
 .crew-tile-violet { --tile-1: #6d28d9; --tile-2: #a21caf; }
 .crew-tile-teal { --tile-1: #0f766e; --tile-2: #0e7490; }
-.crew-tile-orange { --tile-1: #c2410c; --tile-2: #b45309; }
+.crew-tile-orange { --tile-1: #b23a0a; --tile-2: #a14b08; }
 .crew-tile-blue { --tile-1: #1d4ed8; --tile-2: #0369a1; }
 .crew-tile-pink { --tile-1: #be185d; --tile-2: #9d174d; }
 .crew-tile-green { --tile-1: #15803d; --tile-2: #047857; }
@@ -417,7 +440,7 @@
   pointer-events: none;
 }
 :root[data-style="neon"] .crew-tile .crew-tile-icon { background: rgb(255 255 255 / 0.18); color: #ffffff; }
-:root[data-style="neon"] .crew-tile .crew-tile-muted { color: rgb(255 255 255 / 0.9); }
+:root[data-style="neon"] .crew-tile .crew-tile-muted { color: rgb(255 255 255 / 0.94); }
 :root[data-style="neon"] .crew-tile .crew-tile-chip { background: rgb(0 0 0 / 0.22); color: #ffffff; }
 :root:not([data-style="neon"]) .crew-tile { background: var(--surface); color: var(--fg); border: 1px solid var(--border); box-shadow: var(--shadow-card); }
 :root:not([data-style="neon"]) .crew-tile .crew-tile-icon { background: color-mix(in srgb, var(--tile-1) 12%, var(--surface)); color: var(--tile-1); }
@@ -670,7 +693,8 @@ input[data-calendar]::-webkit-calendar-picker-indicator {
 }
 
 /* Notifications ------------------------------------------------------------------------------------------------ */
-.crew-badge { background-image: var(--sc-gradient); background-color: var(--sc-pink); box-shadow: 0 2px 6px -1px color-mix(in srgb, var(--sc-pink) 60%, transparent); }
+/* The count badge keeps the brand gradient in deeper tones, so its white number reads at 4.5:1 or more. */
+.crew-badge { background-image: linear-gradient(135deg, #be123c, #be185d 45%, #6d28d9); background-color: #be185d; box-shadow: 0 2px 6px -1px color-mix(in srgb, var(--sc-pink) 60%, transparent); }
 .crew-notice-row { transition: background-color 200ms ease; }
 .crew-notice-row.crew-notice-unread::before { content: ""; position: absolute; inset: 8px auto 8px 0; width: 3px; border-radius: 0 3px 3px 0; background-image: var(--sc-gradient); }
 .crew-notice-row.crew-notice-high::before { background: var(--warning); }
@@ -1298,3 +1322,28 @@ html:root[data-view="myday"][data-theme="dark"]:not(#crew-myday) {
 @keyframes pl-shine { to { background-position: -220% 0; } }
 @keyframes pl-bar { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
 @keyframes pl-dot { 0%, 100% { opacity: .2; } 40% { opacity: 1; } }
+
+/*
+ * Multicolor (1 December 2026): the third choice in the Employee Workspace header. The palette itself comes from the
+ * "multicolor" preset (@crew/contracts); here the sidebar and top bar take a deep spectrum and the page a brighter
+ * wash. Text keeps to plain surfaces or to deep colours where white text reads at 7:1 or more.
+ */
+.crew-multicolor-chip { background-image: linear-gradient(120deg, #6d28d9, #be185d 50%, #0e7490); }
+:root[data-preset="multicolor"][data-style="neon"] .crew-sidebar {
+  --surface: #2a1158; --surface-raised: #35166b; --fg-muted: #ece4ff; --fg-subtle: #d6c8f5;
+  background:
+    radial-gradient(18rem 14rem at 0% 0%, rgb(236 72 153 / 0.38), transparent 70%),
+    radial-gradient(16rem 16rem at 100% 55%, rgb(34 211 238 / 0.26), transparent 70%),
+    radial-gradient(16rem 14rem at 0% 100%, rgb(250 204 21 / 0.2), transparent 70%),
+    linear-gradient(180deg, #3b0f6e, #1e1150 55%, #0b3049);
+}
+:root[data-preset="multicolor"] .crew-topbar { box-shadow: inset 0 -3px 0 0 transparent; border-image: linear-gradient(90deg, #7c3aed, #db2777, #f59e0b, #16a34a, #0891b2) 1; border-bottom-width: 3px; border-bottom-style: solid; }
+:root[data-preset="multicolor"][data-style="neon"]:not([data-contrast="high"]):not([data-focus="on"]) .crew-ambient {
+  background:
+    radial-gradient(48rem 34rem at 0% 0%, color-mix(in srgb, #a855f7 26%, transparent), transparent 65%),
+    radial-gradient(44rem 34rem at 100% 0%, color-mix(in srgb, #ec4899 20%, transparent), transparent 65%),
+    radial-gradient(44rem 34rem at 100% 100%, color-mix(in srgb, #06b6d4 20%, transparent), transparent 65%),
+    radial-gradient(40rem 30rem at 0% 100%, color-mix(in srgb, #f59e0b 18%, transparent), transparent 65%),
+    var(--bg);
+}
+:root[data-preset="multicolor"][data-style="neon"] .crew-card { background-color: color-mix(in srgb, var(--surface) 94%, transparent); }
