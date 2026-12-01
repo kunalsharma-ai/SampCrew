@@ -1,4 +1,4 @@
-import { levelStylesheet } from '@crew/contracts';
+import { levelStylesheet, presetOverlayStylesheet } from '@crew/contracts';
 import { MotionBudget } from '@crew/ui';
 import type { Metadata, Viewport } from 'next';
 import { headers } from 'next/headers';
@@ -24,7 +24,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
 
 // Light or dark, and the neon (default) or classic look, as each SAMPLEDGE admin last chose on this browser.
-const themeScript = `try{var d=document.documentElement,t=localStorage.getItem('crew-theme'),s=localStorage.getItem('crew-console-style');if(t==='light'||t==='dark')d.dataset.theme=t;if(s==='classic')d.dataset.style='classic'}catch(e){}`;
+// Multicolor (the header switch, 1 December 2026) is the bright base with the Multicolor palette and colour wash.
+const themeScript = `try{var d=document.documentElement,t=localStorage.getItem('crew-theme'),s=localStorage.getItem('crew-console-style');if(t==='light'||t==='dark')d.dataset.theme=t;if(t==='multicolor'){d.dataset.theme='light';d.dataset.preset='multicolor';d.dataset.backdrop='gradient'}if(s==='classic')d.dataset.style='classic'}catch(e){}`;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // The script nonce for this request (middleware.ts); the Content Security Policy runs no inline script without it.
@@ -33,7 +34,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en" data-style="neon" data-backdrop="aurora" data-level="console" suppressHydrationWarning>
       <head>
         {/* The Console's own design system, Command Center: deep navy, graphite, electric blue and cyan. */}
-        <style id="crew-level" dangerouslySetInnerHTML={{ __html: levelStylesheet('console') }} />
+        <style id="crew-level" dangerouslySetInnerHTML={{ __html: levelStylesheet('console') + presetOverlayStylesheet('console', 'multicolor') }} />
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body>

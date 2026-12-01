@@ -574,3 +574,4 @@ export function useReloadOnFocus(reload: () => unknown, minAgeMs = 15_000) {
     }, [minAgeMs]),
   );
 }
+export { ThemeSwitch } from './theme-switch';

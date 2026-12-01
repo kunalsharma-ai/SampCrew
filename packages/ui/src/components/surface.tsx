@@ -90,7 +90,10 @@ export function StatusPill({ status }: { status: string }) {
   );
 }
 
-/** A person's photo when they have one (src), otherwise their initials on a colour picked from the name. */
+/**
+ * A person's photo when they have one (src), otherwise their initials on a colour picked from the name. The colours
+ * are OKLCH at a fixed lightness, so every hue (yellow and lime included) keeps the white initials at 4.5:1 or more.
+ */
 export function Avatar({ name, size = 32, className, src }: { name: string; size?: number; className?: string; src?: string | null }) {
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((s) => s[0]!.toUpperCase()).join('');
   const hue = [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
@@ -104,7 +107,7 @@ export function Avatar({ name, size = 32, className, src }: { name: string; size
     <span
       aria-hidden
       className={cn('inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white', className)}
-      style={{ width: size, height: size, fontSize: size * 0.38, background: `linear-gradient(135deg, hsl(${hue} 65% 55%), hsl(${(hue + 40) % 360} 70% 45%))` }}
+      style={{ width: size, height: size, fontSize: size * 0.38, background: `linear-gradient(135deg, oklch(0.52 0.15 ${hue}), oklch(0.44 0.15 ${(hue + 40) % 360}))` }}
     >
       {initials}
     </span>

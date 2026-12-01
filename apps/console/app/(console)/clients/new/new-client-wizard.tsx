@@ -42,7 +42,7 @@ export function NewClientWizard({ plans, managers }: { plans: { key: string; nam
       <ol className="flex flex-wrap gap-2" aria-label="Steps">
         {STEPS.map((s, i) => (
           <li key={s} aria-current={i === step ? 'step' : undefined} className={cn('flex items-center gap-2 rounded-full border px-3 py-1 text-[12.5px]', i === step ? 'border-accent bg-accent-subtle font-medium text-accent' : i < step ? 'border-border text-fg' : 'border-border text-fg-subtle')}>
-            <span className={cn('grid size-5 place-items-center rounded-full text-[11px]', i < step ? 'bg-success text-white' : 'bg-bg-subtle')}>{i < step ? <Check className="size-3" /> : i + 1}</span>{s}
+            <span className={cn('grid size-5 place-items-center rounded-full text-[11px]', i < step ? 'bg-success text-on-success' : 'bg-bg-subtle')}>{i < step ? <Check className="size-3" /> : i + 1}</span>{s}
           </li>
         ))}
       </ol>

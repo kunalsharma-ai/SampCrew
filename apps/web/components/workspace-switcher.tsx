@@ -11,10 +11,10 @@ const YEAR = 31_536_000;
 
 /** How each mode looks: its icon and its colours (the moving pill, the sweep and the banner). */
 const LOOK: Record<WorkspaceMode['key'], { icon: typeof Building2; pill: string; sweep: string }> = {
-  super: { icon: Building2, pill: 'from-indigo-600 via-violet-600 to-fuchsia-600', sweep: 'rgba(99,102,241,0.28)' },
-  'super-workspaces': { icon: LayoutGrid, pill: 'from-sky-600 via-blue-600 to-indigo-600', sweep: 'rgba(37,99,235,0.26)' },
-  hr: { icon: UsersRound, pill: 'from-teal-600 via-emerald-600 to-cyan-600', sweep: 'rgba(13,148,136,0.28)' },
-  'hr-myday': { icon: Sun, pill: 'from-amber-500 via-orange-500 to-rose-500', sweep: 'rgba(249,115,22,0.26)' },
+  super: { icon: Building2, pill: 'from-indigo-600 via-violet-700 to-fuchsia-700', sweep: 'rgba(99,102,241,0.28)' },
+  'super-workspaces': { icon: LayoutGrid, pill: 'from-sky-700 via-blue-700 to-indigo-600', sweep: 'rgba(37,99,235,0.26)' },
+  hr: { icon: UsersRound, pill: 'from-teal-700 via-emerald-700 to-cyan-700', sweep: 'rgba(13,148,136,0.28)' },
+  'hr-myday': { icon: Sun, pill: 'from-amber-700 via-orange-700 to-rose-700', sweep: 'rgba(249,115,22,0.26)' },
 };
 
 /** The option shown as chosen: Workspaces while a Workspaces page is open, My Day while the HR Workspace is in My Day. */
@@ -81,8 +81,16 @@ export function WorkspaceSwitcher({ modes, current, pending, onSwitch, name, pho
       if (el) setPill({ left: el.offsetLeft, width: el.offsetWidth });
     };
     measure();
+    // The buttons change width after the first paint (web fonts, the avatar, labels shown at wider screens), so the
+    // pill follows every size change; a stale pill left the chosen name white on the light track (1 December 2026).
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    if (wrap.current && ro) {
+      ro.observe(wrap.current);
+      wrap.current.querySelectorAll('[role="radio"]').forEach((b) => ro.observe(b));
+    }
     window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
+    document.fonts?.ready.then(measure).catch(() => {});
+    return () => { ro?.disconnect(); window.removeEventListener('resize', measure); };
   }, [current, modes.length]);
   if (modes.length < 2) return null;
   return (

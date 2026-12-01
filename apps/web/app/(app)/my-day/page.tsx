@@ -20,7 +20,7 @@ import type { MyDayRequests, RequestSummary } from '../requests/types';
 
 export const metadata: Metadata = { title: 'My Day' };
 
-const DECISION = { approved: { label: 'Approved', icon: Check, cls: 'bg-success text-white' }, rejected: { label: 'Rejected', icon: X, cls: 'bg-danger text-white' }, changes_requested: { label: 'Asked for changes', icon: RotateCcw, cls: 'bg-info text-white' } } as const;
+const DECISION = { approved: { label: 'Approved', icon: Check, cls: 'bg-success text-on-success' }, rejected: { label: 'Rejected', icon: X, cls: 'bg-danger text-on-danger' }, changes_requested: { label: 'Asked for changes', icon: RotateCcw, cls: 'bg-info text-on-info' } } as const;
 
 /**
  * My Day: the personal view of a Super or HR Workspace person (28 November 2026). An Employee Workspace has no My Day

@@ -97,7 +97,7 @@ export function ConsoleBell({ alerts, markSeen }: { alerts: ConsoleAlerts | null
     <div ref={box} className="relative">
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label={unseen ? `System alerts, ${unseen} new` : 'System alerts'} title="System alerts" data-testid="console-bell" className="relative rounded p-1.5 text-fg-muted hover:bg-bg-subtle hover:text-fg">
         <Bell className="size-4" aria-hidden />
-        {unseen > 0 && <span data-testid="console-bell-count" className="absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold leading-4 text-white">{unseen > 99 ? '99+' : unseen}</span>}
+        {unseen > 0 && <span data-testid="console-bell-count" className="absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold leading-4 text-on-danger">{unseen > 99 ? '99+' : unseen}</span>}
       </button>
       {open && createPortal(
         <div ref={panel} role="dialog" aria-label="System alerts" data-testid="console-bell-panel" className="fixed left-4 top-14 z-[70] w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-border bg-surface-raised shadow-pop">

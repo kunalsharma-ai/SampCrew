@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_APPEARANCE, DESIGN_LEVELS, designLevelOf, LEVEL_PRESET, THEME_PRESETS, THEME_TOKENS, appearanceAttributes, appearancePatch, appPath, buildTheme, contrast, dashboardLayoutInput,
-  normaliseAppearance, PALETTE_SWATCHES, resolveLayout, THEME_TEMPLATES, themeStylesheet,
+  normaliseAppearance, PALETTE_SWATCHES, resolveLayout, THEME_TEMPLATES, WASH, mix, themeChoiceOf, themeChoicePatch, themeStylesheet, presetOverlayStylesheet,
 } from './experience';
 
 describe('workspace design (one design system per level)', () => {
@@ -31,11 +31,11 @@ describe('workspace design (one design system per level)', () => {
 });
 
 describe('theme presets', () => {
-  it('ships the four level designs and the thirteen named presets', () => {
+  it('ships the four level designs, the thirteen named presets and Multicolor', () => {
     expect(THEME_PRESETS.map((p) => p.name)).toEqual([
       'Command Center', 'Executive', 'People Studio', 'Everyday',
       'Midnight Intelligence', 'Aurora Glass', 'Executive Pearl', 'Graphite Elite', 'Oceanic Intelligence', 'Emerald Command',
-      'Royal Amethyst', 'Sunset Fusion', 'Arctic Frost', 'Copper Executive', 'Rose Quartz', 'Monochrome Precision', 'Cyber Neon',
+      'Royal Amethyst', 'Sunset Fusion', 'Arctic Frost', 'Copper Executive', 'Rose Quartz', 'Monochrome Precision', 'Cyber Neon', 'Multicolor',
     ]);
   });
 
@@ -52,11 +52,18 @@ describe('theme presets', () => {
           expect(contrast(t['fg-muted'], t['bg-subtle'])).toBeGreaterThanOrEqual(4.5);
           expect(contrast(t['fg-subtle'], t['bg-subtle'])).toBeGreaterThanOrEqual(4.5);
           expect(contrast(t['fg-subtle'], t.surface)).toBeGreaterThanOrEqual(4.5);
+          // Page descriptions and hints sit on the neon backdrop, tinted by each theme colour.
+          for (const g of ['glow-1', 'glow-2', 'glow-3'] as const) {
+            expect(contrast(t['fg-muted'], mix(t.bg, t[g], WASH)), `fg-muted on ${g} wash`).toBeGreaterThanOrEqual(4.5);
+            expect(contrast(t['fg-subtle'], mix(t.bg, t[g], WASH)), `fg-subtle on ${g} wash`).toBeGreaterThanOrEqual(4.5);
+            if (level === 'standard') expect(contrast(t.accent, mix(t.bg, t[g], WASH)), `accent on ${g} wash`).toBeGreaterThanOrEqual(4.5);
+          }
           expect(contrast(t.accent, t['accent-subtle'])).toBeGreaterThanOrEqual(4.5);
           for (const k of ['success', 'warning', 'danger', 'info', 'ember'] as const) expect(contrast(t[k], t[`${k}-subtle`]), k).toBeGreaterThanOrEqual(4.5);
           expect(contrast(t.accent, t.surface)).toBeGreaterThanOrEqual(4.5);
           expect(contrast(t['accent-fg'], t.accent)).toBeGreaterThanOrEqual(4.5);
           expect(contrast(t.ember, t.surface)).toBeGreaterThanOrEqual(4.5);
+          for (const k of ['success', 'warning', 'danger', 'info'] as const) expect(contrast(t[`on-${k}`], t[k]), `on-${k}`).toBeGreaterThanOrEqual(4.5);
         });
       }
     }
@@ -76,6 +83,38 @@ describe('theme presets', () => {
     const t = buildTheme({ ...DEFAULT_APPEARANCE, chartPalette: 'colorblind' }, 'light');
     expect(t['chart-1']).toBe('#0072b2');
     expect(t['chart-2']).toBe('#e69f00');
+  });
+});
+
+describe('Light / Dark / Multicolor switch (Employee Workspace header)', () => {
+  it('reads the choice from the saved appearance, following the computer in system mode', () => {
+    expect(themeChoiceOf({ preset: 'workspace', mode: 'light' }, true)).toBe('light');
+    expect(themeChoiceOf({ preset: 'workspace', mode: 'dark' }, false)).toBe('dark');
+    expect(themeChoiceOf({ preset: 'workspace', mode: 'system' }, true)).toBe('dark');
+    expect(themeChoiceOf({ preset: 'everyday', mode: 'system' }, false)).toBe('light');
+    expect(themeChoiceOf({ preset: 'multicolor', mode: 'light' }, true)).toBe('multicolor');
+  });
+
+  it('saves each choice as a valid appearance update that round-trips', () => {
+    for (const from of ['workspace', 'multicolor', 'emerald'] as const) {
+      for (const choice of ['light', 'dark', 'multicolor'] as const) {
+        const patch = themeChoicePatch(choice, { preset: from });
+        expect(appearancePatch.safeParse(patch).success).toBe(true);
+        const next = normaliseAppearance({ ...DEFAULT_APPEARANCE, preset: from, ...patch });
+        expect(themeChoiceOf(next, choice === 'dark')).toBe(choice);
+      }
+    }
+    // A palette someone picked stays when they only switch between Light and Dark.
+    expect(themeChoicePatch('dark', { preset: 'emerald' })).toEqual({ mode: 'dark' });
+    expect(themeChoicePatch('light', { preset: 'multicolor' })).toEqual({ mode: 'light', preset: 'workspace', backdrop: 'aurora' });
+  });
+
+  it('gives Multicolor five different chart colours and readable text', () => {
+    for (const mode of ['light', 'dark'] as const) {
+      const t = buildTheme({ ...DEFAULT_APPEARANCE, preset: 'multicolor' }, mode);
+      expect(new Set([t['chart-1'], t['chart-2'], t['chart-3'], t['chart-4'], t['chart-5']]).size).toBe(5);
+      expect(contrast(t.fg, t.bg)).toBeGreaterThanOrEqual(7);
+    }
   });
 });
 
@@ -136,5 +175,14 @@ describe('shortcuts and dashboard layout', () => {
     expect(l.order).toContain('headcount');
     expect(l.hidden).toEqual(['notes']);
     expect(dashboardLayoutInput.safeParse({ order: ['notes', 'notes'] }).success).toBe(false);
+  });
+});
+
+describe('presetOverlayStylesheet (Console Multicolor, 1 December 2026)', () => {
+  it('scopes the Multicolor colours to the level and the preset attribute, in the bright base', () => {
+    const css = presetOverlayStylesheet('console', 'multicolor');
+    expect(css.startsWith('html:root[data-level="console"][data-preset="multicolor"]{color-scheme:light;')).toBe(true);
+    expect(css).toContain('--chart-5:#16a34a');
+    expect(css).not.toContain('prefers-color-scheme');
   });
 });

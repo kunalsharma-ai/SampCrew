@@ -49,7 +49,7 @@ export function RequestSettingsEditor({ initial, canManage, workflows }: { initi
         <div className="border-b border-border p-4"><h2 id="cats" className="text-[0.9375rem] font-semibold">Request types</h2><p className="text-xs text-fg-muted">Rename any type, switch it off to hide it for now, or delete it (Work from home too): it leaves the Request Center and the forms, and requests raised before keep their history. Fields opens the type&apos;s form to add, rename, hide or require fields. Leave cards (CL, PL, SL ...) are your <Link href="/leave/manage?tab=types" className="text-accent hover:underline">leave types</Link>.</p></div>
         <ul className="divide-y divide-border" data-testid="request-categories">
           {s.categories.filter((c) => !c.deleted).map((c) => (
-            <li key={c.key} className={cn('grid gap-3 p-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1.2fr)_auto] lg:items-center', !c.enabled && 'opacity-60')} data-testid={`category-${c.key}`}>
+            <li key={c.key} className={cn('grid gap-3 p-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1.2fr)_auto] lg:items-center', !c.enabled && 'bg-bg-subtle')} data-off={!c.enabled || undefined} data-testid={`category-${c.key}`}>
               <div className="flex min-w-0 items-center gap-3">
                 <KindTile kind={c.kind} size="sm" />
                 <div className="min-w-0 flex-1">

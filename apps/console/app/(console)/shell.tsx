@@ -1,6 +1,6 @@
 'use client';
-import type { ConsoleAlerts, ConsoleNotificationSummary, ConsoleSettings } from '@crew/contracts';
-import { Avatar, Badge, CrewLogo, HelpProvider, cn } from '@crew/ui';
+import type { ConsoleAlerts, ConsoleNotificationSummary, ConsoleSettings, ThemeChoice } from '@crew/contracts';
+import { Avatar, Badge, CrewLogo, HelpProvider, ThemeSwitch, cn } from '@crew/ui';
 import {
   Activity, Bell, BookOpen, Briefcase, Building2, ChartColumn, ChevronRight, Fingerprint, Gauge, Globe, Headset, KeyRound, LayoutGrid, LifeBuoy, Lock, LogOut, Menu, Moon, Palette, Plug, Receipt,
   ScrollText, Settings, Shield, ShieldCheck, Sun, Tag, Ticket, ToggleRight, Users, X, RefreshCw, type LucideIcon,
@@ -36,11 +36,12 @@ export function Shell({ me, nav, alerts, summary, live, branding, children }: { 
   useEffect(() => { void refresh(); }, [pathname, refresh]);
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
-  const [dark, setDark] = useState(false);
+  const [theme, setThemeChoice] = useState<ThemeChoice>('light');
   const [neon, setNeon] = useState(true);
   useEffect(() => setOpen(false), [pathname]);
   useEffect(() => {
-    setDark(document.documentElement.dataset.theme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches));
+    const d = document.documentElement.dataset;
+    setThemeChoice(d.preset === 'multicolor' ? 'multicolor' : d.theme === 'dark' || (!d.theme && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light');
     setNeon(document.documentElement.dataset.style !== 'classic');
   }, []);
   const toggleStyle = () => {
@@ -49,11 +50,13 @@ export function Shell({ me, nav, alerts, summary, live, branding, children }: { 
     try { localStorage.setItem('crew-console-style', next); } catch {}
     setNeon(!neon);
   };
-  const toggleTheme = () => {
-    const next = dark ? 'light' : 'dark';
-    document.documentElement.dataset.theme = next;
+  /** Light / Dark / Multicolor, kept on this browser like the rest of the Console's look. */
+  const chooseTheme = (next: ThemeChoice) => {
+    const d = document.documentElement.dataset;
+    d.theme = next === 'dark' ? 'dark' : 'light';
+    if (next === 'multicolor') { d.preset = 'multicolor'; d.backdrop = 'gradient'; } else { delete d.preset; d.backdrop = 'aurora'; }
     try { localStorage.setItem('crew-theme', next); } catch {}
-    setDark(!dark);
+    setThemeChoice(next);
   };
 
   const flat = useMemo(() => nav.flatMap((g) => g.items.map((i) => ({ ...i, group: g.label }))), [nav]);
@@ -92,7 +95,7 @@ export function Shell({ me, nav, alerts, summary, live, branding, children }: { 
                     <Link href={item.href} aria-current={active ? 'page' : undefined} className={cn('crew-nav-link flex items-center gap-2.5 rounded-md px-2 py-1.5 text-[13.5px]', active ? 'bg-accent-subtle font-medium text-accent' : 'text-fg-muted hover:bg-bg-subtle hover:text-fg')}>
                       <Icon className="size-4" aria-hidden />
                       <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                      {n ? <span data-testid={`console-nav-alert-${item.href.slice(1) || 'home'}`} className="inline-flex items-center gap-1 text-[11px] font-semibold text-danger tabular" aria-label={`${n} new`}><span aria-hidden className="size-1.5 rounded-full bg-danger" />{n}</span> : null}
+                      {n ? <span data-testid={`console-nav-alert-${item.href.slice(1) || 'home'}`} className="inline-flex items-center gap-1 rounded-full bg-danger px-1.5 text-[11px] font-semibold text-on-danger tabular" aria-label={`${n} new`}><span aria-hidden className="size-1.5 rounded-full bg-danger" />{n}</span> : null}
                       {!!item.badge && <span className="rounded-full bg-accent px-1.5 text-[10px] font-semibold leading-4 text-accent-fg" data-testid="nav-badge">{item.badge}</span>}
                     </Link>
                   </li>
@@ -139,7 +142,7 @@ export function Shell({ me, nav, alerts, summary, live, branding, children }: { 
           <div className="ml-auto flex items-center gap-1 md:ml-0">
             <span className="md:hidden"><CommandSearch compact hotkey={false} pages={flat.map((i) => ({ href: i.href, label: i.label, group: i.group }))} /></span>
             <NotificationBell feed={feed} />
-            <button onClick={toggleTheme} aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} title={dark ? 'Light mode' : 'Dark mode'} className="rounded-lg p-2 text-fg-muted hover:bg-bg-subtle hover:text-fg">{dark ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}</button>
+            <ThemeSwitch value={theme} onChange={chooseTheme} />
             <Badge tone="ember" className="hidden sm:inline-flex">Internal</Badge>
           </div>
         </header>

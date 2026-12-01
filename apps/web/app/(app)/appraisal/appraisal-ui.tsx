@@ -24,7 +24,7 @@ export function StageStepper({ stage }: { stage: AppraisalStageKey }) {
         const current = !done && (at === idx || (key === 'hr' && stage === 'finalized'));
         return (
           <li key={key} className="flex items-center gap-2" aria-current={current ? 'step' : undefined}>
-            <span className={cn('grid size-6 place-items-center rounded-full text-xs font-semibold', done ? 'bg-success text-white' : current ? 'bg-accent text-accent-fg ring-4 ring-accent/20' : 'bg-bg-subtle text-fg-subtle')}>{done ? '✓' : i + 1}</span>
+            <span className={cn('grid size-6 place-items-center rounded-full text-xs font-semibold', done ? 'bg-success text-on-success' : current ? 'bg-accent text-accent-fg ring-4 ring-accent/20' : 'bg-bg-subtle text-fg-subtle')}>{done ? '✓' : i + 1}</span>
             <span className={cn('text-sm', current ? 'font-semibold text-fg' : 'text-fg-muted')}>{label}</span>
             {i < steps.length - 1 && <span className="mx-1 hidden h-px w-8 bg-border sm:block" aria-hidden />}
           </li>

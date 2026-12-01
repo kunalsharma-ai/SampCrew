@@ -8,14 +8,14 @@ export const at = (iso: string | null) => (iso ? new Date(iso).toLocaleString('e
 export const EVENT: Record<RequestEventView['action'], { label: string; icon: typeof Check; cls: string }> = {
   submitted: { label: 'Submitted', icon: Send, cls: 'bg-accent text-accent-fg' },
   resubmitted: { label: 'Corrected and sent again', icon: Send, cls: 'bg-accent text-accent-fg' },
-  approved: { label: 'Approved', icon: Check, cls: 'bg-success text-white' },
-  rejected: { label: 'Rejected', icon: X, cls: 'bg-danger text-white' },
-  changes_requested: { label: 'Changes requested', icon: RotateCcw, cls: 'bg-info text-white' },
+  approved: { label: 'Approved', icon: Check, cls: 'bg-success text-on-success' },
+  rejected: { label: 'Rejected', icon: X, cls: 'bg-danger text-on-danger' },
+  changes_requested: { label: 'Changes requested', icon: RotateCcw, cls: 'bg-info text-on-info' },
   commented: { label: 'Comment', icon: MessageSquare, cls: 'bg-bg-subtle text-fg-muted' },
   cancelled: { label: 'Cancelled', icon: Ban, cls: 'bg-fg-subtle text-white' },
-  completed: { label: 'Fully approved', icon: CheckCheck, cls: 'bg-success text-white' },
-  reminded: { label: 'Approvers reminded', icon: Bell, cls: 'bg-warning text-white' },
-  cancellation_requested: { label: 'Cancellation requested', icon: Ban, cls: 'bg-warning text-white' },
+  completed: { label: 'Fully approved', icon: CheckCheck, cls: 'bg-success text-on-success' },
+  reminded: { label: 'Approvers reminded', icon: Bell, cls: 'bg-warning text-on-warning' },
+  cancellation_requested: { label: 'Cancellation requested', icon: Ban, cls: 'bg-warning text-on-warning' },
   emailed: { label: 'Approval emailed (for records)', icon: Mail, cls: 'bg-[#7c3aed] text-white' },
 };
 

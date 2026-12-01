@@ -4,6 +4,7 @@ import { ScaledText as RNText } from './scaled';
 import { type HelpKey, MOBILE_HELP } from '../lib/help';
 import { useAppearanceTheme } from '../lib/appearance';
 import { alpha } from '../lib/theme';
+import { ThemeSwitch } from './theme-switch';
 
 export type HelpKind = 'screen' | 'section' | 'field';
 
@@ -84,11 +85,15 @@ export function HelpTip({ help, custom, kind = 'section', testID }: { help?: Hel
   );
 }
 
-/** Screen options that put the screen's "i" icon in the header, for Stack and Tabs screens. */
-export function screenHelp(help: HelpKey) {
+/**
+ * Screen options that put the screen's "i" icon in the header, for Stack and Tabs screens. The main tabs also carry
+ * the Light / Dark / Multicolor switch (1 December 2026).
+ */
+export function screenHelp(help: HelpKey, opts: { theme?: boolean } = {}) {
   return {
     headerRight: () => (
-      <View style={{ marginRight: 14 }}>
+      <View style={{ marginRight: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        {opts.theme && <ThemeSwitch />}
         <HelpTip help={help} kind="screen" />
       </View>
     ),

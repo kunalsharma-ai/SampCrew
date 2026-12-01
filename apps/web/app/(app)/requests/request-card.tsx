@@ -32,7 +32,7 @@ export function RequestCard({ r, activity = false }: { r: RequestView; activity?
                 <li key={a.membershipId} className="relative" title={`${a.name} (${a.levelLabel}): ${a.status.replace('_', ' ')}`}>
                   <Avatar name={a.name} size={26} />
                   <span className={cn('absolute -bottom-0.5 -right-0.5 inline-flex size-3.5 items-center justify-center rounded-full ring-2 ring-surface',
-                    a.status === 'approved' ? 'bg-success text-white' : a.status === 'rejected' ? 'bg-danger text-white' : a.status === 'changes_requested' ? 'bg-info text-white' : a.status === 'pending' ? 'bg-warning' : 'bg-fg-subtle')}>
+                    a.status === 'approved' ? 'bg-success text-on-success' : a.status === 'rejected' ? 'bg-danger text-on-danger' : a.status === 'changes_requested' ? 'bg-info text-on-info' : a.status === 'pending' ? 'bg-warning' : 'bg-fg-subtle')}>
                     {a.status === 'approved' ? <Check className="size-2.5" strokeWidth={3} /> : a.status === 'rejected' ? <X className="size-2.5" strokeWidth={3} /> : a.status === 'changes_requested' ? <RotateCcw className="size-2" strokeWidth={3} /> : null}
                   </span>
                 </li>

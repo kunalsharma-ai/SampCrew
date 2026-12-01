@@ -43,7 +43,7 @@ export function SetupPrompt({ steps }: { steps: { done: boolean; label: string; 
               <li key={s.href}>
                 <button type="button" disabled={pending} onClick={() => open(s.href)} data-testid="setup-prompt-step"
                   className={cn('flex w-full items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left text-[0.8125rem] transition-colors', s.done ? 'border-success/30 bg-success-subtle/50 text-fg-muted' : 'border-border hover:border-accent hover:bg-accent-subtle')}>
-                  <span className={cn('grid size-4 shrink-0 place-items-center rounded-full border', s.done ? 'border-success bg-success text-white' : 'border-border-strong')}>{s.done && <Check className="size-3" aria-hidden />}</span>
+                  <span className={cn('grid size-4 shrink-0 place-items-center rounded-full border', s.done ? 'border-success bg-success text-on-success' : 'border-border-strong')}>{s.done && <Check className="size-3" aria-hidden />}</span>
                   <span className={cn('flex-1', s.done && 'line-through')}>{s.label}</span>
                 </button>
               </li>

@@ -453,18 +453,18 @@ function PhonePreview({ app }: { app: ReturnType<typeof resolveMobileApp> }) {
   return (
     <div className="mx-auto w-full max-w-[17rem]" data-testid="phone-preview">
       <div className="overflow-hidden rounded-[2rem] border-[6px] border-[#16122e] bg-[#f5f3ff] shadow-xl dark:bg-[#0f0b24]">
-        <div className="bg-gradient-to-br from-[#5b3df5] via-[#7c4dff] to-[#c04df5] px-4 pb-4 pt-5 text-white">
-          <div className="flex items-center justify-between text-[0.625rem] opacity-80"><span>9:41</span><Smartphone className="size-3" aria-hidden /></div>
+        <div className="bg-gradient-to-br from-[#4c2fd6] via-[#6131e0] to-[#8e24b8] px-4 pb-4 pt-5 text-white">
+          <div className="flex items-center justify-between text-[0.625rem] opacity-95"><span>9:41</span><Smartphone className="size-3" aria-hidden /></div>
           <div className="mt-3 flex items-center justify-between">
             <div>
-              <div className="text-xs opacity-80">Good morning,</div>
+              <div className="text-xs opacity-95">Good morning,</div>
               <div className="text-sm font-semibold">Your name</div>
-              <div className="text-[0.625rem] opacity-80">{app.levelLabel}</div>
+              <div className="text-[0.625rem] opacity-95">{app.levelLabel}</div>
             </div>
             <span className="relative flex size-8 items-center justify-center rounded-full bg-white/20"><Bell className="size-4" aria-hidden />{byKey.has('notifications') && <span className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-[#ff5c8a]" />}</span>
           </div>
-          {app.welcome && <div className="mt-2 text-[0.6875rem] opacity-90">{app.welcome}</div>}
-          {byKey.get('home')?.features.includes('search') && <div className="mt-3 flex items-center gap-1.5 rounded-lg bg-white/15 px-2 py-1.5 text-[0.625rem] opacity-90"><Search className="size-3" aria-hidden />Search</div>}
+          {app.welcome && <div className="mt-2 text-[0.6875rem] opacity-95">{app.welcome}</div>}
+          {byKey.get('home')?.features.includes('search') && <div className="mt-3 flex items-center gap-1.5 rounded-lg bg-black/20 px-2 py-1.5 text-[0.625rem]"><Search className="size-3" aria-hidden />Search</div>}
         </div>
         <div className="grid gap-2 p-3">
           {app.quickActions.length > 0 && (

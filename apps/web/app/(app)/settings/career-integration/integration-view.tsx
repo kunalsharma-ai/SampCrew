@@ -121,7 +121,7 @@ export function IntegrationView({ ctx, settings, access, log, tab }: { ctx: Care
         <ul className="flex w-max min-w-full gap-1 rounded-xl border border-border bg-bg-elevated p-1">
           {TABS.map(([k, label]) => (
             <li key={k}><button type="button" onClick={() => setCurrent(k)} aria-current={current === k ? 'page' : undefined}
-              className={`whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-medium ${current === k ? 'bg-accent text-accent-fg' : 'text-fg-muted hover:bg-bg-subtle hover:text-fg'}`}>{label}{k === 'log' && settings.counts.failed ? <span className="ml-1.5 rounded-full bg-danger px-1.5 text-xs text-white">{settings.counts.failed}</span> : null}</button></li>
+              className={`whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-medium ${current === k ? 'bg-accent text-accent-fg' : 'text-fg-muted hover:bg-bg-subtle hover:text-fg'}`}>{label}{k === 'log' && settings.counts.failed ? <span className="ml-1.5 rounded-full bg-danger px-1.5 text-xs text-on-danger">{settings.counts.failed}</span> : null}</button></li>
           ))}
         </ul>
       </nav>

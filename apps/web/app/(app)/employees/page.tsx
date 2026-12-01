@@ -1,5 +1,5 @@
 import { type CustomFieldDefinition, EMPLOYEE_COLUMNS_CATALOGUE, EMPLOYEE_SORTS, type EmployeeFilterCounts, type EmployeeFilterDropdown, type EmployeeFiltersView, FILTER_OPTION_ID, pickedOption, type SavedView, type ViewState, type WorkspaceLimits, workspaceLimitMessage } from '@crew/contracts';
-import { PageHeader } from '@crew/ui';
+import { Alert, PageHeader } from '@crew/ui';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import type { CompensationSettings, EmployeeFormSettings } from '@crew/contracts';
@@ -125,9 +125,9 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
     <>
       <PageHeader title="Employees" description={`Employee records with job history, leave and documents. Showing: ${note}`} />
       {importOff && (
-        <p className="mb-4 rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-[0.8125rem] text-amber-900 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-100" data-testid="import-employees-off">
+        <Alert tone="warning" className="mb-4" data-testid="import-employees-off">
           Import employees is not switched on for your HR Workspace. Your Super Workspace can add it in Workspaces, HR Workspaces, your HR Workspace, Features: Data import.
-        </p>
+        </Alert>
       )}
       <ModuleOverview module="employees" actions={allowed(me, [
         { label: 'Add employee', href: '/employees?create=employee', icon: 'user-plus', permission: 'employees:create' },

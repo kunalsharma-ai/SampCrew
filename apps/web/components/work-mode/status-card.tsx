@@ -13,9 +13,9 @@ import { DEFAULT_LABELS, HoursSplit } from './parts';
 
 const THEME: Record<WorkModeStateKey | 'none', { ring: string; glow: string; icon: typeof Building2; chip: string }> = {
   office: { ring: 'from-accent/25 via-accent/5 to-transparent', glow: 'bg-accent', icon: Building2, chip: 'bg-accent text-accent-fg' },
-  remote: { ring: 'from-success/25 via-success/5 to-transparent', glow: 'bg-success', icon: Home, chip: 'bg-success text-white' },
+  remote: { ring: 'from-success/25 via-success/5 to-transparent', glow: 'bg-success', icon: Home, chip: 'bg-success text-on-success' },
   hybrid: { ring: 'from-ember/25 via-ember/5 to-transparent', glow: 'bg-ember', icon: Repeat, chip: 'bg-ember text-white' },
-  pending_verification: { ring: 'from-warning/25 via-warning/5 to-transparent', glow: 'bg-warning', icon: ShieldQuestion, chip: 'bg-warning text-white' },
+  pending_verification: { ring: 'from-warning/25 via-warning/5 to-transparent', glow: 'bg-warning', icon: ShieldQuestion, chip: 'bg-warning text-on-warning' },
   none: { ring: 'from-bg-subtle via-transparent to-transparent', glow: 'bg-fg-subtle', icon: Sparkles, chip: 'bg-bg-subtle text-fg' },
 };
 

@@ -1,7 +1,7 @@
 'use client';
-import { DEFAULT_APPEARANCE, DELETE_AREAS, isSuperPersonalPage, FEATURE_ACTION_KEYS, NOTIFICATION_NAV, buildTheme, designLevelOf, presetChoices, workspaceLevelLabel, type Appearance, type AppearancePatch, type MemberPreferences, type WorkView, dashboardName } from '@crew/contracts';
+import { DEFAULT_APPEARANCE, DELETE_AREAS, isSuperPersonalPage, FEATURE_ACTION_KEYS, NOTIFICATION_NAV, buildTheme, designLevelOf, presetChoices, themeChoiceOf, themeChoicePatch, workspaceLevelLabel, type Appearance, type AppearancePatch, type MemberPreferences, type WorkView, dashboardName } from '@crew/contracts';
 import { PagePending } from '@/components/page-pending';
-import { AutoHelp, Avatar, Badge, CrewLogo, Dialog, HelpProvider, Kbd, cn } from '@crew/ui';
+import { AutoHelp, Avatar, Badge, CrewLogo, Dialog, HelpProvider, Kbd, ThemeSwitch, cn } from '@crew/ui';
 import {
   Bell, Building2, CalendarDays, Check, ChevronDown, ChevronsUpDown, Contact, CreditCard, Home, Inbox, KeyRound, LifeBuoy, ListChecks, LogOut, Menu, Monitor, Moon, ScrollText, Search,
   Settings, Shield, SlidersHorizontal, Sun, Users, X, Clock, CalendarClock, UsersRound, Timer, Fingerprint, Briefcase, UserSearch, MessageSquare,
@@ -338,8 +338,11 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
                   removed (30 November 2026); the bottom-right corner is the chat. */}
               {punchable && <HeaderPunch />}
               {notifications && <span data-tour="notifications" className="contents"><NotificationBell /></span>}
-              {/* On a phone the theme moves to the account menu's Appearance, so the switcher fits. */}
-              {!employeeLevel && <span className="hidden sm:contents"><ThemeMenu /></span>}
+              {/* Every level has Light / Dark / Multicolor right in the header (1 December 2026). The Super and HR
+                  Workspaces also keep the full theme menu (palettes, Themes & Templates) on wider screens. */}
+              {/* With the workspace switcher in the header, a phone shows only the chosen theme (tap for the next). */}
+              <HeaderThemeSwitch compact={modes.length >= 2} />
+              {designLevel !== 'employee' && <span className="hidden md:contents"><ThemeMenu /></span>}
               <HeaderUser me={me} />
             </div>
           </header>
@@ -693,6 +696,30 @@ export function PresetSwatch({ preset, mode, size = 'sm' }: { preset: string; mo
       <span className="absolute inset-0" style={{ background: `conic-gradient(from 200deg, ${t['glow-1']}, ${t['glow-2']}, ${t['glow-3']}, ${t['glow-1']})`, clipPath: 'polygon(50% 0, 100% 0, 100% 100%, 50% 100%)' }} />
     </span>
   );
+}
+
+/** Whether the computer is set to dark, kept up to date when it changes. */
+function useSystemDark() {
+  const [dark, setDark] = useState(false);
+  useEffect(() => {
+    const m = window.matchMedia?.('(prefers-color-scheme: dark)');
+    if (!m) return;
+    setDark(m.matches);
+    const on = (e: MediaQueryListEvent) => setDark(e.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  return dark;
+}
+
+/**
+ * Light / Dark / Multicolor in the header of every workspace (Employee Workspace 1 December 2026, then every level the
+ * same day, Kunal). The choice is saved to the person's appearance, so it follows them to every device and the phone app.
+ */
+function HeaderThemeSwitch({ compact }: { compact: boolean }) {
+  const { appearance, update } = useExperience();
+  const current = themeChoiceOf(appearance, useSystemDark());
+  return <ThemeSwitch value={current} compact={compact} onChange={(choice) => void update(themeChoicePatch(choice, appearance))} />;
 }
 
 function ThemeMenu() {
