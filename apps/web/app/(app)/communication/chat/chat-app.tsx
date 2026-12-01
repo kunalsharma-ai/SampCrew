@@ -2,7 +2,7 @@
 import { CHAT_REACTIONS, senderLine, type ChatMessageView, type CommFile, type ConversationView } from '@crew/contracts';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Input, Select, Textarea, cn } from '@crew/ui';
 import { BellOff, Check, CheckCheck, FileText, Headset, LogOut, MessagesSquare, Paperclip, Pencil, Plus, Search, Send, SmilePlus, Trash2, Users, X } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRefreshOn } from '@/components/live';

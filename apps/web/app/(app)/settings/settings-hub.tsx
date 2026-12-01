@@ -1,7 +1,7 @@
 'use client';
 import { Card, EmptyState, Input } from '@crew/ui';
 import { ChevronDown, ChevronRight, Circle, Search } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useState } from 'react';
 import { ICONS } from '@/lib/icons';
 import type { SettingsCategory } from '@/lib/settings-hub';

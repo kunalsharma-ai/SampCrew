@@ -1146,17 +1146,17 @@ input[data-calendar]::-webkit-calendar-picker-indicator {
   .wi-aurora { animation: wi-aurora 6s ease-in-out infinite alternate; }
   .wi-ring { animation: wi-ring 2.6s cubic-bezier(.2, .7, .3, 1) infinite; animation-delay: calc(var(--i) * .8s); }
   .wi-orbit { animation: wi-spin 14s linear infinite; }
-  .wi-orbit i { animation: wi-orbit-in 900ms cubic-bezier(.2, 1.3, .4, 1) both; animation-delay: calc(.2s + var(--i) * 60ms); }
+  .wi-orbit i { animation: wi-orbit-in 600ms cubic-bezier(.2, 1.3, .4, 1) both; animation-delay: calc(.1s + var(--i) * 30ms); }
   .wi-rain i { animation: wi-rain 2.6s linear infinite; animation-delay: calc(.4s + var(--d)); }
   .wi-logo { animation: wi-rise 600ms cubic-bezier(.2, 1.2, .4, 1) both; }
   .wi-hello { animation: wi-rise 600ms 150ms ease-out both; }
-  .wi-ch { animation: wi-ch 700ms cubic-bezier(.2, 1.4, .4, 1) both; animation-delay: calc(.28s + var(--i) * 55ms); }
-  .wi-to { animation: wi-rise 600ms 700ms ease-out both; }
-  .wi-kicker { animation: wi-rise 600ms 880ms ease-out both; }
-  .wi-progress { animation: wi-rise 500ms 1s ease-out both; }
-  .wi-bar span { animation: wi-bar 2.6s .35s cubic-bezier(.4, 0, .2, 1) both; }
+  .wi-ch { animation: wi-ch 500ms cubic-bezier(.2, 1.4, .4, 1) both; animation-delay: calc(.15s + var(--i) * 30ms); }
+  .wi-to { animation: wi-rise 450ms 350ms ease-out both; }
+  .wi-kicker { animation: wi-rise 450ms 450ms ease-out both; }
+  .wi-progress { animation: wi-rise 400ms 500ms ease-out both; }
+  .wi-bar span { animation: wi-bar 1.2s .2s cubic-bezier(.4, 0, .2, 1) both; }
   .wi-step { animation: wi-rise 380ms ease-out both; }
-  .wi-skip { animation: wi-rise 400ms 1.1s ease-out both; }
+  .wi-skip { animation: wi-rise 300ms .5s ease-out both; }
 }
 @keyframes wi-aurora { from { transform: translate3d(-3%, -2%, 0) rotate(-4deg) scale(1); } to { transform: translate3d(3%, 2%, 0) rotate(5deg) scale(1.08); } }
 @keyframes wi-ring { 0% { transform: scale(.25); opacity: .9; } 100% { transform: scale(1.6); opacity: 0; } }

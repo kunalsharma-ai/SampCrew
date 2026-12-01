@@ -1,7 +1,7 @@
 import { ModuleNotices } from '@/components/module-notices';
 import { buttonClass, PageHeader } from '@crew/ui';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { allowed, ModuleOverview } from '@/components/module-overview';
 import { load } from '@/lib/api';
 import type { Me } from '@/lib/types';

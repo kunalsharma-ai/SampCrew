@@ -1,7 +1,7 @@
 'use client';
 import { Alert, Badge, Button, Card, CardBody, CardHeader, PageHeader, Textarea, cn } from '@crew/ui';
 import { ArrowLeft, Check, FileText, X } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { useRefreshOn } from '@/components/live';

@@ -1,13 +1,13 @@
 'use client';
 import { Alert, Badge, Button, Card, CardBody, CardHeader, Dialog, EmptyState, Field, Input, Select, StatusPill, Table, TBody, TD, TH, THead, TR, Textarea } from '@crew/ui';
 import { CalendarCheck, ChevronLeft, ChevronRight, LogIn, LogOut, MapPin, Plus, Trash2 } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { clock, dayLabel, hm, SOURCE_LABEL, RISK_FLAG_LABEL } from '@/lib/time';
 import type { AttendanceDay, AttendanceMonth, AttendanceToday } from '@/lib/types';
-import { cancelCorrectionAction, correctionAction, overtimeAction, punchAction } from './actions';
-import { punchLocation } from '@/lib/locate';
+import { cancelCorrectionAction, correctionAction, overtimeAction } from './actions';
+import { punch as punchNow, useAttendanceToday } from '@/lib/attendance-live';
 import { WorkModeStatusCard } from '@/components/work-mode/status-card';
 import { ModeBadge, hoursLabel } from '@/components/work-mode/parts';
 
@@ -17,7 +17,8 @@ export function TodayCard({ today }: { today: AttendanceToday }) {
 }
 
 /** Office / home attendance on: the big status card, then today's punches with where each one was. */
-function WorkModeToday({ today }: { today: AttendanceToday }) {
+function WorkModeToday({ today: rendered }: { today: AttendanceToday }) {
+  const today = useAttendanceToday(rendered).today ?? rendered;
   const tz = today.timeZone;
   return (
     <div className="grid gap-3">
@@ -38,32 +39,32 @@ function WorkModeToday({ today }: { today: AttendanceToday }) {
   );
 }
 
-function ClassicTodayCard({ today }: { today: AttendanceToday }) {
+function ClassicTodayCard({ today: rendered }: { today: AttendanceToday }) {
   const router = useRouter();
-  const [pending, start] = useTransition();
+  const [, startRefresh] = useTransition();
+  // The shared reading: the punch shows at once, here and in the top bar.
+  const { today: live, saving } = useAttendanceToday(rendered);
+  const today = live ?? rendered;
+  const pending = Boolean(saving);
   const [notice, setNotice] = useState<{ tone: 'success' | 'warning' | 'danger'; text: string } | null>(null);
   const tz = today.timeZone;
   const next = today.nextDirection;
   const offDay = today.dayType !== 'working';
-  const punch = () => start(async () => {
+  const punch = async () => {
     setNotice(null);
-    const { where, refused } = await punchLocation(today);
-    if (refused) {
-      setNotice({ tone: 'danger', text: refused });
-      return;
-    }
-    const r = await punchAction({ ...where, direction: next });
-    if (!r.ok) setNotice({ tone: 'danger', text: r.message });
+    const r = await punchNow(next);
+    if (!r.ok) setNotice({ tone: 'danger', text: r.message ?? 'The punch was not saved.' });
     else {
-      const p = r.data!.punch;
+      const p = r.punch!;
       const outside = p.geofence === 'outside';
       setNotice({
         tone: outside ? 'warning' : 'success',
         text: `Punched ${p.direction}.${outside ? ` You appear to be about ${p.distanceM} m from your workplace; this is recorded on the punch.` : ''}`,
       });
-      router.refresh();
+      // The month's table comes from the server: it catches up in the background.
+      startRefresh(() => router.refresh());
     }
-  });
+  };
   return (
     <Card>
       <CardHeader
@@ -80,7 +81,7 @@ function ClassicTodayCard({ today }: { today: AttendanceToday }) {
         {today.locked && <Alert tone="info">Today is in a period locked for payroll, so punching is paused. Ask HR if this is unexpected.</Alert>}
         <div className="flex flex-wrap items-center gap-3">
           {today.allowed.web ? (
-            <Button size="lg" onClick={punch} loading={pending} disabled={today.locked} data-feature="attendance_basic.web_punch">
+            <Button size="lg" onClick={() => void punch()} loading={pending} disabled={today.locked} data-feature="attendance_basic.web_punch">
               {next === 'in' ? <LogIn className="size-4" /> : <LogOut className="size-4" />} Punch {next}
             </Button>
           ) : (

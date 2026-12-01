@@ -2,7 +2,7 @@
 import { HR_WORKSPACE_KIND_LABEL, HR_WORKSPACE_KINDS, type HierarchyOverview, type HrWorkspaceSummary, type WorkspaceLimits } from '@crew/contracts';
 import { Alert, Badge, Button, Card, CardBody, CardHeader, Checkbox, Dialog, EmptyState, Field, Input, Select, Stat, Textarea } from '@crew/ui';
 import { Building2, ChevronRight, Network, Plus, Users } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
 import { WorkspaceLimitsCard } from '@/components/workspace-limits';

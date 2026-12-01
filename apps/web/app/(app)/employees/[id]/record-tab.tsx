@@ -2,7 +2,7 @@
 import { WORK_STATUSES, WORK_STATUS_LABEL, type EmployeeRecord, type RecordItem } from '@crew/contracts';
 import { Alert, Button, Card, CardBody, CardHeader, Field, Input, Select, Textarea, cn } from '@crew/ui';
 import { CheckCircle2, Circle, Pencil, Upload } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { saveEmployeeRecordAction } from '../actions';

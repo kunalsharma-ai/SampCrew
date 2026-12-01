@@ -52,6 +52,15 @@ export interface RequestContext {
   ip?: string;
   userAgent?: string;
   actor?: TenantActor | PlatformActor;
+  /** Database work done for this request (Server-Timing header and the slow request log). */
+  timing?: DbTiming;
+}
+
+/** How many transactions and database commands a request ran, and how long its transactions took in total. */
+export interface DbTiming {
+  transactions: number;
+  commands: number;
+  ms: number;
 }
 
 const storage = new AsyncLocalStorage<RequestContext>();

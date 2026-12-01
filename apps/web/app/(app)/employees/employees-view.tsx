@@ -2,7 +2,7 @@
 import type { CustomFieldDefinition, EmployeeFilterCounts, EmployeeFilterDropdown, EmployeeFilterDropdownView, SavedView, ViewState } from '@crew/contracts';
 import { Alert, Avatar, Button, Card, type DataColumn, DataTable, EmptyState, Input, buttonClass } from '@crew/ui';
 import { Contact, Copy, Download, FilePen, Search, SlidersHorizontal, Trash2, UserPlus, X } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { RoleTags } from '@/components/role-tags';

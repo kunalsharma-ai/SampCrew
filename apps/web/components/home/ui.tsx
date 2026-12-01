@@ -2,7 +2,7 @@
 import { ATTENTION_LABEL, type AttentionLevel, type HomeAction } from '@crew/contracts';
 import { AutoHelp, Card, CardHeader, Skeleton, cn } from '@crew/ui';
 import { AlertOctagon, AlertTriangle, ArrowRight, BellRing, CheckCircle2, Info, PartyPopper, RefreshCw } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { useServerNow } from '@/lib/server-clock';

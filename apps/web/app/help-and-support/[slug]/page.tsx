@@ -2,7 +2,7 @@ import { HELP_KIND_LABEL, type PublicHelpArticle } from '@crew/contracts';
 import { HelpBody } from '@crew/ui';
 import { ArrowLeft, ArrowRight, LogIn } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { notFound } from 'next/navigation';
 import { api, ApiError } from '@/lib/api';
 import { HelpLineIcon } from '../icons';

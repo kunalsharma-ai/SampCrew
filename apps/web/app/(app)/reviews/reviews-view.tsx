@@ -1,7 +1,7 @@
 'use client';
 import { Badge, Card, CardHeader, EmptyState, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { MessagesSquare } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { CYCLE_STATUS, CYCLE_TONE, FEEDBACK_STATUS, FEEDBACK_TONE, PART_STATUS } from '../talent/labels';
 import type { FeedbackListItem, ReviewListItem } from '../talent/types';
 import { PersonTags } from '@/components/person-tags';

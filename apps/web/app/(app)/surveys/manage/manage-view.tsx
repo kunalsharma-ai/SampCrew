@@ -1,7 +1,7 @@
 'use client';
 import { Badge, Button, Card, CardHeader, EmptyState, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { ClipboardList, Plus } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useState } from 'react';
 import type { Department, LegalEntity } from '@/lib/types';
 import { SURVEY_STATUS, SURVEY_TONE } from '../../talent/labels';

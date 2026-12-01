@@ -1,6 +1,6 @@
 import { buttonClass, PageHeader } from '@crew/ui';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { redirect } from 'next/navigation';
 import { load, loadOptional } from '@/lib/api';
 import type { Department, Designation, Employee, FullProfile, LegalEntity, Location, Me, Page } from '@/lib/types';

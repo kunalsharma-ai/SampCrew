@@ -2,7 +2,7 @@ import { IMPORT_JOB_STATUS_LABEL, type ImportJobView, type ImportTypeInfo, MASTE
 import { Badge, buttonClass, Card, CardBody, CardHeader, EmptyState, PageHeader, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { Building2, Download, FileSpreadsheet, ListTree, Network, UserPlus, Users, BriefcaseBusiness, Contact } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import { STATUS_TONE } from './status';
 

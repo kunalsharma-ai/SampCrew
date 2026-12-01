@@ -1,7 +1,7 @@
 'use client';
 import { automation } from '@crew/contracts';
 import { Alert, Badge, Button, Card, CardBody, CardHeader, Field, Input, Select } from '@crew/ui';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useState, useTransition } from 'react';
 import { useRunner } from '../../recruitment/use-runner';
 import { testWorkflowAction, workflowStatusAction } from '../actions';

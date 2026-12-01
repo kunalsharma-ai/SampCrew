@@ -2,7 +2,7 @@
 import { WORKSPACE_PERMISSION_LEVEL_LABEL, type WorkspacePermissionsView } from '@crew/contracts';
 import { Alert, Badge, Button, Card, Input, Select, Switch } from '@crew/ui';
 import { ChevronDown, ChevronRight, Lock, Search } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
 import { saveTemplateAction, saveWorkspacePermissionsAction } from './actions';

@@ -1,7 +1,8 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@crew/ui';
-import { idleLogoutAction, sessionActivityAction } from '@/app/(app)/shell-actions';
+import { idleLogoutAction } from '@/app/(app)/shell-actions';
+import { signalActivity } from '@/lib/shell-signal';
 
 const KEY = 'crew-last-activity';
 const EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart', 'mousemove', 'scroll'] as const;
@@ -32,7 +33,7 @@ export function IdleWatch({ minutes }: { minutes: number | null | undefined }) {
     } catch { /* storage blocked: this tab's own clock is used */ }
     if (now - lastBeat.current > 60_000) {
       lastBeat.current = now;
-      void sessionActivityAction();
+      void signalActivity();
     }
   }, []);
 

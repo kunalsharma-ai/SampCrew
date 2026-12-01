@@ -4,7 +4,7 @@ import {
   AlarmClock, ArrowRight, Baby, Briefcase, CalendarClock, CalendarHeart, CalendarPlus, ClipboardCheck, HeartPulse, House,
   LogOut, MessageSquarePlus, Palmtree, PlaneTakeoff, Repeat, Siren, SunMedium, Sparkles, Wallet, type LucideIcon,
 } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import type { CSSProperties } from 'react';
 import type { RequestOptions } from './types';
 

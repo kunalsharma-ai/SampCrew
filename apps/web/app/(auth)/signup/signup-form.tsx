@@ -1,6 +1,6 @@
 'use client';
 import { Alert, Button, Checkbox, Field, Input, PasswordInput, Select } from '@crew/ui';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useState, useTransition } from 'react';
 import { signupAction } from '../actions';
 

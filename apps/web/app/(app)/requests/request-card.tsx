@@ -2,7 +2,7 @@ import type { RequestView } from '@crew/contracts';
 import { requestDateLabel } from '@crew/contracts';
 import { Avatar, cn } from '@crew/ui';
 import { ArrowRight, Check, ChevronDown, MessageSquareQuote, RotateCcw, X } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { KindTile, StatusChip } from './kind-visual';
 import { at, EVENT, Progress } from './request-timeline';
 

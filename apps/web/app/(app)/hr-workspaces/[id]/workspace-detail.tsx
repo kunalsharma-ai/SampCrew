@@ -2,7 +2,7 @@
 import { HR_WORKSPACE_KIND_LABEL, HR_WORKSPACE_KINDS, PLATFORM_LEVEL_LABEL, type ConfigVersionRow, type HierarchyMemberRow, type HrWorkspaceDetail, type TransferRow } from '@crew/contracts';
 import { Alert, Badge, Button, Card, CardBody, CardHeader, Checkbox, Dialog, EmptyState, Field, Input, Select, Stat, Switch, Table, TBody, TD, Textarea, TH, THead, TR, cn } from '@crew/ui';
 import { ArrowRightLeft, Layers, Search, ShieldCheck, UserPlus, Users } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
 import { assignToHrWorkspaceAction, setHrWorkspaceAdminsAction, setHrWorkspacePermissionsAction, setHrWorkspaceStatusAction, setMemberModulesAction, transferEmployeeAction, updateHrWorkspaceAction } from '../actions';

@@ -1,5 +1,5 @@
 import { cn } from '@crew/ui';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 
 const TABS = [
   { key: 'overview', href: '/communication', label: 'Overview', hr: true },

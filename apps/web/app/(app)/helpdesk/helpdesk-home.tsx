@@ -1,7 +1,7 @@
 'use client';
 import { Alert, Badge, Button, Card, CardBody, CardHeader, Dialog, EmptyState, Field, FormFieldRules, Input, Select, Table, TBody, TD, TH, THead, TR, Textarea } from '@crew/ui';
 import { BookOpen, LifeBuoy } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { extrasBody, FormExtraInputs } from '@/components/form-extras';

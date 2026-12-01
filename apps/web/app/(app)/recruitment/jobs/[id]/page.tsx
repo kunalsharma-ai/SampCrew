@@ -1,7 +1,7 @@
 import type { RequisitionSkills, SkillCatalogueEntry } from '@crew/contracts';
 import { PageHeader } from '@crew/ui';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load, loadOptional } from '@/lib/api';
 import type { Department, LegalEntity, Location, Pipeline, RecruitPerson, RequisitionDetail } from '@/lib/types';
 import { JobSkills } from './job-skills';

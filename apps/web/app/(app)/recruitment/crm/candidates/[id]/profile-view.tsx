@@ -5,7 +5,7 @@ import {
 } from '@crew/contracts';
 import { Alert, Avatar, Badge, Button, buttonClass, Card, CardBody, CardHeader, Checkbox, Dialog, EmptyState, Field, Input, Select, Textarea } from '@crew/ui';
 import { Archive, CalendarPlus, Camera, Download, Eye, FileText, Pencil, PhoneCall, Plus, Share2, Trash2, Upload } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRef, useState } from 'react';
 import { useRunner } from '../../../use-runner';
 import {

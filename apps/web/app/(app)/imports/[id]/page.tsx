@@ -1,7 +1,7 @@
 import { IMPORT_TYPE_INFO, type ImportJobView, MASTER_LIST_INFO } from '@crew/contracts';
 import { PageHeader } from '@crew/ui';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { notFound } from 'next/navigation';
 import { load, loadOptional, loadSession } from '@/lib/api';
 import type { Me } from '@/lib/types';

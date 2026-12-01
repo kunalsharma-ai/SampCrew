@@ -74,7 +74,8 @@ interface SessionValue {
   unlock(): Promise<{ ok: boolean; message?: string }>;
   refreshMe(): Promise<void>;
   setDevice(d: Device): void;
-  punch(draft: PunchDraft): Promise<FlushOutcome>;
+  /** Queues a punch (dated `waitedMs` before now: when the button was pressed) and sends it. */
+  punch(draft: PunchDraft, waitedMs?: number): Promise<FlushOutcome>;
   sync(): Promise<FlushOutcome | null>;
   dismissRefused(sequence: number): Promise<void>;
 }
@@ -307,10 +308,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       deviceRef.current = d;
       setDevice(d);
     },
-    async punch(draft) {
+    async punch(draft, waitedMs = 0) {
       const o = outbox.current;
       if (!o) throw new ApiError(401, 'signed_out', 'Please sign in again.');
-      await o.add(draft);
+      await o.add(draft, waitedMs);
       await loadQueue();
       return (await sync()) ?? { accepted: 0, duplicates: 0, refused: [], remaining: 0 };
     },

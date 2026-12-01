@@ -1,7 +1,7 @@
 'use client';
 import { Alert, Badge, Button, Card, CardBody, Dialog, EmptyState, Field, FormFieldRules, Input, Select, Stat, Table, TBody, TD, TH, THead, TR, Textarea } from '@crew/ui';
 import { Inbox, Search } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, useTransition } from 'react';
 import { extrasBody, FormExtraInputs } from '@/components/form-extras';

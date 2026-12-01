@@ -2,7 +2,7 @@
 import { BGV_CHECK_LABEL, BGV_CHECK_TYPES, BGV_STATUS_LABEL } from '@crew/contracts';
 import { Alert, Badge, Button, buttonClass, Card, CardBody, Checkbox, DatePicker, Dialog, EmptyState, Field, Input, Select, Stat, Table, TBody, TD, TH, THead, TR, Textarea } from '@crew/ui';
 import { Download, Search, ShieldCheck } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { createCaseAction, searchEmployeesAction } from './actions';

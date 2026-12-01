@@ -3,7 +3,7 @@ import { Alert, Avatar, Badge, Button, Card, EmptyState, Input, Textarea } from 
 import { Check, Inbox, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, useTransition } from 'react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import type { InboxItem, SameDayLeaveDetails } from '@/lib/types';
 import { leavePenaltyAction } from '../attendance/late/actions';
 import { decideAction } from '../leave/actions';

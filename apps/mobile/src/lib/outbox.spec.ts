@@ -28,6 +28,19 @@ describe('offline punch queue', () => {
     expect((await again.add({})).sequence).toBe(3);
   });
 
+  it('dates a punch at the button press, not after the location reading (at most 20 seconds back)', async () => {
+    const c = clock();
+    c.tick(30_000);
+    const box = new Outbox(memory(), c, 'd');
+    const a = await box.add({ direction: 'in' }, 4_000);
+    expect(a.capturedAt).toBe('2026-11-01T03:30:26.000Z');
+    expect(a.capturedElapsedMs).toBe(27_000);
+    // A very slow reading is taken back by 20 seconds only.
+    const b = await box.add({ direction: 'out' }, 120_000);
+    expect(b.capturedAt).toBe('2026-11-01T03:30:10.000Z');
+    expect(b.capturedElapsedMs).toBe(11_000);
+  });
+
   it('keeps punches when there is no connection and marks them offline', async () => {
     const box = new Outbox(memory(), clock(), 'd');
     await box.add({ direction: 'in' });

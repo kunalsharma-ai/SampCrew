@@ -1,7 +1,7 @@
 'use client';
 import { Alert, Badge, Button, Card, CardHeader, Dialog, EmptyState, Field, Input, Select, Table, TBody, TD, TH, THead, TR, Textarea } from '@crew/ui';
 import { SlidersHorizontal } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import type { Department, LeaveAdjustment, LeaveOverview, LeaveType } from '@/lib/types';

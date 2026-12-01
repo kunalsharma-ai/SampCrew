@@ -2,7 +2,7 @@ import { ModuleNotices } from '@/components/module-notices';
 import { Card, CardHeader, EmptyState, PageHeader, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { FileText } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import type { Me } from '@/lib/types';
 import { amount, monthLabel } from '../payroll/labels';

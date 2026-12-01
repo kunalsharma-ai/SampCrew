@@ -4,7 +4,7 @@ import { Badge, Card, CardHeader, cn } from '@crew/ui';
 import {
   AlarmClock, CalendarClock, CircleDot, Home as HomeIcon, MessagesSquare, Plane, TriangleAlert, UserCheck, UserPlus, Users, UserX,
 } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTransition } from 'react';
 import { ExportDialogButton } from '@/app/(app)/attendance/export-dialog';

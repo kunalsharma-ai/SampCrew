@@ -1,6 +1,6 @@
 'use client';
 import { Alert, Button, buttonClass } from '@crew/ui';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useRunner } from '../../../recruitment/use-runner';
 import { archiveAnnouncementAction, deleteAnnouncementAction, emailAnnouncementAction, publishAnnouncementAction, remindAnnouncementAction, unscheduleAnnouncementAction } from '../../../helpdesk/actions';

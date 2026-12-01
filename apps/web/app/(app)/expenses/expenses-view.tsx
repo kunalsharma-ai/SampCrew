@@ -1,7 +1,7 @@
 'use client';
 import { Alert, Badge, Button, Card, CardBody, CardHeader, EmptyState, Field, FormFieldRules, Input, Select, Table, TBody, TD, TH, THead, TR, Textarea } from '@crew/ui';
 import { Paperclip, Receipt } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRef, useState } from 'react';
 import { decideAction } from '../leave/actions';
 import { cancelClaimAction, submitClaimAction } from '../payroll/actions';

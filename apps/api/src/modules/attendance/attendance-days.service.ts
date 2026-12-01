@@ -175,12 +175,16 @@ export class AttendanceDaysService {
     this.hooks.push(hook);
   }
 
-  async employee(tx: TenantTx, id: string): Promise<EmployeeCtx | undefined> {
+  employee(tx: TenantTx, id: string): Promise<EmployeeCtx | undefined> {
+    return tx.memo(`attendance.employee:${id}`, () => this.loadEmployee(tx, id));
+  }
+
+  private async loadEmployee(tx: TenantTx, id: string): Promise<EmployeeCtx | undefined> {
     const e = await tx.collection('employees').findOne({ id });
     if (!e) return undefined;
     const location = e.current_location_id ? await tx.collection('locations').findOne({ id: e.current_location_id }) : undefined;
     const entity = e.current_legal_entity_id ? await tx.collection('legal_entities').findOne({ id: e.current_legal_entity_id }) : undefined;
-    const tenant = await tx.collection('tenants').findOne({});
+    const tenant = await tx.memo('tenant', () => tx.collection('tenants').findOne({}));
     const lat = location?.latitude ?? null;
     const lon = location?.longitude ?? null;
     const radius = location?.geofence_radius_m ?? null;
@@ -202,14 +206,22 @@ export class AttendanceDaysService {
     };
   }
 
-  async policy(tx: TenantTx, locationId: string | null): Promise<PolicyRow> {
+  policy(tx: TenantTx, locationId: string | null): Promise<PolicyRow> {
+    return tx.memo(`attendance.policy:${locationId}`, () => this.loadPolicy(tx, locationId));
+  }
+
+  private async loadPolicy(tx: TenantTx, locationId: string | null): Promise<PolicyRow> {
     // The location's own policy, else the workspace default.
     const rows = await tx.collection<PolicyRow>('attendance_policies').find({ location_id: { $in: [locationId, null] } });
     const p = rows.find((x) => x.location_id !== null && x.location_id === locationId) ?? rows.find((x) => x.location_id === null);
     return p ?? { id: '', ...DEFAULT_POLICY };
   }
 
-  private async calendar(tx: TenantTx, e: EmployeeCtx) {
+  private calendar(tx: TenantTx, e: EmployeeCtx) {
+    return tx.memo(`attendance.calendar:${e.location_id}:${e.legal_entity_id}`, () => this.loadCalendar(tx, e));
+  }
+
+  private async loadCalendar(tx: TenantTx, e: EmployeeCtx) {
     // The location's calendar, else the legal entity's, else the workspace default.
     const calendars = await tx.collection('holiday_calendars').find({
       $or: [...(e.location_id ? [{ location_id: e.location_id }] : []), ...(e.legal_entity_id ? [{ location_id: null, legal_entity_id: e.legal_entity_id }] : []), { is_default: true }],
@@ -222,10 +234,14 @@ export class AttendanceDaysService {
   }
 
   /** The planned shift and day type for each date in a range (published roster or manual assignment, else policy default). */
-  async plan(tx: TenantTx, e: EmployeeCtx, from: string, to: string): Promise<Map<string, PlannedDay>> {
+  plan(tx: TenantTx, e: EmployeeCtx, from: string, to: string): Promise<Map<string, PlannedDay>> {
+    return tx.memo(`attendance.plan:${e.id}:${from}:${to}`, () => this.loadPlan(tx, e, from, to));
+  }
+
+  private async loadPlan(tx: TenantTx, e: EmployeeCtx, from: string, to: string): Promise<Map<string, PlannedDay>> {
     const policy = await this.policy(tx, e.location_id);
     const cal = await this.calendar(tx, e);
-    const shifts = new Map((await tx.collection<ShiftRow>('shift_templates').find({})).map((s) => [s.id, s]));
+    const shifts = new Map((await tx.memo('attendance.shift_templates', () => tx.collection<ShiftRow>('shift_templates').find({}))).map((s) => [s.id, s]));
     // Manual assignments, and assignments from published rosters.
     const rows = await tx.collection('shift_assignments').find({ employee_id: e.id, work_date: { $gte: from, $lte: to } });
     const rosterIds = [...new Set(rows.map((a) => a.roster_id).filter(Boolean))];
@@ -241,7 +257,7 @@ export class AttendanceDaysService {
     const out = new Map<string, PlannedDay>();
     // Work schedule entries (issue #93) decide over the roster and the calendar: a holiday or weekly off for the
     // person, a work from home day, or a special working day on what would be off.
-    const entryOn = personSchedule(await loadScheduleRules(tx, from, to), { id: e.id, hrWorkspaceId: e.hr_workspace_id ?? null });
+    const entryOn = personSchedule(await tx.memo(`attendance.schedule:${from}:${to}`, () => loadScheduleRules(tx, from, to)),  { id: e.id, hrWorkspaceId: e.hr_workspace_id ?? null });
     // Weekly offs (1 December 2026): the HR Workspace's or company's setting, else the holiday calendar's weekdays.
     const offOn = await weeklyOffFor(tx, e.hr_workspace_id ?? null, cal.weeklyOffs);
     for (let d = from; d <= to; d = addDays(d, 1)) {
@@ -302,7 +318,7 @@ export class AttendanceDaysService {
   /** Raw punches for one employee between two instants, from every source. */
   async punches(tx: TenantTx, employeeId: string, fromMs: number, toMs: number) {
     // The person's own punches, and machine punches under an enrolment number they hold.
-    const numbers = await tx.collection('device_user_mappings').distinct<string>('device_user_id', { employee_id: employeeId });
+    const numbers = await tx.memo(`attendance.device_numbers:${employeeId}`, () => tx.collection('device_user_mappings').distinct<string>('device_user_id', { employee_id: employeeId }));
     const events = await tx.collection('attendance_events').find(
       {
         captured_at: { $gte: new Date(fromMs), $lt: new Date(toMs) },
@@ -326,8 +342,11 @@ export class AttendanceDaysService {
       verify_method: (ev.verify_method as string | null) ?? null,
       note: (ev.note as string | null) ?? null,
       risk_flags: (ev.risk_flags as string[]) ?? [],
-      // A phone punch that starts or ends a break (raw.purpose), so the app can show the right next action.
-      purpose: ((ev.raw as { purpose?: string } | null | undefined)?.purpose as 'work' | 'break' | undefined) ?? null,
+      // A punch that starts or ends a break, so every screen shows the right next action: the phone sends raw.purpose,
+      // the Web Portal marks a break with the note "Break" (and its end with "Back from break"). Treating both alike
+      // lets a break started on the web be ended on the phone, and the other way round.
+      purpose: ((ev.raw as { purpose?: string } | null | undefined)?.purpose as 'work' | 'break' | undefined)
+        ?? (ev.direction === 'out' && ev.note === 'Break' ? 'break' : ev.direction === 'in' && ev.note === 'Back from break' ? 'break' : null),
       // Office / home classification (work-mode.service): where the punch was, as decided when it was recorded.
       work_zone: (ev.work_zone as 'office' | 'remote' | 'unverified' | 'neutral' | null | undefined) ?? null,
       work_place_name: (ev.work_place_name as string | null | undefined) ?? null,

@@ -1,7 +1,7 @@
 import { Alert, Badge, Card, CardBody, buttonClass } from '@crew/ui';
 import { ArrowLeft } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { PostArticle } from '@/components/announcements/post';
 import { load } from '@/lib/api';
 import { dateTime } from '../../helpdesk/labels';

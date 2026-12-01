@@ -3,7 +3,7 @@ import { DeleteRecordButton } from '@/components/delete-record-button';
 import { RoleTags } from '@/components/role-tags';
 import { RoleTagsEditor } from '@/components/role-tags-editor';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { notFound } from 'next/navigation';
 import { ApiError, api, load, loadOptional } from '@/lib/api';
 import type { AttendanceRegistration, Department, Designation, Employee, EmployeeProfile, JobRecord, LeaveBalance, LeaveRequest, LegalEntity, LifecycleEvent, Location, LoginDetails, Me, OnboardingTask, Page } from '@/lib/types';

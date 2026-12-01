@@ -1,7 +1,7 @@
 import { Badge, Card, EmptyState, PageHeader, buttonClass, cn } from '@crew/ui';
 import { Mail, Paperclip, Send } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import { can } from '@/lib/nav';
 import type { Me } from '@/lib/types';

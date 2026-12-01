@@ -1,7 +1,7 @@
 'use client';
 import { Alert, Badge, Button, Checkbox, DatePicker, Dialog, EmptyState, Field, Input, Select, Textarea, type Tone } from '@crew/ui';
 import { CalendarClock, CheckCircle2, ClipboardCheck, FileUp, ListTodo, Search, UserRound } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
 import type { AssignablePerson, WorkTask } from '@/lib/types';

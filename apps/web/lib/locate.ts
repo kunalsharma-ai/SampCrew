@@ -9,21 +9,25 @@ export interface PunchLocation { latitude?: number; longitude?: number; accuracy
 /**
  * Reads the location once, as precisely as the device can within the time allowed (issue #89). Laptops often give a
  * first Wi-Fi or IP reading that is too vague and sharpen it over a few seconds, or time out when asked for GPS they do
- * not have; so the readings are watched for up to `timeoutMs`, the best one kept, and it stops as soon as one is precise
- * enough. When nothing comes, a quick low-accuracy reading is tried before giving up.
+ * not have; so the readings are watched, the best one kept, and it stops as soon as one is precise enough. Once
+ * `settleMs` has passed with any reading in hand, the best so far is used (1 December 2026: check-in used to wait the
+ * full 12 seconds on laptops whose Wi-Fi reading never got under 100 m). When nothing comes by `timeoutMs`, a quick
+ * low-accuracy reading is tried before giving up.
  */
-export function locateOnce(timeoutMs = 12_000, goodEnoughM = 100): Promise<PunchLocation> {
+export function locateOnce(timeoutMs = 8_000, goodEnoughM = 100, settleMs = 2_500): Promise<PunchLocation> {
   return new Promise((resolve) => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) return resolve({ locationStatus: 'unavailable' });
     const geo = navigator.geolocation;
     let best: GeolocationPosition | null = null;
     let done = false;
     let watch: number | null = null;
+    let settle: ReturnType<typeof setTimeout> | undefined;
     const finish = (r: PunchLocation) => {
       if (done) return;
       done = true;
       if (watch !== null) geo.clearWatch(watch);
       clearTimeout(timer);
+      clearTimeout(settle);
       resolve(r);
     };
     const fromPos = (p: GeolocationPosition): PunchLocation => ({ latitude: p.coords.latitude, longitude: p.coords.longitude, accuracyM: Math.round(p.coords.accuracy), locationStatus: 'ok' });
@@ -34,10 +38,15 @@ export function locateOnce(timeoutMs = 12_000, goodEnoughM = 100): Promise<Punch
       geo.getCurrentPosition((p) => finish(fromPos(p)), (err) => finish({ locationStatus: err.code === err.PERMISSION_DENIED ? 'denied' : status }), { enableHighAccuracy: false, timeout: 5_000, maximumAge: 120_000 });
     };
     const timer = setTimeout(() => fallback('timeout'), timeoutMs);
+    const started = Date.now();
+    // After settleMs, whatever reading is in hand is good enough.
+    settle = setTimeout(() => {
+      if (best) finish(fromPos(best));
+    }, settleMs);
     watch = geo.watchPosition(
       (p) => {
         if (!best || p.coords.accuracy < best.coords.accuracy) best = p;
-        if (p.coords.accuracy <= goodEnoughM) finish(fromPos(p));
+        if (p.coords.accuracy <= goodEnoughM || Date.now() - started >= settleMs) finish(fromPos(best));
       },
       (err) => {
         if (err.code === err.PERMISSION_DENIED) return finish({ locationStatus: 'denied' });

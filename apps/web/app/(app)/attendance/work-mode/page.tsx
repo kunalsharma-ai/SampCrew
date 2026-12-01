@@ -2,7 +2,7 @@ import type { WorkforceDashboard, WorkforcePersonRow } from '@crew/contracts';
 import { Alert, Card, CardHeader, EmptyState, PageHeader, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { Building2, CalendarX2, CircleAlert, Clock3, Home, Repeat, ShieldQuestion, UserCheck, UserX, Users } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { redirect } from 'next/navigation';
 import { ApiError, api, load, loadOptional } from '@/lib/api';
 import { dateLabel } from '@/lib/attendance-period';

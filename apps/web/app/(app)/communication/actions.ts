@@ -18,10 +18,6 @@ export async function markReadAction(conversationId: string) {
   return act(() => api(`/communication/conversations/${conversationId}/read`, { method: 'POST' }));
 }
 
-export async function deliveredAction() {
-  return act(() => api('/communication/delivered', { method: 'POST' }));
-}
-
 export async function deleteMessageAction(conversationId: string, messageId: string) {
   return act(() => api(`/communication/conversations/${conversationId}/messages/${messageId}`, { method: 'DELETE' }), 'Message deleted.');
 }

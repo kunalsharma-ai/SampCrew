@@ -1,6 +1,6 @@
 import { Alert, Badge, Card, CardBody, CardHeader, PageHeader } from '@crew/ui';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import { FEATURE, REDACTION, STATUS } from '../../../../ai/labels';
 import type { AiInteraction } from '../../../../ai/types';

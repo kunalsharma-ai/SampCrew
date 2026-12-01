@@ -4,7 +4,7 @@ import { ADULT_AGE, addYears, ageOn, checkFieldValue, DOCUMENT_CATEGORIES, dateO
   type CompensationLineInput, type CompensationSettings, type InviteDelivery, type PersonOption, type WorkArrangement } from '@crew/contracts';
 import { Alert, Button, Checkbox, DatePicker, Dialog, Field, Input, Select, cn } from '@crew/ui';
 import { AlertTriangle, Briefcase, CalendarClock, Camera, Check, FileText, FileUp, KeyRound, Mail, Network, Plus, User, Wallet, X } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import type { Department, Designation, Employee, LegalEntity, Location, OnboardingTemplate } from '@/lib/types';

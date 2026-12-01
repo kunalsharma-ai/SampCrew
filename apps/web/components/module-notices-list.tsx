@@ -2,7 +2,7 @@
 import type { NotificationView } from '@crew/contracts';
 import { cn } from '@crew/ui';
 import { BellRing, Check, X } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useEffect, useState, useTransition } from 'react';
 import { markCategoryReadAction } from '@/app/(app)/notifications/actions';
 import { markNotificationReadAction } from '@/app/(app)/shell-actions';

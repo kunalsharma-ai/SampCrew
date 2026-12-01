@@ -1,7 +1,7 @@
 import { Badge, Card, CardHeader, EmptyState, Table, TBody, TD, TH, THead, TR, buttonClass } from '@crew/ui';
 import { GraduationCap } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { ChartPanel, DonutChart, KpiRow, MeterRows } from '@/components/neon';
 import { load } from '@/lib/api';
 import { dateLabel, scoreLabel } from '../labels';

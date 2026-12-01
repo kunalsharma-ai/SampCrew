@@ -1,7 +1,7 @@
 'use client';
 import { HOME_COUNT_CARDS, HOME_SECTIONS, type HomeCountCard, type HomeSection } from '@crew/contracts';
 import { Alert, Button, Card, CardHeader, Checkbox } from '@crew/ui';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useState, useTransition } from 'react';
 import { saveExperienceAction } from '../../experience-actions';
 

@@ -1,7 +1,7 @@
 import { Alert, Button, Card, CardHeader, EmptyState, Input, Select, Table, TBody, TD, TH, THead, TR, buttonClass } from '@crew/ui';
 import { Download, FileBarChart } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import { dateLabel, DueLabel, LearnerStatusBadge, scoreLabel } from '../../labels';
 import type { EnrolmentRow, LearningAccessView, LearningOptions, ModuleSummary, Tally } from '../../types';

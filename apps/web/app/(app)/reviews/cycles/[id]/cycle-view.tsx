@@ -1,6 +1,6 @@
 'use client';
 import { Alert, Badge, Button, Card, CardBody, CardHeader, Stat, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { Department, LegalEntity } from '@/lib/types';

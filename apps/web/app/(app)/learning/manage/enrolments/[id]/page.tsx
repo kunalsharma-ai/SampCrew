@@ -1,7 +1,7 @@
 import { BLOCK_LABEL, type BlockKind } from '@crew/contracts';
 import { Badge, Card, CardHeader, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import { dateLabel, DueLabel, LearnerStatusBadge, ProgressBar, SubmissionBadge } from '../../../labels';
 import type { EnrolmentDetail } from '../../../types';

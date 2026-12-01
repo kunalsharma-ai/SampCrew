@@ -1,6 +1,6 @@
 import { Badge, Card, CardBody, CardHeader, PageHeader } from '@crew/ui';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import { RUN_STATUS, STEP_STATUS, when } from '../../labels';
 import type { RunDetail } from '../../types';

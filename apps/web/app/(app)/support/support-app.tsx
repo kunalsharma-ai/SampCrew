@@ -5,7 +5,7 @@ import {
 } from '@crew/contracts';
 import { Alert, Avatar, Badge, Button, Card, Dialog, EmptyState, Input, Select, Textarea, cn } from '@crew/ui';
 import { Check, CheckCheck, CheckCircle2, Headset, Plus, RotateCcw, Search, Send } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRefreshOn } from '@/components/live';

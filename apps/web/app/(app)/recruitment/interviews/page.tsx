@@ -1,7 +1,7 @@
 import { ModuleNotices } from '@/components/module-notices';
 import { Badge, Card, CardHeader, EmptyState, PageHeader, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import type { MyInterview } from '@/lib/types';
 import { MODE, when } from '../labels';

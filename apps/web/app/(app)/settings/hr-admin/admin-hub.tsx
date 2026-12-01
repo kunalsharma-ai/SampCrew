@@ -2,7 +2,7 @@
 import { isFeatureAction, type FeatureLevelRow } from '@crew/contracts';
 import { Alert, Badge, Button, Card, CardBody, CardHeader, FeatureSwitchBoard, Select, Switch, Table, TBody, TD, TH, THead, TR, cn } from '@crew/ui';
 import { ChevronRight } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useMfaRetry } from '@/components/mfa-step-up';

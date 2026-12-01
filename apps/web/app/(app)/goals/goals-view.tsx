@@ -2,7 +2,7 @@
 import { useCreateParam } from '@/lib/use-create-param';
 import { Badge, Button, Card, CardHeader, EmptyState, Stat, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { Plus, Target } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useState } from 'react';
 import { CONFIDENCE, CONFIDENCE_TONE, GOAL_STATUS, GOAL_TONE } from '../talent/labels';
 import { Progress } from '../talent/progress';

@@ -2,6 +2,7 @@ import { hostname } from 'node:os';
 import { Injectable, Logger, type NestMiddleware, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
 import type { SystemComponent, SystemLevel, SystemStatus } from '@crew/contracts';
 import type { NextFunction, Request, Response } from 'express';
+import { requestContext, type DbTiming } from '../../platform/context/request-context';
 import { MongoService as DatabaseService } from '../../platform/database/mongo.service';
 import { PlatformService } from '../platform-admin/platform.service';
 
@@ -103,15 +104,41 @@ export class RequestMetricsService implements OnApplicationBootstrap, OnModuleDe
   }
 }
 
-/** Times every API request for RequestMetricsService. */
+/** The Server-Timing header value for a request: total time and database time, transactions and commands. */
+export function serverTiming(totalMs: number, db: DbTiming): string {
+  return `app;dur=${totalMs.toFixed(1)}, db;dur=${db.ms.toFixed(1)};desc="${db.transactions} tx ${db.commands} cmd"`;
+}
+
+/** Times every API request for RequestMetricsService, logs slow requests and adds the Server-Timing header. */
 @Injectable()
 export class RequestMetricsMiddleware implements NestMiddleware {
   constructor(private readonly metrics: RequestMetricsService) {}
+  private readonly logger = new Logger('Requests');
+  private readonly slowMs = Number(process.env.SLOW_REQUEST_MS ?? 1000);
+  private readonly logAll = process.env.REQUEST_LOG === 'all';
+
   use(req: Request, res: Response, next: NextFunction) {
     const service = serviceOf(req.originalUrl ?? req.url ?? '');
     if (service) {
       const started = process.hrtime.bigint();
-      res.once('finish', () => this.metrics.record(service, res.statusCode, Number(process.hrtime.bigint() - started) / 1e6));
+      const elapsed = () => Number(process.hrtime.bigint() - started) / 1e6;
+      const timing = requestContext.get()?.timing;
+      // Server-Timing: how long the request took and how much of it was the database, readable in the browser's
+      // developer tools and by the Web Portal, so a slow page can be traced to the request that made it slow.
+      const writeHead = res.writeHead;
+      res.writeHead = function (this: Response, ...args: Parameters<Response['writeHead']>) {
+        if (timing && !this.headersSent) this.setHeader('server-timing', serverTiming(elapsed(), timing));
+        return writeHead.apply(this, args);
+      } as Response['writeHead'];
+      res.once('finish', () => {
+        const ms = elapsed();
+        this.metrics.record(service, res.statusCode, ms);
+        if (this.logAll || ms >= this.slowMs) {
+          const line = `${req.method} ${(req.originalUrl ?? '').split('?')[0]} ${res.statusCode} ${Math.round(ms)} ms${timing ? `, database ${Math.round(timing.ms)} ms in ${timing.transactions} transactions, ${timing.commands} commands` : ''}`;
+          if (ms >= this.slowMs) this.logger.warn(`Slow request: ${line}`);
+          else this.logger.log(line);
+        }
+      });
     }
     next();
   }

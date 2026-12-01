@@ -1,7 +1,7 @@
 import { Card, CardHeader, EmptyState, PageHeader, Stat } from '@crew/ui';
 import { CalendarRange } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load, loadOptional } from '@/lib/api';
 import { STATUS_LABEL, todayIn } from '@/lib/time';
 import type { Department, Location, Me } from '@/lib/types';

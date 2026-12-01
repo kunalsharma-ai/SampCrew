@@ -1,7 +1,7 @@
 import { HR_WORKSPACE_KIND_LABEL, type ConfigVersionRow, type HierarchyMemberRow, type HrWorkspaceDetail, type HrWorkspaceSummary, type TransferRow } from '@crew/contracts';
 import { Card, CardHeader, EmptyState, PageHeader } from '@crew/ui';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load, loadOptional } from '@/lib/api';
 import type { Member, Page } from '@/lib/types';
 import type { Catalogue, DocRow, MyDocAccess, RequestRow, Targets } from '../../documents/types';

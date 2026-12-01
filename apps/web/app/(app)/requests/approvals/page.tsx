@@ -2,7 +2,7 @@ import { confirmationLabel, requestDateLabel, type RequestView } from '@crew/con
 import { Badge, Card, EmptyState, PageHeader, cn } from '@crew/ui';
 import { ChevronRight, Inbox, Send } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load, loadOptional } from '@/lib/api';
 import type { InboxItem } from '@/lib/types';
 import { InboxView } from '../../approvals/inbox-view';

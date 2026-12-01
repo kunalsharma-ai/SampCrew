@@ -2,7 +2,7 @@
 import { ATTENTION_LABEL, type OrganizationHome, type WorkforceTrend, type WorkspaceHealth } from '@crew/contracts';
 import { Card, CardHeader, cn } from '@crew/ui';
 import { AlarmClock, Building2, GraduationCap, Network, Plane, TriangleAlert, UserCheck, Users, UserX, Workflow } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import type { QuickAction } from '@/lib/nav';
 import type { LeaveDashboard } from '@/lib/types';
 import { ActionCenter, LEVEL_STYLE, Progress, SectionError, StatCard, relative } from './ui';

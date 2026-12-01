@@ -1,7 +1,7 @@
 import { Card, EmptyState, PageHeader, buttonClass } from '@crew/ui';
 import { ClipboardList } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { notFound, redirect } from 'next/navigation';
 import { loadOptional } from '@/lib/api';
 import type { SurveyForm } from '../../talent/types';

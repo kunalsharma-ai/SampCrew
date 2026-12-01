@@ -6,7 +6,7 @@ import {
   ArrowDown, ArrowDownRight, ArrowRight, ArrowUp, ArrowUpRight, CalendarClock, CheckCircle2, Circle, ClipboardCheck, Eye, EyeOff, GripVertical, History, Inbox,
   LayoutGrid, LifeBuoy, NotebookPen, Palette, ShieldCheck, Sparkles, UserCheck, Wallet, Zap, Bot, CalendarDays,
 } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { ChartPanel, DonutChart, LineChart } from '@/components/neon';

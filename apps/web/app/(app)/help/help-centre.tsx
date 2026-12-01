@@ -1,6 +1,6 @@
 'use client';
 import { HelpCentreProvider, type HelpActions } from '@crew/ui';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
 import {

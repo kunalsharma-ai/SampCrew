@@ -1,5 +1,5 @@
 import { Alert, Badge, Card, CardBody, CardHeader } from '@crew/ui';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import type { PayrollChecks } from '../../../insights/types';
 
 const TONE = { danger: 'danger', warning: 'warning', info: 'neutral' } as const;

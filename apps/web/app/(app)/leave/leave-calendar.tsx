@@ -2,7 +2,7 @@
 import { SCHEDULE_DAY_TYPE_INFO } from '@crew/contracts';
 import { Card, CardHeader, buttonClass, cn } from '@crew/ui';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import type { LeaveCalendarData, LeaveRequest } from '@/lib/types';
 import { iso, monthRange } from './month';

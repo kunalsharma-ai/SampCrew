@@ -1,7 +1,7 @@
 'use client';
 import { Badge, Card, Input, Select, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { Columns3, List, Search, Table2 } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useRunner } from '../../use-runner';

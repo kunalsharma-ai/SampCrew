@@ -5,7 +5,7 @@ import {
 } from '@crew/contracts';
 import { Button, cn } from '@crew/ui';
 import { Check, LayoutTemplate, Monitor, Moon, Palette, PanelLeft, Sun, X } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { applyAppearance } from '@/lib/appearance-client';
 import { useDesignLevel } from '@/lib/design-level';

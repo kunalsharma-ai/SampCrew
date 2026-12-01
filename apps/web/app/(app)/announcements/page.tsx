@@ -4,7 +4,7 @@ import { Badge, Card, CardBody, EmptyState, Input, PageHeader, buttonClass, cn }
 import { Megaphone } from 'lucide-react';
 import { PostCard } from '@/components/announcements/post';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import { can } from '@/lib/nav';
 import type { Me } from '@/lib/types';

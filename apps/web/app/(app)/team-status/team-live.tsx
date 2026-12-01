@@ -1,16 +1,20 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { useRefreshOn } from '@/components/live';
+import { useOptionalLive, useRefreshOn } from '@/components/live';
 
-/** Team Status updates live: on attendance, leave and approval signals, and every 30 seconds as a fallback. */
+/**
+ * Team Status updates live: on attendance, leave and approval signals, and as a fallback every 30 seconds while the
+ * live stream is not connected, every 2 minutes while it is (it re-read the whole page every 30 seconds regardless).
+ */
 export function TeamLive({ serverTime }: { serverTime: string }) {
   const router = useRouter();
   useRefreshOn(['attendance.changed', 'leave.changed', 'approvals.changed']);
+  const connected = useOptionalLive()?.connected ?? false;
   useEffect(() => {
-    const t = setInterval(() => { if (document.visibilityState === 'visible') router.refresh(); }, 30000);
+    const t = setInterval(() => { if (document.visibilityState === 'visible') router.refresh(); }, connected ? 120_000 : 30_000);
     return () => clearInterval(t);
-  }, [router]);
+  }, [router, connected]);
   const [ago, setAgo] = useState(0);
   useEffect(() => {
     setAgo(0);

@@ -1,6 +1,6 @@
 import { Avatar, Badge, Card, CardHeader, PageHeader } from '@crew/ui';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import { photoUrl } from '@/lib/photo';
 import type { ProfileUpdateDetail } from '@/lib/types';

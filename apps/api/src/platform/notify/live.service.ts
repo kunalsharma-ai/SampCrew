@@ -97,16 +97,18 @@ export class LiveService implements OnModuleInit, OnModuleDestroy {
     this.lastSeen = new Date();
     try {
       const stream = db.collection('live_events').watch([{ $match: { operationType: 'insert' } }], { fullDocument: 'default' });
+      // Opening a change stream on a standalone server fails at the first read; force it now. This has to happen
+      // before the 'change' listener is added: a stream used as an event emitter can no longer be read with
+      // tryNext(), which made every server fall back to polling (live updates up to 1.5 s late, plus a query
+      // every 1.5 s per API server).
+      const first = await stream.tryNext();
+      if (first) this.dispatch((first as Document).fullDocument);
       stream.on('change', (c: Document) => this.dispatch(c.fullDocument));
       stream.on('error', (err: Error) => {
         this.logger.warn(`Live change stream stopped (${err.message}); polling instead`);
         this.stream = null;
         void stream.close().catch(() => undefined);
         this.startPolling();
-      });
-      // Opening a change stream on a standalone server fails at the first read; force it now.
-      await stream.tryNext().catch((err: Error) => {
-        throw err;
       });
       this.stream = stream;
     } catch (err) {

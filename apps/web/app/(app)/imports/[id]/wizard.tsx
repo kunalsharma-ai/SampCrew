@@ -5,7 +5,7 @@ import {
 } from '@crew/contracts';
 import { Alert, Badge, Button, buttonClass, Card, CardBody, CardHeader, Checkbox, cn, Field, Input, Select, Stat, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { Check, Download, FilePlus2, Play, RefreshCw, Sparkles, X } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState, useTransition } from 'react';
 import { ImportSteps } from '../new/upload-view';

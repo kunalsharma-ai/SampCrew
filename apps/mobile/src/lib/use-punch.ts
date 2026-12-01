@@ -45,13 +45,15 @@ export function usePunch({ timeZone, reload }: { timeZone?: string; reload: () =
 
   const run = useCallback(async (kind: 'work' | 'break', direction: 'in' | 'out') => {
     if (busy) return;
+    const pressedAt = Date.now();
     setBusy(true);
     setResult(null);
     setPressed({ kind, direction });
     try {
       const { fix, status, note } = await currentLocation();
       // Saying what the punch is for lets SampCrew refuse a wrong order (a second check-in, ending a break never started).
-      const out = await punch({ direction, purpose: kind, locationStatus: status, ...(fix ?? {}) });
+      // Dated at the press, not after the location reading.
+      const out = await punch({ direction, purpose: kind, locationStatus: status, ...(fix ?? {}) }, Date.now() - pressedAt);
       const at = fmt.time(new Date().toISOString(), timeZone);
       if (out.refused.length) {
         const r = out.refused[out.refused.length - 1]!;

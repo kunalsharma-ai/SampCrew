@@ -1,6 +1,6 @@
 import { Alert, PageHeader } from '@crew/ui';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import { TemplatesEditor } from './templates-editor';
 import type { EmailTemplates } from './types';

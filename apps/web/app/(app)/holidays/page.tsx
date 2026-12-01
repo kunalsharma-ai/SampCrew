@@ -2,7 +2,7 @@ import type { HolidayCalendarView } from '@crew/contracts';
 import { Alert, PageHeader } from '@crew/ui';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { loadOptional } from '@/lib/api';
 import { HolidayCalendar } from './holiday-calendar';
 

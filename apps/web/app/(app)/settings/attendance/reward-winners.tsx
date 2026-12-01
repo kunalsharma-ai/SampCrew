@@ -1,6 +1,6 @@
 import { Badge, buttonClass, Card, CardHeader, EmptyState, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { ChevronLeft, ChevronRight, Download, Trophy } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import type { RewardGrant, RewardWinners } from '@/lib/types';
 import { GrantRewardButton, RevokeGrantButton } from './reward-grant-controls';
 

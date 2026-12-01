@@ -174,7 +174,7 @@ export interface AttendanceDay {
   department?: string | null;
   location?: string | null;
 }
-export interface Punch { id: string; at: string; direction: 'in' | 'out' | 'unknown'; source: string; geofence: string | null; device: string | null; viaCorrection: boolean; verifyMethod?: string | null; note?: string | null; flags?: string[]; workZone?: string | null; workPlace?: string | null }
+export interface Punch { id: string; at: string; direction: 'in' | 'out' | 'unknown'; source: string; geofence: string | null; device: string | null; viaCorrection: boolean; verifyMethod?: string | null; note?: string | null; flags?: string[]; workZone?: string | null; workPlace?: string | null; purpose?: 'work' | 'break' | null }
 export interface AttendanceToday {
   employeeId: string;
   date: string;

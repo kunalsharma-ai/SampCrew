@@ -1,7 +1,7 @@
 'use client';
 import { Alert, Button, Card, CardHeader, Dialog, Field, Textarea } from '@crew/ui';
 import { Download, FileUp } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import type { ActionResult } from '@/lib/api';

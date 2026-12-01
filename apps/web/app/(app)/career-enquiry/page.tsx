@@ -3,7 +3,7 @@ import {
   Ban, BriefcaseBusiness, CalendarCheck2, CalendarClock, CheckCircle2, Globe, Inbox, PauseCircle, Search, Sparkles, Star, UserRoundCheck, Video, Wifi, WifiOff,
 } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import type { ReactNode } from 'react';
 import { load } from '@/lib/api';
 import { CARD_TONES, CareerHero, EmptyInbox, Tile3D } from './career-art';

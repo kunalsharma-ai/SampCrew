@@ -25,10 +25,6 @@ export async function saveFavouritesAction(hrefs: string[]) {
   return act(() => api<MemberPreferences>('/me/preferences/favourites', { method: 'PUT', body: { hrefs } }));
 }
 
-export async function recordVisitAction(href: string, label: string) {
-  return act(() => api<MemberPreferences>('/me/preferences/recents', { method: 'POST', body: { href, label } }));
-}
-
 export async function saveDashboardAction(layout: DashboardLayout) {
   return act(() => api<MemberPreferences>('/me/preferences/dashboard', { method: 'PUT', body: layout }), 'Layout saved');
 }

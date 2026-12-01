@@ -5,7 +5,7 @@ import type { EmployeeHome } from '@crew/contracts';
 import { PageHeader } from '@crew/ui';
 import { ArrowRight, Check, Inbox, ListChecks, RotateCcw, X } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { EmployeeHomeView } from '@/components/home/employee-home';
 import { teamMoods } from '@/components/home/moods';
 import { RecentNotifications } from '@/components/notifications-widget';
@@ -36,7 +36,7 @@ export default async function MyDayPage() {
   const has = (f: string) => me.features.includes(f);
   const renderedAt = Date.now();
   const year = new Date(renderedAt + 330 * 60_000).toISOString().slice(0, 4);
-  const [home, today, balances, rewards, requests, team, greetings, design] = await Promise.all([
+  const [home, today, balances, rewards, requests, team, greetings, design, summary] = await Promise.all([
     me.employee ? loadOptional<EmployeeHome>('/home/employee') : null,
     me.employee && has('attendance_basic') && can(me, 'attendance:punch') ? loadOptional<AttendanceToday>('/attendance/today') : null,
     me.employee && has('leave') && can(me, 'leave:read') ? loadOptional<{ balances: LeaveBalance[] }>(`/leave/balances?year=${year}`).then((b) => b?.balances ?? null) : null,
@@ -45,9 +45,10 @@ export default async function MyDayPage() {
     me.employee && has('attendance_basic') ? loadOptional<TeamStatusView>('/team-status?mine=1') : null,
     loadOptional<HolidayGreetings>('/holiday-calendar/greetings'),
     loadOptional<DashboardDesignView>('/admin-centre/dashboard-design'),
+    // HR My Day (30 November 2026): the same day as an Employee Workspace, plus the approvals waiting for the person.
+    // Loaded with the rest, not after (1 December 2026).
+    loadOptional<RequestSummary>('/requests/summary'),
   ]);
-  // HR My Day (30 November 2026): the same day as an Employee Workspace, plus the approvals waiting for the person.
-  const summary = await loadOptional<RequestSummary>('/requests/summary');
   const [calendar, attendanceCalendar] = home ? await Promise.all([
     loadOptional<MyCalendar>(`/workspace/calendar?month=${home.month}`),
     has('attendance_basic') ? loadOptional<AttendanceCalendarMonth>(`/attendance/calendar?month=${home.month}`) : null,

@@ -2,12 +2,13 @@
 import type { ChatMessageView, ConversationView } from '@crew/contracts';
 import { Avatar, cn } from '@crew/ui';
 import { ArrowLeft, Check, CheckCheck, ExternalLink, Maximize2, MessageCircle, Minimize2, Minus, PenSquare, Search, Send, X } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { markReadAction, openConversationAction, peopleAction, sendMessageAction } from '@/app/(app)/communication/actions';
 import type { Person } from '@/app/(app)/communication/types';
-import { widgetConversationAction, widgetConversationsAction } from '@/app/(app)/chat-widget-actions';
+import { widgetConversationAction } from '@/app/(app)/chat-widget-actions';
+import { chatList } from '@/lib/shell-signal';
 import { setChatWidgetOn, useOptionalLive } from './live';
 import { PersonTags } from '@/components/person-tags';
 
@@ -67,11 +68,11 @@ export function ChatWidget({ me }: { me: string }) {
   const onChatPage = pathname.startsWith('/communication/chat');
 
   const refresh = useCallback(async () => {
-    const r = await widgetConversationsAction();
-    if (r.ok && r.data) {
-      setList(r.data.items);
-      setUnread(r.data.items.reduce((n, c) => n + (c.muted ? 0 : c.unread), 0));
-      return r.data.items;
+    const r = await chatList();
+    if (r) {
+      setList(r.items);
+      setUnread(r.items.reduce((n, c) => n + (c.muted ? 0 : c.unread), 0));
+      return r.items;
     }
     return null;
   }, []);

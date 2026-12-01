@@ -4,7 +4,7 @@ import {
 } from '@crew/contracts';
 import { Alert, Badge, Button, Checkbox, Dialog, EmptyState, Field, Input, Select, Table, TBody, TD, Textarea, TH, THead, TR, type Tone } from '@crew/ui';
 import { Download, Eye, FileText, FileUp, Lock, Search } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useRef, useState, useTransition } from 'react';
 import { useRefreshOn } from '@/components/live';

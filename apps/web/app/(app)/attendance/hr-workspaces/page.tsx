@@ -2,7 +2,7 @@ import type { AttendanceHrWorkspaceRow, AttendanceOverview } from '@crew/contrac
 import { Card, CardHeader, EmptyState, PageHeader, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { Building2 } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { redirect } from 'next/navigation';
 import { load } from '@/lib/api';
 import { resolvePeriod } from '@/lib/attendance-period';

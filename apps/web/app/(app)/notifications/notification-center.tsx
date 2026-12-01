@@ -2,7 +2,7 @@
 import { NOTIFICATION_CATEGORIES, type NotificationView } from '@crew/contracts';
 import { Badge, Button, Card, EmptyState, Input, Select, cn } from '@crew/ui';
 import { Bell, CheckCheck, Mail, MailOpen } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
 import { useLive, useRefreshOn } from '@/components/live';

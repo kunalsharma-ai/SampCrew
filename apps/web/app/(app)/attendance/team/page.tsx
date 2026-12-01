@@ -2,7 +2,7 @@ import { ATTENDANCE_VIEW_FILTERS, ATTENDANCE_VIEW_LABEL, type AttendanceViewFilt
 import { Card, CardHeader, EmptyState, PageHeader, Stat, StatusPill, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { UserPlus, Users, X } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load, loadOptional } from '@/lib/api';
 import { can } from '@/lib/nav';
 import { ExportDialogButton } from '../export-dialog';

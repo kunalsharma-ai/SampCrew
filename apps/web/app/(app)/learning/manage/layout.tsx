@@ -1,5 +1,5 @@
 import { buttonClass, PageHeader } from '@crew/ui';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { load } from '@/lib/api';

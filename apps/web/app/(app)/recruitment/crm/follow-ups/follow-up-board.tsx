@@ -2,7 +2,7 @@
 import { FOLLOW_UP_PRIORITIES, FOLLOW_UP_TYPES } from '@crew/contracts';
 import { Button, Card, Dialog, EmptyState, Field, Input, Select, Stat, Table, TBody, TD, TH, THead, TR, Textarea } from '@crew/ui';
 import { CalendarClock } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useRunner } from '../../use-runner';

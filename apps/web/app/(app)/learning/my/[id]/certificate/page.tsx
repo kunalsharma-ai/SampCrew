@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import { creatorLabel, dateLabel, minutesLabel } from '../../../labels';
 import type { Certificate } from '../../../types';

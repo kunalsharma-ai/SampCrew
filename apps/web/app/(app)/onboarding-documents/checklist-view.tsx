@@ -1,7 +1,7 @@
 'use client';
 import { ONBOARDING_REQUIREMENT_LABEL, REQUEST_FILE_LABEL } from '@crew/contracts';
 import { Alert, Badge, Button, Card, CardHeader } from '@crew/ui';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { fmtSize } from '../documents/format';
