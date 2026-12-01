@@ -563,6 +563,55 @@ export const WEB_HELP: HelpContent = {
       how: 'Filter by department or search a name. Adjust adds or deducts days with a required remark the person sees (comp-off is credited this way). Adjustment history lists every change.',
       where: 'For managers (their team) and HR (their scope).',
     },
+    // My Salary, My Payslips and Salary Management (1 December 2026)
+    '/salary': {
+      title: 'My Salary',
+      what: 'Your own salary for each month: gross, every deduction with how it was worked out, net pay, paid days and the payment date. Only you see your figures.',
+      how: 'Pick a month at the top. The running month is an estimate; a month is calculated on the 1st of the next month and becomes final once approved.',
+      where: 'For everyone with a salary on Add Employee, at every level. Ask HR if a figure looks wrong.',
+    },
+    '/salary/payslips': {
+      title: 'My Payslips',
+      what: 'Your payslips for every approved month, as PDF, with whether each was emailed and to which address.',
+      how: 'Download any month as PDF. Each payslip is also emailed to your registered personal email when the month is finalised.',
+      where: 'For everyone at every level. Salary Management staff with Generate payslips also see everyone they look after.',
+    },
+    '/salary/manage': {
+      title: 'Salary Management',
+      what: 'The salaries of the people you look after: structure, the month\'s net pay, PF and ESI, payroll and payment status.',
+      how: 'Filter the list, open a person for the full working, or open Monthly payroll to review and approve a month.',
+      where: 'For the Super Workspace, and HR Workspaces within the Salary Management switches the Super Workspace gave them.',
+    },
+    '/salary/manage/cycle': {
+      title: 'Monthly payroll',
+      what: 'One month\'s salaries for everyone, from calculation through HR review, Accounts review and approval to payment.',
+      how: 'Check the people flagged, add adjustments or hold a salary, then move the month on. Finalising locks it, numbers and emails the payslips. Record payment once the bank transfer is done.',
+      where: 'Calculated automatically on the 1st for the month before; each stage needs its Salary Management switch.',
+    },
+    '/salary/manage/policy': {
+      title: 'Salary policy',
+      what: 'How every salary is worked out: the payroll divisor, half days, PF, ESI, professional tax, company components, payment dates and approval stages.',
+      how: 'Change what you need and save it from a date. Months already calculated keep the version they used.',
+      where: 'Changed by the Super Workspace; an HR Workspace changes only the parts it was allowed.',
+    },
+    '/salary/manage/email': {
+      title: 'Payslip email',
+      what: 'The email every employee receives with their payslip.',
+      how: 'Edit the words, colours and sections, watch the preview, send yourself a test, then save. Restore default brings the original back.',
+      where: 'Edited by the Super Workspace, or an HR Workspace it allowed.',
+    },
+    '/salary/manage/reports': {
+      title: 'Salary reports',
+      what: 'Salaries by month, department, employee, category and status, with totals and net pay by department.',
+      how: 'Choose filters and Show report; Excel and PDF export the same rows.',
+      where: 'For the Super Workspace and HR Workspaces with the Reports switch (Export needs its own switch).',
+    },
+    '/salary/manage/employees/[id]': {
+      title: 'Employee salary',
+      what: 'One person\'s salary month by month, worked out exactly as their My Salary page shows it, with their payroll settings, salary history and audit trail.',
+      how: 'Pick a month. Change their payroll settings with a reason; revise the salary itself on Add Employee or their profile.',
+      where: 'Opened from Salary Management.',
+    },
     '/payslips': {
       title: 'Payslips',
       what: 'Payslips from finalised payroll runs.',
@@ -1449,6 +1498,33 @@ export const WEB_HELP: HelpContent = {
   },
 
   sections: {
+    // My Salary and Salary Management (1 December 2026)
+    'Earnings and deductions': { what: 'Each earning and deduction of the month with how it was worked out and where the figure came from.', how: 'Net pay is the earnings less the deductions. Employer contributions are listed below and are not taken from what you get unless the policy says so.' },
+    'Attendance and leave this month': { what: 'The days behind the salary: present, work from home, paid leave by type, leave without pay, absences, holidays and paid days.', how: 'Paid leave is never deducted; leave without pay and unapproved absence are, at the daily rate.' },
+    'How it was worked out': { what: 'The calculation in order, from the salary structure to net pay, and why PF and ESI apply or not.' },
+    'Net pay over the months': { what: 'Net pay for each calculated month; the lighter part of a bar is what was deducted.', how: 'Click a bar to open that month.' },
+    'Next salary payment': { what: 'The date your next salary is scheduled to be paid, from the company\'s payment dates.' },
+    'Payslip email': { what: 'Whether your payslip was emailed, to which address (partly hidden) and when, and the PDF to download.' },
+    'Salary months': { what: 'Each calculated month with its net pay and where it is in review, approval and payment.', how: 'Click a month to open its payroll.' },
+    'People and salaries': { what: 'Everyone you look after with their monthly gross, PF and ESI, net pay and payroll and payment status for the month.', how: 'Filter, then click a name for the full working.' },
+    'Review and approve': { what: 'The month\'s next step, people who need a look, and payments and payslip emails once it is final.', how: 'Each step needs its Salary Management switch. Send back returns the month to Calculated with a reason.' },
+    'Salaries this month': { what: 'Each person\'s paid days, gross, leave deduction, PF and ESI, net pay, pay date, payment and payslip.', how: 'Tick people to pay, hold or email only them. Adjust adds a one-off earning or deduction and recalculates.' },
+    'Payroll history': { what: 'Every stage change, send-back and payment for the month, with who did it and their note.' },
+    'Payroll settings for this person': { what: 'Where this person differs from the salary policy: pay category, pay day, PF, ESI and professional tax, UAN and ESI number.', how: 'Change and save with a reason; months not yet final use the new settings.' },
+    'Adjustments this month': { what: 'One-off earnings and deductions in this month, such as KRA, a bonus, arrears or a recovery.', how: 'Add them from Monthly payroll; remove one before the month is final.' },
+    'Salary history': { what: 'Every salary breakup and revision from Add Employee, newest first, with who made it.' },
+    'Salary audit trail': { what: 'Who changed this person\'s salary, payroll settings, adjustments or holds, and when, with the reason.' },
+    'Divisor and attendance': { what: 'How a day\'s pay is worked out (calendar days, 30 days, working days or a custom number), what a half day counts as, and which days are deducted.' },
+    'Provident Fund (PF)': { what: 'Who has PF, the employee and employer percentages, the PF wages and the wage ceiling, and whether employer PF comes out of the salary.' },
+    ESI: { what: 'Who has ESI (usually gross at or below the threshold), the percentages and the ESI wages.' },
+    'Professional tax': { what: 'Professional tax by the state of the work location, from the slabs you enter, with a February amount where the state has one.' },
+    'Company components': { what: 'Components added on top of each person\'s breakup, such as health insurance, as a fixed amount or a percentage, with conditions.', how: 'Adding one needs Add salary components; changing one needs Edit salary components.' },
+    'Payment dates': { what: 'The day of the month each category is paid after the month (permanent on the 7th, probation on the 15th by default), and departments with their own day.' },
+    'Monthly cycle': { what: 'The day last month is calculated, the review stages before it is final, the payment reminder and whether payslips are emailed when it is finalised.' },
+    'Email design': { what: 'The words, colours, sender and contact of the payslip email. Placeholders such as {{first_name}} are filled in for each person.' },
+    'Net pay by department': { what: 'Net pay in the report for each department, largest first.' },
+    Report: { what: 'Filters for the salary report and the Excel and PDF exports.' },
+    Version: { what: 'The date this version of the policy applies from and what changed. Earlier versions are listed.' },
     // Workspaces (30 November 2026)
     'Latest changes': { what: 'Who gave or took away features and sections, for which workspace, and when.', how: 'The newest change is first.' },
     'How it works': { what: 'How features pass from the Console to the Super Workspace and on to HR and Employee Workspaces.', how: 'Open the basics to see what every employee gets.' },
@@ -1938,6 +2014,17 @@ export const WEB_HELP: HelpContent = {
   },
 
   routes: {
+    '/salary': {
+      sections: {
+        'Salary structure': { what: 'The salary breakup from Add Employee in force now: each component a month, the gross and the CTC.', how: 'A revision from a date changes it for later months only.' },
+      },
+    },
+    '/salary/manage/email': {
+      sections: {
+        Preview: { what: 'The payslip email as a person will see it, filled in with a real calculated payslip.', how: 'It follows your changes; send yourself a test to see it in your inbox.' },
+        Sections: { what: 'The parts of the payslip email and their order.', how: 'Switch one off to leave it out; the arrows move it.' },
+      },
+    },
     '/settings/compensation': {
       sections: {
         Components: { what: 'Each salary component in the order Add Employee shows it, how it counts (fixed pay, variable pay, employer cost or deduction) and how it is worked out.', how: 'Arrows reorder, On the form hides one, the bin removes one; add new ones below. Worked out as: a percentage of the fixed pay or of another component, an amount per person, or the balancing figure.' },
