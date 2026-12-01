@@ -13,7 +13,9 @@ export const dynamic = 'force-dynamic';
 const fail = (e: unknown) => {
   if (e instanceof ApiError) {
     const expired = e.status === 401 && e.sessionRequest;
-    return NextResponse.json({ ok: false, message: expired ? 'Your session ended. Sign in again.' : e.message, code: expired ? 'session_expired' : e.code }, { status: e.status });
+    // A refused punch is an answer, not a failed request: 200 with ok false and the reason (the browser would
+    // otherwise log every refusal, such as "outside the office area", as a failed resource).
+    return NextResponse.json({ ok: false, message: expired ? 'Your session ended. Sign in again.' : e.message, code: expired ? 'session_expired' : e.code }, { status: expired ? 401 : 200 });
   }
   return NextResponse.json({ ok: false, message: 'Something went wrong. Try again.' }, { status: 500 });
 };

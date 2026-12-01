@@ -38,6 +38,8 @@ export async function POST(req: Request) {
     }
     return NextResponse.json({ ok: false }, { status: 400 });
   } catch (e) {
-    return NextResponse.json({ ok: false, message: e instanceof ApiError ? e.message : 'Not saved' }, { status: e instanceof ApiError ? e.status : 500 });
+    // Best-effort notes: a refusal (say a page Recently viewed does not keep) is answered, not failed, so the browser
+    // does not log it as an error. A lapsed sign-in is still a 401.
+    return NextResponse.json({ ok: false, message: e instanceof ApiError ? e.message : 'Not saved' }, { status: e instanceof ApiError && e.status === 401 ? 401 : 200 });
   }
 }
