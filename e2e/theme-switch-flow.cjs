@@ -1,12 +1,13 @@
 /**
- * Light / Dark / Multicolor switch in the Employee Workspace header (1 December 2026, Kunal), end to end:
- *   pnpm db:reset; API on :4000 and the Web Portal on :3000, then: pnpm e2e:theme-switch
+ * Light / Dark / Multicolor switch in the header of every workspace and the Console (1 December 2026, Kunal):
+ *   pnpm db:reset; API on :4000, the Web Portal on :3000 and the Console on :3001, then: pnpm e2e:theme-switch
  *
  * 1. An employee sees the switch in the header (desktop and phone width) with the current theme chosen.
  * 2. Dark, Multicolor and Light each change the page at once (<html> attributes and the theme stylesheet), are saved
  *    to the person's appearance (the API returns them) and survive a reload and a new sign-in.
  * 3. Coming back from Multicolor returns to the workspace design; a palette picked elsewhere stays for Light / Dark.
- * 4. HR and Super Workspace keep their full theme menu instead.
+ * 4. The HR and Super Workspaces have the same switch, saved to the person, and keep their full theme menu too.
+ * 5. The Super Admin Console has the switch; the choice is kept on that browser and Multicolor brings its palette.
  */
 const { chromium } = require('playwright');
 require('./delete-password.cjs');
@@ -17,6 +18,10 @@ const PASSWORD = process.env.CREW_DEMO_PASSWORD;
 if (!PASSWORD) throw new Error('Set CREW_DEMO_PASSWORD');
 const EMPLOYEE = 'operator2@demo.crew.local';
 const HR = 'hr.admin@demo.crew.local';
+const OWNER = 'owner@demo.crew.local';
+const CONSOLE = process.env.CONSOLE_URL ?? 'http://localhost:3001';
+const ADMIN_EMAIL = process.env.CREW_BOOTSTRAP_ADMIN_EMAIL;
+const ADMIN_PASSWORD = process.env.CREW_BOOTSTRAP_ADMIN_PASSWORD;
 
 const ok = (m) => console.log(`ok - ${m}`);
 const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
@@ -56,6 +61,8 @@ async function signIn(b, email, viewport = { width: 1360, height: 900 }) {
 const attr = (p, a) => p.evaluate((n) => document.documentElement.getAttribute(n), a);
 const waitAttr = (p, a, v) => p.waitForFunction(([n, x]) => document.documentElement.getAttribute(n) === x, [a, v], { timeout: 10000 });
 const checked = (p) => p.getByTestId('theme-switch').locator('[aria-checked="true"]').getAttribute('data-choice');
+/** Waits until the switch shows a choice (it reads the page's theme once the page has started). */
+const waitChecked = (p, v) => p.waitForFunction((x) => document.querySelector('[data-testid="theme-switch"] [aria-checked="true"]')?.getAttribute('data-choice') === x, v, { timeout: 10000 }).then(() => true, () => false);
 /** The page background as drawn, to prove the colours really changed (not only an attribute). */
 const pageBg = (p) => p.evaluate(() => getComputedStyle(document.body).backgroundColor);
 
@@ -131,13 +138,79 @@ const pageBg = (p) => p.evaluate(() => getComputedStyle(document.body).backgroun
     await phone.context().close();
     await p.context().close();
 
-    // 4. HR keeps the full theme menu.
-    const hr = await signIn(b, HR);
-    await hr.locator('header').waitFor();
-    expect(await hr.getByTestId('theme-switch').count() === 0, 'HR Workspace has no Light / Dark / Multicolor switch');
-    expect(await hr.getByRole('button', { name: /Change theme/ }).count() === 1, 'HR Workspace keeps the theme menu');
-    ok('the HR Workspace keeps its full theme menu');
-    await hr.context().close();
+    // 4. The HR and Super Workspaces have the same switch (saved to the person) and keep the full theme menu.
+    for (const email of [HR, OWNER]) {
+      const t = await apiToken(email);
+      const before = (await api(t, 'GET', '/me/preferences')).body.appearance;
+      try {
+        await api(t, 'PUT', '/me/preferences/appearance', { mode: 'light', preset: 'workspace', backdrop: 'aurora', style: 'neon' });
+        const w = await signIn(b, email);
+        const ws = w.locator('header').getByTestId('theme-switch');
+        await ws.waitFor();
+        expect((await checked(w)) === 'light', `${email}: Light is chosen to start with`);
+        expect(await w.getByRole('button', { name: /Change theme/ }).count() === 1, `${email}: the full theme menu stays`);
+        await ws.getByRole('radio', { name: 'Multicolor' }).click();
+        await waitAttr(w, 'data-preset', 'multicolor');
+        let a = (await api(t, 'GET', '/me/preferences')).body.appearance;
+        for (let i = 0; i < 20 && a.preset !== 'multicolor'; i++) { await sleep(250); a = (await api(t, 'GET', '/me/preferences')).body.appearance; }
+        expect(a.preset === 'multicolor', `${email}: Multicolor is saved`);
+        await ws.getByRole('radio', { name: 'Dark' }).click();
+        await waitAttr(w, 'data-theme', 'dark');
+        await waitAttr(w, 'data-preset', 'workspace');
+        await w.reload();
+        await waitAttr(w, 'data-theme', 'dark');
+        expect((await checked(w)) === 'dark', `${email}: Dark is still chosen after a reload`);
+        // At phone width, next to the workspace switcher, only the chosen theme shows; a tap moves to the next one.
+        const phone = await signIn(b, email, { width: 390, height: 844 });
+        const psw = phone.locator('header').getByTestId('theme-switch');
+        await psw.waitFor();
+        const pbox = await psw.boundingBox();
+        expect(pbox && pbox.x >= 0 && pbox.x + pbox.width <= 390, `${email}: the switch fits a 390 px wide screen`);
+        const wbox = await phone.getByTestId('workspace-switcher').boundingBox();
+        expect(wbox && wbox.x + wbox.width <= pbox.x, `${email}: the theme switch does not overlap the workspace switcher`);
+        const visible = await psw.getByRole('radio').evaluateAll((els) => els.filter((e) => e.offsetParent !== null).map((e) => e.dataset.choice));
+        expect(visible.length === 1 && visible[0] === 'dark', `${email}: a phone shows only the chosen theme (got ${visible})`);
+        await psw.getByRole('radio', { name: 'Dark' }).click();
+        await waitAttr(phone, 'data-preset', 'multicolor');
+        await psw.getByRole('radio', { name: 'Multicolor' }).click();
+        await waitAttr(phone, 'data-preset', 'workspace');
+        expect((await attr(phone, 'data-theme')) === 'light', `${email}: tapping cycles Dark, Multicolor, Light`);
+        await phone.context().close();
+        await w.context().close();
+        ok(`${email === HR ? 'HR' : 'Super'} Workspace: the header switch applies, saves and survives a reload; the theme menu stays`);
+      } finally {
+        await api(t, 'PUT', '/me/preferences/appearance', before).catch(() => {});
+      }
+    }
+
+    // 5. The Super Admin Console keeps the choice on this browser.
+    if (!ADMIN_EMAIL || !ADMIN_PASSWORD) throw new Error('Set CREW_BOOTSTRAP_ADMIN_EMAIL and CREW_BOOTSTRAP_ADMIN_PASSWORD for the Console part');
+    const cctx = await b.newContext({ viewport: { width: 1360, height: 900 }, colorScheme: 'light' });
+    const c = await cctx.newPage();
+    await c.goto(`${CONSOLE}/login`);
+    await c.fill('input[name=email]', ADMIN_EMAIL);
+    await c.fill('input[name=password]', ADMIN_PASSWORD);
+    await c.click('button[type=submit]');
+    await c.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 20000 });
+    const csw = c.locator('header').getByTestId('theme-switch');
+    await csw.waitFor();
+    expect(await waitChecked(c, 'light'), 'Console: Light is chosen on a light computer');
+    await csw.getByRole('radio', { name: 'Multicolor' }).click();
+    await waitAttr(c, 'data-preset', 'multicolor');
+    expect((await attr(c, 'data-theme')) === 'light' && (await attr(c, 'data-backdrop')) === 'gradient', 'Console: Multicolor is the bright base with the colour wash');
+    const ccss = await c.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--chart-5').trim());
+    expect(ccss === '#16a34a', `Console: the Multicolor palette applies (chart-5 ${ccss})`);
+    await c.reload();
+    await waitAttr(c, 'data-preset', 'multicolor');
+    expect(await waitChecked(c, 'multicolor'), 'Console: Multicolor is kept after a reload');
+    await c.locator('header').getByTestId('theme-switch').getByRole('radio', { name: 'Dark' }).click();
+    await waitAttr(c, 'data-theme', 'dark');
+    expect((await attr(c, 'data-preset')) === null, 'Console: Dark leaves the Multicolor palette');
+    await c.reload();
+    await waitAttr(c, 'data-theme', 'dark');
+    expect(await waitChecked(c, 'dark'), 'Console: Dark is kept after a reload');
+    ok('the Super Admin Console header switch applies Light / Dark / Multicolor and keeps it on this browser');
+    await cctx.close();
   } finally {
     await api(token, 'PUT', '/me/preferences/appearance', original).catch(() => {});
     await b.close();

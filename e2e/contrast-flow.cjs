@@ -9,8 +9,8 @@
  *   classic     the flat Classic style in Light
  *   multicolor  the Multicolor theme from the Employee Workspace header
  *
- * on a desktop and a phone-width screen. The Super Admin Console has no per-person theme, so it is checked with the
- * computer in light and in dark.
+ * on a desktop and a phone-width screen. The Super Admin Console keeps its theme on the browser, so it is checked
+ * with the computer in light and in dark, and with Multicolor chosen in its header.
  *
  *   pnpm db:reset; start the API (4000), web (3000) and console (3001)
  *   pnpm e2e:contrast                         # the main pages of each level (CI)
@@ -328,8 +328,10 @@ async function noImportWorkspace() {
     const password = process.env.CREW_BOOTSTRAP_ADMIN_PASSWORD;
     if (email && password && (!ONLY || ONLY.includes('console'))) {
       for (const width of WIDTHS) {
-        for (const os of ['light', 'dark']) {
-          const ctx = await b.newContext({ viewport: width.viewport, colorScheme: os });
+        for (const os of ['light', 'dark', 'multicolor']) {
+          const ctx = await b.newContext({ viewport: width.viewport, colorScheme: os === 'dark' ? 'dark' : 'light' });
+          // Multicolor is the header switch's choice, kept on the browser (1 December 2026).
+          if (os === 'multicolor') await ctx.addInitScript(() => { try { localStorage.setItem('crew-theme', 'multicolor'); } catch {} });
           const p = await ctx.newPage();
           if (!(await p.goto(`${CONSOLE}/login`).then(() => true, () => false))) { await ctx.close(); continue; }
           views++;

@@ -1,7 +1,7 @@
 'use client';
 import { DEFAULT_APPEARANCE, DELETE_AREAS, FEATURE_ACTION_KEYS, NOTIFICATION_NAV, buildTheme, designLevelOf, presetChoices, themeChoiceOf, themeChoicePatch, workspaceLevelLabel, type Appearance, type AppearancePatch, type MemberPreferences, type WorkView } from '@crew/contracts';
 import { PagePending } from '@/components/page-pending';
-import { AutoHelp, Avatar, Badge, CrewLogo, Dialog, HelpProvider, Kbd, cn } from '@crew/ui';
+import { AutoHelp, Avatar, Badge, CrewLogo, Dialog, HelpProvider, Kbd, ThemeSwitch, cn } from '@crew/ui';
 import {
   Bell, Building2, CalendarDays, Check, ChevronDown, ChevronsUpDown, Contact, CreditCard, Home, Inbox, KeyRound, LifeBuoy, ListChecks, LogOut, Menu, Monitor, Moon, ScrollText, Search,
   Settings, Shield, SlidersHorizontal, Sun, Users, X, Clock, CalendarClock, UsersRound, Timer, Fingerprint, Briefcase, UserSearch, MessageSquare,
@@ -12,7 +12,7 @@ import {
   Activity, Bot, Plug, Sparkles, TrendingDown, Workflow,
   Lock, LockKeyhole, UserX,
   Palette, UserRound, PanelLeftClose, PanelLeftOpen, Plus, Star, UserPlus, Focus, History, ArrowRight, CornerDownLeft,
-  Handshake, Building, FileStack, Tags, Orbit, Rainbow,
+  Handshake, Building, FileStack, Tags, Orbit,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -328,9 +328,11 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
                   removed (30 November 2026); the bottom-right corner is the chat. */}
               {punchable && <HeaderPunch />}
               {notifications && <span data-tour="notifications" className="contents"><NotificationBell /></span>}
-              {/* The Employee Workspace (and My Day) has Light / Dark / Multicolor right in the header (1 December 2026);
-                  the other levels keep the full theme menu, which moves to the account menu's Appearance on a phone. */}
-              {designLevel === 'employee' ? <ThemeSwitch /> : <span className="hidden sm:contents"><ThemeMenu /></span>}
+              {/* Every level has Light / Dark / Multicolor right in the header (1 December 2026). The Super and HR
+                  Workspaces also keep the full theme menu (palettes, Themes & Templates) on wider screens. */}
+              {/* With the workspace switcher in the header, a phone shows only the chosen theme (tap for the next). */}
+              <HeaderThemeSwitch compact={modes.length >= 2} />
+              {designLevel !== 'employee' && <span className="hidden md:contents"><ThemeMenu /></span>}
               <HeaderUser me={me} />
             </div>
           </header>
@@ -700,41 +702,14 @@ function useSystemDark() {
   return dark;
 }
 
-const THEME_SWITCH = [
-  { key: 'light', label: 'Light', icon: Sun },
-  { key: 'dark', label: 'Dark', icon: Moon },
-  { key: 'multicolor', label: 'Multicolor', icon: Rainbow },
-] as const;
-
 /**
- * Light / Dark / Multicolor in the Employee Workspace header (1 December 2026, Kunal). The choice is saved to the
- * person's appearance, so it follows them to every device and the phone app; the page changes at once.
+ * Light / Dark / Multicolor in the header of every workspace (Employee Workspace 1 December 2026, then every level the
+ * same day, Kunal). The choice is saved to the person's appearance, so it follows them to every device and the phone app.
  */
-function ThemeSwitch() {
+function HeaderThemeSwitch({ compact }: { compact: boolean }) {
   const { appearance, update } = useExperience();
   const current = themeChoiceOf(appearance, useSystemDark());
-  return (
-    <div role="radiogroup" aria-label="Theme" data-testid="theme-switch" className="crew-theme-switch flex shrink-0 items-center gap-0.5 rounded-full border border-border bg-surface/80 p-0.5 shadow-card">
-      {THEME_SWITCH.map(({ key, label, icon: Icon }) => (
-        <button
-          key={key}
-          type="button"
-          role="radio"
-          aria-checked={current === key}
-          aria-label={label}
-          title={`${label} theme`}
-          data-choice={key}
-          onClick={() => { if (current !== key) void update(themeChoicePatch(key, appearance)); }}
-          className={cn(
-            'flex size-7 items-center justify-center rounded-full transition-colors sm:size-8',
-            current === key ? (key === 'multicolor' ? 'crew-multicolor-chip text-white' : 'bg-accent text-accent-fg') : 'text-fg-muted hover:bg-bg-subtle hover:text-fg',
-          )}
-        >
-          <Icon className="size-4" aria-hidden />
-        </button>
-      ))}
-    </div>
-  );
+  return <ThemeSwitch value={current} compact={compact} onChange={(choice) => void update(themeChoicePatch(choice, appearance))} />;
 }
 
 function ThemeMenu() {

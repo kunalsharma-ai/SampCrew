@@ -43,14 +43,14 @@ export default function TabsLayout() {
   const badge = (n: number) => (n > 0 ? (n > 99 ? '99+' : n) : undefined);
 
   const screens: Record<string, ReactElement> = {
-    attendance: <Tabs.Screen name="attendance" options={{ title: TAB_LABEL.attendance, ...screenHelp('attendance'), href: shown('attendance'), tabBarIcon: glyph('time'), tabBarBadge: badge(queue.pending.length) }} />,
-    leave: <Tabs.Screen name="leave" options={{ title: TAB_LABEL.leave, ...screenHelp('leave'), href: shown('leave'), tabBarIcon: glyph('sunny') }} />,
-    chat: <Tabs.Screen name="chat" options={{ title: TAB_LABEL.chat, ...screenHelp('chat'), href: shown('chat'), tabBarIcon: glyph('chatbubbles'), tabBarBadge: badge(badges.chat) }} />,
-    email: <Tabs.Screen name="email" options={{ title: TAB_LABEL.email, ...screenHelp('email'), href: shown('email'), tabBarIcon: glyph('mail') }} />,
-    documents: <Tabs.Screen name="documents" options={{ title: TAB_LABEL.documents, ...screenHelp('documents'), href: shown('documents'), tabBarIcon: glyph('document-text') }} />,
-    learning: <Tabs.Screen name="learning" options={{ title: TAB_LABEL.learning, ...screenHelp('learning'), href: shown('learning'), tabBarIcon: glyph('school') }} />,
-    help: <Tabs.Screen name="helpdesk" options={{ title: handler ? 'HR helpdesk' : 'Ask HR', ...screenHelp('helpdesk'), href: shown('help'), tabBarIcon: glyph('help-buoy') }} />,
-    profile: <Tabs.Screen name="me" options={{ title: TAB_LABEL.profile, ...screenHelp('me'), href: shown('profile'), tabBarIcon: glyph('person-circle') }} />,
+    attendance: <Tabs.Screen name="attendance" options={{ title: TAB_LABEL.attendance, ...screenHelp('attendance', { theme: true }), href: shown('attendance'), tabBarIcon: glyph('time'), tabBarBadge: badge(queue.pending.length) }} />,
+    leave: <Tabs.Screen name="leave" options={{ title: TAB_LABEL.leave, ...screenHelp('leave', { theme: true }), href: shown('leave'), tabBarIcon: glyph('sunny') }} />,
+    chat: <Tabs.Screen name="chat" options={{ title: TAB_LABEL.chat, ...screenHelp('chat', { theme: true }), href: shown('chat'), tabBarIcon: glyph('chatbubbles'), tabBarBadge: badge(badges.chat) }} />,
+    email: <Tabs.Screen name="email" options={{ title: TAB_LABEL.email, ...screenHelp('email', { theme: true }), href: shown('email'), tabBarIcon: glyph('mail') }} />,
+    documents: <Tabs.Screen name="documents" options={{ title: TAB_LABEL.documents, ...screenHelp('documents', { theme: true }), href: shown('documents'), tabBarIcon: glyph('document-text') }} />,
+    learning: <Tabs.Screen name="learning" options={{ title: TAB_LABEL.learning, ...screenHelp('learning', { theme: true }), href: shown('learning'), tabBarIcon: glyph('school') }} />,
+    help: <Tabs.Screen name="helpdesk" options={{ title: handler ? 'HR helpdesk' : 'Ask HR', ...screenHelp('helpdesk', { theme: true }), href: shown('help'), tabBarIcon: glyph('help-buoy') }} />,
+    profile: <Tabs.Screen name="me" options={{ title: TAB_LABEL.profile, ...screenHelp('me', { theme: true }), href: shown('profile'), tabBarIcon: glyph('person-circle') }} />,
   };
   // Tabs keep the order of their screens: the configured ones first (in the configured order), then the hidden ones.
   const order = [...tabs, ...Object.keys(screens).filter((k) => !tabs.includes(k))];
@@ -70,9 +70,9 @@ export default function TabsLayout() {
         freezeOnBlur: true,
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Home', ...screenHelp('home'), tabBarIcon: glyph('home') }} />
+      <Tabs.Screen name="index" options={{ title: 'Home', ...screenHelp('home', { theme: true }), tabBarIcon: glyph('home') }} />
       {order.map((k) => cloneElement(screens[k]!, { key: k }))}
-      <Tabs.Screen name="more" options={{ title: 'More', ...screenHelp('more'), tabBarIcon: glyph('grid'), tabBarBadge: tabs.includes('chat') ? undefined : badge(badges.chat) }} />
+      <Tabs.Screen name="more" options={{ title: 'More', ...screenHelp('more', { theme: true }), tabBarIcon: glyph('grid'), tabBarBadge: tabs.includes('chat') ? undefined : badge(badges.chat) }} />
     </Tabs>
   );
 }

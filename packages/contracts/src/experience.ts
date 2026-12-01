@@ -512,6 +512,16 @@ export function levelStylesheet(level: DesignLevel): string {
   return `${R}{color-scheme:light;${light}}@media (prefers-color-scheme: dark){${R}:not([data-theme="light"]){color-scheme:dark;${dark}}}${R}[data-theme="dark"]{color-scheme:dark;${dark}}`;
 }
 
+/**
+ * A preset's colours for a level that has no per-person theme (the Console): applied while <html> carries
+ * data-preset="<preset>", over the level's own design. Multicolor is a bright theme, so it pins the light colours.
+ */
+export function presetOverlayStylesheet(level: DesignLevel, preset: ThemePresetKey): string {
+  const a = { ...DEFAULT_APPEARANCE, preset };
+  const R = `html:root[data-level="${level}"][data-preset="${preset}"]`;
+  return `${R}{color-scheme:light;${declarations(buildTheme(a, 'light', level))}}`;
+}
+
 /** Attributes for <html>, so the first paint already has the right density, motion and shape. */
 export function appearanceAttributes(a: Appearance): Record<string, string> {
   return {

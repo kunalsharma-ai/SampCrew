@@ -446,7 +446,7 @@ jobs:
           node apps/api/dist/main.js > api.log 2>&1 &
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login http-get://localhost:3001/login
           pnpm e2e:a11y
-      - name: Text contrast in every theme (light, dark, classic, multicolor) and the Employee Workspace theme switch
+      - name: Text contrast in every theme (light, dark, classic, multicolor) and the header theme switch at every level
         # On a fresh demo workspace: the flows change people's saved theme (and put it back) and add an HR Workspace
         # without Data import, so the Employees page shows its notice.
         run: |

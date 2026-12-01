@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_APPEARANCE, DESIGN_LEVELS, designLevelOf, LEVEL_PRESET, THEME_PRESETS, THEME_TOKENS, appearanceAttributes, appearancePatch, appPath, buildTheme, contrast, dashboardLayoutInput,
-  normaliseAppearance, PALETTE_SWATCHES, resolveLayout, THEME_TEMPLATES, WASH, mix, themeChoiceOf, themeChoicePatch, themeStylesheet,
+  normaliseAppearance, PALETTE_SWATCHES, resolveLayout, THEME_TEMPLATES, WASH, mix, themeChoiceOf, themeChoicePatch, themeStylesheet, presetOverlayStylesheet,
 } from './experience';
 
 describe('workspace design (one design system per level)', () => {
@@ -175,5 +175,14 @@ describe('shortcuts and dashboard layout', () => {
     expect(l.order).toContain('headcount');
     expect(l.hidden).toEqual(['notes']);
     expect(dashboardLayoutInput.safeParse({ order: ['notes', 'notes'] }).success).toBe(false);
+  });
+});
+
+describe('presetOverlayStylesheet (Console Multicolor, 1 December 2026)', () => {
+  it('scopes the Multicolor colours to the level and the preset attribute, in the bright base', () => {
+    const css = presetOverlayStylesheet('console', 'multicolor');
+    expect(css.startsWith('html:root[data-level="console"][data-preset="multicolor"]{color-scheme:light;')).toBe(true);
+    expect(css).toContain('--chart-5:#16a34a');
+    expect(css).not.toContain('prefers-color-scheme');
   });
 });
