@@ -61,7 +61,7 @@ function PolicyBody({ id, onConcern }: { id: string; onConcern: (clauses: MyPoli
       {p.description ? <Text size={14}>{p.description}</Text> : null}
       {p.clauses.map((c, i) => (
         <View key={c.id} style={{ borderLeftWidth: 3, borderColor: c.changedSinceMyAck || c.changedInVersion ? '#0284c7' : t.border, paddingLeft: 10, gap: 2 }}>
-          <Text size={12} muted>{`${i + 1}. ${c.code}${c.mandatory ? ' · Mandatory' : ' · Optional'}${c.changedSinceMyAck ? ' · Changed since you acknowledged' : c.changedInVersion ? ` · New in v${versionLabel(p.version)}` : ''}`}</Text>
+          <Text size={12} muted>{`${i + 1}. ${c.code}${c.mandatory ? ' · Mandatory' : ' · Optional'}${c.changedSinceMyAck ? ' · Changed since you acknowledged' : c.changedInVersion ? ` · Changed in v${versionLabel(p.version)}` : ''}`}</Text>
           <Text weight="700">{c.title}</Text>
           <Text size={14}>{c.body}</Text>
         </View>

@@ -107,15 +107,15 @@ export default async function HrPoliciesPage({ searchParams }: { searchParams: P
             <p className="mt-1 max-w-2xl text-sm text-white/85">
               {mine.can.manage ? 'Create, publish and track the company\'s policies, and read the ones that apply to you.' : 'Read the company policies that apply to you, tick them and submit one acknowledgment. Acknowledging is not agreement; raise a concern any time.'}
             </p>
-            <div className="mt-3 flex flex-wrap gap-2">
+            {mine.policies.length > 0 && <div className="mt-3 flex flex-wrap gap-2">
               {counts.map((c) => (
                 <span key={c.key} className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold ring-1 ring-inset ring-white/25" data-testid={`hero-${c.key}`}>
                   <span className="tabular">{mine.counts[c.key]}</span> {c.label}
                 </span>
               ))}
-            </div>
+            </div>}
           </div>
-          <Ring percent={percent} light label="my policies" />
+          {mine.policies.length > 0 && <Ring percent={percent} light label="my policies" />}
         </div>
       </section>
 

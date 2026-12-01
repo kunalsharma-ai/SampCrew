@@ -76,7 +76,7 @@ export function PolicyReader({ policy: p, declaration, canManage }: { policy: My
                   <span className="font-mono text-[0.6875rem] text-fg-muted">{c.code}</span>
                   <Chip tone={c.mandatory ? 'violet' : 'slate'}>{c.mandatory ? 'Mandatory' : 'Optional'}</Chip>
                   {!c.ackRequired && <Chip tone="slate">For information</Chip>}
-                  {c.changedSinceMyAck ? <Chip tone="sky"><RefreshCw className="size-3" />Changed since you acknowledged</Chip> : c.changedInVersion ? <Chip tone="sky"><RefreshCw className="size-3" />New in v{versionLabel(p.version)}</Chip> : null}
+                  {c.changedSinceMyAck ? <Chip tone="sky"><RefreshCw className="size-3" />Changed since you acknowledged</Chip> : c.changedInVersion ? <Chip tone="sky"><RefreshCw className="size-3" />Changed in v{versionLabel(p.version)}</Chip> : null}
                   {c.effectiveFrom && <span className="text-xs text-fg-muted">From {fmtDay(c.effectiveFrom)}</span>}
                 </div>
                 <h2 className="mt-2 font-semibold text-fg">{c.title}</h2>

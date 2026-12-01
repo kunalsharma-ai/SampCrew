@@ -147,6 +147,7 @@ jobs:
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
           pnpm e2e:control-centre
           pnpm e2e:org-hierarchy
+          pnpm e2e:hr-policies
       - name: Access sync end-to-end flow (a change reaches open screens below without a reload; Sync status)
         # On a fresh demo workspace: HR switches Announcements off and on for Employee Workspace.
         run: |

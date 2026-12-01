@@ -413,8 +413,7 @@ export function RecordsView({ data, options, filters, policies }: { data: { tota
       <div className="flex flex-wrap gap-2">
         {POLICY_ACK_STATUSES.filter((s) => s !== 'not_required').map((s) => (
           <Link key={s} href={statusHref(s)} className={cn('rounded-full transition-transform hover:-translate-y-0.5', filters.status === s && 'ring-2 ring-accent ring-offset-2 ring-offset-bg')} data-testid={`count-${s}`}>
-            <AckChip status={s} className="px-3 py-1 text-xs" /><span className="sr-only">{data.counts[s] ?? 0}</span>
-            <span className="-ml-1 mr-1 text-xs font-bold tabular text-fg">{data.counts[s] ?? 0}</span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface py-0.5 pl-0.5 pr-2.5 shadow-card"><AckChip status={s} className="px-2.5 py-1 text-xs" /><span className="text-sm font-bold tabular text-fg">{data.counts[s === 'reack_required' ? 'reack' : s] ?? 0}</span></span>
           </Link>
         ))}
       </div>
