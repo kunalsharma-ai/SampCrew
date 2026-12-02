@@ -10493,10 +10493,6 @@ export const TABLES: Record<string, TableSpec> = {
     indexes: [],
     checks: [],
   },
-  employee_list_filters: {
-    // The Employees list filters of a company (1 December 2026): the staff status, department and workspace dropdowns,
-    // their words, order and the rule behind each option. One row per company; missing means SampCrew's defaults.
-    access: "tenant", grants: ["insert", "select", "update", "delete"], touch: true,
   // ---------------------------------------------------------------------------------------------------------------
   // HR Policies & Compliance (1 December 2026, Kunal). Added by 0460.
   hr_policies: {
@@ -10794,10 +10790,29 @@ export const TABLES: Record<string, TableSpec> = {
       updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
     },
     unique: [
-      {"cols": [{"col": "id"}], "name": "employee_list_filters_pkey", "primary": true},
-      {"cols": [{"col": "tenant_id"}], "name": "employee_list_filters_tenant"},
       {"cols": [{"col": "id"}], "name": "hr_policy_settings_pkey", "primary": true},
       {"cols": [{"col": "tenant_id"}], "name": "hr_policy_settings_tenant"},
+    ],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
+    indexes: [],
+    checks: [],
+  },
+  employee_list_filters: {
+    // The Employees list filters of a company (1 December 2026): the staff status, department and workspace dropdowns,
+    // their words, order and the rule behind each option. One row per company; missing means SampCrew's defaults.
+    access: "tenant", grants: ["insert", "select", "update", "delete"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      settings: {"default": {"json": {}}, "required": true, "type": "json"},
+      rev: {"default": 0, "required": true, "type": "int"},
+      updated_by: {"type": "uuid"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "employee_list_filters_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}], "name": "employee_list_filters_tenant"},
     ],
     fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
     indexes: [],
