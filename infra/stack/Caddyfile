@@ -23,7 +23,11 @@
 }
 
 (common) {
-	encode zstd gzip
+	# Live updates (Server-Sent Events) are never compressed: a compressor holds small events back until its buffer
+	# fills, so a change made at a level above (Console, Super Workspace, HR Workspace) could reach open screens late
+	# or only at the next reconnect. Everything else is compressed as before.
+	@compressible not path /live /api/v1/notifications/stream /api/v1/platform/support/stream /api/v1/platform/console/stream
+	encode @compressible zstd gzip
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		-Server

@@ -122,7 +122,7 @@ export function MenuEditor({ view, employeeTabs, hrTabs, level: start }: { view:
       </div>
       <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface/95 p-3 shadow-pop backdrop-blur">
         <span className="min-w-0 flex-1 text-[0.75rem] text-fg-muted">
-          {view.updatedAt ? `Changed${view.updatedBy ? ` by ${view.updatedBy}` : ''} on ${when(view.updatedAt)}.` : 'SampCrew menus.'} Which pages a person is given: <Link href="/workspaces/basics" className="font-medium text-accent hover:underline">Features &amp; permissions</Link>.
+          {view.updatedAt ? `Changed${view.updatedBy ? ` by ${view.updatedBy}` : ''} on ${when(view.updatedAt)}.` : 'SampCrew menus.'} Which pages a person is given: <Link href="/workspaces/employee-workspace?tab=sections" className="font-medium text-accent hover:underline">Employee Workspace rules</Link>.
         </span>
         {view.customised && level === 'employee' && <Button variant="secondary" size="sm" disabled={pending} onClick={() => save(true)} data-testid="menu-reset">Reset hidden tabs</Button>}
         <Button size="sm" disabled={!changed} loading={pending} onClick={() => save()} data-testid="menu-save">Save menu</Button>
