@@ -441,6 +441,8 @@ function futureWeekday(taken) {
     const two = await phone(b, 'uk.sales');
     await signIn(two.p, ukSales);
     await two.p.getByText(/^Good (morning|afternoon|evening), Oliver\b/).waitFor();
+    // Home greets by the full name now (legal names on dashboards, Add Employee redesign).
+    await two.p.getByText(/^Good (morning|afternoon|evening), Oliver( Bennett)?$/).waitFor();
     ok('an employee signed in on the phone with email and password only');
     await two.ctx.close();
     await mgr.ctx.close();

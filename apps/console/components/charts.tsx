@@ -19,11 +19,13 @@ function niceMax(v: number) {
   return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p;
 }
 
-export const compact = (n: number) => new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+// minimumFractionDigits is set: Node and the browser differ on its default for compact currency (₹0 or ₹0.0), which
+// broke hydration on the Console home.
+export const compact = (n: number) => new Intl.NumberFormat('en', { notation: 'compact', minimumFractionDigits: 0, maximumFractionDigits: 1 }).format(n);
 /** Axis and tooltip numbers: compact counts, or compact money when a currency is given (props stay serialisable). */
 /** Date labels under a chart: every n-th one, and the last one only when it does not crowd the one before it. */
 const showTick = (i: number, n: number, every: number) => (i === n - 1 ? (n - 1) % every === 0 || (n - 1) % every >= every * 0.6 : i % every === 0);
-const formatter = (currency?: string) => (currency ? (n: number) => { try { return new Intl.NumberFormat('en', { style: 'currency', currency, notation: 'compact', maximumFractionDigits: 1 }).format(n); } catch { return compact(n); } } : compact);
+const formatter = (currency?: string) => (currency ? (n: number) => { try { return new Intl.NumberFormat('en', { style: 'currency', currency, notation: 'compact', minimumFractionDigits: 0, maximumFractionDigits: 1 }).format(n); } catch { return compact(n); } } : compact);
 
 function Legend({ keys, hidden, toggle }: { keys: SeriesKey[]; hidden: Set<string>; toggle: (k: string) => void }) {
   if (keys.length < 2) return null;

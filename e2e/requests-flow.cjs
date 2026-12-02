@@ -59,9 +59,11 @@ async function signIn(b, email, viewport = { width: 1440, height: 900 }) {
 }
 
 /** The next weekday after today (tomorrow, or Monday from a Friday), as YYYY-MM-DD. */
+// The demo's fixed India holidays (packages/db/scripts/demo.ts): leave on them is refused as a holiday.
+const DEMO_HOLIDAYS = ['01-26', '08-15', '10-02'];
 function nextWeekday(after = 1) {
   const d = new Date(Date.now() + after * 86_400_000);
-  while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d.setUTCDate(d.getUTCDate() + 1);
+  while (d.getUTCDay() === 0 || d.getUTCDay() === 6 || DEMO_HOLIDAYS.includes(d.toISOString().slice(5, 10))) d.setUTCDate(d.getUTCDate() + 1);
   return d.toISOString().slice(0, 10);
 }
 
@@ -138,10 +140,14 @@ const statusOf = async (p, id) => {
       }
       throw new Error(`request ${id} has no approval`);
     };
+    // My Approvals is one list (1 December 2026): a request waiting for the person is marked data-waiting, a decided
+    // one carries its status.
     const inApprovals = async (p, id, view = 'pending') => {
+      // Before the one list, the page filtered by ?view= and rows carried neither mark; both pages are accepted.
       await p.goto(`${BASE}/requests/approvals?view=${view}`);
-      await p.locator('[data-testid=approval-views]:visible').first().waitFor();
-      return p.locator(`[data-testid=approval-row][data-request-id="${id}"]:visible`).first();
+      await p.locator('h1').filter({ hasText: 'My Approvals' }).first().waitFor();
+      const mark = view === 'pending' ? ':not([data-waiting="0"])' : `:is([data-status="${view}"], :not([data-status]))`;
+      return p.locator(`[data-testid=approval-row][data-request-id="${id}"]${mark}:visible`).first();
     };
 
     // The main menu from the spec, and the Settings groups.
@@ -322,7 +328,8 @@ const statusOf = async (p, id) => {
     for (const ref of refs) assert(!own.includes(ref), `My Day lists someone else's request ${ref}`);
     for (const t of ['attendance-dashboard', 'overview-attendance', 'approvals-table']) assert((await priya.getByTestId(t).count()) === 0, `My Day shows ${t}`);
     assert((await priya.locator('nav[aria-label="Main"] a[href="/employees"]').count()) === 0, 'My Day still lists Employees in the menu');
-    assert((await nav.getByText('My Day', { exact: true }).count()) === 0, 'My Day is named in the menu');
+    // Issue #102 (myDayNav): in My Day the Dashboard entry is named My Day and opens the person's own day.
+    for (const a of await nav.locator('a').filter({ hasText: /^\s*My Day\s*$/ }).all()) assert((await a.getAttribute('href')) === '/my-day', 'the My Day menu entry does not open /my-day');
     // The Dashboard opens My Day while in it; nothing reloads into the organization view.
     await priya.goto(BASE + '/');
     await priya.waitForURL(/\/my-day$/);

@@ -8,6 +8,12 @@ import { kv } from './storage';
 const POLL_MS = 60_000;
 /** How often an open phone checks the workspace's access version (a cheap request); a change reloads access at once. */
 const ACCESS_POLL_MS = 10_000;
+/**
+ * How often an open phone checks the workspace's access version. Every request also pays for the sign-in checks, so a
+ * short interval across hundreds of open phones is real load: the phone checks on start and each time it comes back to
+ * the front, and otherwise every 5 minutes.
+ */
+const ACCESS_POLL_MS = 5 * 60_000;
 const CACHE = 'crew.mobileApp';
 
 export type MobileAppState = {

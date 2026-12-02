@@ -308,12 +308,12 @@ function RowControls({ label, required, visible, core, edit, hasInfo, onRequired
         {visible ? 'Shown' : 'Hidden'}
       </span>
       <div className="ml-auto flex items-center gap-1">
-        <Button size="sm" variant="ghost" onClick={onDetails} aria-label={`Edit ${label}: help, placeholder and "i" text`} title="Name, help line, placeholder and the text of the i button">
+        <Button size="sm" variant="ghost" onClick={onDetails} aria-label={`${hasInfo ? 'i text set' : 'Details'}: edit ${label}, its help, placeholder and "i" text`} title="Name, help line, placeholder and the text of the i button">
           {hasInfo ? <Info className="size-4 text-accent" aria-hidden /> : <Pencil className="size-3.5" aria-hidden />}
           <span className="hidden sm:inline">{hasInfo ? 'i text set' : 'Details'}</span>
         </Button>
         {core
-          ? <span className="inline-flex size-8 items-center justify-center text-fg-subtle" title="SampCrew needs this field, so it cannot be deleted" aria-label={`${label} cannot be deleted`}><Lock className="size-3.5" aria-hidden /></span>
+          ? <span className="inline-flex size-8 items-center justify-center text-fg-subtle" title="SampCrew needs this field, so it cannot be deleted" role="img" aria-label={`${label} cannot be deleted`}><Lock className="size-3.5" aria-hidden /></span>
           : edit && <Button size="sm" variant="ghost" className="text-danger hover:text-danger" onClick={onDelete} aria-label={`Delete ${label}`}><Trash2 className="size-3.5" aria-hidden /></Button>}
       </div>
     </div>

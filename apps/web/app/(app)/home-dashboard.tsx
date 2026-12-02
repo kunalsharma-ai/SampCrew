@@ -248,7 +248,7 @@ function useCountUp(target: number | null) {
 function formatKpi(k: Kpi, v: number) {
   if (k.value === null) return '—';
   if (k.unit === 'percent') return `${v.toFixed(1)}%`;
-  if (k.unit === 'money') return new Intl.NumberFormat(undefined, { style: 'currency', currency: k.currency ?? 'INR', notation: 'compact', maximumFractionDigits: 1 }).format(v);
+  if (k.unit === 'money') return new Intl.NumberFormat(undefined, { style: 'currency', currency: k.currency ?? 'INR', notation: 'compact', minimumFractionDigits: 0, maximumFractionDigits: 1 }).format(v);
   return Math.round(v).toLocaleString();
 }
 
