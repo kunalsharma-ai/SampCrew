@@ -21,14 +21,30 @@ import {
   phoneError,
   sheetChoice,
   sheetList,
+  AADHAAR,
+  compensationTotals,
+  MAX_CATALOGUE,
+  MAX_ROLE_TAGS,
+  normaliseRoleTags,
+  PAN,
+  PROFILE_SECTION_SCHEMAS,
+  roleKindOf,
+  type RoleTagCatalogueItem,
+  dateOfBirthError,
+  resolveEmployeeForm,
 } from '@crew/contracts';
 import type { AuthzService } from '../../../platform/authz/authz.service';
 import { grantsFor } from '../../../platform/authz/policy';
+import { requestContext } from '../../../platform/context/request-context';
 import type { MongoService as DatabaseService, TenantTx } from '../../../platform/database/mongo.service';
 import type { AssetsService } from '../../assets/assets.service';
 import { compensationSettingsOf } from '../../employees/compensation.service';
 import { EMPLOYEE_FIELDS } from '../../employees/employee-attrs';
 import { displayName } from '../../employees/employee-view';
+import { employeeFormOf } from '../../employees/employee-form';
+import { isSuperWorkspace } from '../../communication/identity';
+import { placeOnHierarchy } from '../../org-hierarchy/hierarchy-sync';
+import { tagSetup } from '../../org-hierarchy/role-tags';
 import type { EmployeesService } from '../../employees/employees.service';
 import type { ProfileService } from '../../employees/profile.service';
 import { listValue } from './lists';
@@ -44,8 +60,8 @@ interface EmployeeLookups extends Lookups {
   byPersonalEmail: Map<string, Person>;
   byPhone: Map<string, Person[]>;
   leaveTypes: Map<string, Doc>;
-  hrWorkspaces: Doc[];
-  companyWide: boolean;
+  /** Work locations by name (new ones typed in a file are added when the row is written). */
+  locations: Doc[];
   mayChangeJob: boolean;
   maySetLeave: boolean;
   assets: Map<string, Doc>;
@@ -55,10 +71,28 @@ interface EmployeeLookups extends Lookups {
   people: PersonOption[];
   /** The company's salary components and pay days, for salary columns. */
   salary: CompensationSettingsInput;
+  /** The leadership designations (role tags) the Super Workspace keeps. */
+  tagCatalogue: RoleTagCatalogueItem[];
+  /** An HR Workspace gives only tags from the list (the Super Workspace's setting). */
+  tagCatalogueOnly: boolean;
+  /** The importer is the Super Workspace (may type a new tag; it joins the list). */
+  isSuper: boolean;
+  /** The Add Employee form's company email domains, when the Super Workspace enforces them. */
+  emailDomains: string[] | null;
+  /** The Add Employee fields a new person should have, with the names the Super Workspace gave them. */
+  requiredFields: { key: string; label: string }[];
 }
 
-/** Fields the Add Employee form asks for by default; a new person imported without them is flagged. */
-const ADD_EMPLOYEE_REQUIRED = [['lastName', 'Last name'], ['phone', 'Personal phone number'], ['workEmail', 'Work email'], ['personalEmail', 'Personal email']] as const;
+/**
+ * The Add Employee form's fields as an import row has them: a new person imported without a field the form asks for
+ * (by default, or because the Super Workspace made it required) is flagged, and still imported.
+ */
+const FORM_TO_ROW: Record<string, readonly string[]> = {
+  lastName: ['lastName'], preferredName: ['preferredName'], dateOfBirth: ['dateOfBirth'], gender: ['gender'], phone: ['phone'], officePhone: ['officePhone'],
+  workEmail: ['workEmail'], personalEmail: ['personalEmail'], country: ['country'], state: ['state'], city: ['city'], address: ['addressLine1'],
+  designationId: ['designation'], employmentType: ['employmentType'], employeeCode: ['employeeCode'], grade: ['grade'], departmentId: ['department'],
+  locationId: ['location'], managerEmployeeId: ['managerName', 'managerCode'], hrManager: ['hrManagerName'],
+};
 
 const today = () => new Date().toISOString().slice(0, 10);
 const PLACEMENT = ['department', 'designation', 'location', 'managerCode', 'employmentType', 'grade'] as const;
@@ -66,7 +100,7 @@ const PLACEMENT = ['department', 'designation', 'location', 'managerCode', 'empl
 export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService; employees: EmployeesService; profile: ProfileService; assets: AssetsService }): ImportAdapter<EmployeeLookups> {
   return {
     type: 'employees',
-    indexFields: ['employeeCode', 'workEmail', 'personalEmail', 'phone', 'assetCodes'],
+    indexFields: ['employeeCode', 'workEmail', 'personalEmail', 'phone', 'assetCodes', 'personName'],
     fields: () => EMPLOYEE_IMPORT_FIELDS,
     href: (id) => `/employees/${id}`,
 
@@ -81,15 +115,20 @@ export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService
         departments: await tx.collection('departments').find({}, { projection: { name: 1, code: 1, legal_entity_id: 1, archived_at: 1 } }),
         byCode: new Map(), byWorkEmail: new Map(), byPersonalEmail: new Map(), byPhone: new Map(),
         leaveTypes: new Map((await tx.collection('leave_types').find({ archived_at: null })).map((t) => [String(t.code).toUpperCase(), t])),
-        hrWorkspaces: await tx.collection('hr_workspaces').find({ status: 'active' }, { projection: { name: 1, code: 1 } }),
-        companyWide: grantsFor(s, 'employees:create').some((g) => !g.constraints.hrWorkspaceIds?.length),
+        locations: await tx.collection('locations').find({ archived_at: null }, { projection: { name: 1, code: 1, legal_entity_id: 1 } }),
         mayChangeJob: grantsFor(s, 'employees:lifecycle').length > 0,
         maySetLeave: grantsFor(s, 'leave:approve').length > 0,
         assets: new Map((await tx.collection('assets').find({ archived_at: null }, { projection: { asset_code: 1, status: 1, name: 1 } })).map((a) => [lc(a.asset_code), a])),
         jobs: new Map(),
         people: people.filter((e) => e.status !== 'exited').flatMap((e) => [...new Set([`${e.first_name} ${e.last_name ?? ''}`.trim(), displayName(e as never)])].map((name) => ({ id: e.id as string, name, code: (e.employee_code as string | null) ?? null, email: (e.work_email as string | null) ?? null }))),
         salary: await compensationSettingsOf(tx),
+        ...(await (async () => { const t = await tagSetup(tx); return { tagCatalogue: t.catalogue, tagCatalogueOnly: t.settings.hrCatalogueOnly }; })()),
+        isSuper: await isSuperWorkspace(tx, s.membershipId),
+        emailDomains: await (async () => { const f = await employeeFormOf(tx); return f.enforceWorkEmailDomain && f.workEmailDomains.length ? f.workEmailDomains.map((d) => d.toLowerCase()) : null; })(),
+        requiredFields: resolveEmployeeForm(await employeeFormOf(tx)).filter((f) => f.required && f.visible && FORM_TO_ROW[f.key]).map((f) => ({ key: f.key, label: f.label })),
       };
+      // Entities oldest first: the first one is the company's main legal entity.
+      lk.entities.sort((a, b) => +new Date(a.created_at ?? 0) - +new Date(b.created_at ?? 0));
       for (const e of people) {
         const p: Person = {
           id: e.id, code: e.employee_code, label: `${e.first_name} ${e.last_name ?? ''}`.trim() + ` (${e.employee_code})`, status: e.status, visible: visible.has(e.id),
@@ -149,17 +188,24 @@ export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService
         const twin = sameInFile(file, 'employeeCode', lc(code), r.row);
         if (twin.length) err('employeeCode', `${code} is also on row ${twin[0]}`, 'Each employee ID can appear once');
       }
+      // Values that cannot be used are left out with a warning, so the person is still imported (2 December 2026, Kunal:
+      // "give me an option so I can go ahead"). Only a missing name or joining date, or an ID or work email that belongs
+      // to someone else, stops a row.
+      const drop = new Set<string>();
       for (const f of ['workEmail', 'personalEmail'] as const) {
         const e = v[f];
         if (!e) continue;
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) { err(f, `${e} is not an email address`); continue; }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) { warn(f, `${e} is not an email address: left out`, 'Correct it on their profile'); drop.add(f); continue; }
+        if (f === 'workEmail' && lk.emailDomains && !lk.emailDomains.includes(e.split('@')[1]!.toLowerCase())) {
+          warn(f, `${e} is not on your company email domain (${lk.emailDomains.join(', ')}): left out`, 'Give them a company email on their profile'); drop.add(f); continue;
+        }
         const twin = sameInFile(file, f, lc(e), r.row);
         if (twin.length) err(f, `${e} is also on row ${twin[0]}`);
         const p = f === 'workEmail' ? lk.byWorkEmail.get(lc(e)) : lk.byPersonalEmail.get(lc(e));
         if (f === 'workEmail' && owner(p)) err(f, p!.visible ? `${e} already belongs to ${p!.label}` : `${e} already belongs to someone you cannot see`);
         if (f === 'personalEmail' && owner(p) && p!.visible) warn(f, `${p!.label} has the same personal email`);
       }
-      if (v.workEmail && v.personalEmail && lc(v.workEmail) === lc(v.personalEmail)) err('personalEmail', 'The personal email must differ from the work email');
+      if (v.workEmail && v.personalEmail && !drop.has('workEmail') && lc(v.workEmail) === lc(v.personalEmail)) { warn('personalEmail', 'The personal email is the same as the work email: kept only as the work email'); drop.add('personalEmail'); }
       if (v.phone && digits(v.phone).length >= 7) {
         const same = (lk.byPhone.get(phoneKey(v.phone)) ?? []).filter((p) => p.id !== c.match?.recordId && p.visible);
         if (same.length) warn('phone', `${same[0]!.label} has the same phone number`);
@@ -169,72 +215,96 @@ export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService
       const job = c.match ? lk.jobs.get(c.match.recordId) : undefined;
 
       // Legal entity, department, location, job title.
+      // Work location: one in SampCrew, or a new one added when the row is written (never a reason to stop).
+      const locText = (v.location ?? '').replace(/\s+/g, ' ').trim();
+      const knownLoc = locText ? lk.locations.find((l) => lc(l.name) === lc(locText) || (l.code && lc(l.code) === lc(locText))) : undefined;
+      // Legal entity: the one named, else their location's, else their current one, else the company's main one.
       let entity: Doc | undefined;
+      const main = lk.entities[0];
       if (v.legalEntity) {
         entity = lk.entities.find((e) => lc(e.name) === lc(v.legalEntity) || lc(e.legal_name) === lc(v.legalEntity));
-        if (!entity) err('legalEntity', `No legal entity called ${v.legalEntity}`, `Use one of: ${lk.entities.map((e) => e.name).join(', ')}`);
-      } else if (job) entity = lk.entities.find((e) => e.id === job.current_legal_entity_id);
-      else if (lk.entities.length === 1) entity = lk.entities[0];
-      else err('legalEntity', 'Say which legal entity they work for', `Add a Legal entity column with one of: ${lk.entities.map((e) => e.name).join(', ')}`);
+        if (!entity) {
+          entity = (knownLoc && lk.entities.find((e) => e.id === knownLoc.legal_entity_id)) ?? (job && lk.entities.find((e) => e.id === job.current_legal_entity_id)) ?? main;
+          warn('legalEntity', `No legal entity called ${v.legalEntity}: they are added to ${entity?.name ?? 'your company'}`, `Your legal entities: ${lk.entities.map((e) => e.name).join(', ')}`);
+        }
+      } else entity = (knownLoc && lk.entities.find((e) => e.id === knownLoc.legal_entity_id)) ?? (job && lk.entities.find((e) => e.id === job.current_legal_entity_id)) ?? main;
+      if (knownLoc && entity && knownLoc.legal_entity_id && knownLoc.legal_entity_id !== entity.id) warn('location', `${knownLoc.name} belongs to another legal entity: kept anyway`);
+      let newLocation: string | undefined;
+      if (locText && !knownLoc) {
+        newLocation = locText.slice(0, 120);
+        warn('location', `${newLocation} is a new work location and will be added`, 'Add its address and attendance area later in Organization > Locations');
+      }
       const dept = listValue(r, 'department', 'department', lk, c, needs);
+      let deptOk = dept;
       if (dept && dept !== 'new' && entity) {
         const raw = lk.departments.find((d) => d.id === dept.id);
-        if (raw?.legal_entity_id && raw.legal_entity_id !== entity.id) err('department', `${dept.label} belongs to another legal entity`);
+        if (raw?.legal_entity_id && raw.legal_entity_id !== entity.id) { warn('department', `${dept.label} belongs to another legal entity: left out`, 'Choose their department on their profile'); deptOk = null; }
       }
-      const loc = listValue(r, 'location', 'location', { ...lk, mayAdd: new Set() }, c, needs);
       const desText = (v.designation ?? '').replace(/\s+/g, ' ').trim();
       const des = desText ? (lk.lists.get('job_title') ?? []).find((d) => lc(d.label) === lc(desText)) : undefined;
-      if (des?.disabled) err('designation', `${des.label} is disabled in job titles`, 'Enable it in Settings > Master data, or use another title');
+      if (des?.disabled) warn('designation', `${des.label} is switched off in job titles: left out`, 'Switch it on in Settings > Master data, or use another title');
       else if (desText && !des) warn('designation', `${desText} is a new job title and will be added`);
 
       // Reporting manager: someone in SampCrew, or another row of this file.
       let managerEmployeeId: string | undefined;
       let managerRow: number | undefined;
+      let managerFromCode = false;
       if (v.managerCode) {
-        if (lc(v.managerCode) === lc(code)) err('managerCode', 'Someone cannot report to themselves');
+        if (lc(v.managerCode) === lc(code)) warn('managerCode', 'Someone cannot report to themselves: left out');
         else {
           const m = lk.byCode.get(lc(v.managerCode));
           const inFile = file.get('employeeCode')?.get(lc(v.managerCode))?.[0];
-          if (m && m.status === 'exited') err('managerCode', `${v.managerCode} has left the organisation`);
-          else if (m && !m.visible) err('managerCode', `${v.managerCode} is someone you cannot see`);
-          else if (m) managerEmployeeId = m.id;
-          else if (inFile) { managerRow = inFile; c.after.push(inFile); } else err('managerCode', `No employee with the ID ${v.managerCode}, in SampCrew or in this file`, 'Add their manager to the file, or leave the cell empty');
+          if (m && m.status === 'exited') warn('managerCode', `${v.managerCode} has left the organisation: left out`);
+          else if (m) { managerEmployeeId = m.id; managerFromCode = true; }
+          else if (inFile) { managerRow = inFile; c.after.push(inFile); managerFromCode = true; } else if (!v.managerName) warn('managerCode', `No employee with the ID ${v.managerCode}, in SampCrew or in this file: left out`, 'Add their manager to the file, or choose the manager on their profile later');
         }
       }
 
       // Reporting manager and HR manager typed by name (Add Employee redesign): linked when the name is someone's,
       // otherwise kept as written.
-      const byName = (f: 'managerName' | 'hrManagerName'): { id?: string; name?: string } => {
+      const byName = (f: 'managerName' | 'hrManagerName'): { id?: string; name?: string; row?: number } => {
         const typed = (v[f] ?? '').replace(/\s+/g, ' ').trim();
         if (!typed) return {};
+        if (lc(typed) === lc([first, last].filter(Boolean).join(' '))) { if (f === 'managerName') warn(f, 'Someone cannot report to themselves: left out'); return f === 'managerName' ? {} : { row: r.row }; }
         const m = matchPersonByName(typed, lk.people);
         if (m.person) return { id: m.person.id };
-        if (new Set(m.ambiguous.map((p) => p.id)).size > 1) { err(f, `More than one person is called ${typed}`, `Write their employee ID after the name, such as ${m.ambiguous[0]!.name} (${m.ambiguous[0]!.code})`); return {}; }
+        if (new Set(m.ambiguous.map((p) => p.id)).size > 1) { warn(f, `More than one person is called ${typed}: the name is kept as written`, `To link the right person, write their employee ID after the name, such as ${m.ambiguous[0]!.name} (${m.ambiguous[0]!.code})`); return { name: typed }; }
         if (m.ambiguous.length) return { id: m.ambiguous[0]!.id };
-        if (f === 'managerName' && lc(typed) === lc([first, last].filter(Boolean).join(' '))) { err(f, 'Someone cannot report to themselves'); return {}; }
-        warn(f, `${typed} is not in SampCrew yet: the name is kept as written`, 'It is linked to their record when they are added earlier in this file or later by name');
+        // Someone added by another row of this file: linked once that row is imported.
+        const rows = (file.get('personName')?.get(lc(typed)) ?? []).filter((n) => n !== r.row);
+        if (rows.length === 1) return { row: rows[0] };
+        if (rows.length > 1) { warn(f, `More than one row of this file is called ${typed}: the name is kept as written`); return { name: typed }; }
+        warn(f, `${typed} is not in SampCrew yet: the name is kept as written`, 'It is linked to their record when they are added later with the same name');
         return { name: typed };
       };
       let managerName: string | undefined;
       if (v.managerName) {
-        if (v.managerCode) warn('managerName', 'The reporting manager employee ID is used; the name is ignored');
+        if (managerFromCode) { /* the employee ID column wins */ }
         else {
           // An employee ID written in the manager column (older files) links like the ID column, in SampCrew or this file.
           const typed = v.managerName.trim();
           const codeOf = lc(/\(([^)]+)\)\s*$/.exec(typed)?.[1] ?? typed);
           const known = lk.byCode.get(codeOf);
           const inFile = file.get('employeeCode')?.get(codeOf)?.[0];
-          if (codeOf === lc(code)) err('managerName', 'Someone cannot report to themselves');
-          else if (known && known.status !== 'exited' && known.visible) managerEmployeeId = known.id;
+          if (codeOf === lc(code)) warn('managerName', 'Someone cannot report to themselves: left out');
+          else if (known && known.status !== 'exited') managerEmployeeId = known.id;
           else if (!known && inFile) { managerRow = inFile; c.after.push(inFile); }
-          else { const m = byName('managerName'); if (m.id) managerEmployeeId = m.id; managerName = m.name; }
+          else {
+            const m = byName('managerName');
+            if (m.id) managerEmployeeId = m.id;
+            else if (m.row !== undefined) { managerRow = m.row; c.after.push(m.row); }
+            managerName = m.name;
+          }
         }
       }
       const hr = byName('hrManagerName');
+      // Their own HR manager in the same file: linked once that row is imported (the row waits for it).
+      let hrManagerRow: number | undefined;
+      if (hr.row !== undefined && hr.row !== r.row) { hrManagerRow = hr.row; c.after.push(hr.row); }
       let probationMonths: number | undefined;
       if (v.probationMonths) {
         const n = Number(v.probationMonths.replace(/\s*months?$/i, ''));
-        if (!Number.isInteger(n) || n < 0 || n > 24) err('probationMonths', `${v.probationMonths} is not a number of months`, 'Use a whole number from 0 to 24');
+        if (!Number.isInteger(n) || n < 0 || n > 24) warn('probationMonths', `${v.probationMonths} is not a number of months: 6 months are used`, 'Use a whole number from 0 to 24');
         else probationMonths = n;
       }
 
@@ -242,11 +312,17 @@ export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService
       const date = (f: string) => {
         if (!v[f]) return undefined;
         const d = parseSheetDate(v[f]!);
-        if (!d) err(f, `${v[f]} is not a date`, 'Use 2021-04-05 or 05/04/2021 (day first)');
+        // The joining date is needed to add someone; another date that cannot be read is left out.
+        if (!d) (f === 'dateOfJoining' ? err : warn)(f, `${v[f]} is not a date${f === 'dateOfJoining' ? '' : ': left out'}`, 'Use 2021-04-05 or 05/04/2021 (day first)');
         return d ?? undefined;
       };
       const dateOfJoining = date('dateOfJoining');
-      const dateOfBirth = date('dateOfBirth');
+      let dateOfBirth = date('dateOfBirth');
+      // A date of birth that cannot be right (after joining, or more than 100 years ago) is left out.
+      if (dateOfBirth && dateOfJoining) {
+        const bad = dateOfBirthError(dateOfBirth, dateOfJoining);
+        if (bad) { warn('dateOfBirth', `${bad}: left out`); dateOfBirth = undefined; }
+      }
       const confirmationDate = date('confirmationDate');
       const salaryFrom = date('salaryEffectiveFrom');
       if (!updating && !v.dateOfJoining) err('dateOfJoining', 'Enter the date of joining');
@@ -255,39 +331,27 @@ export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService
       const choice = <T extends string>(f: string, list: readonly T[]) => {
         if (!v[f]) return undefined;
         const hit = sheetChoice(v[f]!, list, (CHOICE_ALIASES[f] ?? {}) as Record<string, T>);
-        if (!hit) err(f, `${v[f]} is not a ${f === 'employmentType' ? 'type of employment' : f.replace(/([A-Z])/g, ' $1').toLowerCase()} SampCrew knows`, `Use one of: ${list.join(', ')}`);
+        if (!hit) warn(f, `${v[f]} is not a ${f === 'employmentType' ? 'type of employment' : f.replace(/([A-Z])/g, ' $1').toLowerCase()} SampCrew knows: ${f === 'employmentType' ? 'full time is used' : 'left out'}`, `Use one of: ${list.join(', ')}`);
         return hit ?? undefined;
       };
       const employmentType = choice('employmentType', EMPLOYMENT_TYPES);
       const gender = choice('gender', GENDERS);
       const maritalStatus = choice('maritalStatus', MARITAL_STATUSES);
       const bloodGroup = v.bloodGroup ? (BLOOD_GROUPS.find((b) => b.toLowerCase() === v.bloodGroup!.replace(/\s+/g, '').replace(/ve$/i, '').replace(/positive$/i, '+').replace(/negative$/i, '-').toLowerCase()) ?? undefined) : undefined;
-      if (v.bloodGroup && !bloodGroup) err('bloodGroup', `${v.bloodGroup} is not a blood group`, `Use one of: ${BLOOD_GROUPS.join(', ')}`);
-      if (v.phone && entity) {
-        const bad = phoneError(v.phone, entity.country_code ?? null);
-        if (bad) err('phone', bad);
-      }
-      if (v.officePhone && entity) {
-        const bad = phoneError(v.officePhone, entity.country_code ?? null);
-        if (bad) err('officePhone', bad);
-        else if (v.phone && phoneKey(v.phone) === phoneKey(v.officePhone)) err('officePhone', 'The office number is the same as the personal number', 'Leave the office phone empty, or enter a different number');
-      }
-      if (v.emergencyPhone && entity) {
-        const bad = phoneError(v.emergencyPhone, entity.country_code ?? null);
-        if (bad) err('emergencyPhone', bad);
-      }
-
-      // HR Workspace from the file: the Super Workspace only.
-      let hrWorkspaceId: string | null | undefined = options.hrWorkspaceId;
-      if (v.hrWorkspace) {
-        if (!lk.companyWide) err('hrWorkspace', 'Only the Super Workspace can place people in an HR Workspace from the file', 'Leave the column empty or unmapped');
-        else if (updating) warn('hrWorkspace', 'Moving someone to another HR Workspace is done from the HR Workspace page; the column is ignored for updates');
-        else {
-          const w = lk.hrWorkspaces.find((x) => lc(x.name) === lc(v.hrWorkspace) || (x.code && lc(x.code) === lc(v.hrWorkspace)));
-          if (!w) err('hrWorkspace', `No active HR Workspace called ${v.hrWorkspace}`, `Use one of: ${lk.hrWorkspaces.map((x) => x.name).join(', ')}`);
-          else hrWorkspaceId = w.id;
-        }
-      }
+      if (v.bloodGroup && !bloodGroup) warn('bloodGroup', `${v.bloodGroup} is not a blood group: left out`, `Use one of: ${BLOOD_GROUPS.join(', ')}`);
+      // Phone numbers: one that cannot be used is left out with a warning.
+      const phoneOk = (f: 'phone' | 'officePhone' | 'emergencyPhone') => {
+        if (!v[f] || !entity) return;
+        const bad = phoneError(v[f]!, entity.country_code ?? null);
+        if (bad) { warn(f, `${bad}: left out`); drop.add(f); }
+      };
+      phoneOk('phone');
+      phoneOk('officePhone');
+      phoneOk('emergencyPhone');
+      if (v.officePhone && v.phone && !drop.has('officePhone') && phoneKey(v.phone) === phoneKey(v.officePhone)) { warn('officePhone', 'The office number is the same as the personal number: kept once'); drop.add('officePhone'); }
+      // HR Workspaces are a level of access, not a place: nobody is put in one (2 December 2026, Kunal).
+      const hrWorkspaceId = undefined;
+      void options;
 
       // Leave available today, per leave type (new people only).
       const openingLeaveBalances: { leaveTypeId: string; days: string }[] = [];
@@ -295,7 +359,7 @@ export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService
         if (!f.startsWith(LEAVE_FIELD_PREFIX) || !val) continue;
         const t = lk.leaveTypes.get(f.slice(LEAVE_FIELD_PREFIX.length).toUpperCase());
         if (!t) continue;
-        if (!/^-?\d{1,3}(\.\d{1,2})?$/.test(val)) err(f, `${val} is not a number of days`, 'Use a number such as 12 or 7.5');
+        if (!/^-?\d{1,3}(\.\d{1,2})?$/.test(val)) warn(f, `${val} is not a number of days: left out`, 'Use a number such as 12 or 7.5');
         else openingLeaveBalances.push({ leaveTypeId: t.id, days: val });
       }
       if (openingLeaveBalances.length && updating) warn(Object.keys(v).find((k) => k.startsWith(LEAVE_FIELD_PREFIX))!, 'Leave balances are set only for new people: adjust balances from Leave');
@@ -310,15 +374,19 @@ export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService
           const comp = lk.salary.components.find((x: CompensationComponent) => x.key === f.slice(SALARY_FIELD_PREFIX.length));
           if (!comp) continue;
           const amount = val.replace(/[,\s₹$£€]/g, '').replace(/^(inr|rs\.?)/i, '');
-          if (!MONEY_TEXT.test(amount)) { err(f, `${val} is not an amount`, 'Use a monthly amount such as 25000 or 25000.50'); continue; }
+          if (!MONEY_TEXT.test(amount)) { warn(f, `${val} is not an amount: left out`, 'Use a monthly amount such as 25000 or 25000.50'); continue; }
           if (Number(amount) > 0) lines.push({ key: comp.key, label: comp.label, kind: comp.kind, monthly: amount });
         }
         if (updating) warn(payCols[0]![0], 'Salaries are set only for new people: revise the salary on their profile');
         else if (lines.length) {
           const parsed = salaryBreakupInput.safeParse({ currency: lk.salary.currency, lines, effectiveFrom: salaryFrom ?? dateOfJoining ?? today(), payDayFrom: lk.salary.payDayFrom, payDayTo: lk.salary.payDayTo });
-          if (!parsed.success) err(payCols[0]![0], parsed.error.issues[0]?.message ?? 'The salary breakup is not complete');
-          else if (dateOfJoining && parsed.data.effectiveFrom < dateOfJoining) err('salaryEffectiveFrom', `The salary cannot start before the joining date (${dateOfJoining})`);
+          if (!parsed.success) warn(payCols[0]![0], `${parsed.error.issues[0]?.message ?? 'The salary breakup is not complete'}: the salary is left out`, 'Set it on their profile');
+          else if (dateOfJoining && parsed.data.effectiveFrom < dateOfJoining) compensation = { ...parsed.data, effectiveFrom: dateOfJoining };
           else compensation = parsed.data;
+          if (compensation) {
+            const t = compensationTotals(compensation.lines as never);
+            if (t.deductionsMonthly > t.grossMonthly) { warn(payCols[0]![0], 'Deductions are more than the gross salary: the salary is left out', 'Check the amounts, then set it on their profile'); compensation = undefined; }
+          }
         }
       }
 
@@ -326,9 +394,9 @@ export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService
       const assetIds: string[] = [];
       for (const a of sheetList(v.assetCodes ?? '')) {
         const found = lk.assets.get(lc(a));
-        if (!found) err('assetCodes', `No asset ${a.toUpperCase()}`);
-        else if (found.status !== 'available') err('assetCodes', `${a.toUpperCase()} is not available (it is ${String(found.status).replace(/_/g, ' ')})`);
-        else if (sameInFile(file, 'assetCodes', lc(a), r.row).length) err('assetCodes', `${a.toUpperCase()} is also on row ${sameInFile(file, 'assetCodes', lc(a), r.row)[0]}`);
+        if (!found) warn('assetCodes', `No asset ${a.toUpperCase()}: left out`);
+        else if (found.status !== 'available') warn('assetCodes', `${a.toUpperCase()} is not available (it is ${String(found.status).replace(/_/g, ' ')}): left out`);
+        else if (sameInFile(file, 'assetCodes', lc(a), r.row).length && sameInFile(file, 'assetCodes', lc(a), r.row)[0]! < r.row) warn('assetCodes', `${a.toUpperCase()} is also on row ${sameInFile(file, 'assetCodes', lc(a), r.row)[0]}: given to that row`);
         else assetIds.push(found.id);
       }
       if (assetIds.length && updating) warn('assetCodes', 'Assets are handed over only to new people: assign them from Assets');
@@ -349,38 +417,73 @@ export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService
       if (Object.values(addr).some(Boolean)) profile.address = { current: Object.fromEntries(Object.entries(addr).filter(([, x]) => x)) };
       if (v.emergencyName || v.emergencyPhone || v.emergencyRelationship) {
         const missing = [!v.emergencyName && 'name', !v.emergencyRelationship && 'relationship', !v.emergencyPhone && 'phone'].filter(Boolean);
-        if (missing.length) err(v.emergencyName ? (v.emergencyRelationship ? 'emergencyPhone' : 'emergencyRelationship') : 'emergencyName', `The emergency contact needs a ${missing.join(' and ')}`);
+        if (missing.length || drop.has('emergencyPhone')) warn(v.emergencyName ? (v.emergencyRelationship ? 'emergencyPhone' : 'emergencyRelationship') : 'emergencyName', `The emergency contact needs a ${missing.length ? missing.join(' and ') : 'valid phone'}: left out`);
         else profile.emergency = { contacts: [{ name: v.emergencyName, relationship: v.emergencyRelationship, phone: v.emergencyPhone, email: null }] };
       }
       if (qual) profile.education = { highestQualification: qual === 'new' ? v.highestQualification : qual.label };
       if (skills.length) profile.skills = { skills };
-      if (v.addressLine1 && v.addressLine1.length > 200) err('addressLine1', 'The address is longer than 200 characters');
-      if (v.postalCode && v.postalCode.length > 12) err('postalCode', 'The postal code is longer than 12 characters');
+      if (v.addressLine1 && v.addressLine1.length > 200) { warn('addressLine1', 'The address is longer than 200 characters: the first 200 are kept'); profile.address.current.line1 = v.addressLine1.slice(0, 200); }
+      if (v.postalCode && v.postalCode.length > 12) { warn('postalCode', 'The postal code is longer than 12 characters: left out'); delete profile.address.current.postalCode; }
+
+      // Identity numbers and bank details (stored encrypted), each left out with a warning when it cannot be used.
+      const pan = (v.pan ?? '').replace(/\s+/g, '').toUpperCase();
+      const aadhaar = (v.aadhaar ?? '').replace(/[\s-]+/g, '');
+      if (pan && !PAN.test(pan)) warn('pan', `${v.pan} is not a PAN (it looks like ABCDE1234F): left out`);
+      if (aadhaar && !AADHAAR.test(aadhaar)) warn('aadhaar', `${v.aadhaar} is not an Aadhaar number (12 digits): left out`);
+      if ((pan && PAN.test(pan)) || (aadhaar && AADHAAR.test(aadhaar))) profile.identity = { ...(PAN.test(pan) ? { pan } : {}), ...(AADHAAR.test(aadhaar) ? { aadhaar } : {}) };
+      const account = (v.bankAccountNumber ?? '').replace(/[\s-]+/g, '');
+      const ifsc = (v.ifsc ?? '').replace(/\s+/g, '').toUpperCase();
+      if (account || ifsc) {
+        if (!account || !ifsc) warn(account ? 'ifsc' : 'bankAccountNumber', `The bank details need both the account number and the IFSC: left out`);
+        else {
+          const bank = { accountHolderName: (v.accountHolderName || [first, last].filter(Boolean).join(' ')).slice(0, 120), bankName: (v.bankName || ifsc.slice(0, 4)).slice(0, 120), accountNumber: account, ifsc, branchName: v.bankBranch || null, accountType: 'savings' };
+          const ok = PROFILE_SECTION_SCHEMAS.bank.safeParse(bank);
+          if (!ok.success) warn('bankAccountNumber', `${ok.error.issues[0]?.message ?? 'The bank details are not valid'}: left out`);
+          else profile.bank = bank;
+        }
+      }
+
+      // Special tags (Founder, CEO, Managing Director...): up to three, shown next to the name and in the hierarchy.
+      const roleTags: { label: string; kind: string }[] = [];
+      const newTags: string[] = [];
+      for (const t of sheetList(v.roleTags ?? '')) {
+        const label = t.replace(/\s+/g, ' ').trim().slice(0, 40);
+        if (!label || roleTags.some((x) => lc(x.label) === lc(label))) continue;
+        if (roleTags.length >= MAX_ROLE_TAGS) { warn('roleTags', `Up to ${MAX_ROLE_TAGS} tags: ${label} is left out`); continue; }
+        const listed = lk.tagCatalogue.find((x) => lc(x.label) === lc(label));
+        if (listed) { roleTags.push({ label: listed.label, kind: listed.kind }); continue; }
+        if (!lk.isSuper && lk.tagCatalogueOnly) { warn('roleTags', `${label} is not one of the tags your Super Workspace allows: left out`, `Use one of: ${lk.tagCatalogue.map((x) => x.label).join(', ')}`); continue; }
+        roleTags.push({ label, kind: roleKindOf(label) ?? 'member' });
+        newTags.push(label);
+      }
+      if (newTags.length) warn('roleTags', `${newTags.join(', ')} ${newTags.length === 1 ? 'is a new tag' : 'are new tags'} and will be added to your list of tags`);
 
       const placement: Doc = {
-        departmentId: dept === 'new' ? 'new' : dept?.id,
-        locationId: loc && loc !== 'new' ? loc.id : undefined,
-        designationId: des?.id,
+        departmentId: deptOk === 'new' ? 'new' : deptOk?.id,
+        locationId: knownLoc?.id,
+        newLocation,
+        designationId: des && !des.disabled ? des.id : undefined,
         designationName: !des && desText ? desText : undefined,
         managerEmployeeId,
         managerRow,
         managerName,
         hrManagerEmployeeId: hr.id,
         hrManagerName: hr.name,
+        hrManagerRow,
         employmentType,
         grade: v.grade || undefined,
       };
-      c.data = { needs, profile, assetIds, placement, entityId: entity?.id, openingLeaveBalances: lk.maySetLeave ? openingLeaveBalances : [], compensation, probationMonths };
+      c.data = { needs, profile, assetIds, placement, entityId: entity?.id, openingLeaveBalances: lk.maySetLeave ? openingLeaveBalances : [], compensation, probationMonths, roleTags, newTags, drop: [...drop] };
 
       if (updating) {
         const personal: Doc = {};
         if (first) personal.firstName = first;
         if (last) personal.lastName = last;
         if (v.preferredName) personal.preferredName = v.preferredName;
-        if (v.workEmail) personal.workEmail = v.workEmail.toLowerCase();
-        if (v.personalEmail) personal.personalEmail = v.personalEmail.toLowerCase();
-        if (v.phone) personal.phone = v.phone;
-        if (v.officePhone) personal.officePhone = v.officePhone;
+        if (v.workEmail && !drop.has('workEmail')) personal.workEmail = v.workEmail.toLowerCase();
+        if (v.personalEmail && !drop.has('personalEmail')) personal.personalEmail = v.personalEmail.toLowerCase();
+        if (v.phone && !drop.has('phone')) personal.phone = v.phone;
+        if (v.officePhone && !drop.has('officePhone')) personal.officePhone = v.officePhone;
         if (hr.id) Object.assign(personal, { hrManagerEmployeeId: hr.id, hrManagerName: null });
         else if (hr.name) Object.assign(personal, { hrManagerName: hr.name, hrManagerEmployeeId: null });
         if (dateOfBirth) personal.dateOfBirth = dateOfBirth;
@@ -389,7 +492,7 @@ export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService
         const changes = job ? PLACEMENT.filter((f) => {
           if (!v[f]) return false;
           if (f === 'department') return placement.departmentId !== job.current_department_id;
-          if (f === 'location') return placement.locationId !== job.current_location_id;
+          if (f === 'location') return placement.newLocation !== undefined || placement.locationId !== job.current_location_id;
           if (f === 'designation') return placement.designationName !== undefined || placement.designationId !== job.current_designation_id;
           if (f === 'managerCode') return (managerEmployeeId ?? managerRow) !== job.current_manager_employee_id;
           if (f === 'employmentType') return employmentType !== job.employment_type;
@@ -401,9 +504,10 @@ export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService
       }
 
       // A new person: the fields Add Employee asks for are flagged when missing (they can be added later).
-      for (const [f, label] of ADD_EMPLOYEE_REQUIRED) {
-        const has = f === 'lastName' ? Boolean(last) : Boolean(v[f]);
-        if (!has) warn(f, `Missing mandatory field: ${label}`, 'They are imported without it; add it on their profile before inviting them');
+      for (const { key, label } of lk.requiredFields) {
+        const cols = FORM_TO_ROW[key]!;
+        const has = key === 'lastName' ? Boolean(last) : cols.some((f) => v[f] && !drop.has(f));
+        if (!has) warn(cols[0]!, `Missing mandatory field: ${label}`, 'They are imported without it; add it on their profile later');
       }
 
       // A new person: the same checks as the hire form.
@@ -428,9 +532,21 @@ export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService
       const pick = (list: string, label: string | undefined) => (label ? added.get(`${list}:${label.toLowerCase()}`) : undefined);
       const placement = { ...d.placement } as Doc;
       if (placement.departmentId === 'new') placement.departmentId = pick('department', r.values.department)?.id;
+      // Managers added by other rows of this file. When that row was not imported, the name is kept as written.
       if (placement.managerRow !== undefined) {
         placement.managerEmployeeId = created.get(placement.managerRow);
-        if (!placement.managerEmployeeId) throw Object.assign(new Error('manager_missing'), { importMessage: `Their manager (row ${placement.managerRow}) was not imported`, field: 'managerCode' });
+        if (!placement.managerEmployeeId) placement.managerName = (r.values.managerName || r.values.managerCode || '').trim() || undefined;
+        delete placement.managerRow;
+      }
+      if (placement.hrManagerRow !== undefined) {
+        const id = created.get(placement.hrManagerRow);
+        if (id) { placement.hrManagerEmployeeId = id; delete placement.hrManagerName; } else placement.hrManagerName = (r.values.hrManagerName ?? '').trim() || undefined;
+        delete placement.hrManagerRow;
+      }
+      // A work location typed in the file that SampCrew does not have yet: added now, once.
+      if (placement.newLocation) {
+        placement.locationId = await deps.db.tenant((tx) => locationFor(tx, placement.newLocation, d.entityId, lk));
+        delete placement.newLocation;
       }
       const profileParts = { ...d.profile } as Doc;
       // Values added just now take the spelling stored in the list.
@@ -440,6 +556,7 @@ export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService
         const id = c.match!.recordId;
         return deps.db.tenant(async (tx) => {
           if (Object.keys(d.personal).length) await deps.employees.updateIn(tx, id, d.personal);
+          if (d.roleTags.length) await giveImportTags(tx, id, d.roleTags, d.newTags, lk);
           if (d.jobChanges.length) {
             const job: Doc = { effectiveFrom: today(), reason: 'correction', note: `Data import #${w.jobId.slice(0, 8)}` };
             for (const f of d.jobChanges as string[]) {
@@ -472,6 +589,7 @@ export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService
         if (d.assetIds.length) await deps.assets.assignAtHire(tx, employeeId, d.assetIds, 'Recorded when the employee was imported');
         await deps.profile.importSections(tx, employeeId, profileParts);
         await w.saveCustom(tx, employeeId, true);
+        if (d.newTags.length) await addTagsToCatalogue(tx, d.newTags, d.roleTags, lk);
       });
       const e = out.employee as Doc;
       lk.byCode.set(lc(e.employeeCode), { id: e.id, code: e.employeeCode, label: `${e.displayName} (${e.employeeCode})`, status: e.status, visible: true, workEmail: e.workEmail, personalEmail: e.personalEmail, phone: e.phone });
@@ -485,16 +603,17 @@ function hireInput(c: Checked, r: MappedRow, first: string, last: string, h: Doc
   const p = h.placement ?? c.data.placement;
   const probe = h.probeIds === true;
   const fake = '00000000-0000-4000-8000-000000000000';
+  const dropped = new Set<string>((c.data.drop ?? []) as string[]);
   return {
     joinedAs: 'existing',
     ...(v.employeeCode ? { employeeCode: v.employeeCode } : {}),
     firstName: first,
     lastName: last,
     ...(v.preferredName ? { preferredName: v.preferredName } : {}),
-    ...(v.workEmail ? { workEmail: v.workEmail.toLowerCase() } : {}),
-    ...(v.personalEmail ? { personalEmail: v.personalEmail.toLowerCase() } : {}),
-    ...(v.phone ? { phone: v.phone } : {}),
-    ...(v.officePhone ? { officePhone: v.officePhone } : {}),
+    ...(v.workEmail && !dropped.has('workEmail') ? { workEmail: v.workEmail.toLowerCase() } : {}),
+    ...(v.personalEmail && !dropped.has('personalEmail') ? { personalEmail: v.personalEmail.toLowerCase() } : {}),
+    ...(v.phone && !dropped.has('phone') ? { phone: v.phone } : {}),
+    ...(v.officePhone && !dropped.has('officePhone') ? { officePhone: v.officePhone } : {}),
     ...(h.dateOfBirth ? { dateOfBirth: h.dateOfBirth } : {}),
     ...(h.gender ? { gender: h.gender } : {}),
     dateOfJoining: h.dateOfJoining,
@@ -502,15 +621,15 @@ function hireInput(c: Checked, r: MappedRow, first: string, last: string, h: Doc
     ...(p.employmentType ? { employmentType: p.employmentType } : {}),
     legalEntityId: c.data.entityId ?? fake,
     departmentId: p.departmentId === 'new' ? (probe ? fake : null) : (p.departmentId ?? null),
-    locationId: p.locationId ?? null,
+    locationId: p.locationId ?? (probe && p.newLocation ? fake : null),
     ...(p.designationId ? { designationId: p.designationId } : p.designationName ? { designationName: p.designationName } : {}),
     ...(p.managerEmployeeId ? { managerEmployeeId: p.managerEmployeeId } : p.managerRow !== undefined && probe ? { managerEmployeeId: fake } : {}),
     ...(p.grade ? { grade: p.grade } : {}),
     ...(!p.managerEmployeeId && p.managerRow === undefined && p.managerName ? { managerName: p.managerName } : {}),
-    ...(p.hrManagerEmployeeId ? { hrManagerEmployeeId: p.hrManagerEmployeeId } : p.hrManagerName ? { hrManagerName: p.hrManagerName } : {}),
+    ...(p.hrManagerEmployeeId ? { hrManagerEmployeeId: p.hrManagerEmployeeId } : p.hrManagerRow !== undefined && probe ? { hrManagerEmployeeId: fake } : p.hrManagerName ? { hrManagerName: p.hrManagerName } : {}),
+    ...(c.data.roleTags?.length ? { roleTags: c.data.roleTags } : {}),
     ...(c.data.compensation ? { compensation: c.data.compensation } : {}),
     ...(c.data.openingLeaveBalances?.length ? { openingLeaveBalances: c.data.openingLeaveBalances } : {}),
-    ...(h.hrWorkspaceId !== undefined ? { hrWorkspaceId: h.hrWorkspaceId } : {}),
     probationMonths: c.data.probationMonths ?? 6,
     form: 'import',
     loginMode: 'none',
@@ -529,3 +648,36 @@ export const employeeFieldsWithExtras = (fields: ImportField[], leaveTypes: Doc[
   ...fields.filter((f) => f.key === 'salaryEffectiveFrom'),
   ...leaveTypes.map((t) => ({ key: `${LEAVE_FIELD_PREFIX}${String(t.code).toUpperCase()}`, label: `Leave balance: ${t.name as string} (${String(t.code).toUpperCase()})`, group: 'Leave balances today', kind: 'number' as const, synonyms: [`${t.code} balance`, `${t.name} balance`, `leave ${t.code}`, String(t.code), String(t.name)], help: 'Days available today' })),
 ];
+
+/** A work location by name, added under the person's legal entity when the company does not have it yet. */
+async function locationFor(tx: TenantTx, name: string, entityId: string | undefined, lk: EmployeeLookups): Promise<string | null> {
+  const known = lk.locations.find((l) => lc(l.name) === lc(name)) ?? (await tx.collection('locations').findOne({ archived_at: null, name: { $regex: `^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' } }));
+  if (known) return known.id as string;
+  const entity = lk.entities.find((e) => e.id === entityId) ?? lk.entities[0];
+  if (!entity) return null;
+  const row = await tx.collection('locations').insert({
+    // No address or attendance area yet: the geofence stays off until someone completes the location.
+    name, legal_entity_id: entity.id, kind: 'office', timezone: entity.timezone ?? 'Asia/Kolkata', country_code: entity.country_code ?? 'IN', geofence_active: false,
+  });
+  lk.locations.push(row);
+  return row.id as string;
+}
+
+/** Tags the importer typed that are not on the list yet: added to the leadership list (the Super Workspace only). */
+async function addTagsToCatalogue(tx: TenantTx, labels: string[], tags: { label: string; kind: string }[], lk: EmployeeLookups) {
+  if (!lk.isSuper) return;
+  const fresh = labels.filter((l) => !lk.tagCatalogue.some((x) => lc(x.label) === lc(l)));
+  if (!fresh.length || lk.tagCatalogue.length >= MAX_CATALOGUE) return;
+  const items = [...lk.tagCatalogue, ...fresh.map((label) => ({ label, kind: (tags.find((t) => t.label === label)?.kind ?? 'member') as RoleTagCatalogueItem['kind'], description: null }))].slice(0, MAX_CATALOGUE);
+  const chart = await tx.collection('org_charts').findOne({}, { projection: { id: 1 } });
+  if (chart) await tx.collection('org_charts').updateOne({ id: chart.id }, { $set: { role_tag_catalogue: items } });
+  else await tx.collection('org_charts').insert({ role_tag_catalogue: items });
+  lk.tagCatalogue = items;
+}
+
+/** Role tags from the file on someone already in SampCrew. */
+async function giveImportTags(tx: TenantTx, employeeId: string, tags: { label: string; kind: string }[], newTags: string[], lk: EmployeeLookups) {
+  await tx.collection('employees').updateOne({ id: employeeId }, { $set: { role_tags: normaliseRoleTags(tags), role_tags_updated_at: new Date(), role_tags_updated_by: requestContext.tenantActor().membershipId } });
+  if (newTags.length) await addTagsToCatalogue(tx, newTags, tags, lk);
+  await placeOnHierarchy(tx, employeeId);
+}

@@ -96,6 +96,20 @@ export class EmployeesController {
     sendFile(res, await this.employees.exportCsv(q, 'csv'), 'csv');
   }
 
+  @Get('export-full.xlsx')
+  @RequirePermission('employees:export')
+  @Doc({ summary: 'Everything stored about people as Excel: the Import employees columns, salary, bank and ID (when allowed), custom fields and status (audited)', query: employeeExportQuery })
+  async exportFullXlsx(@Query(new ZodPipe(employeeExportQuery)) q: z.infer<typeof employeeExportQuery>, @Res() res: Response) {
+    sendFile(res, await this.employees.exportFull(q, 'xlsx'), 'xlsx', 'Employees');
+  }
+
+  @Get('export-full.csv')
+  @RequirePermission('employees:export')
+  @Doc({ summary: 'Everything stored about people as CSV (same columns and rules as the Excel full export; audited)', query: employeeExportQuery })
+  async exportFullCsv(@Query(new ZodPipe(employeeExportQuery)) q: z.infer<typeof employeeExportQuery>, @Res() res: Response) {
+    sendFile(res, await this.employees.exportFull(q, 'csv'), 'csv');
+  }
+
   @Get('export.xlsx')
   @RequirePermission('employees:export')
   @Doc({ summary: 'The directory as an Excel workbook with chosen columns (same scope and filters as the list; audited)', query: employeeExportQuery })

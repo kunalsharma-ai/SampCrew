@@ -62,7 +62,7 @@ export function ImportEmployeesButton() {
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-bg-subtle px-4 py-3">
             <div className="text-[0.8125rem]">
               <p className="font-medium">Start from the template</p>
-              <p className="text-xs text-fg-muted">The columns SampCrew knows, with an example row: names, both emails and phones, department, managers, salary components and more.</p>
+              <p className="text-xs text-fg-muted">The columns SampCrew knows, with an example row: names, emails and phones, department, managers, special tags (Founder, CEO), salary, bank and identity numbers, and more.</p>
             </div>
             <a className={buttonClass('secondary', 'sm')} href="/import-template/employees" data-testid="import-employees-template"><Download className="size-3.5" aria-hidden /> Download the template</a>
           </div>
@@ -80,7 +80,11 @@ export function ImportEmployeesButton() {
               : <><span className="font-medium">Drop your Excel or CSV file here, or click to attach it</span><span className="text-xs text-fg-muted">.xlsx or .csv, up to {MAX_MB} MB and {IMPORT_JOB_MAX_ROWS.toLocaleString('en-IN')} rows. The first row holds the column headings.</span></>}
           </div>
           <input ref={input} type="file" className="sr-only" tabIndex={-1} aria-label="Excel or CSV file of employees" data-testid="import-employees-file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => pick(e.target.files?.[0])} />
-          <p className="text-xs text-fg-subtle">Next you match your columns (new ones can become custom fields), see what the check found (missing mandatory fields, invalid emails, phones and dates, duplicates), import, and send the invitations.</p>
+          <ul className="grid gap-1 text-xs text-fg-subtle" data-testid="import-how">
+            <li>Your columns are matched for you. Columns SampCrew has no field for become new fields, so nothing you entered is lost.</li>
+            <li>The check lists what is missing or cannot be used. A value that cannot be used is left out with a warning and the person is still imported; only a row without a name or joining date waits for you.</li>
+            <li>New departments, job titles and work locations are added. Everyone you import is seen by every HR Workspace and the Super Workspace.</li>
+          </ul>
         </div>
       </Dialog>
     </>

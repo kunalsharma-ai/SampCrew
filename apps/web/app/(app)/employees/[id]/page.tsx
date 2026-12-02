@@ -159,7 +159,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
             </span>
           </span>
         }
-        actions={<span className="flex items-center gap-3"><Link className="text-sm font-medium text-accent hover:underline" href={`/profile/${e.id}`}>Full profile</Link><span className="font-mono text-xs text-fg-subtle">{e.employeeCode}</span><EmployeeStatus status={e.status} /><DeleteRecordButton kind="employee" id={e.id} name={[e.firstName, e.lastName].filter(Boolean).join(' ')} after="/employees" /></span>}
+        actions={<span className="flex flex-wrap items-center gap-3"><Link className="text-sm font-medium text-accent hover:underline" href={`/profile/${e.id}`}>Full profile</Link>{me.levels.super && <Link className="text-sm font-medium text-accent hover:underline" href={`/workspaces/employees/${e.id}`} data-testid="employee-access-link">Access and features</Link>}<span className="font-mono text-xs text-fg-subtle">{e.employeeCode}</span><EmployeeStatus status={e.status} /><DeleteRecordButton kind="employee" id={e.id} name={[e.firstName, e.lastName].filter(Boolean).join(' ')} after="/employees" /></span>}
       />
       <nav className="mb-6 flex gap-1 overflow-x-auto border-b border-border" aria-label="Employee sections">
         {tabs.map((t) => (

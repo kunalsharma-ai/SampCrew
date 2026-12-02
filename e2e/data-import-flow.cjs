@@ -109,17 +109,15 @@ async function signIn(b, email) {
     await owner.waitForURL(/\/imports\/[0-9a-f-]{36}$/, { timeout: 20000 }).catch((e) => fail(owner, e));
     const jobId = owner.url().split('/').pop();
     await see(owner, 'Match your columns');
-    // "Mobil Number" is only likely: it waits for a confirmation, so the check cannot start yet.
+    // "Mobil Number" is only likely: it is used as it is and marked so it can be checked; nothing has to be confirmed
+    // before the check (2 December 2026). An unknown column becomes a new custom field by itself.
     await see(owner, 'Likely: please check');
-    if (!(await owner.getByTestId('check-rows').isDisabled())) throw new Error('The check could start with an unconfirmed match');
-    await owner.getByTestId('new-column-9').waitFor({ timeout: 5000 }).catch((e) => fail(owner, e));
+    if (await owner.getByTestId('check-rows').isDisabled()) throw new Error('The check waits for a likely match to be confirmed');
+    await owner.getByTestId('mapping-summary').getByText(/new field/).waitFor({ timeout: 5000 }).catch((e) => fail(owner, e));
     await save(owner, '03-mapping-suggested');
     await owner.getByTestId('confirm-3').click();
-    await owner.getByTestId('new-column-9').getByRole('button', { name: 'Create field' }).click();
     // The type is suggested from the values: a short list of sizes becomes a dropdown with those choices.
-    await owner.waitForFunction(() => [...document.querySelectorAll('select')].some((s) => s.value === 'dropdown'), null, { timeout: 10000 }).catch((e) => fail(owner, e));
     await owner.getByTestId('duplicates').selectOption('ask');
-    await owner.getByTestId('hr-workspace').selectOption('central').catch(() => {});
     await save(owner, '04-mapping-new-field');
     await owner.getByTestId('check-rows').click();
     await owner.getByTestId('import-summary').waitFor({ timeout: 30000 }).catch((e) => fail(owner, e));

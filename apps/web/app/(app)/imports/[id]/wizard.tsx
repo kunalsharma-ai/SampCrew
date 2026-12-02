@@ -14,7 +14,6 @@ import type { AssignOptions } from '../../onboarding-documents/types';
 import { InviteImported } from './invite-imported';
 import { cancelImportAction, decideRowsAction, guessColumnAction, importJobAction, importRowsAction, runImportAction, saveMappingAction, validateImportAction } from '../actions';
 
-type HrOption = { id: string; name: string };
 type NewField = { label: string; type: (typeof CUSTOM_FIELD_TYPE_FOR_SAMPLE)[number]; options: string; required: boolean; visibleToEmployee: boolean; employeeEditable: boolean; searchable: boolean };
 /** What one column becomes: a field, a new custom field, or nothing. "Likely" matches wait for the person to confirm them. */
 type ColumnChoice = { kind: 'field'; field: string; confirmed: boolean } | { kind: 'new'; spec: NewField } | { kind: 'ignore' } | { kind: 'undecided' };
@@ -23,7 +22,7 @@ const FINISHED = ['completed', 'completed_with_errors', 'failed', 'cancelled'];
 const NEW = '__create__';
 const IGNORE = '__ignore__';
 
-export function ImportWizard({ initial, hrWorkspaces, companyWide, invite }: { initial: ImportJobView; hrWorkspaces: HrOption[]; companyWide: boolean; invite?: { onboardingOptions: AssignOptions | null } | null }) {
+export function ImportWizard({ initial, invite }: { initial: ImportJobView; invite?: { onboardingOptions: AssignOptions | null } | null }) {
   const [job, setJob] = useState(initial);
   const [remap, setRemap] = useState(false);
   const router = useRouter();
@@ -45,7 +44,7 @@ export function ImportWizard({ initial, hrWorkspaces, companyWide, invite }: { i
     <div className="grid gap-6">
       <ImportSteps at={step} />
       {job.error && job.status !== 'importing' && <Alert tone="danger" title="The import stopped">{job.error}</Alert>}
-      {step === 1 && <MappingStep job={job} hrWorkspaces={hrWorkspaces} companyWide={companyWide} onSaved={(j) => { setJob(j); setRemap(false); }} onBack={job.status === 'validated' ? () => setRemap(false) : undefined} />}
+      {step === 1 && <MappingStep job={job} onSaved={(j) => { setJob(j); setRemap(false); }} onBack={job.status === 'validated' ? () => setRemap(false) : undefined} />}
       {step === 2 && <PreviewStep job={job} setJob={setJob} onRemap={() => setRemap(true)} />}
       {step === 3 && <ProgressStep job={job} setJob={setJob} />}
       {step === 4 && <DoneStep job={job} setJob={setJob} />}
@@ -56,10 +55,22 @@ export function ImportWizard({ initial, hrWorkspaces, companyWide, invite }: { i
 
 // Step 2: match the columns ------------------------------------------------------------------------------------------
 
+/** A new custom field for a column SampCrew has no field for: text, which takes any value. */
+const newFieldFor = (job: ImportJobView, column: number): NewField => ({
+  label: (job.headers[column] ?? '').replace(/\*+\s*$/, '').trim() || `Column ${column + 1}`, type: 'short_text', options: '', required: false, visibleToEmployee: false, employeeEditable: false, searchable: false,
+});
+
+/**
+ * What each column becomes when the page opens (2 December 2026, Kunal: "if I add more fields that do not match yours,
+ * let me put them in without stopping me"): sure and likely matches are used, a column SampCrew has no field for
+ * becomes a new field, and a column SampCrew no longer uses (HR Workspace) is left out. Everything can be changed.
+ */
 function initialChoices(job: ImportJobView): ColumnChoice[] {
   const saved = new Map(job.mapping.map((m) => [m.column, m.field]));
   const created = new Set(job.createdFields.map((f) => f.column));
+  const ignored = new Set(job.ignoredColumns ?? []);
   return job.headers.map((_, column) => {
+    if (ignored.has(column)) return { kind: 'ignore' };
     if (saved.has(column)) {
       const f = saved.get(column);
       if (f) return { kind: 'field', field: f, confirmed: true };
@@ -69,11 +80,12 @@ function initialChoices(job: ImportJobView): ColumnChoice[] {
     const s = job.suggestions.find((x) => x.column === column);
     if (s?.field && s.confidence === 'exact') return { kind: 'field', field: s.field, confirmed: true };
     if (s?.field && s.confidence === 'likely') return { kind: 'field', field: s.field, confirmed: false };
-    return { kind: 'undecided' };
+    if (!(job.headers[column] ?? '').trim() && !job.sample.some((r) => (r[column] ?? '').trim())) return { kind: 'ignore' };
+    return IMPORT_TYPE_INFO[job.type].customFieldEntity ? { kind: 'new', spec: newFieldFor(job, column) } : { kind: 'ignore' };
   });
 }
 
-function MappingStep({ job, hrWorkspaces, companyWide, onSaved, onBack }: { job: ImportJobView; hrWorkspaces: HrOption[]; companyWide: boolean; onSaved: (j: ImportJobView) => void; onBack?: () => void }) {
+function MappingStep({ job, onSaved, onBack }: { job: ImportJobView; onSaved: (j: ImportJobView) => void; onBack?: () => void }) {
   const info = IMPORT_TYPE_INFO[job.type];
   const fields = useMemo(() => job.fields ?? [], [job.fields]);
   const byKey = useMemo(() => new Map(fields.map((f) => [f.key, f])), [fields]);
@@ -82,7 +94,6 @@ function MappingStep({ job, hrWorkspaces, companyWide, onSaved, onBack }: { job:
   const [duplicates, setDuplicates] = useState<DuplicateStrategy>(job.options.duplicates);
   const [matchBy, setMatchBy] = useState<string[]>(job.options.matchBy.length ? job.options.matchBy : info.matchFields.slice(0, 2));
   const [addMissing, setAddMissing] = useState(job.options.addMissingValues);
-  const [hr, setHr] = useState<string>(job.options.hrWorkspaceId === null ? 'central' : job.options.hrWorkspaceId ?? hrWorkspaces[0]?.id ?? '');
   const [consent, setConsent] = useState(job.options.lawfulBasisConfirmed === true);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -91,13 +102,17 @@ function MappingStep({ job, hrWorkspaces, companyWide, onSaved, onBack }: { job:
   const set = (column: number, c: ColumnChoice) => setChoices((cs) => cs.map((x, i) => (i === column ? c : x)));
   const usedBy = new Map<string, number>();
   choices.forEach((c, i) => { if (c.kind === 'field') usedBy.set(c.field, usedBy.has(c.field) ? -1 : i); });
-  const unconfirmed = choices.filter((c) => c.kind === 'field' && !c.confirmed).length;
+  // Likely matches are used as they are (each shows "Likely" so it can be checked); nothing has to be confirmed first.
+  const likely = choices.filter((c) => c.kind === 'field' && !c.confirmed).length;
   const undecided = choices.filter((c) => c.kind === 'undecided').length;
+  const newCount = choices.filter((c) => c.kind === 'new').length;
+  const ignoredCount = choices.filter((c) => c.kind === 'ignore').length;
+  const matchedCount = choices.filter((c) => c.kind === 'field').length;
   const twice = [...usedBy.entries()].filter(([, v]) => v === -1).map(([k]) => byKey.get(k)?.label ?? k);
 
   const pickNew = async (column: number) => {
     const header = job.headers[column] ?? `Column ${column + 1}`;
-    set(column, { kind: 'new', spec: { label: header.replace(/\*+\s*$/, '').trim() || `Column ${column + 1}`, type: 'short_text', options: '', required: false, visibleToEmployee: false, employeeEditable: false, searchable: false } });
+    set(column, { kind: 'new', spec: { ...newFieldFor(job, column), label: header.replace(/\*+\s*$/, '').trim() || `Column ${column + 1}` } });
     // SampCrew suggests a type from the column's values; the person can change it.
     const g = await guessColumnAction(job.id, column);
     if (g.ok && g.data) {
@@ -108,6 +123,7 @@ function MappingStep({ job, hrWorkspaces, companyWide, onSaved, onBack }: { job:
 
   const save = () => {
     setError(null);
+    // A column still waiting for a choice is left out.
     const mapping = choices.map((c, column) => ({ column, field: c.kind === 'field' ? c.field : null }));
     const newFields = choices.flatMap((c, column) => (c.kind === 'new' ? [{
       column, label: c.spec.label, type: c.spec.type, required: c.spec.required, options: c.spec.type === 'dropdown' ? c.spec.options.split('\n').map((o) => o.trim()).filter(Boolean) : [],
@@ -115,7 +131,6 @@ function MappingStep({ job, hrWorkspaces, companyWide, onSaved, onBack }: { job:
     }] : []));
     const options = {
       duplicates, matchBy, addMissingValues: addMissing,
-      ...(job.type === 'employees' && hr ? { hrWorkspaceId: hr === 'central' ? null : hr } : {}),
       ...(job.type === 'candidates' ? { lawfulBasisConfirmed: consent } : {}),
     };
     start(async () => {
@@ -129,7 +144,14 @@ function MappingStep({ job, hrWorkspaces, companyWide, onSaved, onBack }: { job:
   return (
     <>
       <Card>
-        <CardHeader title="Match your columns" description="SampCrew matched the columns it is sure of. Check the suggested ones, and for each new column choose to create a field or ignore it. Nothing is saved to your records yet." />
+        <CardHeader title="Match your columns" description="SampCrew matched your columns. Columns it has no field for become new fields, so nothing you entered is lost. Change any of them, then check the rows. Nothing is saved to your records yet." />
+        <CardBody className="flex flex-wrap gap-2 pt-0 text-[0.8125rem]" data-testid="mapping-summary">
+          <Badge tone="success" dot>{matchedCount} matched</Badge>
+          {likely > 0 && <Badge tone="warning" dot>{likely} likely, worth a look</Badge>}
+          {newCount > 0 && <Badge tone="accent" dot>{newCount} new {newCount === 1 ? 'field' : 'fields'}: {choices.flatMap((c) => (c.kind === 'new' ? [c.spec.label] : [])).slice(0, 6).join(', ')}{newCount > 6 ? '…' : ''}</Badge>}
+          {ignoredCount > 0 && <Badge tone="neutral">{ignoredCount} left out</Badge>}
+        </CardBody>
+        <div className="overflow-x-auto">
         <Table aria-label="Columns">
           <THead><tr><TH>Column in your file</TH><TH>Sample values</TH><TH>SampCrew field</TH><TH>Match</TH></tr></THead>
           <TBody>
@@ -189,6 +211,7 @@ function MappingStep({ job, hrWorkspaces, companyWide, onSaved, onBack }: { job:
             })}
           </TBody>
         </Table>
+        </div>
       </Card>
 
       <Card>
@@ -207,15 +230,10 @@ function MappingStep({ job, hrWorkspaces, companyWide, onSaved, onBack }: { job:
             ))}
           </fieldset>
           {['employees', 'candidates', 'clients', 'contacts'].includes(job.type) && (
-            <Checkbox label="Add values missing from my lists" description="A department, skill, qualification, industry or source that is not in Master data yet is added (you see each one in the check). Work locations are never added this way." checked={addMissing} onChange={(e) => setAddMissing(e.target.checked)} />
+            <Checkbox label="Add values missing from my lists" description={job.type === 'employees' ? 'A department, job title, work location, skill or qualification that is not in SampCrew yet is added (you see each one in the check).' : 'A skill, qualification, industry or source that is not in Master data yet is added (you see each one in the check).'} checked={addMissing} onChange={(e) => setAddMissing(e.target.checked)} />
           )}
-          {job.type === 'employees' && (hrWorkspaces.length > 0 || companyWide) && (
-            <Field label="HR Workspace" hint="Who looks after the people in this file. An HR Workspace column in the file wins for its row (Super Workspace only).">{(p) => (
-              <Select {...p} data-testid="hr-workspace" value={hr} onChange={(e) => setHr(e.target.value)}>
-                {companyWide && <option value="central">Central group (Super Workspace)</option>}
-                {hrWorkspaces.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-              </Select>
-            )}</Field>
+          {job.type === 'employees' && (
+            <p className="text-[0.8125rem] text-fg-muted md:col-span-2" data-testid="everyone-sees">Everyone you import is seen by every HR Workspace and the Super Workspace. HR Workspaces are a level of access, not a place, so nobody is asked which one a person belongs to.</p>
           )}
           {job.type === 'candidates' && (
             <Checkbox data-testid="consent" label="I confirm we may store these candidates’ details" description="For example, they applied to you or agreed to be contacted. This is recorded with the import." checked={consent} onChange={(e) => setConsent(e.target.checked)} />
@@ -225,12 +243,10 @@ function MappingStep({ job, hrWorkspaces, companyWide, onSaved, onBack }: { job:
 
       {error && <Alert tone="danger">{error}</Alert>}
       <div className="flex flex-wrap items-center gap-3">
-        <Button onClick={save} loading={pending} disabled={unconfirmed > 0 || undecided > 0 || twice.length > 0 || matchBy.length === 0} data-testid="check-rows">Check every row</Button>
+        <Button onClick={save} loading={pending} disabled={twice.length > 0 || matchBy.length === 0} data-testid="check-rows">Check every row</Button>
         {onBack && <Button variant="secondary" onClick={onBack}>Back to the check</Button>}
         <span className="text-[0.8125rem] text-fg-muted">
-          {unconfirmed > 0 ? `Confirm or change ${unconfirmed} suggested ${unconfirmed === 1 ? 'match' : 'matches'}. ` : ''}
-          {undecided > 0 ? `Choose what happens to ${undecided} new ${undecided === 1 ? 'column' : 'columns'}. ` : ''}
-          {twice.length ? `${twice.join(', ')}: matched to two columns.` : ''}
+          {twice.length ? `${twice.join(', ')}: matched to two columns. Choose one of them.` : undecided > 0 ? `${undecided} ${undecided === 1 ? 'column is' : 'columns are'} left out unless you choose a field.` : ''}
         </span>
       </div>
     </>

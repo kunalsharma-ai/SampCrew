@@ -68,7 +68,7 @@ export async function linkLoginAction(id: string, membershipId: string) {
 
 // Add-employee wizard --------------------------------------------------------------------------------------
 
-export type DraftData = Record<string, string | number | boolean | null>;
+export type DraftData = Record<string, string | number | boolean | null | { label: string; kind: string }[]>;
 
 export async function saveHireDraftAction(id: string | null, step: number, data: DraftData) {
   return act(() => api<{ id: string; step: number; updatedAt: string }>(id ? `/employees/drafts/${id}` : '/employees/drafts', { method: id ? 'PUT' : 'POST', body: { step, data } }));

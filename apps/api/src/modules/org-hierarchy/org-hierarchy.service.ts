@@ -14,6 +14,7 @@ import { employeeAttrs } from '../employees/employee-attrs';
 import { fieldById, legalName } from '../employees/employee-view';
 import { isSuperWorkspace } from '../communication/identity';
 import { mayManageArea, requireArea } from '../workspace-control/hand-over';
+import { kindFromTags, placeOnHierarchy } from './hierarchy-sync';
 import { roleTagsFor, tagDirectory, tagSetup } from './role-tags';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -268,7 +269,7 @@ export class OrgHierarchyService {
   generate(groupByDepartment: boolean) {
     return this.db.tenant(async (tx) => {
       await requireArea(tx, HIERARCHY_SWITCH, NOT_HANDED);
-      const staff = await tx.collection('employees').find({ status: { $ne: 'exited' } }, { projection: { id: 1, current_manager_employee_id: 1, current_department_id: 1, current_designation_id: 1, first_name: 1, last_name: 1 } });
+      const staff = await tx.collection('employees').find({ status: { $ne: 'exited' } }, { projection: { id: 1, current_manager_employee_id: 1, current_department_id: 1, current_designation_id: 1, first_name: 1, last_name: 1, role_tags: 1 } });
       if (staff.length > ORG_MAX_NODES / 2) throw Errors.badRequest('hierarchy_too_large', 'Too many employees to start the hierarchy automatically. Build it by hand, department by department.');
       const [desig, dept] = await Promise.all([fieldById(tx, 'designations', staff.map((e) => e.current_designation_id)), fieldById(tx, 'departments', staff.map((e) => e.current_department_id))]);
       const byId = new Map(staff.map((e) => [e.id as string, e]));
@@ -278,7 +279,8 @@ export class OrgHierarchyService {
         if (m && byId.has(m) && m !== e.id) reports.set(m, [...(reports.get(m) ?? []), e]);
       }
       const rank: Record<OrgNodeKind, number> = { founder: 0, ceo: 1, director: 2, department: 3, head: 4, manager: 5, lead: 6, employee: 7 };
-      const kindOf = (e: Doc) => nodeKindFor(desig.get(e.current_designation_id), (reports.get(e.id) ?? []).length > 0);
+      // A special tag (Founder, CEO, Director...) decides the box before the designation does.
+      const kindOf = (e: Doc) => kindFromTags(e.role_tags) ?? nodeKindFor(desig.get(e.current_designation_id), (reports.get(e.id) ?? []).length > 0);
       const sortPeople = (list: Doc[]) => [...list].sort((a, b) => rank[kindOf(a)] - rank[kindOf(b)] || legalName(a as never).localeCompare(legalName(b as never)));
       const me = requestContext.tenantActor().membershipId;
       const out: Doc[] = [];
@@ -365,6 +367,8 @@ export class OrgHierarchyService {
         if (off.length) throw Errors.badRequest('role_tag_not_listed', `"${off[0]!.label}" is not one of the leadership designations your Super Workspace allows`);
       }
       await tx.collection('employees').updateOne({ id: employeeId }, { $set: { role_tags: tags, role_tags_updated_at: new Date(), role_tags_updated_by: actor.membershipId } });
+      // The box in the hierarchy follows the most senior tag (a Founder tag makes a founder's box).
+      await placeOnHierarchy(tx, employeeId);
       const same = JSON.stringify(before) === JSON.stringify(tags);
       if (!same) {
         await this.audit.record(tx, { action: 'employee.role_tags_changed', resourceType: 'employee', resourceId: employeeId, changes: { roleTags: { from: before.map((t) => t.label), to: tags.map((t) => t.label) } } });
