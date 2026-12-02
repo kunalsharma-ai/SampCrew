@@ -94,6 +94,7 @@ async function typeDate(input, date) {
   // A Monday at least three weeks ahead, so leave can be asked for around it, whose Friday is in the same month (the
   // month views below show both).
   let holiday = plus(new Date().toISOString().slice(0, 10), 21);
+  // A Monday whose Friday is in the same month (the preview shows one month; late December would land on 1 January).
   while (new Date(`${holiday}T00:00:00Z`).getUTCDay() !== 1 || plus(holiday, 4).slice(0, 7) !== holiday.slice(0, 7)) holiday = plus(holiday, 1);
   const month = holiday.slice(0, 7);
   const friday = plus(holiday, 4);

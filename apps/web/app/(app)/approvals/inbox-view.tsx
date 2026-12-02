@@ -9,6 +9,8 @@ import { leavePenaltyAction } from '../attendance/late/actions';
 import { decideAction } from '../leave/actions';
 import { DeleteRecordButton } from '@/components/delete-record-button';
 import { RECORD_KIND_OF_APPROVAL } from '@crew/contracts';
+import { ProfileChangeList } from '@/components/profile-changes';
+import type { ProfileChange } from '@/lib/types';
 
 type Result = { tone: 'success' | 'danger'; text: string };
 
@@ -39,9 +41,10 @@ function Item({ item, result: decidedResult, onDecided }: { item: InboxItem; res
   const [failure, setFailure] = useState<Result | null>(null);
   const result = decidedResult ?? failure;
   const isDocument = item.resourceType === 'document_request';
+  const isProfile = item.resourceType === 'profile_update';
   const [needReason, setNeedReason] = useState(false);
   const decide = (d: 'approve' | 'reject') => start(async () => {
-    if (isDocument && d === 'reject' && comment.trim().length < 3) {
+    if ((isDocument || isProfile) && d === 'reject' && comment.trim().length < 3) {
       setNeedReason(true);
       return;
     }
@@ -63,6 +66,14 @@ function Item({ item, result: decidedResult, onDecided }: { item: InboxItem; res
           </div>
           <p className="mt-1 text-sm text-fg">{item.summary}</p>
           {item.details?.sameDayLeave && <SameDayPenalty requestId={item.resourceId} d={item.details.sameDayLeave} />}
+          {isProfile && item.details?.profileChanges && (
+            <div className="mt-3 grid gap-2" data-testid="inbox-profile-changes">
+              <ProfileChangeList compact changes={item.details.profileChanges.map((c) => ({ ...c, section: c.sectionLabel, field: c.label, decision: null, reason: null }) as ProfileChange)}
+                photoSrc={item.details.photo ? { old: item.details.photo.hasOld ? `/profile-update-photos/${item.details.photo.requestId}?which=old` : null, new: `/profile-update-photos/${item.details.photo.requestId}` } : undefined} />
+              {item.details.note && <p className="rounded-lg bg-bg-subtle px-3 py-2 text-xs"><b>Note from the employee:</b> {item.details.note}</p>}
+              {item.details.reviewLink && <Link href={item.details.reviewLink} className="text-xs font-semibold text-accent hover:underline" data-testid="review-each-change">Approve some changes and reject others →</Link>}
+            </div>
+          )}
           <p className="mt-1 text-xs text-fg-subtle" suppressHydrationWarning>
             {item.ref && <span className="mr-1 font-mono">{item.ref}</span>}Requested {item.requestedBy && item.requestedBy !== item.subjectName ? `by ${item.requestedBy} ` : ''}on {new Date(item.createdAt).toLocaleString()}
             {' · '}<Link href={`/approvals/${item.id}`} className="font-medium text-accent hover:underline">Details and history</Link>
@@ -71,13 +82,13 @@ function Item({ item, result: decidedResult, onDecided }: { item: InboxItem; res
           {RECORD_KIND_OF_APPROVAL[item.resourceType] && item.resourceId && (
             <DeleteRecordButton className="mt-1 inline-block" kind={RECORD_KIND_OF_APPROVAL[item.resourceType]!} id={item.resourceId} name={item.subjectName ?? undefined} label="Delete the request" paths={['/approvals']} />
           )}
-          {needReason && !result && <Alert tone="danger" className="mt-3">Write the reason for rejecting in the comment box. It is shown to the person who uploaded the document.</Alert>}
+          {needReason && !result && <Alert tone="danger" className="mt-3">{isProfile ? 'Write the reason for rejecting in the comment box. The employee sees it beside each change.' : 'Write the reason for rejecting in the comment box. It is shown to the person who uploaded the document.'}</Alert>}
           {result ? <Alert tone={result.tone} className="mt-3">{result.text}</Alert> : (
             <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end">
-              <Textarea aria-label="Comment" placeholder={isDocument ? 'Comment for the person who uploaded it (required to reject)' : 'Comment (optional, shared with the requester)'} value={comment} onChange={(e) => setComment(e.target.value)} maxLength={1000} className="min-h-9 flex-1" rows={1} />
+              <Textarea aria-label="Comment" placeholder={isDocument ? 'Comment for the person who uploaded it (required to reject)' : isProfile ? 'Comment for the employee (required to reject all)' : 'Comment (optional, shared with the requester)'} value={comment} onChange={(e) => setComment(e.target.value)} maxLength={1000} className="min-h-9 flex-1" rows={1} />
               <div className="flex gap-2">
-                <Button variant="secondary" loading={pending} onClick={() => decide('reject')}><X className="size-4" /> Reject</Button>
-                <Button loading={pending} onClick={() => decide('approve')}><Check className="size-4" /> Approve</Button>
+                <Button variant="secondary" loading={pending} onClick={() => decide('reject')}><X className="size-4" /> {isProfile ? 'Reject all' : 'Reject'}</Button>
+                <Button loading={pending} onClick={() => decide('approve')}><Check className="size-4" /> {isProfile ? 'Approve all' : 'Approve'}</Button>
               </div>
             </div>
           )}

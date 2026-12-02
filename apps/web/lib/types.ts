@@ -127,7 +127,7 @@ export interface LeaveAdjustment { id: string; employeeId: string; employeeName:
 export interface LeaveOverview { year: number; truncated: boolean; types: { id: string; code: string; name: string; color: string; kind: string }[]; rows: { employeeId: string; name: string; code: string; departmentId: string | null; departmentName: string | null; balances: Record<string, { balance: string | null; available: string | null; taken: string; pending: string }>; canAdjust?: boolean }[] }
 export interface ApprovalStep { seq: number; kind: string; status: string; role: string | null; approver: string | null; decidedBy: string | null; decidedAt: string | null; comment: string | null; stage?: number; authority?: string; hrWorkspaceName?: string | null; escalatedAt?: string | null }
 export interface HolidayCalendar { id: string; name: string; legalEntityId: string | null; legalEntityName: string | null; locationId: string | null; locationName: string | null; isDefault: boolean; weeklyOffs: number[]; holidays: { id: string; date: string; name: string; isOptional: boolean }[] }
-export interface InboxItem { id: string; resourceType: string; resourceId: string; summary: string; createdAt: string; stepSeq: number; stepCount: number; requestedBy: string | null; subjectName: string | null; viaRole: string | null; link: string; label: string; details?: { sameDayLeave?: SameDayLeaveDetails } | null; category?: string; ref?: string }
+export interface InboxItem { id: string; resourceType: string; resourceId: string; summary: string; createdAt: string; stepSeq: number; stepCount: number; requestedBy: string | null; subjectName: string | null; viaRole: string | null; link: string; label: string; details?: { sameDayLeave?: SameDayLeaveDetails; profileChanges?: ProfileChange[]; total?: number; note?: string | null; photo?: { requestId: string; hasOld: boolean } | null; reviewLink?: string } | null; category?: string; ref?: string }
 export interface SameDayLeaveDetails { sameDay: boolean; appliedOn: string | null; policyEnabled: boolean; mode: 'auto' | 'manual'; exempt: boolean; suggestedDays: string | null; penalty: { id: string; days: string; source: string; status: string } | null }
 export interface OnboardingTask { id: string; employeeId: string; title: string; description: string | null; owner: string; assigneeMembershipId: string | null; assigneeName: string | null; dueOn: string | null; status: string; completedAt: string | null; completedBy: string | null; employeeName: string; employeeCode: string; overdue: boolean }
 export interface OnboardingTemplate { id: string; name: string; description: string | null; isDefault: boolean; tasks: { title: string; description?: string; owner: string; dueOffsetDays: number }[] }
@@ -396,12 +396,20 @@ export interface AppraisalCycle {
 
 // Employee workspace: complete profile and profile updates
 export type ProfileSectionKey = import('@crew/contracts').ProfileSection;
-export interface ProfileChange { field: string; label: string; old: string | null; new: string | null }
+/** A file shown with a profile change (a proof, certificate or letter), previewed through /document-preview. */
+export interface ProfileFileRef { id: string; name: string; fileName: string | null; contentType: string | null }
+/** One change in a profile update: old against new, its files, and HR's decision on it once decided. */
+export interface ProfileChange {
+  id: string; section: string; sectionLabel: string; field: string; label: string; old: string | null; new: string | null;
+  kind: 'text' | 'file' | 'photo'; oldFile: ProfileFileRef | null; newFile: ProfileFileRef | null; decision: 'approved' | 'rejected' | null; reason: string | null;
+}
 export interface ProfileUpdateBrief { id: string; status: string; createdAt: string; decidedAt: string | null; remarks: string | null; changes: ProfileChange[] }
+/** The employee's changes saved section by section, sent to HR together with one Submit. */
+export interface ProfileDraft { id: string; sections: string[]; sectionLabels: string[]; changes: ProfileChange[]; count: number; photo: boolean; updatedAt: string }
 export interface PostalAddressView { line1: string; line2: string; city: string; state: string; postalCode: string; country: string }
 export interface FullProfile {
   /** legalName: first, middle and last name (issue #86); preferredName is shown separately. */
-  employee: { id: string; name: string; legalName?: string; preferredName?: string | null; code: string; photo: boolean; photoUpdatedAt: string | null };
+  employee: { id: string; name: string; legalName?: string; preferredName?: string | null; code: string; photo: boolean; photoUpdatedAt: string | null; pendingPhoto?: { requestId: string; status: string } | null };
   self: boolean; completeness: number; filled: Record<ProfileSectionKey, boolean>;
   professional: {
     employeeCode: string; designation: string | null; department: string | null; manager: string | null; employmentType: string; status: string; dateOfJoining: string;
@@ -420,17 +428,20 @@ export interface FullProfile {
     bank: ({ accountHolderName: string | null; bankName: string | null; branchName: string | null; accountType: string | null; accountNumber: string | null; ifsc: string | null } & { hidden?: undefined }) | { hidden: true } | null;
     identity: ({ aadhaar: string | null; pan: string | null; otherIdType: string | null; otherIdNumber: string | null; identityDocumentId: string | null; addressProofDocumentId: string | null } & { hidden?: undefined }) | { hidden: true } | null;
   };
-  updates: Partial<Record<ProfileSectionKey, ProfileUpdateBrief>>;
+  updates: Partial<Record<ProfileSectionKey | 'photo', ProfileUpdateBrief>>;
+  draft: ProfileDraft | null; openUpdate: ProfileUpdate | null; lastUpdate: ProfileUpdate | null;
   can: { submit: boolean; editDirect: boolean; editSensitive: boolean; seeSensitive: boolean; review: boolean };
 }
 export interface ProfileUpdate {
-  id: string; section: ProfileSectionKey; sectionLabel: string; status: string;
-  employee: { id: string; name: string; code: string; department: string | null };
+  id: string; section: ProfileSectionKey | 'photo'; sections: string[]; sectionLabels: string[]; sectionLabel: string; status: string;
+  employee: { id: string; name: string; code: string; department: string | null; photo: boolean; photoUpdatedAt: string | null };
+  counts: { total: number; approved: number; rejected: number }; outcome: string | null; photo: { available: boolean; oldAvailable: boolean } | null;
   changes: ProfileChange[]; note: string | null; remarks: string | null; createdAt: string; decidedAt: string | null; decidedBy: string | null;
   history: { at: string; by: string | null; action: string; remarks: string | null }[]; mine: boolean; canDecide: boolean;
 }
 export interface ProfileUpdateDetail extends ProfileUpdate {
-  documents: { id: string; title: string; fileName: string; category: string }[];
+  documents: { id: string; title: string; fileName: string; contentType: string | null }[];
+  approvalId: string | null;
   approvalTrail: { seq: number; status: string; approver: string | null; decidedBy: string | null; decidedAt: string | null; comment: string | null; role: string | null }[];
 }
 

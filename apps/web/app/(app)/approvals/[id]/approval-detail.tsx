@@ -7,6 +7,8 @@ import { useState, useTransition } from 'react';
 import { useRefreshOn } from '@/components/live';
 import { decideAction } from '../../leave/actions';
 import { STATUS_LABEL, STATUS_TONE } from '../approvals-board';
+import { ProfileChangeList } from '@/components/profile-changes';
+import type { ProfileChange } from '@/lib/types';
 import type { ApprovalDetail } from '../types';
 
 const STEP_KIND: Record<string, string> = { manager: 'Reporting manager', skip_level_manager: "Manager's manager", role: 'Role', person: 'Looped in', hr_workspace: 'HR Workspace', super_workspace: 'Super Workspace' };
@@ -30,6 +32,8 @@ export function ApprovalDetailView({ d }: { d: ApprovalDetail }) {
   const sameDay = (d.details as { sameDayLeave?: { appliedOn: string | null } } | null)?.sameDayLeave;
   // Requests (and the leave application made from one) carry their form: shown as the approver reads it.
   const requestForm = (d.details as { requestForm?: { label: string; value: string }[] } | null)?.requestForm;
+  // A profile update carries every change the employee sent, old against new (1 December 2026).
+  const profile = d.details as { profileChanges?: ProfileChange[]; photo?: { requestId: string; hasOld: boolean } | null; reviewLink?: string } | null;
   return (
     <>
       <Link href={d.mine ? '/approvals?view=mine' : '/approvals'} className="mb-3 inline-flex items-center gap-1 text-xs font-medium text-fg-muted hover:text-fg"><ArrowLeft className="size-3.5" /> Approvals</Link>
@@ -55,6 +59,15 @@ export function ApprovalDetailView({ d }: { d: ApprovalDetail }) {
               {d.link && <Link href={d.link} className="mt-4 inline-block text-xs font-medium text-accent hover:underline">Open the record</Link>}
             </CardBody>
           </Card>
+          {profile?.profileChanges && (
+            <Card data-testid="approval-profile-changes">
+              <CardHeader title="Every change the employee sent" description="Old against new. Open a file or photo to check it." action={profile.reviewLink && d.canDecide && d.status === 'pending' ? <Link href={profile.reviewLink} className="text-xs font-semibold text-accent hover:underline">Decide change by change</Link> : undefined} />
+              <CardBody>
+                <ProfileChangeList compact changes={profile.profileChanges.map((c) => ({ ...c, section: c.sectionLabel, field: c.label, decision: null, reason: null }))}
+                  photoSrc={profile.photo ? { old: profile.photo.hasOld ? `/profile-update-photos/${profile.photo.requestId}?which=old` : null, new: `/profile-update-photos/${profile.photo.requestId}` } : undefined} />
+              </CardBody>
+            </Card>
+          )}
           {requestForm && (
             <section aria-label="What was asked" className="rounded-xl border border-accent/25 bg-accent-subtle/40 p-4" data-testid="request-form">
               <h2 className="mb-3 text-[0.8125rem] font-semibold text-fg">What was asked</h2>

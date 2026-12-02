@@ -1,7 +1,7 @@
 'use client';
 import { ACCOUNT_TYPES, BLOOD_GROUPS, EDUCATION_LEVEL_LABELS, EDUCATION_LEVELS, MARITAL_STATUSES, PROFILE_SECTION_LABELS } from '@crew/contracts';
 import { Alert, Badge, Button, Card, CardHeader, Checkbox, cn, DatePicker, Field, Input, Select, type Tone } from '@crew/ui';
-import { Download, FileUp, Lock, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import { Camera, Clock, Download, FileUp, Lock, Pencil, Plus, Send, ShieldCheck, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, useTransition } from 'react';
@@ -10,7 +10,8 @@ import { useFormRules } from '@/lib/form-rules';
 import type { ActionResult } from '@/lib/api';
 import { photoUrl } from '@/lib/photo';
 import type { FullProfile, PostalAddressView, ProfileSectionKey } from '@/lib/types';
-import { cancelProfileUpdateAction, editProfileSectionAction, submitProfileUpdateAction, uploadProfileDocumentAction } from './actions';
+import { ProfileChangeList } from '@/components/profile-changes';
+import { cancelProfileUpdateAction, discardDraftAction, discardDraftSectionAction, draftPhotoAction, editProfileSectionAction, saveDraftSectionAction, submitDraftAction, uploadProfileDocumentAction } from './actions';
 
 type Tab = 'personal' | 'professional' | 'address' | 'emergency' | 'education' | 'employment' | 'skills' | 'bank' | 'identity';
 const TABS: [Tab, string][] = [
@@ -19,6 +20,7 @@ const TABS: [Tab, string][] = [
 ];
 const UPDATE_STATUS: Record<string, [string, Tone]> = {
   pending: ['Waiting for HR approval', 'warning'], info_requested: ['HR needs more information', 'danger'], rejected: ['Rejected by HR', 'danger'], approved: ['Approved', 'success'],
+  partly_approved: ['Partly approved by HR', 'accent'],
 };
 const label = (v: string | null | undefined) => (v ? v.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()) : '—');
 const day = (d: string | null | undefined) => (d ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(d.length === 10 ? `${d}T00:00:00Z` : d)) : '—');
@@ -116,31 +118,51 @@ export function ProfileView({ profile, tab: initialTab }: { profile: FullProfile
   const canEdit = (section: ProfileSectionKey) => (p.can.submit || (p.can.editDirect && (!['bank', 'identity'].includes(section) || p.can.editSensitive)));
   const base = p.self ? '/profile' : `/profile/${p.employee.id}`;
 
-  const save = (section: ProfileSectionKey, data: unknown, note?: string) => start(async () => {
-    const r: ActionResult<unknown> = p.self ? await submitProfileUpdateAction(p.employee.id, section, data, note) : await editProfileSectionAction(p.employee.id, section, data);
+  // The employee's changes go into their draft, section by section; one Submit sends them all to HR together.
+  const save = (section: ProfileSectionKey, data: unknown) => start(async () => {
+    const r: ActionResult<unknown> = p.self ? await saveDraftSectionAction(section, data) : await editProfileSectionAction(p.employee.id, section, data);
     setNotice(r.ok ? { tone: 'success', text: r.message ?? 'Saved.' } : { tone: 'danger', text: r.message, fields: r.fieldErrors });
     if (r.ok) { setEditing(null); router.refresh(); }
   });
 
   const Update = ({ section }: { section: ProfileSectionKey }) => {
+    const drafted = p.draft?.changes.filter((c) => c.section === section) ?? [];
     const u = p.updates[section];
-    if (!u || (u.status === 'approved' && Date.now() - Date.parse(u.decidedAt ?? u.createdAt) > 7 * 864e5)) return null;
-    const [text, tone] = UPDATE_STATUS[u.status] ?? [u.status, 'neutral' as Tone];
+    const showU = u && !(u.status === 'approved' && Date.now() - Date.parse(u.decidedAt ?? u.createdAt) > 7 * 864e5);
+    if (!drafted.length && !showU) return null;
+    const [text, tone] = u ? UPDATE_STATUS[u.status] ?? [u.status, 'neutral' as Tone] : ['', 'neutral' as Tone];
     return (
-      <div className="mx-5 mb-4 rounded-lg border border-border bg-bg-subtle p-3 text-sm" data-testid={`update-${section}`}>
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge tone={tone} dot>{text}</Badge>
-          <span className="text-xs text-fg-subtle">Sent {day(u.createdAt)}</span>
-          {p.self && (u.status === 'pending' || u.status === 'info_requested') && (
-            <Button size="sm" variant="ghost" className="ml-auto" loading={pending} onClick={() => start(async () => { const r = await cancelProfileUpdateAction(u.id); setNotice(r.ok ? { tone: 'success', text: r.message ?? '' } : { tone: 'danger', text: r.message }); router.refresh(); })}>Withdraw</Button>
-          )}
-          {p.can.review && u.status === 'pending' && <Link className="ml-auto text-xs font-medium text-accent hover:underline" href={`/profile/updates/${u.id}`}>Review</Link>}
-        </div>
-        {u.remarks && u.status !== 'approved' && <p className="mt-2 text-sm"><b>HR:</b> {u.remarks}</p>}
-        {u.status === 'pending' && (
-          <ul className="mt-2 grid gap-1 text-xs text-fg-muted">
-            {u.changes.slice(0, 6).map((c) => <li key={c.field}><b className="text-fg">{c.label}:</b> {c.old ?? '—'} → {c.new ?? '—'}</li>)}
-          </ul>
+      <div className="mx-5 mb-4 grid gap-3">
+        {drafted.length > 0 && (
+          <div className="rounded-lg border border-dashed border-accent/50 bg-accent-subtle/30 p-3 text-sm" data-testid={`draft-${section}`}>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone="accent" dot>In your changes, not sent yet</Badge>
+              <span className="text-xs text-fg-muted">Press “Submit to HR” at the top when you have finished.</span>
+              <Button size="sm" variant="ghost" className="ml-auto" loading={pending} onClick={() => start(async () => { const r = await discardDraftSectionAction(section); setNotice(r.ok ? { tone: 'success', text: r.message ?? '' } : { tone: 'danger', text: r.message }); router.refresh(); })}>Undo</Button>
+            </div>
+            <ul className="mt-2 grid gap-1 text-xs text-fg-muted">
+              {drafted.map((c) => <li key={c.id}><b className="text-fg">{c.label}:</b> {c.old ?? '—'} → <span className="font-medium text-accent">{c.new ?? 'removed'}</span></li>)}
+            </ul>
+          </div>
+        )}
+        {showU && u && (
+          <div className="rounded-lg border border-border bg-bg-subtle p-3 text-sm" data-testid={`update-${section}`}>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone={tone} dot>{text}</Badge>
+              <span className="text-xs text-fg-subtle">Sent {day(u.createdAt)}</span>
+              <Link className="ml-auto text-xs font-medium text-accent hover:underline" href={`/profile/updates/${u.id}`}>{p.can.review && u.status === 'pending' ? 'Review' : 'Details'}</Link>
+            </div>
+            {u.remarks && u.status === 'info_requested' && <p className="mt-2 text-sm"><b>HR:</b> {u.remarks}</p>}
+            <ul className="mt-2 grid gap-1 text-xs text-fg-muted">
+              {u.changes.slice(0, 8).map((c) => (
+                <li key={c.id}>
+                  <b className="text-fg">{c.label}:</b> {c.old ?? '—'} → {c.new ?? '—'}
+                  {c.decision === 'approved' && <span className="ml-1.5 font-medium text-success">Approved</span>}
+                  {c.decision === 'rejected' && <span className="ml-1.5 font-medium text-danger">Rejected{c.reason ? `: ${c.reason}` : ''}</span>}
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </div>
     );
@@ -159,7 +181,10 @@ export function ProfileView({ profile, tab: initialTab }: { profile: FullProfile
     <div className="grid gap-6">
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center gap-5 bg-gradient-to-br from-accent/10 via-transparent to-transparent p-6">
-          {src ? <img src={src} alt="" className="size-20 rounded-2xl object-cover" /> : <div className="grid size-20 place-items-center rounded-2xl bg-accent text-2xl font-semibold text-accent-fg" aria-hidden>{p.employee.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}</div>}
+          <div className="relative shrink-0">
+            {src ? <img src={src} alt="" className="size-20 rounded-2xl object-cover" /> : <div className="grid size-20 place-items-center rounded-2xl bg-accent text-2xl font-semibold text-accent-fg" aria-hidden>{p.employee.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}</div>}
+            {p.self && <PhotoPicker pending={p.employee.pendingPhoto ?? null} onDone={(r) => { setNotice(r); router.refresh(); }} />}
+          </div>
           <div className="min-w-0 flex-1">
             <h2 className="text-xl font-semibold" data-testid="profile-legal-name">{p.employee.legalName || p.employee.name}</h2>
             {p.employee.preferredName && <div className="text-[0.8125rem] text-fg-muted">Preferred name: {p.employee.preferredName}</div>}
@@ -176,7 +201,8 @@ export function ProfileView({ profile, tab: initialTab }: { profile: FullProfile
         </div>
       </Card>
 
-      <SubNav label="Profile sections" items={TABS.map(([k, l]) => ({ href: `${base}?tab=${k}`, label: l, alert: k !== 'professional' && (p.updates[k as ProfileSectionKey]?.status === 'info_requested' || p.updates[k as ProfileSectionKey]?.status === 'rejected') }))} current={`${base}?tab=${tab}`} />
+      {p.self && <ChangesPanel profile={p} />}
+      <SubNav label="Profile sections" items={TABS.map(([k, l]) => ({ href: `${base}?tab=${k}`, label: l, alert: k !== 'professional' && (['info_requested', 'rejected', 'partly_approved'].includes(p.updates[k as ProfileSectionKey]?.status ?? '') || !!p.draft?.sections.includes(k)) }))} current={`${base}?tab=${tab}`} />
       {notice && (
         <Alert tone={notice.tone}>
           {notice.text}
@@ -188,7 +214,7 @@ export function ProfileView({ profile, tab: initialTab }: { profile: FullProfile
         <Card>
           {header('personal', 'Personal details')}
           <Update section="personal" />
-          {editing === 'personal' ? <PersonalForm value={s.personal} pending={pending} self={p.self} onCancel={() => setEditing(null)} onSave={(d, n) => save('personal', d, n)} /> : (
+          {editing === 'personal' ? <PersonalForm value={s.personal} pending={pending} self={p.self} onCancel={() => setEditing(null)} onSave={(d) => save('personal', d)} /> : (
             <Rows rows={[
               ['Legal name', [s.personal.firstName, s.personal.middleName, s.personal.lastName].filter(Boolean).join(' ')], ['Preferred name', s.personal.preferredName], ['Date of birth', day(s.personal.dateOfBirth)],
               ['Gender', label(s.personal.gender)], ['Personal phone', s.personal.phone], ['Personal email', s.personal.personalEmail], ['Nationality', s.personal.nationality],
@@ -218,7 +244,7 @@ export function ProfileView({ profile, tab: initialTab }: { profile: FullProfile
         <Card>
           {header('address', 'Address')}
           <Update section="address" />
-          {editing === 'address' ? <AddressForm value={s.address} pending={pending} self={p.self} onCancel={() => setEditing(null)} onSave={(d, n) => save('address', d, n)} /> : (
+          {editing === 'address' ? <AddressForm value={s.address} pending={pending} self={p.self} onCancel={() => setEditing(null)} onSave={(d) => save('address', d)} /> : (
             <Rows rows={[['Current address', addressText(s.address?.current)], ['Permanent address', s.address?.permanentSameAsCurrent ? (s.address?.current ? 'Same as current address' : '—') : addressText(s.address?.permanent)]]} />
           )}
         </Card>
@@ -228,7 +254,7 @@ export function ProfileView({ profile, tab: initialTab }: { profile: FullProfile
         <Card>
           {header('emergency', 'Emergency contacts', 'Who to call if something happens at work. Up to three people.')}
           <Update section="emergency" />
-          {editing === 'emergency' ? <EmergencyForm value={s.emergency} pending={pending} self={p.self} onCancel={() => setEditing(null)} onSave={(d, n) => save('emergency', d, n)} /> : (
+          {editing === 'emergency' ? <EmergencyForm value={s.emergency} pending={pending} self={p.self} onCancel={() => setEditing(null)} onSave={(d) => save('emergency', d)} /> : (
             s.emergency?.contacts.length ? (
               <ul className="grid gap-3 px-5 pb-5 sm:grid-cols-2 lg:grid-cols-3">
                 {s.emergency.contacts.map((c, i) => (
@@ -244,7 +270,7 @@ export function ProfileView({ profile, tab: initialTab }: { profile: FullProfile
         <Card>
           {header('education', 'Education')}
           <Update section="education" />
-          {editing === 'education' ? <EducationForm employeeId={p.employee.id} value={s.education} pending={pending} self={p.self} onCancel={() => setEditing(null)} onSave={(d, n) => save('education', d, n)} /> : (
+          {editing === 'education' ? <EducationForm employeeId={p.employee.id} value={s.education} pending={pending} self={p.self} onCancel={() => setEditing(null)} onSave={(d) => save('education', d)} /> : (
             <div className="grid gap-3 px-5 pb-5">
               <div className="text-sm"><span className="text-fg-subtle">Highest qualification: </span><b>{s.education?.highestQualification ?? '—'}</b></div>
               {s.education?.records.length ? (
@@ -266,7 +292,7 @@ export function ProfileView({ profile, tab: initialTab }: { profile: FullProfile
         <Card>
           {header('employment', 'Previous employment')}
           <Update section="employment" />
-          {editing === 'employment' ? <EmploymentForm employeeId={p.employee.id} value={s.employment} pending={pending} self={p.self} onCancel={() => setEditing(null)} onSave={(d, n) => save('employment', d, n)} /> : (
+          {editing === 'employment' ? <EmploymentForm employeeId={p.employee.id} value={s.employment} pending={pending} self={p.self} onCancel={() => setEditing(null)} onSave={(d) => save('employment', d)} /> : (
             <div className="grid gap-3 px-5 pb-5">
               <div className="text-sm"><span className="text-fg-subtle">Total work experience before joining: </span><b>{s.employment?.totalExperienceMonths !== null && s.employment?.totalExperienceMonths !== undefined ? `${Math.floor(s.employment.totalExperienceMonths / 12)} years ${s.employment.totalExperienceMonths % 12} months` : '—'}</b></div>
               {s.employment?.records.length ? (
@@ -289,7 +315,7 @@ export function ProfileView({ profile, tab: initialTab }: { profile: FullProfile
         <Card>
           {header('skills', 'Skills & languages')}
           <Update section="skills" />
-          {editing === 'skills' ? <SkillsForm value={s.skills} pending={pending} self={p.self} onCancel={() => setEditing(null)} onSave={(d, n) => save('skills', d, n)} /> : (
+          {editing === 'skills' ? <SkillsForm value={s.skills} pending={pending} self={p.self} onCancel={() => setEditing(null)} onSave={(d) => save('skills', d)} /> : (
             <Rows rows={[['Skills', <Chips key="s" items={s.skills?.skills ?? []} />], ['Languages', <Chips key="l" items={s.skills?.languages ?? []} />], ['Certifications', <Chips key="c" items={s.skills?.certifications ?? []} />]]} />
           )}
         </Card>
@@ -299,7 +325,7 @@ export function ProfileView({ profile, tab: initialTab }: { profile: FullProfile
         <Card>
           {header('bank', 'Bank details', 'Used for salary payments. Only you, HR and Finance can see it; numbers are encrypted and shown masked.')}
           <Update section="bank" />
-          {s.bank && 'hidden' in s.bank && s.bank.hidden ? <SensitiveHidden /> : editing === 'bank' ? <BankForm pending={pending} self={p.self} current={s.bank && !('hidden' in s.bank && s.bank.hidden) ? s.bank : null} onCancel={() => setEditing(null)} onSave={(d, n) => save('bank', d, n)} /> : (
+          {s.bank && 'hidden' in s.bank && s.bank.hidden ? <SensitiveHidden /> : editing === 'bank' ? <BankForm pending={pending} self={p.self} current={s.bank && !('hidden' in s.bank && s.bank.hidden) ? s.bank : null} onCancel={() => setEditing(null)} onSave={(d) => save('bank', d)} /> : (
             s.bank && !s.bank.hidden ? (
               <Rows rows={[['Account holder', s.bank.accountHolderName], ['Bank', s.bank.bankName], ['Branch', s.bank.branchName], ['Account number', <span key="a" className="tabular">{s.bank.accountNumber}</span>], ['IFSC', s.bank.ifsc], ['Account type', label(s.bank.accountType)]]} />
             ) : <p className="px-5 pb-5 text-sm text-fg-muted">No bank details yet.</p>
@@ -311,7 +337,7 @@ export function ProfileView({ profile, tab: initialTab }: { profile: FullProfile
         <Card>
           {header('identity', 'Identity numbers', 'Aadhaar, PAN and other government IDs, with proof. Numbers are encrypted and shown masked.')}
           <Update section="identity" />
-          {s.identity && 'hidden' in s.identity && s.identity.hidden ? <SensitiveHidden /> : editing === 'identity' ? <IdentityForm employeeId={p.employee.id} pending={pending} self={p.self} current={s.identity && !s.identity.hidden ? s.identity : null} onCancel={() => setEditing(null)} onSave={(d, n) => save('identity', d, n)} /> : (
+          {s.identity && 'hidden' in s.identity && s.identity.hidden ? <SensitiveHidden /> : editing === 'identity' ? <IdentityForm employeeId={p.employee.id} pending={pending} self={p.self} current={s.identity && !s.identity.hidden ? s.identity : null} onCancel={() => setEditing(null)} onSave={(d) => save('identity', d)} /> : (
             s.identity && !s.identity.hidden ? (
               <Rows rows={[
                 ['Aadhaar', <span key="a" className="tabular">{s.identity.aadhaar ?? '—'}</span>], ['PAN', <span key="p" className="tabular">{s.identity.pan ?? '—'}</span>],
@@ -327,19 +353,110 @@ export function ProfileView({ profile, tab: initialTab }: { profile: FullProfile
   );
 }
 
+/**
+ * The employee's own changes (1 December 2026, Kunal): everything saved but not sent yet, one Submit that sends it all
+ * to HR as one request, then what is waiting for HR and how HR decided.
+ */
+function ChangesPanel({ profile: p }: { profile: FullProfile }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [note, setNote] = useState('');
+  const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
+  const d = p.draft;
+  const open = p.openUpdate;
+  const last = p.lastUpdate;
+  const current = photoUrl({ id: p.employee.id, photoUpdatedAt: p.employee.photoUpdatedAt });
+  const act = (fn: () => Promise<ActionResult<unknown>>) => start(async () => {
+    const r = await fn();
+    setMsg(r.ok ? { tone: 'success', text: r.message ?? 'Done.' } : { tone: 'danger', text: r.message });
+    if (r.ok) { setNote(''); router.refresh(); }
+  });
+  if (!d && !open && !last && !msg) return null;
+  return (
+    <div className="grid gap-3">
+      {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
+      {d && (
+        <Card className="overflow-hidden border-accent/40" data-testid="profile-draft">
+          <div className="flex flex-wrap items-center gap-3 bg-gradient-to-r from-accent/15 via-accent/5 to-transparent px-5 py-4">
+            <span className="grid size-10 place-items-center rounded-xl bg-accent text-accent-fg"><Send className="size-5" aria-hidden /></span>
+            <div className="min-w-0 flex-1">
+              <h2 className="text-[0.9375rem] font-semibold" data-testid="draft-title">{d.count} {d.count === 1 ? 'change' : 'changes'} ready to send to HR</h2>
+              <p className="text-xs text-fg-muted">{d.sectionLabels.join(', ')}. Nothing on your profile changes until HR approves.{open ? ' They join your request already waiting for HR.' : ''}</p>
+            </div>
+          </div>
+          <div className="grid gap-4 px-5 py-4">
+            <ProfileChangeList compact changes={d.changes} photoSrc={{ old: current, new: d.photo ? `/profile-update-photos/draft?v=${encodeURIComponent(d.updatedAt)}` : null }} />
+            <Field label="Note for HR (optional)">{(fp) => <Input {...fp} value={note} maxLength={500} placeholder="For example: I moved house last month" onChange={(e) => setNote(e.target.value)} />}</Field>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="ghost" loading={pending} onClick={() => act(() => discardDraftAction())}>Discard all</Button>
+              <Button loading={pending} onClick={() => act(() => submitDraftAction(note.trim() || undefined))} data-testid="submit-profile-changes"><Send className="size-4" />Submit to HR</Button>
+            </div>
+          </div>
+        </Card>
+      )}
+      {open && (
+        <Alert tone={open.status === 'info_requested' ? 'warning' : 'info'} title={open.status === 'info_requested' ? 'HR needs more information' : `${open.counts.total} ${open.counts.total === 1 ? 'change is' : 'changes are'} waiting for HR approval`}>
+          <span data-testid="open-update">
+            {open.status === 'info_requested' ? <>{open.remarks} Make the changes and press Submit to HR again. </> : <>Sent {day(open.createdAt)}: {open.sectionLabel}. </>}
+            <Link className="font-medium underline" href={`/profile/updates/${open.id}`}>See every change</Link>
+          </span>
+        </Alert>
+      )}
+      {last && (
+        <Alert tone={last.status === 'approved' ? 'success' : last.status === 'rejected' ? 'danger' : 'warning'} title={`HR decided: ${last.outcome ?? ''}`}>
+          <span data-testid="last-update">
+            {last.changes.filter((c) => c.decision === 'rejected').slice(0, 4).map((c) => <span key={c.id} className="block">Rejected: <b>{c.label}</b>{c.reason ? `, ${c.reason}` : ''}</span>)}
+            <Link className="font-medium underline" href={`/profile/updates/${last.id}`}>See every change</Link>
+          </span>
+        </Alert>
+      )}
+    </div>
+  );
+}
+
+/** The employee picks a new photo: it joins their changes and replaces the current photo once HR approves. */
+function PhotoPicker({ pending: waiting, onDone }: { pending: { requestId: string; status: string } | null; onDone: (n: { tone: 'success' | 'danger'; text: string }) => void }) {
+  const ref = useRef<HTMLInputElement>(null);
+  const [busy, start] = useTransition();
+  const pick = () => {
+    const f = ref.current?.files?.[0];
+    if (!f) return;
+    const fd = new FormData();
+    fd.set('file', f);
+    start(async () => {
+      const r = await draftPhotoAction(fd);
+      onDone(r.ok ? { tone: 'success', text: r.message ?? 'New photo added to your changes.' } : { tone: 'danger', text: r.message });
+      if (ref.current) ref.current.value = '';
+    });
+  };
+  return (
+    <>
+      <label className={cn('absolute -bottom-1.5 -right-1.5 grid size-8 cursor-pointer place-items-center rounded-full border-2 border-surface bg-accent text-accent-fg shadow-card hover:opacity-90', busy && 'opacity-60')} title="Change photo">
+        <Camera className="size-4" aria-hidden /><span className="sr-only">Change photo</span>
+        <input ref={ref} type="file" className="sr-only" accept="image/png,image/jpeg,image/webp" onChange={pick} data-testid="photo-input" />
+      </label>
+      {waiting && (
+        <span className="absolute -left-1.5 -top-1.5 grid size-6 place-items-center rounded-full border-2 border-surface bg-warning text-white" title={waiting.status === 'draft' ? 'New photo in your changes, not sent yet' : 'New photo waiting for HR'} data-testid="photo-pending">
+          <Clock className="size-3.5" aria-hidden />
+        </span>
+      )}
+    </>
+  );
+}
+
 function SensitiveHidden() {
   return <p className="flex items-center gap-2 px-5 pb-5 text-sm text-fg-muted"><ShieldCheck className="size-4 text-accent" aria-hidden />Recorded. Only the employee, HR and Finance can see these details.</p>;
 }
 
-type FormProps<T> = { value: T; pending: boolean; self: boolean; onCancel: () => void; onSave: (data: unknown, note?: string) => void };
+type FormProps<T> = { value: T; pending: boolean; self: boolean; onCancel: () => void; onSave: (data: unknown) => void };
 
-function FormFooter({ pending, self, onCancel, onSave, note, setNote, disabled }: { pending: boolean; self: boolean; onCancel: () => void; onSave: () => void; note: string; setNote: (v: string) => void; disabled?: boolean }) {
+function FormFooter({ pending, self, onCancel, onSave, disabled }: { pending: boolean; self: boolean; onCancel: () => void; onSave: () => void; disabled?: boolean }) {
   return (
     <div className="grid gap-3 border-t border-border pt-4 md:col-span-full">
-      {self && <Field label="Note for HR (optional)">{(fp) => <Input {...fp} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />}</Field>}
+      {self && <p className="text-xs text-fg-muted">This keeps your changes on this page. Change any other section too, then press <b>Submit to HR</b> once: HR gets one request with everything.</p>}
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={onCancel}>Cancel</Button>
-        <Button loading={pending} disabled={disabled} onClick={onSave}>{self ? 'Send to HR for approval' : 'Save'}</Button>
+        <Button loading={pending} disabled={disabled} onClick={onSave}>{self ? 'Add to my changes' : 'Save'}</Button>
       </div>
     </div>
   );
@@ -347,7 +464,6 @@ function FormFooter({ pending, self, onCancel, onSave, note, setNote, disabled }
 
 function PersonalForm({ value, pending, self, onCancel, onSave }: FormProps<FullProfile['sections']['personal']>) {
   const [v, setV] = useState(value);
-  const [note, setNote] = useState('');
   const set = (patch: Partial<typeof v>) => setV({ ...v, ...patch });
   // The Employee profile form as the Super Workspace set it up (Form management, issue #91).
   const form = useFormRules('employee_profile');
@@ -366,7 +482,7 @@ function PersonalForm({ value, pending, self, onCancel, onSave }: FormProps<Full
       <Field label="Nationality">{(fp) => <Input {...fp} value={v.nationality ?? ''} maxLength={60} onChange={(e) => set({ nationality: e.target.value || null })} />}</Field>
       <Field label="Marital status">{(fp) => <Select {...fp} value={v.maritalStatus ?? ''} onChange={(e) => set({ maritalStatus: e.target.value || null })}><option value="">Not given</option>{MARITAL_STATUSES.map((m) => <option key={m} value={m}>{label(m)}</option>)}</Select>}</Field>
       <Field label="Blood group">{(fp) => <Select {...fp} value={v.bloodGroup ?? ''} onChange={(e) => set({ bloodGroup: e.target.value || null })}><option value="">Not given</option>{BLOOD_GROUPS.map((b) => <option key={b} value={b}>{b}</option>)}</Select>}</Field>
-      <FormFooter pending={pending} self={self} disabled={missing.length > 0} onCancel={onCancel} note={note} setNote={setNote} onSave={() => onSave(v, note)} />
+      <FormFooter pending={pending} self={self} disabled={missing.length > 0} onCancel={onCancel} onSave={() => onSave(v)} />
     </div>
   );
 }
@@ -390,20 +506,18 @@ function AddressForm({ value, pending, self, onCancel, onSave }: FormProps<FullP
   const [current, setCurrent] = useState(value?.current ?? EMPTY_ADDRESS);
   const [same, setSame] = useState(value?.permanentSameAsCurrent ?? true);
   const [permanent, setPermanent] = useState(value?.permanent ?? EMPTY_ADDRESS);
-  const [note, setNote] = useState('');
   return (
     <div className="grid gap-4 px-5 pb-5 md:grid-cols-3">
       <AddressFields legend="Current residential address" value={current} onChange={setCurrent} />
       <Checkbox className="md:col-span-full" label="My permanent address is the same" checked={same} onChange={(e) => setSame(e.target.checked)} />
       {!same && <AddressFields legend="Permanent address" value={permanent} onChange={setPermanent} />}
-      <FormFooter pending={pending} self={self} onCancel={onCancel} note={note} setNote={setNote} onSave={() => onSave({ current, permanentSameAsCurrent: same, permanent: same ? null : permanent }, note)} />
+      <FormFooter pending={pending} self={self} onCancel={onCancel} onSave={() => onSave({ current, permanentSameAsCurrent: same, permanent: same ? null : permanent })} />
     </div>
   );
 }
 
 function EmergencyForm({ value, pending, self, onCancel, onSave }: FormProps<FullProfile['sections']['emergency']>) {
   const [list, setList] = useState(value?.contacts.length ? value.contacts : [{ name: '', relationship: '', phone: '', email: null as string | null }]);
-  const [note, setNote] = useState('');
   const set = (i: number, patch: Partial<(typeof list)[number]>) => setList(list.map((c, k) => (k === i ? { ...c, ...patch } : c)));
   return (
     <div className="grid gap-4 px-5 pb-5">
@@ -418,7 +532,7 @@ function EmergencyForm({ value, pending, self, onCancel, onSave }: FormProps<Ful
         </fieldset>
       ))}
       {list.length < 3 && <div><Button size="sm" variant="secondary" onClick={() => setList([...list, { name: '', relationship: '', phone: '', email: null }])}><Plus className="size-4" />Add contact</Button></div>}
-      <FormFooter pending={pending} self={self} onCancel={onCancel} note={note} setNote={setNote} onSave={() => onSave({ contacts: list }, note)} />
+      <FormFooter pending={pending} self={self} onCancel={onCancel} onSave={() => onSave({ contacts: list })} />
     </div>
   );
 }
@@ -428,7 +542,6 @@ function EducationForm({ employeeId, value, pending, self, onCancel, onSave }: F
   const blank: R = { level: 'graduation', degree: null, institution: '', yearCompleted: null, percentage: null, documentId: null };
   const [highest, setHighest] = useState(value?.highestQualification ?? '');
   const [records, setRecords] = useState<R[]>(value?.records.length ? value.records : [blank]);
-  const [note, setNote] = useState('');
   const set = (i: number, patch: Partial<R>) => setRecords(records.map((r, k) => (k === i ? { ...r, ...patch } : r)));
   const num = (v: string) => (v === '' ? null : Number(v));
   return (
@@ -449,7 +562,7 @@ function EducationForm({ employeeId, value, pending, self, onCancel, onSave }: F
         </fieldset>
       ))}
       <div><Button size="sm" variant="secondary" onClick={() => setRecords([...records, blank])}><Plus className="size-4" />Add education</Button></div>
-      <FormFooter pending={pending} self={self} onCancel={onCancel} note={note} setNote={setNote} onSave={() => onSave({ highestQualification: highest || null, records }, note)} />
+      <FormFooter pending={pending} self={self} onCancel={onCancel} onSave={() => onSave({ highestQualification: highest || null, records })} />
     </div>
   );
 }
@@ -459,7 +572,6 @@ function EmploymentForm({ employeeId, value, pending, self, onCancel, onSave }: 
   const blank: R = { company: '', designation: null, from: '', to: null, lastSalary: null, reasonForLeaving: null, documentId: null };
   const [months, setMonths] = useState(value?.totalExperienceMonths ?? null);
   const [records, setRecords] = useState<R[]>(value?.records ?? []);
-  const [note, setNote] = useState('');
   const set = (i: number, patch: Partial<R>) => setRecords(records.map((r, k) => (k === i ? { ...r, ...patch } : r)));
   return (
     <div className="grid gap-4 px-5 pb-5">
@@ -483,7 +595,7 @@ function EmploymentForm({ employeeId, value, pending, self, onCancel, onSave }: 
         </fieldset>
       ))}
       <div><Button size="sm" variant="secondary" onClick={() => setRecords([...records, blank])}><Plus className="size-4" />Add employer</Button></div>
-      <FormFooter pending={pending} self={self} onCancel={onCancel} note={note} setNote={setNote} onSave={() => onSave({ totalExperienceMonths: months, records }, note)} />
+      <FormFooter pending={pending} self={self} onCancel={onCancel} onSave={() => onSave({ totalExperienceMonths: months, records })} />
     </div>
   );
 }
@@ -492,21 +604,19 @@ function SkillsForm({ value, pending, self, onCancel, onSave }: FormProps<FullPr
   const [skills, setSkills] = useState(value?.skills ?? []);
   const [languages, setLanguages] = useState(value?.languages ?? []);
   const [certifications, setCertifications] = useState(value?.certifications ?? []);
-  const [note, setNote] = useState('');
   return (
     <div className="grid gap-4 px-5 pb-5 md:grid-cols-3">
       <div className="grid gap-1.5"><span className="text-sm font-medium">Skills</span><ListInput label="skills" value={skills} onChange={setSkills} /></div>
       <div className="grid gap-1.5"><span className="text-sm font-medium">Languages</span><ListInput label="languages" value={languages} onChange={setLanguages} /></div>
       <div className="grid gap-1.5"><span className="text-sm font-medium">Professional certifications</span><ListInput label="certifications" value={certifications} onChange={setCertifications} /></div>
-      <FormFooter pending={pending} self={self} onCancel={onCancel} note={note} setNote={setNote} onSave={() => onSave({ skills, languages, certifications }, note)} />
+      <FormFooter pending={pending} self={self} onCancel={onCancel} onSave={() => onSave({ skills, languages, certifications })} />
     </div>
   );
 }
 
-function BankForm({ current, pending, self, onCancel, onSave }: { current: { accountHolderName: string | null; bankName: string | null; branchName: string | null; accountType: string | null } | null; pending: boolean; self: boolean; onCancel: () => void; onSave: (d: unknown, note?: string) => void }) {
+function BankForm({ current, pending, self, onCancel, onSave }: { current: { accountHolderName: string | null; bankName: string | null; branchName: string | null; accountType: string | null } | null; pending: boolean; self: boolean; onCancel: () => void; onSave: (d: unknown) => void }) {
   const [v, setV] = useState({ accountHolderName: current?.accountHolderName ?? '', bankName: current?.bankName ?? '', accountNumber: '', ifsc: '', branchName: current?.branchName ?? '', accountType: current?.accountType ?? 'savings' });
   const [confirm, setConfirm] = useState('');
-  const [note, setNote] = useState('');
   const set = (patch: Partial<typeof v>) => setV({ ...v, ...patch });
   const mismatch = confirm.length > 0 && confirm !== v.accountNumber;
   return (
@@ -519,14 +629,13 @@ function BankForm({ current, pending, self, onCancel, onSave }: { current: { acc
       <Field label="Account number again" required error={mismatch ? 'The numbers do not match' : undefined}>{(fp) => <Input {...fp} inputMode="numeric" autoComplete="off" value={confirm} maxLength={34} onChange={(e) => setConfirm(e.target.value.replace(/\s/g, ''))} />}</Field>
       <Field label="IFSC" required>{(fp) => <Input {...fp} value={v.ifsc} maxLength={15} placeholder="SBIN0001234" onChange={(e) => set({ ifsc: e.target.value.toUpperCase() })} />}</Field>
       <Field label="Account type">{(fp) => <Select {...fp} value={v.accountType} onChange={(e) => set({ accountType: e.target.value })}>{ACCOUNT_TYPES.map((a) => <option key={a} value={a}>{a === 'nre' || a === 'nro' ? a.toUpperCase() : label(a)}</option>)}</Select>}</Field>
-      <FormFooter pending={pending} disabled={mismatch || !v.accountNumber || confirm !== v.accountNumber} self={self} onCancel={onCancel} note={note} setNote={setNote} onSave={() => onSave({ ...v, branchName: v.branchName || null }, note)} />
+      <FormFooter pending={pending} disabled={mismatch || !v.accountNumber || confirm !== v.accountNumber} self={self} onCancel={onCancel} onSave={() => onSave({ ...v, branchName: v.branchName || null })} />
     </div>
   );
 }
 
-function IdentityForm({ employeeId, current, pending, self, onCancel, onSave }: { employeeId: string; current: { otherIdType: string | null; identityDocumentId: string | null; addressProofDocumentId: string | null } | null; pending: boolean; self: boolean; onCancel: () => void; onSave: (d: unknown, note?: string) => void }) {
+function IdentityForm({ employeeId, current, pending, self, onCancel, onSave }: { employeeId: string; current: { otherIdType: string | null; identityDocumentId: string | null; addressProofDocumentId: string | null } | null; pending: boolean; self: boolean; onCancel: () => void; onSave: (d: unknown) => void }) {
   const [v, setV] = useState({ aadhaar: '', pan: '', otherIdType: current?.otherIdType ?? '', otherIdNumber: '', identityDocumentId: current?.identityDocumentId ?? null, addressProofDocumentId: current?.addressProofDocumentId ?? null });
-  const [note, setNote] = useState('');
   const set = (patch: Partial<typeof v>) => setV({ ...v, ...patch });
   return (
     <div className="grid gap-4 px-5 pb-5 md:grid-cols-2">
@@ -537,7 +646,7 @@ function IdentityForm({ employeeId, current, pending, self, onCancel, onSave }: 
       <Field label="Its number">{(fp) => <Input {...fp} autoComplete="off" value={v.otherIdNumber} maxLength={40} onChange={(e) => set({ otherIdNumber: e.target.value })} />}</Field>
       <div className="grid gap-1.5"><span className="text-sm font-medium">Identity document</span><DocPicker employeeId={employeeId} documentId={v.identityDocumentId} onChange={(id) => set({ identityDocumentId: id })} category="id_proof" title="Identity proof" /></div>
       <div className="grid gap-1.5"><span className="text-sm font-medium">Address proof</span><DocPicker employeeId={employeeId} documentId={v.addressProofDocumentId} onChange={(id) => set({ addressProofDocumentId: id })} category="address_proof" title="Address proof" /></div>
-      <FormFooter pending={pending} self={self} onCancel={onCancel} note={note} setNote={setNote} onSave={() => onSave({ aadhaar: v.aadhaar || null, pan: v.pan || null, otherIdType: v.otherIdType || null, otherIdNumber: v.otherIdNumber || null, identityDocumentId: v.identityDocumentId, addressProofDocumentId: v.addressProofDocumentId }, note)} />
+      <FormFooter pending={pending} self={self} onCancel={onCancel} onSave={() => onSave({ aadhaar: v.aadhaar || null, pan: v.pan || null, otherIdType: v.otherIdType || null, otherIdNumber: v.otherIdNumber || null, identityDocumentId: v.identityDocumentId, addressProofDocumentId: v.addressProofDocumentId })} />
     </div>
   );
 }

@@ -7062,30 +7062,43 @@ export const TABLES: Record<string, TableSpec> = {
     ],
   },
   profile_change_requests: {
-    // Profile updates employees submit for HR to approve (approval type profile_update). Old and new values are
-    // kept for comparison; bank and identity numbers are kept encrypted (new_enc) and only masked in old/new.
+    // Profile updates employees submit for HR to approve (approval type profile_update). Since 1 December 2026 one
+    // update holds every change made before Submit: several sections and the photo (version 2). Until Submit it is the
+    // employee's draft. Old and new values are kept for comparison; bank and identity numbers are kept encrypted
+    // (new_enc) and only masked in old/new.
     access: "tenant", grants: ["delete", "insert", "select", "update"], touch: true,
     columns: {
       approval_request_id: {"type": "uuid"},
-      // [{field, label, old, new}] as shown to HR (sensitive values masked).
+      // [{id, section, field, label, old, new, oldFile, newFile, decision, reason}] as shown to HR (sensitive values
+      // masked). decision is approved or rejected once HR decides; reason is HR's reason for a rejected change.
       changes: {"default": {"json": []}, "required": true, "type": "json"},
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       decided_at: {"type": "timestamp"},
       decided_by_membership_id: {"type": "uuid"},
       employee_id: {"required": true, "type": "uuid"},
+      // HR's field-by-field decision, kept while the approval chain finishes: {changeId: {decision, reason}}.
+      field_decisions: {"type": "json"},
       // [{at, by, action, remarks}].
       history: {"default": {"json": []}, "required": true, "type": "json"},
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
-      // The submitted section data; for bank and identity sections it is encrypted (new_enc) instead.
+      // Version 2: {section: data} for every section in the update; for bank and identity the same map is encrypted
+      // (new_enc) instead. Version 1 (older rows): the one section's data.
       new_data: {"type": "json"},
       new_enc: {"type": "string"},
       note: {"type": "string"},
+      // A new photo in the update: {key, contentType, size}, stored but not shown on the profile until approved.
+      photo: {"type": "json"},
       remarks: {"type": "string"},
       requested_by_membership_id: {"required": true, "type": "uuid"},
-      section: {"enum": ["personal", "address", "emergency", "education", "employment", "skills", "bank", "identity"], "required": true, "type": "string"},
-      status: {"default": "pending", "enum": ["pending", "approved", "rejected", "info_requested", "cancelled", "superseded"], "required": true, "type": "string"},
+      // The first section in the update (version 1: the only one).
+      section: {"enum": ["personal", "address", "emergency", "education", "employment", "skills", "bank", "identity", "photo"], "type": "string"},
+      // Every section in the update, in profile order ("photo" for a new photo).
+      sections: {"default": {"json": []}, "required": true, "type": "string[]"},
+      status: {"default": "pending", "enum": ["draft", "pending", "approved", "partly_approved", "rejected", "info_requested", "cancelled", "superseded"], "required": true, "type": "string"},
+      submitted_at: {"type": "timestamp"},
       tenant_id: {"required": true, "type": "uuid"},
       updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      version: {"default": 1, "required": true, "type": "int"},
     },
     unique: [
       {"cols": [{"col": "id"}], "name": "profile_change_requests_pkey", "primary": true},

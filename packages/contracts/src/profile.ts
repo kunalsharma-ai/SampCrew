@@ -19,7 +19,12 @@ export const PROFILE_SECTION_LABELS: Record<ProfileSection, string> = {
 /** Sections holding numbers that are encrypted at rest and masked on screen. */
 export const SENSITIVE_SECTIONS: ProfileSection[] = ['bank', 'identity'];
 
-export const PROFILE_CHANGE_STATUSES = ['pending', 'approved', 'rejected', 'info_requested', 'cancelled', 'superseded'] as const;
+/**
+ * A profile update holds every change the employee made before pressing Submit (1 December 2026, Kunal): any number
+ * of sections and the photo, sent to HR as one request. Until Submit the changes wait as the employee's draft, which
+ * only they see. HR approves all, rejects all, or decides field by field (partly_approved).
+ */
+export const PROFILE_CHANGE_STATUSES = ['draft', 'pending', 'approved', 'partly_approved', 'rejected', 'info_requested', 'cancelled', 'superseded'] as const;
 export type ProfileChangeStatus = (typeof PROFILE_CHANGE_STATUSES)[number];
 
 const text = (max: number) => z.string().trim().max(max);
@@ -133,11 +138,44 @@ export const profileChangeInput = z.object({
   data: z.record(z.string(), z.unknown()),
   note: text(500).nullable().optional(),
 });
+/** The photo in a profile update is one change, keyed like a field. */
+export const PROFILE_PHOTO_CHANGE = 'photo.photo';
+
+/** A change HR decides on its own: approve it or reject it (a rejected change may carry its own reason). */
+export const profileFieldDecision = z.object({ decision: z.enum(['approve', 'reject']), reason: text(500).nullable().optional() });
+
+/**
+ * HR's decision on a profile update. `approve` without `fields` approves every change; with `fields`, each change is
+ * approved or rejected on its own (a change left out is approved). Every rejected change needs a reason, its own or
+ * the remarks. `reject` rejects every change and needs remarks.
+ */
 export const profileDecisionInput = z
-  .object({ decision: z.enum(['approve', 'reject', 'request_info']), remarks: text(1000).nullable().optional() })
+  .object({
+    decision: z.enum(['approve', 'reject', 'request_info']),
+    remarks: text(1000).nullable().optional(),
+    fields: z.record(z.string().max(80), profileFieldDecision).optional(),
+  })
   .superRefine((v, ctx) => {
     if (v.decision !== 'approve' && !v.remarks?.trim()) ctx.addIssue({ code: 'custom', path: ['remarks'], message: v.decision === 'reject' ? 'Say why so the employee can fix it' : 'Say what information you need' });
+    if (v.decision === 'approve' && v.fields) {
+      for (const [k, f] of Object.entries(v.fields)) {
+        if (f.decision === 'reject' && !f.reason?.trim() && !v.remarks?.trim()) ctx.addIssue({ code: 'custom', path: ['fields', k, 'reason'], message: 'Say why this change is rejected' });
+      }
+    }
   });
+
+/** The employee saves one section into their draft (nothing goes to HR until Submit). */
+export const profileDraftSectionInput = z.object({ data: z.record(z.string(), z.unknown()) });
+/** The employee sends their draft to HR as one request. */
+export const profileDraftSubmitInput = z.object({ note: text(500).nullable().optional() });
+
+/** How a decided update reads to the employee: "3 of 4 changes approved". */
+export function profileOutcomeLabel(approved: number, total: number): string {
+  if (!total) return 'No changes';
+  if (approved === total) return total === 1 ? 'Your change was approved' : `All ${total} changes approved`;
+  if (approved === 0) return total === 1 ? 'Your change was rejected' : `All ${total} changes rejected`;
+  return `${approved} of ${total} changes approved`;
+}
 export const profileChangesQuery = z.object({ status: z.enum(['pending', 'all']).default('pending') });
 
 /** Shows the last four characters only, such as XXXX XXXX 1234. */

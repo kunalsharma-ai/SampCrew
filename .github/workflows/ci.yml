@@ -130,6 +130,7 @@ jobs:
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
           pnpm e2e:workspace
           pnpm e2e:mobile-workspace
+          pnpm e2e:profile-changes
       - name: Requests, leave application, menu, My Day and corner chat end-to-end flow
         # On a fresh demo workspace: the flow raises and decides requests, books leave and starts chats.
         run: |
