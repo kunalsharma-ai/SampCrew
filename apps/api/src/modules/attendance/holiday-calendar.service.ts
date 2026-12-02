@@ -27,6 +27,7 @@ import { NotificationService } from '../../platform/notify/notification.service'
 import { AttendanceAccessService, type AttendanceViewer } from './attendance-access.service';
 import { AttendanceDaysService } from './attendance-days.service';
 import { WorkSchedulesService } from './work-schedules.service';
+import { weeklyOffFor } from './weekly-off-rules';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Doc = Record<string, any>;
@@ -180,6 +181,8 @@ export class HolidayCalendarService {
       weeklyOffs = cal?.weeklyOffs ?? [0, 6];
       const holidays = cal?.id ? await tx.collection('holidays').find({ calendar_id: cal.id, is_optional: false, holiday_date: { $gte: from, $lte: to } }) : [];
       const named = new Map(holidays.map((h) => [h.holiday_date as string, h.name as string]));
+      // The company weekly off set by the Super Workspace (1 December 2026), else the calendar's weekdays.
+      const offOn = await weeklyOffFor(tx, null, weeklyOffs);
       const companyRules = rules.filter((r) => r.applies_to === 'all' && !r.hr_workspace_ids?.length && r.day_type !== 'event').sort((a, b) => (a.created_at as Date).getTime() - (b.created_at as Date).getTime());
       for (let d = from; d <= to; d = addDays(d, 1)) {
         const wd = new Date(`${d}T00:00:00Z`).getUTCDay();
@@ -191,7 +194,7 @@ export class HolidayCalendarService {
           continue;
         }
         if (named.has(d)) put(d, 'public', named.get(d)!, 'calendar', null);
-        else if (weeklyOffs.includes(wd)) put(d, 'weekly_off', 'Weekend', 'weekly', null);
+        else if (offOn(d).off) put(d, 'weekly_off', 'Weekend', 'weekly', null);
       }
     }
     // Company events never change the day: shown on working days only.

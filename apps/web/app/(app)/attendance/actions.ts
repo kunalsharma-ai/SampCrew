@@ -210,3 +210,10 @@ export async function exportPeopleAction(from: string, to: string, q: string) {
   const qs = new URLSearchParams({ from, to, pageSize: '200', ...(q ? { q } : {}) });
   return act(() => api<{ rows: { employeeId: string; name: string; code: string; department: string | null; hrWorkspaceName: string }[]; total: number }>(`/attendance/overview/people?${qs}`));
 }
+
+/** Weekly off (1 December 2026): the company's (Super Workspace) or an HR Workspace's off days from a date. */
+export async function saveWeeklyOffAction(body: { scope: 'company' | 'hr_workspace'; hrWorkspaceId?: string; days: { weekday: number; weeks: number[] }[] | null; effectiveFrom: string; note?: string }) {
+  const r = await act(() => api<{ id: string; description: string; people: number }>('/attendance/weekly-off', { method: 'PUT', body }), 'Weekly off saved. Attendance follows it from the start date.');
+  refresh('/attendance/weekly-off', '/holidays', '/');
+  return r;
+}

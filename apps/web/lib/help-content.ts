@@ -545,6 +545,12 @@ export const WEB_HELP: HelpContent = {
       how: 'Click a day to see what it is. The Super Workspace and HR Workspaces (and Employee Workspaces when the Super Workspace allows it) click any date to mark it and click a marked day to change or remove it. Use the arrows to see another year.',
       where: 'On a holiday or weekend nobody is marked absent or late, and every dashboard greets the day (and the day before). The Super Workspace decides who may mark days at the bottom of this page.',
     },
+    '/attendance/weekly-off': {
+      title: 'Weekly off',
+      what: 'Which days are off for the company and for each HR Workspace: any days, every week or only some weeks of the month.',
+      how: 'Change the company weekly off, or give an HR Workspace its own, and choose the date it starts. An HR Workspace can also go back to following the company.',
+      where: 'The Super Workspace sets the company days; HR Workspaces set their own when the Super Workspace allows it. Every attendance calendar, dashboard, leave count and payroll follows it.',
+    },
     '/leave/manage': {
       title: 'Leave management',
       what: 'Leave types and who sees them, the quantities people have, the applications waiting for you, reports and the history of every change.',
@@ -1443,6 +1449,9 @@ export const WEB_HELP: HelpContent = {
   },
 
   sections: {
+    // Attendance calendar and weekly off (1 December 2026)
+    'HR Workspaces': { what: 'Each HR Workspace with the weekly off its people follow: the company days or its own.', how: 'Press Change on one to give it its own days or send it back to the company.' },
+    Changes: { what: 'Every weekly off change: who made it, for whom and from which date.', how: 'The newest change is first.' },
     // Holiday calendar (1 December 2026)
     Weekends: { what: 'The regular weekly off days for you (or the company).', how: 'An extra off day, such as a long weekend, is marked on the calendar as an extra weekend day.' },
     // Workspaces (30 November 2026)

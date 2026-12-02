@@ -66,6 +66,9 @@ export interface DayResult {
   lastOut: number | null;
   workedMinutes: number;
   breakMinutes: number;
+  /** Breaks the person punched (out and back in), and their minutes, before any scheduled break is deducted. */
+  breakCount: number;
+  punchedBreakMinutes: number;
   lateMinutes: number;
   earlyLeaveMinutes: number;
   overtimeMinutes: number;
@@ -96,7 +99,7 @@ export function computeDay(input: DayInput): DayResult {
   const tz = input.timeZone;
   const clock = (ms: number) => fmtHhmm(toLocal(ms, tz).minutes);
   const empty = (status: DayStatus, why: string): DayResult => ({
-    status, firstIn: null, lastOut: null, workedMinutes: 0, breakMinutes: 0, lateMinutes: 0, earlyLeaveMinutes: 0, overtimeMinutes: 0, flags: [], punchesUsed: 0, explanation: [why],
+    status, firstIn: null, lastOut: null, workedMinutes: 0, breakMinutes: 0, breakCount: 0, punchedBreakMinutes: 0, lateMinutes: 0, earlyLeaveMinutes: 0, overtimeMinutes: 0, flags: [], punchesUsed: 0, explanation: [why],
   });
   if (!input.employed) return empty('not_joined', 'Not employed on this date.');
 
@@ -162,6 +165,8 @@ export function computeDay(input: DayInput): DayResult {
   let worked = intervals.reduce((t, [a, b]) => t + mins(b - a), 0);
   let breaks = 0;
   for (let i = 1; i < intervals.length; i++) breaks += mins(intervals[i]![0] - intervals[i - 1]![1]);
+  const breakCount = Math.max(0, intervals.length - 1);
+  const punchedBreaks = breaks;
 
   // 3. Days that are not working days.
   const isOff = input.dayType !== 'working';
@@ -285,6 +290,8 @@ export function computeDay(input: DayInput): DayResult {
     lastOut,
     workedMinutes: worked,
     breakMinutes: breaks,
+    breakCount,
+    punchedBreakMinutes: punchedBreaks,
     lateMinutes: late,
     earlyLeaveMinutes: early,
     overtimeMinutes: overtime,

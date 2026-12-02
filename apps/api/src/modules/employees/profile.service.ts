@@ -1,5 +1,7 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+import { loadWeeklyOffRules } from '../attendance/weekly-off-rules';
 import {
+  weeklyOffRuleFor,
   ACCESS_LEVEL_LABEL,
   dateOfBirthError,
   EDUCATION_LEVEL_LABELS,
@@ -265,7 +267,10 @@ export class ProfileService implements OnModuleInit {
       const level = e.membership_id ? (levels.get(e.membership_id) ?? 'employee') : null;
       const calendars = await tx.collection('holiday_calendars').find({ $or: [...(e.current_location_id ? [{ location_id: e.current_location_id }] : []), ...(e.current_legal_entity_id ? [{ location_id: null, legal_entity_id: e.current_legal_entity_id }] : []), { is_default: true }] });
       const cal = calendars.find((c) => e.current_location_id && c.location_id === e.current_location_id) ?? calendars.find((c) => !c.location_id && c.legal_entity_id === e.current_legal_entity_id) ?? calendars.find((c) => c.is_default);
-      const offs = ((cal?.weekly_offs as number[] | undefined) ?? [0, 6]).map(Number);
+      const calOffs = ((cal?.weekly_offs as number[] | undefined) ?? [0, 6]).map(Number);
+      // Weekly off settings (1 December 2026): weekdays off every week under the setting in force today.
+      const offRule = weeklyOffRuleFor(await loadWeeklyOffRules(tx), e.hr_workspace_id ?? null, new Date().toISOString().slice(0, 10));
+      const offs = offRule?.days ? offRule.days.filter((d) => !d.weeks.length).map((d) => d.weekday) : calOffs;
       const professional = {
         employeeCode: e.employee_code, designation: desig.get(e.current_designation_id) ?? null, department: dept.get(e.current_department_id) ?? null,
         manager: manager ? displayName(manager as never) : null, employmentType: e.employment_type, status: e.status, dateOfJoining: e.date_of_joining,

@@ -3,6 +3,7 @@ import { attendanceEngine, zonedTime, type DayResult, type ShiftRule } from '@cr
 import type { TenantTx } from '../../platform/database/mongo.service';
 import { displayName } from '../employees/employee-view';
 import { loadScheduleRules, personSchedule } from './work-schedule-rules';
+import { weeklyOffFor } from './weekly-off-rules';
 
 const { computeDay, dayWindowStart, ENGINE_VERSION } = attendanceEngine;
 const { addDays, hhmm } = zonedTime;
@@ -239,6 +240,8 @@ export class AttendanceDaysService {
     // Work schedule entries (issue #93) decide over the roster and the calendar: a holiday or weekly off for the
     // person, a work from home day, or a special working day on what would be off.
     const entryOn = personSchedule(await loadScheduleRules(tx, from, to), { id: e.id, hrWorkspaceId: e.hr_workspace_id ?? null });
+    // Weekly offs (1 December 2026): the HR Workspace's or company's setting, else the holiday calendar's weekdays.
+    const offOn = await weeklyOffFor(tx, e.hr_workspace_id ?? null, cal.weeklyOffs);
     for (let d = from; d <= to; d = addDays(d, 1)) {
       const holidayName = holidays.get(d) ?? null;
       let day: PlannedDay;
@@ -247,8 +250,7 @@ export class AttendanceDaysService {
         const shift = id ? shifts.get(id) ?? null : null;
         day = { shift, dayType: holidayName ? 'holiday' : shift ? 'working' : 'weekly_off', source: 'roster', holidayName };
       } else {
-        const weekday = new Date(`${d}T00:00:00Z`).getUTCDay();
-        day = { shift: fallback, dayType: holidayName ? 'holiday' : cal.weeklyOffs.includes(weekday) ? 'weekly_off' : 'working', source: fallback ? 'policy' : 'none', holidayName };
+        day = { shift: fallback, dayType: holidayName ? 'holiday' : offOn(d).off ? 'weekly_off' : 'working', source: fallback ? 'policy' : 'none', holidayName };
       }
       const entry = entryOn(d);
       if (entry) {
@@ -392,6 +394,8 @@ export class AttendanceDaysService {
         last_out: r.lastOut ? new Date(r.lastOut) : null,
         worked_minutes: r.workedMinutes,
         break_minutes: r.breakMinutes,
+        break_count: r.breakCount,
+        punched_break_minutes: r.punchedBreakMinutes,
         late_minutes: r.lateMinutes,
         early_leave_minutes: r.earlyLeaveMinutes,
         overtime_minutes: r.overtimeMinutes,

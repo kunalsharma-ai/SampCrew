@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   ATTENDANCE_BUCKET_LABEL,
+  mapLink,
   ATTENDANCE_EXPORT_MAX_ROWS, ATTENDANCE_REPORT_MAX_ROWS,
   ACCESS_LEVEL_LABEL,
   CENTRAL_GROUP,
@@ -392,8 +393,8 @@ export class AttendanceOverviewService {
    * web or phone punch, and a Remark of Work From Home when the day was counted as home, or when a punch came from a
    * network that is not one of the company's office addresses or from GPS outside every approved office.
    */
-  private async punchPlaces(tx: TenantTx, rows: AttendanceRecordRow[]): Promise<Map<string, { ip: string; gps: string; remark: string }>> {
-    const out = new Map<string, { ip: string; gps: string; remark: string }>();
+  private async punchPlaces(tx: TenantTx, rows: AttendanceRecordRow[]): Promise<Map<string, { ip: string; gps: string; outGps: string; updateGps: string; map: string; remark: string }>> {
+    const out = new Map<string, { ip: string; gps: string; outGps: string; updateGps: string; map: string; remark: string }>();
     if (!rows.length) return out;
     const ids = [...new Set(rows.map((r) => r.employeeId))];
     const dates = rows.map((r) => r.date).sort();
@@ -407,6 +408,16 @@ export class AttendanceOverviewService {
       tx.collection('attendance_days').find({ employee_id: { $in: ids }, work_date: { $gte: dates[0]!, $lte: dates[dates.length - 1]! } }, { projection: { employee_id: 1, work_date: 1, work_mode: 1 } }),
     ]);
     const modeOf = new Map(days.map((d) => [`${d.employee_id}|${d.work_date}`, d.work_mode as string | null]));
+    // Every captured coordinate (check-in, check-out and "Update my location"), 1 December 2026.
+    const locs = await tx.collection('attendance_locations').find({ employee_id: { $in: ids }, captured_at: { $gte: from, $lt: to }, latitude: { $ne: null }, purged_at: null }, { sort: { captured_at: 1 }, limit: 50_000, projection: { employee_id: 1, captured_at: 1, latitude: 1, longitude: 1, kind: 1, event_id: 1 } });
+    const outIds = new Set((await tx.collection('attendance_events').find({ id: { $in: locs.map((l) => l.event_id).filter(Boolean) }, direction: 'out' }, { projection: { _id: 1 } })).map((x) => x.id as string));
+    const locByDay = new Map<string, Doc[]>();
+    for (const l of locs) {
+      const date = new Intl.DateTimeFormat('en-CA', { timeZone: tzOf.get(l.employee_id) ?? 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(l.captured_at));
+      const key = `${l.employee_id}|${date}`;
+      locByDay.set(key, [...(locByDay.get(key) ?? []), l]);
+    }
+    const gpsOf = (l: Doc | undefined) => (l ? `${Number(l.latitude).toFixed(6)}, ${Number(l.longitude).toFixed(6)}` : '');
     const byDay = new Map<string, Doc[]>();
     for (const e of events) {
       const date = new Intl.DateTimeFormat('en-CA', { timeZone: tzOf.get(e.employee_id) ?? 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(e.captured_at));
@@ -421,10 +432,18 @@ export class AttendanceOverviewService {
       const offNetwork = officeIps.length > 0 && list.some((e) => e.remote_ip && !ipInOffice(e.remote_ip as string, officeIps));
       const offSite = list.some((e) => e.work_zone === 'remote');
       const remark = mode === 'remote' || offNetwork || offSite ? 'Work From Home' : mode === 'hybrid' ? 'Hybrid' : mode === 'office' ? 'Work From Office' : '';
-      if (!first && !remark) continue;
+      const dayLocs = locByDay.get(key) ?? [];
+      if (!first && !remark && !dayLocs.length) continue;
+      const inLoc = dayLocs.find((l) => l.kind === 'punch' && !outIds.has(l.event_id));
+      const outLoc = [...dayLocs].reverse().find((l) => l.kind === 'punch' && outIds.has(l.event_id));
+      const update = [...dayLocs].reverse().find((l) => l.kind === 'checkpoint');
+      const latest = dayLocs.at(-1);
       out.set(key, {
         ip: first?.remote_ip ? normaliseIp(first.remote_ip as string) : '',
-        gps: first && first.latitude !== null && first.latitude !== undefined ? `${Number(first.latitude).toFixed(5)}, ${Number(first.longitude).toFixed(5)}` : '',
+        gps: inLoc ? gpsOf(inLoc) : first && first.latitude !== null && first.latitude !== undefined ? `${Number(first.latitude).toFixed(6)}, ${Number(first.longitude).toFixed(6)}` : '',
+        outGps: gpsOf(outLoc),
+        updateGps: update ? `${gpsOf(update)} at ${new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: tzOf.get(r.employeeId) ?? 'UTC' }).format(new Date(update.captured_at))}` : '',
+        map: latest ? mapLink(Number(latest.latitude), Number(latest.longitude)) : '',
         remark,
       });
     }
@@ -578,8 +597,8 @@ export class AttendanceOverviewService {
         sheets.push({
           name: 'Date-wise',
           rows: [
-            ['Workspace Name', 'Workspace Type', 'Employee Name', 'Employee ID', 'Department', 'Designation', 'Location', 'Date', 'Day', 'Attendance Status', 'Detail', 'Check-in Time', 'Check-out Time', 'Working Hours', 'Late Minutes', 'Time Zone', 'Check-in IP', 'Check-in GPS', 'Remark', 'Attendance % (period)'],
-            ...rows.map((r) => { const w = who(r.employeeId); const pl = place.get(`${r.employeeId}|${r.date}`); return [r.hrWorkspaceName, LEVEL_WORKSPACE[r.level], r.name, r.code, departmentOf.get(r.employeeId) ?? '', w.designation, w.location, r.date, dayName(r.date), ATTENDANCE_BUCKET_LABEL[r.status], r.detail, r.firstIn ?? '', r.lastOut ?? '', hours(r.workedMinutes), r.lateMinutes, r.timeZone, pl?.ip ?? '', pl?.gps ?? '', pl?.remark ?? '', pct(percentOf.get(r.employeeId) ?? null)]; }),
+            ['Workspace Name', 'Workspace Type', 'Employee Name', 'Employee ID', 'Department', 'Designation', 'Location', 'Date', 'Day', 'Attendance Status', 'Detail', 'Check-in Time', 'Check-out Time', 'Working Hours', 'Late Minutes', 'Time Zone', 'Check-in IP', 'Check-in GPS', 'Check-out GPS', 'Location Update GPS', 'Map', 'Remark', 'Attendance % (period)'],
+            ...rows.map((r) => { const w = who(r.employeeId); const pl = place.get(`${r.employeeId}|${r.date}`); return [r.hrWorkspaceName, LEVEL_WORKSPACE[r.level], r.name, r.code, departmentOf.get(r.employeeId) ?? '', w.designation, w.location, r.date, dayName(r.date), ATTENDANCE_BUCKET_LABEL[r.status], r.detail, r.firstIn ?? '', r.lastOut ?? '', hours(r.workedMinutes), r.lateMinutes, r.timeZone, pl?.ip ?? '', pl?.gps ?? '', pl?.outGps ?? '', pl?.updateGps ?? '', pl?.map ?? '', pl?.remark ?? '', pct(percentOf.get(r.employeeId) ?? null)]; }),
           ],
         });
       }

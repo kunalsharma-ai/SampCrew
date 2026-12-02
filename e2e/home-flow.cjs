@@ -120,14 +120,14 @@ async function waitPhase(p, want) {
     expect(notes.includes('Break') && notes.includes('Back from break'), `the break punches are recorded, got ${JSON.stringify(notes)}`);
     ok('employee checked in, took a break and checked out from Home; the punches are stored');
 
-    const cell = e.locator('[data-testid^="cal-"][data-status]:not([data-status=""])').first();
-    // On the first day of a month nothing is counted yet: the days with a status are in the month before.
-    await cell.waitFor({ timeout: 5000 }).catch(async () => {
-      await e.getByRole('link', { name: 'Previous month' }).first().click();
-      await e.waitForURL(/month=\d{4}-\d{2}/);
-    });
-    await cell.click();
-    await e.getByTestId('calendar-detail').waitFor();
+    // The attendance calendar on Home: today's cell carries today's tone and opens its detail panel.
+    const homeCal = e.getByTestId('home-attendance-calendar');
+    await homeCal.waitFor();
+    const todayCell = homeCal.locator('.ac-day.ac-today');
+    const tone = await todayCell.getAttribute('data-tone');
+    expect(tone && tone !== 'upcoming', `today's calendar cell shows how the day went, got ${tone}`);
+    await todayCell.click();
+    await homeCal.getByTestId('attendance-day-panel').waitFor();
     ok('clicking a calendar day opens its detail');
 
     // 2. A new course: live menu markers and the notice on the Learning page.

@@ -8,6 +8,7 @@ import type { Today } from '../../src/lib/types';
 import { Badge, Button, Card, CardTitle, Empty, fmt, ListItem, Notice, Screen, Text, Tile, TileGrid, Title, useLoad, useReloadOnFocus } from '../../src/ui';
 import { IconRow, ModuleGate } from '../../src/ui/kit';
 import { ModuleNotices } from '../../src/ui/module-notices';
+import { AttendanceMonthCard } from '../../src/ui/attendance-calendar';
 
 type Fix = { latitude: number; longitude: number; accuracyM?: number; mockLocation: boolean } | null;
 
@@ -86,9 +87,14 @@ function Attendance() {
     setResult(null);
     try {
       const { fix, status } = await currentLocation();
-      const r = await api.post<{ zone: { zone: string; place: { name: string } | null } }>('/attendance/work-mode/checkpoint', { locationStatus: status, ...(fix ? { latitude: fix.latitude, longitude: fix.longitude, accuracyM: fix.accuracyM, mockLocation: fix.mockLocation } : {}) });
+      if (!fix) {
+        setResult({ tone: 'warn', text: 'Your phone did not give a location. Turn on location for SampCrew and press Update my location again.' });
+        return;
+      }
+      const r = await api.post<{ zone: { zone: string; place: { name: string } | null }; settled: number }>('/attendance/work-mode/checkpoint', { source: 'mobile', locationStatus: status, latitude: fix.latitude, longitude: fix.longitude, accuracyM: fix.accuracyM, mockLocation: fix.mockLocation });
       const z = r.zone;
-      setResult({ tone: z.zone === 'unverified' ? 'warn' : 'ok', text: z.zone === 'office' ? `Location updated: at ${z.place?.name ?? 'the office'}.` : z.zone === 'remote' ? 'Location updated: away from the office.' : 'Your location could not be verified this time.' });
+      const where = z.zone === 'office' ? `at ${z.place?.name ?? 'the office'}` : z.zone === 'remote' ? 'away from the office' : 'location not verified';
+      setResult({ tone: z.zone === 'unverified' ? 'warn' : 'ok', text: `Location updated: ${fix.latitude.toFixed(6)}, ${fix.longitude.toFixed(6)} (${where}).${r.settled ? ` ${r.settled} earlier reading${r.settled === 1 ? '' : 's'} now count${r.settled === 1 ? 's' : ''} here.` : ''}` });
       await reload();
     } catch (e) {
       setResult({ tone: 'danger', text: e instanceof Error ? e.message : 'Could not update your location.' });
@@ -97,7 +103,7 @@ function Attendance() {
     }
   };
   const wm = today?.workMode?.enabled ? today.workMode : null;
-  const wmHeadline = wm ? (wm.state === 'pending_verification' ? 'Waiting for location verification'
+  const wmHeadline = wm ? (wm.state === 'pending_verification' ? 'Your location needs one tap: press Update my location'
     : wm.state ? `${next === 'out' || wm.provisional ? "You're" : 'You were'} ${wm.labels[wm.state].replace(/^Work From/i, 'Working From')} today`
       : next === 'out' ? 'You are checked in' : 'Not checked in yet') : '';
 
@@ -119,10 +125,14 @@ function Attendance() {
             <Tile testID="tile-office" tone={MODE_TONE.office} icon="business" value={hours(wm.officeMinutes)} label="Office hours" hint={wm.places[0] ?? (wm.offices[0]?.name ? `Office: ${wm.offices[0].name}` : undefined)} />
             <Tile testID="tile-remote" tone={MODE_TONE.remote} icon="home" value={hours(wm.remoteMinutes)} label={`${wm.labels.remote} hours`} hint={wm.unverifiedMinutes ? `${hours(wm.unverifiedMinutes)} not verified` : undefined} />
           </TileGrid>
-          {next === 'out' && <Button title="Update my location" kind="secondary" onPress={() => void updateLocation()} busy={busy} testID="update-location" />}
+          {(today?.punches.length ?? 0) > 0 && <Button title="Update my location" kind={wm.state === 'pending_verification' ? 'primary' : 'secondary'} onPress={() => void updateLocation()} busy={busy} testID="update-location" />}
+          {wm.lastLocation && (
+            <Text size={13} testID="last-location">{`📍 ${wm.lastLocation.kind === 'update' ? 'Location updated' : 'Last reading'} ${fmt.time(wm.lastLocation.at, today?.timeZone)} · ${wm.lastLocation.latitude.toFixed(6)}, ${wm.lastLocation.longitude.toFixed(6)}${wm.lastLocation.place ? ` · ${wm.lastLocation.place}` : ''}`}</Text>
+          )}
           <Text muted size={13}>Your location is read only when you punch or press Update my location, never in the background.</Text>
         </Card>
       )}
+      {historyOn && <AttendanceMonthCard testID="attendance-calendar" />}
       {(historyOn || teamOn) && (
         <Card>
           {historyOn && <IconRow icon="calendar" tone="violet" title="My attendance" subtitle="Month calendar, history and summary" onPress={() => router.push('/attendance/history')} testID="attendance-history-link" />}

@@ -41,7 +41,7 @@ export function WorkModeStatusCard({ today }: { today: AttendanceToday }) {
   const firstIn = today.punches.find((p) => p.direction === 'in');
   const lastOut = [...today.punches].reverse().find((p) => p.direction === 'out');
   const headline = (() => {
-    if (state === 'pending_verification') return 'Your location is waiting for verification';
+    if (state === 'pending_verification') return 'Your location needs one tap: press Update my location';
     if (state === 'office' || state === 'remote' || state === 'hybrid') {
       const verb = checkedIn || wm.provisional ? "You're" : 'You were';
       return `${verb} ${labels[state].replace(/^Work From/i, 'Working From')} today`;
@@ -74,13 +74,26 @@ export function WorkModeStatusCard({ today }: { today: AttendanceToday }) {
     router.refresh();
   });
 
+  // Update my location (1 December 2026): reads the position now, stores the coordinates and applies them at once,
+  // so a day waiting for verification is settled on the spot.
   const update = () => start(async () => {
     setNotice(null);
-    const where = await locateOnce();
+    const where = await locateOnce(15_000, 50);
+    if (where.latitude === undefined || where.longitude === undefined) {
+      setNotice({ tone: 'danger', text: unverifiedReason(where.locationStatus === 'denied' ? 'denied' : 'unavailable') });
+      return;
+    }
     const r = await checkpointAction(where);
     if (!r.ok) { setNotice({ tone: 'danger', text: r.message }); return; }
-    const z = r.data!.zone;
-    setNotice({ tone: z.zone === 'unverified' ? 'warning' : 'success', text: z.zone === 'office' ? `Location updated: you are at ${z.place?.name ?? 'the office'}.` : z.zone === 'remote' ? 'Location updated: you are away from the office.' : unverifiedReason(z.verification, { accuracyM: where.accuracyM ?? null, maxAccuracyM: wm.maxAccuracyM ?? null }) });
+    const { zone: z, settled, location } = r.data!;
+    const at = `${location.latitude.toFixed(6)}, ${location.longitude.toFixed(6)}${location.accuracyM ? ` (within about ${location.accuracyM} m)` : ''}`;
+    const where2 = z.zone === 'office' ? `You are at ${z.place?.name ?? 'the office'}.` : z.zone === 'remote' ? `You are away from the office (${labels.remote}).` : '';
+    setNotice({
+      tone: z.zone === 'unverified' ? 'warning' : 'success',
+      text: z.zone === 'unverified'
+        ? unverifiedReason(z.verification, { accuracyM: where.accuracyM ?? null, maxAccuracyM: wm.maxAccuracyM ?? null })
+        : `Location updated and applied: ${at}. ${where2}${settled ? ` ${settled === 1 ? 'Your earlier reading' : `${settled} earlier readings`} now count${settled === 1 ? 's' : ''} here, so today no longer waits for verification.` : ''}`,
+    });
     router.refresh();
   });
 
@@ -105,8 +118,9 @@ export function WorkModeStatusCard({ today }: { today: AttendanceToday }) {
               {next === 'in' ? <LogIn className="size-4" /> : <LogOut className="size-4" />} {next === 'in' ? 'Check in' : 'Check out'}
             </Button>
           )}
-          {checkedIn && (
-            <Button size="lg" variant="secondary" onClick={update} loading={pending} data-testid="wm-update-location" title="Share where you are now, once">
+          {today.punches.length > 0 && (
+            <Button size="lg" variant={state === 'pending_verification' ? 'primary' : 'secondary'} onClick={update} loading={pending} data-testid="wm-update-location" title="Capture where you are now (latitude and longitude) and apply it to today"
+              className={cn(state === 'pending_verification' && 'wm-attention')}>
               <LocateFixed className="size-4" /> Update my location
             </Button>
           )}
@@ -114,6 +128,10 @@ export function WorkModeStatusCard({ today }: { today: AttendanceToday }) {
       </div>
       <div className="relative grid gap-4 border-t border-border px-5 py-4 sm:px-6">
         {notice && <Alert tone={notice.tone}>{notice.text}</Alert>}
+        {state === 'pending_verification' && !notice && (
+          <Alert tone="warning" title="Fix it now">Press <b>Update my location</b>. Your current latitude and longitude are captured and applied straight away, and today stops waiting for HR.</Alert>
+        )}
+        {wm.lastLocation && <LocationStrip loc={wm.lastLocation} tz={tz} />}
         {today.locked && <Alert tone="info">Today is in a period locked for payroll, so checking in is paused. Ask HR if this is unexpected.</Alert>}
         <HoursSplit office={wm.officeMinutes} remote={wm.remoteMinutes} unverified={wm.unverifiedMinutes} labels={labels} />
         {wm.explanation.length > 0 && (
@@ -130,5 +148,18 @@ export function WorkModeStatusCard({ today }: { today: AttendanceToday }) {
         </p>
       </div>
     </section>
+  );
+}
+
+/** The coordinates captured last today, so the person sees exactly what HR and the Super Workspace see. */
+function LocationStrip({ loc, tz }: { loc: NonNullable<AttendanceToday['workMode']>['lastLocation'] & object; tz: string }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-border bg-bg-subtle px-3 py-2 text-[0.8125rem]" data-testid="wm-last-location">
+      <span className="inline-flex items-center gap-1.5 font-medium text-fg"><MapPin className="size-4 text-accent" aria-hidden />{loc.kind === 'update' ? 'Location updated' : 'Location at punch'} {clock(loc.at, tz)}</span>
+      <span className="tabular text-fg">Lat {loc.latitude.toFixed(6)} · Long {loc.longitude.toFixed(6)}</span>
+      {loc.accuracyM !== null && <span className="text-fg-muted">within about {loc.accuracyM} m</span>}
+      {loc.place && <span className="text-fg-muted">{loc.place}</span>}
+      <a className="font-medium text-accent hover:underline" href={`https://www.google.com/maps?q=${loc.latitude.toFixed(6)},${loc.longitude.toFixed(6)}`} target="_blank" rel="noreferrer">Open map</a>
+    </div>
   );
 }
