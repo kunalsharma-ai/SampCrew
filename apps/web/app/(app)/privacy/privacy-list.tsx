@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { useRunner } from '../recruitment/use-runner';
 import { createPrivacyRequestAction } from './actions';
 import { KIND, type PrivacyRequestRow } from './types';
+import { PersonTags } from '@/components/person-tags';
 
 export function PrivacyList({ requests, people }: { requests: PrivacyRequestRow[]; people: { id: string; name: string; status: string }[] }) {
   const router = useRouter();
@@ -40,7 +41,7 @@ export function PrivacyList({ requests, people }: { requests: PrivacyRequestRow[
               {requests.map((r) => (
                 <TR key={r.id}>
                   <TD>
-                    <Link className="font-medium text-accent hover:underline" href={`/privacy/${r.id}`}>{r.employeeName}</Link>
+                    <Link className="font-medium text-accent hover:underline" href={`/privacy/${r.id}`}>{r.employeeName}<PersonTags employeeId={r.employeeId} name={r.employeeName} className="ml-1.5" /></Link>
                     <div className="text-xs text-fg-muted">{r.employeeCode} · {r.employeeStatus}</div>
                   </TD>
                   <TD>{KIND[r.kind]}</TD>

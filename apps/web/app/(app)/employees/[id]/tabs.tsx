@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMfaRetry } from '@/components/mfa-step-up';
 import { DeleteRecordButton } from '@/components/delete-record-button';
+import { RoleTags } from '@/components/role-tags';
 import { AuthorityStatus } from '../../leave/authority-status';
 import { useState, useTransition, type ReactNode } from 'react';
 import type { ActionResult } from '@/lib/api';
@@ -16,6 +17,7 @@ import type { Department, Designation, Employee, EmployeeDocument, EmployeeProfi
 import {
   archiveDocumentAction, jobChangeAction, lifecycleAction, saveSensitiveAction, sensitiveAction, taskStatusAction, updateEmployeeAction, uploadDocumentAction,
 } from '../actions';
+import { PersonTags } from '@/components/person-tags';
 
 const humanize = (s: string) => s.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
 
@@ -126,7 +128,8 @@ export function OverviewTab({ e }: { e: EmployeeProfile }) {
             <Detail label="Probation ends">{e.probationEndDate}</Detail>
             <Detail label="Confirmed on">{e.confirmationDate}</Detail>
             <Detail label="Type">{humanize(e.employmentType)}</Detail>
-            <Detail label="Reports to">{e.managerEmployeeId ? <Link className="text-accent hover:underline" href={`/employees/${e.managerEmployeeId}`}>{e.managerName}</Link> : null}</Detail>
+            <Detail label="Reports to">{e.managerEmployeeId ? <span className="inline-flex flex-wrap items-center gap-1.5"><Link className="text-accent hover:underline" href={`/employees/${e.managerEmployeeId}`}>{e.managerName}</Link><RoleTags tags={e.managerRoleTags} size="xs" /></span> : null}</Detail>
+            <Detail label="HR manager">{e.hrManagerName ? <span className="inline-flex flex-wrap items-center gap-1.5">{e.hrManagerEmployeeId ? <Link className="text-accent hover:underline" href={`/employees/${e.hrManagerEmployeeId}`}>{e.hrManagerName}</Link> : e.hrManagerName}<RoleTags tags={e.hrManagerRoleTags} size="xs" /></span> : null}</Detail>
             {e.lastWorkingDay && <Detail label="Last working day">{e.lastWorkingDay}</Detail>}
           </dl>
         </CardBody>
@@ -312,7 +315,7 @@ export function JobTab({ e, history, reports, departments, entities, locations, 
           <CardHeader title={`Direct reports (${reports.length})`} />
           <CardBody>
             {reports.length ? (
-              <ul className="grid gap-2">{reports.map((r) => <li key={r.id}><Link className="text-sm text-accent hover:underline" href={`/employees/${r.id}`}>{r.displayName}</Link> <span className="text-xs text-fg-subtle">{r.designationName}</span></li>)}</ul>
+              <ul className="grid gap-2">{reports.map((r) => <li key={r.id}><Link className="text-sm text-accent hover:underline" href={`/employees/${r.id}`}>{r.displayName}</Link><PersonTags employeeId={r.id} name={r.displayName} className="ml-1.5" /> <span className="text-xs text-fg-subtle">{r.designationName}</span></li>)}</ul>
             ) : <p className="text-sm text-fg-subtle">No one reports to {e.displayName}.</p>}
           </CardBody>
         </Card>
@@ -579,7 +582,7 @@ export function TaskList({ tasks, showEmployee }: { tasks: OnboardingTask[]; sho
             <div className="min-w-0 flex-1">
               <div className={`text-sm ${t.status !== 'open' ? 'text-fg-subtle line-through' : 'font-medium'}`}>{t.title}</div>
               <div className="text-xs text-fg-subtle">
-                {showEmployee && <><Link className="text-accent hover:underline" href={`/employees/${t.employeeId}?tab=onboarding`}>{t.employeeName}</Link> · </>}
+                {showEmployee && <><Link className="text-accent hover:underline" href={`/employees/${t.employeeId}?tab=onboarding`}>{t.employeeName}<PersonTags employeeId={t.employeeId} name={t.employeeName} className="ml-1.5" /></Link> · </>}
                 {OWNER_LABEL[t.owner]}{t.assigneeName ? ` (${t.assigneeName})` : t.owner === 'it' ? ' queue' : ''}
                 {t.dueOn && <> · due {t.dueOn}</>}
                 {t.completedBy && <> · done by {t.completedBy}</>}

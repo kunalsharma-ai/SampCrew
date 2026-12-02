@@ -6,6 +6,7 @@ import { useSession } from '../../src/lib/session';
 import type { Conversation } from '../../src/lib/types';
 import { Button, Card, Field, fmt, Notice, Screen, Text, useLoad, useReloadOnFocus } from '../../src/ui';
 import { EmptyState, IconRow, ModuleGate, Section, SkeletonCard, useDebounced } from '../../src/ui/kit';
+import { PersonTags } from '../../src/ui/role-tags';
 
 const KIND_ICON: Record<Conversation['kind'], string> = { direct: 'person', group: 'people', department: 'business', hr: 'help-buoy' };
 
@@ -61,6 +62,7 @@ function ChatList() {
               icon={KIND_ICON[c.kind]}
               tone={c.kind === 'hr' ? 'pink' : c.kind === 'direct' ? 'blue' : 'violet'}
               title={c.title}
+              tags={c.kind === 'direct' ? <PersonTags name={c.title} /> : undefined}
               subtitle={c.lastMessage ? `${c.lastMessage.senderName ? `${c.lastMessage.senderName}: ` : ''}${c.lastMessage.body || 'Attachment'} · ${fmt.dateTime(c.lastMessage.at)}` : (c.subtitle ?? 'No messages yet')}
               badge={c.muted ? 0 : c.unread}
               onPress={() => router.push(`/chat/${c.id}`)}

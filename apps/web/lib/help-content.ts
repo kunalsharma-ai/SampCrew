@@ -551,6 +551,30 @@ export const WEB_HELP: HelpContent = {
       how: 'An Employee Workspace sees its own department. HR and Super Workspace open a department card for its people, filter by status or search by name.',
       where: 'Someone counts as absent only after their shift, grace period, holidays and weekly offs say so. Until then they are not checked in yet.',
     },
+    '/organization-hierarchy': {
+      title: 'Organization Hierarchy',
+      what: 'Who leads the company, its departments and who works in each, with designations and role tags such as Sales Manager or Director of IT.',
+      how: 'Search or use Find me, open and close branches, zoom and drag to move around. The Super Workspace adds, changes, moves and removes boxes and gives role tags.',
+      where: 'Everyone sees it. An HR Workspace changes it only after the Super Workspace hands it over in the Admin Control Centre.',
+    },
+    '/hr-policies': {
+      title: 'HR Policies',
+      what: 'The company policies that apply to you, grouped as monetary, non-monetary, statutory, department and operational, with where you stand on each.',
+      how: 'Open a policy to read its clauses, tick it (or Select all), tick the declaration and press Submit Acknowledgment. Use Raise a concern if you disagree or need clarification: that never marks a policy accepted.',
+      where: 'Everyone sees the policies that apply to them. The Super Workspace creates, publishes and tracks them; an HR Workspace manages them or sees reports only after the Super Workspace hands that over in the Admin Control Centre.',
+    },
+    '/hr-policies/[id]': {
+      title: 'Policy',
+      what: 'One policy as it applies to you: its clauses, what changed since you last acknowledged it, attachments, your acknowledgment history and concerns.',
+      how: 'Read the clauses, then acknowledge it here or from the list. Raise a concern about the whole policy or one clause.',
+      where: 'Acknowledging records that the policy was presented and read; it is not agreement and never waives a legal right.',
+    },
+    '/hr-policies/manage/[id]': {
+      title: 'Edit policy',
+      what: 'A policy and its clauses: category, dates, who it applies to, acknowledgment and deadline, attachments, appraisal and salary links.',
+      how: 'Save keeps a draft of your changes. Publish makes them a new version; SampCrew asks for a fresh acknowledgment only when the words people acknowledge changed, unless you choose otherwise.',
+      where: 'Earlier versions and every acknowledgment stay in the history, even after a policy is edited, archived or deleted.',
+    },
     '/holidays': {
       title: 'Holidays',
       what: 'Your holidays for the year from your holiday calendar and work schedule, the next one up front, and your weekly offs.',
@@ -1152,6 +1176,12 @@ export const WEB_HELP: HelpContent = {
       how: 'Pick a form. Rename a field in place, tick Required, switch Shown off, move it, or Delete it (Bring back undoes it). Details sets its i text and placeholder; Add field adds one. Changes save as you go.',
       where: 'The Super Workspace manages forms, and can hand this page to chosen HR Workspaces under Who manages forms. A few fields SampCrew cannot work without stay on their form, and the page says why next to each.',
     },
+    '/settings/employee-filters': {
+      title: 'Employees list filters',
+      what: 'The three dropdowns above the Employees list: staff status (probation, permanent, interns, people who left...), department (every department and your own groups) and workspace (Super, HR or Employee Workspace, no login).',
+      how: 'Rename a dropdown or option, reorder with the arrows, hide with the eye, Add option for your own, and use Who it shows to tick the statuses, types, departments or access it covers. Then Save filters.',
+      where: 'Everyone who sees the Employees list uses these filters, with a count next to each option. Only the Super Workspace changes them, unless it hands them to an HR Workspace in the Admin Control Centre.',
+    },
     '/settings/compensation': {
       title: 'Salary components',
       what: 'The salary components on Add Employee, imports and profiles, and how each is worked out. It starts from your Annexure A (Basic 50% of fixed pay, HRA 40% of Basic, Special as the balance); every part is yours to change.',
@@ -1247,6 +1277,18 @@ export const WEB_HELP: HelpContent = {
       what: 'Every setting you may change, in one place, by category.',
       how: 'Search by a word such as leave, holidays or permissions, or open a category. Each setting lives on one page only.',
       where: 'For the Super Workspace and HR Workspaces; your own account settings are here too.',
+    },
+    '/settings/delete-centre': {
+      title: 'Delete centre',
+      what: 'Every kind of record you may delete, with how many there are, and the single fields you may clear on employee records.',
+      how: 'Open a kind, search, tick records (or tick the whole page) and delete them, or delete all of them at once. Your password is asked once per delete. Records the law or another record still needs are refused with the reason.',
+      where: 'The Super Workspace reaches everything. An HR Workspace sees only the delete areas the Super Workspace handed to it in Admin Control Centre, and only its own records.',
+    },
+    '/settings/recently-deleted': {
+      title: 'Recently deleted',
+      what: 'Every delete of the last 30 days, with what it removed and changed.',
+      how: 'Restore puts it all back with the same details. Delete for good removes it now, files included. After 30 days it goes on its own.',
+      where: 'The Super Workspace sees every delete of the company; HR Workspace people see and restore their own.',
     },
     '/settings/sync-status': {
       title: 'Sync status',
@@ -1467,6 +1509,9 @@ export const WEB_HELP: HelpContent = {
   },
 
   sections: {
+    // Delete centre (1 December 2026)
+    '1. Employees': { what: 'The employees whose fields you clear: pick one or more, or tick every employee you can reach.', how: 'Click a picked name to see what is saved for that person.' },
+    '2. Fields to clear': { what: 'The values to clear on the chosen employees. Name, employee code, joining date, legal entity and status always stay.', how: 'Tick the fields and press Clear. Your password is asked once; Recently deleted can put them back for 30 days.' },
     // Access sync (1 December 2026)
     'Changes to features and permissions': { what: 'Each change with who made it, at which level, what it changed and the workspaces it reached.', how: 'Filter by status. Delivered changes reached everyone; Retrying and Failed ones are sent again.' },
     // Workspaces (30 November 2026)
@@ -1986,6 +2031,13 @@ export const WEB_HELP: HelpContent = {
       sections: {
         Progress: { what: 'How many onboarding documents are approved, waiting for HR, not submitted or rejected, and the % of mandatory ones approved.' },
         'Your progress': { what: 'How many of your onboarding documents HR has approved, and what is left.' },
+      },
+    },
+    '/settings/employee-filters': {
+      sections: {
+        'Staff status dropdown': { what: 'The staff status choices on the Employees list, such as On probation, Permanent, Interns and Left during probation.', how: 'Open Who it shows on an option to choose the statuses, employment types and kinds of leaving it covers.' },
+        'Department dropdown': { what: 'Every department is listed by itself and follows your company structure. Your own options can group departments.', how: 'Add option, then tick the departments it covers in Who it shows.' },
+        'Workspace dropdown': { what: 'Who has Super Workspace, HR Workspace or Employee Workspace access, who has no SampCrew login, and which HR Workspace people belong to.', how: 'Switch off List every HR Workspace to keep only the access levels.' },
       },
     },
     '/settings/email-templates': {

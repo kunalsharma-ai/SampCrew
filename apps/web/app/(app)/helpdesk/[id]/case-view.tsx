@@ -7,6 +7,7 @@ import { draftReplyAction } from '../../ai/actions';
 import type { AiSource } from '../../ai/types';
 import { dateTime, HISTORY, MOVE, PRIORITY, PRIORITY_TONE, STATUS, STATUS_MINE, STATUS_TONE, TARGET, TARGET_TONE } from '../labels';
 import type { CaseDetail, Category, Handler } from '../types';
+import { PersonTags } from '@/components/person-tags';
 
 export function CaseView({ c, handlers, categories, aiDrafts }: { c: CaseDetail; handlers: Handler[]; categories: Category[]; aiDrafts: boolean }) {
   const { pending, notice, run } = useRunner();
@@ -180,6 +181,7 @@ function Message({ author, at, body, internal, hr, ai }: { author: string; at: s
     <div className={cn('rounded-lg border px-4 py-3', internal ? 'border-warning/40 bg-warning-subtle/50' : hr ? 'border-accent/20 bg-accent-subtle/40' : 'border-border bg-bg-subtle/40')}>
       <div className="mb-1 flex flex-wrap items-center gap-2 text-xs text-fg-muted">
         <span className="font-medium text-fg">{author}</span>
+        <PersonTags name={author.replace(/ \(HR\)$/, '')} />
         {internal && <Badge tone="warning">Internal note</Badge>}
         {ai && <Badge tone="info">Drafted with AI</Badge>}
         <span>{dateTime(at)}</span>

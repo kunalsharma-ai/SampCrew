@@ -8,6 +8,7 @@ import { CONFIDENCE, CONFIDENCE_TONE, GOAL_STATUS, GOAL_TONE } from '../talent/l
 import { Progress } from '../talent/progress';
 import type { Alignable, Goal } from '../talent/types';
 import { GoalDialog } from './goal-form';
+import { PersonTags } from '@/components/person-tags';
 
 export function GoalsView({ view, goals, overall, alignable, people, manages }: {
   view: 'mine' | 'team'; goals: Goal[]; overall: number | null; alignable: Alignable[]; people: { id: string; name: string }[]; manages: boolean;
@@ -38,7 +39,7 @@ export function GoalsView({ view, goals, overall, alignable, people, manages }: 
             <TBody>
               {goals.map((g) => (
                 <TR key={g.id}>
-                  {view === 'team' && <TD className="whitespace-nowrap">{g.employeeName}</TD>}
+                  {view === 'team' && <TD className="whitespace-nowrap">{g.employeeName}<PersonTags employeeId={g.employeeId} name={g.employeeName} className="ml-1.5" /></TD>}
                   <TD>
                     <Link className="font-medium text-accent hover:underline" href={`/goals/${g.id}`}>{g.title}</Link>
                     <div className="text-xs text-fg-muted">{g.keyResultCount ? `${g.keyResultCount} key result${g.keyResultCount === 1 ? '' : 's'}` : 'Progress reported directly'}{g.weight ? ` · weight ${g.weight}%` : ''}</div>

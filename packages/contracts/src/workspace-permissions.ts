@@ -147,6 +147,11 @@ const HR_CURATED: WorkspacePermissionCategory[] = [
       // Admin Control Centre (1 December 2026): areas only the Super Workspace changes until it hands them over.
       item('admin.requests', 'Manage request types', 'Add, rename, hide and delete request types and choose how each is approved. Off: only the Super Workspace does this.', [], { default: false }),
       item('admin.dashboards', 'Design dashboard cards', 'Remove, rename and colour the cards of the HR Workspace and Employee Workspace dashboards. Off: only the Super Workspace does this.', [], { default: false }),
+      item('admin.hierarchy', 'Build the Organization Hierarchy and role tags', 'Add, move and remove people and departments in the Organization Hierarchy, and give people role tags. Off: only the Super Workspace does this; everyone still sees the hierarchy.', [], { default: false }),
+      item('admin.employee_filters', 'Edit the Employees list filters', 'Rename, hide, add and delete the options of the staff status, department and workspace dropdowns on the Employees list. Off: only the Super Workspace does this; everyone still uses the filters.', [], { default: false }),
+      item('admin.policies', 'Create and edit HR policies', 'Create HR policies, edit their clauses and send them to the Super Workspace for review. Off: only the Super Workspace does this; publishing always stays with the Super Workspace.', [], { default: false }),
+      item('policies.reports', 'View HR policy compliance reports', 'See who acknowledged which HR policy, pending and disputed acknowledgments, and download the reports, for the people the HR Workspace looks after. Off: only the Super Workspace sees them.', [], { default: false }),
+      item('policies.concerns', 'Answer HR policy concerns', 'Reply to concerns and clarification requests about HR policies from the people the HR Workspace looks after. Off: only the Super Workspace answers them.', [], { default: false }),
       item('admin.email_templates', 'Design email templates', 'Import and change the email templates SampCrew sends. Off: only the Super Workspace does this.', [], { default: false }),
     ],
   },

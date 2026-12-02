@@ -7,6 +7,7 @@ import type { ActionResult } from '@/lib/api';
 import type { DeviceDetail, DeviceMapping, Location } from '@/lib/types';
 import { archiveDeviceAction, mapUserAction, rotateDeviceTokenAction, simulateAction, unmapAction, updateDeviceAction } from '../../../attendance/actions';
 import { DEVICE_STATUS_LABEL, PROTOCOL_LABEL, TokenDialog, VENDOR_LABEL, deviceFields } from '../devices-view';
+import { PersonTags } from '@/components/person-tags';
 
 const SCENARIOS: { value: string; label: string; detail: string }[] = [
   { value: 'normal_day', label: 'Normal day', detail: 'Everyone mapped punches in around 08:50 and out around 18:05.' },
@@ -243,7 +244,7 @@ function PeopleCard({ device, mappings, employees, run, pending }: { device: Dev
               {mappings.map((m) => (
                 <TR key={m.id}>
                   <TD className="font-mono">{m.deviceUserId}</TD>
-                  <TD>{m.employeeName} <span className="text-xs text-fg-muted">{m.employeeCode}</span></TD>
+                  <TD>{m.employeeName}<PersonTags employeeId={m.employeeId} name={m.employeeName} className="ml-1.5" /> <span className="text-xs text-fg-muted">{m.employeeCode}</span></TD>
                   <TD>{m.deviceId ? 'This device' : 'Every device'}</TD>
                   <TD className="text-right">
                     <Button data-delete-area="attendance" data-delete={`device mapping for ${m.deviceUserId}`} size="sm" variant="ghost" loading={pending} onClick={() => confirm(`Remove the mapping for ${m.deviceUserId}? Their punches stop counting for ${m.employeeName}.`) && run(() => unmapAction(m.id))}>Remove</Button>

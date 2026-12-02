@@ -1,5 +1,7 @@
 import { PageHeader } from '@crew/ui';
 import { DeleteRecordButton } from '@/components/delete-record-button';
+import { RoleTags } from '@/components/role-tags';
+import { RoleTagsEditor } from '@/components/role-tags-editor';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -52,6 +54,8 @@ export default async function EmployeePage({ params, searchParams }: { params: P
   const visible: Record<string, boolean> = { documents: e.can.readDocuments, leave: e.can.readLeave, onboarding: e.can.onboarding !== false, verification: canBgv, assets: canAssets };
   const tabs = TABS.filter((t) => visible[t.key] ?? true);
   const tab = tabs.find((t) => t.key === rawTab)?.key ?? 'overview';
+  // Role tags (1 December 2026): the Super Workspace, or an HR Workspace it handed the Organization Hierarchy to.
+  const canTag = e.can.update && !e.isSelf && Boolean((await loadOptional<{ canEdit: boolean }>('/org-hierarchy/can-edit'))?.canEdit);
 
   let content: React.ReactNode;
   if (tab === 'overview') {
@@ -146,6 +150,12 @@ export default async function EmployeePage({ params, searchParams }: { params: P
             <span>
               <span className="block">{e.displayName}</span>
               <span className="block text-sm font-normal text-fg-muted">{[e.designationName, e.departmentName, e.locationName].filter(Boolean).join(' · ') || 'No placement yet'}</span>
+              {(e.roleTags?.length || canTag) ? (
+                <span className="mt-1.5 flex flex-wrap items-center gap-2 text-sm font-normal">
+                  <RoleTags tags={e.roleTags} size="sm" />
+                  {canTag && <RoleTagsEditor employeeId={e.id} name={[e.firstName, e.lastName].filter(Boolean).join(' ') || e.displayName} tags={e.roleTags ?? []} designation={e.designationName} department={e.departmentName} compact />}
+                </span>
+              ) : null}
             </span>
           </span>
         }

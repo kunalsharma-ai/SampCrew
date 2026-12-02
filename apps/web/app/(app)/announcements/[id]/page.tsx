@@ -8,6 +8,7 @@ import type { Announcement } from '../../helpdesk/types';
 import { AnnouncementFiles } from '../announcement-files';
 import { LiveRefresh } from '../live-refresh';
 import { AcknowledgeButton } from './acknowledge-button';
+import { PersonTags } from '@/components/person-tags';
 
 export const metadata: Metadata = { title: 'Announcement' };
 
@@ -21,7 +22,7 @@ export default async function AnnouncementPage({ params }: { params: Promise<{ i
       <PageHeader
         eyebrow={a.categoryLabel}
         title={a.title}
-        description={`${a.publishedAt ? dateTime(a.publishedAt) : 'Not published'}${a.publishedByName ? ` · ${a.publishedByName}` : ''}${a.editedAt ? ` · edited ${dateTime(a.editedAt)}` : ''}`}
+        description={<>{a.publishedAt ? dateTime(a.publishedAt) : 'Not published'}{a.publishedByName ? <> · {a.publishedByName}<PersonTags name={a.publishedByName} className="ml-1.5" /></> : ''}{a.editedAt ? ` · edited ${dateTime(a.editedAt)}` : ''}</>}
         actions={<Link className="text-sm font-medium text-accent hover:underline" href={a.canManage ? `/announcements/manage/${a.id}` : '/announcements'}>{a.canManage ? 'Read receipts' : 'All announcements'}</Link>}
       />
       <div className="grid max-w-3xl gap-4">

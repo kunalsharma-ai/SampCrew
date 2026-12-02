@@ -137,3 +137,52 @@
    along the top of the panel. */
 .dash-designed { display: grid; }
 .dash-designed > * { border-top: 3px solid var(--dash-accent) !important; }
+
+/* Role tags and the Organization Hierarchy (1 December 2026): a light sweep across a tag on hover; tree boxes rise one
+   level after another, connectors draw down, the leaders' boxes glow softly, branches open with a short grow, and the
+   box being looked for pulses. All of it is skipped with reduced motion. */
+@keyframes role-tag-shine { from { transform: translateX(0) skewX(-12deg); } to { transform: translateX(420%) skewX(-12deg); } }
+.role-tag:hover .role-tag-shine { animation: role-tag-shine 700ms ease-out both; }
+@keyframes oh-rise { from { opacity: 0; transform: translateY(14px) scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes oh-draw-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes oh-draw-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes oh-glow { 0%, 100% { box-shadow: 0 10px 30px -14px var(--oh-c), 0 0 0 0 transparent; } 50% { box-shadow: 0 16px 40px -12px var(--oh-c), 0 0 0 6px color-mix(in srgb, var(--oh-c) 14%, transparent); } }
+@keyframes oh-ping { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--oh-c) 55%, transparent); } 100% { box-shadow: 0 0 0 18px transparent; } }
+@keyframes oh-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes oh-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+.oh-rise { animation: oh-rise 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: var(--oh-delay, 0ms); }
+.oh-line-y { transform-origin: top; animation: oh-draw-y 420ms ease-out both; animation-delay: var(--oh-delay, 0ms); }
+.oh-line-x { transform-origin: center; animation: oh-draw-x 520ms ease-out both; animation-delay: var(--oh-delay, 0ms); }
+.oh-leader { animation: oh-rise 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both, oh-glow 3.2s ease-in-out 600ms infinite; animation-delay: var(--oh-delay, 0ms), calc(var(--oh-delay, 0ms) + 600ms); }
+.oh-found { animation: oh-ping 1.2s ease-out 3; }
+.oh-float { animation: oh-float 5s ease-in-out infinite; }
+.oh-spin { animation: oh-spin 24s linear infinite; }
+.oh-card { transition: transform 200ms ease, box-shadow 200ms ease; }
+.oh-card:hover { transform: translateY(-3px); }
+.oh-canvas { background-image: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--color-fg) 9%, transparent) 1px, transparent 0); background-size: 22px 22px; }
+@media (prefers-reduced-motion: reduce) {
+  .role-tag:hover .role-tag-shine { animation: none; }
+  .oh-rise, .oh-line-y, .oh-line-x, .oh-leader, .oh-found, .oh-float, .oh-spin { animation: none !important; }
+  .oh-card, .oh-card:hover { transition: none; transform: none; }
+}
+
+/* The Organization Hierarchy tree: classic connectors drawn with borders (rounded elbows), coloured from the accent. */
+.oh-tree { --oh-gap: 30px; --oh-line: color-mix(in srgb, var(--color-accent) 38%, var(--color-border)); }
+.oh-tree ul { position: relative; display: flex; justify-content: center; padding-top: var(--oh-gap); margin: 0; }
+.oh-tree > ul { padding-top: 0; }
+.oh-tree li { position: relative; display: flex; flex-direction: column; align-items: center; padding: var(--oh-gap) 10px 0; list-style: none; }
+.oh-tree > ul > li { padding-top: 0; }
+.oh-tree li::before, .oh-tree li::after { content: ''; position: absolute; top: 0; right: 50%; width: 50%; height: var(--oh-gap); border-top: 2px solid var(--oh-line); transform-origin: center; animation: oh-draw-x 520ms ease-out both; animation-delay: var(--oh-delay, 0ms); }
+.oh-tree li::after { right: auto; left: 50%; border-left: 2px solid var(--oh-line); }
+.oh-tree > ul > li::before, .oh-tree > ul > li::after { display: none; }
+.oh-tree li:only-child::before { display: none; }
+.oh-tree li:only-child::after { border-top: 0; left: 50%; width: 0; }
+.oh-tree li:first-child::before, .oh-tree li:last-child::after { border: 0 none; }
+.oh-tree li:last-child::before { border-right: 2px solid var(--oh-line); border-radius: 0 12px 0 0; }
+.oh-tree li:first-child::after { border-radius: 12px 0 0 0; }
+.oh-tree li:only-child::after { border-radius: 0; }
+.oh-tree ul ul::before { content: ''; position: absolute; top: 0; left: 50%; width: 0; height: var(--oh-gap); border-left: 2px solid var(--oh-line); transform-origin: top; animation: oh-draw-y 420ms ease-out both; animation-delay: var(--oh-delay, 0ms); }
+.oh-tree > ul > li + li { margin-left: 28px; }
+@media (prefers-reduced-motion: reduce) {
+  .oh-tree li::before, .oh-tree li::after, .oh-tree ul ul::before { animation: none !important; }
+}

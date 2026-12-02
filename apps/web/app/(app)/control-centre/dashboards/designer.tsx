@@ -39,7 +39,7 @@ export function DashboardDesigner({ view: initial, level: startLevel }: { view: 
           </button>
         ))}
       </div>
-      <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3" data-testid="design-cards">
+      <ul key={level} className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3" data-testid="design-cards">
         {defs.map((d) => {
           const c = designedCard({ ...view.design, [level]: cards }, level, d.key);
           return (

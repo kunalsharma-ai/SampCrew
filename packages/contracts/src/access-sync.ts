@@ -28,6 +28,7 @@ export const ACCESS_SYNC_MAX_ATTEMPTS = 6;
 
 /** Plain-language names of the settings a change wrote. */
 export const ACCESS_SYNC_AREA_LABEL: Record<string, string> = {
+  hr_policy_versions: 'HR policies (published versions)',
   subscriptions: 'Plan and Console switches',
   subscription_addons: 'Add-ons',
   tenant_access_controls: 'Console access controls',

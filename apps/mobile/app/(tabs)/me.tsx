@@ -11,6 +11,7 @@ import { useSession } from '../../src/lib/session';
 import type { PayslipRow } from '../../src/lib/types';
 import { Avatar, Badge, Button, Card, CardTitle, Choice, DemoBanner, Empty, errorText, fmt, gradient, ListItem, Notice, Row, Screen, Text, Title, useLoad, useReloadOnFocus } from '../../src/ui';
 import { useMobileApp } from '../../src/lib/mobile-app';
+import { PersonTags } from '../../src/ui/role-tags';
 
 export default function Me() {
   const { api, me, device, setDevice, signOut, can, hasFeature, refreshMe } = useSession();
@@ -107,6 +108,7 @@ export default function Me() {
         <View style={{ flex: 1, gap: 2 }}>
           <Title>{me?.user.fullName ?? 'Me'}</Title>
           <Text muted size={14}>{me ? workspaceLevelLabel(me.levels, { withName: true }) : ''}</Text>
+          <PersonTags membershipId={me?.membership.id} max={3} small={false} />
         </View>
       </Row>
       <Text muted size={14}>{`${me?.user.email ?? ''} · ${me?.tenant.name ?? ''}`}</Text>

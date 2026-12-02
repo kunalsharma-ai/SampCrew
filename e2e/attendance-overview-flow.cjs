@@ -258,6 +258,11 @@ async function download(p, button) {
     await op.goto(BASE + '/attendance/employees');
     // Kept out either way: sent back to own attendance, or (issue #102) shown that the page is not in the Employee Workspace.
     await Promise.any([op.waitForURL((u) => u.pathname === '/attendance', { timeout: 15000 }), op.getByTestId('menu-closed').waitFor({ timeout: 15000 })]).catch((e) => fail(op, e));
+    // Employee Workspace: the page-access guard blocks pages about other people (older builds sent them to /attendance).
+    await Promise.race([
+      op.waitForURL((u) => u.pathname === '/attendance', { timeout: 15000 }),
+      op.getByText('This page is not in your Employee Workspace').waitFor({ timeout: 15000 }),
+    ]).catch((e) => fail(op, e));
     await op.goto(`${BASE}/attendance?employeeId=${await employee('operator2@demo.crew.local')}`);
     await see(op, 'Page not found');
     await op.goto(BASE + '/attendance?period=week');

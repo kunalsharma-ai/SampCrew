@@ -87,6 +87,15 @@ export const EMPLOYEE_PROFILE_FIELDS = [
   { key: 'phone', label: 'Phone', section: 'Personal details' },
   { key: 'dateOfBirth', label: 'Date of birth', section: 'Personal details' },
   { key: 'gender', label: 'Gender', section: 'Personal details' },
+  // Job and reporting, changed by HR and the Super Workspace straight from the profile (1 December 2026).
+  { key: 'designationId', label: 'Designation', section: 'Job and reporting' },
+  { key: 'departmentId', label: 'Department', section: 'Job and reporting' },
+  { key: 'managerEmployeeId', label: 'Reporting manager', section: 'Job and reporting' },
+  { key: 'hrManagerEmployeeId', label: 'HR manager', section: 'Job and reporting' },
+  { key: 'locationId', label: 'Office location', section: 'Job and reporting' },
+  { key: 'employmentType', label: 'Employment type', section: 'Job and reporting' },
+  { key: 'grade', label: 'Grade', section: 'Job and reporting' },
+  { key: 'officePhone', label: 'Office phone', section: 'Job and reporting' },
 ] as const satisfies readonly BuiltInFormField[];
 
 /** The built-in fields of a leave request besides the leave type and dates, which are the request itself. */
