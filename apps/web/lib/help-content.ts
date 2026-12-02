@@ -1452,7 +1452,6 @@ export const WEB_HELP: HelpContent = {
     // Attendance calendar and weekly off (1 December 2026)
     'HR Workspaces': { what: 'Each HR Workspace with the weekly off its people follow: the company days or its own.', how: 'Press Change on one to give it its own days or send it back to the company.' },
     Changes: { what: 'Every weekly off change: who made it, for whom and from which date.', how: 'The newest change is first.' },
-    Weekends: { what: 'The regular weekly off that every calendar and dashboard shows.', how: 'Change it on Attendance > Weekly off.' },
     // Holiday calendar (1 December 2026)
     Weekends: { what: 'The regular weekly off days for you (or the company).', how: 'An extra off day, such as a long weekend, is marked on the calendar as an extra weekend day.' },
     // Workspaces (30 November 2026)
