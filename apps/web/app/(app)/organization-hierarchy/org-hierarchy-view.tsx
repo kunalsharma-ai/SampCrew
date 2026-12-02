@@ -5,12 +5,14 @@ import { Building2, ChevronDown, ChevronRight, Crown, Expand, GitBranch, LayoutL
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import { useDeleteRetry } from '@/components/delete-guard';
 import { RoleTags, TAG_ICONS, TONE_CLASS } from '@/components/role-tags';
 import { RoleTagsEditor } from '@/components/role-tags-editor';
 import { photoUrl } from '@/lib/photo';
 import { generateChartAction, moveNodeAction, removeNodeAction, saveChartSettingsAction } from './actions';
 import { NodeCard, TONE_HEX, type CardActions } from './node-card';
 import { MoveDialog, NodeEditor, RemoveDialog } from './node-editor';
+import { TagSetupButton } from './tag-setup';
 
 type View = 'tree' | 'list';
 
@@ -49,6 +51,7 @@ export function OrgHierarchyView({ chart, departments, canOpenProfiles }: { char
   const [generating, setGenerating] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
   const [pending, start] = useTransition();
+  const withPassword = useDeleteRetry();
   const canvas = useRef<HTMLDivElement>(null);
 
   // A phone opens the list: the tree is wide.
@@ -179,7 +182,7 @@ export function OrgHierarchyView({ chart, departments, canOpenProfiles }: { char
             <p className="mt-1 max-w-2xl text-sm text-white/80">{chart.tagline ?? 'Who leads the company, how many departments we have, and who works in each, with their designations.'}</p>
             {chart.updatedAt && <p className="mt-2 text-xs text-white/60">Updated {new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(chart.updatedAt))}{chart.updatedBy ? ` by ${chart.updatedBy}` : ''}</p>}
           </div>
-          {chart.canEdit && <Button variant="secondary" size="sm" className="bg-white/15 text-white ring-1 ring-white/30 hover:bg-white/25" onClick={() => setSettings(true)}><Pencil className="size-3.5" />Title</Button>}
+          {chart.canEdit && <span className="flex flex-wrap gap-2"><TagSetupButton /><Button variant="secondary" size="sm" className="bg-white/15 text-white ring-1 ring-white/30 hover:bg-white/25" onClick={() => setSettings(true)}><Pencil className="size-3.5" />Title</Button></span>}
         </div>
         <div className="relative mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {STATS.map((s, i) => (
@@ -319,7 +322,7 @@ export function OrgHierarchyView({ chart, departments, canOpenProfiles }: { char
 
       <NodeEditor open={!!editor} onClose={() => setEditor(null)} node={editor?.node ?? null} parent={editor?.parent ?? null} nodes={nodes} departments={departments} onSaved={(m) => { setNotice({ tone: 'success', text: m }); router.refresh(); }} />
       <MoveDialog node={moving} nodes={nodes} onClose={() => setMoving(null)} onMove={(parentId) => { const n = moving!; setMoving(null); start(async () => done(await moveNodeAction(n.id, parentId, 9999))); }} />
-      <RemoveDialog node={removing} pending={pending} onClose={() => setRemoving(null)} onRemove={(branch) => { const n = removing!; start(async () => { done(await removeNodeAction(n.id, branch)); setRemoving(null); }); }} />
+      <RemoveDialog node={removing} pending={pending} onClose={() => setRemoving(null)} onRemove={(branch) => { const n = removing!; start(async () => { done(await withPassword(() => removeNodeAction(n.id, branch), branch ? `${n.name} and everything under it` : n.name)); setRemoving(null); }); }} />
       <SettingsDialog open={settings} onClose={() => setSettings(false)} title={chart.title} tagline={chart.tagline} onSaved={done} />
       <GenerateDialog open={generating} onClose={() => setGenerating(false)} replacing={nodes.length} onDone={done} />
     </div>

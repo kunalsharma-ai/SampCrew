@@ -165,6 +165,37 @@ export async function loadEntitlements(tx: TenantTx, membershipId?: string, clie
 /** The level a person works at, from their access levels: the highest one counts. */
 export type WorkLevel = 'super' | 'hr' | 'employee';
 
+/** The level a person works at (Super Workspace, HR Workspace or Employee Workspace), from their access levels. */
+export async function workLevelOf(tx: TenantTx, membershipId: string): Promise<WorkLevel> {
+  const held = await tx.collection('role_assignments').find({ membership_id: membershipId }, { projection: { role_id: 1 } });
+  const keys = new Set((await tx.collection('roles').find({ id: { $in: held.map((a) => a.role_id) }, is_system: true, key: { $in: ['super_workspace', 'hr_workspace'] } }, { projection: { key: 1 } })).map((r) => r.key as string));
+  return keys.has('super_workspace') ? 'super' : keys.has('hr_workspace') ? 'hr' : 'employee';
+}
+
+/**
+ * The modules a whole level has, for screens that describe a level rather than one person (Workspace Permissions):
+ * the company's (plan, add-ons, Console and platform switches, the company's own switch), minus what the Super
+ * Workspace switched off for the level, and for one HR Workspace only what it was given and the Console lets the
+ * company hand down. The same chain as a person's entitlements, without the per-person steps.
+ */
+export async function levelFeatures(tx: TenantTx, level: 'hr' | 'employee', hrWorkspaceId?: string | null): Promise<Set<string>> {
+  const e = await loadEntitlements(tx);
+  const own = await tx.collection('workspace_modules').findOne({ key: 'workspace' });
+  const features = new Set(e.features);
+  const drop = (keys: unknown) => { for (const k of (keys ?? []) as string[]) if (!CORE.has(k)) features.delete(k); };
+  drop(level === 'hr' ? own?.hr_level_off : own?.employee_level_off);
+  if (level === 'employee') drop([...features].filter((k) => ADMIN_ONLY_FEATURES.has(moduleOfFeature(k))));
+  if (hrWorkspaceId) {
+    const w = await tx.collection('hr_workspaces').findOne({ id: hrWorkspaceId }, { projection: { features: 1, employee_off_features: 1 } });
+    const controls = await tx.collection('tenant_access_controls').findOne({}, { projection: { non_delegable_features: 1 } });
+    const kept = new Set((controls?.non_delegable_features ?? []) as string[]);
+    const given = new Set(((w?.features ?? []) as string[]).filter((k) => !kept.has(k)));
+    for (const k of [...features]) if (!CORE.has(moduleOfFeature(k)) && !given.has(moduleOfFeature(k))) features.delete(k);
+    if (level === 'employee') drop(w?.employee_off_features);
+  } else if (level === 'employee') drop(own?.employee_level_off_by_hr);
+  return features;
+}
+
 /**
  * The Super > HR > Employee part of the chain, applied after the company's own modules are known:
  *  - a person in an HR Workspace (as its admin, or as one of its employees) gets only the modules the Super Workspace

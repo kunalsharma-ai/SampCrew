@@ -6,6 +6,7 @@ export * from './schema';
 export * from './engine';
 export * from './checks';
 export * from './table';
+export * from './recycle';
 export * from './row-guards';
 export { TABLES } from './schema.generated';
 export { MONGO_MIGRATIONS } from './migrations';

@@ -1,5 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import { type CanActivate, type ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { mongo } from '@crew/db';
 import { API_KEY_PREFIX, CONSOLE_DELETE_ACTIONS, CONSOLE_DELETE_PERMISSION, DELETE_AREA_INFO, deleteActionFor, partForApiPath, PLATFORM_ROLE_CAPABILITIES, WORKSPACE_DELETE_ACTIONS, type DeleteAction, type DeleteArea } from '@crew/contracts';
 import { recordMobileUsage, requireMobileRoute } from '../entitlements/mobile-access';
 import type { Request } from 'express';
@@ -176,6 +178,16 @@ export class AuthGuard implements CanActivate {
     ));
     if (!used) throw Errors.deletePasswordRequired(action.label);
     (req as Request & { crewDelete?: unknown }).crewDelete = { realm: 'workspace', area: action.area, label: action.label };
+    // Recently deleted: what this delete removes or changes is kept for RESTORE_WINDOW_DAYS days (database layer).
+    const store = requestContext.get();
+    if (store) {
+      const isSuper = s.grants.some((g) => g.roleKey === 'super_workspace');
+      const isHr = s.grants.some((g) => g.roleKey === 'hr_workspace');
+      store.deleteBatch = {
+        id: randomUUID(), label: action.label, area: action.area, kind: action.kind ?? null, source: action.bulk ? 'bulk' : action.fields ? 'fields' : 'delete',
+        level: isSuper ? 'super' : isHr ? 'hr' : 'employee', expiresAt: new Date(Date.now() + mongo.RESTORE_WINDOW_DAYS * 86_400_000), txCount: 0, items: 0, files: [],
+      };
+    }
   }
 
   /** The Console: deleting needs records:delete and the admin's password, typed just before (one delete each). */

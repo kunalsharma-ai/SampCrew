@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   HIERARCHY_SWITCH, ORG_MAX_DEPTH, ORG_MAX_NODES, ORG_NODE_LABEL, ORG_NODE_STYLE, depthOf, nodeKindFor, normaliseRoleTags, treeHeight, wouldCycle,
   type OrgChartView, type OrgNodeInput, type OrgNodeKind, type OrgNodeMoveInput, type OrgNodeView, type OrgPersonView, type OrgTone, type RoleTagsInput,
+  type RoleTagCatalogueItem, type RoleTagDirectory, type RoleTagHistoryEntry, type RoleTagSettings, type RoleTagSetup,
 } from '@crew/contracts';
 import { AuditService } from '../../platform/audit/audit.service';
 import { AuthzService } from '../../platform/authz/authz.service';
@@ -11,7 +12,9 @@ import { Errors } from '../../platform/http/errors';
 import { NotificationService } from '../../platform/notify/notification.service';
 import { employeeAttrs } from '../employees/employee-attrs';
 import { fieldById, legalName } from '../employees/employee-view';
+import { isSuperWorkspace } from '../communication/identity';
 import { mayManageArea, requireArea } from '../workspace-control/hand-over';
+import { roleTagsFor, tagDirectory, tagSetup } from './role-tags';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Doc = Record<string, any>;
@@ -130,10 +133,9 @@ export class OrgHierarchyService {
     const list = [...new Set(ids.filter((x): x is string => typeof x === 'string'))];
     if (!list.length) return new Map();
     const rows = await tx.collection('employees').find({ id: { $in: list } });
-    const [desig, dept] = await Promise.all([
-      fieldById(tx, 'designations', rows.map((e) => e.current_designation_id)),
-      fieldById(tx, 'departments', rows.map((e) => e.current_department_id)),
-    ]);
+    const desig = await fieldById(tx, 'designations', rows.map((e) => e.current_designation_id));
+    const dept = await fieldById(tx, 'departments', rows.map((e) => e.current_department_id));
+    const tags = await roleTagsFor(tx, list);
     return new Map(rows.map((e) => [e.id as string, {
       employeeId: e.id as string,
       name: legalName(e as never),
@@ -142,7 +144,7 @@ export class OrgHierarchyService {
       department: dept.get(e.current_department_id) ?? null,
       photo: Boolean(e.photo_key),
       photoUpdatedAt: iso(e.photo_updated_at),
-      roleTags: normaliseRoleTags(e.role_tags),
+      roleTags: tags.get(e.id as string) ?? [],
     }]));
   }
 
@@ -349,6 +351,19 @@ export class OrgHierarchyService {
       const before = normaliseRoleTags(e.role_tags);
       const tags = normaliseRoleTags(input.tags);
       const actor = requestContext.tenantActor();
+      const isSuper = await isSuperWorkspace(tx, actor.membershipId);
+      // Nobody but the Super Workspace gives themselves a leadership tag.
+      if (!isSuper && e.membership_id && e.membership_id === actor.membershipId) {
+        throw Errors.forbidden('You cannot change your own leadership tags. Ask your Super Workspace.');
+      }
+      // An HR Workspace gives designations from the Super Workspace's list (when the list is required).
+      const { catalogue, settings } = await tagSetup(tx);
+      if (!isSuper && settings.hrCatalogueOnly) {
+        const allowed = new Set(catalogue.map((c) => c.label.toLowerCase()));
+        const known = new Set(before.map((t) => t.label.toLowerCase()));
+        const off = tags.filter((t) => !allowed.has(t.label.toLowerCase()) && !known.has(t.label.toLowerCase()));
+        if (off.length) throw Errors.badRequest('role_tag_not_listed', `"${off[0]!.label}" is not one of the leadership designations your Super Workspace allows`);
+      }
       await tx.collection('employees').updateOne({ id: employeeId }, { $set: { role_tags: tags, role_tags_updated_at: new Date(), role_tags_updated_by: actor.membershipId } });
       const same = JSON.stringify(before) === JSON.stringify(tags);
       if (!same) {
@@ -365,6 +380,81 @@ export class OrgHierarchyService {
       }
       return { roleTags: tags };
     });
+  }
+
+  // ------------------------------------------------------------------------------------------------------------------
+  // Leadership tags: the central source every screen reads
+
+  /** Everyone with a tag (given or from the hierarchy), for every screen that shows names. Everyone signed in reads it. */
+  tagDirectory(): Promise<RoleTagDirectory> {
+    return this.db.tenant(async (tx) => {
+      const { settings } = await tagSetup(tx);
+      const people = await tagDirectory(tx, settings);
+      return { people, settings, version: `${people.length}:${people.reduce((a, p) => a + p.tags.length, 0)}` };
+    });
+  }
+
+  /** The list of leadership designations and the automatic-tag switches, with what the caller may do. */
+  tagSetupView(): Promise<RoleTagSetup> {
+    return this.db.tenant(async (tx) => {
+      const setup = await tagSetup(tx);
+      const me = requestContext.tenantActor().membershipId;
+      const canConfigure = await isSuperWorkspace(tx, me);
+      return { ...setup, canConfigure, canAssign: canConfigure || (await mayManageArea(tx, HIERARCHY_SWITCH)) };
+    });
+  }
+
+  /** The Super Workspace sets the leadership designations people may be given. */
+  saveCatalogue(items: RoleTagCatalogueItem[]) {
+    return this.db.tenant(async (tx) => {
+      await this.requireSuper(tx);
+      const before = await tagSetup(tx);
+      await this.upsertChart(tx, { role_tag_catalogue: items });
+      const was = new Set(before.catalogue.map((c) => c.label));
+      const now = new Set(items.map((c) => c.label));
+      await this.audit.record(tx, { action: 'role_tags.catalogue_changed', resourceType: 'org_chart', resourceId: null, changes: { added: [...now].filter((l) => !was.has(l)), removed: [...was].filter((l) => !now.has(l)) } });
+      return { catalogue: items };
+    });
+  }
+
+  /** The Super Workspace switches the tags SampCrew gives from the hierarchy, and whether HR must pick from the list. */
+  saveTagSettings(settings: RoleTagSettings) {
+    return this.db.tenant(async (tx) => {
+      await this.requireSuper(tx);
+      const before = (await tagSetup(tx)).settings;
+      await this.upsertChart(tx, { role_tag_settings: settings });
+      const changes: Doc = {};
+      for (const k of Object.keys(settings) as (keyof RoleTagSettings)[]) if (before[k] !== settings[k]) changes[k] = { from: before[k], to: settings[k] };
+      if (Object.keys(changes).length) await this.audit.record(tx, { action: 'role_tags.settings_changed', resourceType: 'org_chart', resourceId: null, changes });
+      return { settings };
+    });
+  }
+
+  /** Who gave a person which tags, and when (from the audit trail). Those who may change tags read it. */
+  tagHistory(employeeId: string): Promise<RoleTagHistoryEntry[]> {
+    return this.db.tenant(async (tx) => {
+      await requireArea(tx, HIERARCHY_SWITCH, 'Only the Super Workspace, or an HR Workspace it handed the Organization Hierarchy to, reads tag history');
+      const rows = await tx.collection('audit_events').find({ action: 'employee.role_tags_changed', resource_id: employeeId }, { sort: { created_at: -1 }, limit: 50, projection: { created_at: 1, actor_id: 1, actor_label: 1, changes: 1 } });
+      const names = await membershipUserNames(tx, rows.map((r) => r.actor_id).filter(Boolean) as string[]);
+      return rows.map((r) => ({
+        at: new Date(r.created_at as string).toISOString(),
+        // The audit label can carry the sign-in email ("Name <email>"); the history shows the name only.
+        by: ((r.actor_id && names.get(r.actor_id as string)) || (r.actor_label as string | null) || '').replace(/\s*<[^>]*>\s*$/, '') || null,
+        from: ((r.changes?.roleTags?.from ?? []) as string[]),
+        to: ((r.changes?.roleTags?.to ?? []) as string[]),
+      }));
+    });
+  }
+
+  private async requireSuper(tx: TenantTx) {
+    if (!(await isSuperWorkspace(tx, requestContext.tenantActor().membershipId))) throw Errors.forbidden('Only the Super Workspace sets the leadership designations');
+  }
+
+  private async upsertChart(tx: TenantTx, set: Doc) {
+    const me = requestContext.tenantActor().membershipId;
+    const chart = await tx.collection('org_charts').findOne({});
+    if (chart) await tx.collection('org_charts').updateOne({ id: chart.id }, { $set: { ...set, updated_by: me } });
+    else await tx.collection('org_charts').insert({ title: DEFAULT_TITLE, ...set, updated_by: me });
   }
 
   /** Whether the caller may change the hierarchy and role tags (for pages that show the edit buttons). */

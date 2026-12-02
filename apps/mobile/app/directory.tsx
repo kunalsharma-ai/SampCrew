@@ -6,6 +6,7 @@ import { useMobileApp } from '../src/lib/mobile-app';
 import { useSession } from '../src/lib/session';
 import { errorText, Field, Notice, Text, useLoad, useTheme } from '../src/ui';
 import { IconRow, ModuleGate, SkeletonCard, useDebounced } from '../src/ui/kit';
+import { PersonTags } from '../src/ui/role-tags';
 
 interface Colleague { id: string; displayName: string; employeeCode: string; departmentName: string | null; designationName: string | null; locationName: string | null; membershipId: string | null }
 type Page = { items: Colleague[]; nextCursor: string | null; total: number };
@@ -76,6 +77,7 @@ function Directory() {
             icon="person"
             tone="violet"
             title={c.displayName}
+            tags={<PersonTags employeeId={c.id} membershipId={c.membershipId} />}
             subtitle={[c.designationName, c.departmentName, c.locationName].filter(Boolean).join(' · ') || c.employeeCode}
             onPress={chatOn && c.membershipId && c.membershipId !== me?.membership.id ? () => void message(c) : undefined}
           />

@@ -88,6 +88,94 @@ export function suggestRoleTag(designation: string | null | undefined, departmen
 }
 
 // ------------------------------------------------------------------------------------------------------------------
+// Leadership tags: one central source for every screen (1 December 2026, Kunal's second message)
+//
+// A person's tags are worked out in one place (the API's role tags service) from:
+//  - the tags given to them (employees.role_tags), from the Super Workspace's list of leadership designations, and
+//  - tags SampCrew gives by itself from the hierarchy: Reporting Manager (someone reports to them), Head of <department>
+//    (the department names them its head) and HR Manager (someone has them as HR manager). These follow promotions and
+//    manager changes at once, because they are read from the records, never copied.
+// Every screen that shows a name asks that one source. Tags only say who someone is: they never give access.
+
+/** A tag as screens show it. `auto` says SampCrew gave it from the hierarchy (it goes away by itself). */
+export type ShownRoleTag = RoleTag & { auto?: 'reporting_manager' | 'department_head' | 'hr_manager' };
+
+export const roleTagCatalogueItem = z.object({
+  label: z.string().trim().min(1, 'Write the designation').max(40, 'Keep a designation to 40 characters'),
+  kind: z.enum(ROLE_TAG_KINDS),
+  description: z.string().trim().max(160).nullable().optional().transform((v) => (v ? v : null)),
+}).strict();
+export type RoleTagCatalogueItem = z.infer<typeof roleTagCatalogueItem>;
+
+export const MAX_CATALOGUE = 80;
+
+export const roleTagCatalogueInput = z.object({
+  items: z.array(roleTagCatalogueItem).max(MAX_CATALOGUE, `At most ${MAX_CATALOGUE} designations`)
+    .refine((t) => new Set(t.map((x) => x.label.toLowerCase())).size === t.length, 'Each designation only once'),
+}).strict();
+
+/** The leadership designations a company starts with; the Super Workspace changes the list. */
+export const DEFAULT_ROLE_TAG_CATALOGUE: readonly RoleTagCatalogueItem[] = [
+  { label: 'Founder', kind: 'founder', description: null },
+  { label: 'Co-Founder', kind: 'founder', description: null },
+  { label: 'CEO', kind: 'ceo', description: null },
+  { label: 'Managing Director', kind: 'ceo', description: null },
+  { label: 'Director', kind: 'director', description: null },
+  { label: 'Department Head', kind: 'head', description: null },
+  { label: 'IT Head', kind: 'head', description: null },
+  { label: 'Operations Head', kind: 'head', description: null },
+  { label: 'Finance Head', kind: 'head', description: null },
+  { label: 'Project Management Head', kind: 'head', description: null },
+  { label: 'HR Head', kind: 'hr_manager', description: null },
+  { label: 'HR Manager', kind: 'hr_manager', description: null },
+  { label: 'Reporting Manager', kind: 'manager', description: null },
+  { label: 'Team Leader', kind: 'lead', description: null },
+];
+
+export const roleTagSettings = z.object({
+  /** Tag everyone who has someone reporting to them "Reporting Manager". */
+  reportingManager: z.boolean(),
+  /** Tag a department's head "Head of <department>". */
+  departmentHead: z.boolean(),
+  /** Tag everyone who is someone's HR manager "HR Manager". */
+  hrManager: z.boolean(),
+  /** An HR Workspace gives only designations from the list; the Super Workspace may also type a new one. */
+  hrCatalogueOnly: z.boolean(),
+}).strict();
+export type RoleTagSettings = z.infer<typeof roleTagSettings>;
+export const DEFAULT_ROLE_TAG_SETTINGS: RoleTagSettings = { reportingManager: true, departmentHead: true, hrManager: true, hrCatalogueOnly: true };
+
+/** Everyone with a tag, for screens to show next to names (GET /role-tags). */
+export type RoleTagPerson = {
+  employeeId: string;
+  membershipId: string | null;
+  name: string;
+  /** Other names the person is shown under (preferred or display name), each unique in the company. */
+  aliases: string[];
+  /** False when someone else in the company has the same name, so a screen must match by id, not by name. */
+  nameUnique: boolean;
+  tags: ShownRoleTag[];
+};
+export type RoleTagDirectory = { people: RoleTagPerson[]; settings: RoleTagSettings; version: string };
+
+export type RoleTagSetup = { catalogue: RoleTagCatalogueItem[]; settings: RoleTagSettings; canConfigure: boolean; canAssign: boolean };
+
+export type RoleTagHistoryEntry = { at: string; by: string | null; from: string[]; to: string[] };
+
+/**
+ * A person's tags as shown: the tags given to them first (most senior first), then the ones SampCrew gave from the
+ * hierarchy, leaving out an automatic tag when a given tag of the same kind or label already says it.
+ */
+export function mergeRoleTags(given: readonly RoleTag[], auto: readonly ShownRoleTag[]): ShownRoleTag[] {
+  const out: ShownRoleTag[] = [...normaliseRoleTags(given)];
+  for (const a of auto) {
+    if (out.some((t) => t.kind === a.kind || t.label.toLowerCase() === a.label.toLowerCase())) continue;
+    out.push(a);
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------------------------------------------------------
 // The Organization Hierarchy tree
 
 export const ORG_NODE_KINDS = ['founder', 'ceo', 'director', 'department', 'head', 'manager', 'lead', 'employee'] as const;
@@ -160,7 +248,7 @@ export interface OrgPersonView {
   department: string | null;
   photo: boolean;
   photoUpdatedAt: string | null;
-  roleTags: RoleTag[];
+  roleTags: ShownRoleTag[];
 }
 
 export interface OrgNodeView {

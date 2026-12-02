@@ -91,9 +91,15 @@ async function typeDate(input, date) {
   const stamp = Date.now().toString().slice(-6);
   const hrApi = await apiAs(HR);
   const empApi = await apiAs(EMPLOYEE);
-  // A Monday at least three weeks ahead, so leave can be asked for around it.
+  // A Monday at least three weeks ahead, so leave can be asked for around it. Its Friday must fall in
+  // the same month (the month view shows one month) and not on a fixed public holiday such as 1 January.
+  const FIXED_HOLIDAYS = ['01-01', '01-26', '05-01', '08-15', '10-02', '12-25'];
   let holiday = plus(new Date().toISOString().slice(0, 10), 21);
-  while (new Date(`${holiday}T00:00:00Z`).getUTCDay() !== 1) holiday = plus(holiday, 1);
+  while (
+    new Date(`${holiday}T00:00:00Z`).getUTCDay() !== 1 ||
+    plus(holiday, 4).slice(0, 7) !== holiday.slice(0, 7) ||
+    [0, 1, 2, 3, 4].some((k) => FIXED_HOLIDAYS.includes(plus(holiday, k).slice(5)))
+  ) holiday = plus(holiday, 1);
   const month = holiday.slice(0, 7);
   const friday = plus(holiday, 4);
   const reason = `Founders Day ${stamp}`;
@@ -179,7 +185,11 @@ async function typeDate(input, date) {
 
     // 5. Only HR manages it; changing and removing.
     await emp.goto(BASE + '/attendance/schedule');
-    await see(emp, 'managed by HR Workspace and the Super Workspace');
+    // Either the page explains who manages it, or the page-access guard keeps it out of the Employee Workspace.
+    await Promise.race([
+      emp.getByText('managed by HR Workspace and the Super Workspace').first().waitFor({ timeout: 20000 }),
+      emp.getByText('This page is not in your Employee Workspace').waitFor({ timeout: 20000 }),
+    ]).catch((e) => fail(emp, e));
     if (await emp.getByTestId('add-schedule').count()) throw new Error('the employee can add schedule entries');
     await hr.goto(BASE + '/attendance/schedule');
     const holidayRow = hr.locator('[data-type=holiday]', { hasText: reason });

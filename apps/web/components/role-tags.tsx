@@ -25,14 +25,15 @@ export const TONE_CLASS: Record<string, { pill: string; ring: string; soft: stri
   slate: { pill: 'from-slate-500 via-slate-600 to-slate-700', ring: 'ring-slate-400/60', soft: 'from-slate-500/15 to-slate-500/5', dot: 'bg-slate-500' },
 };
 
-export function RoleTagPill({ tag, size = 'sm', className }: { tag: RoleTag; size?: 'xs' | 'sm' | 'md'; className?: string }) {
+export function RoleTagPill({ tag, size = 'sm', className }: { tag: RoleTag & { auto?: string }; size?: 'xs' | 'sm' | 'md'; className?: string }) {
   const style = ROLE_TAG_STYLE[tag.kind as RoleTagKind] ?? ROLE_TAG_STYLE.member;
   const Icon = TAG_ICONS[style.icon] ?? User;
   const tone = TONE_CLASS[style.tone] ?? TONE_CLASS.slate!;
   return (
     <span
       data-testid="role-tag"
-      title={`${tag.label} (${style.label})`}
+      data-auto={tag.auto ? 'true' : undefined}
+      title={`${tag.label} (${style.label}${tag.auto ? ', from the Organization Hierarchy' : ''})`}
       className={cn(
         'role-tag group/tag relative inline-flex max-w-full shrink-0 items-center gap-1 overflow-hidden whitespace-nowrap rounded-full bg-gradient-to-r font-semibold text-white shadow-sm ring-1 ring-inset ring-white/20',
         tone.pill,
@@ -57,7 +58,7 @@ export function RoleTags({ tags, size = 'sm', max, className }: { tags: RoleTag[
   return (
     <span className={cn('inline-flex flex-wrap items-center gap-1 align-middle', className)} data-testid="role-tags">
       {shown.map((t) => <RoleTagPill key={`${t.kind}-${t.label}`} tag={t} size={size} />)}
-      {max && tags.length > max && <span className="text-[0.6875rem] font-medium text-fg-subtle">+{tags.length - max}</span>}
+      {max && tags.length > max && <span className="text-[0.6875rem] font-medium text-fg-subtle" title={tags.slice(max).map((t) => t.label).join(', ')}>+{tags.length - max}</span>}
     </span>
   );
 }

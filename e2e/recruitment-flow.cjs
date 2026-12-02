@@ -108,6 +108,8 @@ const dialogOf = (p) => p.locator('dialog[open]');
   await qa.waitForURL(/\/recruitment\/interviews\//);
   const card = qa.locator('form', { hasText: 'Submit scorecard' });
   const scores = card.locator('select[name^=score-]');
+  // Count the ratings once the form is on screen: each Evidence box shows after its rating is chosen.
+  await scores.first().waitFor();
   for (let i = 0; i < (await scores.count()); i++) await scores.nth(i).selectOption(i === 1 ? '3' : '4');
   await card.locator('textarea[name=note-0]').fill('Walked through a full 8D on a real defect.');
   await card.locator('select[name=recommendation]').selectOption('strong_yes');

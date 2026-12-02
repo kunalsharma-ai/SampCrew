@@ -25,9 +25,9 @@ export async function resetRoleAction(roleId: string) {
   return r;
 }
 
-export async function setFeatureLevelsAction(changes: { key: string; target: 'company' | 'hr' | 'employee'; enabled: boolean }[]) {
+export async function setFeatureLevelsAction(changes: { key: string; target: 'company' | 'hr' | 'employee'; enabled: boolean }[], rev?: number) {
   const on = changes.every((c) => c.enabled);
-  const r = await act(() => api<{ items: FeatureLevelRow[] }>('/hr-admin/features', { method: 'PUT', body: { changes } }), on ? 'Switched on. People get it from the next page they open.' : 'Switched off. People lose it at once; its records are kept.');
+  const r = await act(() => api<{ items: FeatureLevelRow[]; rev: number }>('/hr-admin/features', { method: 'PUT', body: { changes, rev } }), on ? 'Switched on. People get it from the next page they open.' : 'Switched off. People lose it at once; its records are kept.');
   revalidatePath('/settings/hr-admin');
   revalidatePath('/', 'layout');
   return r;

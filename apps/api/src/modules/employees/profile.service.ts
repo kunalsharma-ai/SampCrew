@@ -13,7 +13,6 @@ import {
   type profileDecisionInput,
   SENSITIVE_SECTIONS,
   HIERARCHY_SWITCH,
-  normaliseRoleTags,
   PROFESSIONAL_JOB_FIELDS,
   type ProfessionalEditInput,
 } from '@crew/contracts';
@@ -34,6 +33,7 @@ import { accessLevels, displayName, fieldById } from './employee-view';
 import { EmployeesService } from './employees.service';
 import { checkFormRules } from './form-rules';
 import { mayManageArea } from '../workspace-control/hand-over';
+import { roleTagsFor } from '../org-hierarchy/role-tags';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Doc = Record<string, any>;
@@ -296,12 +296,12 @@ export class ProfileService implements OnModuleInit {
         managerEmployeeId: e.current_manager_employee_id ?? null,
         managerName: manager ? displayName(manager as never) : (e.manager_name ?? null),
         managerDesignation: manager ? ((await fieldById(tx, 'designations', [manager.current_designation_id])).get(manager.current_designation_id) ?? null) : null,
-        managerRoleTags: normaliseRoleTags(manager?.role_tags),
+        managerRoleTags: manager ? (await roleTagsFor(tx, [manager.id])).get(manager.id) ?? [] : [],
         managerPhotoUpdatedAt: manager?.photo_updated_at ?? null,
         hrManagerEmployeeId: e.hr_manager_employee_id ?? null,
         hrManager: hrManager ? displayName(hrManager as never) : (e.hr_manager_name ?? null),
         hrManagerDesignation: hrManager ? ((await fieldById(tx, 'designations', [hrManager.current_designation_id])).get(hrManager.current_designation_id) ?? null) : null,
-        hrManagerRoleTags: normaliseRoleTags(hrManager?.role_tags),
+        hrManagerRoleTags: hrManager ? (await roleTagsFor(tx, [hrManager.id])).get(hrManager.id) ?? [] : [],
         hrManagerPhotoUpdatedAt: hrManager?.photo_updated_at ?? null,
       };
 
@@ -334,7 +334,7 @@ export class ProfileService implements OnModuleInit {
       const updates: Partial<Record<ProfileSection, Doc>> = {};
       for (const r of requests) if (!updates[r.section as ProfileSection]) updates[r.section as ProfileSection] = { id: r.id, status: r.status, createdAt: r.created_at, decidedAt: r.decided_at ?? null, remarks: r.remarks ?? null, changes: r.changes };
       return {
-        roleTags: normaliseRoleTags(e.role_tags),
+        roleTags: (await roleTagsFor(tx, [e.id])).get(e.id) ?? [],
         employee: { id: e.id, name: displayName(e as never), legalName: [e.first_name, e.middle_name, e.last_name].filter((x) => x && String(x).trim()).join(' '), preferredName: e.preferred_name ?? null, code: e.employee_code, photo: !!e.photo_key, photoUpdatedAt: e.photo_updated_at ?? null },
         self, completeness: profileCompleteness(filled), filled, professional, sections, updates,
         can: {

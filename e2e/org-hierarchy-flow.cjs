@@ -68,6 +68,7 @@ const node = (p, name) => p.locator(`[data-testid=oh-node][data-name="${name}"]`
     await db.collection('org_chart_nodes').deleteMany({});
     // Re-runnable: no role tags and no hand-over left from an earlier run.
     await db.collection('employees').updateMany({}, { $unset: { role_tags: '' } });
+    await db.collection('org_charts').updateMany({}, { $unset: { role_tag_catalogue: '', role_tag_settings: '' } });
     await takeBack(db);
     // 1. The Super Workspace builds the hierarchy.
     const owner = current = await signIn(b, 'owner@demo.crew.local');
@@ -113,6 +114,30 @@ const node = (p, name) => p.locator(`[data-testid=oh-node][data-name="${name}"]`
     await owner.getByText('Assembly Manager').first().waitFor();
     await shot(owner, '04-employees-tags');
     ok('Role tag "Assembly Manager" shows on the hierarchy and in the Employees list');
+
+    // 2b. The Super Workspace's list of leadership designations: add one, then give it from the list.
+    await owner.goto(BASE + '/organization-hierarchy');
+    await owner.getByTestId('oh-tag-setup').click();
+    await owner.getByTestId('oh-catalogue').getByText('Founder').first().waitFor();
+    await owner.getByTestId('oh-catalogue-label').fill('Quality Head');
+    await owner.getByTestId('oh-catalogue-add').click();
+    await shot(owner, '04b-leadership-designations');
+    await owner.getByTestId('oh-tag-setup-save').click();
+    await owner.getByRole('dialog').getByText('Saved.', { exact: false }).waitFor();
+    await owner.keyboard.press('Escape');
+    const chart = await db.collection('org_charts').findOne({});
+    assert((chart.role_tag_catalogue ?? []).some((i) => i.label === 'Quality Head'), 'the new designation was not saved');
+    await node(owner, 'Farhan Qureshi').locator('button').first().click();
+    await owner.getByTestId('oh-details').getByTestId('edit-role-tags').click();
+    await owner.getByTestId('role-tag-catalogue').getByText('Quality Head').click();
+    await owner.getByTestId('save-role-tags').click();
+    await owner.getByTestId('save-role-tags').waitFor({ state: 'hidden' });
+    await owner.keyboard.press('Escape');
+    const farhan = await db.collection('employees').findOne({ work_email: 'qa.lead@demo.crew.local' });
+    assert((farhan.role_tags ?? []).some((t) => t.label === 'Quality Head'), 'the tag from the list was not saved');
+    const history = await db.collection('audit_events').countDocuments({ action: 'employee.role_tags_changed' });
+    assert(history >= 2, 'tag changes are not in the audit history');
+    ok('Super Workspace added "Quality Head" to the leadership designations and gave it from the list; both changes are in the history');
 
     // 3. Job and reporting details on Neha's profile.
     const neha = await db.collection('employees').findOne({ work_email: 'operator2@demo.crew.local' });

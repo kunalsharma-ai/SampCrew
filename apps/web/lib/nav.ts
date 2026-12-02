@@ -59,6 +59,9 @@ const SETTINGS: NavItem = {
       // Workspace
       { href: '/settings/workspace', label: 'Workspace settings', icon: 'settings', permission: 'tenant:read' },
       { href: '/settings/workspace-permissions', label: 'Workspace Permissions', icon: 'shield-check', permission: 'hierarchy:read', adminOnly: true },
+      { href: '/settings/sync-status', label: 'Sync status', icon: 'refresh-cw', permission: 'hierarchy:read', adminOnly: true, keywords: 'sync synchronisation propagation changes delivered failed retry audit workspaces' },
+      { href: '/settings/delete-centre', label: 'Delete centre', icon: 'trash-2', adminOnly: true, keywords: 'delete remove bulk select all password erase clear employee fields purge' },
+      { href: '/settings/recently-deleted', label: 'Recently deleted', icon: 'rotate-ccw', adminOnly: true, keywords: 'restore undo bin trash recycle deleted' },
       { href: '/settings/hr-admin', label: 'Super Workspace Admin', icon: 'layout-grid', permission: 'tenant:read' },
       { href: '/settings/roles', label: 'Access levels', icon: 'shield', permission: 'roles:read' },
       { href: '/settings/requests', label: 'Requests & approvals', icon: 'send', adminOnly: true, keywords: 'request categories workflow approvers cc' },
@@ -129,6 +132,9 @@ export const NAV: NavGroup[] = [
       { href: '/profile', label: 'My Profile', icon: 'user', employeeOnly: true, keywords: 'my profile personal details' },
       // Everyone's company tree (1 December 2026): founders, directors, departments, managers and employees.
       { href: '/organization-hierarchy', label: 'Organization Hierarchy', icon: 'network', keywords: 'organization hierarchy org chart tree company structure ceo founder director department manager reporting who reports to role tags' },
+      // HR Policies & Compliance (1 December 2026): every level reads and acknowledges the policies that apply to it; the
+      // Super Workspace (and an HR Workspace it handed parts to) manages them and tracks compliance on the same page.
+      { href: '/hr-policies', label: 'HR Policies', icon: 'shield-check', keywords: 'hr policies policy compliance acknowledge acknowledgment code of conduct posh rules handbook clauses declaration templates monetary non monetary statutory' },
       { href: '/requests', label: 'Requests', icon: 'send', keywords: 'wfh work from home early leave late arrival comp off attendance regularization create request my requests track status pending approved rejected apply leave' },
       {
         // One entry for an Employee Workspace (Approvals I received and, for approvers, Waiting for my decision).
@@ -540,6 +546,7 @@ export function workspacesNav(me: Me): NavGroup[] {
       items: [
         ...(can('hierarchy:manage') ? [{ href: '/hr-workspaces', label: 'Create & set up HR Workspaces', icon: 'building' }] : []),
         ...(can('hierarchy:read') ? [{ href: '/settings/workspace-permissions', label: 'Workspace Permissions', icon: 'shield-check' }] : []),
+        ...(can('hierarchy:read') ? [{ href: '/settings/sync-status', label: 'Sync status', icon: 'refresh-cw' }] : []),
         ...(can('users:read') ? [{ href: '/people', label: 'Logins & access', icon: 'users' }] : []),
         ...(can('users:read') ? [{ href: '/settings/password-resets', label: 'Password resets', icon: 'key' }] : []),
         ...(can('fields:manage') ? [{ href: '/settings/forms', label: 'Custom fields & forms', icon: 'list-checks' }] : []),

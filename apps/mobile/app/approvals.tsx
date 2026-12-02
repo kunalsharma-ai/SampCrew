@@ -7,6 +7,7 @@ import { Button, Card, Empty, Field, fmt, Loading, Notice, Row, Screen, Text, us
 import { ModuleGate } from '../src/ui/kit';
 import { ModuleNotices } from '../src/ui/module-notices';
 import { DeleteRecordButton } from '../src/ui/delete-record';
+import { PersonTags } from '../src/ui/role-tags';
 
 /** Requests waiting for my decision: leave, corrections, overtime, expenses and the rest. */
 function ApprovalsBody() {
@@ -42,6 +43,7 @@ function ApprovalsBody() {
         <Card key={i.id} testID="approval-item">
           <CardTitle>{i.label}</CardTitle>
           <Text>{i.summary}</Text>
+          <PersonTags name={i.requestedBy} max={3} />
           <Text muted size={13}>{`${i.requestedBy} · ${fmt.dateTime(i.createdAt)}${i.stepCount > 1 ? ` · step ${i.stepSeq} of ${i.stepCount}` : ''}`}</Text>
           <Field label="Comment" help="field.comment" value={comments[i.id] ?? ''} onChangeText={(v) => setComments((c) => ({ ...c, [i.id]: v }))} maxLength={1000} placeholder="Optional, shown to the person" />
           <Row>

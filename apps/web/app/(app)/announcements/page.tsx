@@ -11,6 +11,7 @@ import type { Me } from '@/lib/types';
 import { ANN_PRIORITY_LABEL, ANN_PRIORITY_TONE, dateTime } from '../helpdesk/labels';
 import type { Announcement } from '../helpdesk/types';
 import { LiveRefresh } from './live-refresh';
+import { PersonTags } from '@/components/person-tags';
 
 export const metadata: Metadata = { title: 'Announcements' };
 
@@ -73,7 +74,7 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
               </div>
               <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-[0.8125rem] text-fg-muted">{a.body}</p>
               <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-fg-subtle">
-                <span suppressHydrationWarning>{a.publishedAt && dateTime(a.publishedAt)}{a.publishedByName ? ` · ${a.publishedByName}` : ''}{a.editedAt ? ' · edited' : ''}</span>
+                <span suppressHydrationWarning>{a.publishedAt && dateTime(a.publishedAt)}{a.publishedByName ? <> · {a.publishedByName}<PersonTags name={a.publishedByName} max={1} className="ml-1" /></> : ''}{a.editedAt ? ' · edited' : ''}</span>
                 {a.files.length > 0 && <span className="inline-flex items-center gap-1"><Paperclip className="size-3" aria-hidden />{a.files.length} {a.files.length === 1 ? 'attachment' : 'attachments'}</span>}
               </p>
               {a.files.length > 0 && <div className="mt-2"><AnnouncementFiles files={a.files} compact /></div>}

@@ -54,6 +54,11 @@ export class AdminCentreService {
           hrSwitch: it ? it.key : null,
           superOnlyReason: a.superOnlyReason ?? null,
           handOver: it ? groups.map((g) => ({ groupId: g.id, name: g.name, on: workspacePermissionOn(it, saved.find((r) => r.subject_id === g.id)?.permissions as Record<string, unknown> | undefined) })) : [],
+          switches: (a.hrSwitches ?? []).flatMap((sw) => {
+            const swItem = items.find((i) => i.key === sw.key);
+            if (!swItem) return [];
+            return [{ ...sw, handOver: groups.map((g) => ({ groupId: g.id, name: g.name, on: workspacePermissionOn(swItem, saved.find((r) => r.subject_id === g.id)?.permissions as Record<string, unknown> | undefined) })) }];
+          }),
           summary: summaries[a.key] ?? null,
         };
       });
@@ -61,7 +66,7 @@ export class AdminCentreService {
       return {
         company: company ?? 'Your company',
         // An HR Workspace sees only the areas handed to it, and only for the services the company has.
-        areas: isSuper ? areas : areas.filter((a) => a.available && a.handOver.some((h) => h.on)),
+        areas: isSuper ? areas : areas.filter((a) => a.available && (a.handOver.some((h) => h.on) || a.switches.some((sw) => sw.handOver.some((h) => h.on)))),
         services: BOOLEAN_FEATURES.map((f) => ({ key: f.key, name: f.name, module: f.module, on: ent.features.has(f.key) })),
         viewer: isSuper ? 'super' : 'hr',
       };
@@ -91,6 +96,8 @@ export class AdminCentreService {
     // Organization Hierarchy (1 December 2026): how big the tree is and how many people carry a role tag.
     const boxes = await tx.collection('org_chart_nodes').count({});
     const tagged = await tx.collection('employees').count({ status: { $ne: 'exited' }, 'role_tags.0': { $exists: true } });
+    const deletes = await tx.collection('delete_batches').count({ status: 'in_bin' });
+    out.deletes = deletes ? `${deletes} delete${deletes === 1 ? '' : 's'} can still be restored` : 'Nothing deleted in the last 30 days';
     out.hierarchy = boxes ? `${boxes} ${boxes === 1 ? 'box' : 'boxes'} on the tree, ${tagged} ${tagged === 1 ? 'person' : 'people'} tagged` : 'Not built yet';
     return out;
   }
@@ -104,6 +111,11 @@ export class AdminCentreService {
       }
       const area = ADMIN_AREAS.find((a) => a.key === input.area);
       if (!area) throw Errors.notFound('Area');
+      if (area.hrSwitches) {
+        const part = area.hrSwitches.find((sw) => sw.key === input.switch);
+        if (!part) throw Errors.badRequest('unknown_switch', `Choose which part of ${area.title} to hand over`);
+        return part.key;
+      }
       if (!area.hrSwitch) throw Errors.badRequest('super_only', `${area.title} stays with the Super Workspace. ${area.superOnlyReason ?? ''}`.trim());
       const ent = await loadEntitlements(tx);
       if (area.features.length && !area.features.some((f) => ent.features.has(f))) throw Errors.badRequest('not_in_plan', `${area.title} is not among the services SampCrew switched on for your company`);
