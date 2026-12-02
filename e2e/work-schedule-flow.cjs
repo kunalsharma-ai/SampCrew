@@ -91,7 +91,8 @@ async function typeDate(input, date) {
   const stamp = Date.now().toString().slice(-6);
   const hrApi = await apiAs(HR);
   const empApi = await apiAs(EMPLOYEE);
-  // A Monday at least three weeks ahead, so leave can be asked for around it.
+  // A Monday at least three weeks ahead, so leave can be asked for around it, whose Friday is in the same month (the
+  // month views below show both).
   let holiday = plus(new Date().toISOString().slice(0, 10), 21);
   // A Monday whose Friday is in the same month (the preview shows one month; late December would land on 1 January).
   while (new Date(`${holiday}T00:00:00Z`).getUTCDay() !== 1 || plus(holiday, 4).slice(0, 7) !== holiday.slice(0, 7)) holiday = plus(holiday, 1);
@@ -180,7 +181,8 @@ async function typeDate(input, date) {
 
     // 5. Only HR manages it; changing and removing.
     await emp.goto(BASE + '/attendance/schedule');
-    await see(emp, 'managed by HR Workspace and the Super Workspace');
+    // Kept out either way: the page says HR manages it, or (issue #102) that it is not in the Employee Workspace.
+    await Promise.any([emp.getByText('managed by HR Workspace and the Super Workspace').first().waitFor({ timeout: 20000 }), emp.getByTestId('menu-closed').waitFor({ timeout: 20000 })]).catch((e) => fail(emp, e));
     if (await emp.getByTestId('add-schedule').count()) throw new Error('the employee can add schedule entries');
     await hr.goto(BASE + '/attendance/schedule');
     const holidayRow = hr.locator('[data-type=holiday]', { hasText: reason });

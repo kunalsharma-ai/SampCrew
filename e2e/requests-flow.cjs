@@ -59,9 +59,11 @@ async function signIn(b, email, viewport = { width: 1440, height: 900 }) {
 }
 
 /** The next weekday after today (tomorrow, or Monday from a Friday), as YYYY-MM-DD. */
+// The demo's fixed India holidays (packages/db/scripts/demo.ts): leave on them is refused as a holiday.
+const DEMO_HOLIDAYS = ['01-26', '08-15', '10-02'];
 function nextWeekday(after = 1) {
   const d = new Date(Date.now() + after * 86_400_000);
-  while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d.setUTCDate(d.getUTCDate() + 1);
+  while (d.getUTCDay() === 0 || d.getUTCDay() === 6 || DEMO_HOLIDAYS.includes(d.toISOString().slice(5, 10))) d.setUTCDate(d.getUTCDate() + 1);
   return d.toISOString().slice(0, 10);
 }
 
