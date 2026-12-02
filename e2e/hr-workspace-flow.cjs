@@ -281,12 +281,14 @@ async function run(b) {
   await fd.getByRole('button', { name: 'Save field' }).click();
   await owner.getByRole('list', { name: 'Custom fields' }).getByText(label).waitFor({ timeout: 10000 }).catch((e) => fail(owner, e));
   await save(owner, '07b-custom-fields');
-  // HR sees the form as set, without the controls to change it.
+  // HR sees the same form.
   await hr.goto(BASE + '/settings/custom-fields');
   await hr.waitForURL(/\/settings\/forms\?form=employee_profile/, { timeout: 15000 }).catch((e) => fail(hr, e));
   await hr.getByRole('list', { name: 'Custom fields' }).getByText(label).waitFor({ timeout: 10000 }).catch((e) => fail(hr, e));
-  if (await hr.locator('[data-testid=form-add-field], [data-testid=form-add-extra]').count()) fail(hr, new Error('HR should not be able to add form fields'));
-  ok('The Super Workspace added a custom field for employees in Form management; HR sees it read-only');
+  // "Set up the Add Employee form" is on for HR Workspaces by default (1 Dec 2026), so HR may change the employee
+  // form; the other forms stay with the Super Workspace until it hands Form management over.
+  if (!(await hr.getByTestId('form-add-field').count())) await fail(hr, new Error('HR should set up the employee form by default'));
+  ok('The Super Workspace added a custom field for employees in Form management; HR, who sets up the employee form, sees it');
 
   await hr.goto(BASE + '/employees?q=Neha');
   await hr.getByRole('link', { name: /Neha/ }).first().click();
