@@ -2,7 +2,7 @@ import { type CustomFieldDefinition, EMPLOYEE_COLUMNS_CATALOGUE, EMPLOYEE_SORTS,
 import { Alert, PageHeader } from '@crew/ui';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import type { CompensationSettings, EmployeeFormSettings } from '@crew/contracts';
+import type { CompensationSettings, EmployeeFormSettings, RoleTagSetup } from '@crew/contracts';
 import { load, loadOptional } from '@/lib/api';
 import type { AssignOptions } from '../onboarding-documents/types';
 import type { AssetList } from '../assets/types';
@@ -107,9 +107,12 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
   // Custom employee fields set up in Form management show on Add Employee too (issue #91); files are added on the profile.
   const hireFields = canHire ? employeeFields.filter((f) => f.type !== 'file') : [];
   const loginsFull = limits?.employee.reached && limits.employee.limit !== null ? workspaceLimitMessage('employee', limits.employee.used, limits.employee.limit) : null;
-  // Company-wide admins choose the central group or an HR Workspace; an HR Workspace admin only their own.
-  const centralChoice = me.levels.super || me.levels.companyHr;
-  const hrWorkspaces = spaces && (spaces.items.length || !centralChoice) ? { options: spaces.items.map((w) => ({ id: w.id, name: w.name })), central: centralChoice } : null;
+  // Nobody picks an HR Workspace when adding someone: everyone is seen by every HR and Super Workspace (2 December
+  // 2026). An HR Workspace admin's own field rules still apply to the form they fill in.
+  const formPlace = me.levels.super || me.levels.companyHr ? null : (me.levels.hrWorkspaces.find((w) => w.status === 'active')?.id ?? null);
+  // Special tags (Founder, CEO, Managing Director...) the Super Workspace allows; HR picks from the list when told to.
+  const tagRaw = canHire ? await loadOptional<RoleTagSetup>('/org-hierarchy/role-tags/setup') : null;
+  const tagSetup = tagRaw ? { catalogue: tagRaw.catalogue.map((c) => ({ label: c.label, kind: c.kind })), listOnly: !tagRaw.canConfigure && tagRaw.settings.hrCatalogueOnly } : null;
   // A new workspace finishes company setup before its first hire; admins are sent there from Add employee.
   const setupPending = !me.tenant.setupCompletedAt;
   const canManageOrg = can(me, 'org:manage');
@@ -158,7 +161,8 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
         canDocs={canDocs}
         shifts={shifts}
         devices={devices}
-        hrWorkspaces={hrWorkspaces}
+        formPlace={formPlace}
+        tagSetup={tagSetup}
         loginsFull={loginsFull}
         accessChoice={can(me, 'roles:manage') ? { canGiveSuper: me.levels.super, hrWorkspaces: spaces?.items.map((w) => ({ id: w.id, name: w.name })) ?? [] } : null}
         canManageOrg={canManageOrg}

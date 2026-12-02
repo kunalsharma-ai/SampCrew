@@ -16,7 +16,7 @@ import { TemporaryPassword } from './[id]/profile-extras';
 import { discardHireDraftAction } from './actions';
 import { BulkChange } from './bulk-change';
 import { ImportEmployeesButton } from './import-employees';
-import type { CompensationSettings, EmployeeFormSettings } from '@crew/contracts';
+import type { CompensationSettings, EmployeeFormSettings, RoleTagKind } from '@crew/contracts';
 import type { AssignOptions } from '../onboarding-documents/types';
 import { type AssetOption, type EmployeeDraft, HIRE_STEPS, HireWizard, type LeavePolicyOption } from './hire-wizard';
 import { EmployeeStatus } from './status';
@@ -85,7 +85,10 @@ interface Props {
   devices: DeviceOption[] | null;
   leavePolicies: LeavePolicyOption[] | null;
   availableAssets: AssetOption[] | null;
-  hrWorkspaces: { options: { id: string; name: string }[]; central: boolean } | null;
+  /** The HR Workspace whose Add Employee field rules apply to this person's form (null: the company-wide rules). */
+  formPlace?: string | null;
+  /** Special tags (Founder, CEO...) for Add Employee; listOnly: HR may only pick from the Super Workspace's list. */
+  tagSetup?: { catalogue: { label: string; kind: RoleTagKind }[]; listOnly: boolean } | null;
   /** Who may give workspace access while adding someone (Super Workspace people); null: Employee Workspace only. */
   accessChoice: { canGiveSuper: boolean; hrWorkspaces: { id: string; name: string }[] } | null;
   /** Set when the plan's Employee Workspaces are all in use (no new logins). */
@@ -252,6 +255,10 @@ export function EmployeesView(props: Props) {
               </a>
               <a className={buttonClass('secondary', 'sm')} href={`/employees-export?${exportQs}&format=xlsx`} download data-feature="core_hr.people_export">
                 <Download className="size-3.5" /> Export Excel
+              </a>
+              {/* Everything stored about each person, in the Import employees columns (2 December 2026). */}
+              <a className={buttonClass('secondary', 'sm')} href={`/employees-export?${exportQs}&format=xlsx&full=1`} download data-feature="core_hr.people_export" data-testid="export-full" title="Every detail: job, personal, address, emergency contact, salary, bank and ID (when you may see them), custom fields. Opens in Import employees again.">
+                <Download className="size-3.5" /> Export all details
               </a>
               {/* Issue #93: bulk import (Excel or CSV) sits beside Add employee. */}
               {canHire && props.canImport && <ImportEmployeesButton />}

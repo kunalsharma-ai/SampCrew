@@ -6,6 +6,7 @@ import { email, name } from './common';
 import { PAGE_ACCESS_KEYS } from '../page-access';
 import { assignChecklistInput } from '../onboarding-documents';
 import { salaryBreakupInput, hireScheduleInput, INVITE_DELIVERY } from '../add-employee';
+import { MAX_ROLE_TAGS, roleTag } from '../org-hierarchy';
 
 /** Calendar date as YYYY-MM-DD (no time zone; dates are local to the employee's entity). */
 export const isoDate = z.iso.date('Use a date in YYYY-MM-DD format');
@@ -171,8 +172,8 @@ export const createEmployeeInput = placementInput
     /** Company assets handed to them now (laptop, ID card...). Each must be available; they are asked to acknowledge it. */
     assetIds: z.array(z.uuid()).max(20).optional(),
     /**
-     * The HR Workspace that looks after them. Null: the company's central group (Super Workspace only). Left out, an
-     * HR Workspace admin's own HR Workspace (when they run exactly one), or the central group.
+     * No longer asked (2 December 2026, Kunal): HR Workspaces are a level of access, not a place, so every person is
+     * seen by every HR and Super Workspace. Accepted for older API callers and stored as given.
      */
     hrWorkspaceId: z.uuid().nullable().optional(),
     /** The onboarding documents to ask for (issue #89), assigned with the employee in one transaction. */
@@ -198,6 +199,11 @@ export const createEmployeeInput = placementInput
     /** The HR manager: someone in SampCrew, or a name as typed. */
     hrManagerEmployeeId: z.uuid().optional(),
     hrManagerName: z.string().trim().min(1).max(160).optional(),
+    /**
+     * Special tags shown next to their name everywhere and used for their box in the Organization Hierarchy (Founder,
+     * CEO, Managing Director...). Up to three (2 December 2026, Kunal).
+     */
+    roleTags: z.array(roleTag).max(MAX_ROLE_TAGS, `At most ${MAX_ROLE_TAGS} tags`).refine((t) => new Set(t.map((x) => x.label.toLowerCase())).size === t.length, 'Each tag only once').optional(),
     /** The salary breakup (Compensation). */
     compensation: salaryBreakupInput.optional(),
     /** Working days and office, remote or hybrid work (Attendance & access). */
@@ -317,7 +323,7 @@ export const employeeExportQuery = employeeListQuery.omit({ cursor: true, limit:
 /** A hire in progress, saved so it can be resumed later (files are attached only when the hire is completed). */
 export const employeeDraftInput = z.object({
   step: z.number().int().min(0).max(10),
-  data: z.record(z.string().max(60), z.union([z.string().max(4000), z.number(), z.boolean(), z.null()])).refine((d) => Object.keys(d).length <= 60, 'Too many fields'),
+  data: z.record(z.string().max(60), z.union([z.string().max(4000), z.number(), z.boolean(), z.null(), z.array(z.object({ label: z.string().max(60), kind: z.string().max(30) }).strict()).max(5)])).refine((d) => Object.keys(d).length <= 60, 'Too many fields'),
 }).strict();
 
 export const duplicateCheckInput = z.object({

@@ -5177,6 +5177,7 @@ export const TABLES: Record<string, TableSpec> = {
     // counts and who ran it. Kept as the import history; its rows are in import_job_rows.
     access: "tenant", grants: ["insert", "select", "update"], touch: true,
     columns: {
+      ignored_columns: {"default": {"json": []}, "type": "int[]"},
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       created_by_label: {"type": "string"},
       created_by_membership_id: {"required": true, "type": "uuid"},

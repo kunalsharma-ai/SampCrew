@@ -16,11 +16,6 @@ export default async function ImportJobPage({ params }: { params: Promise<{ id: 
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const [job, me] = await Promise.all([load<ImportJobView>(`/imports/${id}`), loadSession<Me>('/me')]);
-  const companyWide = me.levels.super || me.levels.companyHr;
-  // Where imported employees go: any HR Workspace (or the central group) for the Super Workspace, otherwise your own.
-  const hrWorkspaces = job.type !== 'employees' ? [] : companyWide
-    ? ((await loadOptional<{ items: { id: string; name: string }[] }>('/hr-workspaces?status=active'))?.items ?? []).map((w) => ({ id: w.id, name: w.name }))
-    : me.levels.hrWorkspaces.filter((w) => w.status === 'active').map((w) => ({ id: w.id, name: w.name }));
   // After an employee import: invite the people it added (welcome email with a temporary password).
   const invite = job.type === 'employees' && can(me, 'employees:update') && can(me, 'users:manage')
     ? { onboardingOptions: me.features.includes('documents') ? await loadOptional<AssignOptions>('/onboarding-documents/assign-options') : null }
@@ -35,7 +30,7 @@ export default async function ImportJobPage({ params }: { params: Promise<{ id: 
         description={`${job.fileName} · ${job.rowCount.toLocaleString('en-IN')} rows · ${job.headers.length} columns`}
         actions={job.status !== 'importing' ? <DeleteRecordButton kind="import-job" id={job.id} name={`#${job.number}`} after="/imports" /> : undefined}
       />
-      <ImportWizard initial={job} hrWorkspaces={hrWorkspaces} companyWide={companyWide} invite={invite} />
+      <ImportWizard initial={job} invite={invite} />
     </>
   );
 }

@@ -5,7 +5,11 @@ import { loadEmployeeFilters } from './employee-filters';
 import { uniqueAs } from './unique';
 import { Inject, Injectable } from '@nestjs/common';
 import type { z } from 'zod';
-import { countFilterOptions, type EmployeeFilterCounts, pickedOption } from '@crew/contracts';
+import { countFilterOptions, type EmployeeFilterCounts, MAX_CATALOGUE, normaliseRoleTags, pickedOption } from '@crew/contracts';
+import { placeOnHierarchy } from '../org-hierarchy/hierarchy-sync';
+import { fullExportTable } from './full-export';
+import { impliedLevelKeys, levelRoleKeyFor } from '@crew/contracts';
+import { tagSetup } from '../org-hierarchy/role-tags';
 import { ADULT_AGE, ageOn, catalogueDesignation, dateOfBirthError, fieldValueText, isMinorOn, PHOTO_MAX_BYTES, PHOTO_TYPES, phoneError, type SetAccessRequest } from '@crew/contracts';
 import type {
   attendanceRegistrationInput,
@@ -301,6 +305,42 @@ export class EmployeesService {
       for (const r of rows) lines.push(q.columns.map((c) => cell(exportValue(r, c))).join(','));
       await this.audit.record(tx, { action: 'employee.directory_exported', resourceType: 'employee', resourceId: null, changes: { format, rows: rows.length, columns: q.columns, filters: { q: q.q ?? null, status: q.status ?? null, departmentId: q.departmentId ?? null, staff: q.staff ?? null, dept: q.dept ?? null, level: q.level ?? null } } });
       return { fileName: `employees-${new Date().toISOString().slice(0, 10)}.csv`, content: `﻿${lines.join('\r\n')}\r\n` };
+    });
+  }
+
+  /**
+   * Everything stored about the people the caller may export, in the Import employees template's columns plus salary
+   * and custom fields (2 December 2026). Bank and ID numbers only for people whose sensitive details the caller may
+   * see; salaries only for HR who add employees and payroll. Audited.
+   */
+  async exportFull(q: z.infer<typeof employeeExportQuery>, format: 'csv' | 'xlsx' = 'xlsx') {
+    return this.db.tenant(async (tx) => {
+      const rows = await this.directory(tx, q, 'employees:export');
+      if (rows.length > 20000) throw Errors.badRequest('export_too_large', 'More than 20,000 people match. Narrow the filters and export again.');
+      const ids = rows.map((r) => r.id);
+      const s = await this.authz.subject(tx);
+      const sensitiveScope = await this.authz.filter('employees:sensitive:read', EMPLOYEE_FIELDS, tx);
+      const sensitiveIds = new Set<string>();
+      for (let i = 0; i < ids.length; i += 2000) {
+        for (const e of await tx.collection('employees').find({ $and: [{ id: { $in: ids.slice(i, i + 2000) } }, sensitiveScope] }, { projection: { id: 1 } })) sensitiveIds.add(e.id as string);
+      }
+      const seesPay = ['employees:create', 'payroll:read', 'payroll:run'].some((perm) => grantsFor(s, perm).length > 0);
+      const keys = new Set(s.grants.map((g) => g.roleKey));
+      const roles = new Set(impliedLevelKeys(keys.has('super_workspace') ? 'super' : keys.has('hr_workspace') ? 'hr' : 'employee'));
+      const table = await fullExportTable(tx, ids, {
+        sensitiveIds, seesPay,
+        dec: (v) => (v ? decryptField(v, this.config.fieldKeys) : null),
+        fieldVisible: (d) => !d.view_roles?.length || (d.view_roles as string[]).some((r) => roles.has(levelRoleKeyFor(r))),
+      });
+      const cell = (v: unknown) => {
+        let t = v === null || v === undefined ? '' : String(v);
+        // Neutralise spreadsheet formulas (CSV injection); a phone number or amount like +91 98765 43210 stays as it is.
+        if (/^[=+\-@\t\r]/.test(t) && !/^[+-][\d\s().-]+$/.test(t)) t = `'${t}`;
+        return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+      };
+      const lines = [table.headers.map(cell).join(','), ...table.rows.map((r) => r.map(cell).join(','))];
+      await this.audit.record(tx, { action: 'employee.directory_exported', resourceType: 'employee', resourceId: null, changes: { format, rows: rows.length, full: true, withSensitive: sensitiveIds.size, withSalary: seesPay, filters: { q: q.q ?? null, status: q.status ?? null, departmentId: q.departmentId ?? null, staff: q.staff ?? null, dept: q.dept ?? null, level: q.level ?? null } } });
+      return { fileName: `employees-full-${new Date().toISOString().slice(0, 10)}.csv`, content: `\ufeff${lines.join('\r\n')}\r\n` };
     });
   }
 
@@ -641,38 +681,53 @@ export class EmployeesService {
   }
 
   /**
-   * Where a new employee belongs. Following the hierarchy diagram, ownership is never left ambiguous: an HR Workspace
-   * admin adds people to an HR Workspace they run; the Super Workspace adds them to an HR Workspace or to the central
-   * group (unless the Console turned direct creation off). The HR Workspace's own employee limit applies.
+   * The HR Workspace stored on a new employee (2 December 2026, Kunal): none. HR Workspaces are a level of access (a
+   * title with extra powers the Super Workspace gives), not a place, branch or headquarters, so nobody is asked for
+   * one and every HR and Super Workspace sees every employee. An older API caller may still name an active one; it is
+   * kept as given and that HR Workspace's own employee limit applies.
    */
   private async hrWorkspaceFor(tx: TenantTx, wanted: string | null | undefined): Promise<string | null> {
-    const s = await this.authz.subject(tx);
-    const grants = s.grants.filter((g) => g.permission === 'employees:create');
-    const companyWide = grants.some((g) => !g.constraints.hrWorkspaceIds?.length);
-    const mine = [...new Set(grants.flatMap((g) => g.constraints.hrWorkspaceIds ?? []))];
-    let id: string | null;
-    if (companyWide) {
-      id = wanted ?? null;
-      if (id === null) {
-        const controls = await tx.collection('tenant_access_controls').findOne({});
-        if (controls?.super_may_create_employees === false) throw Errors.badRequest('hr_workspace_required', 'Choose the HR Workspace that will look after this person.');
-        return null;
-      }
-    } else {
-      const live = await tx.collection('hr_workspaces').distinct<string>('id', { id: { $in: mine }, status: 'active' });
-      if (wanted === undefined && live.length === 1) id = live[0]!;
-      else if (!wanted || !live.includes(wanted)) {
-        await this.db.tenant((t) => this.audit.record(t, { action: 'authz.denied', resourceType: 'employee', metadata: { permission: 'employees:create', reason: wanted === null ? 'central_group_is_super_only' : 'not_your_hr_workspace', hrWorkspaceId: wanted ?? null } })).catch(() => undefined);
-        throw wanted === undefined ? Errors.badRequest('hr_workspace_required', 'Choose which of your HR Workspaces this person joins.') : Errors.forbidden('You can add people only to the HR Workspaces you run.');
-      } else id = wanted;
-    }
-    const w = await tx.collection('hr_workspaces').findOne({ id });
-    if (!w || w.status !== 'active') throw Errors.badRequest('unknown_hr_workspace', 'Choose an active HR Workspace');
+    if (!wanted) return null;
+    const w = await tx.collection('hr_workspaces').findOne({ id: wanted });
+    if (!w || w.status !== 'active') return null;
     if ((w.max_employees ?? -1) !== -1) {
-      const n = await tx.collection('employees').count({ hr_workspace_id: id, status: { $ne: 'exited' } });
+      const n = await tx.collection('employees').count({ hr_workspace_id: wanted, status: { $ne: 'exited' } });
       if (n + 1 > w.max_employees) throw Errors.limitReached(`employees in ${w.name as string}`, w.max_employees);
     }
-    return id;
+    return wanted;
+  }
+
+  /** The HR Workspace whose own Add Employee field rules apply to the person adding (none for the Super Workspace). */
+  private async formPlaceOf(tx: TenantTx): Promise<string | null> {
+    const s = await this.authz.subject(tx);
+    const grants = s.grants.filter((g) => g.permission === 'employees:create');
+    if (!grants.length || grants.some((g) => !g.constraints.hrWorkspaceIds?.length)) return null;
+    const mine = [...new Set(grants.flatMap((g) => g.constraints.hrWorkspaceIds ?? []))];
+    const live = await tx.collection('hr_workspaces').distinct<string>('id', { id: { $in: mine }, status: 'active' });
+    return live[0] ?? null;
+  }
+
+  /**
+   * Special tags given while adding someone: the Super Workspace gives any tag (a new one joins the list); an HR
+   * Workspace gives tags from the Super Workspace's list when the list is required.
+   */
+  private async hireTags(tx: TenantTx, tags: { label: string; kind: string }[] | undefined, superWorkspace: boolean) {
+    if (!tags?.length) return [];
+    const { catalogue, settings } = await tagSetup(tx);
+    const listed = new Map(catalogue.map((c) => [c.label.toLowerCase(), c]));
+    if (!superWorkspace && settings.hrCatalogueOnly) {
+      const off = tags.filter((t) => !listed.has(t.label.toLowerCase()));
+      if (off.length) throw Errors.validation([{ path: 'roleTags', message: `"${off[0]!.label}" is not one of the tags your Super Workspace allows` }]);
+    }
+    const out = normaliseRoleTags(tags.map((t) => { const c = listed.get(t.label.toLowerCase()); return c ? { label: c.label, kind: c.kind } : t; }));
+    const fresh = out.filter((t) => !listed.has(t.label.toLowerCase()));
+    if (superWorkspace && fresh.length && catalogue.length < MAX_CATALOGUE) {
+      const items = [...catalogue, ...fresh.map((t) => ({ label: t.label, kind: t.kind, description: null }))].slice(0, MAX_CATALOGUE);
+      const chart = await tx.collection('org_charts').findOne({}, { projection: { id: 1 } });
+      if (chart) await tx.collection('org_charts').updateOne({ id: chart.id }, { $set: { role_tag_catalogue: items } });
+      else await tx.collection('org_charts').insert({ role_tag_catalogue: items });
+    }
+    return out;
   }
 
   async create(input: CreateEmployeeInput, within?: (tx: TenantTx, employeeId: string) => Promise<void>) {
@@ -693,8 +748,9 @@ export class EmployeesService {
       await this.mayCreate(tx, input.legalEntityId);
       // The Super Workspace's Add Employee form rules (issue #89): company email domain and required fields.
       const s = await this.authz.subject(tx);
-      const place = { hrWorkspaceId: await this.hrWorkspaceFor(tx, input.hrWorkspaceId), superWorkspace: await isSuperWorkspace(tx, s.membershipId) };
-      await checkEmployeeForm(tx, input as unknown as Record<string, unknown>, place);
+      const place = { hrWorkspaceId: await this.formPlaceOf(tx), superWorkspace: await isSuperWorkspace(tx, s.membershipId) };
+      // An import shows what its rows miss as warnings in the check and goes ahead (2 December 2026, Kunal).
+      if (input.form !== 'import') await checkEmployeeForm(tx, input as unknown as Record<string, unknown>, place);
       if (input.employeeCode) {
         if (await tx.collection('employees').exists({ employee_code: input.employeeCode })) throw Errors.conflict('employee_code_taken', `Employee code ${input.employeeCode} is already used by someone else`);
         return input.employeeCode;
@@ -760,6 +816,7 @@ export class EmployeesService {
           hr_manager_employee_id: hrManager?.id ?? null,
           hr_manager_name: hrManager && !hrManager.id ? hrManager.name : null,
           work_arrangement: input.schedule?.arrangement ?? null,
+          role_tags: await this.hireTags(tx, input.roleTags, await isSuperWorkspace(tx, actor.membershipId)),
         })
         .catch(uniqueAs('work_email_taken', 'Another current employee already uses this work email'))
         .catch(uniqueAs('employee_code_taken', 'This employee code is already used by someone else'));
@@ -777,6 +834,8 @@ export class EmployeesService {
         created_by: actor.userId,
       });
       await this.event(tx, row.id, 'hired', input.dateOfJoining, { employeeCode: code, ...(existing ? { joinedAs: 'existing' } : {}) });
+      // Their box in the Organization Hierarchy, under their manager (or at the top for a founder or chief).
+      await placeOnHierarchy(tx, row.id);
       if (existing && confirmed && input.probationMonths > 0) await this.event(tx, row.id, 'confirmed', confirmedOn!, { note: 'Confirmed before the record was added to SampCrew' });
 
       const loginMode = input.loginMode ?? (input.inviteToCrew ? 'invite' : 'none');
@@ -1579,6 +1638,8 @@ export class EmployeesService {
         metadata: { effectiveFrom: input.effectiveFrom, reason: input.reason },
       });
       await this.outbox.publish(tx, actor.tenantId, 'employee.job_changed', { employeeId: id, effectiveFrom: input.effectiveFrom, changed: changedCols });
+      // A new manager or designation shows in the Organization Hierarchy at once.
+      if (changedCols.some((c) => c === 'manager_employee_id' || c === 'designation_id')) await placeOnHierarchy(tx, id);
       const newManager = next.manager_employee_id ? await tx.collection('employees').findOne({ id: next.manager_employee_id }) : undefined;
       await this.notifications.notify(tx, {
         membershipIds: [e.membershipId, changedCols.includes('manager_employee_id') ? newManager?.membership_id : null],

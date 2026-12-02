@@ -95,24 +95,37 @@ export const EMPLOYEE_IMPORT_FIELDS: ImportField[] = [
   { key: 'emergencyName', label: 'Emergency contact name', group: C, kind: 'text', synonyms: ['emergency contact', 'emergency name', 'next of kin'] },
   { key: 'emergencyRelationship', label: 'Emergency contact relationship', group: C, kind: 'text', synonyms: ['relationship', 'emergency relation'] },
   { key: 'emergencyPhone', label: 'Emergency contact phone', group: C, kind: 'phone', synonyms: ['emergency phone', 'emergency number', 'emergency mobile'] },
-  { key: 'department', label: 'Department', group: E, kind: 'text', masterList: 'department', synonyms: ['dept', 'division', 'function', 'team'], example: 'Human Resources' },
+  { key: 'department', label: 'Department', group: E, kind: 'text', masterList: 'department', synonyms: ['dept', 'division', 'function', 'team'], example: 'Human Resources', help: 'A department that is not in SampCrew yet is added.' },
   { key: 'designation', label: 'Job title', group: E, kind: 'text', masterList: 'job_title', synonyms: ['designation', 'title', 'position', 'role', 'job role', 'job title'], example: 'HR Executive', help: 'A title that does not exist yet is added to your job titles.' },
-  { key: 'location', label: 'Work location', group: E, kind: 'text', masterList: 'location', synonyms: ['location', 'office', 'branch', 'work location', 'base location', 'site'], example: 'Gurugram' },
-  { key: 'legalEntity', label: 'Legal entity', group: E, kind: 'text', synonyms: ['company', 'entity', 'employer', 'company name'], help: 'Needed when you have more than one.' },
-  { key: 'hrWorkspace', label: 'HR Workspace', group: E, kind: 'text', synonyms: ['hr team', 'hr group', 'business unit hr'], help: 'Super Workspace only. Left empty, everyone goes where the import settings say.' },
+  { key: 'location', label: 'Work location', group: E, kind: 'text', masterList: 'location', synonyms: ['location', 'office', 'branch', 'work location', 'base location', 'site'], example: 'Gurugram', help: 'A location that is not in SampCrew yet is added (complete its address later in Organization > Locations).' },
+  { key: 'legalEntity', label: 'Legal entity', group: E, kind: 'text', synonyms: ['company', 'entity', 'employer', 'company name'], help: 'Left empty, the legal entity of their work location, otherwise your main one.' },
   { key: 'dateOfJoining', label: 'Date of joining', group: E, kind: 'date', required: true, synonyms: ['joining date', 'doj', 'date joined', 'start date', 'hire date', 'original date of joining', 'joined on'], example: '2021-04-05' },
   { key: 'confirmationDate', label: 'Confirmation date', group: E, kind: 'date', synonyms: ['date of confirmation', 'confirmed on'] },
   { key: 'managerCode', label: 'Reporting manager employee ID', group: E, kind: 'text', synonyms: ['manager id', 'manager code', 'manager employee id', 'supervisor id', 'reporting manager id', 'reporting manager code'], example: 'FR-0007', help: 'Their manager may be in SampCrew already or in the same file.' },
   { key: 'managerName', label: 'Reporting manager', group: E, kind: 'text', synonyms: ['reporting manager', 'reporting manager name', 'reports to', 'manager', 'manager name', 'line manager', 'supervisor', 'reporting to'], example: 'Priya Nair', help: 'Their name as you write it. Matched to someone in SampCrew or in this file when the name is theirs; otherwise kept as written.' },
   { key: 'hrManagerName', label: 'HR manager', group: E, kind: 'text', synonyms: ['hr manager', 'hr manager name', 'hr', 'hr spoc', 'hr poc', 'hr business partner', 'hrbp', 'hr contact'], example: 'Meera Iyer', help: 'Their name as you write it. Matched to someone in SampCrew when the name is theirs; otherwise kept as written.' },
+  { key: 'roleTags', label: 'Special tag / designation', group: E, kind: 'list', synonyms: ['tag', 'tags', 'special tag', 'special tags', 'special designation', 'leadership tag', 'leadership tags', 'role tag', 'role tags', 'leadership designation', 'title tag', 'management tag', 'position tag'], example: 'Founder; Managing Director', help: 'Up to 3 tags such as Founder, CEO, Managing Director or Director, separated by ; or ,. They show next to the name everywhere and place the person in the Organization Hierarchy.' },
   { key: 'probationMonths', label: 'Probation (months)', group: E, kind: 'number', synonyms: ['probation', 'probation period', 'probation months'], example: '6', help: 'Whole months, 0 to 24. Left empty, 6 months.' },
   { key: 'employmentType', label: 'Employment type', group: E, kind: 'choice', choices: EMPLOYMENT_TYPES, synonyms: ['employee type', 'type of employment', 'contract type', 'worker type'], example: 'full_time' },
   { key: 'grade', label: 'Grade', group: E, kind: 'text', synonyms: ['band', 'level', 'employee grade', 'job grade'] },
   { key: 'salaryEffectiveFrom', label: 'Salary effective from', group: 'Compensation', kind: 'date', synonyms: ['salary effective date', 'salary start date', 'ctc effective from', 'effective from', 'salary from'], example: '2021-04-05', help: 'Left empty, the joining date. Used when the file has salary components.' },
   { key: 'highestQualification', label: 'Highest qualification', group: 'Education and skills', kind: 'text', masterList: 'education', synonyms: ['qualification', 'education', 'highest education', 'degree'] },
   { key: 'skills', label: 'Skills', group: 'Education and skills', kind: 'list', masterList: 'skill', synonyms: ['skill set', 'key skills', 'competencies'], help: 'Separate several with ; or ,' },
+  { key: 'pan', label: 'PAN', group: 'Identity and bank', kind: 'text', synonyms: ['pan', 'pan number', 'pan no', 'pan card', 'pan card number', 'permanent account number', 'tax id'], example: 'ABCDE1234F', help: 'Stored encrypted. Ten characters such as ABCDE1234F.' },
+  { key: 'aadhaar', label: 'Aadhaar number', group: 'Identity and bank', kind: 'text', synonyms: ['aadhaar', 'aadhar', 'aadhaar number', 'aadhar number', 'aadhaar no', 'aadhar no', 'aadhaar card', 'aadhar card', 'aadhaar card number', 'aadhar card number', 'uid', 'uidai'], example: '123412341234', help: 'Stored encrypted. 12 digits.' },
+  { key: 'bankAccountNumber', label: 'Bank account number', group: 'Identity and bank', kind: 'text', synonyms: ['bank account', 'account number', 'account no', 'bank account no', 'bank a/c', 'a/c no', 'a/c number', 'acc no', 'salary account', 'salary account number'], help: 'Stored encrypted.' },
+  { key: 'ifsc', label: 'IFSC', group: 'Identity and bank', kind: 'text', synonyms: ['ifsc', 'ifsc code', 'ifsc no', 'bank ifsc', 'sort code', 'routing number', 'swift'], example: 'HDFC0000123' },
+  { key: 'bankName', label: 'Bank name', group: 'Identity and bank', kind: 'text', synonyms: ['bank', 'bank name', 'name of bank'], help: 'Left empty, the first four letters of the IFSC.' },
+  { key: 'accountHolderName', label: 'Account holder name', group: 'Identity and bank', kind: 'text', synonyms: ['account holder', 'account holder name', 'name as per bank', 'beneficiary name'], help: 'Left empty, the employee’s name.' },
+  { key: 'bankBranch', label: 'Bank branch', group: 'Identity and bank', kind: 'text', synonyms: ['branch', 'bank branch', 'branch name'] },
   { key: 'assetCodes', label: 'Assets held', group: 'Assets', kind: 'list', synonyms: ['assets', 'asset codes', 'asset id', 'laptop'], help: 'Asset codes separated by ;' },
 ];
+
+/**
+ * Column headings an employee file may still carry that SampCrew leaves out by itself (2 December 2026, Kunal): HR
+ * Workspaces are a level of access, not a place people belong to, so an "HR Workspace" column is not imported.
+ */
+export const IGNORED_EMPLOYEE_HEADERS = ['hr workspace', 'hr workspaces', 'hr workspace name', 'assigned workspace', 'assigned hr workspace', 'workspace', 'hr team', 'hr group'];
 
 export const CANDIDATE_IMPORT_FIELDS: ImportField[] = [
   { key: 'fullName', label: 'Full name', group: P, kind: 'text', synonyms: ['name', 'candidate name', 'applicant name'] },
@@ -334,7 +347,10 @@ export interface ImportOptions {
   duplicates: DuplicateStrategy;
   /** Fields that find an existing record, in order. */
   matchBy: string[];
-  /** Employees: the HR Workspace they join (null: the central group, Super Workspace only). Left out: the importer's own. */
+  /**
+   * No longer used (2 December 2026, Kunal): HR Workspaces are a level of access, not a place, so imported people are
+   * never put in one and every HR and Super Workspace sees them. Kept so older jobs still read.
+   */
   hrWorkspaceId?: string | null;
   /** Candidates: the importer confirms the workspace may hold these people's details. */
   lawfulBasisConfirmed?: boolean;
@@ -360,6 +376,8 @@ export interface ImportJobView {
   summary: ImportSummary;
   progress: { done: number; total: number };
   createdFields: { key: string; label: string; column: number }[];
+  /** Columns SampCrew no longer uses and leaves out by itself (an HR Workspace column of an older template). */
+  ignoredColumns?: number[];
   createdBy: string | null;
   hrWorkspace: string | null;
   createdAt: string;

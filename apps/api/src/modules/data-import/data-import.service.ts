@@ -3,6 +3,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import {
   CUSTOM_FIELD_PREFIX,
   CUSTOM_FIELD_TYPE_LABEL,
+  IGNORED_EMPLOYEE_HEADERS,
   type CustomFieldEntity,
   DUPLICATE_STRATEGY_LABEL,
   FIELD_OPTION_LISTS,
@@ -203,6 +204,8 @@ export class DataImportService {
       const info = IMPORT_TYPE_INFO[type];
       const fields = await this.targetFields(tx, type);
       const suggestions = suggestMapping(headers, fields);
+      // Columns an employee file may still carry that SampCrew leaves out (an HR Workspace column of an older template).
+      const ignored = type === 'employees' ? headers.flatMap((h, i) => (IGNORED_EMPLOYEE_HEADERS.includes(h.replace(/\*+\s*$/, '').trim().toLowerCase().replace(/\s+/g, ' ')) ? [i] : [])) : [];
       const options: ImportOptions = {
         duplicates: 'skip', matchBy: info.matchFields.slice(0, type === 'employees' ? 2 : 1), addMissingValues: true,
         ...(type === 'master_values' ? { list } : {}),
@@ -211,7 +214,8 @@ export class DataImportService {
         number: ((last?.number as number | undefined) ?? 0) + 1, type, status: 'mapping', file_name: (file!.originalname || 'import').slice(0, 200), file_size: file!.size,
         file_sha256: createHash('sha256').update(file!.buffer).digest('hex'), headers, sample: body.slice(0, 5).map((r) => r.cells), row_count: body.length,
         // Only sure matches are set; a close spelling waits for the person to confirm it.
-        mapping: suggestions.map((s) => ({ column: s.column, field: s.confidence === 'exact' ? s.field : null })),
+        mapping: suggestions.map((s) => ({ column: s.column, field: s.confidence === 'exact' && !ignored.includes(s.column) ? s.field : null })),
+        ignored_columns: ignored,
         options, summary: emptySummary(body.length), created_by_membership_id: actor.membershipId, created_by_label: actor.label,
         hr_workspace_ids: companyWide ? [] : hrWorkspaceIds,
       });
@@ -313,19 +317,9 @@ export class DataImportService {
       const bad = matchBy.filter((m) => !info.matchFields.includes(m));
       if (bad.length) throw Errors.validation([{ path: 'options.matchBy', message: `${info.label} are not matched by ${bad.join(', ')}` }]);
       if (type === 'candidates' && input.options.lawfulBasisConfirmed !== true) throw Errors.validation([{ path: 'options.lawfulBasisConfirmed', message: 'Confirm you may store these people’s details' }]);
-      let hrWorkspaceId = input.options.hrWorkspaceId;
-      if (type === 'employees' && hrWorkspaceId !== undefined) {
-        const { companyWide, hrWorkspaceIds } = await this.scope(tx);
-        if (hrWorkspaceId === null && !companyWide) throw Errors.forbidden('Only the Super Workspace can add people to the central group');
-        if (hrWorkspaceId && !companyWide && !hrWorkspaceIds.includes(hrWorkspaceId)) {
-          await this.audit.record(tx, { action: 'authz.denied', resourceType: 'import_job', resourceId: id, metadata: { permission: 'employees:create', reason: 'not_your_hr_workspace', hrWorkspaceId } });
-          throw Errors.forbidden('You can add people only to the HR Workspaces you run');
-        }
-        if (hrWorkspaceId && !(await tx.collection('hr_workspaces').exists({ id: hrWorkspaceId, status: 'active' }))) throw Errors.badRequest('unknown_hr_workspace', 'Choose an active HR Workspace');
-      } else hrWorkspaceId = undefined;
+      // HR Workspaces are a level of access, not a place: imported people are never put in one (2 December 2026, Kunal).
       const options: ImportOptions = {
         duplicates: input.options.duplicates, matchBy, addMissingValues: input.options.addMissingValues,
-        ...(hrWorkspaceId !== undefined ? { hrWorkspaceId } : {}),
         ...(type === 'candidates' ? { lawfulBasisConfirmed: true } : {}),
         ...((job.options as ImportOptions).list ? { list: (job.options as ImportOptions).list } : {}),
       };
@@ -377,7 +371,8 @@ export class DataImportService {
     for (const f of p.adapter.indexFields) idx.set(f, new Map());
     for (const r of rows) {
       for (const f of p.adapter.indexFields) {
-        const v = r.values[f];
+        // A person's name as the row writes it (first and last, or full name), for managers named in the same file.
+        const v = f === 'personName' ? [r.values.firstName, r.values.lastName].filter(Boolean).join(' ') || r.values.fullName : r.values[f];
         if (!v) continue;
         const keys = f === 'assetCodes' ? sheetList(v).map(lc) : f === 'phone' ? [v.replace(/\D/g, '').slice(-10)] : [lc(v)];
         for (const k of keys) if (k) idx.get(f)!.set(k, [...(idx.get(f)!.get(k) ?? []), r.row]);
@@ -434,15 +429,19 @@ export class DataImportService {
       if (!field.startsWith(CUSTOM_FIELD_PREFIX)) continue;
       const key = field.slice(CUSTOM_FIELD_PREFIX.length);
       const def = p.defs.get(key);
-      if (!def) { c.issues.push(issue(r, field, 'error', 'This custom field was removed or you can no longer fill it in', 'Map the column again')); continue; }
+      if (!def) { c.issues.push(issue(r, field, p.type === 'employees' ? 'warning' : 'error', 'This custom field was removed or you can no longer fill it in: left out', 'Map the column again')); continue; }
+      // Employees: a value a custom field cannot take is left out with a warning instead of stopping the row.
+      const before = c.issues.length;
       const v = this.customValue(p, r, field, def, c, customNeeds);
+      if (p.type === 'employees') for (let i = before; i < c.issues.length; i++) if (c.issues[i]!.level === 'error') c.issues[i] = { ...c.issues[i]!, level: 'warning', message: `${c.issues[i]!.message}: left out` };
       if (v !== undefined && v !== null) custom[key] = v;
     }
     // Required custom fields on a new record.
     if (!c.match) {
       for (const d of p.defs.values()) {
         if (!d.required || custom[d.key] !== undefined || (d.default_value !== null && d.default_value !== undefined)) continue;
-        c.issues.push(issue(r, `${CUSTOM_FIELD_PREFIX}${d.key}`, 'error', `${d.label} is required`, r.values[`${CUSTOM_FIELD_PREFIX}${d.key}`] === undefined ? `Add a ${d.label} column` : `Fill in ${d.label}`));
+        // Employees are imported without it and the field shows as missing (2 December 2026, Kunal: never stop me).
+        c.issues.push(issue(r, `${CUSTOM_FIELD_PREFIX}${d.key}`, p.type === 'employees' ? 'warning' : 'error', p.type === 'employees' ? `Missing mandatory field: ${d.label as string}` : `${d.label} is required`, r.values[`${CUSTOM_FIELD_PREFIX}${d.key}`] === undefined ? `Add a ${d.label} column` : `Fill in ${d.label}`));
       }
     }
     let rowDecision: string | null = null;
@@ -477,10 +476,11 @@ export class DataImportService {
       const { c, status, decision } = this.checkRow(p, mapped[i]!, file, stored[i]!.decision ?? null);
       const kinds = new Set<string>();
       for (const x of c.issues) {
+        // Counted whether the row stops or the value is left out and the row goes ahead (2 December 2026).
         if (/^(Missing mandatory field|Enter the|.* is required$)/.test(x.message)) kinds.add('missingMandatory');
-        else if (x.level === 'error' && kindOf.get(x.field) === 'email') kinds.add('invalidEmail');
-        else if (x.level === 'error' && kindOf.get(x.field) === 'phone') kinds.add('invalidPhone');
-        else if (x.level === 'error' && kindOf.get(x.field) === 'date') kinds.add('invalidDate');
+        else if (kindOf.get(x.field) === 'email') kinds.add('invalidEmail');
+        else if (kindOf.get(x.field) === 'phone') kinds.add('invalidPhone');
+        else if (kindOf.get(x.field) === 'date') kinds.add('invalidDate');
       }
       for (const k of kinds) checks[k as keyof typeof checks]++;
       summary[status === 'valid' ? 'valid' : status === 'warning' ? 'warnings' : status === 'error' ? 'errors' : 'duplicates']++;
@@ -603,7 +603,9 @@ export class DataImportService {
         const row = s.row as number;
         const ch = checks.get(row)!;
         const waits = ch.c.after.filter((a) => !created.has(a));
-        if (waits.length) {
+        // A row that waits for another (its manager) goes ahead once that row is done; when that row was not imported,
+        // the manager's name is kept as written instead (employees) or the row is not imported (other records).
+        if (waits.length && !(p.type === 'employees' && waits.every((a) => failedRows.has(a) || !mapped.has(a) || DONE.includes(stored.find((x) => x.row === a)?.status)))) {
           if (waits.some((a) => failedRows.has(a) || !mapped.has(a))) {
             pending.splice(i--, 1);
             progress = true;
@@ -636,6 +638,8 @@ export class DataImportService {
         }
         const action = !now.c.match ? 'create' : (now.decision as 'skip' | 'update' | 'create' | null) ?? 'skip';
         if (action === 'skip') {
+          // A skipped row is someone already in SampCrew: rows that name them as manager link to that record.
+          if (now.c.match?.recordId) created.set(row, now.c.match.recordId);
           await finishRow(row, { status: 'skipped', record_id: now.c.match?.recordId ?? null, record_label: now.c.match?.label ?? null }, 'skipped');
           continue;
         }
@@ -646,7 +650,7 @@ export class DataImportService {
             saveCustom: async (tx, recordId, creating) => {
               if (!Object.keys(now.custom).length) return;
               const values = this.resolveCustom(p, now.custom);
-              await this.customFields.save(IMPORT_TYPE_INFO[p.type].customFieldEntity!, recordId, values, { tx, creating });
+              await this.customFields.save(IMPORT_TYPE_INFO[p.type].customFieldEntity!, recordId, values, { tx, creating, skipRequired: p.type === 'employees' });
             },
           }, created));
           created.set(row, result.id);
@@ -790,7 +794,7 @@ export class DataImportService {
       id: job.id, number: job.number, type: job.type, status: job.status, fileName: job.file_name, fileSize: job.file_size, headers, sample: job.sample ?? [],
       rowCount: job.row_count, mapping: job.mapping ?? [], suggestions: fields ? suggestMapping(headers, fields) : [], options,
       summary: { ...emptySummary(job.row_count), ...(job.summary ?? {}) }, progress: { done: job.progress_done ?? 0, total: job.row_count },
-      createdFields: job.created_fields ?? [], createdBy: job.created_by_label ?? null, hrWorkspace: (hr?.name as string | undefined) ?? (options.hrWorkspaceId === null ? 'Central group' : null),
+      createdFields: job.created_fields ?? [], ignoredColumns: job.ignored_columns ?? [], createdBy: job.created_by_label ?? null, hrWorkspace: (hr?.name as string | undefined) ?? (options.hrWorkspaceId === null ? 'Central group' : null),
       createdAt: iso(job.created_at)!, validatedAt: iso(job.validated_at), startedAt: iso(job.started_at), finishedAt: iso(job.finished_at), error: job.error ?? null,
       undecided, list: options.list ?? null,
       can: {

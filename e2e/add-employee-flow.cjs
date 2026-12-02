@@ -141,6 +141,10 @@ async function signIn(b, email) {
     await d.getByText(/Linked to Sunita Patil/).first().waitFor({ timeout: 10000 }).catch((e) => fail(hr, e));
     await d.locator('input[name=hrManager]').fill('Priya Nair');
     await d.getByText(/Linked to Priya Nair/).first().waitFor({ timeout: 10000 }).catch((e) => fail(hr, e));
+    // A special tag from the Super Workspace's list (2 December 2026): it shows on the record and in the hierarchy.
+    await d.getByTestId('hire-tag-input').fill('Director');
+    await d.getByTestId('hire-tag-add').click();
+    await d.getByTestId('hire-tags').getByText('Director').first().waitFor({ timeout: 5000 }).catch((e) => fail(hr, e));
     await save(hr, '03-department-reporting', { el: d });
     await next('Compensation');
     // The new component is on the form, and a yearly fixed pay splits into Basic, HRA and Special Allowance.
@@ -194,6 +198,11 @@ async function signIn(b, email) {
     expect(mails.every((m) => (m.html_body ? m.html_body.includes(work) && /temporary password/i.test(m.text_body) : /^\[Removed after sending/.test(m.text_body))), 'the welcome email must give the sign-in name and the temporary password');
     ok(`added with all seven sections${docs ? ' and documents ticked' : ''}; the welcome email went to the work and personal email`);
 
+    expect((e.role_tags ?? []).some((x) => x.label === 'Director'), `special tag not saved: ${JSON.stringify(e.role_tags)}`);
+    expect(await db.collection('org_chart_nodes').findOne({ ...t, employee_id: e._id }), 'the new person has no box in the Organization Hierarchy');
+    expect(!e.hr_workspace_id, 'Add Employee put the person in an HR Workspace');
+    ok('the special tag was saved and the person has a box in the Organization Hierarchy');
+
     const html = mails.find((m) => m.to_email === work)?.html_body;
     if (SHOTS && html) {
       const mailPage = await (await b.newContext({ viewport: { width: 760, height: 900 }, deviceScaleFactor: 2 })).newPage();
@@ -238,9 +247,9 @@ async function signIn(b, email) {
     await owner.waitForURL(/\/imports\/[0-9a-f-]{36}$/, { timeout: 20000 }).catch((err) => fail(owner, err));
     await owner.getByText('Match your columns').first().waitFor({ timeout: 15000 });
     for (const btn of await owner.locator('[data-testid^="confirm-"]').all()) await btn.click().catch(() => {});
-    // The unknown column (T-shirt Size) is left out: the check counts it as a column not imported.
-    await owner.getByTestId('new-column-13').getByRole('button', { name: 'Ignore' }).click();
-    await owner.getByTestId('hr-workspace').selectOption('central').catch(() => {});
+    // An unknown column (T-shirt Size) becomes a new field by itself; here it is left out, so the check counts it as a
+    // column not imported.
+    await owner.getByTestId('map-13').selectOption('__ignore__');
     await save(owner, '10-import-mapping');
     await owner.getByTestId('check-rows').click();
     await owner.getByTestId('import-summary').waitFor({ timeout: 30000 }).catch((err) => fail(owner, err));
@@ -261,8 +270,21 @@ async function signIn(b, email) {
     const rahul = await db.collection('employees').findOne({ ...t, employee_code: code(3) });
     expect(rahul?.current_manager_employee_id === kabir._id, 'the manager named from the same file was not linked');
     expect(await db.collection('employee_compensations').findOne({ ...t, employee_id: kabir._id }), 'the imported salary was not saved');
-    expect(!(await db.collection('employees').findOne({ ...t, employee_code: code(4) })), 'the row with an invalid email was imported');
+    // An invalid email no longer stops the row (2 December 2026): Meera is imported and the email is left out.
+    const meera = await db.collection('employees').findOne({ ...t, employee_code: code(4) });
+    expect(meera && !meera.work_email, `the row with an invalid email: ${JSON.stringify(meera && { work_email: meera.work_email })}`);
     ok('the import checked the file, linked managers by name and saved the salary columns');
+
+    // Export all details: every stored field, salary included, in the Import employees columns (2 December 2026).
+    const full = await owner.request.get(BASE + `/employees-export?q=${encodeURIComponent(code(1))}&full=1`);
+    const fullCsv = await full.text();
+    expect(full.status() === 200, `full export: ${full.status()} ${fullCsv.slice(0, 200)}`);
+    const [head, kabirRow] = fullCsv.replace(/^\ufeff/, '').split('\r\n');
+    expect(/Employee ID/.test(head) && /Basic Pay \(monthly\)/.test(head) && /CTC \(yearly\)/.test(head) && /Personal email/.test(head), `full export headings: ${head.slice(0, 300)}`);
+    expect(kabirRow && kabirRow.includes(code(1)) && kabirRow.includes('40000.00') && kabirRow.includes('Sunita Patil'), `full export row: ${kabirRow}`);
+    const fullX = await owner.request.get(BASE + `/employees-export?format=xlsx&full=1`);
+    expect(fullX.status() === 200 && /spreadsheetml/.test(fullX.headers()['content-type'] ?? ''), `full Excel export: ${fullX.status()}`);
+    ok('Export all details carries the salary, managers and personal details');
 
     const invite = owner.getByTestId('invite-imported');
     await invite.getByTestId('invite-people').waitFor({ timeout: 15000 }).catch((err) => fail(owner, err));
@@ -271,8 +293,8 @@ async function signIn(b, email) {
     await invite.getByTestId('send-invitations').click();
     await invite.getByTestId('invite-result').waitFor({ timeout: 30000 }).catch((err) => fail(owner, err));
     const result = await invite.getByTestId('invite-result').textContent();
-    // Rahul has no personal email, so "both" cannot reach him: two sent, one not.
-    expect(/2 invitations sent, 1 not sent/.test(result), `invite result: ${result}`);
+    // Rahul has no personal email and Meera no work email, so "both" cannot reach them: two sent, two not.
+    expect(/2 invitations sent, 2 not sent/.test(result), `invite result: ${result}`);
     const invited = await db.collection('employee_invitations').countDocuments({ ...t, employee_id: { $in: [kabir._id, zoya._id] } });
     expect(invited === 2, `expected 2 invitations, saw ${invited}`);
     await save(owner, '13-invitations-sent', { el: invite });

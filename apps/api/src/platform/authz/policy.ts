@@ -9,7 +9,11 @@ export interface GrantConstraints {
   legalEntityIds?: string[];
   departmentIds?: string[];
   locationIds?: string[];
-  /** HR Workspace Admins: only the people in these HR Workspaces (employees whose hr_workspace_id is one of them). */
+  /**
+   * The HR Workspaces an HR Workspace admin runs. Since 2 December 2026 (Kunal) this no longer limits which people they
+   * see or act on: HR Workspaces are a level of access, not a place, so every HR Workspace works with every employee.
+   * It still says which HR Workspace's switches (Workspace Permissions, field rules, features) apply to them.
+   */
   hrWorkspaceIds?: string[];
 }
 
@@ -67,13 +71,7 @@ export interface ResourceAttributes {
 
 export type Decision = { allowed: true; via: Grant } | { allowed: false; reason: 'no_grant' | 'mfa_required' | 'out_of_scope' };
 
-const NOBODY: HrWorkspacePeople = { employeeIds: new Set(), membershipIds: new Set() };
-
 function withinConstraints(subject: Subject, c: GrantConstraints, r: ResourceAttributes): boolean {
-  if (c.hrWorkspaceIds?.length) {
-    const people = subject.hrWorkspacePeople?.(c.hrWorkspaceIds) ?? NOBODY;
-    if (!((r.employeeId && people.employeeIds.has(r.employeeId)) || (r.membershipId && people.membershipIds.has(r.membershipId)))) return false;
-  }
   if (c.legalEntityIds?.length && !(r.legalEntityId && c.legalEntityIds.includes(r.legalEntityId))) return false;
   if (c.departmentIds?.length && !(r.departmentId && subject.departmentSubtree(c.departmentIds).has(r.departmentId))) return false;
   if (c.locationIds?.length && !(r.locationId && c.locationIds.includes(r.locationId))) return false;
@@ -151,11 +149,6 @@ export function scopePredicate(
   const clauses = grants.map((g) => {
     const parts: string[] = [];
     const c = g.constraints;
-    if (c.hrWorkspaceIds?.length) {
-      const people = subject.hrWorkspacePeople?.(c.hrWorkspaceIds) ?? NOBODY;
-      const byMembership = `${cols.membershipId} = any(${p([...people.membershipIds])}::uuid[])`;
-      parts.push(cols.employeeId ? `(${byMembership} or ${cols.employeeId} = any(${p([...people.employeeIds])}::uuid[]))` : byMembership);
-    }
     if (c.legalEntityIds?.length) parts.push(`${cols.legalEntityId} = any(${p(c.legalEntityIds)}::uuid[])`);
     if (c.departmentIds?.length) parts.push(`${cols.departmentId} = any(${p([...subject.departmentSubtree(c.departmentIds)])}::uuid[])`);
     if (c.locationIds?.length) parts.push(`${cols.locationId} = any(${p(c.locationIds)}::uuid[])`);
@@ -202,11 +195,6 @@ export function scopeFilter(
   const clauses = grants.map((g) => {
     const parts: Record<string, unknown>[] = [];
     const c = g.constraints;
-    if (c.hrWorkspaceIds?.length) {
-      const people = subject.hrWorkspacePeople?.(c.hrWorkspaceIds) ?? NOBODY;
-      const byMembership = anyOf(fields.membershipId, people.membershipIds);
-      parts.push(fields.employeeId ? { $or: [byMembership, anyOf(fields.employeeId, people.employeeIds)] } : byMembership);
-    }
     if (c.legalEntityIds?.length) parts.push(anyOf(fields.legalEntityId, c.legalEntityIds));
     if (c.departmentIds?.length) parts.push(anyOf(fields.departmentId, subject.departmentSubtree(c.departmentIds)));
     if (c.locationIds?.length) parts.push(anyOf(fields.locationId, c.locationIds));

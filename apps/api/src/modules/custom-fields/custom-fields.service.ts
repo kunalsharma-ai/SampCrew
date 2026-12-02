@@ -390,7 +390,7 @@ export class CustomFieldsService {
    * Saves values for one record. Only fields the member may change are accepted; a required field must have a value
    * (its default when it was never filled in). Values of fields not named stay as they are.
    */
-  async save(entity: CustomFieldEntity, recordId: string, values: Record<string, unknown>, opts: { tx?: TenantTx; creating?: boolean } = {}) {
+  async save(entity: CustomFieldEntity, recordId: string, values: Record<string, unknown>, opts: { tx?: TenantTx; creating?: boolean; skipRequired?: boolean } = {}) {
     const run = async (tx: TenantTx) => {
       const a = await this.access(tx, entity, recordId);
       const defs = (await withListOptions(tx, await tx.collection('custom_fields').find({ entity, archived_at: null, enabled: true }))).filter(a.applies);
@@ -412,8 +412,9 @@ export class CustomFieldsService {
         writes.push({ d, value: r.value });
       }
       // Required fields the member can fill in must not end up empty.
+      // An employee import adds people without a required field and shows it as missing (skipRequired).
       for (const d of defs) {
-        if (!d.required || !this.editable(d, a)) continue;
+        if (opts.skipRequired || !d.required || !this.editable(d, a)) continue;
         const w = writes.find((x) => x.d.id === d.id);
         const now = w ? w.value : existing.get(d.id)?.value ?? (opts.creating ? d.default_value : undefined);
         if ((now === undefined || now === null || now === '' || now === false || (Array.isArray(now) && !now.length)) && (opts.creating || w || values[d.key] !== undefined || existing.has(d.id) === false)) {

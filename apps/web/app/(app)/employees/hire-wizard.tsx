@@ -1,4 +1,5 @@
 'use client';
+import { MAX_ROLE_TAGS, roleKindOf, ROLE_TAG_STYLE, type RoleTagKind } from '@crew/contracts';
 import { ADULT_AGE, addYears, ageOn, checkFieldValue, DOCUMENT_CATEGORIES, dateOfBirthError, dateOfBirthRange, designationLibrary, earliestJoining, isMinorOn, MIN_WORKING_AGE,  phoneError, missingEmployeeFields, resolveEmployeeForm, workEmailDomainError, type CustomFieldDefinition, type EmployeeFormFieldKey, type EmployeeFormSettings,
   blankBreakup, compensationTotals, DEFAULT_COMPENSATION_SETTINGS, HIRE_GENDER_OPTIONS, HIRE_SECTIONS, hireSectionOf, INVITE_DELIVERY_LABEL, matchPersonByName, moneyLabel, payWindowLabel, timingLabel, toMinor, weekdaysLabel, WORK_ARRANGEMENT_LABEL,
   type CompensationLineInput, type CompensationSettings, type InviteDelivery, type PersonOption, type WorkArrangement } from '@crew/contracts';
@@ -37,7 +38,7 @@ const FIELD_STEP: Record<string, number> = {
   inviteToCrew: 5, loginMode: 5, initialPassword: 5, defaultShiftId: 5, attendanceEnrolments: 5, onboardingTemplateId: 5, membershipId: 5, schedule: 5, 'schedule.homeDays': 5, access: 5,
   invitation: 6, deliverTo: 6,
 };
-const EMPLOYEE_FIELDS = ['firstName', 'lastName', 'preferredName', 'workEmail', 'personalEmail', 'phone', 'officePhone', 'dateOfBirth', 'gender', 'dateOfJoining', 'legalEntityId', 'employmentType', 'designationId', 'grade', 'locationId', 'hrWorkspaceId'];
+const EMPLOYEE_FIELDS = ['firstName', 'lastName', 'preferredName', 'workEmail', 'personalEmail', 'phone', 'officePhone', 'dateOfBirth', 'gender', 'dateOfJoining', 'legalEntityId', 'employmentType', 'designationId', 'grade', 'locationId'];
 const CATEGORY_LABEL: Record<string, string> = { id_proof: 'ID proof', address_proof: 'Address proof', contract: 'Contract', offer_letter: 'Offer letter', policy: 'Policy', certificate: 'Certificate', tax: 'Tax', other: 'Other' };
 const TYPE_LABEL: Record<string, string> = { full_time: 'Full time', part_time: 'Part time', contract: 'Contract', intern: 'Intern', temporary: 'Temporary' };
 const MAX_UPLOAD = 10 * 1024 * 1024;
@@ -93,10 +94,13 @@ interface Props {
   /** Available assets, when this person may hand them over; null hides the picker. */
   availableAssets?: AssetOption[] | null;
   /**
-   * HR Workspaces the new person can be added to. `central` is whether the company's central group is one of the
-   * choices (only for company-wide admins); null hides the choice (the company has no HR Workspaces).
+   * The HR Workspace whose own field rules apply to the person adding (an HR Workspace admin's), or null for the
+   * company form. Nobody is asked which HR Workspace a new person belongs to (2 December 2026, Kunal): every HR and
+   * Super Workspace sees every employee.
    */
-  hrWorkspaces?: { options: { id: string; name: string }[]; central: boolean } | null;
+  formPlace?: string | null;
+  /** Special tags (Founder, CEO, Managing Director...): the company's list, and whether only listed tags may be given. */
+  tagSetup?: { catalogue: { label: string; kind: RoleTagKind }[]; listOnly: boolean } | null;
   /** Giving workspace access with the login; null: the login gets Employee Workspace access. */
   accessChoice?: { canGiveSuper: boolean; hrWorkspaces: { id: string; name: string }[] } | null;
   /** Set when the plan's Employee Workspaces are all in use: why a login cannot be made now. */
@@ -124,7 +128,7 @@ export function HireWizard(p: Props) {
   const router = useRouter();
   const today = new Date().toISOString().slice(0, 10);
   const blank = (): DraftData => ({
-    dateOfJoining: today, legalEntityId: p.entities[0]?.id ?? '', hrWorkspaceId: p.hrWorkspaces && !p.hrWorkspaces.central ? (p.hrWorkspaces.options[0]?.id ?? '') : '', employmentType: 'full_time', probationMonths: 6,
+    dateOfJoining: today, legalEntityId: p.entities[0]?.id ?? '', employmentType: 'full_time', probationMonths: 6, roleTags: [],
     onboardingTemplateId: p.templates.find((t) => t.isDefault)?.id ?? '', loginMode: p.loginsFull ? 'none' : 'welcome', deliverTo: 'work', joinedAs: 'new_joiner',
     payDayFrom: (p.salary ?? DEFAULT_COMPENSATION_SETTINGS).payDayFrom, payDayTo: (p.salary ?? DEFAULT_COMPENSATION_SETTINGS).payDayTo, arrangement: 'office',
   });
@@ -195,7 +199,7 @@ export function HireWizard(p: Props) {
   const rules = useMemo(() => new Map((p.employeeForm?.resolved ?? resolveEmployeeForm({ fields: {} })).map((r) => [r.key, r])), [p.employeeForm]);
   // Field rules of the HR Workspace the person joins (Workspaces > Field management, 30 November 2026): hidden, required
   // or locked there. A locked field is filled by the Super Workspace only, so an HR Workspace does not see it here.
-  const place = p.employeeForm?.workspaceRules?.[str(v.hrWorkspaceId)] ?? p.employeeForm?.workspaceRules?.all;
+  const place = (p.formPlace ? p.employeeForm?.workspaceRules?.[p.formPlace] : undefined) ?? p.employeeForm?.workspaceRules?.all;
   const superFills = Boolean(p.accessChoice?.canGiveSuper);
   const stateOf = (k: EmployeeFormFieldKey) => place?.[k];
   const show = (k: EmployeeFormFieldKey) => (stateOf(k) ? stateOf(k) !== 'hidden' && (stateOf(k) !== 'locked' || superFills) : (rules.get(k)?.visible ?? true));
@@ -212,7 +216,7 @@ export function HireWizard(p: Props) {
   const extraFields = useMemo(() => (p.hireFields ?? []).filter((f) => f.enabled && !f.archivedAt && f.type !== 'file'), [p.hireFields]);
   const extraValues: Record<string, unknown> = (() => { try { return JSON.parse(str(v.customFields) || '{}') as Record<string, unknown>; } catch { return {}; } })();
   const setExtra = (key: string, val: unknown) => { set('customFields', JSON.stringify({ ...extraValues, [key]: val })); setErrors((e) => (e[`customFields.${key}`] ? { ...e, [`customFields.${key}`]: '' } : e)); };
-  const set = (k: string, val: string | number | boolean | null) => {
+  const set = (k: string, val: DraftData[string]) => {
     setV((cur) => {
       const next = { ...cur, [k]: val };
       // Someone already working here usually needs no joining checklist; a new joiner gets the default again.
@@ -437,6 +441,8 @@ export function HireWizard(p: Props) {
     if (dept) employee.departmentId = dept.id; else if (departmentText) employee.departmentName = departmentText;
     if (managerPick.person) employee.managerEmployeeId = managerPick.person.id; else if (str(v.manager).trim()) employee.managerName = str(v.manager).trim();
     if (hrPick.person) employee.hrManagerEmployeeId = hrPick.person.id; else if (str(v.hrManager).trim()) employee.hrManagerName = str(v.hrManager).trim();
+    const tags = tagsOf(v.roleTags);
+    if (tags.length) employee.roleTags = tags;
     if (hasSalary) {
       employee.compensation = {
         currency: salary.currency, effectiveFrom: str(v.salaryFrom) || str(v.dateOfJoining) || today, payDayFrom: Number(v.payDayFrom) || salary.payDayFrom, payDayTo: Number(v.payDayTo) || salary.payDayTo,
@@ -767,16 +773,6 @@ export function HireWizard(p: Props) {
             {show('legalEntityId') && <Field style={ord('legalEntityId')} help={info('legalEntityId')} label={lab('legalEntityId', 'Legal entity')} required={req('legalEntityId')} hint={ruleHint('legalEntityId')} error={errors.legalEntityId}>
               {(f) => <Select {...f} name="legalEntityId" value={entity} onChange={(e) => set('legalEntityId', e.target.value)}>{p.entities.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select>}
             </Field>}
-            {p.hrWorkspaces && (p.hrWorkspaces.options.length > 0 || !p.hrWorkspaces.central) && (
-              <Field label="HR Workspace" hint="The department, branch or region that looks after this person. Its admins manage them, and they get only the modules it holds.">
-                {(f) => (
-                  <Select {...f} name="hrWorkspaceId" value={str(v.hrWorkspaceId)} onChange={(e) => set('hrWorkspaceId', e.target.value)}>
-                    {p.hrWorkspaces!.central && <option value="">Central group (run by the company)</option>}
-                    {p.hrWorkspaces!.options.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-                  </Select>
-                )}
-              </Field>
-            )}
             {show('designationId') && <Field style={ord('designationId')} help={info('designationId')}
               label={lab('designationId', 'Designation')}
               required={req('designationId')}
@@ -892,6 +888,7 @@ export function HireWizard(p: Props) {
               hint={hrPick.person ? `Linked to ${legalOf(hrPick.person.id)} (${hrPick.person.code}). Questions from the welcome email go to them` : str(v.hrManager).trim() ? (hrPick.ambiguous.length > 1 ? 'More than one person has this name: add their employee ID' : 'Not in SampCrew yet: the name is kept as written') : ruleHint('hrManager') ?? 'The HR person who looks after them'}>
               {(f) => <Input {...f} name="hrManager" list="hire-people" autoComplete="off" maxLength={160} placeholder={ph('hrManager', 'e.g. Meera Iyer')} value={str(v.hrManager)} onChange={(e) => { set('hrManager', e.target.value); setErrors((er) => ({ ...er, hrManagerName: '' })); }} data-testid="hire-hr-manager" />}
             </Field>}
+            {p.tagSetup && <TagPicker setup={p.tagSetup} value={tagsOf(v.roleTags)} error={errors.roleTags} onChange={(t) => { set('roleTags', t); setErrors((er) => ({ ...er, roleTags: '' })); }} />}
             {extraBlock('Department & reporting')}
           </>
         )}
@@ -1054,6 +1051,7 @@ export function HireWizard(p: Props) {
               ['Location', str(v.locationId) ? lookup(locations, v.locationId) : null],
               ['Reporting manager', str(v.manager).trim() ? (managerPick.person ? `${legalOf(managerPick.person.id)} (${managerPick.person.code})` : `${str(v.manager).trim()} (as written)`) : null],
               ['HR manager', str(v.hrManager).trim() ? (hrPick.person ? `${legalOf(hrPick.person.id)} (${hrPick.person.code})` : `${str(v.hrManager).trim()} (as written)`) : null],
+              ['Special tags', tagsOf(v.roleTags).map((t) => t.label).join(', ') || null],
             ]} />
             <ReviewCard title="Compensation" icon={Wallet} onEdit={() => setStep(3)} testId="review-compensation" rows={hasSalary ? [
               ['Annual CTC', moneyLabel(salaryTotals.ctcAnnual, salary.currency)], ['Gross a month', moneyLabel(salaryTotals.grossMonthly, salary.currency)],
@@ -1091,5 +1089,63 @@ export function HireWizard(p: Props) {
         )}
       </form>
     </Dialog>
+  );
+}
+
+type HireTag = { label: string; kind: RoleTagKind };
+/** The tags kept in a draft, as tags (older drafts have none). */
+const tagsOf = (raw: unknown): HireTag[] => (Array.isArray(raw) ? (raw as HireTag[]).filter((t) => t && typeof t.label === 'string' && t.label.trim()) : []);
+
+/**
+ * Special tags while adding someone (2 December 2026, Kunal): Founder, CEO, Managing Director, Director... Up to three,
+ * shown next to their name everywhere and used for their box in the Organization Hierarchy. Pick from the company's
+ * list or type a new one (the Super Workspace; it joins the list).
+ */
+function TagPicker({ setup, value, error, onChange }: { setup: NonNullable<Props['tagSetup']>; value: HireTag[]; error?: string; onChange: (t: HireTag[]) => void }) {
+  const [text, setText] = useState('');
+  const [note, setNote] = useState<string | null>(null);
+  const add = (raw: string) => {
+    const label = raw.replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (!label) return;
+    if (value.some((t) => t.label.toLowerCase() === label.toLowerCase())) { setText(''); return; }
+    if (value.length >= MAX_ROLE_TAGS) { setNote(`Up to ${MAX_ROLE_TAGS} tags`); return; }
+    const listed = setup.catalogue.find((c) => c.label.toLowerCase() === label.toLowerCase());
+    if (!listed && setup.listOnly) { setNote('Pick a tag from your Super Workspace’s list'); return; }
+    onChange([...value, listed ? { label: listed.label, kind: listed.kind } : { label, kind: roleKindOf(label) ?? 'member' }]);
+    setText('');
+    setNote(null);
+  };
+  const quick = setup.catalogue.filter((c) => !value.some((t) => t.label.toLowerCase() === c.label.toLowerCase())).slice(0, 8);
+  return (
+    <Field label="Special tag / designation" error={error || note || undefined}
+      hint="For leaders and key people: Founder, CEO, Managing Director, Director. Up to three; they show next to the name everywhere and place them in the Organization Hierarchy.">
+      {(f) => (
+        <div className="grid gap-2" data-testid="hire-tags">
+          {value.length > 0 && (
+            <ul className="flex flex-wrap gap-1.5" aria-label="Tags given">
+              {value.map((t) => (
+                <li key={t.label} className="inline-flex max-w-full items-center gap-1 rounded-full border border-accent/40 bg-accent-subtle px-2.5 py-0.5 text-xs font-medium text-accent">
+                  <span className="truncate">{t.label}</span>
+                  <span className="text-[0.625rem] text-fg-muted">{ROLE_TAG_STYLE[t.kind]?.label}</span>
+                  <button type="button" className="ml-0.5 rounded-full p-0.5 hover:bg-accent/10" aria-label={`Remove ${t.label}`} onClick={() => onChange(value.filter((x) => x.label !== t.label))}><X className="size-3" aria-hidden /></button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex min-w-0 gap-2">
+            <Input {...f} className="min-w-0 flex-1" list="hire-tag-list" autoComplete="off" maxLength={40} placeholder="e.g. Founder" value={text} disabled={value.length >= MAX_ROLE_TAGS} data-testid="hire-tag-input"
+              onChange={(e) => { setText(e.target.value); setNote(null); }}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add(text); } }} />
+            <Button type="button" variant="secondary" size="sm" className="shrink-0" onClick={() => add(text)} disabled={!text.trim() || value.length >= MAX_ROLE_TAGS} data-testid="hire-tag-add"><Plus className="size-3.5" aria-hidden /> Add</Button>
+          </div>
+          <datalist id="hire-tag-list">{setup.catalogue.map((c) => <option key={c.label} value={c.label} />)}</datalist>
+          {quick.length > 0 && value.length < MAX_ROLE_TAGS && (
+            <div className="flex flex-wrap gap-1.5" aria-label="Quick picks">
+              {quick.map((c) => <button key={c.label} type="button" onClick={() => add(c.label)} className="rounded-full border border-border px-2.5 py-0.5 text-xs text-fg-muted hover:border-accent hover:text-accent">+ {c.label}</button>)}
+            </div>
+          )}
+        </div>
+      )}
+    </Field>
   );
 }
