@@ -31,7 +31,7 @@ if (!PASSWORD) throw new Error('Set CREW_DEMO_PASSWORD (source .env)');
 const SHOTS = process.env.MOBILE_SHOTS;
 const EMPLOYEE = 'operator2@demo.crew.local';
 /** How long a Super Workspace change may take to show on an open phone (the phone checks about every 10 s). */
-const LIVE_MS = 35_000;
+const LIVE_MS = 50_000; // the phone checks every 30 s (ACCESS_POLL_MS), then refetches
 
 const ok = (m) => console.log(`ok - ${m}`);
 const errs = [];
