@@ -144,6 +144,17 @@ function leaveDay() {
     await sup.getByRole('button', { name: 'Expand sidebar' }).click();
     await sup.getByRole('button', { name: 'Collapse sidebar' }).waitFor();
     // The link's name carries its unread marker once a leave notice arrives ("Leave 1 unread notification").
+    // With only "My leave" in it, the Leave Management group shows as one link named Leave Management.
+    const leaveLink = sup.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^(My leave|Leave Management)( \d+ unread notifications?)?$/ });
+    if (!(await leaveLink.isVisible())) await sup.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Leave Management/ }).first().click();
+    const leaveName = (await leaveLink.first().innerText()).trim().startsWith('My leave') ? 'My leave' : 'Leave Management';
+    await leaveLink.first().hover();
+    await sup.getByRole('button', { name: `Add ${leaveName} to favourites` }).click();
+    const favs = sup.getByRole('list', { name: 'Favourites' });
+    await favs.getByRole('link', { name: leaveName }).waitFor();
+    await sup.waitForTimeout(500);
+    await sup.reload();
+    await favs.getByRole('link', { name: leaveName }).waitFor();
     // Leave Management with one page shows as a single "Leave Management" link (it opens My leave).
     const nav = sup.getByRole('navigation', { name: 'Main' });
     let leaveName = 'My leave';

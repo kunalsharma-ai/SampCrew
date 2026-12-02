@@ -1,4 +1,4 @@
-import { type CustomFieldDefinition, EMPLOYEE_COLUMNS_CATALOGUE, EMPLOYEE_SORTS, type SavedView, type ViewState, type WorkspaceLimits, workspaceLimitMessage } from '@crew/contracts';
+import { type CustomFieldDefinition, EMPLOYEE_COLUMNS_CATALOGUE, EMPLOYEE_SORTS, type EmployeeFilterCounts, type EmployeeFilterDropdown, type EmployeeFiltersView, FILTER_OPTION_ID, pickedOption, type SavedView, type ViewState, type WorkspaceLimits, workspaceLimitMessage } from '@crew/contracts';
 import { PageHeader } from '@crew/ui';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
@@ -25,7 +25,7 @@ export const metadata: Metadata = { title: 'Employees' };
 
 const BULK_TYPES: string[] = ['short_text', 'number', 'decimal', 'date', 'dropdown', 'radio', 'yes_no', 'email', 'phone', 'url', 'currency'];
 const STATUSES = ['pre_boarding', 'probation', 'active', 'notice', 'exited'];
-type Search = { create?: string; q?: string; status?: string; departmentId?: string; importId?: string; cursor?: string; sort?: string; dir?: string; cols?: string; density?: string; view?: string };
+type Search = { create?: string; q?: string; status?: string; departmentId?: string; staff?: string; dept?: string; level?: string; importId?: string; cursor?: string; sort?: string; dir?: string; cols?: string; density?: string; view?: string };
 
 /** The table state lives in the address bar, so a view can be bookmarked, shared and restored after a reload. */
 function stateFrom(sp: Search): ViewState {
@@ -34,6 +34,11 @@ function stateFrom(sp: Search): ViewState {
   if (sp.status && STATUSES.includes(sp.status)) filters.status = sp.status;
   if (sp.departmentId && /^[0-9a-f-]{36}$/.test(sp.departmentId)) filters.departmentId = sp.departmentId;
   if (sp.importId && /^[0-9a-f-]{36}$/.test(sp.importId)) filters.importId = sp.importId;
+  // Employees list filters (1 December 2026): the option chosen in each dropdown; missing means the dropdown's default.
+  for (const k of ['staff', 'dept', 'level'] as const) {
+    const v = sp[k];
+    if (v && (v === 'all' || FILTER_OPTION_ID.test(v))) filters[k] = v;
+  }
   const cols = (sp.cols ?? '').split(',').filter((c) => (EMPLOYEE_COLUMNS_CATALOGUE as readonly string[]).includes(c));
   return {
     filters,
@@ -53,8 +58,15 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
   if (def && Object.keys(sp).length === 0) redirect(viewUrl(def.state, def.id));
 
   const state = stateFrom(sp);
+  const filterSetup = await loadOptional<EmployeeFiltersView>('/employee-filters');
+  const dropdowns = filterSetup?.dropdowns ?? [];
+  const picked = Object.fromEntries(dropdowns.map((d) => [d.key, pickedOption(d, state.filters[d.param])])) as Record<EmployeeFilterDropdown, string>;
   const qs = new URLSearchParams({ limit: '50', sort: state.sort!, dir: state.dir! });
   for (const [k, v] of Object.entries(state.filters)) qs.set(k, v);
+  if (dropdowns.length) {
+    for (const d of dropdowns) qs.set(d.param, picked[d.key]);
+    qs.set('facets', 'true');
+  }
   if (sp.cursor) qs.set('cursor', sp.cursor.slice(0, 200));
 
   const canHire = can(me, 'employees:create');
@@ -64,7 +76,7 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
   const canOpenBalances = canHire && me.features.includes('leave') && can(me, 'leave:approve');
   const canHandOver = canHire && me.features.includes('asset_management') && can(me, 'assets:create');
   const [page, departments, entities, locations, designations, managers, templates, drafts, structures, shifts, devices, policies, freeAssets, spaces, limits] = await Promise.all([
-    load<Page<Employee> & { total?: number }>(`/employees?${qs}`),
+    load<Page<Employee> & { total?: number; facets?: EmployeeFilterCounts }>(`/employees?${qs}`),
     loadOptional<Department[]>('/org/departments'),
     loadOptional<LegalEntity[]>('/org/legal-entities'),
     loadOptional<Location[]>('/org/locations'),
@@ -126,6 +138,7 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
         { label: 'Workforce Universe', href: '/insights/universe', icon: 'orbit', permission: 'employees:read', feature: 'workforce_universe' },
       ])} />
       <EmployeesView
+        listFilters={{ dropdowns, picked, counts: page.facets ?? null, canEdit: !!filterSetup?.canEdit }}
         page={page}
         state={state}
         cursor={sp.cursor ?? null}

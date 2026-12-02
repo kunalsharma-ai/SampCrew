@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { CENTRAL_GROUP } from './attendance-overview';
 import { FORMS_SWITCH } from './forms';
 import { HIERARCHY_SWITCH } from './org-hierarchy';
+import { EMPLOYEE_FILTERS_SWITCH } from './employee-filters';
 import { POLICIES_SWITCH, POLICY_CONCERNS_SWITCH, POLICY_REPORTS_SWITCH } from './hr-policies';
 import { DELETE_AREA_LIST, deleteSwitchKey } from './delete-permissions';
 
@@ -25,6 +26,8 @@ export const ADMIN_SWITCHES = {
   emailTemplates: 'admin.email_templates',
   /** Organization Hierarchy and role tags (1 December 2026). */
   hierarchy: HIERARCHY_SWITCH,
+  /** Employees list filters (1 December 2026). */
+  employeeFilters: EMPLOYEE_FILTERS_SWITCH,
 } as const;
 export type AdminSwitch = (typeof ADMIN_SWITCHES)[keyof typeof ADMIN_SWITCHES];
 
@@ -32,7 +35,7 @@ export const ADMIN_AREA_GROUPS = ['requests_forms', 'design', 'time', 'pay_learn
 export type AdminAreaGroup = (typeof ADMIN_AREA_GROUPS)[number];
 export const ADMIN_AREA_GROUP_LABEL: Record<AdminAreaGroup, string> = {
   requests_forms: 'Requests and forms',
-  design: 'Dashboards, emails and hierarchy',
+  design: 'Dashboards, emails, hierarchy and lists',
   time: 'Attendance, holidays and leave',
   pay_learning: 'Salary and learning',
   compliance: 'HR policies and compliance',
@@ -98,6 +101,12 @@ export const ADMIN_AREAS: readonly AdminAreaDef[] = [
     key: 'hierarchy', title: 'Organization Hierarchy and role tags', group: 'design', features: [], href: '/organization-hierarchy',
     description: 'Build the company tree everyone sees (founders, CEO, directors, departments, managers and employees) and give people role tags such as "Sales Manager" or "Director of IT".',
     hrSwitch: ADMIN_SWITCHES.hierarchy,
+  },
+  {
+    key: 'employee_filters', title: 'Employees list filters', group: 'design', features: [], href: '/settings/employee-filters',
+    description: 'The staff status, department and workspace dropdowns on the Employees list: rename, hide, reorder, add and delete options and choose what each one shows.',
+    links: [{ label: 'Employees list', href: '/employees' }],
+    hrSwitch: ADMIN_SWITCHES.employeeFilters,
   },
   {
     key: 'holidays', title: 'Holidays and weekly offs', group: 'time', features: ['attendance_basic', 'leave'], href: '/attendance/schedule',

@@ -1,7 +1,7 @@
 'use client';
-import type { CustomFieldDefinition, SavedView, ViewState } from '@crew/contracts';
-import { Alert, Avatar, Button, Card, type DataColumn, DataTable, EmptyState, Input, Select, buttonClass } from '@crew/ui';
-import { Contact, Copy, Download, FilePen, Search, Trash2, UserPlus } from 'lucide-react';
+import type { CustomFieldDefinition, EmployeeFilterCounts, EmployeeFilterDropdown, EmployeeFilterDropdownView, SavedView, ViewState } from '@crew/contracts';
+import { Alert, Avatar, Button, Card, type DataColumn, DataTable, EmptyState, Input, buttonClass } from '@crew/ui';
+import { Contact, Copy, Download, FilePen, Search, SlidersHorizontal, Trash2, UserPlus, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
@@ -20,6 +20,7 @@ import type { CompensationSettings, EmployeeFormSettings } from '@crew/contracts
 import type { AssignOptions } from '../onboarding-documents/types';
 import { type AssetOption, type EmployeeDraft, HIRE_STEPS, HireWizard, type LeavePolicyOption } from './hire-wizard';
 import { EmployeeStatus } from './status';
+import { FilterMenu } from './filter-menu';
 import { DEFAULT_COLUMNS, viewUrl } from './view-url';
 
 export type { EmployeeDraft };
@@ -52,7 +53,18 @@ const COLUMNS: DataColumn<Employee>[] = [
   { key: 'workspace', label: 'Assigned workspace', render: (e) => muted(e.hrWorkspaceName ?? 'Central group') },
 ];
 
+/** The Employees list filters (staff status, department, workspace) with the choice of each and per-option counts. */
+export interface ListFilters {
+  dropdowns: EmployeeFilterDropdownView[];
+  picked: Record<EmployeeFilterDropdown, string>;
+  counts: EmployeeFilterCounts | null;
+  canEdit: boolean;
+}
+
+const LEGACY_STATUS: Record<string, string> = { pre_boarding: 'Joining soon', probation: 'On probation', active: 'Confirmed', notice: 'Serving notice', exited: 'Left' };
+
 interface Props {
+  listFilters: ListFilters;
   page: Page<Employee> & { total?: number };
   state: ViewState;
   cursor: string | null;
@@ -107,7 +119,19 @@ export function EmployeesView(props: Props) {
   // Every change keeps the active view selected; the menu shows when it no longer matches what is saved.
   const go = (patch: Partial<ViewState>) => router.push(viewUrl({ ...state, ...patch }, props.activeViewId));
   const filter = (patch: Record<string, string>) => go({ filters: { ...filters, ...patch } });
-  const exportQs = new URLSearchParams({ ...Object.fromEntries(Object.entries(filters).filter(([, v]) => v)), sort: state.sort ?? 'name', dir: state.dir ?? 'asc', columns: (state.columns ?? DEFAULT_COLUMNS).join(',') });
+  const lf = props.listFilters;
+  // A dropdown's default choice stays out of the address bar; the export always names every choice.
+  const choose = (d: EmployeeFilterDropdownView, id: string) => filter({
+    [d.param]: id === d.defaultOptionId ? '' : id,
+    ...(d.key === 'staff' ? { status: '' } : d.key === 'department' ? { departmentId: '' } : {}),
+  });
+  const picks = Object.fromEntries(lf.dropdowns.filter((d) => d.enabled).map((d) => [d.param, lf.picked[d.key]]));
+  const changed = lf.dropdowns.filter((d) => d.enabled && lf.picked[d.key] !== d.defaultOptionId);
+  const legacy = [
+    filters.status ? { key: 'status', label: `Status: ${LEGACY_STATUS[filters.status] ?? filters.status}` } : null,
+    filters.departmentId ? { key: 'departmentId', label: `Department: ${departments.find((d) => d.id === filters.departmentId)?.name ?? 'removed'}` } : null,
+  ].filter((x): x is { key: string; label: string } => !!x);
+  const exportQs = new URLSearchParams({ ...Object.fromEntries(Object.entries(filters).filter(([, v]) => v)), ...picks, sort: state.sort ?? 'name', dir: state.dir ?? 'asc', columns: (state.columns ?? DEFAULT_COLUMNS).join(',') });
   const filtered = Object.values(filters).some(Boolean);
   const shown = page.items.length;
   return (
@@ -187,20 +211,30 @@ export function EmployeesView(props: Props) {
                 <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-subtle" />
                 <Input key={filters.q ?? ''} name="q" defaultValue={filters.q ?? ''} placeholder="Search by name, employee code or email" className="pl-9" aria-label="Search employees" />
               </form>
-              {departments.length > 0 && (
-                <Select value={filters.departmentId ?? ''} onChange={(e) => filter({ departmentId: e.target.value })} className="sm:w-44" aria-label="Filter by department">
-                  <option value="">All departments</option>
-                  {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                </Select>
+              {lf.dropdowns.filter((d) => d.enabled).map((d) => (
+                <FilterMenu key={d.key} dropdown={d} counts={lf.counts?.[d.key]} value={lf.picked[d.key]} onChange={(id) => choose(d, id)} />
+              ))}
+              {lf.canEdit && (
+                <Link href="/settings/employee-filters" className={buttonClass('ghost', 'sm')} title="Rename, hide, add or remove filter options" data-testid="customize-filters">
+                  <SlidersHorizontal className="size-3.5" /> <span className="sm:hidden xl:inline">Customize filters</span>
+                </Link>
               )}
-              <Select value={filters.status ?? ''} onChange={(e) => filter({ status: e.target.value })} className="sm:w-40" aria-label="Filter by status">
-                <option value="">Current staff</option>
-                <option value="pre_boarding">Joining soon</option>
-                <option value="probation">On probation</option>
-                <option value="active">Confirmed</option>
-                <option value="notice">Serving notice</option>
-                <option value="exited">Left</option>
-              </Select>
+              {(changed.length > 0 || legacy.length > 0) && (
+                <div className="flex w-full flex-wrap items-center gap-2" data-testid="active-filters">
+                  {changed.map((d) => (
+                    <button key={d.key} type="button" onClick={() => choose(d, d.defaultOptionId)} className="flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent/10 px-2.5 py-1 text-xs font-medium text-fg hover:bg-accent/15">
+                      {d.label}: {lf.picked[d.key] === 'all' ? d.allLabel : (d.options.find((o) => o.id === lf.picked[d.key])?.label ?? '')}
+                      <X className="size-3" aria-label={`Clear ${d.label}`} />
+                    </button>
+                  ))}
+                  {legacy.map((l) => (
+                    <button key={l.key} type="button" onClick={() => filter({ [l.key]: '' })} className="flex items-center gap-1.5 rounded-full border border-border bg-surface-sunken px-2.5 py-1 text-xs font-medium text-fg hover:bg-surface">
+                      {l.label}<X className="size-3" aria-label={`Clear ${l.label}`} />
+                    </button>
+                  ))}
+                  <button type="button" className="text-xs font-medium text-accent hover:underline" onClick={() => filter({ staff: '', dept: '', level: '', status: '', departmentId: '' })}>Clear filters</button>
+                </div>
+              )}
             </>
           }
           actions={

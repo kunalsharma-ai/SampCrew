@@ -1176,6 +1176,12 @@ export const WEB_HELP: HelpContent = {
       how: 'Pick a form. Rename a field in place, tick Required, switch Shown off, move it, or Delete it (Bring back undoes it). Details sets its i text and placeholder; Add field adds one. Changes save as you go.',
       where: 'The Super Workspace manages forms, and can hand this page to chosen HR Workspaces under Who manages forms. A few fields SampCrew cannot work without stay on their form, and the page says why next to each.',
     },
+    '/settings/employee-filters': {
+      title: 'Employees list filters',
+      what: 'The three dropdowns above the Employees list: staff status (probation, permanent, interns, people who left...), department (every department and your own groups) and workspace (Super, HR or Employee Workspace, no login).',
+      how: 'Rename a dropdown or option, reorder with the arrows, hide with the eye, Add option for your own, and use Who it shows to tick the statuses, types, departments or access it covers. Then Save filters.',
+      where: 'Everyone who sees the Employees list uses these filters, with a count next to each option. Only the Super Workspace changes them, unless it hands them to an HR Workspace in the Admin Control Centre.',
+    },
     '/settings/compensation': {
       title: 'Salary components',
       what: 'The salary components on Add Employee, imports and profiles, and how each is worked out. It starts from your Annexure A (Basic 50% of fixed pay, HRA 40% of Basic, Special as the balance); every part is yours to change.',
@@ -2025,6 +2031,13 @@ export const WEB_HELP: HelpContent = {
       sections: {
         Progress: { what: 'How many onboarding documents are approved, waiting for HR, not submitted or rejected, and the % of mandatory ones approved.' },
         'Your progress': { what: 'How many of your onboarding documents HR has approved, and what is left.' },
+      },
+    },
+    '/settings/employee-filters': {
+      sections: {
+        'Staff status dropdown': { what: 'The staff status choices on the Employees list, such as On probation, Permanent, Interns and Left during probation.', how: 'Open Who it shows on an option to choose the statuses, employment types and kinds of leaving it covers.' },
+        'Department dropdown': { what: 'Every department is listed by itself and follows your company structure. Your own options can group departments.', how: 'Add option, then tick the departments it covers in Who it shows.' },
+        'Workspace dropdown': { what: 'Who has Super Workspace, HR Workspace or Employee Workspace access, who has no SampCrew login, and which HR Workspace people belong to.', how: 'Switch off List every HR Workspace to keep only the access levels.' },
       },
     },
     '/settings/email-templates': {

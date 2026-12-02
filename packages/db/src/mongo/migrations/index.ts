@@ -33,6 +33,7 @@ import { m0290AddEmployeeRedesign } from './0290_add_employee_redesign';
 import { m0380FormFullControl } from './0380_form_full_control';
 import { m0400AdminControlCentre } from './0400_admin_control_centre';
 import { m0410OrgHierarchy } from './0410_org_hierarchy';
+import { m0440EmployeeListFilters } from './0440_employee_list_filters';
 import { m0420AccessSync } from './0420_access_sync';
 import { m0450DeleteCentre } from './0450_delete_centre';
 import { m0460HrPolicies } from './0460_hr_policies';
@@ -73,6 +74,7 @@ export const MONGO_MIGRATIONS: MongoMigration[] = [
   m0380FormFullControl,
   m0400AdminControlCentre,
   m0410OrgHierarchy,
+  m0440EmployeeListFilters,
   m0420AccessSync,
   m0450DeleteCentre,
   m0460HrPolicies,

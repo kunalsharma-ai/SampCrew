@@ -75,6 +75,7 @@ const SETTINGS: NavItem = {
       // People and organization
       { href: '/settings/master-data', label: 'Master data', icon: 'list-tree', permission: 'org:read', keywords: 'dropdown lists choices departments job titles locations skills education candidate sources values' },
       { href: '/settings/forms', label: 'Form management', icon: 'text-cursor-input', permission: 'fields:manage', keywords: 'forms fields custom fields extra fields add employee form employee profile leave request work email domain required hidden labels placeholder configuration' },
+      { href: '/settings/employee-filters', label: 'Employees list filters', icon: 'sliders', permission: 'employees:read', adminOnly: true, keywords: 'employees list filters dropdown staff status probation permanent intern left exited department workspace level super hr employee counts' },
       { href: '/settings/compensation', label: 'Salary components', icon: 'wallet', permission: 'employees:create', keywords: 'salary compensation ctc basic hra special allowance internet kra components breakup pay day gross take home' },
       { href: '/settings/onboarding', label: 'Onboarding checklists', icon: 'list-checks', permission: 'employees:create', feature: 'onboarding' },
       { href: '/settings/onboarding-documents', label: 'Onboarding document library', icon: 'clipboard-list', permission: 'documents:read', feature: 'documents', adminOnly: true, keywords: 'onboarding documents library templates categories mandatory optional' },
