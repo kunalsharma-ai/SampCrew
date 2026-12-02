@@ -25,12 +25,16 @@ export function kindFromTags(raw: unknown): OrgNodeKind | undefined {
  *  - their box's kind follows their most senior tag, else their designation;
  *  - a box under someone who is no longer their manager moves under the new manager's box;
  *  - people who report to them and sit at the top of the chart move under their box.
- * A box placed by hand under a department or someone who is still their manager stays where it is.
+ * A box placed by hand under a department or someone who is still their manager stays where it is. Nothing happens
+ * while the company has no hierarchy yet: it is started from reporting lines, tags and departments in one go.
  */
 export async function placeOnHierarchy(tx: TenantTx, employeeId: string): Promise<void> {
   const e = await tx.collection('employees').findOne({ id: employeeId }, { projection: { id: 1, status: 1, role_tags: 1, current_manager_employee_id: 1, current_designation_id: 1, first_name: 1, last_name: 1 } });
   if (!e || e.status === 'exited') return;
   const nodes = await tx.collection('org_chart_nodes').find({}, { projection: { id: 1, parent_id: 1, employee_id: 1, kind: 1, sort_order: 1 } });
+  // A company that has not started its hierarchy yet starts it in one go (from reporting lines, tags and departments);
+  // people are added box by box only once there is a chart to keep in step.
+  if (!nodes.length) return;
   const shape = () => nodes.map((n) => ({ id: n.id as string, parentId: (n.parent_id as string | null) ?? null }));
   const designation = e.current_designation_id ? ((await tx.collection('designations').findOne({ id: e.current_designation_id }, { projection: { name: 1 } }))?.name as string | undefined) : undefined;
   const hasReports = await tx.collection('employees').exists({ current_manager_employee_id: employeeId, status: { $ne: 'exited' } });

@@ -199,9 +199,12 @@ async function signIn(b, email) {
     ok(`added with all seven sections${docs ? ' and documents ticked' : ''}; the welcome email went to the work and personal email`);
 
     expect((e.role_tags ?? []).some((x) => x.label === 'Director'), `special tag not saved: ${JSON.stringify(e.role_tags)}`);
-    expect(await db.collection('org_chart_nodes').findOne({ ...t, employee_id: e._id }), 'the new person has no box in the Organization Hierarchy');
+    // Once the company has started its hierarchy, a new person gets a box in it by themselves.
+    if (await db.collection('org_chart_nodes').countDocuments({ ...t, employee_id: { $ne: e._id } })) {
+      expect(await db.collection('org_chart_nodes').findOne({ ...t, employee_id: e._id }), 'the new person has no box in the Organization Hierarchy');
+    }
     expect(!e.hr_workspace_id, 'Add Employee put the person in an HR Workspace');
-    ok('the special tag was saved and the person has a box in the Organization Hierarchy');
+    ok('the special tag was saved, and the person is in the Organization Hierarchy when it is started');
 
     const html = mails.find((m) => m.to_email === work)?.html_body;
     if (SHOTS && html) {
@@ -256,7 +259,8 @@ async function signIn(b, email) {
     const checks = owner.getByTestId('import-checks');
     await checks.waitFor({ timeout: 10000 }).catch((err) => fail(owner, err));
     const tile = async (label) => (await checks.locator('div', { hasText: label }).last().locator('p').nth(1).textContent()).trim();
-    expect((await tile('Missing mandatory fields')) === '1', `missing mandatory: ${await tile('Missing mandatory fields')}`);
+    // Imports follow only the fields the Super Workspace made required, not the Add Employee form's own defaults.
+    expect((await tile('Missing mandatory fields')) === '0', `missing mandatory: ${await tile('Missing mandatory fields')}`);
     expect((await tile('Invalid emails')) === '1', `invalid emails: ${await tile('Invalid emails')}`);
     expect((await tile('Columns not imported')) === '1', `columns not imported: ${await tile('Columns not imported')}`);
     await save(owner, '11-import-checks');

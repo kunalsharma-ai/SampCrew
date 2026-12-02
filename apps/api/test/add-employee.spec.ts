@@ -146,8 +146,10 @@ describe('Add Employee redesign', () => {
     const mapping = up.body.suggestions.map((x: { column: number; field: string | null; header: string }) => ({ column: x.column, field: x.header === 'Favourite colour' ? null : x.field }));
     const m = await api(app, owner).put(`/imports/${up.body.id}/mapping`).send({ mapping, options: { duplicates: 'skip', matchBy: ['employeeCode', 'workEmail'], addMissingValues: true } });
     expect(m.status, JSON.stringify(m.body)).toBe(200);
-    expect(m.body.summary.checks).toMatchObject({ missingMandatory: 1, invalidEmail: 1, invalidPhone: 1, unrecognizedColumns: 1 });
-    expect(m.body.summary).toMatchObject({ errors: 1, new: 2 });
+    // Since 2 December 2026 a bad email or phone is left out with a warning and the row goes in; imports follow only the
+    // fields the Super Workspace made required, not the Add Employee form's own defaults.
+    expect(m.body.summary.checks).toMatchObject({ missingMandatory: 0, invalidEmail: 1, invalidPhone: 1, unrecognizedColumns: 1 });
+    expect(m.body.summary).toMatchObject({ errors: 0, new: 3 });
     await api(app, owner).post(`/imports/${up.body.id}/run`);
     for (let i = 0; i < 100; i++) { if ((await api(app, owner).get(`/imports/${up.body.id}`)).body.status !== 'importing') break; await new Promise((r) => setTimeout(r, 150)); }
     const neha = await pool.one('employees', { tenant_id: t.id, employee_code: 'IMP-1' });
@@ -157,6 +159,7 @@ describe('Add Employee redesign', () => {
     expect(arjun!.current_manager_employee_id).toBe(neha!.id);
     expect((await pool.one('employee_compensations', { tenant_id: t.id, employee_id: neha!.id }))!.gross_monthly_minor).toBe(4200000);
     expect(await pool.count('departments', { tenant_id: t.id, name: 'Field Ops' })).toBe(1);
+    expect(await pool.one('employees', { tenant_id: t.id, employee_code: 'IMP-3' })).toMatchObject({ work_email: null, phone: null });
 
     const inv = await api(app, owner).post('/employees/invitations').send({ employeeIds: [neha!.id, arjun!.id], deliverTo: 'personal', documentItemIds: docs.slice(0, 2) });
     expect(inv.status, JSON.stringify(inv.body)).toBe(200);

@@ -249,6 +249,12 @@ export class RecordDeletesService {
     // A record of another HR Workspace (no employee to scope it by): out of reach unless the person is company-wide HR.
     const mine = hrGroups(s);
     if (!employeeId && !mine.includes(group) && !mine.includes(CENTRAL_GROUP)) throw Errors.notFound(kind.label);
+    if (employeeId && !mine.includes(CENTRAL_GROUP)) {
+      // Every HR Workspace sees every employee (2 December 2026), but another HR Workspace's people stay out of
+      // reach for deletes; someone in no HR Workspace follows the person's own HR Workspace switch.
+      if (group !== CENTRAL_GROUP && !mine.includes(group)) throw Errors.notFound(kind.label);
+      if (group === CENTRAL_GROUP) group = mine.find((g) => g !== CENTRAL_GROUP) ?? group;
+    }
     const saved = await tx.collection('level_permissions').findOne({ subject_type: 'hr_workspace', subject_id: group }, { projection: { permissions: 1 } });
     if ((saved?.permissions as Record<string, unknown> | undefined)?.[deleteSwitchKey(kind.area)] !== true) {
       throw Errors.deleteNotPermitted(`Your Super Workspace has not given this HR Workspace permission to delete ${kind.label.toLowerCase()} records. Ask your Super Workspace to switch it on in Settings > Workspace Permissions.`);

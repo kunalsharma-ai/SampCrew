@@ -234,7 +234,12 @@ export class DocumentCenterService implements OnModuleInit, OnModuleDestroy {
         const emps = await tx.collection('employees').find(scope, { projection: { _id: 1, hr_workspace_id: 1 } });
         const by = new Map<string, string[]>();
         for (const e of emps) {
-          const key = v.hr.companyWide ? CENTRAL : (e.hr_workspace_id as string | null) ?? CENTRAL;
+          // Every HR Workspace sees every employee (2 December 2026), but another HR Workspace's people's documents
+          // stay theirs unless the Super Workspace shares them (view_other_hr, below). People in no HR Workspace
+          // follow the viewer's own HR Workspace switches.
+          const ws = (e.hr_workspace_id as string | null) ?? null;
+          if (!v.hr.companyWide && ws && !v.hr.workspaceIds.includes(ws)) continue;
+          const key = v.hr.companyWide ? CENTRAL : ws ?? v.hr.workspaceIds[0] ?? CENTRAL;
           by.set(key, [...(by.get(key) ?? []), e.id as string]);
         }
         for (const [key, ids] of by) {

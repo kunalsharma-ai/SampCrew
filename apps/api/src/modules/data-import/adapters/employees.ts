@@ -85,7 +85,7 @@ interface EmployeeLookups extends Lookups {
 
 /**
  * The Add Employee form's fields as an import row has them: a new person imported without a field the form asks for
- * (by default, or because the Super Workspace made it required) is flagged, and still imported.
+ * (because the Super Workspace made it required; the form's own defaults are not applied to imports) is flagged, and still imported.
  */
 const FORM_TO_ROW: Record<string, readonly string[]> = {
   lastName: ['lastName'], preferredName: ['preferredName'], dateOfBirth: ['dateOfBirth'], gender: ['gender'], phone: ['phone'], officePhone: ['officePhone'],
@@ -125,7 +125,7 @@ export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService
         ...(await (async () => { const t = await tagSetup(tx); return { tagCatalogue: t.catalogue, tagCatalogueOnly: t.settings.hrCatalogueOnly }; })()),
         isSuper: await isSuperWorkspace(tx, s.membershipId),
         emailDomains: await (async () => { const f = await employeeFormOf(tx); return f.enforceWorkEmailDomain && f.workEmailDomains.length ? f.workEmailDomains.map((d) => d.toLowerCase()) : null; })(),
-        requiredFields: resolveEmployeeForm(await employeeFormOf(tx)).filter((f) => f.required && f.visible && FORM_TO_ROW[f.key]).map((f) => ({ key: f.key, label: f.label })),
+        requiredFields: resolveEmployeeForm(await employeeFormOf(tx), { defaults: false }).filter((f) => f.required && f.visible && FORM_TO_ROW[f.key]).map((f) => ({ key: f.key, label: f.label })),
       };
       // Entities oldest first: the first one is the company's main legal entity.
       lk.entities.sort((a, b) => +new Date(a.created_at ?? 0) - +new Date(b.created_at ?? 0));

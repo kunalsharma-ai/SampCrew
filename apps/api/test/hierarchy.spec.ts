@@ -11,6 +11,8 @@ const today = () => new Date().toISOString().slice(0, 10);
  * Super Workspace gives each HR Workspace a subset, HR Workspace admins give each of their employees a subset of
  * that, and every level is checked by the API (a screen hiding a button is never the only guard).
  */
+const ok201 = (r: { status: number; body: unknown }) => expect(r.status, JSON.stringify(r.body)).toBe(201);
+
 describe('Delegation chain: Console > Super Workspace > HR Workspace > Employee', () => {
   let app: INestApplication;
   let pool: TestDb;
@@ -124,19 +126,21 @@ describe('Delegation chain: Console > Super Workspace > HR Workspace > Employee'
     expect(create.status).toBe(403);
     expect((await api(app, hrAdminToken).patch(`/hr-workspaces/${wsId}`).send({ features: ['leave', 'attendance_basic', 'payroll'] })).status).toBe(403);
     expect(await pool.count('audit_events', { tenant_id: t.id, action: 'authz.denied' })).toBeGreaterThan(before);
-    // The central group and the company's people are not theirs.
+    // The central group is not theirs to run, but every employee is theirs to see: HR Workspaces are access, not
+    // groups of people (2 December 2026).
     expect((await api(app, hrAdminToken).get('/hr-workspaces/central/members')).status).toBe(403);
-    expect((await api(app, hrAdminToken).get(`/employees/${centralEmployee}`)).status).toBe(404);
+    expect((await api(app, hrAdminToken).get(`/employees/${centralEmployee}`)).status).toBe(200);
   });
 
-  it('lets the HR Workspace admin add employees, who land in their HR Workspace', async () => {
+  it('lets the HR Workspace admin add employees, who are placed in no HR Workspace; the Super Workspace can still place them', async () => {
     const r = await hire(hrAdminToken, { firstName: 'Sana', lastName: 'Staff', membershipId: staff.membershipId });
     expect(r.status, JSON.stringify(r.body)).toBe(201);
     staffEmployee = r.body.employee.id;
-    expect((await pool.one('employees', { id: staffEmployee }))!.hr_workspace_id).toBe(wsId);
-    // They cannot put someone outside their HR Workspace.
-    const outside = await hire(hrAdminToken, { firstName: 'Nope', lastName: 'Central', hrWorkspaceId: null });
-    expect(outside.status).toBe(403);
+    // Add Employee asks for no HR Workspace (2 December 2026): the new person belongs to none and everyone sees them.
+    expect((await pool.one('employees', { id: staffEmployee }))!.hr_workspace_id ?? null).toBeNull();
+    expect((await hire(hrAdminToken, { firstName: 'Also', lastName: 'Fine', hrWorkspaceId: null })).status).toBe(201);
+    // The Super Workspace places someone in an HR Workspace when it wants that HR Workspace's modules to apply.
+    ok201(await api(app, owner).post('/hr-workspaces/transfers').send({ employeeId: staffEmployee, toHrWorkspaceId: wsId, reason: 'Pune modules' }));
     const members = await api(app, hrAdminToken).get(`/hr-workspaces/${wsId}/members`);
     expect(members.status).toBe(200);
     expect(members.body.items.map((m: { employeeId: string }) => m.employeeId)).toEqual([staffEmployee]);
@@ -172,8 +176,8 @@ describe('Delegation chain: Console > Super Workspace > HR Workspace > Employee'
     const moved = await api(app, owner).post('/hr-workspaces/transfers').send({ employeeId: staffEmployee, toHrWorkspaceId: second.body.id, reason: 'Relocated to Delhi' });
     expect(moved.status, JSON.stringify(moved.body)).toBe(201);
     expect((await pool.one('employees', { id: staffEmployee }))!.hr_workspace_id).toBe(second.body.id);
-    // The Pune admin no longer reaches them.
-    expect((await api(app, hrAdminToken).get(`/employees/${staffEmployee}`)).status).toBe(404);
+    // The Pune admin still sees them: every HR Workspace sees every employee.
+    expect((await api(app, hrAdminToken).get(`/employees/${staffEmployee}`)).status).toBe(200);
     const back = await api(app, owner).post('/hr-workspaces/central/members').send({ employeeIds: [staffEmployee], reason: 'Back to head office' });
     expect(back.status, JSON.stringify(back.body)).toBe(201);
     const history = await api(app, owner).get(`/hr-workspaces/transfers?employeeId=${staffEmployee}`);

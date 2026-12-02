@@ -120,7 +120,11 @@ describe('Workspaces: Super Workspace permission management', () => {
     ok(await api(app, owner).put(`/workspace-control/field-rules?scope=${ws.id}`).send({ fields: { gender: 'required' } }));
     const own = ok(await api(app, owner).get(`/workspace-control/field-rules?scope=${ws.id}`));
     expect(own.rows.find((r: any) => r.key === 'gender')).toMatchObject({ own: 'required', effective: 'required', company: 'optional' });
-    expect((await hire(owner, { hrWorkspaceId: ws.id })).status).toBe(422);
+    // The rule follows the person filling in the form: that HR Workspace's admin, not where the new person "belongs"
+    // (HR Workspaces are access, not groups, since 2 December 2026).
+    const bela = (await loginWithMfa(app, pool, admin.email)).accessToken;
+    expect((await hire(bela)).status).toBe(422);
+    ok(await hire(bela, { gender: 'female' }), 201);
     ok(await hire(owner), 201);
     expect((await api(app, hr).put(`/workspace-control/field-rules?scope=${ws.id}`).send({ fields: { gender: null } })).status).toBe(403);
   });

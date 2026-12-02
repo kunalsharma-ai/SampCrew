@@ -83,6 +83,9 @@ export function employeeAttrsOf(e: Doc) {
 /** Does the HR level of the subject cover this employee (their grant's departments, entities, HR Workspaces)? */
 export function hrCovers(v: Viewer, e: Doc, permission = 'documents:read'): boolean {
   if (!v.hr) return false;
+  // Every HR Workspace sees every employee (2 December 2026), but documents of another HR Workspace's people stay
+  // with that HR Workspace unless the Super Workspace shares them (sharedAccess).
+  if (!v.hr.companyWide && e.hr_workspace_id && !v.hr.workspaceIds.includes(e.hr_workspace_id as string)) return false;
   const grants = levelGrants(v.s, 'hr_workspace', permission).filter((g) => g.scope !== 'own');
   return grants.length > 0 && can({ ...v.s, grants }, permission, employeeAttrsOf(e)).allowed;
 }

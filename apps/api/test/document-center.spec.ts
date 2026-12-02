@@ -291,7 +291,10 @@ describe('Document management, verification and approval', () => {
   });
 
   it('Test 7: one HR Workspace cannot reach another\'s documents, nor one employee another\'s', async () => {
-    expect((await api(app, hrDelhiToken).get(`/employees/${kunal.employeeId}/documents`)).status).toBe(404);
+    // Every HR Workspace sees every employee (2 December 2026), but documents still follow the Super Workspace's
+    // document switches: without view_other_hr Delhi gets none of Pune's documents.
+    const delhiView = await api(app, hrDelhiToken).get(`/employees/${kunal.employeeId}/documents`);
+    expect(delhiView.status === 404 || (Array.isArray(delhiView.body) ? delhiView.body : delhiView.body.items ?? []).length === 0, JSON.stringify(delhiView.body)).toBe(true);
     expect((await api(app, hrDelhiToken).post(`/documents/${aadhaarDoc}/link`)).status).toBe(404);
     expect((await api(app, hrDelhiToken).get(`/document-requests/${aadhaarRequest}`)).status).toBe(404);
     expect((await api(app, hrDelhiToken).get('/documents/center/documents')).body.total).toBe(0);

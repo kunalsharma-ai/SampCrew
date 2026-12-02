@@ -110,12 +110,13 @@ describe('Role-based home dashboards', () => {
     expect((await api(app, staffToken).get('/home/organization')).status).toBe(403);
   });
 
-  it('shows an HR Workspace person only the people of their HR Workspace, whatever the parameters say', async () => {
+  it('shows an HR Workspace person its own people and everyone in no HR Workspace, whatever the parameters say', async () => {
     const r = await api(app, hrToken).get('/home/workforce');
     expect(r.status, JSON.stringify(r.body)).toBe(200);
-    expect(r.body.scope).toMatchObject({ label: 'Pune Branch', employees: 1 });
+    // Someone in no HR Workspace is every HR Workspace's to look after (2 December 2026).
+    expect(r.body.scope).toMatchObject({ label: 'Pune Branch', employees: 2 });
     expect(r.body.filters.hrWorkspaces).toEqual([{ id: wsId, name: 'Pune Branch' }]);
-    expect(JSON.stringify(r.body)).not.toContain('Chandra');
+    expect(JSON.stringify(r.body)).not.toContain('Delhi Branch');
     // Asking for the central group or another HR Workspace is refused, not widened.
     expect((await api(app, hrToken).get('/home/workforce?hrWorkspaceId=central')).status).toBe(404);
     expect((await api(app, hrToken).get(`/home/workforce?hrWorkspaceId=${otherWs}`)).status).toBe(404);

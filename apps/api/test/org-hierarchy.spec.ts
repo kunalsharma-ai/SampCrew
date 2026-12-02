@@ -239,7 +239,8 @@ describe('Organization Hierarchy and role tags', () => {
     // Kabir now reports to Devashish (changed on the profile above); Om Prakash still reports to Devashish.
     expect(box(people.emp!.employeeId!).parentId).toBe(box(people.dir!.employeeId!).id);
     expect(box(people.mgr!.employeeId!).parentId).toBe(box(people.dir!.employeeId!).id);
-    expect(box(people.dir!.employeeId!).kind).toBe('manager');
+    // Devashish was tagged Director of IT above: a special tag decides the box before the designation (2 December 2026).
+    expect(box(people.dir!.employeeId!).kind).toBe('director');
     // Everyone on the company is on the tree exactly once.
     const ids = nodes.filter((n) => n.employeeId).map((n) => n.employeeId);
     expect(new Set(ids).size).toBe(ids.length);

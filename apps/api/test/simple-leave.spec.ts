@@ -210,17 +210,19 @@ describe('simple leave and workspace permissions (18 scenarios)', () => {
     // Accrual endpoints are gone.
     expect((await api(app, sup).post('/leave/accruals/run').send({})).status).toBe(404);
     // An administrator types 5 days.
-    expect((await api(app, puneHr).put('/leave/quantities').send({ employeeId: people.central!.employeeId, leaveTypeId: types.casual, year: Y, quantity: '5' })).status).toBe(404);
+    // Someone in no HR Workspace is every HR Workspace's to look after (2 December 2026).
+    ok(await api(app, puneHr).put('/leave/quantities').send({ employeeId: people.central!.employeeId, leaveTypeId: types.casual, year: Y, quantity: '5' }));
     const q = ok(await api(app, puneHr).put('/leave/quantities').send({ employeeId: people.perm!.employeeId, leaveTypeId: types.casual, year: Y, quantity: '5', note: 'Agreed in contract' }));
     expect(q).toMatchObject({ assigned: '5.00', used: '1.00', remaining: '4.00' });
     expect(await bal('perm', types.casual!)).toMatchObject({ notAssigned: false, assigned: '5.00', balance: '4.00', available: '4.00' });
     // Setting it again replaces it (history stays in the ledger and the audit trail).
     ok(await api(app, puneHr).put('/leave/quantities').send({ employeeId: people.perm!.employeeId, leaveTypeId: types.casual, year: Y, quantity: '3' }));
     expect(await bal('perm', types.casual!)).toMatchObject({ assigned: '3.00', balance: '2.00' });
-    expect(await pool.count('audit_events', { tenant_id: t.id, action: 'leave_quantity.assigned' })).toBe(2);
+    expect(await pool.count('audit_events', { tenant_id: t.id, action: 'leave_quantity.assigned' })).toBe(3);
     // The quantities page lists people in scope with Not Assigned shown as null.
     const list = ok(await api(app, puneHr).get(`/leave/quantities?year=${Y}`));
-    expect(list.rows.map((r: Any) => r.name)).toEqual(['Pia Permanent']);
+    // Everyone the HR Workspace looks after: its own people and everyone in no HR Workspace (2 December 2026).
+    expect(list.rows.map((r: Any) => r.name).sort()).toEqual(['Cyd Central', 'Hana HR', 'Pia Permanent']);
     expect(list.rows[0].cells[types.emergency!]).toMatchObject({ assigned: null });
     // Without a quantity the person still applies; with one, going over it warns and does not block.
     const over = ok(await as('perm').post('/leave/requests/preview').send({ leaveTypeId: types.casual, startDate: weekday(6, 1, 1), endDate: plusDays(weekday(6, 1, 1), 4) }), 201);
