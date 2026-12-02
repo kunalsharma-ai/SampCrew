@@ -26,6 +26,10 @@ import { DocumentCenterService } from './modules/document-center/document-center
 import { DocumentsService } from './modules/documents/documents.service';
 import { CompensationController, DesignationsController, EmployeesController } from './modules/employees/employees.controller';
 import { CompensationService } from './modules/employees/compensation.service';
+import { SalaryController } from './modules/salary/salary.controller';
+import { SalaryCyclesService } from './modules/salary/salary-cycles.service';
+import { SalaryJobsService } from './modules/salary/salary-jobs.service';
+import { SalaryService } from './modules/salary/salary.service';
 import { InvitationsService } from './modules/employees/invitations.service';
 import { AssetsController, AssetsEmployeeController } from './modules/assets/assets.controller';
 import { AssetsService } from './modules/assets/assets.service';
@@ -300,6 +304,7 @@ export const CONTROLLERS = [
   OnboardingDocumentsController,
   EmployeeFormController,
   CompensationController,
+  SalaryController,
   FormsController,
   LeaveController,
   RequestsController,
@@ -483,6 +488,9 @@ export const CONTROLLERS = [
     OnboardingDocumentsService,
     EmployeeFormService,
     CompensationService,
+    SalaryService,
+    SalaryCyclesService,
+    SalaryJobsService,
     InvitationsService,
     FormsService,
     AttendanceDaysService,

@@ -29,6 +29,7 @@ import { m0260IntegrationHub } from './0260_integration_hub';
 import { m0270WorkspaceSections } from './0270_workspace_sections';
 import { m0280RequestEmailsTeamStatus } from './0280_request_emails_team_status';
 import { m0281DaySessions } from './0281_day_sessions';
+import { m0390MySalary } from './0390_my_salary';
 import { m0290AddEmployeeRedesign } from './0290_add_employee_redesign';
 
 /** Every MongoDB migration, in order. Append new ones; never edit or reorder one that has shipped. */
@@ -64,4 +65,5 @@ export const MONGO_MIGRATIONS: MongoMigration[] = [
   m0280RequestEmailsTeamStatus,
   m0281DaySessions,
   m0290AddEmployeeRedesign,
+  m0390MySalary,
 ];

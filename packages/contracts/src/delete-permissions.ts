@@ -213,6 +213,7 @@ export const WORKSPACE_DELETE_ACTIONS: readonly DeleteAction[] = [
   d('payroll/statutory/*', 'payroll', 'Statutory settings'),
   d('payroll/salary-revisions/*', 'payroll', 'Salary revision'),
   d('payroll/runs/*/adjustments/*', 'payroll', 'Payroll adjustment'),
+  d('salary/adjustments/*', 'payroll', 'Salary adjustment'),
   d('expenses/categories/*', 'payroll', 'Expense category'),
   // recruitment
   d('recruitment/settings/stages/*', 'recruitment', 'Pipeline stage'),
