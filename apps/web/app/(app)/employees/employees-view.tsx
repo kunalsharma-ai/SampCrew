@@ -50,7 +50,6 @@ const COLUMNS: DataColumn<Employee>[] = [
   { key: 'joined', label: 'Joined', sort: 'joined', className: 'whitespace-nowrap', render: (e) => muted(e.dateOfJoining) },
   { key: 'status', label: 'Status', sort: 'status', render: (e) => <EmployeeStatus status={e.status} /> },
   { key: 'access', label: 'Workspace access', render: (e) => muted(e.membershipId ? (e.accessLabel ?? 'Employee Workspace') : null) },
-  { key: 'workspace', label: 'Assigned workspace', render: (e) => muted(e.hrWorkspaceName ?? 'Central group') },
 ];
 
 /** The Employees list filters (staff status, department, workspace) with the choice of each and per-option counts. */
@@ -134,7 +133,7 @@ export function EmployeesView(props: Props) {
     filters.status ? { key: 'status', label: `Status: ${LEGACY_STATUS[filters.status] ?? filters.status}` } : null,
     filters.departmentId ? { key: 'departmentId', label: `Department: ${departments.find((d) => d.id === filters.departmentId)?.name ?? 'removed'}` } : null,
   ].filter((x): x is { key: string; label: string } => !!x);
-  const exportQs = new URLSearchParams({ ...Object.fromEntries(Object.entries(filters).filter(([, v]) => v)), ...picks, sort: state.sort ?? 'name', dir: state.dir ?? 'asc', columns: (state.columns ?? DEFAULT_COLUMNS).join(',') });
+  const exportQs = new URLSearchParams({ ...Object.fromEntries(Object.entries(filters).filter(([, v]) => v)), ...picks, sort: state.sort ?? 'name', dir: state.dir ?? 'asc', columns: (state.columns ?? DEFAULT_COLUMNS).filter((c) => c !== 'workspace').join(',') });
   const filtered = Object.values(filters).some(Boolean);
   const shown = page.items.length;
   return (

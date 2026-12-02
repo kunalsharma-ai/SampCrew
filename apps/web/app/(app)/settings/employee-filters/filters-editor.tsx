@@ -15,7 +15,7 @@ type Draft = Record<EmployeeFilterDropdown, EmployeeFilterDropdownView>;
 const CARD: Record<EmployeeFilterDropdown, { title: string; description: string; auto?: string }> = {
   staff: { title: 'Staff status dropdown', description: 'Who is on probation, permanent, an intern, joining, leaving, or has left (and how).' },
   department: { title: 'Department dropdown', description: 'Every department of your company is listed by itself. Add groups such as “Sales and Marketing”.', auto: 'List every department by itself' },
-  workspace: { title: 'Workspace dropdown', description: 'Who has Super Workspace, HR Workspace or Employee Workspace access, who has no login, and which HR Workspace people belong to.', auto: 'List every HR Workspace by itself' },
+  workspace: { title: 'Workspace dropdown', description: 'Who has Super Workspace, HR Workspace or Employee Workspace access, and who has no login. Every HR and Super Workspace sees everyone, so people are not grouped by HR Workspace.' },
 };
 
 const toDraft = (v: EmployeeFiltersView): Draft => Object.fromEntries(v.dropdowns.map((d) => [d.key, d])) as Draft;
@@ -232,7 +232,6 @@ function RuleEditor({ rule, onChange, disabled, departments, hrWorkspaces }: { r
             </label>
           </div>
         </fieldset>
-        {group('Belongs to', 'hrWorkspaceIds', [{ value: CENTRAL_GROUP, label: 'Central group' }, ...hrWorkspaces.map((w) => ({ value: w.id, label: w.name }))])}
       </div>
     </div>
   );

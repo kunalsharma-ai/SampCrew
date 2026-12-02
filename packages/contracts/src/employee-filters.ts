@@ -61,7 +61,7 @@ export const employeeFilterRule = z.object({
   /** People without a department. With departmentIds: those departments or no department. */
   noDepartment: z.boolean().optional(),
   levels: uniqueList(z.enum(FILTER_LEVELS), FILTER_LEVELS.length),
-  /** The HR Workspaces people belong to ("central": the company's central group). */
+  /** No longer filters (2 December 2026): HR Workspaces are access, not groups. Kept so older saved options still load. */
   hrWorkspaceIds: uniqueList(uuidOrCentral, 200),
 }).strict();
 export type EmployeeFilterRule = z.infer<typeof employeeFilterRule>;
@@ -86,7 +86,7 @@ export const employeeFilterDropdown = z.object({
   enabled: z.boolean().default(true),
   /** The option chosen when the list opens ("all": everyone). */
   defaultOptionId: z.string().regex(FILTER_OPTION_ID).or(z.literal('all')).default('all'),
-  /** Department dropdown: list every department by itself. Workspace dropdown: list every HR Workspace. */
+  /** Department dropdown: list every department by itself. No effect on the other dropdowns. */
   autoOptions: z.boolean().default(true),
   options: z.array(employeeFilterOption).max(80),
 }).strict().superRefine((d, ctx) => {
@@ -190,7 +190,7 @@ export function matchesFilterRule(e: FilterableEmployee, r: EmployeeFilterRule):
     if (!inList && !none) return false;
   }
   if (r.levels?.length && !r.levels.includes((e.accessLevel ?? 'none') as FilterLevel)) return false;
-  if (r.hrWorkspaceIds?.length && !r.hrWorkspaceIds.includes(e.hrWorkspaceId ?? CENTRAL_GROUP)) return false;
+  // hrWorkspaceIds ("belongs to an HR Workspace") no longer filters anyone: HR Workspaces are access, not groups.
   return true;
 }
 
@@ -229,10 +229,8 @@ export function effectiveOptions(
   const auto = new Map<string, { label: string; rule: EmployeeFilterRule; archived: boolean }>();
   if (prefix && d.autoOptions) {
     if (key === 'department') for (const x of [...sources.departments].sort((a, b) => a.name.localeCompare(b.name))) auto.set(`dept:${x.id}`, { label: x.name, rule: { departmentIds: [x.id] }, archived: !!x.archived });
-    if (key === 'workspace') {
-      auto.set(`hrw:${CENTRAL_GROUP}`, { label: 'Central group', rule: { hrWorkspaceIds: [CENTRAL_GROUP] }, archived: false });
-      for (const x of [...sources.hrWorkspaces].sort((a, b) => a.name.localeCompare(b.name))) auto.set(`hrw:${x.id}`, { label: x.name, rule: { hrWorkspaceIds: [x.id] }, archived: !!x.archived });
-    }
+    // HR Workspaces are a level of access, not a group people belong to (2 December 2026, Kunal): the workspace
+    // dropdown no longer lists them, and options saved for them before are dropped.
   }
   const out: EmployeeFilterOptionView[] = [];
   const seen = new Set<string>();
@@ -298,6 +296,5 @@ export function describeFilterRule(r: EmployeeFilterRule, names: { departments?:
   if (r.shortNoticeDays !== undefined) parts.push(`Less than ${r.shortNoticeDays} days of notice`);
   if (r.departmentIds?.length || r.noDepartment) parts.push(`Department: ${[...(r.departmentIds ?? []).map((id) => names.departments?.get(id) ?? 'a removed department'), ...(r.noDepartment ? ['none'] : [])].join(', ')}`);
   if (r.levels?.length) parts.push(`Access: ${r.levels.map((l) => FILTER_LEVEL_LABEL[l]).join(', ')}`);
-  if (r.hrWorkspaceIds?.length) parts.push(`Belongs to: ${r.hrWorkspaceIds.map((id) => (id === CENTRAL_GROUP ? 'Central group' : names.hrWorkspaces?.get(id) ?? 'a removed HR Workspace')).join(', ')}`);
   return parts.join(' · ') || 'Everyone';
 }
