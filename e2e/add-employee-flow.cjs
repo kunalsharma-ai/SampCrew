@@ -258,7 +258,8 @@ async function signIn(b, email) {
     await owner.getByTestId('import-summary').waitFor({ timeout: 30000 }).catch((err) => fail(owner, err));
     const checks = owner.getByTestId('import-checks');
     await checks.waitFor({ timeout: 10000 }).catch((err) => fail(owner, err));
-    const tile = async (label) => (await checks.locator('div', { hasText: label }).last().locator('p').nth(1).textContent()).trim();
+    // A tile with nothing to look at shows a tick ("None") instead of 0.
+    const tile = async (label) => (await checks.locator('div', { hasText: label }).last().locator('p').nth(1).textContent()).trim() || '0';
     // Imports follow only the fields the Super Workspace made required, not the Add Employee form's own defaults.
     expect((await tile('Missing mandatory fields')) === '0', `missing mandatory: ${await tile('Missing mandatory fields')}`);
     expect((await tile('Invalid emails')) === '1', `invalid emails: ${await tile('Invalid emails')}`);
