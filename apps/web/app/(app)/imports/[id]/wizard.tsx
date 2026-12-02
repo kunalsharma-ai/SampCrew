@@ -110,15 +110,31 @@ function MappingStep({ job, onSaved, onBack }: { job: ImportJobView; onSaved: (j
   const matchedCount = choices.filter((c) => c.kind === 'field').length;
   const twice = [...usedBy.entries()].filter(([, v]) => v === -1).map(([k]) => byKey.get(k)?.label ?? k);
 
+  // SampCrew suggests a type from the column's values (a short list of choices becomes a dropdown); the person can
+  // change it. The check waits until every suggestion is in, so a new field is never made as plain text by a race.
+  const [guessing, setGuessing] = useState(0);
+  const guessType = useCallback(async (column: number) => {
+    setGuessing((n) => n + 1);
+    try {
+      const g = await guessColumnAction(job.id, column);
+      if (g.ok && g.data) {
+        const type = (CUSTOM_FIELD_TYPE_FOR_SAMPLE as readonly string[]).includes(g.data.type) ? (g.data.type as NewField['type']) : 'short_text';
+        setChoices((cs) => cs.map((x, i) => (i === column && x.kind === 'new' ? { kind: 'new', spec: { ...x.spec, type, options: g.data!.options.join('\n') } } : x)));
+      }
+    } finally {
+      setGuessing((n) => n - 1);
+    }
+  }, [job.id]);
+  // Columns that became new fields by themselves when the page opened get the same suggestion.
+  useEffect(() => {
+    initialChoices(job).forEach((c, column) => { if (c.kind === 'new') void guessType(column); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [job.id]);
+
   const pickNew = async (column: number) => {
     const header = job.headers[column] ?? `Column ${column + 1}`;
     set(column, { kind: 'new', spec: { ...newFieldFor(job, column), label: header.replace(/\*+\s*$/, '').trim() || `Column ${column + 1}` } });
-    // SampCrew suggests a type from the column's values; the person can change it.
-    const g = await guessColumnAction(job.id, column);
-    if (g.ok && g.data) {
-      const type = (CUSTOM_FIELD_TYPE_FOR_SAMPLE as readonly string[]).includes(g.data.type) ? (g.data.type as NewField['type']) : 'short_text';
-      setChoices((cs) => cs.map((x, i) => (i === column && x.kind === 'new' ? { kind: 'new', spec: { ...x.spec, type, options: g.data!.options.join('\n') } } : x)));
-    }
+    await guessType(column);
   };
 
   const save = () => {
@@ -243,7 +259,7 @@ function MappingStep({ job, onSaved, onBack }: { job: ImportJobView; onSaved: (j
 
       {error && <Alert tone="danger">{error}</Alert>}
       <div className="flex flex-wrap items-center gap-3">
-        <Button onClick={save} loading={pending} disabled={twice.length > 0 || matchBy.length === 0} data-testid="check-rows">Check every row</Button>
+        <Button onClick={save} loading={pending || guessing > 0} disabled={twice.length > 0 || matchBy.length === 0 || guessing > 0} data-testid="check-rows">Check every row</Button>
         {onBack && <Button variant="secondary" onClick={onBack}>Back to the check</Button>}
         <span className="text-[0.8125rem] text-fg-muted">
           {twice.length ? `${twice.join(', ')}: matched to two columns. Choose one of them.` : undecided > 0 ? `${undecided} ${undecided === 1 ? 'column is' : 'columns are'} left out unless you choose a field.` : ''}

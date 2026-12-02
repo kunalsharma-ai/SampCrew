@@ -112,7 +112,8 @@ async function signIn(b, email) {
     // "Mobil Number" is only likely: it is used as it is and marked so it can be checked; nothing has to be confirmed
     // before the check (2 December 2026). An unknown column becomes a new custom field by itself.
     await see(owner, 'Likely: please check');
-    if (await owner.getByTestId('check-rows').isDisabled()) throw new Error('The check waits for a likely match to be confirmed');
+    // The button only waits (briefly) for the new field's suggested type, never for the likely match.
+    await owner.waitForFunction(() => !document.querySelector('[data-testid=check-rows]')?.disabled, null, { timeout: 15000 }).catch(() => fail(owner, new Error('The check waits for a likely match to be confirmed')));
     await owner.getByTestId('mapping-summary').getByText(/new field/).waitFor({ timeout: 5000 }).catch((e) => fail(owner, e));
     await save(owner, '03-mapping-suggested');
     await owner.getByTestId('confirm-3').click();
