@@ -82,7 +82,7 @@ describe('Form management: full control', () => {
 
     // Untick Required on the work location too: nothing on the form is forced.
     ok(await api(app, owner).put('/forms/request_wfh').send({ fields: { reason: rule({ deleted: true, visible: false }), workLocation: rule() }, extras: [] }));
-    ok(await api(app, people.emp!.token!).post('/requests').send({ ...wfh, startDate: weekday(12), endDate: weekday(12) }), 201);
+    ok(await api(app, people.emp!.token!).post('/requests').send({ ...wfh, startDate: weekday(24), endDate: weekday(24) }), 201);
 
     // Bring the reason back.
     const back = ok(await api(app, owner).put('/forms/request_wfh').send({ fields: {}, extras: [] }));
@@ -98,7 +98,7 @@ describe('Form management: full control', () => {
         { key: 'x_shift', label: 'Shift', type: 'dropdown', options: ['Day', 'Night'] },
       ],
     }));
-    const wfh = { kind: 'wfh', startDate: weekday(15), endDate: weekday(15), primaryApproverId: people.mgr!.membershipId, typedForm: true };
+    const wfh = { kind: 'wfh', startDate: weekday(31), endDate: weekday(31), primaryApproverId: people.mgr!.membershipId, typedForm: true };
     const missing = await api(app, people.emp!.token!).post('/requests').send(wfh);
     expect(missing.status).toBe(422);
     expect(fieldErrors(missing.body)['formExtras.x_laptop']).toMatch(/Laptop tag is required/);
@@ -115,7 +115,7 @@ describe('Form management: full control', () => {
     ok(await api(app, owner).put('/forms/request_wfh').send({ fields: { reason: rule(), workLocation: rule() }, extras: [] }));
     const after = ok(await api(app, owner).get('/forms/request_wfh'));
     expect(after.extras.every((x: Any) => x.deleted)).toBe(true);
-    ok(await api(app, people.emp!.token!).post('/requests').send({ ...wfh, startDate: weekday(17), endDate: weekday(17) }), 201);
+    ok(await api(app, people.emp!.token!).post('/requests').send({ ...wfh, startDate: weekday(38), endDate: weekday(38) }), 201);
     ok(await api(app, owner).put('/forms/request_wfh').send({ fields: {}, extras: [] }));
   });
 
