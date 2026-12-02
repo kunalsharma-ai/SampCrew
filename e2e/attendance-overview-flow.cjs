@@ -256,7 +256,11 @@ async function download(p, button) {
     if (await op.locator('nav[aria-label="Main"] a[href="/attendance/team"]').count()) throw new Error('Employee Workspace sees Team attendance');
     await save(op, '10-employee-attendance');
     await op.goto(BASE + '/attendance/employees');
-    await op.waitForURL((u) => u.pathname === '/attendance', { timeout: 15000 }).catch((e) => fail(op, e));
+    // Employee Workspace: the page-access guard blocks pages about other people (older builds sent them to /attendance).
+    await Promise.race([
+      op.waitForURL((u) => u.pathname === '/attendance', { timeout: 15000 }),
+      op.getByText('This page is not in your Employee Workspace').waitFor({ timeout: 15000 }),
+    ]).catch((e) => fail(op, e));
     await op.goto(`${BASE}/attendance?employeeId=${await employee('operator2@demo.crew.local')}`);
     await see(op, 'Page not found');
     await op.goto(BASE + '/attendance?period=week');
