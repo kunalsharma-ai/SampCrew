@@ -197,6 +197,18 @@ export const MOBILE_MODULES = [
     features: [{ key: 'browse', name: 'Browse and search', description: 'Search colleagues by name, department or designation.' }],
   },
   {
+    // Everyone's company tree (1 December 2026), read only on the phone: built in the Web Portal.
+    key: 'hierarchy', name: 'Organization Hierarchy', icon: 'git-network', route: '/hierarchy', entitlement: null, defaultPlacement: 'more',
+    description: 'Who leads the company, its departments, managers and employees, with designations and role tags.',
+    features: [{ key: 'view', name: 'View the hierarchy', description: 'Browse and search the company tree.' }],
+  },
+  {
+    // HR Policies (1 December 2026): read and acknowledge the company's policies, raise a concern.
+    key: 'policies', name: 'HR Policies', icon: 'shield-checkmark', route: '/policies', entitlement: null, defaultPlacement: 'more',
+    description: 'The HR policies that apply to the person: read clauses, acknowledge (one by one or Select all) and raise a concern.',
+    features: [{ key: 'acknowledge', name: 'Acknowledge policies', description: 'Tick policies, confirm the declaration and submit.' }],
+  },
+  {
     key: 'profile', tabbable: true, name: 'My profile', icon: 'person-circle', route: '/me', entitlement: null, locked: true, defaultPlacement: 'more',
     description: 'Own details, photo, change requests, appearance and notification settings, and sign-out.',
     features: [{ key: 'edit', name: 'Change requests', description: 'Ask HR to change own details.' }],

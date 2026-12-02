@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { phoneNumber } from './phone';
 import { email } from './schemas/common';
-import { GENDERS } from './schemas/people';
+import { EMPLOYMENT_TYPES, GENDERS } from './schemas/people';
 
 /**
  * The complete employee profile: personal, contact and address, education, previous employment, skills, bank and
@@ -153,3 +153,28 @@ export function profileCompleteness(filled: Partial<Record<ProfileSection, boole
   const n = PROFILE_SECTIONS.filter((s) => filled[s]).length;
   return Math.round((n / PROFILE_SECTIONS.length) * 100);
 }
+
+/**
+ * Job and reporting details on the profile (1 December 2026, Kunal): the Super Workspace and HR Workspaces change them
+ * straight from a person's profile: designation, department, reporting manager, HR manager, office, employment type,
+ * grade, work email and office phone. Job fields are saved as a job change on `effectiveFrom` (today when left out),
+ * so the job history stays right. Only the fields sent change.
+ */
+export const professionalEditInput = z.object({
+  designationId: z.uuid().nullable(),
+  departmentId: z.uuid().nullable(),
+  managerEmployeeId: z.uuid().nullable(),
+  locationId: z.uuid().nullable(),
+  legalEntityId: z.uuid(),
+  employmentType: z.enum(EMPLOYMENT_TYPES),
+  grade: z.string().trim().max(20).nullable(),
+  hrManagerEmployeeId: z.uuid().nullable(),
+  hrManagerName: z.string().trim().max(160).nullable(),
+  workEmail: email.nullable(),
+  officePhone: phoneNumber.nullable(),
+  effectiveFrom: date,
+  note: z.string().trim().max(500).nullable(),
+}).partial().strict();
+export type ProfessionalEditInput = z.infer<typeof professionalEditInput>;
+/** The professional fields that are part of the job history (a job change), not plain record fields. */
+export const PROFESSIONAL_JOB_FIELDS = ['designationId', 'departmentId', 'managerEmployeeId', 'locationId', 'legalEntityId', 'employmentType', 'grade'] as const;

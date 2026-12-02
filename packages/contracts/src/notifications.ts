@@ -29,6 +29,7 @@ export const NOTIFICATION_CATEGORIES = [
   { key: 'assets', label: 'Assets', description: 'Company assets assigned to or returned by you', icon: 'briefcase' },
   { key: 'recruitment', label: 'Recruitment', description: 'Job requisitions, candidates, interviews and offers', icon: 'briefcase' },
   { key: 'careers', label: 'Career Enquiry', description: 'Applications from your website, assignments, interviews, follow-ups and sync problems', icon: 'briefcase-business' },
+  { key: 'policies', label: 'HR policies', description: 'New and revised policies to acknowledge, deadlines, concerns and replies', icon: 'scroll-text' },
   { key: 'payroll', label: 'Payroll & expenses', description: 'Payslips, payroll runs and expense claims', icon: 'wallet' },
   { key: 'system', label: 'Workspace & security', description: 'Sign-in, billing, integrations and other workspace notices', icon: 'settings' },
 ] as const;
@@ -81,6 +82,7 @@ const PREFIXES: [string, NotificationCategory][] = [
   ['offer.', 'recruitment'],
   ['bid.', 'recruitment'],
   ['career.', 'careers'],
+  ['hr_policy.', 'policies'],
   ['payslip.', 'payroll'],
   ['payroll', 'payroll'],
   ['expense_claim.', 'payroll'],
@@ -289,6 +291,7 @@ export const NOTIFICATION_NAV: Record<NotificationCategory, string[]> = {
   assets: ['/assets/mine', '/assets'],
   recruitment: ['/recruitment', '/recruitment/candidates'],
   careers: ['/career-enquiry'],
+  policies: ['/hr-policies'],
   payroll: ['/payslips', '/payroll', '/expenses'],
   system: ['/settings/security', '/settings/workspace'],
 };
@@ -324,6 +327,8 @@ export interface NotificationView {
   /** How many events this notice stands for (chat messages from one conversation are folded into one). */
   count: number;
   actorName: string | null;
+  /** Who caused it, for their leadership tags next to the name. */
+  actorMembershipId?: string | null;
   /** The notice asks the person to do something (decide, complete, acknowledge); shown as "Action needed". */
   actionRequired: boolean;
   readAt: string | null;

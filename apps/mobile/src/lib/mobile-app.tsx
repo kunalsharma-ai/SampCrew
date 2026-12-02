@@ -6,6 +6,8 @@ import { kv } from './storage';
 
 /** How often an open app checks whether the Super Workspace published a new configuration. */
 const POLL_MS = 60_000;
+/** How often an open phone checks the workspace's access version (a cheap request); a change reloads access at once. */
+const ACCESS_POLL_MS = 15_000;
 const CACHE = 'crew.mobileApp';
 
 export type MobileAppState = {
@@ -47,7 +49,11 @@ export function appHas(app: ResolvedMobileApp | null, key: string): boolean {
  * and straight away when the server refuses a hidden module. Nobody has to reinstall or refresh anything.
  */
 export function MobileAppProvider({ children }: { children: ReactNode }) {
-  const { api, status, me } = useSession();
+  const { api, status, me, refreshMe } = useSession();
+  const accessVersion = useRef<number | null>(null);
+  // refreshMe is a new function on every session render; the check below uses the latest without restarting.
+  const refreshMeRef = useRef(refreshMe);
+  refreshMeRef.current = refreshMe;
   const [app, setApp] = useState<ResolvedMobileApp | null>(null);
   const [stale, setStale] = useState(false);
   const version = useRef<number | undefined>(undefined);
@@ -102,6 +108,35 @@ export function MobileAppProvider({ children }: { children: ReactNode }) {
       api.onModuleOff = null;
     };
   }, [status, refresh, api]);
+
+  // A change to what people may use at any level (Console, Super Workspace, HR Workspace) raises the workspace's
+  // access version. The phone has no live stream, so it compares the version while open and when it comes back to the
+  // front, and reloads who it is and its menu as soon as the version moved.
+  useEffect(() => {
+    if (status !== 'ready') return;
+    let live = true;
+    const check = async () => {
+      try {
+        const { version } = await api.get<{ version: number }>('/access/version');
+        if (!live) return;
+        const before = accessVersion.current;
+        accessVersion.current = version;
+        if (before !== null && before !== version) await Promise.all([refreshMeRef.current(), refresh()]);
+      } catch {
+        /* offline or signed out: the next check tries again */
+      }
+    };
+    void check();
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active') void check();
+    }, ACCESS_POLL_MS);
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && void check());
+    return () => {
+      live = false;
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, [status, api, refresh]);
 
   // Stable while the menu is the same, so screens can list them as effect dependencies without reloading.
   const has = useCallback((k: string) => appHas(app, k), [app]);

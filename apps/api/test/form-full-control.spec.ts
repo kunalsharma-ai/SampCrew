@@ -6,9 +6,14 @@ import { addMember, adminPool, api, createApp, createTenant, login, loginWithMfa
 type Any = Record<string, any>;
 const rule = (over: Record<string, unknown> = {}) => ({ visible: true, required: false, label: null, hint: null, placeholder: null, deleted: false, info: null, ...over });
 const fieldErrors = (body: { error?: { details?: { path: string; message: string }[] } }) => Object.fromEntries((body.error?.details ?? []).map((d) => [d.path, d.message]));
+// The `ahead`-th working day from today: different offsets always give different days
+// (adding calendar days and then skipping the weekend could land two offsets on the same Monday).
 const weekday = (ahead: number) => {
-  let d = Date.now() + ahead * 86_400_000;
-  while ([0, 6].includes(new Date(d).getUTCDay())) d += 86_400_000;
+  let d = Date.now();
+  for (let left = ahead; left > 0; ) {
+    d += 86_400_000;
+    if (![0, 6].includes(new Date(d).getUTCDay())) left--;
+  }
   return new Date(d).toISOString().slice(0, 10);
 };
 

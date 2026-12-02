@@ -124,8 +124,12 @@ async function memberFlow(secret) {
   console.log('invitee lands on:', await q.textContent('h1'));
   const nav = await q.locator('aside nav a, aside a').allTextContents();
   console.log('invitee nav:', nav.filter(Boolean).join(' | '));
-  const r = await q.goto(BASE + '/settings/billing');
-  if (!q.url().includes('/no-access')) throw new Error('an Employee Workspace member reached billing: ' + q.url());
+  await q.goto(BASE + '/settings/billing');
+  // A page that is not in the Employee Workspace menu is closed in place (Menu management); a refused API call sends
+  // the person to /no-access. Either way the billing screen itself never shows.
+  const closed = await q.getByTestId('menu-closed').isVisible().catch(() => false);
+  if (!q.url().includes('/no-access') && !closed) throw new Error('an Employee Workspace member reached billing: ' + q.url());
+  if (await q.getByText('Plan & billing', { exact: true }).isVisible().catch(() => false)) throw new Error('an Employee Workspace member sees the billing screen');
   console.log('Employee Workspace member blocked from billing: OK');
   console.log('errors:', errs.join('\n') || 'none');
   await b.close();

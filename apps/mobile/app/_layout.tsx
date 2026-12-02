@@ -11,6 +11,7 @@ import { AppearanceProvider, useAppearanceTheme } from '../src/lib/appearance';
 import { BadgesProvider } from '../src/lib/badges';
 import { DeletePasswordHost } from '../src/ui/delete-password';
 import { MobileAppProvider } from '../src/lib/mobile-app';
+import { RoleTagsProvider } from '../src/lib/role-tags';
 import { API_URL, SessionProvider, useSession } from '../src/lib/session';
 import { hostOf } from '../src/lib/startup';
 import { BrandLoader, screenHelp, useTheme } from '../src/ui';
@@ -137,6 +138,8 @@ function Gate() {
       <Stack.Screen name="announcements/index" options={{ title: 'Announcements', ...screenHelp('announcements') }} />
       <Stack.Screen name="payslips/index" options={{ title: 'Payslips', ...screenHelp('payslips') }} />
       <Stack.Screen name="directory" options={{ title: 'Directory', ...screenHelp('directory') }} />
+      <Stack.Screen name="hierarchy" options={{ title: 'Organization Hierarchy', ...screenHelp('hierarchy') }} />
+      <Stack.Screen name="policies" options={{ title: 'HR Policies', ...screenHelp('policies') }} />
       <Stack.Screen name="sessions" options={{ title: 'Login and sessions', ...screenHelp('sessions') }} />
       <Stack.Screen name="search" options={{ title: 'Search', ...screenHelp('search') }} />
       <Stack.Screen name="help/index" options={{ title: 'Help & Support', ...screenHelp('help') }} />
@@ -163,9 +166,11 @@ export default function RootLayout() {
         <AppearanceProvider>
           <MobileAppProvider>
             <BadgesProvider>
+            <RoleTagsProvider>
               <ThemedStatusBar />
               <Gate />
               <DeletePasswordHost />
+            </RoleTagsProvider>
             </BadgesProvider>
           </MobileAppProvider>
         </AppearanceProvider>

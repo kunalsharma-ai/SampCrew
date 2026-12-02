@@ -351,7 +351,7 @@ export class PlatformController {
   @Put('tenants/:id/access/modules')
   @Doc({ summary: 'Switch modules on or off for a workspace, or back to the plan default', body: featureSwitchUpdate })
   switchModules(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(featureSwitchUpdate)) body: z.infer<typeof featureSwitchUpdate>) {
-    return this.access.setFeatures(id, body.changes);
+    return this.access.setFeatures(id, body.changes, body.rev);
   }
 
   @PlatformRealm('tenants:read')

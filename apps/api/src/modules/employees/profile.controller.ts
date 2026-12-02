@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
-import { PROFILE_SECTIONS, profileChangeInput, profileChangesQuery, profileDecisionInput, type ProfileSection } from '@crew/contracts';
+import { PROFILE_SECTIONS, profileChangeInput, profileChangesQuery, profileDecisionInput, professionalEditInput, type ProfileSection } from '@crew/contracts';
 import { z } from 'zod';
 import { RequireFeature } from '../../platform/authz/decorators';
 import { Errors } from '../../platform/http/errors';
@@ -72,6 +72,12 @@ export class ProfileController {
   @Doc({ summary: 'Submit a profile update for my own profile; HR approves it before it is applied', body: profileChangeInput })
   submit(@Param('employeeId', UuidPipe) employeeId: string, @Body(new ZodPipe(profileChangeInput)) body: z.infer<typeof profileChangeInput>) {
     return this.profile.submit(employeeId, body);
+  }
+
+  @Put(':employeeId/professional')
+  @Doc({ summary: 'HR or the Super Workspace changes job and reporting details (designation, department, reporting manager, HR manager, office, work email) from the profile', body: professionalEditInput })
+  editProfessional(@Param('employeeId', UuidPipe) employeeId: string, @Body(new ZodPipe(professionalEditInput)) body: z.infer<typeof professionalEditInput>) {
+    return this.profile.editProfessional(employeeId, body);
   }
 
   @Put(':employeeId/sections/:section')

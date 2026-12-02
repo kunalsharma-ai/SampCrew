@@ -165,6 +165,41 @@ describe('delete anything: DELETE /records/:kind/:id', () => {
   simple('integration-connection', 'integration_connections', () => ({ status: 'disconnected' }));
   simple('workflow', 'workflows');
   simple('import-job', 'import_jobs', () => ({ status: 'completed' }));
+  // Added 1 December 2026 (Delete centre).
+  simple('employee-document', 'employee_documents', () => ({ employee_id: employeeId, title: 'Old contract', size_bytes: 10, sha256: 'a'.repeat(64) }));
+  simple('employee-skill', 'employee_skills', () => ({ employee_id: employeeId }));
+  simple('custom-field', 'custom_fields', () => ({ entity: 'employee', key: `f_${rnd().slice(0, 8)}`, type: 'short_text' }));
+  simple('department', 'departments');
+  simple('location', 'locations');
+  simple('business-unit', 'business_units');
+  simple('legal-entity', 'legal_entities');
+  simple('designation', 'designations');
+  simple('hierarchy-node', 'org_chart_nodes', () => ({ kind: 'department', name: 'Delete me' }));
+  simple('leave-type', 'leave_types');
+  simple('holiday-calendar', 'holiday_calendars');
+  simple('holiday', 'holidays');
+  simple('shift-template', 'shift_templates', () => ({ code: `S${rnd().slice(0, 6).toUpperCase()}`, name: 'Night', start_time: '22:00:00', end_time: '06:00:00' }));
+  simple('work-site', 'work_sites', () => ({ name: 'Site', latitude: '12.9', longitude: '77.5', radius_m: 100 }));
+  simple('salary-component', 'pay_components', () => ({ is_system: false }));
+  simple('salary-structure', 'salary_structures');
+  simple('expense-category', 'expense_categories');
+  simple('pipeline-stage', 'recruitment_stages', () => ({ name: `Stage ${rnd().slice(0, 6)}`, kind: 'interview', position: 900 + Math.floor(Math.random() * 90_000) }));
+  simple('staffing-client', 'clients');
+  simple('goal', 'goals');
+  simple('review-cycle', 'review_cycles');
+  simple('survey', 'surveys');
+  simple('company-value', 'company_values');
+  simple('appraisal-form', 'appraisal_forms');
+  simple('learning-module', 'courses');
+  simple('learning-path', 'learning_paths');
+  simple('learning-category', 'learning_categories');
+  simple('onboarding-template', 'onboarding_templates', () => ({ name: 'Old checklist', tasks: [{ title: 'Laptop' }] }));
+  simple('announcement', 'announcements');
+  simple('helpdesk-article', 'helpdesk_articles');
+  simple('communication-group', 'comm_groups');
+  simple('asset', 'assets');
+  simple('webhook', 'webhook_endpoints', () => ({ name: 'Old hook', url: 'https://example.test/hook', events: ['employee.created'] }));
+  simple('reward-rule', 'attendance_reward_rules');
 
   // The kinds with their own test below: employee, leave-request, attendance-day, notification.
   const OWN_TEST = new Set(['employee', 'leave-request', 'attendance-day', 'notification']);

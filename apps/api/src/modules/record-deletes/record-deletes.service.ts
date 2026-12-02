@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { CENTRAL_GROUP, deleteSwitchKey, RECORD_DELETE_KIND, type PermissionKey, type RecordDeleteKind } from '@crew/contracts';
+import { CENTRAL_GROUP, DELETE_AREA_INFO, deleteSwitchKey, HIERARCHY_SWITCH, RECORD_DELETE_KIND, RECORD_DELETE_KINDS, type DeleteCentreItem, type DeleteCentreKind, type DeleteCentreListQuery, type PermissionKey, type RecordDeleteKind } from '@crew/contracts';
+import { EMPLOYEE_FIELDS } from '../employees/employee-attrs';
 import { mongo } from '@crew/db';
 import { AuditService } from '../../platform/audit/audit.service';
 import { AuthzService } from '../../platform/authz/authz.service';
@@ -8,6 +9,7 @@ import { MongoService as DatabaseService, type TenantTx } from '../../platform/d
 import { Errors } from '../../platform/http/errors';
 import { StorageService } from '../../platform/storage/storage.service';
 import { AttendanceDaysService, lockedDates } from '../attendance/attendance-days.service';
+import { mayManageArea } from '../workspace-control/hand-over';
 
 const { ConstraintError, RECORD_DELETE_FLAG, referencing, TABLES } = mongo;
 type Row = mongo.Row;
@@ -35,6 +37,14 @@ interface KindSpec {
   files?: (row: Row) => (string | null | undefined)[];
   /** A short name for the audit trail. */
   name?: (row: Row) => string | null | undefined;
+  /** Delete centre: a line under the name (a date, a code, whose it is). */
+  detail?: (row: Row) => string | null | undefined;
+  /** Delete centre: only these rows are listed and deleted all at once (e.g. not finalised payroll runs). */
+  listFilter?: Record<string, unknown>;
+  /** Delete centre: the id a listed row is deleted by (default its id). */
+  listId?: (row: Row) => string;
+  /** An Admin Control Centre area an HR Workspace must also have been handed (Organization Hierarchy). */
+  handOver?: string;
 }
 
 interface DeleteCtx {
@@ -116,6 +126,106 @@ export class RecordDeletesService {
     return { deleted: true, kind: kind.kind, removed: ctx.removed };
   }
 
+  // ---------------------------------------------------------------------------------------- Delete centre
+
+  /** The kinds the person may delete (their level was given the area), with how many records of each they reach. */
+  async kindsWithCounts(): Promise<DeleteCentreKind[]> {
+    return this.db.tenant(async (tx) => {
+      const s = await this.authz.subject(tx);
+      const out: DeleteCentreKind[] = [];
+      for (const kind of RECORD_DELETE_KINDS) {
+        const spec = this.kinds[kind.kind];
+        if (!spec || kind.ownOnly || !s.deleteAreas?.has(kind.area)) continue;
+        const filter = await this.reach(tx, kind, spec, undefined);
+        if (!filter) continue;
+        out.push({ kind: kind.kind, area: kind.area, areaLabel: DELETE_AREA_INFO[kind.area].label, label: kind.label, alsoDeletes: kind.alsoDeletes ?? null, count: await tx.collection(spec.table).count(filter) });
+      }
+      return out;
+    });
+  }
+
+  /** One page of a kind's records, newest first, optionally matching `q`. */
+  async listKind(kindKey: string, q: DeleteCentreListQuery): Promise<{ kind: DeleteCentreKind; items: DeleteCentreItem[]; total: number; page: number; pageSize: number }> {
+    const kind = RECORD_DELETE_KIND[kindKey];
+    const spec = this.kinds[kindKey];
+    if (!kind || !spec || kind.ownOnly) throw Errors.notFound('Kind of record');
+    return this.db.tenant(async (tx) => {
+      const s = await this.authz.subject(tx);
+      if (!s.deleteAreas?.has(kind.area)) throw Errors.deleteNotPermitted(`Your level may not delete ${DELETE_AREA_INFO[kind.area].label.toLowerCase()}.`);
+      const filter = await this.reach(tx, kind, spec, q.q);
+      if (!filter) throw Errors.forbidden(`You cannot reach ${kind.label.toLowerCase()} records`);
+      const total = await tx.collection(spec.table).count(filter);
+      const rows = await tx.collection(spec.table).find(filter, { sort: sortOf(spec.table), skip: (q.page - 1) * q.pageSize, limit: q.pageSize });
+      return {
+        kind: { kind: kind.kind, area: kind.area, areaLabel: DELETE_AREA_INFO[kind.area].label, label: kind.label, alsoDeletes: kind.alsoDeletes ?? null, count: total },
+        items: rows.map((r) => this.item(kind, spec, r)),
+        total, page: q.page, pageSize: q.pageSize,
+      };
+    });
+  }
+
+  /** The ids of every record of a kind the person reaches (select all), at most `max`. */
+  async allIds(kindKey: string, search: string | undefined, max: number): Promise<string[]> {
+    const kind = RECORD_DELETE_KIND[kindKey];
+    const spec = this.kinds[kindKey];
+    if (!kind || !spec || kind.ownOnly) throw Errors.notFound('Kind of record');
+    return this.db.tenant(async (tx) => {
+      const filter = await this.reach(tx, kind, spec, search);
+      if (!filter) return [];
+      const rows = await tx.collection(spec.table).find(filter, { sort: sortOf(spec.table), limit: max });
+      return rows.map((r) => (spec.listId ? spec.listId(r) : String(r.id)));
+    });
+  }
+
+  /** The table a kind's records are in. */
+  tableOf(kindKey: string): string | null {
+    return this.kinds[kindKey]?.table ?? null;
+  }
+
+  /** A record's name for messages (bulk delete failures). */
+  nameOf(kindKey: string, row: Row | undefined): string | null {
+    const spec = this.kinds[kindKey];
+    return row && spec?.name ? str(spec.name(row)) : null;
+  }
+
+  private item(kind: RecordDeleteKind, spec: KindSpec, r: Row): DeleteCentreItem {
+    const name = str(spec.name?.(r)) ?? str(r.name) ?? str(r.title) ?? str(r.label) ?? `${kind.label} ${String(r.id ?? '').slice(0, 8)}`;
+    const created = r.created_at instanceof Date ? r.created_at.toISOString() : str(r.created_at);
+    return { id: spec.listId ? spec.listId(r) : String(r.id), name, detail: str(spec.detail?.(r)) ?? null, createdAt: created };
+  }
+
+  /**
+   * What of a kind the person reaches: the Super Workspace everything; HR Workspace people the records of the
+   * employees they manage, or of their HR Workspace. null: none (no permission on the kind).
+   */
+  private async reach(tx: TenantTx, kind: RecordDeleteKind, spec: KindSpec, search: string | undefined): Promise<Record<string, unknown> | null> {
+    const parts: Record<string, unknown>[] = [];
+    if (spec.listFilter) parts.push(spec.listFilter);
+    const cols = TABLES[spec.table]?.columns ?? {};
+    if (search) {
+      const rx = { $regex: search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
+      const fields = SEARCH_FIELDS.filter((f) => cols[f] && ['string', 'citext'].includes(cols[f]!.type));
+      parts.push(fields.length ? { $or: fields.map((f) => ({ [f]: rx })) } : { _id: { $in: [] } });
+    }
+    const s = await this.authz.subject(tx);
+    if (!s.grants.some((g) => g.roleKey === 'super_workspace')) {
+      if (spec.permission && !s.grants.some((g) => g.permission === spec.permission)) return null;
+      if (spec.handOver && !(await mayManageArea(tx, spec.handOver))) return null;
+      const byEmployee = spec.employeeId ? null : cols.employee_id ? 'employee_id' : null;
+      const employeeCol = spec.table === 'employees' ? '_id' : byEmployee;
+      if (employeeCol && spec.permission) {
+        const scope = await this.authz.filter(spec.permission, EMPLOYEE_FIELDS, tx);
+        const ids = (await tx.collection('employees').find(scope, { projection: { id: 1 } })).map((e) => e.id as string);
+        parts.push({ [employeeCol === '_id' ? 'id' : employeeCol]: { $in: ids } });
+      } else {
+        const groups = hrGroups(s);
+        const col = HR_COLUMN[kind.kind] ?? (cols.hr_workspace_id ? 'hr_workspace_id' : null);
+        if (col && groups.length && !groups.includes(CENTRAL_GROUP)) parts.push({ [col]: { $in: [...groups, null] } });
+      }
+    }
+    return parts.length ? (parts.length === 1 ? parts[0]! : { $and: parts }) : {};
+  }
+
   /** The person's permission on this record, and the HR Workspace switch of the record's own HR Workspace. */
   private async allowed(tx: TenantTx, kind: RecordDeleteKind, spec: KindSpec, row: Row) {
     const employeeId = str((spec.employeeId ?? defaultEmployee)(row));
@@ -125,6 +235,9 @@ export class RecordDeletesService {
     }
     const s = await this.authz.subject(tx);
     if (s.grants.some((g) => g.roleKey === 'super_workspace')) return;
+    if (spec.handOver && !(await mayManageArea(tx, spec.handOver))) {
+      throw Errors.deleteNotPermitted(`Your Super Workspace has not handed ${kind.label.toLowerCase()} records to your HR Workspace (Admin Control Centre).`);
+    }
     const hrGrants = s.grants.filter((g) => g.roleKey === 'hr_workspace');
     if (!hrGrants.length) return; // Employee Workspace: the area switch (AuthGuard) and the permission above decide.
     let group: string | null | undefined;
@@ -148,7 +261,7 @@ export class RecordDeletesService {
     // people ------------------------------------------------------------------------------------------------
     employee: {
       table: 'employees', permission: 'employees:lifecycle', employeeId: (r) => r.id,
-      name: (r) => [r.first_name, r.last_name].filter(Boolean).join(' '),
+      name: (r) => [r.first_name, r.last_name].filter(Boolean).join(' '), detail: (r) => [r.employee_code, r.status].filter(Boolean).join(' · '),
       files: (r) => [r.photo_key],
       blocker: async (tx, r) => {
         const finalised = await tx.collection('payroll_runs').find({ status: 'finalised' }, { projection: { id: 1 } });
@@ -196,7 +309,7 @@ export class RecordDeletesService {
       after: async (tx, r) => { await this.recomputeDays(tx, r.employee_id, r.start_date, r.end_date); },
     },
     'leave-adjustment': {
-      table: 'leave_ledger', permission: 'leave:allocate', name: (r) => `${r.quantity} days`,
+      table: 'leave_ledger', permission: 'leave:allocate', name: (r) => `${r.quantity} days`, listFilter: { kind: 'adjustment', leave_request_id: null },
       blocker: async (_tx, r) => (r.leave_request_id ? 'This balance entry belongs to a leave request. Delete the leave request instead.' : r.kind !== 'adjustment' ? 'Only manual balance adjustments can be deleted one by one (credits and carry-forwards are worked out again by the leave rules).' : null),
     },
     'leave-allocation': { table: 'leave_allocations', permission: 'leave:allocate', employeeId: () => null, name: (r) => r.note },
@@ -214,7 +327,7 @@ export class RecordDeletesService {
         return m ? tx.collection('attendance_days').findOne({ employee_id: m[1], work_date: m[2] }) : undefined;
       },
       key: (r) => ({ employee_id: r.employee_id, work_date: r.work_date }),
-      name: (r) => r.work_date,
+      name: (r) => r.work_date, listId: (r) => `${r.employee_id}_${r.work_date}`,
       blocker: async (tx, r) => ((await lockedDates(tx, r.employee_id, r.work_date, r.work_date)).has(r.work_date) ? 'Attendance for this date is locked for payroll. Unlock the period first.' : null),
       before: async (tx, r, ctx) => {
         const e = await this.days.employee(tx, r.employee_id);
@@ -253,7 +366,7 @@ export class RecordDeletesService {
     },
     // payroll -----------------------------------------------------------------------------------------------
     'payroll-run': {
-      table: 'payroll_runs', permission: 'payroll:run', employeeId: () => null, hrWorkspaceId: () => null, name: (r) => `${r.period_start} to ${r.period_end}`,
+      table: 'payroll_runs', permission: 'payroll:run', employeeId: () => null, hrWorkspaceId: () => null, name: (r) => `${r.period_start} to ${r.period_end}`, detail: (r) => r.status, listFilter: { status: { $ne: 'finalised' } },
       blocker: async (_tx, r) => (r.status === 'finalised' ? 'A finalised payroll run is kept by law (payslips, statutory filings). It cannot be deleted.' : null),
       before: async (tx, r, ctx) => {
         // Expense claims it was going to pay are approved again, ready for the next run.
@@ -417,6 +530,114 @@ export class RecordDeletesService {
         return tx.collection('notifications').findOne({ id, membership_id: me.membershipId });
       },
     },
+
+    // ---------------------------------------------------------------------------------- added 1 December 2026
+    // people
+    'employee-document': {
+      table: 'employee_documents', permission: 'documents:manage', name: (r) => r.title, detail: (r) => r.category, files: (r) => [r.storage_key],
+      before: async (tx, r, ctx) => {
+        await this.purge(tx, ctx, 'document_activity', { document_id: r.id });
+        await tx.collection('document_requests').update({ document_id: r.id }, { $set: { document_id: null } });
+        await tx.collection('employee_tasks').update({ document_id: r.id }, { $set: { document_id: null } });
+      },
+    },
+    'employee-skill': { table: 'employee_skills', permission: 'employees:update' },
+    'custom-field': {
+      table: 'custom_fields', permission: 'fields:manage', employeeId: () => null, name: (r) => r.label, detail: (r) => r.key,
+      before: async (tx, r, ctx) => {
+        for (const f of await tx.collection('custom_field_files').find({ field_id: r.id }, { projection: { storage_key: 1 } })) if (f.storage_key) ctx.files.push(f.storage_key);
+        await this.purge(tx, ctx, 'custom_field_files', { field_id: r.id });
+        await this.purge(tx, ctx, 'custom_field_values', { field_id: r.id });
+      },
+    },
+    // organization
+    department: { table: 'departments', permission: 'org:manage', employeeId: () => null, hrWorkspaceId: () => null, name: (r) => r.name, detail: (r) => r.code },
+    location: { table: 'locations', permission: 'org:manage', employeeId: () => null, hrWorkspaceId: () => null, name: (r) => r.name, detail: (r) => r.code },
+    'business-unit': { table: 'business_units', permission: 'org:manage', employeeId: () => null, hrWorkspaceId: () => null, name: (r) => r.name, detail: (r) => r.code },
+    'legal-entity': { table: 'legal_entities', permission: 'org:manage', employeeId: () => null, hrWorkspaceId: () => null, name: (r) => r.name },
+    designation: { table: 'designations', permission: 'org:manage', employeeId: () => null, hrWorkspaceId: () => null, name: (r) => r.name, detail: (r) => r.code },
+    'hierarchy-node': {
+      table: 'org_chart_nodes', permission: null, employeeId: () => null, hrWorkspaceId: () => null, handOver: HIERARCHY_SWITCH,
+      name: (r) => r.name ?? r.title ?? r.kind, detail: (r) => r.title ?? r.kind,
+      // The box goes with every box under it; the people stay in Employees.
+      before: async (tx, r, ctx) => {
+        const all = await tx.collection('org_chart_nodes').find({}, { projection: { parent_id: 1 } });
+        const gone = new Set<string>([r.id]);
+        for (let grew = true; grew;) {
+          grew = false;
+          for (const n of all) if (n.parent_id && gone.has(n.parent_id) && !gone.has(n.id)) { gone.add(n.id); grew = true; }
+        }
+        gone.delete(r.id);
+        if (gone.size) await this.purge(tx, ctx, 'org_chart_nodes', { id: { $in: [...gone] } });
+      },
+    },
+    // leave
+    'leave-type': { table: 'leave_types', permission: 'leave:configure', employeeId: () => null, hrWorkspaceId: (r) => r.owner_hr_workspace_id, name: (r) => r.name, detail: (r) => r.code },
+    'holiday-calendar': { table: 'holiday_calendars', permission: 'leave:configure', employeeId: () => null, hrWorkspaceId: () => null, name: (r) => r.name },
+    holiday: { table: 'holidays', permission: 'leave:configure', employeeId: () => null, hrWorkspaceId: () => null, name: (r) => r.name, detail: (r) => r.holiday_date },
+    // attendance
+    'shift-template': { table: 'shift_templates', permission: 'shifts:manage', employeeId: () => null, hrWorkspaceId: () => null, name: (r) => r.name, detail: (r) => r.code },
+    'work-site': { table: 'work_sites', permission: 'attendance:configure', employeeId: () => null, hrWorkspaceId: () => null, name: (r) => r.name },
+    // payroll
+    'salary-component': {
+      table: 'pay_components', permission: 'payroll:configure', employeeId: () => null, hrWorkspaceId: () => null, name: (r) => r.name, detail: (r) => r.code,
+      blocker: async (_tx, r) => (r.is_system ? 'SampCrew needs this salary component to work out pay. Switch it off instead.' : null),
+    },
+    'salary-structure': { table: 'salary_structures', permission: 'payroll:configure', employeeId: () => null, hrWorkspaceId: () => null, name: (r) => r.name },
+    'expense-category': { table: 'expense_categories', permission: 'payroll:configure', employeeId: () => null, hrWorkspaceId: () => null, name: (r) => r.name },
+    // recruitment
+    'pipeline-stage': { table: 'recruitment_stages', permission: 'recruitment:configure', employeeId: () => null, hrWorkspaceId: () => null, name: (r) => r.name },
+    'staffing-client': { table: 'clients', permission: 'bids:manage', employeeId: () => null, hrWorkspaceId: () => null, name: (r) => r.name },
+    // performance
+    goal: {
+      table: 'goals', permission: 'performance:manage', name: (r) => r.title,
+      before: async (tx, r) => { await tx.collection('goals').update({ parent_goal_id: r.id }, { $set: { parent_goal_id: null } }); },
+    },
+    'review-cycle': { table: 'review_cycles', permission: 'performance:configure', employeeId: () => null, hrWorkspaceId: () => null, name: (r) => r.name, detail: (r) => r.status },
+    survey: { table: 'surveys', permission: 'engagement:manage', employeeId: () => null, hrWorkspaceId: () => null, name: (r) => r.title, detail: (r) => r.status },
+    'company-value': { table: 'company_values', permission: 'engagement:manage', employeeId: () => null, hrWorkspaceId: () => null, name: (r) => r.name },
+    'appraisal-form': {
+      table: 'appraisal_forms', permission: 'performance:configure', employeeId: () => null, hrWorkspaceId: () => null, name: (r) => r.name,
+      blocker: async (tx, r) => ((await tx.collection('appraisal_cycles').exists({ form_id: r.id })) ? 'Appraisal cycles use this form. Delete those cycles first.' : null),
+    },
+    // learning
+    'learning-module': {
+      table: 'courses', permission: 'learning:configure', employeeId: () => null, hrWorkspaceId: (r) => r.owner_hr_workspace_id, name: (r) => r.title, detail: (r) => r.status,
+      before: async (tx, r, ctx) => {
+        const enrolments = (await tx.collection('course_assignments').find({ course_id: r.id }, { projection: { id: 1 } })).map((a) => a.id);
+        if (enrolments.length) {
+          await this.purge(tx, ctx, 'learning_quiz_attempts', { assignment_id: { $in: enrolments } });
+          await this.purge(tx, ctx, 'learning_submissions', { assignment_id: { $in: enrolments } });
+        }
+        await this.purge(tx, ctx, 'learning_submissions', { course_id: r.id });
+        await this.purge(tx, ctx, 'course_assignments', { course_id: r.id });
+        await this.purge(tx, ctx, 'learning_path_courses', { course_id: r.id });
+        await this.purge(tx, ctx, 'learning_audiences', { course_id: r.id });
+        await this.purge(tx, ctx, 'learning_module_versions', { course_id: r.id });
+      },
+    },
+    'learning-path': {
+      table: 'learning_paths', permission: 'learning:configure', employeeId: () => null, hrWorkspaceId: () => null, name: (r) => r.title,
+      before: async (tx, r, ctx) => { await this.purge(tx, ctx, 'course_assignments', { path_id: r.id }); },
+    },
+    'learning-category': { table: 'learning_categories', permission: 'learning:configure', employeeId: () => null, hrWorkspaceId: () => null, name: (r) => r.name },
+    // documents
+    'onboarding-template': {
+      table: 'onboarding_templates', permission: 'documents:manage', employeeId: () => null, hrWorkspaceId: () => null, name: (r) => r.name,
+      before: async (tx, r, ctx) => { await this.purge(tx, ctx, 'onboarding_tasks', { template_id: r.id }); },
+    },
+    // communication
+    announcement: { table: 'announcements', permission: 'announcements:manage', employeeId: () => null, hrWorkspaceId: () => null, name: (r) => r.title, detail: (r) => r.status },
+    'helpdesk-article': { table: 'helpdesk_articles', permission: 'helpdesk:configure', employeeId: () => null, hrWorkspaceId: () => null, name: (r) => r.title },
+    'communication-group': { table: 'comm_groups', permission: 'announcements:manage', employeeId: () => null, hrWorkspaceId: () => null, name: (r) => r.name },
+    // assets
+    asset: {
+      table: 'assets', permission: 'assets:delete', employeeId: () => null, hrWorkspaceId: () => null, name: (r) => r.name, detail: (r) => r.status,
+      before: async (tx, r, ctx) => { for (const f of await tx.collection('asset_files').find({ asset_id: r.id }, { projection: { storage_key: 1 } })) if (f.storage_key) ctx.files.push(f.storage_key); },
+    },
+    // settings
+    webhook: { table: 'webhook_endpoints', permission: 'integrations:manage', employeeId: () => null, hrWorkspaceId: () => null, name: (r) => r.name },
+    'reward-rule': { table: 'attendance_reward_rules', permission: 'attendance:configure', employeeId: () => null, hrWorkspaceId: () => null, name: (r) => r.name },
   };
 
   // ---------------------------------------------------------------------------------------------- helpers
@@ -517,6 +738,20 @@ function hrGroups(s: Subject): string[] {
     for (const x of ids) groups.add(x);
   }
   return [...groups];
+}
+
+/** Text columns the Delete centre searches, when the kind's table has them. */
+const SEARCH_FIELDS = ['name', 'title', 'label', 'first_name', 'last_name', 'employee_code', 'code', 'subject', 'reference', 'key', 'file_name', 'public_title', 'work_email', 'email', 'note', 'reason', 'slug'];
+
+/** The column that names a record's HR Workspace, where it is not hr_workspace_id. */
+const HR_COLUMN: Record<string, string> = { candidate: 'crm_hr_workspace_id', 'leave-type': 'owner_hr_workspace_id', 'learning-module': 'owner_hr_workspace_id' };
+
+function sortOf(table: string): Record<string, 1 | -1> {
+  return TABLES[table]?.columns.created_at ? { created_at: -1 } : { _id: 1 };
+}
+
+export function tableLabelOf(table: string) {
+  return tableLabel(table);
 }
 
 const TABLE_LABELS: Record<string, string> = {

@@ -64,6 +64,7 @@ export function notificationView(n: Doc, names?: Map<string, string | null>): No
     link: n.link ?? null,
     count: n.count ?? 1,
     actorName: n.actor_membership_id ? names?.get(n.actor_membership_id) ?? null : null,
+    actorMembershipId: (n.actor_membership_id as string | null) ?? null,
     actionRequired: typeof n.action_required === 'boolean' ? n.action_required : kindNeedsAction(n.kind),
     readAt: n.read_at ?? null,
     createdAt: n.created_at,

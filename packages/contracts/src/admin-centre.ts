@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { CENTRAL_GROUP } from './attendance-overview';
 import { FORMS_SWITCH } from './forms';
+import { HIERARCHY_SWITCH } from './org-hierarchy';
+import { EMPLOYEE_FILTERS_SWITCH } from './employee-filters';
+import { POLICIES_SWITCH, POLICY_CONCERNS_SWITCH, POLICY_REPORTS_SWITCH } from './hr-policies';
+import { DELETE_AREA_LIST, deleteSwitchKey } from './delete-permissions';
 
 /**
  * Admin Control Centre (1 December 2026, Kunal): the Super Workspace is the client's super admin, not a place where
@@ -20,16 +24,21 @@ export const ADMIN_SWITCHES = {
   requests: 'admin.requests',
   dashboards: 'admin.dashboards',
   emailTemplates: 'admin.email_templates',
+  /** Organization Hierarchy and role tags (1 December 2026). */
+  hierarchy: HIERARCHY_SWITCH,
+  /** Employees list filters (1 December 2026). */
+  employeeFilters: EMPLOYEE_FILTERS_SWITCH,
 } as const;
 export type AdminSwitch = (typeof ADMIN_SWITCHES)[keyof typeof ADMIN_SWITCHES];
 
-export const ADMIN_AREA_GROUPS = ['requests_forms', 'design', 'time', 'pay_learning', 'access'] as const;
+export const ADMIN_AREA_GROUPS = ['requests_forms', 'design', 'time', 'pay_learning', 'compliance', 'access'] as const;
 export type AdminAreaGroup = (typeof ADMIN_AREA_GROUPS)[number];
 export const ADMIN_AREA_GROUP_LABEL: Record<AdminAreaGroup, string> = {
   requests_forms: 'Requests and forms',
-  design: 'Dashboards and emails',
+  design: 'Dashboards, emails, hierarchy and lists',
   time: 'Attendance, holidays and leave',
   pay_learning: 'Salary and learning',
+  compliance: 'HR policies and compliance',
   access: 'Access and permissions',
 };
 
@@ -52,6 +61,11 @@ export interface AdminAreaDef {
   hrSwitch: string | null;
   /** Why the area is never handed over, when hrSwitch is null. */
   superOnlyReason?: string;
+  /**
+   * An area handed over part by part (Delete permissions, 1 December 2026): one Workspace Permissions switch per part,
+   * per HR Workspace. hrSwitch stays null.
+   */
+  hrSwitches?: readonly { key: string; label: string; description: string }[];
 }
 
 export const ADMIN_AREAS: readonly AdminAreaDef[] = [
@@ -84,6 +98,17 @@ export const ADMIN_AREAS: readonly AdminAreaDef[] = [
     hrSwitch: ADMIN_SWITCHES.emailTemplates,
   },
   {
+    key: 'hierarchy', title: 'Organization Hierarchy and role tags', group: 'design', features: [], href: '/organization-hierarchy',
+    description: 'Build the company tree everyone sees (founders, CEO, directors, departments, managers and employees) and give people role tags such as "Sales Manager" or "Director of IT".',
+    hrSwitch: ADMIN_SWITCHES.hierarchy,
+  },
+  {
+    key: 'employee_filters', title: 'Employees list filters', group: 'design', features: [], href: '/settings/employee-filters',
+    description: 'The staff status, department and workspace dropdowns on the Employees list: rename, hide, reorder, add and delete options and choose what each one shows.',
+    links: [{ label: 'Employees list', href: '/employees' }],
+    hrSwitch: ADMIN_SWITCHES.employeeFilters,
+  },
+  {
     key: 'holidays', title: 'Holidays and weekly offs', group: 'time', features: ['attendance_basic', 'leave'], href: '/attendance/schedule',
     description: 'Mark holidays and weekly offs for the whole company or one HR Workspace, and set working days and hours.',
     links: [{ label: 'Holiday calendar', href: '/holidays' }],
@@ -105,6 +130,25 @@ export const ADMIN_AREAS: readonly AdminAreaDef[] = [
     key: 'learning', title: 'Learning certificates and settings', group: 'pay_learning', features: ['learning'], href: '/learning/manage/settings',
     description: 'The design of completion certificates and how learning works for your company.',
     hrSwitch: 'perm.learning:configure',
+  },
+  {
+    // HR Policies & Compliance (1 December 2026): handed over part by part. Publishing stays with the Super Workspace.
+    key: 'policies', title: 'HR Policies & Compliance', group: 'compliance', features: [], href: '/hr-policies?tab=dashboard',
+    description: 'Create, publish and revise the HR policies the whole organisation follows, clause by clause; track every acknowledgment, concern and report; map policies to appraisal parameters and salary areas.',
+    links: [{ label: 'All policies', href: '/hr-policies?tab=policies' }, { label: 'Policy templates', href: '/hr-policies?tab=templates' }, { label: 'Compliance reports', href: '/hr-policies?tab=reports' }],
+    hrSwitch: null,
+    hrSwitches: [
+      { key: POLICIES_SWITCH, label: 'Create and edit policies', description: 'Draft and edit policies and send them for review. Publishing stays with the Super Workspace.' },
+      { key: POLICY_REPORTS_SWITCH, label: 'Compliance reports', description: 'See and download who acknowledged which policy, for the people the HR Workspace looks after.' },
+      { key: POLICY_CONCERNS_SWITCH, label: 'Answer concerns', description: 'Reply to concerns and clarification requests from those people.' },
+    ],
+  },
+  {
+    key: 'deletes', title: 'Delete permissions and Delete centre', group: 'access', features: [], href: '/settings/delete-centre',
+    description: 'Delete anything, one by one, ticked or all at once, with your password; clear single fields on employee records; restore any delete for 30 days. Choose per HR Workspace what its people may delete.',
+    links: [{ label: 'Recently deleted', href: '/settings/recently-deleted' }, { label: 'Employee fields', href: '/settings/delete-centre?tab=fields' }],
+    hrSwitch: null,
+    hrSwitches: DELETE_AREA_LIST.filter((a) => a.levels.includes('hr')).map((a) => ({ key: deleteSwitchKey(a.key), label: a.label, description: a.description })),
   },
   {
     key: 'permissions', title: 'Workspace Permissions', group: 'access', features: [], href: '/settings/workspace-permissions',
@@ -155,6 +199,8 @@ export interface AdminAreaView {
   hrSwitch: string | null;
   superOnlyReason: string | null;
   handOver: AdminHandOver[];
+  /** Areas handed over part by part: each part's switch and who has it. */
+  switches: { key: string; label: string; description: string; handOver: AdminHandOver[] }[];
   /** A short figure about the area (for example "7 of 9 request types on"). */
   summary: string | null;
 }
@@ -172,5 +218,7 @@ export const adminHandOverInput = z.object({
   area: z.string().regex(/^[a-z_]{2,40}$/),
   groupId: z.union([z.literal(CENTRAL_GROUP), z.uuid()]),
   on: z.boolean(),
+  /** For an area handed over part by part: which part (its switch key). */
+  switch: z.string().regex(/^[a-z_.:]{2,60}$/).optional(),
 }).strict();
 export type AdminHandOverInput = z.infer<typeof adminHandOverInput>;

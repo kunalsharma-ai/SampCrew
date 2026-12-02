@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { load } from '@/lib/api';
 import { dateLabel, DueLabel, LearnerStatusBadge, scoreLabel } from '../../labels';
 import type { EnrolmentRow, LearningAccessView, LearningOptions, ModuleSummary, Tally } from '../../types';
+import { PersonTags } from '@/components/person-tags';
 
 export const metadata: Metadata = { title: 'Learning reports' };
 
@@ -50,7 +51,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             <TBody>
               {report.rows.map((r) => (
                 <TR key={r.id} data-testid="report-row">
-                  <TD><Link href={`/learning/manage/learners/${r.employeeId}`} className="font-medium hover:underline">{r.employeeName}</Link><span className="block text-xs text-fg-muted">{r.employeeCode}{r.designation ? ` · ${r.designation}` : ''}</span></TD>
+                  <TD><Link href={`/learning/manage/learners/${r.employeeId}`} className="font-medium hover:underline">{r.employeeName}<PersonTags employeeId={r.employeeId} name={r.employeeName} className="ml-1.5" /></Link><span className="block text-xs text-fg-muted">{r.employeeCode}{r.designation ? ` · ${r.designation}` : ''}</span></TD>
                   <TD className="text-fg-muted">{r.hrWorkspace ?? 'Central group'}</TD>
                   <TD className="text-fg-muted">{r.department ?? '—'}</TD>
                   <TD><Link href={`/learning/manage/enrolments/${r.id}`} className="hover:underline">{r.moduleTitle}</Link><span className="block text-xs text-fg-subtle">Version {r.version}</span></TD>

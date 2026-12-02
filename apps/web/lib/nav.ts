@@ -59,6 +59,9 @@ const SETTINGS: NavItem = {
       // Workspace
       { href: '/settings/workspace', label: 'Workspace settings', icon: 'settings', permission: 'tenant:read' },
       { href: '/settings/workspace-permissions', label: 'Workspace Permissions', icon: 'shield-check', permission: 'hierarchy:read', adminOnly: true },
+      { href: '/settings/sync-status', label: 'Sync status', icon: 'refresh-cw', permission: 'hierarchy:read', adminOnly: true, keywords: 'sync synchronisation propagation changes delivered failed retry audit workspaces' },
+      { href: '/settings/delete-centre', label: 'Delete centre', icon: 'trash-2', adminOnly: true, keywords: 'delete remove bulk select all password erase clear employee fields purge' },
+      { href: '/settings/recently-deleted', label: 'Recently deleted', icon: 'rotate-ccw', adminOnly: true, keywords: 'restore undo bin trash recycle deleted' },
       { href: '/settings/hr-admin', label: 'Super Workspace Admin', icon: 'layout-grid', permission: 'tenant:read' },
       { href: '/settings/roles', label: 'Access levels', icon: 'shield', permission: 'roles:read' },
       { href: '/settings/requests', label: 'Requests & approvals', icon: 'send', adminOnly: true, keywords: 'request categories workflow approvers cc' },
@@ -72,6 +75,7 @@ const SETTINGS: NavItem = {
       // People and organization
       { href: '/settings/master-data', label: 'Master data', icon: 'list-tree', permission: 'org:read', keywords: 'dropdown lists choices departments job titles locations skills education candidate sources values' },
       { href: '/settings/forms', label: 'Form management', icon: 'text-cursor-input', permission: 'fields:manage', keywords: 'forms fields custom fields extra fields add employee form employee profile leave request work email domain required hidden labels placeholder configuration' },
+      { href: '/settings/employee-filters', label: 'Employees list filters', icon: 'sliders', permission: 'employees:read', adminOnly: true, keywords: 'employees list filters dropdown staff status probation permanent intern left exited department workspace level super hr employee counts' },
       { href: '/settings/compensation', label: 'Salary components', icon: 'wallet', permission: 'employees:create', keywords: 'salary compensation ctc basic hra special allowance internet kra components breakup pay day gross take home' },
       { href: '/settings/onboarding', label: 'Onboarding checklists', icon: 'list-checks', permission: 'employees:create', feature: 'onboarding' },
       { href: '/settings/onboarding-documents', label: 'Onboarding document library', icon: 'clipboard-list', permission: 'documents:read', feature: 'documents', adminOnly: true, keywords: 'onboarding documents library templates categories mandatory optional' },
@@ -126,6 +130,11 @@ export const NAV: NavGroup[] = [
       // The Employee Workspace menu (30 November 2026, Kunal's spec): My Day, My Profile, Request, My Approvals, Leave
       // Management, Attendance, Team Status and Holidays. HR and Super Workspace keep their own profile behind the avatar.
       { href: '/profile', label: 'My Profile', icon: 'user', employeeOnly: true, keywords: 'my profile personal details' },
+      // Everyone's company tree (1 December 2026): founders, directors, departments, managers and employees.
+      { href: '/organization-hierarchy', label: 'Organization Hierarchy', icon: 'network', keywords: 'organization hierarchy org chart tree company structure ceo founder director department manager reporting who reports to role tags' },
+      // HR Policies & Compliance (1 December 2026): every level reads and acknowledges the policies that apply to it; the
+      // Super Workspace (and an HR Workspace it handed parts to) manages them and tracks compliance on the same page.
+      { href: '/hr-policies', label: 'HR Policies', icon: 'shield-check', keywords: 'hr policies policy compliance acknowledge acknowledgment code of conduct posh rules handbook clauses declaration templates monetary non monetary statutory' },
       { href: '/requests', label: 'Requests', icon: 'send', keywords: 'wfh work from home early leave late arrival comp off attendance regularization create request my requests track status pending approved rejected apply leave' },
       {
         // One entry for an Employee Workspace (Approvals I received and, for approvers, Waiting for my decision).
@@ -537,6 +546,7 @@ export function workspacesNav(me: Me): NavGroup[] {
       items: [
         ...(can('hierarchy:manage') ? [{ href: '/hr-workspaces', label: 'Create & set up HR Workspaces', icon: 'building' }] : []),
         ...(can('hierarchy:read') ? [{ href: '/settings/workspace-permissions', label: 'Workspace Permissions', icon: 'shield-check' }] : []),
+        ...(can('hierarchy:read') ? [{ href: '/settings/sync-status', label: 'Sync status', icon: 'refresh-cw' }] : []),
         ...(can('users:read') ? [{ href: '/people', label: 'Logins & access', icon: 'users' }] : []),
         ...(can('users:read') ? [{ href: '/settings/password-resets', label: 'Password resets', icon: 'key' }] : []),
         ...(can('fields:manage') ? [{ href: '/settings/forms', label: 'Custom fields & forms', icon: 'list-checks' }] : []),

@@ -2,20 +2,31 @@
 import { isFeatureAction, type EmployeeFeatureRow, type EmployeeFeatureScope } from '@crew/contracts';
 import { Alert, Card, CardBody, CardHeader, FeatureSwitchBoard, Field, Select } from '@crew/ui';
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import { setEmployeeFeaturesAction } from './actions';
 
 const COLUMN = [{ key: 'employee', label: 'Employee Workspace', target: 'Employee Workspace people here' }];
 
 /** HR Workspace > Employee Workspace: one switch per module and page, within what the Super Workspace allows. */
-export function EmployeeFeaturesView({ scopes, scope, rows }: { scopes: EmployeeFeatureScope[]; scope: EmployeeFeatureScope; rows: EmployeeFeatureRow[] }) {
+export function EmployeeFeaturesView({ scopes, scope, rows, rev }: { scopes: EmployeeFeatureScope[]; scope: EmployeeFeatureScope; rows: EmployeeFeatureRow[]; rev: number }) {
   const router = useRouter();
   const [list, setList] = useState(rows);
+  // Edit guard: the revision this screen is at. A save after someone else's is refused; the screen then reloads.
+  const revRef = useRef(rev);
+  useEffect(() => {
+    setList(rows);
+    revRef.current = rev;
+  }, [rows, rev]);
+  const after = (res: { ok: boolean; code?: string; data?: { rev?: number } }) => {
+    if (res.ok && typeof res.data?.rev === 'number') revRef.current = res.data.rev;
+    if (!res.ok && res.code === 'edit_conflict') router.refresh();
+  };
   const [flash, setFlash] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
   const [pending, start] = useTransition();
   const change = (key: string, _column: string, enabled: boolean) => start(async () => {
     const name = list.find((r) => r.key === key)?.name ?? key;
-    const res = await setEmployeeFeaturesAction(scope.id, [{ key, enabled }]);
+    const res = await setEmployeeFeaturesAction(scope.id, [{ key, enabled }], revRef.current);
+    after(res);
     if (res.ok && res.data) setList(res.data.items);
     setFlash({ tone: res.ok ? 'success' : 'danger', text: res.ok ? `${name}: ${res.message}` : res.message });
   });
@@ -25,7 +36,8 @@ export function EmployeeFeaturesView({ scopes, scope, rows }: { scopes: Employee
     let res!: Awaited<ReturnType<typeof setEmployeeFeaturesAction>>;
     for (let i = 0; i < changes.length; i += 200) {
       const part = changes.slice(i, i + 200);
-      res = await setEmployeeFeaturesAction(scope.id, part.map((c) => ({ key: c.key, enabled: c.on })));
+      res = await setEmployeeFeaturesAction(scope.id, part.map((c) => ({ key: c.key, enabled: c.on })), revRef.current);
+      after(res);
       if (!res.ok) break;
     }
     if (res.ok && res.data) setList(res.data.items);

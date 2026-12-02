@@ -48,13 +48,22 @@ import { MailSetupService } from './modules/mail-setup/mail-setup.service';
 import { EmailTemplatesController, EmailTemplatesService } from './modules/mail-setup/email-templates';
 import { WorkspacePermissionsController } from './modules/workspace-permissions/workspace-permissions.controller';
 import { WorkspacePermissionsService } from './modules/workspace-permissions/workspace-permissions.service';
+import { AccessSyncController, PlatformAccessSyncController } from './modules/access-sync/access-sync.controller';
+import { AccessSyncService } from './modules/access-sync/access-sync.service';
 import { WorkspaceControlController } from './modules/workspace-control/workspace-control.controller';
 import { WorkspaceControlService } from './modules/workspace-control/workspace-control.service';
 import { AdminCentreController, AdminCentreService } from './modules/workspace-control/admin-centre';
+import { OrgHierarchyController } from './modules/org-hierarchy/org-hierarchy.controller';
+import { HrPoliciesController } from './modules/hr-policies/hr-policies.controller';
+import { HrPoliciesService } from './modules/hr-policies/hr-policies.service';
+import { HrPolicyJobsService } from './modules/hr-policies/hr-policy-jobs.service';
+import { HrPolicyReportsService } from './modules/hr-policies/hr-policy-reports.service';
+import { OrgHierarchyService } from './modules/org-hierarchy/org-hierarchy.service';
 import { WorkspaceLimitsService } from './modules/workspace-limits/workspace-limits.service';
 import { HierarchyService } from './modules/hierarchy/hierarchy.service';
 import { FeatureLevelsService } from './modules/hierarchy/feature-levels.service';
 import { EmployeesService } from './modules/employees/employees.service';
+import { EmployeeFiltersController, EmployeeFiltersService } from './modules/employees/employee-filters';
 import { HealthController } from './modules/health/health.controller';
 import { HrJobsService } from './modules/hr-jobs/hr-jobs.service';
 import { CandidateCrmController } from './modules/candidate-crm/crm.controller';
@@ -104,6 +113,7 @@ import { OnboardingController } from './modules/onboarding/onboarding.controller
 import { OnboardingService } from './modules/onboarding/onboarding.service';
 import { TasksController } from './modules/tasks/tasks.controller';
 import { RecordDeletesController } from './modules/record-deletes/record-deletes.controller';
+import { DeleteCentreController, DeleteCentreService, RecentlyDeletedController } from './modules/record-deletes/delete-centre';
 import { RecordDeletesService } from './modules/record-deletes/record-deletes.service';
 import { ProfileController } from './modules/employees/profile.controller';
 import { ProfileService } from './modules/employees/profile.service';
@@ -273,6 +283,7 @@ export const CONTROLLERS = [
   EmployeeBulkController,
   MasterDataController,
   EmployeesController,
+  EmployeeFiltersController,
   AssetsController,
   AssetsEmployeeController,
   BgvController,
@@ -286,11 +297,17 @@ export const CONTROLLERS = [
   MailSetupController,
   EmailTemplatesController,
   WorkspacePermissionsController,
+  AccessSyncController,
+  PlatformAccessSyncController,
   WorkspaceControlController,
   AdminCentreController,
+  OrgHierarchyController,
+  HrPoliciesController,
   OnboardingController,
   TasksController,
   RecordDeletesController,
+  DeleteCentreController,
+  RecentlyDeletedController,
   ProfileController,
   WorkspaceController,
   AppraisalsController,
@@ -455,6 +472,7 @@ export const CONTROLLERS = [
     OnboardingService,
     TasksService,
     RecordDeletesService,
+    DeleteCentreService,
     ProfileService,
     WorkspaceService,
     AppraisalsService,
@@ -465,6 +483,7 @@ export const CONTROLLERS = [
     RequestEmailsService,
     TeamStatusService,
     EmployeesService,
+    EmployeeFiltersService,
     AssetsService,
     BgvService,
     CustomFieldsService,
@@ -474,8 +493,13 @@ export const CONTROLLERS = [
     MailSetupService,
     EmailTemplatesService,
     WorkspacePermissionsService,
+    AccessSyncService,
     WorkspaceControlService,
     AdminCentreService,
+    OrgHierarchyService,
+    HrPoliciesService,
+    HrPolicyReportsService,
+    HrPolicyJobsService,
     FeatureLevelsService,
     EmployeeImportService,
     DataImportService,

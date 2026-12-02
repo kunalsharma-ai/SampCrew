@@ -15,6 +15,7 @@ import { FEATURE_KEY, PUBLIC_KEY, REALM_KEY } from '../src/platform/authz/decora
 
 /** Workspace routes that are part of the foundation every plan includes, by controller, with the reason. */
 const FOUNDATION: Record<string, string> = {
+  AccessSyncController: 'Access sync of every level: the access version, what a person may use, and sync status of changes to permissions and settings',
   IntegrationHubController: 'API & Integrations: each provider is checked against the plan rule and the Console\'s company access in HubAccessService (basic providers on every plan, the rest by plan or add-on)',
   IntegrationUseController: 'Using a shared integration: the same per-provider plan and company check (HubService.prepareUse)',
   AuthController: 'Sign-in, sign-out, invitations and workspace switching',
@@ -45,6 +46,9 @@ const FOUNDATION: Record<string, string> = {
   HierarchyController: 'Company structure: HR Workspaces and module delegation (the max_hr_workspaces limit is checked in WorkspaceLimitsService and a database guard)',
   WorkspaceControlController: 'Workspaces: the Super Workspace manages what each HR Workspace and Employee Workspace gets; it only hands out modules the plan already gives (entitlements and HierarchyService check them)',
   AdminCentreController: 'Admin Control Centre (1 December 2026): the Super Workspace\'s list of the areas it controls (each limited to the services the plan gives), area hand-over saved as Workspace Permissions switches, and the company dashboard design',
+  EmployeeFiltersController: 'Employees list filters (1 December 2026): the staff status, department and workspace dropdowns of the Employees list, edited by the Super Workspace (or an HR Workspace it handed them to); part of Core HR on every plan',
+  OrgHierarchyController: 'Organization Hierarchy and role tags (1 December 2026): the company tree every workspace sees, built by the Super Workspace (or an HR Workspace it handed it to); part of Core HR on every plan',
+  HrPoliciesController: 'HR Policies & Compliance (1 December 2026): the company\'s policies every workspace reads and acknowledges, managed by the Super Workspace; part of Core HR on every plan',
   WorkspacePermissionsController: 'Settings > Workspace Permissions: switches that only take permissions away from HR and Employee Workspaces, and the templates new HR Workspaces start from',
   WorkspaceLimitsController: 'Plan-based workspace limits (HR Workspaces, Employee Workspaces): used / allowed, shown wherever they are created',
   HrAdminController: 'HR Workspace Admin: module switches (within the plan) and the role permission matrix',
@@ -54,6 +58,8 @@ const FOUNDATION: Record<string, string> = {
   PermissionsController: 'The permission catalogue',
   NotificationsController: 'In-app notifications from every module',
   RecordDeletesController: 'Deleting single records of every module, each checked against that module\'s own permission and delete area',
+  DeleteCentreController: 'Delete centre: bulk deletes and employee field clearing across every module, each record checked against its module\'s own permission and delete area',
+  RecentlyDeletedController: 'Recently deleted: restoring or deleting for good what a person deleted in any module',
   OrganizationController: 'Company structure',
   LegalentitiesController: 'Company structure (a second legal entity is the multi_entity module, enforced in OrganizationService)',
   BusinessunitsController: 'Company structure',

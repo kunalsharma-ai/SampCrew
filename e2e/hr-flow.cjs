@@ -86,7 +86,8 @@ function leaveDay() {
   ok('employee added and the welcome email with a temporary password queued');
   await hr.fill('input[name=q]', 'Riya');
   await hr.press('input[name=q]', 'Enter');
-  await hr.click(`text=Riya Tester ${stamp % 10000}`);
+  // The row's link, not the "… was added" notice above the list, which has the same name in it.
+  await hr.locator('a[href^="/employees/"]', { hasText: `Riya Tester ${stamp % 10000}` }).first().click();
   await hr.waitForURL(/\/employees\/[0-9a-f-]{36}/);
   const profileUrl = hr.url().split('?')[0];
   await hr.goto(profileUrl + '?tab=onboarding');

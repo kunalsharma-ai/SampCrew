@@ -6,6 +6,7 @@ import { useSession } from '../../src/lib/session';
 import type { TeamAttendance } from '../../src/lib/types';
 import { Badge, Choice, fmt, Notice, Text, Tile, TileGrid, useLoad, useTheme } from '../../src/ui';
 import { IconRow, ModuleGate, SkeletonCard } from '../../src/ui/kit';
+import { PersonTags } from '../../src/ui/role-tags';
 
 const FILTERS = [
   { value: 'all', label: 'Everyone' },
@@ -56,6 +57,7 @@ function Team() {
             icon="person"
             tone="teal"
             title={r.employeeName}
+            tags={<PersonTags employeeId={r.employeeId} name={r.employeeName} />}
             subtitle={[r.department, r.firstIn ? `in ${fmt.time(r.firstIn)}` : null, r.lastOut ? `out ${fmt.time(r.lastOut)}` : null, r.lateMinutes ? `${r.lateMinutes} min late` : null].filter(Boolean).join(' · ') || undefined}
             right={<Badge tone={r.status === 'present' || r.status === 'in_progress' ? 'ok' : r.status === 'absent' || r.status === 'missing_punch' ? 'danger' : 'neutral'}>{dayStatus[r.status] ?? r.status.replace(/_/g, ' ')}</Badge>}
           />

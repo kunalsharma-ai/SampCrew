@@ -49,7 +49,7 @@ export function AccessView({ tenantId, tab, access, members, page, pageSize, q, 
           </Link>
         ))}
       </nav>
-      {tab === 'modules' && <ModulesTab tenantId={tenantId} features={access.features} canManage={canManage} setFlash={setFlash} />}
+      {tab === 'modules' && <ModulesTab tenantId={tenantId} features={access.features} rev={access.rev} canManage={canManage} setFlash={setFlash} />}
       {tab === 'modules' && <PartsCard tenantId={tenantId} access={access} canManage={canManage} setFlash={setFlash} />}
       {tab === 'apps' && <AppsTab tenantId={tenantId} access={access} canManage={canManage} setFlash={setFlash} />}
       {tab === 'permissions' && <PermissionsTab tenantId={tenantId} access={access} canManage={canManage} setFlash={setFlash} />}
@@ -108,7 +108,8 @@ function useSave(setFlash: (f: Flash) => void) {
   const run = (fn: () => Promise<{ ok: boolean; message?: string }>) => start(async () => {
     const r = await fn();
     setFlash({ tone: r.ok ? 'success' : 'danger', text: r.message ?? (r.ok ? 'Saved.' : 'Something went wrong.') });
-    if (r.ok) router.refresh();
+    // Saved, or another Console Admin saved first (edit guard): show what is stored now.
+    if (r.ok || (r as { code?: string }).code === 'edit_conflict') router.refresh();
   });
   return { pending, run };
 }
@@ -119,10 +120,10 @@ function groupBy<T>(items: T[], key: (t: T) => string) {
   return [...out.entries()];
 }
 
-function ModulesTab({ tenantId, features, canManage, setFlash }: { tenantId: string; features: Feature[]; canManage: boolean; setFlash: (f: Flash) => void }) {
+function ModulesTab({ tenantId, features, rev, canManage, setFlash }: { tenantId: string; features: Feature[]; rev?: number; canManage: boolean; setFlash: (f: Flash) => void }) {
   const { pending, run } = useSave(setFlash);
   const switchable = features.filter((f) => !f.core);
-  const set = (changes: { key: string; state: 'plan' | 'on' | 'off' }[]) => run(() => switchModulesAction(tenantId, changes));
+  const set = (changes: { key: string; state: 'plan' | 'on' | 'off' }[]) => run(() => switchModulesAction(tenantId, changes, rev));
   return (
     <Card>
       <CardHeader
@@ -212,7 +213,7 @@ function PartsCard({ tenantId, access, canManage, setFlash }: { tenantId: string
       />
       <CardBody>
         <FeatureSwitchBoard rows={rows} columns={COMPANY_COLUMN} busy={pending || !canManage}
-          onChange={(key, _c, on) => run(() => switchModulesAction(tenantId, [{ key, state: on ? 'plan' : 'off' }]))} />
+          onChange={(key, _c, on) => run(() => switchModulesAction(tenantId, [{ key, state: on ? 'plan' : 'off' }], access.rev))} />
       </CardBody>
     </Card>
   );
