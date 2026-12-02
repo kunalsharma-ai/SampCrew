@@ -298,8 +298,9 @@ async function signIn(b, email) {
     await invite.getByTestId('send-invitations').click();
     await invite.getByTestId('invite-result').waitFor({ timeout: 30000 }).catch((err) => fail(owner, err));
     const result = await invite.getByTestId('invite-result').textContent();
-    // Rahul has no personal email and Meera no work email, so "both" cannot reach them: two sent, two not.
-    expect(/2 invitations sent, 2 not sent/.test(result), `invite result: ${result}`);
+    // Meera has no work email, so she is not picked to sign in; Rahul has no personal email, so "both" cannot reach
+    // him: two sent, one not, and he is named.
+    expect(/2 invitations sent, 1 not sent/.test(result) && /Rahul Iyer/.test(result), `invite result: ${result}`);
     const invited = await db.collection('employee_invitations').countDocuments({ ...t, employee_id: { $in: [kabir._id, zoya._id] } });
     expect(invited === 2, `expected 2 invitations, saw ${invited}`);
     await save(owner, '13-invitations-sent', { el: invite });
