@@ -557,6 +557,24 @@ export const WEB_HELP: HelpContent = {
       how: 'Search or use Find me, open and close branches, zoom and drag to move around. The Super Workspace adds, changes, moves and removes boxes and gives role tags.',
       where: 'Everyone sees it. An HR Workspace changes it only after the Super Workspace hands it over in the Admin Control Centre.',
     },
+    '/hr-policies': {
+      title: 'HR Policies',
+      what: 'The company policies that apply to you, grouped as monetary, non-monetary, statutory, department and operational, with where you stand on each.',
+      how: 'Open a policy to read its clauses, tick it (or Select all), tick the declaration and press Submit Acknowledgment. Use Raise a concern if you disagree or need clarification: that never marks a policy accepted.',
+      where: 'Everyone sees the policies that apply to them. The Super Workspace creates, publishes and tracks them; an HR Workspace manages them or sees reports only after the Super Workspace hands that over in the Admin Control Centre.',
+    },
+    '/hr-policies/[id]': {
+      title: 'Policy',
+      what: 'One policy as it applies to you: its clauses, what changed since you last acknowledged it, attachments, your acknowledgment history and concerns.',
+      how: 'Read the clauses, then acknowledge it here or from the list. Raise a concern about the whole policy or one clause.',
+      where: 'Acknowledging records that the policy was presented and read; it is not agreement and never waives a legal right.',
+    },
+    '/hr-policies/manage/[id]': {
+      title: 'Edit policy',
+      what: 'A policy and its clauses: category, dates, who it applies to, acknowledgment and deadline, attachments, appraisal and salary links.',
+      how: 'Save keeps a draft of your changes. Publish makes them a new version; SampCrew asks for a fresh acknowledgment only when the words people acknowledge changed, unless you choose otherwise.',
+      where: 'Earlier versions and every acknowledgment stay in the history, even after a policy is edited, archived or deleted.',
+    },
     '/holidays': {
       title: 'Holidays',
       what: 'Your holidays for the year from your holiday calendar and work schedule, the next one up front, and your weekly offs.',
@@ -1254,6 +1272,24 @@ export const WEB_HELP: HelpContent = {
       how: 'Search by a word such as leave, holidays or permissions, or open a category. Each setting lives on one page only.',
       where: 'For the Super Workspace and HR Workspaces; your own account settings are here too.',
     },
+    '/settings/delete-centre': {
+      title: 'Delete centre',
+      what: 'Every kind of record you may delete, with how many there are, and the single fields you may clear on employee records.',
+      how: 'Open a kind, search, tick records (or tick the whole page) and delete them, or delete all of them at once. Your password is asked once per delete. Records the law or another record still needs are refused with the reason.',
+      where: 'The Super Workspace reaches everything. An HR Workspace sees only the delete areas the Super Workspace handed to it in Admin Control Centre, and only its own records.',
+    },
+    '/settings/recently-deleted': {
+      title: 'Recently deleted',
+      what: 'Every delete of the last 30 days, with what it removed and changed.',
+      how: 'Restore puts it all back with the same details. Delete for good removes it now, files included. After 30 days it goes on its own.',
+      where: 'The Super Workspace sees every delete of the company; HR Workspace people see and restore their own.',
+    },
+    '/settings/sync-status': {
+      title: 'Sync status',
+      what: 'Every change to features, permissions, forms and settings, made by the Console Admin, the Super Workspace or an HR Workspace, and how it reached the workspaces below.',
+      how: 'Each row shows who, what, when, which HR Workspaces and how many people it reached, and whether it was delivered. A failed one is retried on its own; Send again tries now.',
+      where: 'The Super Workspace sees every change; an HR Workspace sees company-wide ones and those for its own HR Workspaces.',
+    },
     '/settings/workspace-permissions': {
       title: 'Workspace Permissions',
       what: 'What each HR Workspace and the Employee Workspaces may do, by category: employees, leave, attendance, departments, reports, settings and each module.',
@@ -1467,6 +1503,11 @@ export const WEB_HELP: HelpContent = {
   },
 
   sections: {
+    // Delete centre (1 December 2026)
+    '1. Employees': { what: 'The employees whose fields you clear: pick one or more, or tick every employee you can reach.', how: 'Click a picked name to see what is saved for that person.' },
+    '2. Fields to clear': { what: 'The values to clear on the chosen employees. Name, employee code, joining date, legal entity and status always stay.', how: 'Tick the fields and press Clear. Your password is asked once; Recently deleted can put them back for 30 days.' },
+    // Access sync (1 December 2026)
+    'Changes to features and permissions': { what: 'Each change with who made it, at which level, what it changed and the workspaces it reached.', how: 'Filter by status. Delivered changes reached everyone; Retrying and Failed ones are sent again.' },
     // Workspaces (30 November 2026)
     'Latest changes': { what: 'Who gave or took away features and sections, for which workspace, and when.', how: 'The newest change is first.' },
     'How it works': { what: 'How features pass from the Console to the Super Workspace and on to HR and Employee Workspaces.', how: 'Open the basics to see what every employee gets.' },

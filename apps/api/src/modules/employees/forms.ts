@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Injectable, Param, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Injectable, Param, Put } from '@nestjs/common';
 import {
   CENTRAL_GROUP, employeeFormSettingsInput, FORM_KEYS, FORM_OF_ENTITY, formDefinition, formFieldRule, formManagerInput, formRulesError, FORMS, FORMS_SWITCH,
   formSettingsInput, liveExtras, type FormKey, type FormManagersView, type FormSettingsInput, type FormSummary, type FormView,
@@ -102,6 +102,42 @@ export class FormsService {
     const cfKept = Object.fromEntries(Object.entries(prev.fields).filter(([k]) => k.startsWith('cf_') && !(k in input.fields)));
     await this.store(key, { ...input, fields: { ...cfKept, ...input.fields } }, form.entity === 'employee');
     return this.get(key);
+  }
+
+  /**
+   * Deletes one field from a form (1 December 2026, Delete centre): a built-in field or a field added to the form is
+   * marked deleted (it can be brought back under "Deleted fields"); a custom field of the form's record type is
+   * archived (its values stay until it is deleted for good in the Delete centre). Asks for the password like every
+   * delete, and Recently deleted can restore it.
+   */
+  async deleteField(key: FormKey, field: string): Promise<FormView> {
+    const form = formDefinition(key);
+    if (!form) throw Errors.notFound('Form');
+    const view = await this.get(key);
+    if (!view.canChange) throw Errors.forbidden('Only the Super Workspace sets up forms, or an HR Workspace it handed Form management to');
+    const builtIn = view.resolved.find((f) => f.key === field);
+    if (builtIn) {
+      if (builtIn.core) throw Errors.conflict('cannot_delete', `${builtIn.label} stays on the form: ${builtIn.core}`);
+      if (builtIn.deleted) throw Errors.notFound('Field');
+      const stored = await this.db.tenant((tx) => storedRules(tx, key));
+      const fields = { ...stored.fields, [field]: formFieldRuleDefaults({ ...(stored.fields[field] ?? {}), visible: builtIn.visible, deleted: true, required: false }) };
+      if (key === 'add_employee') return this.save(key, { workEmailDomains: view.workEmailDomains ?? [], enforceWorkEmailDomain: view.enforceWorkEmailDomain ?? false, fields });
+      return this.save(key, { fields, extras: stored.extras });
+    }
+    const extra = view.extras.find((x) => x.key === field && !x.deleted);
+    if (extra) {
+      const stored = await this.db.tenant((tx) => storedRules(tx, key));
+      return this.save(key, { fields: stored.fields, extras: stored.extras.map((x) => (x.key === field ? { ...x, deleted: true, required: false } : x)) });
+    }
+    const custom = view.customFields.find((c) => c.key === field && !c.archivedAt);
+    if (custom && form.entity) {
+      await this.db.tenant(async (tx) => {
+        await tx.collection('custom_fields').updateOne({ entity: form.entity, key: field }, { $set: { archived_at: new Date(), updated_by_membership_id: requestContext.tenantActor().membershipId } });
+        await this.audit.record(tx, { action: 'form.field_deleted', resourceType: 'custom_fields', resourceId: custom.id, metadata: { form: key, field } });
+      });
+      return this.get(key);
+    }
+    throw Errors.notFound('Field');
   }
 
   /** The "i" text of one custom field (kept with the form its record type's custom fields belong to). */
@@ -217,6 +253,12 @@ export class FormsController {
   @Doc({ summary: 'The text of the "i" button of one custom field', body: infoInput })
   saveCustomInfo(@Param('key', new ZodPipe(keyParam)) key: FormKey, @Param('field', new ZodPipe(z.string().regex(/^[a-z][a-z0-9_]{1,40}$/))) field: string, @Body(new ZodPipe(infoInput)) body: z.infer<typeof infoInput>) {
     return this.forms.saveCustomInfo(key, field, body.info || null);
+  }
+
+  @Delete(':key/fields/:field')
+  @Doc({ summary: 'Delete one field from a form (password; Bring back under Deleted fields, or restore from Recently deleted)' })
+  deleteField(@Param('key', new ZodPipe(keyParam)) key: FormKey, @Param('field', new ZodPipe(z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]{0,48}$/))) field: string) {
+    return this.forms.deleteField(key, field);
   }
 
   @Put(':key')

@@ -107,7 +107,7 @@ export class HierarchyController {
   @RequirePermission('modules:assign')
   @Doc({ summary: 'Switch Employee Workspace features on or off for the central group or one HR Workspace (within what the Super Workspace allows)', body: employeeFeaturesInput })
   setEmployeeFeatures(@Body(new ZodPipe(employeeFeaturesInput)) body: z.infer<typeof employeeFeaturesInput>) {
-    return this.levels.setEmployeeFeatures(body.scope, body.changes);
+    return this.levels.setEmployeeFeatures(body.scope, body.changes, body.rev);
   }
 
   @Get(':id')

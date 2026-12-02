@@ -179,11 +179,14 @@ export function LiveProvider({ initial, byCategory: initialByCategory, actionNee
     let failures = 0;
     let lastDelivered = 0;
     let closed = false;
+    let accessTimer: ReturnType<typeof setTimeout> | null = null;
     const connect = () => {
       es = new EventSource('/live');
       es.addEventListener('ready', () => {
         // Messages that arrived while this browser was away are delivered now.
         void deliveredAction().catch(() => undefined);
+        // Back after a break in the stream: access may have changed meanwhile, so show what is true now.
+        if (failures > 0) router.refresh();
         failures = 0;
         setConnected(true);
         if (fallback) {
@@ -220,7 +223,15 @@ export function LiveProvider({ initial, byCategory: initialByCategory, actionNee
       });
       // What this person may use changed at a level above them (Console, Super Workspace or HR Workspace): reload the
       // page, so menus and screens follow at once. The API already refuses what was taken away.
-      es.addEventListener('access.changed', () => router.refresh());
+      // Several changes in a row (a Console switch reaching every level, a bulk save) reload once.
+      es.addEventListener('access.changed', (e) => {
+        emit('access.changed', JSON.parse((e as MessageEvent).data || '{}'));
+        if (accessTimer) return;
+        accessTimer = setTimeout(() => {
+          accessTimer = null;
+          router.refresh();
+        }, 300);
+      });
       // The Super Workspace changed the organisation's notification policy, or this person changed their settings on
       // another device: load the settings again (locked switches, sound).
       es.addEventListener('notifications.policy', () => {
@@ -264,6 +275,7 @@ export function LiveProvider({ initial, byCategory: initialByCategory, actionNee
       es?.close();
       if (fallback) clearInterval(fallback);
       if (retry) clearTimeout(retry);
+      if (accessTimer) clearTimeout(accessTimer);
     };
   }, [emit, router, refreshCounts]);
 

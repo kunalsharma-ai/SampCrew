@@ -200,6 +200,22 @@ export class RequestsService implements OnModuleInit {
     });
   }
 
+  /**
+   * Deletes a request type (1 December 2026, Delete centre): the same as Delete on Request types, but as a delete of
+   * its own, so it asks for the password and Recently deleted can restore it. Bring back on Request types works too.
+   */
+  async deleteType(key: string) {
+    const cur = await this.db.tenant((tx) => this.settingsOf(tx));
+    const cat = cur.categories.find((c) => c.key === key && !c.deleted);
+    if (!cat) throw Errors.notFound('Request type');
+    const input = requestSettingsInput.parse({
+      ...cur,
+      categories: cur.categories.map(({ kind: _k, icon: _i, timing: _t, color, ...c }) => ({ ...c, ...(c.custom ? { color } : {}), ...(c.key === key ? { deleted: true, enabled: false } : {}) })),
+    });
+    await this.saveSettings(input);
+    return { deleted: true, key, label: cat.label };
+  }
+
   saveSettings(input: RequestSettingsInput) {
     return this.db.tenant(async (tx) => {
       await this.authz.require('org:manage', undefined, tx);
