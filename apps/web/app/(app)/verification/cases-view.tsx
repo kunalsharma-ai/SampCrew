@@ -2,12 +2,13 @@
 import { BGV_CHECK_LABEL, BGV_CHECK_TYPES, BGV_STATUS_LABEL } from '@crew/contracts';
 import { Alert, Badge, Button, buttonClass, Card, CardBody, Checkbox, DatePicker, Dialog, EmptyState, Field, Input, Select, Stat, Table, TBody, TD, TH, THead, TR, Textarea } from '@crew/ui';
 import { Download, Search, ShieldCheck } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { createCaseAction, searchEmployeesAction } from './actions';
 import { day, STATUS_TONE } from './labels';
 import type { Agency, CaseRow, Verifier } from './types';
+import { PersonTags } from '@/components/person-tags';
 
 type Filters = { status: string; q: string; method: string };
 
@@ -61,7 +62,7 @@ export function CasesView({ cases, agencies, verifiers, filters, can, startFor =
               {cases.map((c) => (
                 <TR key={c.id}>
                   <TD><Link className="font-mono font-medium text-accent hover:underline" href={`/verification/${c.id}`}>{c.reference}</Link></TD>
-                  <TD>{c.employeeName}<div className="text-xs text-fg-muted">{[c.employeeCode, c.department].filter(Boolean).join(' · ')}</div></TD>
+                  <TD>{c.employeeName}<PersonTags employeeId={c.employeeId} name={c.employeeName} className="ml-1.5" /><div className="text-xs text-fg-muted">{[c.employeeCode, c.department].filter(Boolean).join(' · ')}</div></TD>
                   <TD><Badge tone={STATUS_TONE[c.status]}>{BGV_STATUS_LABEL[c.status as keyof typeof BGV_STATUS_LABEL] ?? c.status}</Badge></TD>
                   <TD>{c.checks.done} of {c.checks.total}{c.checks.failed ? <span className="text-danger"> · {c.checks.failed} failed</span> : null}<div className="text-xs text-fg-muted">{c.checks.types.map((t) => BGV_CHECK_LABEL[t as keyof typeof BGV_CHECK_LABEL]).join(', ')}</div></TD>
                   <TD>{c.method === 'external' ? c.agencyName ?? 'Agency' : 'HR'}</TD>

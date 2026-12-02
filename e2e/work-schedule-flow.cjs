@@ -91,9 +91,10 @@ async function typeDate(input, date) {
   const stamp = Date.now().toString().slice(-6);
   const hrApi = await apiAs(HR);
   const empApi = await apiAs(EMPLOYEE);
-  // A Monday at least three weeks ahead, so leave can be asked for around it.
+  // A Monday at least three weeks ahead, so leave can be asked for around it, whose Friday is in the same month (the
+  // month views below show both).
   let holiday = plus(new Date().toISOString().slice(0, 10), 21);
-  while (new Date(`${holiday}T00:00:00Z`).getUTCDay() !== 1) holiday = plus(holiday, 1);
+  while (new Date(`${holiday}T00:00:00Z`).getUTCDay() !== 1 || plus(holiday, 4).slice(0, 7) !== holiday.slice(0, 7)) holiday = plus(holiday, 1);
   const month = holiday.slice(0, 7);
   const friday = plus(holiday, 4);
   const reason = `Founders Day ${stamp}`;
@@ -161,10 +162,11 @@ async function typeDate(input, date) {
     // 4. The employee sees the same days.
     const emp = await signIn(b, EMPLOYEE);
     await emp.goto(`${BASE}/attendance?month=${month}`);
-    const mine = emp.locator('[data-testid=my-schedule-calendar]:visible');
+    // Attendance shows the colour-coded attendance calendar (1 December 2026): each day carries its tone, a holiday its name.
+    const mine = emp.locator('[data-testid=my-attendance-calendar]:visible');
     await mine.waitFor({ timeout: 20000 }).catch((e) => fail(emp, e));
-    await mine.locator(`[data-date="${holiday}"][data-kind=holiday]`).waitFor().catch((e) => fail(emp, e));
-    await mine.locator(`[data-date="${friday}"][data-kind=wfh]`).waitFor().catch((e) => fail(emp, e));
+    await mine.locator(`[data-date="${holiday}"]`).waitFor().catch((e) => fail(emp, e));
+    await mine.locator(`[data-date="${friday}"][data-tone=wfh]`).waitFor().catch((e) => fail(emp, e));
     if (!(await mine.locator(`[data-date="${holiday}"]`).getByText(reason).count())) throw new Error('the holiday has no label on the employee calendar');
     await save(emp, '04-employee-attendance-calendar');
     await emp.goto(`${BASE}/leave?month=${month}`);
@@ -179,7 +181,8 @@ async function typeDate(input, date) {
 
     // 5. Only HR manages it; changing and removing.
     await emp.goto(BASE + '/attendance/schedule');
-    await see(emp, 'managed by HR Workspace and the Super Workspace');
+    // Kept out either way: the page says HR manages it, or (issue #102) that it is not in the Employee Workspace.
+    await Promise.any([emp.getByText('managed by HR Workspace and the Super Workspace').first().waitFor({ timeout: 20000 }), emp.getByTestId('menu-closed').waitFor({ timeout: 20000 })]).catch((e) => fail(emp, e));
     if (await emp.getByTestId('add-schedule').count()) throw new Error('the employee can add schedule entries');
     await hr.goto(BASE + '/attendance/schedule');
     const holidayRow = hr.locator('[data-type=holiday]', { hasText: reason });
@@ -196,8 +199,9 @@ async function typeDate(input, date) {
     }
     created.length = 0;
     await emp.goto(`${BASE}/attendance?month=${month}`);
-    await emp.locator('[data-testid=my-schedule-calendar]:visible').locator(`[data-date="${holiday}"]`).waitFor({ timeout: 20000 }).catch((e) => fail(emp, e));
-    const kind = await emp.locator('[data-testid=my-schedule-calendar]:visible').locator(`[data-date="${holiday}"]`).getAttribute('data-kind');
+    const after = emp.locator('[data-testid=my-attendance-calendar]:visible').locator(`[data-date="${holiday}"]`);
+    await after.waitFor({ timeout: 20000 }).catch((e) => fail(emp, e));
+    const kind = (await after.getByText(reason).count()) ? 'holiday' : await after.getAttribute('data-tone');
     if (kind === 'holiday') throw new Error('the removed holiday is still on the employee calendar');
     ok('the employee cannot manage the schedule; HR changes and removes entries and the calendar follows');
 

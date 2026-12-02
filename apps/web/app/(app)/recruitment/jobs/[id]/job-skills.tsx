@@ -2,7 +2,7 @@
 import { type RequisitionSkills, SKILL_LEVEL_LABEL, type SkillCatalogueEntry } from '@crew/contracts';
 import { Alert, Badge, Button, Card, CardHeader, Select, Table, TBody, TD, TH, THead, TR, cn } from '@crew/ui';
 import { Plus, Save, X } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useState, useTransition } from 'react';
 import { setJobSkillsAction } from '../../../insights/universe/lens-actions';
 

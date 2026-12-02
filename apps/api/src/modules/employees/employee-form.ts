@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Injectable, Put } from '@nestjs/common';
 import {
-  companyFieldState, DEFAULT_EMPLOYEE_FORM, EMPLOYEE_FORM_FIELDS, employeeFormSettingsInput, missingEmployeeFields, resolveEmployeeForm, workEmailDomainError, workspaceFieldRules,
+  CENTRAL_GROUP, companyFieldState, FORMS_SWITCH, DEFAULT_EMPLOYEE_FORM, EMPLOYEE_FORM_SWITCH, EMPLOYEE_FORM_FIELDS, employeeFormSettingsInput, missingEmployeeFields, resolveEmployeeForm, workEmailDomainError, workspaceFieldRules,
   type EmployeeFormSettings, type EmployeeFormSettingsInput, type FieldState,
 } from '@crew/contracts';
 import { AuditService } from '../../platform/audit/audit.service';
@@ -31,10 +31,26 @@ export async function fieldLocksOf(tx: TenantTx): Promise<Set<string>> {
 }
 
 /** The company form as field states (every HR Workspace). */
-export async function companyFieldStates(tx: TenantTx): Promise<Record<string, FieldState>> {
+export async function companyFieldStates(tx: TenantTx, opts: { defaults?: boolean } = {}): Promise<Record<string, FieldState>> {
   const s = await employeeFormOf(tx);
   const locks = await fieldLocksOf(tx);
-  return Object.fromEntries(resolveEmployeeForm(s).map((r) => [r.key, companyFieldState(r, locks.has(r.key) && !r.locked)]));
+  return Object.fromEntries(resolveEmployeeForm(s, opts).map((r) => [r.key, companyFieldState(r, locks.has(r.key) && !r.locked)]));
+}
+
+/**
+ * The values of a hire as the form's field keys see them (1 December 2026): the address parts, a manager typed by
+ * name, a department typed in and the salary breakup count as filled in.
+ */
+export function hireFieldValues(v: Record<string, unknown>): Record<string, unknown> {
+  const a = (v.address ?? {}) as Record<string, unknown>;
+  return {
+    ...v,
+    country: a.country, state: a.state, city: a.city, address: a.line1,
+    departmentId: v.departmentId || v.departmentName,
+    managerEmployeeId: v.managerEmployeeId || v.managerName,
+    hrManager: v.hrManagerEmployeeId || v.hrManagerName,
+    compensation: v.compensation ? 'set' : undefined,
+  };
 }
 
 /** One HR Workspace's own rules (null where it follows the company form). */
@@ -49,13 +65,20 @@ export async function ownFieldRulesOf(tx: TenantTx, hrWorkspaceId: string): Prom
  * 30 November 2026 an HR Workspace can have its own rules (hidden, required, locked), and a locked field is filled by
  * the Super Workspace only.
  */
-export async function checkEmployeeForm(tx: TenantTx, values: Record<string, unknown>, place: { hrWorkspaceId: string | null; superWorkspace: boolean } = { hrWorkspaceId: null, superWorkspace: true }) {
+export async function checkEmployeeForm(tx: TenantTx, raw: Record<string, unknown>, place: { hrWorkspaceId: string | null; superWorkspace: boolean } = { hrWorkspaceId: null, superWorkspace: true }) {
+  const values = hireFieldValues(raw);
   const base = await employeeFormOf(tx);
-  const states = workspaceFieldRules(await companyFieldStates(tx), place.hrWorkspaceId ? await ownFieldRulesOf(tx, place.hrWorkspaceId) : null);
+  // The default required fields (last name, personal phone, both emails) are the Add Employee form's own: imports and
+  // recruitment hires follow only the rules the Super Workspace saved.
+  const states = workspaceFieldRules(await companyFieldStates(tx, { defaults: raw.form === 'add_employee' }), place.hrWorkspaceId ? await ownFieldRulesOf(tx, place.hrWorkspaceId) : null);
+  // A field deleted in Form management is off the form for every HR Workspace, whatever its own rules say.
+  for (const r of resolveEmployeeForm(base)) if (r.deleted) states[r.key] = 'hidden';
   const fields: Record<string, string> = {};
   // A locked field is the Super Workspace's to fill: an HR Workspace leaves it empty.
   if (!place.superWorkspace) {
     for (const f of EMPLOYEE_FORM_FIELDS) {
+      // The probation period always has a value (6 months unless changed), so it is never "filled" by HR.
+      if (f.key === 'probationMonths') continue;
       const v = values[f.key];
       if (states[f.key] === 'locked' && v !== undefined && v !== null && v !== '') fields[f.key] = `Only the Super Workspace fills ${f.label.toLowerCase()}. Leave it empty.`;
     }
@@ -76,6 +99,41 @@ export async function checkEmployeeForm(tx: TenantTx, values: Record<string, unk
   }
 }
 
+/** Whether the person is an HR Workspace admin whose HR Workspace has one of these Workspace Permissions switches on. */
+export async function hasHrFormSwitch(tx: TenantTx, switches: readonly string[]): Promise<boolean> {
+  const me = requestContext.tenantActor().membershipId;
+  const roles = await tx.collection('role_assignments').find({ membership_id: me }, { projection: { role_id: 1, constraints: 1 } });
+  if (!roles.length) return false;
+  const hrRole = await tx.collection('roles').findOne({ key: 'hr_workspace', is_system: true }, { projection: { _id: 1 } });
+  const mine = roles.filter((r) => hrRole && r.role_id === hrRole.id);
+  if (!mine.length) return false;
+  const groups = mine.some((r) => !((r.constraints?.hrWorkspaceIds ?? []) as string[]).length)
+    ? [CENTRAL_GROUP]
+    : [...new Set(mine.flatMap((r) => (r.constraints?.hrWorkspaceIds ?? []) as string[]))];
+  // A switch never saved has its default: "Set up the Add Employee form" is on by default (Kunal, 1 December 2026),
+  // "Manage Form management" is off until the Super Workspace hands it over.
+  const saved = await tx.collection('level_permissions').find({ subject_type: 'hr_workspace', subject_id: { $in: groups } }, { projection: { subject_id: 1, permissions: 1 } });
+  return groups.some((g) => {
+    const p = saved.find((r) => r.subject_id === g)?.permissions as Record<string, boolean> | undefined;
+    return switches.some((k) => (k === EMPLOYEE_FORM_SWITCH ? p?.[k] !== false : p?.[k] === true));
+  });
+}
+
+/**
+ * Who sets up forms (1 December 2026): the Super Workspace, and an HR Workspace admin whose HR Workspace the Super
+ * Workspace handed Form management to ("Manage Form management", FORMS_SWITCH). Employee forms (Add Employee, the
+ * profile and custom employee fields, salary components) also follow the narrower "Set up the Add Employee form".
+ */
+export async function mayManageForms(tx: TenantTx, opts: { employeeForms?: boolean } = {}): Promise<boolean> {
+  const ctx = requestContext.get()?.actor;
+  if (!ctx || ctx.kind !== 'user') return false;
+  if (await isSuperWorkspace(tx, requestContext.tenantActor().membershipId)) return true;
+  return hasHrFormSwitch(tx, opts.employeeForms ? [FORMS_SWITCH, EMPLOYEE_FORM_SWITCH] : [FORMS_SWITCH]);
+}
+
+/** Who sets up the Add Employee form (fields, rules, custom employee fields, salary components). */
+export const mayConfigureEmployeeForm = (tx: TenantTx) => mayManageForms(tx, { employeeForms: true });
+
 @Injectable()
 export class EmployeeFormService {
   constructor(private readonly db: DatabaseService, private readonly audit: AuditService) {}
@@ -86,7 +144,7 @@ export class EmployeeFormService {
       const by = s.updatedBy ? (await membershipUserNames(tx, [s.updatedBy])).get(s.updatedBy) ?? null : null;
       return {
         workEmailDomains: s.workEmailDomains, enforceWorkEmailDomain: s.enforceWorkEmailDomain, fields: s.fields, resolved: resolveEmployeeForm(s),
-        updatedAt: s.updatedAt ? s.updatedAt.toISOString() : null, updatedBy: by, canChange: await isSuperWorkspace(tx, requestContext.tenantActor().membershipId),
+        updatedAt: s.updatedAt ? s.updatedAt.toISOString() : null, updatedBy: by, canChange: await mayConfigureEmployeeForm(tx),
         workspaceRules: await this.workspaceRules(tx),
       };
     });
@@ -107,7 +165,7 @@ export class EmployeeFormService {
   async save(input: EmployeeFormSettingsInput) {
     await this.db.tenant(async (tx) => {
       const me = requestContext.tenantActor().membershipId;
-      if (!(await isSuperWorkspace(tx, me))) throw Errors.forbidden('Only the Super Workspace configures the Add Employee form');
+      if (!(await mayConfigureEmployeeForm(tx))) throw Errors.forbidden('Only the Super Workspace sets up forms, or an HR Workspace it handed Form management to');
       const before = await employeeFormOf(tx);
       await tx.collection('form_settings').upsert({ form_key: FORM }, { form_key: FORM, settings: input, updated_by_membership_id: me }, { $set: { settings: input, updated_by_membership_id: me }, $inc: { version: 1 } });
       const changes: Record<string, { from: unknown; to: unknown }> = {};

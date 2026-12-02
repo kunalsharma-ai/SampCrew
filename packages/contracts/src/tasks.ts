@@ -7,6 +7,9 @@ import { DOCUMENT_CATEGORIES, DOCUMENT_MAX_BYTES } from './schemas/people';
  */
 export const TASK_CATEGORIES = ['hr', 'manager'] as const;
 export type TaskCategory = (typeof TASK_CATEGORIES)[number];
+/** Learning tasks are made and kept up to date by Learning (one per course enrolment); nobody assigns them by hand. */
+export const TASK_LIST_CATEGORIES = [...TASK_CATEGORIES, 'learning'] as const;
+export type AnyTaskCategory = (typeof TASK_LIST_CATEGORIES)[number];
 
 /** general: done when the employee completes it; document: an upload HR verifies; acknowledgement: the employee confirms they read something. */
 export const TASK_KINDS = ['general', 'document', 'acknowledgement'] as const;
@@ -94,7 +97,7 @@ export const documentVerifyInput = z
   });
 
 export const taskListQuery = z.object({
-  category: z.enum(TASK_CATEGORIES).optional(),
+  category: z.enum(TASK_LIST_CATEGORIES).optional(),
   scope: z.enum(['mine', 'assigned']).default('mine'),
   status: z.enum(['open', 'review', 'done', 'all']).default('all'),
 });

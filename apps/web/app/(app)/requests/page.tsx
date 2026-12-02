@@ -2,7 +2,7 @@ import { REQUEST_KINDS, REQUEST_STATUSES } from '@crew/contracts';
 import { EmptyState, PageHeader, cn } from '@crew/ui';
 import { ArrowRight, Inbox, Plane, Plus, Send } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import { LiveRefresh } from './[id]/request-actions';
 import { KindFilter } from './kind-filter';

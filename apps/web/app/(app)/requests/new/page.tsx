@@ -1,7 +1,7 @@
 import { PageHeader } from '@crew/ui';
 import { ArrowLeft } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { redirect } from 'next/navigation';
 import { load } from '@/lib/api';
 import { todayIn } from '@/lib/time';

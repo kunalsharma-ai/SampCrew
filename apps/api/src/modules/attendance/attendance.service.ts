@@ -10,6 +10,7 @@ import {
   type kioskInput,
   type overtimeClaimInput,
   type periodLockInput,
+  PUNCH_MAX_WAIT_MS,
   type PunchInput,
   type PunchSyncInput,
   mobileSync,
@@ -216,7 +217,10 @@ export class AttendanceService implements OnModuleInit {
     const actor = requestContext.tenantActor();
     const ctx = requestContext.get();
     let refused: { employeeId: string; distanceM: number } | null = null;
+    // Recorded at the press: the time the browser spent reading the location is taken off (capped).
+    const at = Date.now() - Math.min(input.waitedMs ?? 0, PUNCH_MAX_WAIT_MS);
     return this.db.tenant(async (tx) => {
+      tx.rememberReads();
       const e = await this.me(tx);
       await this.authz.require('attendance:punch', attrsOf(e), tx);
       this.requireEmployed(e, localToday(e.tz));
@@ -246,6 +250,7 @@ export class AttendanceService implements OnModuleInit {
       const place = await this.workMode.punchPlace(tx, e, { latitude: input.latitude, longitude: input.longitude, accuracyM: input.accuracyM, locationStatus: input.locationStatus });
       return this.record(tx, e, {
         place,
+        at,
         source: input.source,
         sourceEventId: `${actor.membershipId}:${input.clientEventId}`,
         direction: input.direction,
@@ -286,6 +291,7 @@ export class AttendanceService implements OnModuleInit {
     const now = Date.now();
     const refusals: { employeeId: string; distanceM: number; sequence: number }[] = [];
     const out = await this.db.tenant(async (tx) => {
+      tx.rememberReads();
       const device = await tx.collection('mobile_devices').findOne({ id: input.deviceId, membership_id: actor.membershipId, revoked_at: null });
       if (!device) throw Errors.notFound('Device');
       const e = await this.me(tx);
@@ -448,10 +454,11 @@ export class AttendanceService implements OnModuleInit {
   private async record(
     tx: TenantTx,
     e: EmployeeCtx,
-    p: { source: 'web' | 'mobile' | 'qr'; sourceEventId: string; direction?: 'in' | 'out'; latitude: number | null; longitude: number | null; accuracy: number | null; geofence: string; distance: number | null; note: string | null; ip: string | null; kioskId?: string; place?: PunchPlace },
+    p: { at?: number; source: 'web' | 'mobile' | 'qr'; sourceEventId: string; direction?: 'in' | 'out'; latitude: number | null; longitude: number | null; accuracy: number | null; geofence: string; distance: number | null; note: string | null; ip: string | null; kioskId?: string; place?: PunchPlace },
   ) {
     const actor = requestContext.tenantActor();
-    const now = Date.now();
+    const real = Date.now();
+    let now = p.at ?? real;
     const today = await this.days.workDateAt(tx, e, now);
     if (await isLocked(tx, e.id, today)) {
       throw Errors.conflict('period_locked', 'Attendance for today is locked for payroll. Ask HR to unlock it.');
@@ -460,11 +467,14 @@ export class AttendanceService implements OnModuleInit {
     let id = existing?.id;
     let direction = p.direction;
     if (!existing) {
-      if (!direction) {
+      if (!direction || now < real) {
         // The next punch alternates with the last one in the current work day's window.
         const win = await this.days.window(tx, e, today);
-        const last = (await this.days.punches(tx, e.id, win.from, Math.min(win.to, now + 1))).at(-1);
-        direction = last && last.direction !== 'out' ? 'out' : 'in';
+        const last = (await this.days.punches(tx, e.id, win.from, Math.min(win.to, real + 1))).at(-1);
+        // A punch dated back to its button press never goes before the punch already saved, so the order of the day
+        // (in, break, back, out) stays the order in which the buttons were pressed.
+        if (last && now <= last.captured_at.getTime()) now = Math.min(real, last.captured_at.getTime() + 1000);
+        direction ??= last && last.direction !== 'out' ? 'out' : 'in';
       }
       if (p.place) this.workMode.requireOffice(p.place, direction);
       // With office / home classification on, coordinates are kept apart (attendance_locations, with a retention period).
@@ -490,6 +500,8 @@ export class AttendanceService implements OnModuleInit {
         })
       ).id as string;
       if (p.place) await this.workMode.afterPunch(tx, e, { id, captured_at: new Date(now), direction, source: p.source }, p.place);
+      // Open dashboards follow the punch through the live stream (they no longer re-read themselves every minute).
+      else await this.workMode.signalDashboards(tx, e);
       const [prev, cur] = this.days.datesFor(e, now);
       await this.days.recompute(tx, e.id, prev, cur, now);
     }
@@ -600,6 +612,7 @@ export class AttendanceService implements OnModuleInit {
   /** My day today: status, punches, what I can do next. */
   async today() {
     return this.db.tenant(async (tx) => {
+      tx.rememberReads();
       const e = await this.me(tx);
       const date = await this.days.workDateAt(tx, e, Date.now());
       const policy = await this.days.policy(tx, e.location_id);
@@ -624,7 +637,7 @@ export class AttendanceService implements OnModuleInit {
         nextDirection: last && last.direction !== 'out' ? 'out' : 'in',
         // Working, on a break (the last punch was an out for a break) or not checked in.
         state: last && last.direction !== 'out' ? 'working' : last && last.purpose === 'break' ? 'on_break' : last ? 'checked_out' : 'not_started',
-        punches: punches.map((p) => ({ id: p.id, at: p.captured_at, direction: p.direction, source: p.source, geofence: p.geofence_result, device: p.device_name, viaCorrection: Boolean(p.correction_id), note: p.note ?? null, flags: p.risk_flags, purpose: p.purpose, workZone: p.work_zone ?? null, workPlace: p.work_place_name ?? null })),
+        punches: await withSettled(tx, punches).then((list) => list.map((p) => ({ id: p.id, at: p.captured_at, direction: p.direction, source: p.source, geofence: p.geofence_result, device: p.device_name, viaCorrection: Boolean(p.correction_id), note: p.note ?? null, flags: p.risk_flags, purpose: p.purpose, workZone: p.settled?.zone ?? p.work_zone ?? null, workPlace: p.settled ? p.settled.place : p.work_place_name ?? null, settled: Boolean(p.settled) }))),
         day: await this.dayRow(tx, e.id, date),
         allowed: { web: policy.web_punch, mobile: policy.mobile_punch, qr: policy.qr_punch },
         geofence: { mode: policy.geofence_mode, configured: Boolean(e.fence), radiusM: e.fence?.radiusM ?? null },
@@ -649,7 +662,19 @@ export class AttendanceService implements OnModuleInit {
         const have = new Set(
           (await tx.collection('attendance_days').find({ employee_id: e.id, work_date: { $gte: start, $lte: end, $lt: addDays(today, -1) } }, { projection: { work_date: 1 } })).map((r) => r.work_date as string),
         );
-        for (let d = start; d <= end; d = addDays(d, 1)) if (!have.has(d)) await this.days.recompute(tx, e.id, d, d);
+        // Missing days next to each other are worked out together (today and yesterday always are): one pass over
+        // the range reads the person's punches, shifts and calendar once instead of once per day.
+        tx.rememberReads();
+        let runFrom: string | null = null;
+        for (let d = start; ; d = addDays(d, 1)) {
+          const missing = d <= end && !have.has(d);
+          if (missing && runFrom === null) runFrom = d;
+          if (!missing && runFrom !== null) {
+            await this.days.recompute(tx, e.id, runFrom, addDays(d, -1));
+            runFrom = null;
+          }
+          if (d > end) break;
+        }
       }
       const rows = await dayViews(tx, await tx.collection('attendance_days').find({ employee_id: e.id, work_date: { $gte: from, $lte: to } }, { sort: { work_date: 1 } }));
       const count = (s: string) => rows.filter((r) => r.status === s).length;
@@ -714,7 +739,7 @@ export class AttendanceService implements OnModuleInit {
         employee: { id: e.id, name: e.name, code: e.code, timeZone: e.tz },
         day: (await this.dayRow(tx, e.id, date)) ?? null,
         window: { from: new Date(win.from).toISOString(), to: new Date(win.to).toISOString() },
-        punches: punches.map((p) => ({ id: p.id, at: p.captured_at, direction: p.direction, source: p.source, geofence: p.geofence_result, device: p.device_name, verifyMethod: p.verify_method, viaCorrection: Boolean(p.correction_id), note: p.note, flags: p.risk_flags, workZone: p.work_zone ?? null, workPlace: p.work_place_name ?? null })),
+        punches: await withSettled(tx, punches).then((list) => list.map((p) => ({ id: p.id, at: p.captured_at, direction: p.direction, source: p.source, geofence: p.geofence_result, device: p.device_name, verifyMethod: p.verify_method, viaCorrection: Boolean(p.correction_id), note: p.note, flags: p.risk_flags, workZone: p.settled?.zone ?? p.work_zone ?? null, workPlace: p.settled ? p.settled.place : p.work_place_name ?? null, settled: Boolean(p.settled) }))),
         locked: await isLocked(tx, e.id, date),
       };
     });
@@ -743,6 +768,9 @@ export class AttendanceService implements OnModuleInit {
     const stale = people.filter((p) => date <= localToday(p.tz) && (!p.computed || (date >= addDays(localToday(p.tz), -1) && !p.fresh)));
     if (stale.length) {
       await this.days.lockBulk(tx);
+      // Everyone shares the company, its policies, calendars and shift templates: read them once for the whole list,
+      // not once per person (Team Status, the workforce dashboards and team attendance recompute up to 1,500 days).
+      tx.rememberReads();
       for (const p of stale.sort((a, b) => a.id.localeCompare(b.id))) await this.days.recompute(tx, p.id, date, date);
     }
   }
@@ -1220,4 +1248,15 @@ async function remoteOn(tx: TenantTx, employeeIds: string[], date: string): Prom
   const asked = await tx.collection('staff_requests').distinct<string>('employee_id', { employee_id: { $in: employeeIds }, kind: { $in: ['wfh', 'on_duty'] }, status: 'approved', start_date: { $lte: date }, end_date: { $gte: date } });
   if (!types.length) return new Set(asked);
   return new Set([...asked, ...(await tx.collection('leave_requests').distinct<string>('employee_id', { employee_id: { $in: employeeIds }, status: 'approved', leave_type_id: { $in: types }, start_date: { $lte: date }, end_date: { $gte: date } }))]);
+}
+
+/**
+ * Punches whose location could not be verified but that the person's own "Update my location" settled since: the
+ * punch rows are append-only, so the settled zone is read from the reading (attendance_locations) beside each punch.
+ */
+async function withSettled<T extends { id: string }>(tx: TenantTx, punches: T[]): Promise<(T & { settled: { zone: string; place: string | null } | null })[]> {
+  if (!punches.length) return punches.map((p) => ({ ...p, settled: null }));
+  const rows = await tx.collection('attendance_locations').find({ event_id: { $in: punches.map((p) => p.id) }, settled_zone: { $ne: null } }, { projection: { event_id: 1, settled_zone: 1, settled_place_name: 1 } });
+  const by = new Map(rows.map((r) => [r.event_id as string, { zone: r.settled_zone as string, place: (r.settled_place_name as string | null) ?? null }]));
+  return punches.map((p) => ({ ...p, settled: by.get(p.id) ?? null }));
 }

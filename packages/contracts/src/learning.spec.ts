@@ -56,12 +56,16 @@ describe('learning content checks', () => {
   it('flags questions without a correct answer and impossible rules', () => {
     const blocks = [
       contentBlock.parse({ id: 'q', kind: 'quiz', title: 'Q', questions: [{ id: 'q1', type: 'single', text: 'Pick', options: [{ id: 'a', text: 'A' }] }] }),
-      contentBlock.parse({ id: 'v', kind: 'video', title: 'V', source: { type: 'url', url: 'https://youtu.be/abc123' }, completion: 'full' }),
+      // A web page cannot report watching (YouTube, Vimeo and media files can, through their players).
+      contentBlock.parse({ id: 'v', kind: 'video', title: 'V', source: { type: 'url', url: 'https://www.loom.com/share/abc' }, completion: 'full' }),
       contentBlock.parse({ id: 'a', kind: 'assignment', title: 'A', settings: { instructions: 'Do it', maxScore: 10, passScore: 20 } }),
     ] as ContentBlock[];
     const paths = blockIssues(blocks).map((i) => i.path);
     expect(paths).toEqual(expect.arrayContaining(['blocks.1.completion', 'blocks.2.settings.passScore']));
     expect(paths.some((p) => p.startsWith('blocks.0'))).toBe(true);
+    const tracked = [contentBlock.parse({ id: 'v', kind: 'video', title: 'V', source: { type: 'url', url: 'https://youtu.be/dQw4w9WgXcQ' }, completion: 'full', chapters: [{ at: 0, title: 'Intro' }, { at: 90, title: 'Exits' }] })] as ContentBlock[];
+    expect(blockIssues(tracked)).toEqual([]);
+    expect(blockIssues([{ ...tracked[0]!, chapters: [{ at: 90, title: 'B', required: true }, { at: 10, title: 'A', required: true }] } as ContentBlock]).map((i) => i.path)).toEqual(['blocks.0.chapters']);
   });
 
   it('turns YouTube and Vimeo links into privacy-friendly players and leaves other links alone', () => {

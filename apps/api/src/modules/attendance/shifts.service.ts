@@ -28,6 +28,7 @@ const templateView = (t: Record<string, any>) => ({
   fullDayMinutes: t.full_day_minutes,
   overtimeEnabled: t.overtime_enabled,
   overtimeMinMinutes: t.overtime_min_minutes,
+  flexMinutes: t.flex_minutes ?? 0,
   color: t.color,
   archivedAt: t.archived_at ?? null,
 });
@@ -35,7 +36,7 @@ const templateView = (t: Record<string, any>) => ({
 const COLUMN_OF: Record<keyof ShiftTemplateInput, string> = {
   code: 'code', name: 'name', startTime: 'start_time', endTime: 'end_time', breakMinutes: 'break_minutes', graceLateMinutes: 'grace_late_minutes',
   graceEarlyMinutes: 'grace_early_minutes', halfDayMinutes: 'half_day_minutes', fullDayMinutes: 'full_day_minutes', overtimeEnabled: 'overtime_enabled',
-  overtimeMinMinutes: 'overtime_min_minutes', color: 'color',
+  overtimeMinMinutes: 'overtime_min_minutes', flexMinutes: 'flex_minutes', color: 'color',
 };
 
 const attrsOf = (e: EmployeeCtx) =>

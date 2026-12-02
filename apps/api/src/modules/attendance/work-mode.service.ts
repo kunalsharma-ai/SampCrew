@@ -106,7 +106,11 @@ export class WorkModeService implements OnModuleInit {
 
   // ---------------------------------------------------------------------------------------------------------- settings
 
-  async settings(tx: TenantTx): Promise<WorkModeSettings> {
+  settings(tx: TenantTx): Promise<WorkModeSettings> {
+    return tx.memo('work_mode.settings', () => this.loadSettings(tx));
+  }
+
+  private async loadSettings(tx: TenantTx): Promise<WorkModeSettings> {
     let row = await tx.collection('work_mode_settings').findOne({});
     if (!row) {
       // A company created after the migration: its settings start with the defaults, classifying from today.
@@ -194,12 +198,12 @@ export class WorkModeService implements OnModuleInit {
 
   /** Office geofences: company locations with a position and a radius, not archived and switched on for attendance. */
   private async offices(tx: TenantTx) {
-    const rows = await tx.collection('locations').find({ archived_at: null, latitude: { $ne: null }, geofence_radius_m: { $ne: null } });
+    const rows = await tx.memo('work_mode.offices', () => tx.collection('locations').find({ archived_at: null, latitude: { $ne: null }, geofence_radius_m: { $ne: null } }));
     return rows.filter((l) => l.geofence_active !== false);
   }
 
   private async assignment(tx: TenantTx, employeeId: string) {
-    return tx.collection('work_assignments').findOne({ employee_id: employeeId });
+    return tx.memo(`work_mode.assignment:${employeeId}`, () => tx.collection('work_assignments').findOne({ employee_id: employeeId }));
   }
 
   /** Every office and approved site a person's punches are checked against. */
@@ -212,7 +216,7 @@ export class WorkModeService implements OnModuleInit {
       countsAs: own.has(l.id) || settings.otherOffices === 'office' ? 'office' : 'remote',
     }));
     const siteIds = new Set<string>((a?.site_ids as string[]) ?? []);
-    const sites = (await tx.collection('work_sites').find({ archived_at: null, active: true }))
+    const sites = (await tx.memo('work_mode.sites', () => tx.collection('work_sites').find({ archived_at: null, active: true })))
       .filter((x) => x.everyone || siteIds.has(x.id))
       .map((x): WorkPlace => ({ id: x.id, name: x.name, kind: 'site', lat: Number(x.latitude), lon: Number(x.longitude), radiusM: x.radius_m, countsAs: x.counts_as }));
     return [...offices, ...sites];
@@ -274,12 +278,17 @@ export class WorkModeService implements OnModuleInit {
       zone: p.zone.zone, verification: p.zone.verification, distance_m: p.zone.distanceM,
       place_id: p.zone.place?.id ?? null, place_name: p.zone.place?.name ?? null, place_kind: p.zone.place?.kind ?? null,
     });
-    if (e.membership_id) {
+    if (p.zone.zone === 'unverified') await this.settleWithLastUpdate(tx, e, ev.captured_at);
+    // Issue #102: a person's own punch is not notified back to them (a device or kiosk punch still is), so a punch the
+    // person made themselves skips the notice work entirely unless the location could not be verified.
+    const actor = requestContext.get()?.actor;
+    const own = actor?.kind === 'user' && actor.membershipId === e.membership_id;
+    if (e.membership_id && (!own || p.zone.zone === 'unverified')) {
       const prefs = await this.noticePrefs(tx, e.membership_id);
       const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: e.tz }).format(ev.captured_at);
       const where = p.zone.place?.name ?? (p.zone.zone === 'remote' ? 'away from the office' : p.zone.zone === 'unverified' ? 'location not verified' : 'office');
       const key: AttendanceNoticeKey = ev.direction === 'in' ? 'check_in' : 'check_out';
-      if (prefs[key]) {
+      if (prefs[key] && !own) {
         await this.notifications.notify(tx, {
           // Issue #102: a person's own punch is not notified back to them (a device or kiosk punch still is).
           membershipIds: [e.membership_id], kind: `attendance.${key}`, priority: 'low',
@@ -315,14 +324,23 @@ export class WorkModeService implements OnModuleInit {
     // On a work from home day set by HR (issue #93), a punch whose location could not be verified counts as home:
     // the person is expected away from the office, so it is not held for verification.
     const wfhZone = <Z extends string>(zone: Z) => (d.scheduledWfh && zone === 'unverified' ? 'remote' : zone);
+    // Readings the person settled with "Update my location" (1 December 2026) count where the update was.
+    const dayLocs = await tx.collection('attendance_locations').find(
+      { employee_id: e.id, captured_at: { $gte: new Date(d.window.from), $lt: new Date(d.window.to) } },
+      { sort: { captured_at: 1 } },
+    );
+    const settledByEvent = new Map(dayLocs.filter((l) => l.event_id && l.settled_zone).map((l) => [l.event_id as string, l]));
     const punches: ModePunch[] = d.punches.map((p) => {
       const z = zoneOfPunch(p);
+      const st = settledByEvent.get(p.id);
+      if (st && z.zone === 'unverified') return { at: p.captured_at.getTime(), direction: p.direction, zone: st.settled_zone, place: st.settled_place_name ?? null } as ModePunch;
       return { at: p.captured_at.getTime(), direction: p.direction, zone: wfhZone(z.zone), place: z.place } as ModePunch;
     });
-    const checkpoints: ModeCheckpoint[] = (await tx.collection('attendance_locations').find(
-      { employee_id: e.id, kind: 'checkpoint', captured_at: { $gte: new Date(d.window.from), $lt: new Date(d.window.to) } },
-      { sort: { captured_at: 1 } },
-    )).map((c) => ({ at: (c.captured_at as Date).getTime(), zone: wfhZone(c.zone === 'neutral' ? 'unverified' : c.zone), place: c.place_name ?? null }));
+    const checkpoints: ModeCheckpoint[] = dayLocs.filter((c) => c.kind === 'checkpoint').map((c) => ({
+      at: (c.captured_at as Date).getTime(),
+      zone: c.settled_zone ?? wfhZone(c.zone === 'neutral' ? 'unverified' : c.zone),
+      place: c.settled_zone ? c.settled_place_name ?? null : c.place_name ?? null,
+    }));
     const r = classifyWorkMode({
       // Still at work: a working day in progress, or someone checked in on a weekly off or holiday and not out yet
       // (the day's status stays weekly off / holiday, so it never reads "in progress").
@@ -404,6 +422,10 @@ export class WorkModeService implements OnModuleInit {
     const lastZone = last ? zoneOfPunch(last) : null;
     const lastCheckpoint = await tx.collection('attendance_locations').findOne({ employee_id: e.id, kind: 'checkpoint', captured_at: { $gte: punches[0]?.captured_at ?? new Date() } }, { sort: { captured_at: -1 } });
     const useCheckpoint = lastCheckpoint && last && (lastCheckpoint.captured_at as Date) > last.captured_at;
+    // The latest coordinates of the day (a punch or an update), shown to the person so they see what was captured.
+    const lastFix = punches.length ? await tx.collection('attendance_locations').findOne(
+      { employee_id: e.id, latitude: { $ne: null }, purged_at: null, captured_at: { $gte: punches[0]!.captured_at } }, { sort: { captured_at: -1 } },
+    ) : null;
     return {
       enabled: s.enabled,
       labels: s.labels,
@@ -424,11 +446,22 @@ export class WorkModeService implements OnModuleInit {
       offices: (await this.placesFor(tx, e, s)).filter((p) => p.countsAs === 'office').map((p) => ({ name: p.name, kind: p.kind, radiusM: p.radiusM })),
       maxAccuracyM: s.maxAccuracyM,
       canRequestCorrection: s.employeeCanRequestCorrection,
+      lastLocation: lastFix ? {
+        latitude: num(lastFix.latitude), longitude: num(lastFix.longitude), accuracyM: num(lastFix.accuracy_m), at: lastFix.captured_at,
+        kind: lastFix.kind === 'checkpoint' ? 'update' : 'punch', zone: lastFix.settled_zone ?? lastFix.zone, place: lastFix.settled_place_name ?? lastFix.place_name ?? null,
+      } : null,
+      settledCount: punches.length ? await tx.collection('attendance_locations').count({ employee_id: e.id, settled_zone: { $ne: null }, captured_at: { $gte: punches[0]!.captured_at } }) : 0,
     };
   }
 
-  /** A location update while checked in (the person presses it; nothing is recorded on its own). */
-  checkpoint(input: z.infer<typeof workModeCheckpointInput>) {
+  /**
+   * "Update my location" (the person presses it; nothing is recorded on its own). Kunal, 1 December 2026: the current
+   * latitude and longitude are captured and applied at once. The reading is the person's own confirmed position, so
+   * it is judged by where it is (inside an office's area or not) even when the device reports it only roughly, and it
+   * settles every reading of the day that could not be verified: the day stops waiting for verification right away.
+   * It works while checked in and after checking out the same day. HR can still correct the day.
+   */
+  checkpoint(input: z.infer<typeof workModeCheckpointInput> & { source?: 'web' | 'mobile' }) {
     return this.db.tenant(async (tx) => {
       const s = await this.authz.subject(tx);
       if (!s.employeeId) throw Errors.badRequest('no_employee_record', 'Your login is not linked to an employee record yet.');
@@ -437,21 +470,67 @@ export class WorkModeService implements OnModuleInit {
       const now = Date.now();
       const date = await this.days.workDateAt(tx, e, now);
       const win = await this.days.window(tx, e, date);
-      const last = (await this.days.punches(tx, e.id, win.from, now + 1)).at(-1);
-      if (!last || last.direction === 'out') throw Errors.conflict('not_checked_in', 'Check in first. A location update is only for while you are working.');
-      const place = await this.punchPlace(tx, e, input);
-      if (!place.enabled) throw Errors.conflict('work_mode_off', 'Office and home attendance is switched off for your company.');
-      await tx.collection('attendance_locations').insert({
-        employee_id: e.id, event_id: null, kind: 'checkpoint', source: 'web', captured_at: new Date(now),
-        latitude: place.fix?.lat ?? null, longitude: place.fix?.lon ?? null, accuracy_m: place.fix?.accuracyM ?? null,
-        zone: place.zone.zone, verification: place.zone.verification, distance_m: place.zone.distanceM,
-        place_id: place.zone.place?.id ?? null, place_name: place.zone.place?.name ?? null, place_kind: place.zone.place?.kind ?? null,
+      const punches = await this.days.punches(tx, e.id, win.from, now + 1);
+      if (!punches.length) throw Errors.conflict('not_checked_in', 'Check in first. A location update is for a day you have checked in.');
+      const settings = await this.settings(tx);
+      if (!settings.enabled) throw Errors.conflict('work_mode_off', 'Office and home attendance is switched off for your company.');
+      if (input.latitude === undefined || input.longitude === undefined) {
+        const why = input.locationStatus === 'denied'
+          ? 'Your browser or phone refused to share your location. Allow location for SampCrew (the icon in the address bar, or your phone settings) and press Update my location again.'
+          : 'Your device could not find its location. Turn on location services (Wi-Fi helps on a laptop) and press Update my location again.';
+        throw Errors.badRequest('location_not_read', why);
+      }
+      const fix = { lat: input.latitude, lon: input.longitude, accuracyM: input.accuracyM ?? null, mock: input.mockLocation === true };
+      // The person's own update: decided by where the reading is, whatever the accuracy (a fake location never counts).
+      const zone = resolveZone(fix, await this.placesFor(tx, e, settings), { maxAccuracyM: Number.MAX_SAFE_INTEGER, status: input.locationStatus });
+      const row = await tx.collection('attendance_locations').insert({
+        employee_id: e.id, event_id: null, kind: 'checkpoint', source: input.source ?? 'web', captured_at: new Date(now),
+        latitude: fix.lat, longitude: fix.lon, accuracy_m: fix.accuracyM,
+        zone: zone.zone, verification: zone.verification, distance_m: zone.distanceM,
+        place_id: zone.place?.id ?? null, place_name: zone.place?.name ?? null, place_kind: zone.place?.kind ?? null,
       });
+      let settled = 0;
+      if (zone.zone === 'office' || zone.zone === 'remote') settled = await this.settleDay(tx, e, win, row, zone);
       await this.days.recompute(tx, e.id, date, date, now);
-      await this.audit.record(tx, { action: 'work_mode.location_updated', resourceType: 'employee', resourceId: e.id, metadata: { zone: place.zone.zone, place: place.zone.place?.name ?? null, verification: place.zone.verification } });
+      await this.audit.record(tx, {
+        action: 'work_mode.location_updated', resourceType: 'employee', resourceId: e.id,
+        metadata: { zone: zone.zone, place: zone.place?.name ?? null, verification: zone.verification, latitude: fix.lat, longitude: fix.lon, accuracyM: fix.accuracyM, settled },
+      });
       await this.signalDashboards(tx, e);
-      return { zone: place.zone, today: await this.todayBlock(tx, e, date, await this.days.punches(tx, e.id, win.from, win.to)) };
+      return {
+        zone,
+        settled,
+        location: { latitude: fix.lat, longitude: fix.lon, accuracyM: fix.accuracyM, at: new Date(now).toISOString() },
+        today: await this.todayBlock(tx, e, date, await this.days.punches(tx, e.id, win.from, win.to)),
+      };
     });
+  }
+
+  /** Settles the day's readings that could not be verified with a verified update of the person. Returns how many. */
+  private async settleDay(tx: TenantTx, e: EmployeeCtx, win: { from: number; to: number }, update: Doc, zone: ZoneResult): Promise<number> {
+    const open = await tx.collection('attendance_locations').find({
+      employee_id: e.id, zone: 'unverified', settled_zone: null, id: { $ne: update.id },
+      captured_at: { $gte: new Date(win.from), $lt: new Date(win.to) },
+    });
+    for (const l of open) {
+      await tx.collection('attendance_locations').updateOne({ id: l.id }, { $set: {
+        settled_zone: zone.zone, settled_place_id: zone.place?.id ?? null, settled_place_name: zone.place?.name ?? null,
+        settled_by_location_id: update.id, settled_at: new Date(),
+      } });
+    }
+    return open.length;
+  }
+
+  /** A live punch whose location could not be verified, made after the person's own verified update today, follows it. */
+  private async settleWithLastUpdate(tx: TenantTx, e: EmployeeCtx, capturedAt: Date) {
+    const date = await this.days.workDateAt(tx, e, capturedAt.getTime());
+    const win = await this.days.window(tx, e, date);
+    const last = await tx.collection('attendance_locations').findOne(
+      { employee_id: e.id, kind: 'checkpoint', zone: { $in: ['office', 'remote'] }, captured_at: { $gte: new Date(win.from), $lte: capturedAt } },
+      { sort: { captured_at: -1 } },
+    );
+    if (!last) return;
+    await this.settleDay(tx, e, win, last, { zone: last.zone, verification: last.verification, place: last.place_id ? { id: last.place_id, name: last.place_name, kind: last.place_kind } : null, distanceM: last.distance_m ?? null });
   }
 
   /** May the caller see raw coordinates of this person? Themselves, or attendance configuration rights over them. */
@@ -481,6 +560,8 @@ export class WorkModeService implements OnModuleInit {
           distanceM: (l?.distance_m as number | null) ?? null,
           location: coords && l && l.latitude !== null && l.latitude !== undefined ? { latitude: num(l.latitude), longitude: num(l.longitude), accuracyM: num(l.accuracy_m) } : null,
           locationRemoved: Boolean(l?.purged_at),
+          // Settled by the person's own "Update my location" (1 December 2026).
+          settled: l?.settled_zone ? { zone: l.settled_zone as string, place: (l.settled_place_name as string | null) ?? null, at: l.settled_at ?? null } : null,
         };
       });
       const day = await tx.collection('attendance_days').findOne({ employee_id: e.id, work_date: date });

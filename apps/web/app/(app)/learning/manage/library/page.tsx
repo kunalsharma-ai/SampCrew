@@ -2,7 +2,7 @@ import { DIFFICULTY_LABEL, FORMAT_LABEL, LEARNING_DIFFICULTIES, MODULE_FORMATS, 
 import { Badge, Button, Card, EmptyState, Input, Select, Table, TBody, TD, TH, THead, TR, buttonClass } from '@crew/ui';
 import { BookOpen, Plus } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import { creatorLabel, dateLabel, difficultyLabel, formatLabel, minutesLabel, ModuleStatusBadge } from '../../labels';
 import type { LearningAccessView, LearningOptions, ModuleSummary } from '../../types';

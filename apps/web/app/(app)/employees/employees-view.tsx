@@ -1,10 +1,11 @@
 'use client';
-import type { CustomFieldDefinition, SavedView, ViewState } from '@crew/contracts';
-import { Alert, Avatar, Button, Card, type DataColumn, DataTable, EmptyState, Input, Select, buttonClass } from '@crew/ui';
-import { Contact, Copy, Download, FilePen, Search, Trash2, Upload, UserPlus } from 'lucide-react';
-import Link from 'next/link';
+import type { CustomFieldDefinition, EmployeeFilterCounts, EmployeeFilterDropdown, EmployeeFilterDropdownView, SavedView, ViewState } from '@crew/contracts';
+import { Alert, Avatar, Button, Card, type DataColumn, DataTable, EmptyState, Input, buttonClass } from '@crew/ui';
+import { Contact, Copy, Download, FilePen, Search, SlidersHorizontal, Trash2, UserPlus, X } from 'lucide-react';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
+import { RoleTags } from '@/components/role-tags';
 import { SavedViews } from '@/components/saved-views';
 import { photoUrl } from '@/lib/photo';
 import { useCreateParam } from '@/lib/use-create-param';
@@ -14,10 +15,12 @@ import type { DeviceOption, ShiftOption } from './[id]/profile-extras';
 import { TemporaryPassword } from './[id]/profile-extras';
 import { discardHireDraftAction } from './actions';
 import { BulkChange } from './bulk-change';
-import type { EmployeeFormSettings } from '@crew/contracts';
+import { ImportEmployeesButton } from './import-employees';
+import type { CompensationSettings, EmployeeFormSettings } from '@crew/contracts';
 import type { AssignOptions } from '../onboarding-documents/types';
 import { type AssetOption, type EmployeeDraft, HIRE_STEPS, HireWizard, type LeavePolicyOption } from './hire-wizard';
 import { EmployeeStatus } from './status';
+import { FilterMenu } from './filter-menu';
 import { DEFAULT_COLUMNS, viewUrl } from './view-url';
 
 export type { EmployeeDraft };
@@ -30,7 +33,7 @@ const COLUMNS: DataColumn<Employee>[] = [
       <Link href={`/employees/${e.id}`} className="flex items-center gap-3" onClick={(ev) => ev.stopPropagation()}>
         <Avatar name={e.legalName ?? e.displayName} size={32} src={photoUrl(e)} />
         <span>
-          <span className="block font-medium">{e.legalName ?? e.displayName}</span>
+          <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-medium">{e.legalName ?? e.displayName}<RoleTags tags={e.roleTags} size="xs" max={2} /></span>
           <span className="block text-xs text-fg-subtle">{e.designationName ?? 'No designation'}{e.membershipId ? '' : ' · no SampCrew login'}</span>
         </span>
       </Link>
@@ -41,7 +44,7 @@ const COLUMNS: DataColumn<Employee>[] = [
   { key: 'department', label: 'Department', sort: 'department', render: (e) => muted(e.departmentName) },
   { key: 'location', label: 'Location', sort: 'location', render: (e) => muted(e.locationName) },
   { key: 'entity', label: 'Legal entity', render: (e) => muted(e.legalEntityName) },
-  { key: 'manager', label: 'Manager', render: (e) => muted(e.managerName) },
+  { key: 'manager', label: 'Manager', render: (e) => (e.managerName ? <span className="flex flex-wrap items-center gap-1 text-fg-muted">{e.managerName}<RoleTags tags={e.managerRoleTags} size="xs" max={1} /></span> : muted(null)) },
   { key: 'workEmail', label: 'Work email', render: (e) => muted(e.workEmail) },
   { key: 'type', label: 'Employment type', render: (e) => muted(TYPE_LABEL[e.employmentType] ?? e.employmentType) },
   { key: 'joined', label: 'Joined', sort: 'joined', className: 'whitespace-nowrap', render: (e) => muted(e.dateOfJoining) },
@@ -50,7 +53,18 @@ const COLUMNS: DataColumn<Employee>[] = [
   { key: 'workspace', label: 'Assigned workspace', render: (e) => muted(e.hrWorkspaceName ?? 'Central group') },
 ];
 
+/** The Employees list filters (staff status, department, workspace) with the choice of each and per-option counts. */
+export interface ListFilters {
+  dropdowns: EmployeeFilterDropdownView[];
+  picked: Record<EmployeeFilterDropdown, string>;
+  counts: EmployeeFilterCounts | null;
+  canEdit: boolean;
+}
+
+const LEGACY_STATUS: Record<string, string> = { pre_boarding: 'Joining soon', probation: 'On probation', active: 'Confirmed', notice: 'Serving notice', exited: 'Left' };
+
 interface Props {
+  listFilters: ListFilters;
   page: Page<Employee> & { total?: number };
   state: ViewState;
   cursor: string | null;
@@ -87,9 +101,10 @@ interface Props {
   canImport?: boolean;
   /** Bulk changes: dated job changes (employees:lifecycle) and custom fields (employees:update). */
   bulk: { canMove: boolean; canFields: boolean; fields: CustomFieldDefinition[] } | null;
+  salary?: CompensationSettings | null;
 }
 
-export type HireDone = { inviteUrl: string | null; warnings: string[]; name: string; login?: { email: string; temporaryPassword: string } | null };
+export type HireDone = { inviteUrl: string | null; warnings: string[]; name: string; login?: { email: string; temporaryPassword: string } | null; invitation?: { emails: string[]; mailReady: boolean } | null; employeeId?: string };
 
 export function EmployeesView(props: Props) {
   const { page, state, departments, canHire, drafts } = props;
@@ -104,7 +119,19 @@ export function EmployeesView(props: Props) {
   // Every change keeps the active view selected; the menu shows when it no longer matches what is saved.
   const go = (patch: Partial<ViewState>) => router.push(viewUrl({ ...state, ...patch }, props.activeViewId));
   const filter = (patch: Record<string, string>) => go({ filters: { ...filters, ...patch } });
-  const exportQs = new URLSearchParams({ ...Object.fromEntries(Object.entries(filters).filter(([, v]) => v)), sort: state.sort ?? 'name', dir: state.dir ?? 'asc', columns: (state.columns ?? DEFAULT_COLUMNS).join(',') });
+  const lf = props.listFilters;
+  // A dropdown's default choice stays out of the address bar; the export always names every choice.
+  const choose = (d: EmployeeFilterDropdownView, id: string) => filter({
+    [d.param]: id === d.defaultOptionId ? '' : id,
+    ...(d.key === 'staff' ? { status: '' } : d.key === 'department' ? { departmentId: '' } : {}),
+  });
+  const picks = Object.fromEntries(lf.dropdowns.filter((d) => d.enabled).map((d) => [d.param, lf.picked[d.key]]));
+  const changed = lf.dropdowns.filter((d) => d.enabled && lf.picked[d.key] !== d.defaultOptionId);
+  const legacy = [
+    filters.status ? { key: 'status', label: `Status: ${LEGACY_STATUS[filters.status] ?? filters.status}` } : null,
+    filters.departmentId ? { key: 'departmentId', label: `Department: ${departments.find((d) => d.id === filters.departmentId)?.name ?? 'removed'}` } : null,
+  ].filter((x): x is { key: string; label: string } => !!x);
+  const exportQs = new URLSearchParams({ ...Object.fromEntries(Object.entries(filters).filter(([, v]) => v)), ...picks, sort: state.sort ?? 'name', dir: state.dir ?? 'asc', columns: (state.columns ?? DEFAULT_COLUMNS).join(',') });
   const filtered = Object.values(filters).some(Boolean);
   const shown = page.items.length;
   return (
@@ -123,6 +150,14 @@ export function EmployeesView(props: Props) {
             <code className="min-w-0 flex-1 truncate rounded bg-surface px-2 py-1 font-mono text-[0.6875rem] text-fg">{done.inviteUrl}</code>
             <Button size="sm" variant="secondary" onClick={() => navigator.clipboard.writeText(done.inviteUrl!)}><Copy className="size-3.5" /> Copy</Button>
           </div>
+        </Alert>
+      )}
+      {done?.invitation && (
+        <Alert tone={done.invitation.mailReady ? 'success' : 'warning'} title={done.invitation.mailReady ? `Invitation sent to ${done.name}` : `${done.name} was added; the welcome email waits for email setup`} className="mb-4" data-testid="hire-invited">
+          {done.invitation.mailReady
+            ? <>The welcome email with their sign-in name and temporary password went to {done.invitation.emails.join(' and ')}. You can follow its delivery and send it again from{' '}</>
+            : <>Email is not set up for your company yet, so {done.invitation.emails.join(' and ')} will not receive it. Hand over the temporary password shown, or set up email and send it again from{' '}</>}
+          {done.employeeId ? <Link className="font-medium underline" href={`/employees/${done.employeeId}`}>their profile</Link> : 'their profile'}.
         </Alert>
       )}
       {done && done.warnings.length > 0 && (
@@ -176,20 +211,30 @@ export function EmployeesView(props: Props) {
                 <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-subtle" />
                 <Input key={filters.q ?? ''} name="q" defaultValue={filters.q ?? ''} placeholder="Search by name, employee code or email" className="pl-9" aria-label="Search employees" />
               </form>
-              {departments.length > 0 && (
-                <Select value={filters.departmentId ?? ''} onChange={(e) => filter({ departmentId: e.target.value })} className="sm:w-44" aria-label="Filter by department">
-                  <option value="">All departments</option>
-                  {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                </Select>
+              {lf.dropdowns.filter((d) => d.enabled).map((d) => (
+                <FilterMenu key={d.key} dropdown={d} counts={lf.counts?.[d.key]} value={lf.picked[d.key]} onChange={(id) => choose(d, id)} />
+              ))}
+              {lf.canEdit && (
+                <Link href="/settings/employee-filters" className={buttonClass('ghost', 'sm')} title="Rename, hide, add or remove filter options" data-testid="customize-filters">
+                  <SlidersHorizontal className="size-3.5" /> <span className="sm:hidden xl:inline">Customize filters</span>
+                </Link>
               )}
-              <Select value={filters.status ?? ''} onChange={(e) => filter({ status: e.target.value })} className="sm:w-40" aria-label="Filter by status">
-                <option value="">Current staff</option>
-                <option value="pre_boarding">Joining soon</option>
-                <option value="probation">On probation</option>
-                <option value="active">Confirmed</option>
-                <option value="notice">Serving notice</option>
-                <option value="exited">Left</option>
-              </Select>
+              {(changed.length > 0 || legacy.length > 0) && (
+                <div className="flex w-full flex-wrap items-center gap-2" data-testid="active-filters">
+                  {changed.map((d) => (
+                    <button key={d.key} type="button" onClick={() => choose(d, d.defaultOptionId)} className="flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent/10 px-2.5 py-1 text-xs font-medium text-fg hover:bg-accent/15">
+                      {d.label}: {lf.picked[d.key] === 'all' ? d.allLabel : (d.options.find((o) => o.id === lf.picked[d.key])?.label ?? '')}
+                      <X className="size-3" aria-label={`Clear ${d.label}`} />
+                    </button>
+                  ))}
+                  {legacy.map((l) => (
+                    <button key={l.key} type="button" onClick={() => filter({ [l.key]: '' })} className="flex items-center gap-1.5 rounded-full border border-border bg-surface-sunken px-2.5 py-1 text-xs font-medium text-fg hover:bg-surface">
+                      {l.label}<X className="size-3" aria-label={`Clear ${l.label}`} />
+                    </button>
+                  ))}
+                  <button type="button" className="text-xs font-medium text-accent hover:underline" onClick={() => filter({ staff: '', dept: '', level: '', status: '', departmentId: '' })}>Clear filters</button>
+                </div>
+              )}
             </>
           }
           actions={
@@ -209,7 +254,7 @@ export function EmployeesView(props: Props) {
                 <Download className="size-3.5" /> Export Excel
               </a>
               {/* Issue #93: bulk import (Excel or CSV) sits beside Add employee. */}
-              {canHire && props.canImport && <Link className={buttonClass('secondary', 'sm')} href="/imports/new?type=employees" data-testid="import-employees"><Upload className="size-3.5" /> Import employees</Link>}
+              {canHire && props.canImport && <ImportEmployeesButton />}
               {canHire && (props.setupPending && props.canManageOrg
                 ? <Link className={buttonClass('primary', 'sm')} href="/setup"><UserPlus className="size-4" /> Add employee</Link>
                 : <Button size="sm" onClick={() => { setDraft(null); setHireOpen(true); }}><UserPlus className="size-4" /> Add employee</Button>)}
@@ -236,7 +281,7 @@ export function EmployeesView(props: Props) {
           onDone={(d) => { setDone(d); if (d.login) setLogin(d.login); }}
         />
       )}
-      <TemporaryPassword login={login} onClose={() => setLogin(null)} />
+      <TemporaryPassword login={login} onClose={() => setLogin(null)} title={done?.invitation ? `Invitation sent to ${done.name}` : undefined} emailed={Boolean(done?.invitation)} />
     </>
   );
 }

@@ -1,27 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect } from 'expo-router';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Animated,
-  Image,
-  Platform,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text as RNText,
-  TextInput,
-  type TextInputProps,
-  type TextStyle,
-  View,
-  type ViewStyle,
-} from 'react-native';
+import { ActivityIndicator, Animated, Image, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, type TextInputProps, type TextStyle, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { ScaledText as RNText, ScaledTextInput as TextInput } from './scaled';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError, lastChange } from '../lib/api';
 import { useAppearanceTheme } from '../lib/appearance';
 import { useAppStale } from '../lib/mobile-app';
-import { alpha, type MobileTheme, NEON_TILES, type TileTone } from '../lib/theme';
+import { alpha, deepen, type MobileTheme, NEON_TILES, type TileTone } from '../lib/theme';
 import { money } from '../lib/format';
 import type { HelpKey } from '../lib/help';
 import { HelpTip } from './help';
@@ -78,7 +64,7 @@ function Backdrop() {
       ? `radial-gradient(circle at 0% 0%, ${alpha(g1, 0.3 * fade)}, transparent 60%), radial-gradient(circle at 100% 15%, ${alpha(g3, 0.26 * fade)}, transparent 60%), radial-gradient(circle at 50% 110%, ${alpha(g2, 0.26 * fade)}, transparent 60%)`
       : `radial-gradient(circle at 5% -5%, ${alpha(g1, 0.22 * fade)}, transparent 55%), radial-gradient(circle at 100% 0%, ${alpha(g3, 0.16 * fade)}, transparent 55%), radial-gradient(circle at 75% 105%, ${alpha(g2, 0.15 * fade)}, transparent 55%)`;
   return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, gradient(layers, t.bg)]}>
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }, gradient(layers, t.bg)]}>
       {t.backdrop === 'aurora' && (
         <>
           <View style={[{ position: 'absolute', left: 0, right: 0, top: 0, height: 260 }, gradient(`linear-gradient(180deg, ${alpha(g1, 0.16 * fade)}, transparent)`, 'transparent')]} />
@@ -112,25 +98,36 @@ const STARS: [number, number, number][] = [
   [58, 71, 2], [83, 79, 1.5], [24, 90, 2], [66, 92, 1.5], [91, 95, 2],
 ];
 
-/** Scrollable screen with pull-to-refresh. */
-export function Screen({ children, onRefresh, refreshing = false }: { children: ReactNode; onRefresh?: () => void; refreshing?: boolean }) {
+/**
+ * Scrollable screen with pull-to-refresh. The keyboard pushes the screen up on iPhone (Android resizes the window
+ * itself), so the field being typed in is never hidden; the bottom padding keeps the last card clear of the tab bar
+ * and the phone's home bar.
+ */
+export function Screen({ children, onRefresh, refreshing = false, testID }: { children: ReactNode; onRefresh?: () => void; refreshing?: boolean; testID?: string }) {
   const t = useTheme();
   const offline = useAppStale();
+  const { width } = useWindowDimensions();
+  // Small phones (320-360 pt wide) get a little less side padding, so two tiles still fit side by side.
+  const pad = width < 360 ? 12 : 16;
   return (
-    <SafeAreaView edges={['left', 'right']} style={{ flex: 1, backgroundColor: t.bg }}>
+    <SafeAreaView testID={testID} edges={['left', 'right']} style={{ flex: 1, backgroundColor: t.bg }}>
       <Backdrop />
       {offline && (
         <View testID="network-banner" accessibilityRole="alert" style={{ backgroundColor: t.warnBg, paddingHorizontal: 14, paddingVertical: 8 }}>
           <RNText style={{ color: t.warn, fontSize: 13 }}>Offline. Showing what was last loaded; punches you make are kept on this phone and sent later.</RNText>
         </View>
       )}
-      <ScrollView
-        contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 40 }}
-        keyboardShouldPersistTaps="handled"
-        refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} /> : undefined}
-      >
-        {children}
-      </ScrollView>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{ padding: pad, gap: 12, paddingBottom: 48 }}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={t.accent} colors={[t.accent]} /> : undefined}
+        >
+          {children}
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -153,13 +150,13 @@ export function Card({ children, style, testID }: { children: ReactNode; style?:
 }
 
 /** A card heading; in the neon style with a small brand bar in front, as on the Web Portal's cards. `help` adds an "i" icon. */
-export function CardTitle({ children, right, help }: { children: ReactNode; right?: ReactNode; help?: HelpKey }) {
+export function CardTitle({ children, right, help, color }: { children: ReactNode; right?: ReactNode; help?: HelpKey; /** The company's own colour for the card (dashboard design). */ color?: string | null }) {
   const t = useTheme();
   return (
-    <Row style={{ justifyContent: 'space-between' }}>
-      <Row style={{ flex: 1 }}>
-        {t.neon && <View style={[{ width: 4, height: 16, borderRadius: 2 }, gradient(`linear-gradient(180deg, ${t.gradient[0]}, ${t.gradient[1]})`, t.accent)]} />}
-        <Text weight="700" size={t.neon ? 16 : 15} accessibilityRole="header">{children}</Text>
+    <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap', rowGap: 6 }}>
+      <Row style={{ flexGrow: 1, flexShrink: 1, flexBasis: 150, minWidth: 0 }}>
+        {color ? <View style={{ width: 4, height: 16, borderRadius: 2, backgroundColor: color }} /> : t.neon && <View style={[{ width: 4, height: 16, borderRadius: 2 }, gradient(`linear-gradient(180deg, ${t.gradient[0]}, ${t.gradient[1]})`, t.accent)]} />}
+        <Text weight="700" size={t.neon ? 16 : 15} accessibilityRole="header" style={{ flexShrink: 1 }}>{children}</Text>
         {help && <HelpTip help={help} />}
       </Row>
       {right}
@@ -173,10 +170,13 @@ export function CardTitle({ children, right, help }: { children: ReactNode; righ
  */
 export function Hero({ eyebrow, title, subtitle, chip, testID }: { eyebrow?: string; title: string; subtitle?: string; chip?: string; testID?: string }) {
   const t = useTheme();
+  const { width } = useWindowDimensions();
+  // The greeting shrinks on small phones so it takes two lines at most, not four.
+  const big = width < 360 ? 22 : width < 400 ? 25 : 28;
   return (
-    <View testID={testID} style={{ gap: 4, paddingTop: t.neon ? 6 : 0 }}>
-      {eyebrow ? <Text size={12} weight="700" style={{ color: t.accent, letterSpacing: 1.2, textTransform: 'uppercase' }}>{eyebrow}</Text> : null}
-      <Text accessibilityRole="header" size={t.neon ? 28 : 22} weight={t.neon ? '800' : '700'} style={{ letterSpacing: t.neon ? -0.5 : 0 }}>{title}</Text>
+    <View testID={testID} style={{ gap: 4, paddingTop: t.neon ? 6 : 0, minWidth: 0 }}>
+      {eyebrow ? <Text size={12} weight="700" numberOfLines={1} style={{ color: t.accent, letterSpacing: 1.2, textTransform: 'uppercase' }}>{eyebrow}</Text> : null}
+      <Text accessibilityRole="header" size={t.neon ? big : 22} weight={t.neon ? '800' : '700'} numberOfLines={3} style={{ letterSpacing: t.neon ? -0.5 : 0 }}>{title}</Text>
       {subtitle ? <Text muted>{subtitle}</Text> : null}
       {chip ? (
         <View style={{ alignSelf: 'flex-start', marginTop: 4, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: t.infoBg, borderWidth: 1, borderColor: alpha(t.accent, 0.2) }}>
@@ -199,9 +199,9 @@ function Glyph({ icon, color, size }: { icon: string; color: string; size: numbe
  * A KPI tile. Neon: a saturated gradient with white text (every stop checked at 4.5:1). Classic: a plain card with a
  * tinted value. Tappable when it leads somewhere; the visible label is part of its accessible name.
  */
-export function Tile({ value, label, hint, tone, icon, onPress, testID }: { value: string; label: string; hint?: string; tone: TileTone; icon?: string; onPress?: () => void; testID?: string }) {
+export function Tile({ value, label, hint, tone, color, icon, onPress, testID }: { value: string; label: string; hint?: string; tone: TileTone; /** The company's own colour for this card (dashboard design); overrides tone. */ color?: string | null; icon?: string; onPress?: () => void; testID?: string }) {
   const t = useTheme();
-  const [c1, c2] = NEON_TILES[tone];
+  const [c1, c2] = color ? [deepen(color), deepen(color, 0.55)] : NEON_TILES[tone];
   const fg = t.neon ? '#ffffff' : t.fg;
   const body = (
     <>
@@ -212,14 +212,14 @@ export function Tile({ value, label, hint, tone, icon, onPress, testID }: { valu
             <Glyph icon={icon} color={t.neon ? '#ffffff' : c1} size={17} />
           </View>
         ) : null}
-        <RNText style={{ flexShrink: 1, color: t.neon ? fg : c1, fontSize: value.length > 7 ? 19 : 26, fontWeight: '800', letterSpacing: -0.5 }} numberOfLines={2}>{value}</RNText>
+        <RNText style={{ flex: 1, minWidth: 0, color: t.neon ? fg : c1, fontSize: value.length > 9 ? 17 : value.length > 6 ? 20 : 26, fontWeight: '800', letterSpacing: -0.5 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{value}</RNText>
       </Row>
-      <RNText style={{ color: fg, fontSize: 14, fontWeight: '600' }}>{label}</RNText>
+      <RNText style={{ color: fg, fontSize: 14, fontWeight: '600' }} numberOfLines={2}>{label}</RNText>
       {hint ? <RNText style={{ color: t.neon ? 'rgba(255,255,255,0.9)' : t.muted, fontSize: 12 }} numberOfLines={2}>{hint}</RNText> : null}
     </>
   );
   const style: ViewStyle[] = [
-    { flexBasis: '46%', flexGrow: 1, borderRadius: t.radius, padding: 14, gap: 6, overflow: 'hidden', minHeight: 112 },
+    { flexBasis: '46%', flexGrow: 1, minWidth: 0, borderRadius: t.radius, padding: 12, gap: 6, overflow: 'hidden', minHeight: 108 },
     t.neon ? { ...gradient(`linear-gradient(135deg, ${c1}, ${c2})`, c1), ...glow(c1, 0.55, 14, 28) } : { backgroundColor: t.card, borderWidth: StyleSheet.hairlineWidth, borderColor: t.border },
   ];
   if (!onPress) return <View testID={testID} style={style}>{body}</View>;
@@ -242,9 +242,9 @@ export function Meter({ label, value, max, caption, color, testID }: { label: st
   const c = color ?? t.accent;
   return (
     <View testID={testID} style={{ gap: 6, paddingVertical: 4 }} accessible accessibilityLabel={`${label}: ${caption}`}>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Text weight="600">{label}</Text>
-        <Text weight="600" size={14}>{caption}</Text>
+      <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap', rowGap: 2 }}>
+        <Text weight="600" style={{ flexShrink: 1 }}>{label}</Text>
+        <Text weight="600" size={14} style={{ flexShrink: 1, textAlign: 'right' }}>{caption}</Text>
       </Row>
       <View style={{ height: 8, borderRadius: 4, backgroundColor: alpha(c, t.mode === 'dark' ? 0.25 : 0.14), overflow: 'hidden' }}>
         <View style={[{ width: `${Math.round(pct * 100)}%`, height: '100%', borderRadius: 4 }, t.neon ? gradient(`linear-gradient(90deg, ${c}, ${alpha(c, 0.7)})`, c) : { backgroundColor: c }]} />
@@ -303,8 +303,8 @@ const toneColors = (t: Theme, tone: Tone) =>
 export function Badge({ children, tone = 'neutral' }: { children: ReactNode; tone?: Tone }) {
   const c = toneColors(useTheme(), tone);
   return (
-    <View style={{ backgroundColor: c.bg, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, alignSelf: 'flex-start' }}>
-      <RNText style={{ color: c.fg, fontSize: 12, fontWeight: '600' }}>{children}</RNText>
+    <View style={{ backgroundColor: c.bg, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, alignSelf: 'flex-start', flexShrink: 0, maxWidth: 170 }}>
+      <RNText style={{ color: c.fg, fontSize: 12, fontWeight: '600' }} numberOfLines={1}>{children}</RNText>
     </View>
   );
 }
@@ -338,7 +338,9 @@ export function Button({ title, onPress, kind = 'primary', disabled, busy, testI
           borderRadius: t.neon ? Math.max(12, t.radius - 2) : 10,
           paddingVertical: 12,
           paddingHorizontal: 16,
+          minHeight: 46,
           alignItems: 'center' as const,
+          justifyContent: 'center' as const,
           opacity: off ? 0.5 : pressed ? 0.8 : 1,
         },
         t.neon && kind === 'primary' ? { ...gradient(`linear-gradient(120deg, ${t.gradient[0]}, ${t.gradient[1]})`, t.accent), ...(off ? {} : glow(t.accent, 0.6, 8, 22)) } : null,
@@ -346,7 +348,7 @@ export function Button({ title, onPress, kind = 'primary', disabled, busy, testI
         t.neon && kind === 'secondary' ? { backgroundColor: alpha(t.accent, t.mode === 'dark' ? 0.12 : 0.06) } : null,
       ]}
     >
-      {busy ? <ActivityIndicator color={fg} /> : <RNText style={{ color: fg, fontWeight: '600', fontSize: 15 }}>{title}</RNText>}
+      {busy ? <ActivityIndicator color={fg} /> : <RNText style={{ color: fg, fontWeight: '600', fontSize: 15, textAlign: 'center' }} numberOfLines={2}>{title}</RNText>}
     </Pressable>
   );
 }
@@ -371,7 +373,7 @@ export function CheckMark({ state, testID }: { state: 'ok' | 'bad'; testID?: str
   );
 }
 
-export function Field({ label, error, hint, help, check, ...props }: TextInputProps & { label: string; error?: string; hint?: string; help?: HelpKey; check?: 'ok' | 'bad' | null }) {
+export function Field({ label, error, hint, help, info, required, check, ...props }: TextInputProps & { label: string; error?: string; hint?: string; help?: HelpKey; info?: string | null; required?: boolean; check?: 'ok' | 'bad' | null }) {
   const t = useTheme();
   // A hidden field (password, account number) gets an eye button that shows or hides what was typed.
   const secret = !!props.secureTextEntry;
@@ -387,10 +389,11 @@ export function Field({ label, error, hint, help, check, ...props }: TextInputPr
   return (
     <View style={{ gap: 4 }}>
       <Row style={{ gap: 6 }}>
-        <Text size={13} weight="600">
-          {label}
+        <Text size={13} weight="600" style={{ flexShrink: 1 }}>
+          {required ? `${label} *` : label}
         </Text>
         {help && <HelpTip help={help} kind="field" />}
+        {info ? <HelpTip custom={{ title: label, what: info }} kind="field" testID={props.testID ? `${props.testID}-info` : undefined} /> : null}
       </Row>
       <Animated.View style={{ position: 'relative', justifyContent: 'center', transform: [{ translateX: shake }] }}>
         <TextInput
@@ -451,11 +454,11 @@ export function Choice<T extends string>({ label, value, options, onChange, help
               aria-checked={on}
               onPress={() => onChange(o.value)}
               style={[
-                { borderWidth: 1, borderColor: on ? t.accent : t.border, backgroundColor: on ? t.infoBg : t.card, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+                { borderWidth: 1, borderColor: on ? t.accent : t.border, backgroundColor: on ? t.infoBg : t.card, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, maxWidth: '100%' },
                 on && t.neon ? { ...gradient(`linear-gradient(120deg, ${t.gradient[0]}, ${t.gradient[1]})`, t.accent), borderColor: 'transparent', ...glow(t.accent, 0.5, 6, 16) } : null,
               ]}
             >
-              <RNText style={{ color: on ? (t.neon ? t.accentFg : t.accent) : t.fg, fontSize: 14, fontWeight: on ? '600' : '400' }}>{o.label}</RNText>
+              <RNText style={{ color: on ? (t.neon ? t.accentFg : t.accent) : t.fg, fontSize: 14, fontWeight: on ? '600' : '400' }} numberOfLines={2}>{o.label}</RNText>
             </Pressable>
           );
         })}
@@ -468,11 +471,11 @@ export function ListItem({ title, subtitle, right, onPress, testID }: { title: s
   const t = useTheme();
   const body = (
     <Row style={{ justifyContent: 'space-between' }}>
-      <View style={{ flex: 1, gap: 2 }}>
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <Text weight="600">{title}</Text>
         {subtitle ? <Text size={13} muted>{subtitle}</Text> : null}
       </View>
-      {right}
+      {right ? <View style={{ flexShrink: 0, maxWidth: '48%', alignItems: 'flex-end' }}>{right}</View> : null}
     </Row>
   );
   const line = { paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.border };
@@ -571,3 +574,4 @@ export function useReloadOnFocus(reload: () => unknown, minAgeMs = 15_000) {
     }, [minAgeMs]),
   );
 }
+export { ThemeSwitch } from './theme-switch';

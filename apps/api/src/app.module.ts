@@ -1,6 +1,7 @@
 import { Logger, type MiddlewareConsumer, Module, type NestModule } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { UserThrottlerGuard } from './platform/http/user-throttler.guard';
 import { SharedRateLimitStorage } from './platform/http/rate-limit-storage';
 import { ApprovalsController } from './modules/approvals/approvals.controller';
 import { ApprovalsService } from './modules/approvals/approvals.service';
@@ -24,7 +25,13 @@ import { FormsController, FormsService } from './modules/employees/forms';
 import { OnboardingDocumentsService } from './modules/document-center/onboarding-documents.service';
 import { DocumentCenterService } from './modules/document-center/document-center.service';
 import { DocumentsService } from './modules/documents/documents.service';
-import { DesignationsController, EmployeesController } from './modules/employees/employees.controller';
+import { CompensationController, DesignationsController, EmployeesController } from './modules/employees/employees.controller';
+import { CompensationService } from './modules/employees/compensation.service';
+import { SalaryController } from './modules/salary/salary.controller';
+import { SalaryCyclesService } from './modules/salary/salary-cycles.service';
+import { SalaryJobsService } from './modules/salary/salary-jobs.service';
+import { SalaryService } from './modules/salary/salary.service';
+import { InvitationsService } from './modules/employees/invitations.service';
 import { AssetsController, AssetsEmployeeController } from './modules/assets/assets.controller';
 import { AssetsService } from './modules/assets/assets.service';
 import { BgvController, BgvEmployeeController, BgvPortalController } from './modules/bgv/bgv.controller';
@@ -41,17 +48,29 @@ import { MasterDataService } from './modules/master-data/master-data.service';
 import { HrAdminService } from './modules/hr-admin/hr-admin.service';
 import { HierarchyController } from './modules/hierarchy/hierarchy.controller';
 import { WorkspaceLimitsController } from './modules/workspace-limits/workspace-limits.controller';
+import { EmailConnectionsController } from './modules/mail-setup/email-connections.controller';
+import { EmailConnectionsService } from './modules/mail-setup/email-connections.service';
 import { MailSetupController } from './modules/mail-setup/mail-setup.controller';
 import { MailSetupService } from './modules/mail-setup/mail-setup.service';
 import { EmailTemplatesController, EmailTemplatesService } from './modules/mail-setup/email-templates';
 import { WorkspacePermissionsController } from './modules/workspace-permissions/workspace-permissions.controller';
 import { WorkspacePermissionsService } from './modules/workspace-permissions/workspace-permissions.service';
+import { AccessSyncController, PlatformAccessSyncController } from './modules/access-sync/access-sync.controller';
+import { AccessSyncService } from './modules/access-sync/access-sync.service';
 import { WorkspaceControlController } from './modules/workspace-control/workspace-control.controller';
 import { WorkspaceControlService } from './modules/workspace-control/workspace-control.service';
+import { AdminCentreController, AdminCentreService } from './modules/workspace-control/admin-centre';
+import { OrgHierarchyController } from './modules/org-hierarchy/org-hierarchy.controller';
+import { HrPoliciesController } from './modules/hr-policies/hr-policies.controller';
+import { HrPoliciesService } from './modules/hr-policies/hr-policies.service';
+import { HrPolicyJobsService } from './modules/hr-policies/hr-policy-jobs.service';
+import { HrPolicyReportsService } from './modules/hr-policies/hr-policy-reports.service';
+import { OrgHierarchyService } from './modules/org-hierarchy/org-hierarchy.service';
 import { WorkspaceLimitsService } from './modules/workspace-limits/workspace-limits.service';
 import { HierarchyService } from './modules/hierarchy/hierarchy.service';
 import { FeatureLevelsService } from './modules/hierarchy/feature-levels.service';
 import { EmployeesService } from './modules/employees/employees.service';
+import { EmployeeFiltersController, EmployeeFiltersService } from './modules/employees/employee-filters';
 import { HealthController } from './modules/health/health.controller';
 import { HrJobsService } from './modules/hr-jobs/hr-jobs.service';
 import { CandidateCrmController } from './modules/candidate-crm/crm.controller';
@@ -68,6 +87,7 @@ import { CareerCrmService } from './modules/career-enquiry/career-crm.service';
 import { CareerJobsService } from './modules/career-enquiry/career-jobs.service';
 import { CareerSettingsService } from './modules/career-enquiry/career-settings.service';
 import { CareerSyncService } from './modules/career-enquiry/career-sync.service';
+import { CareerPullService } from './modules/career-enquiry/career-pull.service';
 import { CareerService } from './modules/career-enquiry/career.service';
 import { LateComingController, LeavePenaltiesController } from './modules/discipline/discipline.controller';
 import { DisciplineService } from './modules/discipline/discipline.service';
@@ -101,6 +121,7 @@ import { OnboardingController } from './modules/onboarding/onboarding.controller
 import { OnboardingService } from './modules/onboarding/onboarding.service';
 import { TasksController } from './modules/tasks/tasks.controller';
 import { RecordDeletesController } from './modules/record-deletes/record-deletes.controller';
+import { DeleteCentreController, DeleteCentreService, RecentlyDeletedController } from './modules/record-deletes/delete-centre';
 import { RecordDeletesService } from './modules/record-deletes/record-deletes.service';
 import { ProfileController } from './modules/employees/profile.controller';
 import { ProfileService } from './modules/employees/profile.service';
@@ -157,6 +178,11 @@ import { WorkModeController } from './modules/attendance/work-mode.controller';
 import { WorkModeService } from './modules/attendance/work-mode.service';
 import { WorkSchedulesController } from './modules/attendance/work-schedules.controller';
 import { WorkSchedulesService } from './modules/attendance/work-schedules.service';
+import { HolidayCalendarController } from './modules/attendance/holiday-calendar.controller';
+import { HolidayCalendarService } from './modules/attendance/holiday-calendar.service';
+import { AttendanceCalendarController } from './modules/attendance/attendance-calendar.controller';
+import { AttendanceCalendarService } from './modules/attendance/attendance-calendar.service';
+import { WeeklyOffService } from './modules/attendance/weekly-off.service';
 import { WorkforceService } from './modules/attendance/workforce.service';
 import { DevicesService } from './modules/attendance/devices.service';
 import { ShiftsService } from './modules/attendance/shifts.service';
@@ -177,7 +203,9 @@ import { GoalsService } from './modules/talent/goals.service';
 import { LearningService } from './modules/talent/learning.service';
 import { LearnerService } from './modules/learning/learner.service';
 import { LearningReportsService } from './modules/learning/learning-reports.service';
-import { LearningFilesController, LmsController } from './modules/learning/lms.controller';
+import { CertificateVerifyController, LearningFilesController, LmsController } from './modules/learning/lms.controller';
+import { CertificatesService } from './modules/learning/certificates.service';
+import { LearningStudioService } from './modules/learning/learning-studio.service';
 import { LmsService } from './modules/learning/lms.service';
 import { ReviewsService } from './modules/talent/reviews.service';
 import { EngagementController, GoalsController, LearningController, ReviewsController, TalentPeopleController } from './modules/talent/talent.controller';
@@ -270,6 +298,7 @@ export const CONTROLLERS = [
   EmployeeBulkController,
   MasterDataController,
   EmployeesController,
+  EmployeeFiltersController,
   AssetsController,
   AssetsEmployeeController,
   BgvController,
@@ -281,12 +310,20 @@ export const CONTROLLERS = [
   HierarchyController,
   WorkspaceLimitsController,
   MailSetupController,
+  EmailConnectionsController,
   EmailTemplatesController,
   WorkspacePermissionsController,
+  AccessSyncController,
+  PlatformAccessSyncController,
   WorkspaceControlController,
+  AdminCentreController,
+  OrgHierarchyController,
+  HrPoliciesController,
   OnboardingController,
   TasksController,
   RecordDeletesController,
+  DeleteCentreController,
+  RecentlyDeletedController,
   ProfileController,
   WorkspaceController,
   AppraisalsController,
@@ -297,6 +334,8 @@ export const CONTROLLERS = [
   DocumentCenterController,
   OnboardingDocumentsController,
   EmployeeFormController,
+  CompensationController,
+  SalaryController,
   FormsController,
   LeaveController,
   RequestsController,
@@ -318,6 +357,8 @@ export const CONTROLLERS = [
   AttendanceOverviewController,
   WorkModeController,
   WorkSchedulesController,
+    HolidayCalendarController,
+    AttendanceCalendarController,
   KioskController,
   ShiftsController,
   DevicesController,
@@ -350,6 +391,7 @@ export const CONTROLLERS = [
   PublicHelpController,
   CommFilesController,
   LmsController,
+  CertificateVerifyController,
   LearningFilesController,
   MobileAppController,
   MobileAppAdminController,
@@ -450,6 +492,7 @@ export const CONTROLLERS = [
     OnboardingService,
     TasksService,
     RecordDeletesService,
+    DeleteCentreService,
     ProfileService,
     WorkspaceService,
     AppraisalsService,
@@ -460,6 +503,7 @@ export const CONTROLLERS = [
     RequestEmailsService,
     TeamStatusService,
     EmployeesService,
+    EmployeeFiltersService,
     AssetsService,
     BgvService,
     CustomFieldsService,
@@ -467,9 +511,16 @@ export const CONTROLLERS = [
     HierarchyService,
     WorkspaceLimitsService,
     MailSetupService,
+    EmailConnectionsService,
     EmailTemplatesService,
     WorkspacePermissionsService,
+    AccessSyncService,
     WorkspaceControlService,
+    AdminCentreService,
+    OrgHierarchyService,
+    HrPoliciesService,
+    HrPolicyReportsService,
+    HrPolicyJobsService,
     FeatureLevelsService,
     EmployeeImportService,
     DataImportService,
@@ -479,6 +530,11 @@ export const CONTROLLERS = [
     DocumentCenterService,
     OnboardingDocumentsService,
     EmployeeFormService,
+    CompensationService,
+    SalaryService,
+    SalaryCyclesService,
+    SalaryJobsService,
+    InvitationsService,
     FormsService,
     AttendanceDaysService,
     AttendanceAccessService,
@@ -487,6 +543,9 @@ export const CONTROLLERS = [
     AttendanceService,
     WorkModeService,
     WorkSchedulesService,
+    HolidayCalendarService,
+    AttendanceCalendarService,
+    WeeklyOffService,
     WorkforceService,
     ShiftsService,
     DevicesService,
@@ -501,6 +560,7 @@ export const CONTROLLERS = [
     CareerAccessService,
     CareerService,
     CareerSyncService,
+    CareerPullService,
     CareerCrmService,
     CareerSettingsService,
     CareerJobsService,
@@ -518,6 +578,8 @@ export const CONTROLLERS = [
     LearningService,
     LmsService,
     LearnerService,
+    LearningStudioService,
+    CertificatesService,
     LearningReportsService,
     EngagementService,
     HelpdeskService,
@@ -546,7 +608,7 @@ export const CONTROLLERS = [
     InsightsService,
     PushService,
     HrJobsService,
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: UserThrottlerGuard },
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
     { provide: APP_INTERCEPTOR, useClass: DeleteAuditInterceptor },

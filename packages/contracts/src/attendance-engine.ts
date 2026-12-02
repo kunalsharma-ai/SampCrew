@@ -35,6 +35,11 @@ export interface ShiftRule {
   overtimeEnabled: boolean;
   /** Overtime below this is ignored. */
   overtimeMinMinutes: number;
+  /**
+   * Flexible timing (1 December 2026): the person may start any time up to this many minutes after the start, and is
+   * expected to stay the shift's length from when they started. Late only after the window (and grace). 0: fixed.
+   */
+  flexMinutes?: number;
 }
 
 export interface EnginePunch {
@@ -66,6 +71,9 @@ export interface DayResult {
   lastOut: number | null;
   workedMinutes: number;
   breakMinutes: number;
+  /** Breaks the person punched (out and back in), and their minutes, before any scheduled break is deducted. */
+  breakCount: number;
+  punchedBreakMinutes: number;
   lateMinutes: number;
   earlyLeaveMinutes: number;
   overtimeMinutes: number;
@@ -96,7 +104,7 @@ export function computeDay(input: DayInput): DayResult {
   const tz = input.timeZone;
   const clock = (ms: number) => fmtHhmm(toLocal(ms, tz).minutes);
   const empty = (status: DayStatus, why: string): DayResult => ({
-    status, firstIn: null, lastOut: null, workedMinutes: 0, breakMinutes: 0, lateMinutes: 0, earlyLeaveMinutes: 0, overtimeMinutes: 0, flags: [], punchesUsed: 0, explanation: [why],
+    status, firstIn: null, lastOut: null, workedMinutes: 0, breakMinutes: 0, breakCount: 0, punchedBreakMinutes: 0, lateMinutes: 0, earlyLeaveMinutes: 0, overtimeMinutes: 0, flags: [], punchesUsed: 0, explanation: [why],
   });
   if (!input.employed) return empty('not_joined', 'Not employed on this date.');
 
@@ -162,6 +170,8 @@ export function computeDay(input: DayInput): DayResult {
   let worked = intervals.reduce((t, [a, b]) => t + mins(b - a), 0);
   let breaks = 0;
   for (let i = 1; i < intervals.length; i++) breaks += mins(intervals[i]![0] - intervals[i - 1]![1]);
+  const breakCount = Math.max(0, intervals.length - 1);
+  const punchedBreaks = breaks;
 
   // 3. Days that are not working days.
   const isOff = input.dayType !== 'working';
@@ -190,21 +200,26 @@ export function computeDay(input: DayInput): DayResult {
   let late = 0;
   let early = 0;
   if (s && !isOff && firstIn !== null) {
-    const start = fromLocal(input.workDate, s.startMinutes, tz);
+    const flex = Math.max(0, s.flexMinutes ?? 0);
+    const windowStart = fromLocal(input.workDate, s.startMinutes, tz);
+    // A flexible timing starts when the person arrived, within the window; a fixed one at the shift start.
+    const start = flex ? Math.min(Math.max(firstIn, windowStart), windowStart + flex * 60_000) : windowStart;
     const end = start + shiftLength(s) * 60_000;
-    const lateBy = mins(firstIn - start);
+    const lateBy = mins(firstIn - (windowStart + flex * 60_000));
     // Half-day leave in the first half excuses a late start; in the second half it excuses leaving early.
     if (lateBy > s.graceLateMinutes && part !== 'first_half') {
       late = lateBy;
       flags.add('late');
-      explanation.push(`Arrived at ${clock(firstIn)}, ${lateBy} minutes after the shift start of ${fmtHhmm(s.startMinutes)} (grace ${s.graceLateMinutes} min).`);
+      explanation.push(flex
+        ? `Arrived at ${clock(firstIn)}, ${lateBy} minutes after the flexible start window closed at ${fmtHhmm((s.startMinutes + flex) % 1440)} (grace ${s.graceLateMinutes} min).`
+        : `Arrived at ${clock(firstIn)}, ${lateBy} minutes after the shift start of ${fmtHhmm(s.startMinutes)} (grace ${s.graceLateMinutes} min).`);
     }
     if (lastOut !== null) {
       const earlyBy = mins(end - lastOut);
       if (earlyBy > s.graceEarlyMinutes && part !== 'second_half') {
         early = earlyBy;
         flags.add('early_leave');
-        explanation.push(`Left at ${clock(lastOut)}, ${earlyBy} minutes before the shift end of ${fmtHhmm(s.endMinutes)} (grace ${s.graceEarlyMinutes} min).`);
+        explanation.push(`Left at ${clock(lastOut)}, ${earlyBy} minutes before ${flex ? `their day ended at ${clock(end)}` : `the shift end of ${fmtHhmm(s.endMinutes)}`} (grace ${s.graceEarlyMinutes} min).`);
       }
     }
   }
@@ -285,6 +300,8 @@ export function computeDay(input: DayInput): DayResult {
     lastOut,
     workedMinutes: worked,
     breakMinutes: breaks,
+    breakCount,
+    punchedBreakMinutes: punchedBreaks,
     lateMinutes: late,
     earlyLeaveMinutes: early,
     overtimeMinutes: overtime,

@@ -5,8 +5,8 @@ import { X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { armAudioUnlock, claimNotice, playNotificationSound } from '@/lib/notification-sound';
-import { markNotificationReadAction, notificationLiveCountsAction, notificationPreferencesAction } from '@/app/(app)/shell-actions';
-import { deliveredAction } from '@/app/(app)/communication/actions';
+import { markNotificationReadAction, notificationPreferencesAction } from '@/app/(app)/shell-actions';
+import { liveCounts, signalDelivered } from '@/lib/shell-signal';
 
 type Handler = (data: any) => void; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -51,6 +51,9 @@ export function useOptionalLive(): Live | null {
 }
 
 /** Re-renders server data (router.refresh) when one of the given live events arrives, at most every 1.5 seconds. */
+/** Fewest seconds between two page refreshes caused by live signals (several colleagues checking in together). */
+const REFRESH_GAP_MS = 5000;
+
 export function useRefreshOn(types: string[]) {
   const live = useOptionalLive();
   const router = useRouter();
@@ -58,16 +61,36 @@ export function useRefreshOn(types: string[]) {
   useEffect(() => {
     if (!live) return;
     let t: ReturnType<typeof setTimeout> | null = null;
-    const fire = () => {
-      if (t) return;
-      t = setTimeout(() => {
-        t = null;
-        router.refresh();
-      }, 400);
+    let last = 0;
+    let missed = false;
+    const run = () => {
+      t = null;
+      // A tab in the background does not re-render; it catches up once when it is looked at again.
+      if (document.visibilityState !== 'visible') {
+        missed = true;
+        return;
+      }
+      missed = false;
+      last = Date.now();
+      router.refresh();
     };
+    const fire = (data?: { self?: boolean }) => {
+      // What the person just did themselves (signing in, their own punch) is already on their screen: re-rendering
+      // the whole page for it made pages load twice right after opening (1 December 2026).
+      if (data?.self) return;
+      if (t) return;
+      // Signals that arrive together (50 people checking in at 9 a.m.) make one refresh at most every 5 seconds,
+      // instead of one each: every refresh re-reads the whole page on the server.
+      t = setTimeout(run, Math.max(400, last + REFRESH_GAP_MS - Date.now()));
+    };
+    const onVisible = () => {
+      if (missed && document.visibilityState === 'visible' && !t) run();
+    };
+    document.addEventListener('visibilitychange', onVisible);
     const offs = key.split(',').map((ty) => live.on(ty, fire));
     return () => {
       offs.forEach((o) => o());
+      document.removeEventListener('visibilitychange', onVisible);
       if (t) clearTimeout(t);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -134,7 +157,7 @@ export function LiveProvider({ initial, byCategory: initialByCategory, actionNee
     if (countsTimer.current) return;
     countsTimer.current = setTimeout(() => {
       countsTimer.current = null;
-      void notificationLiveCountsAction().then((c) => {
+      void liveCounts().then((c) => {
         if (!c) return;
         setByCategory(c.byCategory);
         setActionNeeded(c.actionNeeded);
@@ -179,11 +202,14 @@ export function LiveProvider({ initial, byCategory: initialByCategory, actionNee
     let failures = 0;
     let lastDelivered = 0;
     let closed = false;
+    let accessTimer: ReturnType<typeof setTimeout> | null = null;
     const connect = () => {
       es = new EventSource('/live');
       es.addEventListener('ready', () => {
         // Messages that arrived while this browser was away are delivered now.
-        void deliveredAction().catch(() => undefined);
+        void signalDelivered();
+        // Back after a break in the stream: access may have changed meanwhile, so show what is true now.
+        if (failures > 0) router.refresh();
         failures = 0;
         setConnected(true);
         if (fallback) {
@@ -220,7 +246,15 @@ export function LiveProvider({ initial, byCategory: initialByCategory, actionNee
       });
       // What this person may use changed at a level above them (Console, Super Workspace or HR Workspace): reload the
       // page, so menus and screens follow at once. The API already refuses what was taken away.
-      es.addEventListener('access.changed', () => router.refresh());
+      // Several changes in a row (a Console switch reaching every level, a bulk save) reload once.
+      es.addEventListener('access.changed', (e) => {
+        emit('access.changed', JSON.parse((e as MessageEvent).data || '{}'));
+        if (accessTimer) return;
+        accessTimer = setTimeout(() => {
+          accessTimer = null;
+          router.refresh();
+        }, 300);
+      });
       // The Super Workspace changed the organisation's notification policy, or this person changed their settings on
       // another device: load the settings again (locked switches, sound).
       es.addEventListener('notifications.policy', () => {
@@ -243,7 +277,7 @@ export function LiveProvider({ initial, byCategory: initialByCategory, actionNee
           // A chat message reached this browser: tell the sender it was delivered (at most every few seconds).
           if (type === 'chat.message' && Date.now() - lastDelivered > 3000) {
             lastDelivered = Date.now();
-            void deliveredAction().catch(() => undefined);
+            void signalDelivered();
           }
           emit(type, d);
         });
@@ -264,6 +298,7 @@ export function LiveProvider({ initial, byCategory: initialByCategory, actionNee
       es?.close();
       if (fallback) clearInterval(fallback);
       if (retry) clearTimeout(retry);
+      if (accessTimer) clearTimeout(accessTimer);
     };
   }, [emit, router, refreshCounts]);
 

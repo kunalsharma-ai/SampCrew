@@ -12,7 +12,9 @@ export interface CareerContext {
   integration: {
     websiteName: string; websiteUrl: string; enabled: boolean; connected: boolean;
     lastReceivedAt: string | null; lastSuccessAt: string | null; lastError: string | null; lastErrorAt: string | null;
+    fetching: boolean; lastFetchAt: string | null; lastFetch: { ok: boolean; message: string; imported: number } | null;
   } | null;
+  counts: { total: number; newToday: number; notInCrm: number; unread: number };
 }
 
 export interface CareerRow {

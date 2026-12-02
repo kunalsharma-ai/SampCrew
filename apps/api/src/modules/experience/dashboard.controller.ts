@@ -9,7 +9,7 @@ import { Doc } from '../../platform/openapi/openapi';
 import { ApprovalsService } from '../approvals/approvals.service';
 import { AttendanceService } from '../attendance/attendance.service';
 import { EMPLOYEE_FIELDS } from '../employees/employee-attrs';
-import { displayName, fieldById } from '../employees/employee-view';
+import { legalName, fieldById } from '../employees/employee-view';
 import { OnboardingService } from '../onboarding/onboarding.service';
 import { ENTITY_FIELDS } from '../payroll/payroll-common';
 import { candidateName, REQ_FIELDS, visibleRequisitionIds } from '../recruitment/recruitment-common';
@@ -81,7 +81,7 @@ export class DashboardService {
       );
     }
     if (attendance) kpis.push({ key: 'attendance', label: 'Attendance today', value: attendance.rate, unit: 'percent', hint: attendance.expected ? `${attendance.present} of ${attendance.expected} in, ${attendance.late} late` : 'Nobody expected at work today', href: '/attendance/team' });
-    kpis.push({ key: 'approvals', label: 'Pending approvals', value: inbox.length, hint: 'Waiting for you', href: '/approvals' });
+    kpis.push({ key: 'approvals', label: 'Pending approvals', value: inbox.length, hint: 'Waiting for you', href: '/requests/approvals' });
     if (payroll?.latest) {
       kpis.push({ key: 'payroll', label: 'Last payroll (net)', value: Number(payroll.latest.net), unit: 'money', currency: payroll.latest.currency, hint: `${payroll.latest.period}, ${payroll.latest.status.replace('_', ' ')}`, href: `/payroll/runs/${payroll.latest.id}` });
     }
@@ -156,7 +156,7 @@ export class DashboardService {
       .sort((a, b) => (a.probation_end_date as string).localeCompare(b.probation_end_date))
       .slice(0, 5);
     const names = await fieldById(tx, 'departments', ending.map((e) => e.current_department_id));
-    return ending.map((e) => ({ id: e.id as string, name: displayName(e as never), department: names.get(e.current_department_id) ?? null, probationEnd: e.probation_end_date as string }));
+    return ending.map((e) => ({ id: e.id as string, name: legalName(e as never), department: names.get(e.current_department_id) ?? null, probationEnd: e.probation_end_date as string }));
   }
 
   private async hiring(tx: Tx) {

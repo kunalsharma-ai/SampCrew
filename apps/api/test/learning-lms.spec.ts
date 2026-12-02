@@ -158,9 +158,11 @@ describe('Learning & Development', () => {
     expect(p.blocks.map((b: { kind: string }) => b.kind)).toEqual(['text', 'video', 'document', 'quiz', 'assignment']);
     expect(JSON.stringify(p)).not.toContain('Always the car park');
     expect(p.blocks[3].questions).toBeUndefined();
-    const start = ok(await as('kunal').post(`/learning/my/${kunalEnrolment}/items/quiz/attempts`), 201);
-    expect(JSON.stringify(start.questions)).not.toMatch(/"correct"|"accepted"|explanation/);
-    expect(start.questions.find((q: { id: string }) => q.id === 'q5').right.sort()).toEqual(['Safe', 'Stop']);
+    // The quiz stays locked until the learning items are done.
+    expect(p.blocks[3].locked).toBe(true);
+    const locked = await as('kunal').post(`/learning/my/${kunalEnrolment}/items/quiz/attempts`);
+    expect(locked.status).toBe(409);
+    expect(locked.body.error.code).toBe('learning_first');
     // Someone else's enrolment looks the same as one that does not exist.
     expect((await as('neha').get(`/learning/my/${kunalEnrolment}`)).status).toBe(404);
     expect((await as('neha').post(`/learning/my/${kunalEnrolment}/items/intro/progress`).send({ action: 'complete' })).status).toBe(404);
@@ -189,6 +191,8 @@ describe('Learning & Development', () => {
   it('marks the quiz on the server: a first try fails, the second passes with 85%', async () => {
     const url = `/learning/my/${kunalEnrolment}/items/quiz/attempts`;
     const first = ok(await as('kunal').post(url), 201);
+    expect(JSON.stringify(first.questions)).not.toMatch(/"correct"|"accepted"|explanation/);
+    expect(first.questions.find((q: { id: string }) => q.id === 'q5').right.sort()).toEqual(['Safe', 'Stop']);
     const fail = ok(await as('kunal').post(`${url}/submit`).send({ attemptId: first.attemptId, answers: { q1: ['b'], q2: ['a'], q3: ['true'], q4: '999', q5: ['Safe', 'Stop'] } }), 201);
     expect(fail).toMatchObject({ percent: 0, passed: false });
     expect(fail.questions[0]).toMatchObject({ correct: false, explanation: 'Always the car park.', answer: ['Car park'] });
@@ -230,7 +234,7 @@ describe('Learning & Development', () => {
     const cert = ok(await as('kunal').get(`/learning/my/${kunalEnrolment}/certificate`));
     expect(cert).toMatchObject({ employeeName: 'Kunal Sharma', moduleTitle: 'Workplace Safety Training 2026', scorePercent: 90, creator: { name: 'Kunal Sharma' } });
     const kunalMember = (await pool.one('employees', { id: emp.kunal }))!.membership_id;
-    expect(await pool.count('notifications', { tenant_id: t.id, membership_id: kunalMember, kind: 'learning.completed' })).toBe(1);
+    expect(await pool.count('notifications', { tenant_id: t.id, membership_id: kunalMember, kind: 'learning.passed' })).toBe(1);
     const dash = ok(await as('owner').get('/learning/dashboard'));
     expect(dash).toMatchObject({ assigned: 3, completed: 1, notStarted: 2, completionRate: 33.3, averageScore: 90, modules: { published: 1 } });
     expect(dash.recentCompletions[0]).toMatchObject({ employeeName: 'Kunal Sharma', scorePercent: 90, completedOn: today() });

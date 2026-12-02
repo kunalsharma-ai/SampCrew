@@ -387,12 +387,14 @@ export class AuthService {
         const live = new Set(await tx.collection('hr_workspaces').distinct<string>('id', { id: { $in: keys }, status: 'active' }));
         candidateCrm = (await tx.collection('candidate_crm_access').find({ key: { $in: keys }, enabled: true }, { projection: { key: 1 } })).some((r) => r.key === 'central' || live.has(r.key));
       }
-      // Career Enquiry: the same rule, with its own switch per HR Workspace (Settings > Career Integration).
+      // Website Enquiries (Career Enquiry): on for HR Workspaces by default, with its own switch per HR Workspace
+      // (Settings > Career Integration); off only where Super Workspace switched it off.
       let careerEnquiry = crmGrants.some((g) => g.roleKey === 'super_workspace');
       if (!careerEnquiry && crmGrants.length) {
         const keys = [...new Set(crmGrants.flatMap((g) => (g.constraints.hrWorkspaceIds?.length ? g.constraints.hrWorkspaceIds : ['central'])))];
         const live = new Set(await tx.collection('hr_workspaces').distinct<string>('id', { id: { $in: keys }, status: 'active' }));
-        careerEnquiry = (await tx.collection('career_access').find({ key: { $in: keys }, enabled: true }, { projection: { key: 1 } })).some((r) => r.key === 'central' || live.has(r.key));
+        const off = new Set((await tx.collection('career_access').find({ key: { $in: keys }, enabled: false }, { projection: { key: 1 } })).map((r) => r.key as string));
+        careerEnquiry = keys.some((k) => (k === 'central' || live.has(k)) && !off.has(k));
       }
       // Employee Workspace sections (30 November 2026): the predefined set plus what the Super Workspace added for this
       // person, minus what it removed. An Employee Workspace's menu, and an HR Workspace person's My Day, show these.
@@ -426,7 +428,7 @@ export class AuthService {
       session: { mfa: actor.mfa, locationPending: data.locationTracking !== 'off' && !located, idleMinutes: (data.tenant!.session_idle_minutes as number | null | undefined) || null },
       client: actor.client ?? 'web',
       tenants,
-      employee: data.employee ? { id: data.employee.id, photoUpdatedAt: data.employee.photo_updated_at?.toISOString() ?? null } : null,
+      employee: data.employee ? { id: data.employee.id, photoUpdatedAt: data.employee.photo_updated_at?.toISOString() ?? null, firstName: data.employee.first_name as string, lastName: (data.employee.last_name as string | null | undefined) ?? null } : null,
       levels: data.levels,
       candidateCrm: data.candidateCrm,
       careerEnquiry: data.careerEnquiry,

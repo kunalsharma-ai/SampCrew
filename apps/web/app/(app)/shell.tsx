@@ -1,7 +1,7 @@
 'use client';
-import { DEFAULT_APPEARANCE, DELETE_AREAS, FEATURE_ACTION_KEYS, NOTIFICATION_NAV, buildTheme, designLevelOf, presetChoices, workspaceLevelLabel, type Appearance, type AppearancePatch, type MemberPreferences, type WorkView } from '@crew/contracts';
+import { DEFAULT_APPEARANCE, DELETE_AREAS, isSuperPersonalPage, FEATURE_ACTION_KEYS, NOTIFICATION_NAV, buildTheme, designLevelOf, presetChoices, themeChoiceOf, themeChoicePatch, workspaceLevelLabel, type Appearance, type AppearancePatch, type MemberPreferences, type WorkView, dashboardName } from '@crew/contracts';
 import { PagePending } from '@/components/page-pending';
-import { AutoHelp, Avatar, Badge, CrewLogo, Dialog, HelpProvider, Kbd, cn } from '@crew/ui';
+import { AutoHelp, Avatar, Badge, CrewLogo, Dialog, HelpProvider, Kbd, ThemeSwitch, cn } from '@crew/ui';
 import {
   Bell, Building2, CalendarDays, Check, ChevronDown, ChevronsUpDown, Contact, CreditCard, Home, Inbox, KeyRound, LifeBuoy, ListChecks, LogOut, Menu, Monitor, Moon, ScrollText, Search,
   Settings, Shield, SlidersHorizontal, Sun, Users, X, Clock, CalendarClock, UsersRound, Timer, Fingerprint, Briefcase, UserSearch, MessageSquare,
@@ -14,16 +14,17 @@ import {
   Palette, UserRound, PanelLeftClose, PanelLeftOpen, Plus, Star, UserPlus, Focus, History, ArrowRight, CornerDownLeft,
   Handshake, Building, FileStack, Tags, Orbit,
 } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, useTransition } from 'react';
 import { applyAppearance } from '@/lib/appearance-client';
 import { photoUrl } from '@/lib/photo';
 import { WEB_HELP } from '@/lib/help-content';
+import { signalVisit } from '@/lib/shell-signal';
 import { ICONS } from '@/lib/icons';
-import { accountLinks, closedTab, flatNav, isAdminLevel, hrWorkspaceNav, inWorkspaces, myDayNav, workspacesNav, type HomeViewKey, type NavGroup, type NavItem, type QuickAction, type WorkspaceContext, type WorkspaceMode } from '@/lib/nav';
+import { accountLinks, closedTab, flatNav, isAdminLevel, hrWorkspaceNav, inWorkspaces, myDayNav, superWorkspaceNav, workspacesNav, type HomeViewKey, type NavGroup, type NavItem, type QuickAction, type WorkspaceContext, type WorkspaceMode } from '@/lib/nav';
 import type { Me, Notification } from '@/lib/types';
-import { paletteSearchAction, recordSessionLocationAction, recordVisitAction, resetAppearanceAction, saveAppearanceAction, saveFavouritesAction, syncAppearanceCookieAction } from './experience-actions';
+import { paletteSearchAction, recordSessionLocationAction, resetAppearanceAction, saveAppearanceAction, saveFavouritesAction, syncAppearanceCookieAction } from './experience-actions';
 import { ChatWidget } from '@/components/chat-widget';
 import { FirstLoginTour } from './first-login-tour';
 import { ThemePanel } from './theme-panel';
@@ -32,9 +33,10 @@ import { markCategoryReadAction } from './notifications/actions';
 import { NotificationBell } from '@/components/notification-bell';
 import { HeaderPunch } from '@/components/header-punch';
 import { useOptionalLive } from '@/components/live';
-import { FeatureGate, MenuClosed } from '@/components/feature-gate';
+import { FeatureGate, MenuClosed, SuperAdminOnly } from '@/components/feature-gate';
 import { useDesignLevel } from '@/lib/design-level';
 import { ModeSweep, MyDayBanner, WorkspaceSwitcher, useWorkspaceSwitch } from '@/components/workspace-switcher';
+import { PersonTags } from '@/components/person-tags';
 
 export { ICONS };
 
@@ -167,19 +169,24 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
   // The menu follows the header switcher (30 November 2026): My Day keeps exactly the person's Employee Workspace
   // sections; the HR Workspace leaves the personal pages to My Day; the Super Workspace's Workspaces has its own menu.
   const superWorkspaces = context === 'super' && inWorkspaces(pathname);
+  // In the Super Workspace (its Organization or its Workspaces), never in an HR Workspace or its My Day.
+  const inSuper = context === 'super' && Boolean(me.levels?.super) && workView !== 'myday';
   const nav = useMemo(() => {
     if (workView === 'myday') return myDayNav(fullNav, me);
     if (superWorkspaces) return workspacesNav(me);
     if (context === 'hr' && workView === 'workforce') return hrWorkspaceNav(fullNav, me);
+    // The Super Workspace is the client's super admin (1 December 2026): no pages about its own work in its menu.
+    if (inSuper) return superWorkspaceNav(fullNav);
     return fullNav;
-  }, [workView, fullNav, me, superWorkspaces, context]);
+  }, [workView, fullNav, me, superWorkspaces, context, inSuper]);
   const ws = useWorkspaceSwitch({ context, workView, savedView, onWorkView: setWorkView, onContext: setContext });
   const currentMode = modes.find((m) => m.key === ws.current);
   const [themesOpen, setThemesOpen] = useState(false);
   const hasChat = me.features.includes('helpdesk') && Boolean(me.permissions['helpdesk:use']);
   // Employee Workspace people change their theme from the account menu (Appearance), so the top bar stays clear.
   const employeeLevel = !me.levels || (!me.levels.super && !me.levels.companyHr && me.levels.hrWorkspaces.length === 0);
-  const punchable = Boolean(me.employee) && me.features.includes('attendance_basic') && Boolean(me.permissions['attendance:punch']);
+  // No check-in in the Super Workspace (1 December 2026): it manages attendance, it does not punch.
+  const punchable = !inSuper && Boolean(me.employee) && me.features.includes('attendance_basic') && Boolean(me.permissions['attendance:punch']);
   const state = useExperienceState(prefs, cookieAppearance);
   const openThemes = useCallback(() => setThemesOpen(true), []);
   const experience = useMemo<Experience>(() => ({ ...state, openThemes, openAssistant: null }), [state, openThemes]);
@@ -271,7 +278,8 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
       const label = (exact?.label ?? (title && title !== 'SampCrew' ? title : item?.label ?? '')).slice(0, 120);
       if (!label || pathname === '/') return;
       const href = pathname + window.location.search;
-      void recordVisitAction(href.length <= 200 ? href : pathname, label).then((r) => { if (r.ok) setRecents(r.data!.recents); });
+      // A plain request, not a server action, so it never holds up the next click (lib/shell-signal.ts).
+      void signalVisit(href.length <= 200 ? href : pathname, label).then((r) => { if (r) setRecents(r.recents); });
     }, 600);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -322,7 +330,7 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
               <span className="hidden lg:inline"><Kbd>Ctrl</Kbd> <Kbd>K</Kbd></span>
             </button>
             <div className="flex min-w-0 flex-1 justify-center">
-              <WorkspaceSwitcher modes={modes} current={ws.current} pending={ws.pending} onSwitch={ws.switchTo} name={me.user.fullName} photo={me.employee ? photoUrl(me.employee) : null} />
+              <WorkspaceSwitcher modes={modes} current={ws.current} pending={ws.pending} onSwitch={ws.switchTo} name={dashboardName(me)} photo={me.employee ? photoUrl(me.employee) : null} />
             </div>
             <div className="ml-auto flex shrink-0 items-center gap-1">
               {/* The top bar keeps only check-in, notifications and theme (issue #83). Approvals, tasks, leave and help
@@ -330,17 +338,20 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
                   removed (30 November 2026); the bottom-right corner is the chat. */}
               {punchable && <HeaderPunch />}
               {notifications && <span data-tour="notifications" className="contents"><NotificationBell /></span>}
-              {/* On a phone the theme moves to the account menu's Appearance, so the switcher fits. */}
-              {!employeeLevel && <span className="hidden sm:contents"><ThemeMenu /></span>}
+              {/* Every level has Light / Dark / Multicolor right in the header (1 December 2026). The Super and HR
+                  Workspaces also keep the full theme menu (palettes, Themes & Templates) on wider screens. */}
+              {/* With the workspace switcher in the header, a phone shows only the chosen theme (tap for the next). */}
+              <HeaderThemeSwitch compact={modes.length >= 2} />
+              {designLevel !== 'employee' && <span className="hidden md:contents"><ThemeMenu /></span>}
               <HeaderUser me={me} />
             </div>
           </header>
           {workView === 'myday' && currentMode?.myDay && (
-            <MyDayBanner mode={currentMode} workspace={modes.find((m) => m.context === currentMode.context && !m.myDay)} name={me.user.fullName} photo={me.employee ? photoUrl(me.employee) : null} pending={ws.pending}
+            <MyDayBanner mode={currentMode} workspace={modes.find((m) => m.context === currentMode.context && !m.myDay)} name={dashboardName(me)} photo={me.employee ? photoUrl(me.employee) : null} pending={ws.pending}
               onReturn={() => { const back = modes.find((m) => m.context === currentMode.context && !m.myDay); if (back) ws.switchTo(back); }} />
           )}
           <ModeSweep sweep={ws.sweep} />
-          <main id="main" data-tour="home" className={cn('crew-main mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-8 sm:py-8', hasChat && 'pb-24 sm:pb-24')}><div key={pathname} className="crew-page"><PagePending>{closedTab(me, pathname) ? <MenuClosed employee={!isAdminLevel(me)} /> : <FeatureGate me={me} pathname={pathname}>{children}</FeatureGate>}</PagePending></div></main>
+          <main id="main" data-tour="home" className={cn('crew-main mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-8 sm:py-8', hasChat && 'pb-24 sm:pb-24')}><div key={pathname} className="crew-page"><PagePending>{inSuper && isSuperPersonalPage(pathname) ? <SuperAdminOnly canSwitch={modes.some((m) => m.context === 'hr')} /> : closedTab(me, pathname) ? <MenuClosed employee={!isAdminLevel(me)} /> : <FeatureGate me={me} pathname={pathname}>{children}</FeatureGate>}</PagePending></div></main>
         </div>
         {/* The bottom-right corner holds the small SampCrew chat (28 November 2026). */}
         {hasChat && <ChatWidget me={me.membership.id} />}
@@ -534,10 +545,10 @@ function HeaderUser({ me }: { me: Me }) {
   return (
     <div className="ml-1 flex shrink-0 flex-col items-end gap-0.5" data-tour="account">
       <AccountMenu me={me} wrapperClassName="shrink-0" buttonClassName="flex items-center whitespace-nowrap gap-2.5 rounded-full py-1 pl-1 pr-3 hover:bg-bg-subtle" testId="account-menu-header">
-        <Avatar name={me.user.fullName} size={32} src={me.employee ? photoUrl(me.employee) : null} />
+        <Avatar name={dashboardName(me)} size={32} src={me.employee ? photoUrl(me.employee) : null} />
         <span className="hidden flex-col text-left leading-tight sm:flex">
-          <span className="text-[0.8125rem] font-semibold">Hi, {me.user.fullName.split(' ')[0]}</span>
-          <span className="text-[0.6875rem] text-fg-subtle">{level}</span>
+          <span className="text-[0.8125rem] font-semibold">Hi, {dashboardName(me)}</span>
+          <span className="flex items-center gap-1 text-[0.6875rem] text-fg-subtle" data-testid="header-level">{level}<PersonTags employeeId={me.employee?.id} membershipId={me.membership.id} max={1} /></span>
         </span>
       </AccountMenu>
     </div>
@@ -560,7 +571,7 @@ function AccountMenu({ me, children, wrapperClassName, buttonClassName, up, test
       </button>
       <Popover open={open} onClose={close} up={up} className="w-56 p-1">
         <div className="border-b border-border px-2.5 pb-2 pt-1.5">
-          <div className="truncate text-[0.8125rem] font-medium">{me.user.fullName}</div>
+          <div className="truncate text-[0.8125rem] font-medium">{dashboardName(me)}</div>
           <div className="truncate text-[0.6875rem] text-fg-subtle">{me.user.email}</div>
           {me.subscription?.status === 'trialing' && me.subscription.trialEndsOn && (
             <Link href="/settings/billing" onClick={close} className="mt-1.5 inline-flex" data-testid="account-trial">
@@ -685,6 +696,30 @@ export function PresetSwatch({ preset, mode, size = 'sm' }: { preset: string; mo
       <span className="absolute inset-0" style={{ background: `conic-gradient(from 200deg, ${t['glow-1']}, ${t['glow-2']}, ${t['glow-3']}, ${t['glow-1']})`, clipPath: 'polygon(50% 0, 100% 0, 100% 100%, 50% 100%)' }} />
     </span>
   );
+}
+
+/** Whether the computer is set to dark, kept up to date when it changes. */
+function useSystemDark() {
+  const [dark, setDark] = useState(false);
+  useEffect(() => {
+    const m = window.matchMedia?.('(prefers-color-scheme: dark)');
+    if (!m) return;
+    setDark(m.matches);
+    const on = (e: MediaQueryListEvent) => setDark(e.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  return dark;
+}
+
+/**
+ * Light / Dark / Multicolor in the header of every workspace (Employee Workspace 1 December 2026, then every level the
+ * same day, Kunal). The choice is saved to the person's appearance, so it follows them to every device and the phone app.
+ */
+function HeaderThemeSwitch({ compact }: { compact: boolean }) {
+  const { appearance, update } = useExperience();
+  const current = themeChoiceOf(appearance, useSystemDark());
+  return <ThemeSwitch value={current} compact={compact} onChange={(choice) => void update(themeChoicePatch(choice, appearance))} />;
 }
 
 function ThemeMenu() {

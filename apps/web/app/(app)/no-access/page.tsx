@@ -1,7 +1,7 @@
 import { EmptyState, buttonClass } from '@crew/ui';
 import { KeyRound, Lock, Sparkles } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { loadOptional, safeReturnPath } from '@/lib/api';
 import type { Me } from '@/lib/types';
 import { NoAccessMfa } from './verify-mfa';

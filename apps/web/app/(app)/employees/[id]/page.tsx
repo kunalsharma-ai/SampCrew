@@ -1,7 +1,9 @@
 import { PageHeader } from '@crew/ui';
 import { DeleteRecordButton } from '@/components/delete-record-button';
+import { RoleTags } from '@/components/role-tags';
+import { RoleTagsEditor } from '@/components/role-tags-editor';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { notFound } from 'next/navigation';
 import { ApiError, api, load, loadOptional } from '@/lib/api';
 import type { AttendanceRegistration, Department, Designation, Employee, EmployeeProfile, JobRecord, LeaveBalance, LeaveRequest, LegalEntity, LifecycleEvent, Location, LoginDetails, Me, OnboardingTask, Page } from '@/lib/types';
@@ -12,6 +14,8 @@ import { RecordTab } from './record-tab';
 import { ActivityTab, AtAGlance, type Summary360 } from './at-a-glance';
 import { AttendanceCard, type DeviceOption, LoginCard, LoginControlCard, PhotoAvatar, type ShiftOption } from './profile-extras';
 import { SkillsCard } from './skills-card';
+import { CompensationCard, type CompensationView, InvitationCard } from './hire-cards';
+import type { CompensationSettings, InvitationView } from '@crew/contracts';
 import type { Catalogue, DocRow, MyDocAccess, RequestRow } from '../../documents/types';
 import { DocumentsTab, JobTab, LeaveTab, OnboardingTab, OverviewTab } from './tabs';
 import { AssetsTab, type EmployeeAsset, VerificationTab } from './hr-tabs';
@@ -50,10 +54,12 @@ export default async function EmployeePage({ params, searchParams }: { params: P
   const visible: Record<string, boolean> = { documents: e.can.readDocuments, leave: e.can.readLeave, onboarding: e.can.onboarding !== false, verification: canBgv, assets: canAssets };
   const tabs = TABS.filter((t) => visible[t.key] ?? true);
   const tab = tabs.find((t) => t.key === rawTab)?.key ?? 'overview';
+  // Role tags (1 December 2026): the Super Workspace, or an HR Workspace it handed the Organization Hierarchy to.
+  const canTag = e.can.update && !e.isSelf && Boolean((await loadOptional<{ canEdit: boolean }>('/org-hierarchy/can-edit'))?.canEdit);
 
   let content: React.ReactNode;
   if (tab === 'overview') {
-    const [summary, skills, registration, shifts, devices, login, fields, pageAccess] = await Promise.all([
+    const [summary, skills, registration, shifts, devices, login, fields, pageAccess, pay, paySettings, invitations] = await Promise.all([
       loadOptional<Summary360>(`/employees/${id}/360`),
       loadOptional<{ skills: EmployeeSkill[]; canEdit: boolean }>(`/employees/${id}/skills`),
       loadOptional<AttendanceRegistration>(`/employees/${id}/attendance-registration`),
@@ -63,6 +69,10 @@ export default async function EmployeePage({ params, searchParams }: { params: P
       e.membershipId && !e.isSelf ? loadOptional<LoginDetails>(`/employees/${id}/login`) : null,
       loadOptional<FieldValue[]>(`/custom-fields/values/employee/${id}`),
       e.membershipId && !e.isSelf ? loadOptional<PageAccessView>(`/employees/${id}/page-access`) : null,
+      // Add Employee redesign: the salary breakup (HR who add employees and payroll) and the welcome emails.
+      !e.isSelf ? loadOptional<{ current: CompensationView | null; history: CompensationView[] }>(`/employees/${id}/compensation`) : null,
+      !e.isSelf && e.can.update ? loadOptional<CompensationSettings>('/compensation/settings') : null,
+      !e.isSelf && e.can.update ? loadOptional<{ items: InvitationView[]; mailReady: boolean }>(`/employees/${id}/invitations`) : null,
     ]);
     content = (
       <>
@@ -74,6 +84,13 @@ export default async function EmployeePage({ params, searchParams }: { params: P
             <LoginCard e={e} />
             {login && <LoginControlCard e={e} details={login} />}
             {pageAccess?.pages && <PageAccessCard employeeId={id} view={pageAccess} />}
+          </div>
+        )}
+        {(pay || invitations) && (
+          <div className="mt-6 grid gap-6 lg:grid-cols-2">
+            {pay && <CompensationCard employeeId={id} data={pay} settings={paySettings} canEdit={e.can.update} joining={e.dateOfJoining ?? null}
+              person={{ name: [e.firstName, e.lastName].filter(Boolean).join(' ') || e.displayName, joining: e.dateOfJoining ?? null, position: e.designationName ?? null, department: e.departmentName ?? null }} />}
+            {invitations && <InvitationCard e={{ id, displayName: e.displayName, workEmail: e.workEmail ?? null, personalEmail: e.personalEmail ?? null, signedIn: Boolean(login?.lastLoginAt) || (login ? !login.mustChangePassword : false) }} data={invitations} canSend={Boolean(me.permissions['users:manage'])} />}
           </div>
         )}
         {fields && fields.length > 0 && <div className="mt-6"><CustomFieldsCard entity="employee" recordId={id} initial={fields} path={`/employees/${id}`} /></div>}
@@ -133,6 +150,12 @@ export default async function EmployeePage({ params, searchParams }: { params: P
             <span>
               <span className="block">{e.displayName}</span>
               <span className="block text-sm font-normal text-fg-muted">{[e.designationName, e.departmentName, e.locationName].filter(Boolean).join(' · ') || 'No placement yet'}</span>
+              {(e.roleTags?.length || canTag) ? (
+                <span className="mt-1.5 flex flex-wrap items-center gap-2 text-sm font-normal">
+                  <RoleTags tags={e.roleTags} size="sm" />
+                  {canTag && <RoleTagsEditor employeeId={e.id} name={[e.firstName, e.lastName].filter(Boolean).join(' ') || e.displayName} tags={e.roleTags ?? []} designation={e.designationName} department={e.departmentName} compact />}
+                </span>
+              ) : null}
             </span>
           </span>
         }

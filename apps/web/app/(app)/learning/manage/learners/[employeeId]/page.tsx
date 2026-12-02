@@ -1,6 +1,6 @@
 import { Card, CardHeader, Table, TBody, TD, TH, THead, TR, buttonClass } from '@crew/ui';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { KpiRow } from '@/components/neon';
 import { load } from '@/lib/api';
 import { dateLabel, DueLabel, LearnerStatusBadge, minutesLabel, scoreLabel } from '../../../labels';

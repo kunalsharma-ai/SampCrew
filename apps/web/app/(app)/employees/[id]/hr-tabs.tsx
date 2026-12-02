@@ -1,6 +1,6 @@
 import { BGV_CHECK_LABEL, BGV_STATUS_LABEL } from '@crew/contracts';
 import { Badge, Card, CardBody, CardHeader, EmptyState, Table, TBody, TD, TH, THead, TR, buttonClass } from '@crew/ui';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import type { CaseRow } from '../../verification/types';
 import { STATUS_TONE, day } from '../../verification/labels';
 

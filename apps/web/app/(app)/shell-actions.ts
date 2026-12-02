@@ -16,11 +16,6 @@ export async function idleLogoutAction() {
   redirect('/login?reason=idle');
 }
 
-/** The person is using SampCrew: resets the server's inactivity clock. */
-export async function sessionActivityAction() {
-  await api('/auth/activity', { method: 'POST' }).catch(() => undefined);
-}
-
 export async function switchTenantAction(tenantId: string) {
   try {
     const t = await api<TokenPair>('/auth/switch-tenant', { method: 'POST', body: { tenantId } });
@@ -44,12 +39,6 @@ export async function markAllNotificationsReadAction() {
 export async function notificationCountsAction(): Promise<Record<string, number> | null> {
   const s = await api<{ categories: { category: string; unread: number }[] }>('/notifications/summary').catch(() => null);
   return s ? Object.fromEntries(s.categories.filter((c) => c.unread > 0).map((c) => [c.category, c.unread])) : null;
-}
-
-/** Unread notices per category and how many ask for action (the bell's Action needed tab, Home and the menu markers). */
-export async function notificationLiveCountsAction(): Promise<{ byCategory: Record<string, number>; actionNeeded: number } | null> {
-  const s = await api<{ categories: { category: string; unread: number }[]; actionNeeded?: number }>('/notifications/summary').catch(() => null);
-  return s ? { byCategory: Object.fromEntries(s.categories.filter((c) => c.unread > 0).map((c) => [c.category, c.unread])), actionNeeded: s.actionNeeded ?? 0 } : null;
 }
 
 export async function markNotificationUnreadAction(id: string) {

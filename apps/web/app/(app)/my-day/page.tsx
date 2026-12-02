@@ -1,9 +1,11 @@
-import type { TeamStatusView } from '@crew/contracts';
+import { dashboardName } from '@crew/contracts';
+import type { AttendanceCalendarMonth, DashboardDesignView, HolidayGreetings, TeamStatusView } from '@crew/contracts';
+import { HolidayGreetingBanner } from '@/components/holiday-greeting';
 import type { EmployeeHome } from '@crew/contracts';
 import { PageHeader } from '@crew/ui';
 import { ArrowRight, Check, Inbox, ListChecks, RotateCcw, X } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { EmployeeHomeView } from '@/components/home/employee-home';
 import { teamMoods } from '@/components/home/moods';
 import { RecentNotifications } from '@/components/notifications-widget';
@@ -18,7 +20,7 @@ import type { MyDayRequests, RequestSummary } from '../requests/types';
 
 export const metadata: Metadata = { title: 'My Day' };
 
-const DECISION = { approved: { label: 'Approved', icon: Check, cls: 'bg-success text-white' }, rejected: { label: 'Rejected', icon: X, cls: 'bg-danger text-white' }, changes_requested: { label: 'Asked for changes', icon: RotateCcw, cls: 'bg-info text-white' } } as const;
+const DECISION = { approved: { label: 'Approved', icon: Check, cls: 'bg-success text-on-success' }, rejected: { label: 'Rejected', icon: X, cls: 'bg-danger text-on-danger' }, changes_requested: { label: 'Asked for changes', icon: RotateCcw, cls: 'bg-info text-on-info' } } as const;
 
 /**
  * My Day: the personal view of a Super or HR Workspace person (28 November 2026). An Employee Workspace has no My Day
@@ -34,20 +36,27 @@ export default async function MyDayPage() {
   const has = (f: string) => me.features.includes(f);
   const renderedAt = Date.now();
   const year = new Date(renderedAt + 330 * 60_000).toISOString().slice(0, 4);
-  const [home, today, balances, rewards, requests, team] = await Promise.all([
+  const [home, today, balances, rewards, requests, team, greetings, design, summary] = await Promise.all([
     me.employee ? loadOptional<EmployeeHome>('/home/employee') : null,
     me.employee && has('attendance_basic') && can(me, 'attendance:punch') ? loadOptional<AttendanceToday>('/attendance/today') : null,
     me.employee && has('leave') && can(me, 'leave:read') ? loadOptional<{ balances: LeaveBalance[] }>(`/leave/balances?year=${year}`).then((b) => b?.balances ?? null) : null,
     me.employee && has('attendance_basic') ? loadOptional<MyRewards>('/workspace/rewards?history=0') : null,
     loadOptional<MyDayRequests>('/requests/my-day'),
     me.employee && has('attendance_basic') ? loadOptional<TeamStatusView>('/team-status?mine=1') : null,
+    loadOptional<HolidayGreetings>('/holiday-calendar/greetings'),
+    loadOptional<DashboardDesignView>('/admin-centre/dashboard-design'),
+    // HR My Day (30 November 2026): the same day as an Employee Workspace, plus the approvals waiting for the person.
+    // Loaded with the rest, not after (1 December 2026).
+    loadOptional<RequestSummary>('/requests/summary'),
   ]);
-  // HR My Day (30 November 2026): the same day as an Employee Workspace, plus the approvals waiting for the person.
-  const summary = await loadOptional<RequestSummary>('/requests/summary');
-  const calendar = home ? await loadOptional<MyCalendar>(`/workspace/calendar?month=${home.month}`) : null;
+  const [calendar, attendanceCalendar] = home ? await Promise.all([
+    loadOptional<MyCalendar>(`/workspace/calendar?month=${home.month}`),
+    has('attendance_basic') ? loadOptional<AttendanceCalendarMonth>(`/attendance/calendar?month=${home.month}`) : null,
+  ]) : [null, null];
   return (
     <div data-testid="my-day-page" data-level="employee" data-context={context ?? ''}>
-      <PageHeader title={`My Day, ${me.user.fullName.split(' ')[0]}`} eyebrow={`${context === 'super' ? 'Super Workspace' : 'HR Workspace'} · My Day`} description="Your own attendance, leave, requests, approvals and notifications. Nothing about anyone else's work." />
+      <PageHeader title={`My Day, ${dashboardName(me)}`} eyebrow={`${context === 'super' ? 'Super Workspace' : 'HR Workspace'} · My Day`} description="Your own attendance, leave, requests, approvals and notifications. Nothing about anyone else's work." />
+      <HolidayGreetingBanner greetings={greetings} />
       <div className="grid gap-5">
         {summary && summary.toDecide > 0 && (
           <Link href="/requests/approvals?tab=decide" className="group flex items-center justify-between gap-3 rounded-2xl border border-warning/40 bg-warning/10 px-4 py-3 shadow-card transition-transform hover:-translate-y-0.5" data-testid="my-day-pending-approvals">
@@ -58,7 +67,7 @@ export default async function MyDayPage() {
             <span className="inline-flex items-center gap-1 text-[0.8125rem] font-semibold text-accent">Review <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" /></span>
           </Link>
         )}
-        {me.employee && <EmployeeHomeView home={home} today={today} balances={balances} rewards={rewards} calendar={calendar} renderedAt={renderedAt} firstName={me.user.fullName.split(" ")[0]} teamMoods={teamMoods(team, true)} teamName={team?.departments[0]?.name} />}
+        {me.employee && <EmployeeHomeView home={home} today={today} balances={balances} rewards={rewards} calendar={calendar} attendanceCalendar={attendanceCalendar} renderedAt={renderedAt} firstName={dashboardName(me)} teamMoods={teamMoods(team, true)} teamName={team?.departments[0]?.name} design={design?.design ?? null} />}
         {requests && (
           <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
             <section aria-labelledby="my-requests" className="rounded-2xl border border-border bg-surface p-5 shadow-card" data-testid="my-day-requests">

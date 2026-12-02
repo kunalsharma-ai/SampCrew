@@ -1,17 +1,27 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+import { loadWeeklyOffRules } from '../attendance/weekly-off-rules';
 import {
+  weeklyOffRuleFor,
   ACCESS_LEVEL_LABEL,
   dateOfBirthError,
   EDUCATION_LEVEL_LABELS,
   mask,
+  PHOTO_MAX_BYTES,
+  PHOTO_TYPES,
+  PROFILE_PHOTO_CHANGE,
   PROFILE_SECTION_LABELS,
   PROFILE_SECTION_SCHEMAS,
   PROFILE_SECTIONS,
   profileCompleteness,
+  profileOutcomeLabel,
   type ProfileSection,
   type profileChangeInput,
   type profileDecisionInput,
+  type profileDraftSubmitInput,
   SENSITIVE_SECTIONS,
+  HIERARCHY_SWITCH,
+  PROFESSIONAL_JOB_FIELDS,
+  type ProfessionalEditInput,
 } from '@crew/contracts';
 import type { z } from 'zod';
 import { AuditService } from '../../platform/audit/audit.service';
@@ -24,17 +34,44 @@ import { MongoService as DatabaseService, membershipUserNames, type TenantTx } f
 import { OutboxService } from '../../platform/events/outbox.service';
 import { Errors } from '../../platform/http/errors';
 import { NotificationService } from '../../platform/notify/notification.service';
+import { sniffMatches, StorageService } from '../../platform/storage/storage.service';
 import { ApprovalsService } from '../approvals/approvals.service';
 import { EMPLOYEE_FIELDS, employeeAttrs } from './employee-attrs';
 import { accessLevels, displayName, fieldById } from './employee-view';
+import { EmployeesService } from './employees.service';
+import { checkFormRules } from './form-rules';
+import { mayManageArea } from '../workspace-control/hand-over';
+import { roleTagsFor } from '../org-hierarchy/role-tags';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Doc = Record<string, any>;
-type Change = { field: string; label: string; old: string | null; new: string | null };
+/** A file shown with a change (an uploaded proof or certificate), opened and previewed through the documents module. */
+type FileRef = { id: string; name: string; fileName: string | null; contentType: string | null };
+/**
+ * One change in a profile update, as HR reviews it: old against new (sensitive numbers masked), the files on each side,
+ * and, once decided, whether it was approved or rejected and why.
+ */
+type Change = {
+  id: string; section: string; field: string; label: string; old: string | null; new: string | null;
+  kind?: 'text' | 'file' | 'photo'; oldFileId?: string | null; newFileId?: string | null; oldFile?: FileRef | null; newFile?: FileRef | null;
+  decision?: 'approved' | 'rejected' | null; reason?: string | null;
+};
+type Decisions = Record<string, { decision: 'approve' | 'reject'; reason?: string | null }>;
+type PendingPhoto = { key: string; contentType: string; size: number; previousKey?: string | null; removed?: boolean };
 
 const OPEN = ['pending', 'info_requested'];
+const DECIDED = ['approved', 'partly_approved', 'rejected'];
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const istToday = () => new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+/** Sections (and the photo) in the order the profile shows them. */
+const ORDER = ['photo', ...PROFILE_SECTIONS];
+const sectionLabel = (k: string) => (k === 'photo' ? 'Photo' : PROFILE_SECTION_LABELS[k as ProfileSection] ?? k);
+const ordered = (keys: Iterable<string>) => [...new Set(keys)].sort((x, y) => ORDER.indexOf(x) - ORDER.indexOf(y));
+/** "Personal details, Address and Photo". */
+const listLabel = (keys: string[]) => {
+  const l = keys.map(sectionLabel);
+  return l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : (l[0] ?? 'Profile');
+};
 
 function attrsOf(e: Doc) {
   return employeeAttrs({ id: e.id, membershipId: e.membership_id ?? null, legalEntityId: e.current_legal_entity_id ?? null, departmentId: e.current_department_id ?? null, locationId: e.current_location_id ?? null });
@@ -44,16 +81,28 @@ function covers(s: Subject, permission: string, e: Doc) {
   return grantsFor(s, permission).some((g) => grantCovers(s, g, a));
 }
 
+const PROFESSIONAL_LABEL: Record<string, string> = {
+  designationId: 'designation', departmentId: 'department', managerEmployeeId: 'reporting manager', locationId: 'office location', legalEntityId: 'company',
+  employmentType: 'employment type', grade: 'grade', hrManagerEmployeeId: 'HR manager', hrManagerName: 'HR manager', workEmail: 'work email', officePhone: 'office phone',
+};
+
 /** Field labels for the comparison HR sees. */
 const LABELS: Record<string, string> = {
-  firstName: 'First name', lastName: 'Last name', preferredName: 'Preferred name', dateOfBirth: 'Date of birth', gender: 'Gender', personalEmail: 'Personal email',
+  firstName: 'First name', middleName: 'Middle name', lastName: 'Last name', preferredName: 'Preferred name', dateOfBirth: 'Date of birth', gender: 'Gender', personalEmail: 'Personal email',
   phone: 'Personal phone', nationality: 'Nationality', maritalStatus: 'Marital status', bloodGroup: 'Blood group',
   accountHolderName: 'Account holder name', bankName: 'Bank name', accountNumber: 'Account number', ifsc: 'IFSC', branchName: 'Branch', accountType: 'Account type',
-  aadhaar: 'Aadhaar number', pan: 'PAN', otherIdType: 'Other ID type', otherIdNumber: 'Other ID number', identityDocumentId: 'Identity document', addressProofDocumentId: 'Address proof',
+  aadhaar: 'Aadhaar number', pan: 'PAN', otherIdType: 'Other ID type', otherIdNumber: 'Other ID number', identityDocumentId: 'Identity proof', addressProofDocumentId: 'Address proof',
   highestQualification: 'Highest qualification', totalExperienceMonths: 'Total experience (months)', skills: 'Skills', languages: 'Languages', certifications: 'Certifications',
 };
 /** Values that are masked whenever they are shown. */
 const MASKED = new Set(['accountNumber', 'aadhaar', 'pan', 'otherIdNumber']);
+/** Fields stored as keys (married, non_binary, savings) that read as words. */
+const WORDED = new Set(['gender', 'maritalStatus', 'accountType']);
+const worded = (v: unknown) => (typeof v === 'string' && v ? (['nre', 'nro'].includes(v) ? v.toUpperCase() : v.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())) : v);
+/** Fields whose value is an uploaded document. */
+const FILE_FIELDS = new Set(['identityDocumentId', 'addressProofDocumentId']);
+/** The list each list-shaped section keeps, compared entry by entry (contacts.0, records.2). */
+const LIST_OF: Partial<Record<ProfileSection, string>> = { emergency: 'contacts', education: 'records', employment: 'records' };
 
 const show = (v: unknown): string | null => {
   if (v === null || v === undefined || v === '') return null;
@@ -64,13 +113,15 @@ const show = (v: unknown): string | null => {
 const addressLine = (a: Doc | null | undefined) => (a ? [a.line1, a.line2, a.city, a.state, a.postalCode, a.country].filter((x) => x && String(x).trim()).join(', ') || null : null);
 
 /** A field-by-field comparison of one section, old against new. Lists compare as whole entries. */
-function compare(section: ProfileSection, before: Doc, after: Doc): Change[] {
+export function compare(section: ProfileSection, before: Doc, after: Doc): Change[] {
   const out: Change[] = [];
-  const push = (field: string, label: string, o: unknown, n: unknown, masked = MASKED.has(field)) => {
+  const push = (field: string, label: string, o: unknown, n: unknown, opts: { masked?: boolean; oKey?: string | null; nKey?: string | null; oFile?: string | null; nFile?: string | null } = {}) => {
+    const masked = opts.masked ?? MASKED.has(field);
     const os = show(o);
     const ns = show(n);
-    if (os === ns) return;
-    out.push({ field, label, old: masked ? mask(os) : os, new: masked ? mask(ns) : ns });
+    if ((opts.oKey ?? os) === (opts.nKey ?? ns)) return;
+    const file = opts.oFile !== undefined || opts.nFile !== undefined;
+    out.push({ id: `${section}.${field}`, section, field, label, old: masked ? mask(os) : os, new: masked ? mask(ns) : ns, kind: file ? 'file' : 'text', ...(file ? { oldFileId: opts.oFile ?? null, newFileId: opts.nFile ?? null } : {}) });
   };
   if (section === 'address') {
     push('current', 'Current address', addressLine(before.current), addressLine(after.current));
@@ -88,14 +139,57 @@ function compare(section: ProfileSection, before: Doc, after: Doc): Change[] {
     if (section === 'education') push('highestQualification', LABELS.highestQualification!, before.highestQualification, after.highestQualification);
     else push('totalExperienceMonths', LABELS.totalExperienceMonths!, before.totalExperienceMonths, after.totalExperienceMonths);
     const line = (r: Doc) => section === 'education'
-      ? [EDUCATION_LEVEL_LABELS[r.level as keyof typeof EDUCATION_LEVEL_LABELS] ?? r.level, r.degree, r.institution, r.yearCompleted, r.percentage !== null && r.percentage !== undefined ? `${r.percentage}%` : null, r.documentId ? 'certificate attached' : null].filter(Boolean).join(' · ')
-      : [r.company, r.designation, `${r.from} to ${r.to ?? 'present'}`, r.lastSalary ? `last salary ${r.lastSalary}` : null, r.documentId ? 'document attached' : null].filter(Boolean).join(' · ');
+      ? [EDUCATION_LEVEL_LABELS[r.level as keyof typeof EDUCATION_LEVEL_LABELS] ?? r.level, r.degree, r.institution, r.yearCompleted, r.percentage !== null && r.percentage !== undefined ? `${r.percentage}%` : null].filter(Boolean).join(' · ')
+      : [r.company, r.designation, `${r.from} to ${r.to ?? 'present'}`, r.lastSalary ? `last salary ${r.lastSalary}` : null, r.reasonForLeaving ? `left: ${r.reasonForLeaving}` : null].filter(Boolean).join(' · ');
     const n = Math.max(before.records?.length ?? 0, after.records?.length ?? 0);
-    for (let i = 0; i < n; i++) push(`records.${i}`, `${section === 'education' ? 'Education' : 'Employment'} ${i + 1}`, before.records?.[i] ? line(before.records[i]) : null, after.records?.[i] ? line(after.records[i]) : null);
+    for (let i = 0; i < n; i++) {
+      const o = before.records?.[i] as Doc | undefined;
+      const nw = after.records?.[i] as Doc | undefined;
+      // A record also changes when only its certificate or letter was replaced.
+      push(`records.${i}`, `${section === 'education' ? 'Education' : 'Employment'} ${i + 1}`, o ? line(o) : null, nw ? line(nw) : null, {
+        oKey: o ? `${line(o)}|${o.documentId ?? ''}` : null, nKey: nw ? `${line(nw)}|${nw.documentId ?? ''}` : null,
+        ...(o?.documentId || nw?.documentId ? { oFile: (o?.documentId as string | undefined) ?? null, nFile: (nw?.documentId as string | undefined) ?? null } : {}),
+      });
+    }
     return out;
   }
   const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
-  for (const k of keys) push(k, LABELS[k] ?? k, before[k], after[k]);
+  for (const k of keys) {
+    if (WORDED.has(k)) push(k, LABELS[k] ?? k, worded(before[k]), worded(after[k]));
+    else if (FILE_FIELDS.has(k)) push(k, LABELS[k] ?? k, before[k] ? 'File attached' : null, after[k] ? 'File attached' : null, { oKey: before[k] ?? null, nKey: after[k] ?? null, oFile: before[k] ?? null, nFile: after[k] ?? null });
+    else push(k, LABELS[k] ?? k, before[k], after[k]);
+  }
+  return out;
+}
+
+/**
+ * The section as it will be written when HR approves only some of its changes: approved changes take the new value,
+ * the others keep what is on record. List sections merge entry by entry.
+ */
+export function mergePartial(section: ProfileSection, current: Doc, next: Doc, approved: Set<string>): Doc {
+  const ok = (field: string) => approved.has(`${section}.${field}`);
+  if (section === 'address') {
+    const out = { ...current };
+    if (ok('current')) out.current = next.current;
+    if (ok('permanent')) Object.assign(out, { permanent: next.permanent, permanentSameAsCurrent: next.permanentSameAsCurrent });
+    return out;
+  }
+  const listKey = LIST_OF[section];
+  if (listKey) {
+    const out: Doc = { ...current };
+    for (const k of Object.keys(next)) if (k !== listKey && ok(k)) out[k] = next[k];
+    const before = (current[listKey] ?? []) as Doc[];
+    const after = (next[listKey] ?? []) as Doc[];
+    const list: Doc[] = [];
+    for (let i = 0; i < Math.max(before.length, after.length); i++) {
+      const v = ok(`${listKey}.${i}`) ? after[i] : before[i];
+      if (v) list.push(v);
+    }
+    out[listKey] = list;
+    return out;
+  }
+  const out = { ...current };
+  for (const k of Object.keys(next)) if (ok(k)) out[k] = next[k];
   return out;
 }
 
@@ -114,7 +208,9 @@ export class ProfileService implements OnModuleInit {
     private readonly outbox: OutboxService,
     private readonly notifications: NotificationService,
     private readonly approvals: ApprovalsService,
+    private readonly storage: StorageService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly employees: EmployeesService,
   ) {}
 
   onModuleInit() {
@@ -131,20 +227,30 @@ export class ProfileService implements OnModuleInit {
         if (!e) throw Errors.notFound('Profile update');
         return attrsOf(e);
       },
+      // HR sees every change in the inbox (old against new), with a link to decide change by change.
       details: async (tx, id) => {
         const r = await tx.collection('profile_change_requests').findOne({ id });
-        return r ? { section: PROFILE_SECTION_LABELS[r.section as ProfileSection], changes: r.changes, note: r.note ?? null } : null;
+        if (!r) return null;
+        const changes = r.changes as Change[];
+        return {
+          section: listLabel(this.sectionsOf(r)), sections: this.sectionsOf(r).map(sectionLabel), total: changes.length, note: r.note ?? null,
+          profileChanges: changes.slice(0, 40).map((c) => ({ id: c.id, sectionLabel: sectionLabel(c.section), label: c.label, old: c.old, new: c.new, kind: c.kind ?? 'text', oldFile: c.oldFile ?? null, newFile: c.newFile ?? null })),
+          photo: r.photo && !r.photo.removed ? { requestId: r.id, hasOld: changes.some((c) => c.id === PROFILE_PHOTO_CHANGE && c.old) } : null,
+          reviewLink: `/profile/updates/${r.id}`,
+        };
       },
-      // Proofs the employee attached (identity, address, education records), openable from Approvals. Only ids
-      // leave the update; each download is checked and audited by the documents module.
+      // Proofs the employee attached (identity, address, education and employment records), openable from Approvals.
+      // Only ids leave the update; each download is checked and audited by the documents module.
       documents: async (tx, id) => {
         const r = await tx.collection('profile_change_requests').findOne({ id });
         if (!r) return [];
-        const data = r.new_data ?? (r.new_enc ? JSON.parse(this.dec(r.new_enc)!) : null) ?? {};
-        const docIds = [data.identityDocumentId, data.addressProofDocumentId, ...((data.records ?? []) as Doc[]).map((x) => x.documentId)].filter(Boolean);
-        const docs = docIds.length ? await tx.collection('employee_documents').find({ id: { $in: docIds }, archived_at: null }) : [];
-        return docs.map((d) => ({ name: `${d.title as string}${d.file_name ? ` (${d.file_name as string})` : ''}`, href: `/files/${d.id as string}` }));
+        const seen = new Set<string>();
+        return (r.changes as Change[]).flatMap((c) => [c.newFile, c.oldFile]).filter((f): f is FileRef => !!f && !seen.has(f.id) && !!seen.add(f.id))
+          .map((f) => ({ name: f.name, href: `/files/${f.id}` }));
       },
+      // A rejection always says why; the module tells the employee the outcome itself, change by change.
+      rejectNeedsReason: true,
+      quiet: true,
       onApproved: (tx, req) => this.decided(tx, req.resource_id, req.id, 'approved'),
       onRejected: (tx, req) => this.decided(tx, req.resource_id, req.id, 'rejected'),
     });
@@ -155,6 +261,44 @@ export class ProfileService implements OnModuleInit {
   }
   private dec(v: string | null | undefined) {
     return v ? decryptField(v, this.config.fieldKeys) : null;
+  }
+
+  /** Every section in an update (version 1 rows hold one). */
+  private sectionsOf(r: Doc): string[] {
+    return (r.sections as string[] | undefined)?.length ? (r.sections as string[]) : r.section ? [r.section as string] : [];
+  }
+
+  /** The submitted data of every section in an update, decrypted. */
+  private dataOf(r: Doc): Partial<Record<ProfileSection, Doc>> {
+    if ((r.version ?? 1) < 2) {
+      const d = r.new_data ?? (r.new_enc ? JSON.parse(this.dec(r.new_enc)!) : null);
+      return d && r.section ? { [r.section as ProfileSection]: d } : {};
+    }
+    return { ...((r.new_data ?? {}) as Doc), ...(r.new_enc ? JSON.parse(this.dec(r.new_enc)!) : {}) };
+  }
+
+  /** Splits section data for storage: bank and identity encrypted, the rest as it is. */
+  private stored(data: Partial<Record<ProfileSection, Doc>>) {
+    const plain: Doc = {};
+    const secret: Doc = {};
+    for (const [k, v] of Object.entries(data)) (SENSITIVE_SECTIONS.includes(k as ProfileSection) ? secret : plain)[k] = v;
+    return { new_data: Object.keys(plain).length ? plain : null, new_enc: Object.keys(secret).length ? this.enc(JSON.stringify(secret)) : null };
+  }
+
+  /** Fills in the file names and types of the documents changes point at, so HR can preview them. */
+  private async withFiles(tx: TenantTx, changes: Change[]): Promise<Change[]> {
+    const ids = [...new Set(changes.flatMap((c) => [c.oldFileId, c.newFileId]).filter((x): x is string => !!x))];
+    if (!ids.length) return changes;
+    const docs = new Map((await tx.collection('employee_documents').find({ id: { $in: ids } })).map((d) => [d.id as string, { id: d.id as string, name: `${d.title as string}${d.file_name ? ` (${d.file_name as string})` : ''}`, fileName: (d.file_name as string | null) ?? null, contentType: (d.content_type as string | null) ?? null }]));
+    return changes.map((c) => {
+      if (c.kind !== 'file') return c;
+      const oldFile = c.oldFileId ? docs.get(c.oldFileId) ?? null : null;
+      const newFile = c.newFileId ? docs.get(c.newFileId) ?? null : null;
+      // A document field reads as the file's name; a record keeps its text and shows the file beside it.
+      const named = FILE_FIELDS.has(c.field);
+      const { oldFileId: _o, newFileId: _n, ...rest } = c;
+      return { ...rest, oldFile, newFile, ...(named ? { old: oldFile?.name ?? c.old, new: newFile?.name ?? c.new } : {}) };
+    });
   }
 
   private async employee(tx: TenantTx, id: string) {
@@ -253,19 +397,23 @@ export class ProfileService implements OnModuleInit {
       const sens = (await tx.collection('employee_sensitive').findOne({ employee_id: e.id })) ?? {};
 
       // Professional details are HR-controlled and read only here.
-      const [dept, desig, loc, entity, manager, shift] = await Promise.all([
+      const [dept, desig, loc, entity, manager, shift, hrManager] = await Promise.all([
         fieldById(tx, 'departments', [e.current_department_id]),
         fieldById(tx, 'designations', [e.current_designation_id]),
         e.current_location_id ? tx.collection('locations').findOne({ id: e.current_location_id }) : null,
         e.current_legal_entity_id ? tx.collection('legal_entities').findOne({ id: e.current_legal_entity_id }) : null,
         e.current_manager_employee_id ? tx.collection('employees').findOne({ id: e.current_manager_employee_id }) : null,
         e.default_shift_id ? tx.collection('shift_templates').findOne({ id: e.default_shift_id }) : null,
+        e.hr_manager_employee_id ? tx.collection('employees').findOne({ id: e.hr_manager_employee_id }) : null,
       ]);
       const [space, levels] = await Promise.all([fieldById(tx, 'hr_workspaces', [e.hr_workspace_id]), accessLevels(tx, [e.membership_id])]);
       const level = e.membership_id ? (levels.get(e.membership_id) ?? 'employee') : null;
       const calendars = await tx.collection('holiday_calendars').find({ $or: [...(e.current_location_id ? [{ location_id: e.current_location_id }] : []), ...(e.current_legal_entity_id ? [{ location_id: null, legal_entity_id: e.current_legal_entity_id }] : []), { is_default: true }] });
       const cal = calendars.find((c) => e.current_location_id && c.location_id === e.current_location_id) ?? calendars.find((c) => !c.location_id && c.legal_entity_id === e.current_legal_entity_id) ?? calendars.find((c) => c.is_default);
-      const offs = ((cal?.weekly_offs as number[] | undefined) ?? [0, 6]).map(Number);
+      const calOffs = ((cal?.weekly_offs as number[] | undefined) ?? [0, 6]).map(Number);
+      // Weekly off settings (1 December 2026): weekdays off every week under the setting in force today.
+      const offRule = weeklyOffRuleFor(await loadWeeklyOffRules(tx), e.hr_workspace_id ?? null, new Date().toISOString().slice(0, 10));
+      const offs = offRule?.days ? offRule.days.filter((d) => !d.weeks.length).map((d) => d.weekday) : calOffs;
       const professional = {
         employeeCode: e.employee_code, designation: desig.get(e.current_designation_id) ?? null, department: dept.get(e.current_department_id) ?? null,
         manager: manager ? displayName(manager as never) : null, employmentType: e.employment_type, status: e.status, dateOfJoining: e.date_of_joining,
@@ -276,6 +424,19 @@ export class ProfileService implements OnModuleInit {
         workingDays: DAYS.filter((_, i) => !offs.includes(i)),
         workspaceAccess: level ? ACCESS_LEVEL_LABEL[`${level}_workspace` as keyof typeof ACCESS_LEVEL_LABEL] : null,
         assignedWorkspace: space.get(e.hr_workspace_id) ?? 'Central group',
+        // For the Edit form and the manager cards (1 December 2026): ids, the HR manager and everyone's role tags.
+        designationId: e.current_designation_id ?? null, departmentId: e.current_department_id ?? null, locationId: e.current_location_id ?? null,
+        legalEntityId: e.current_legal_entity_id ?? null, officePhone: e.office_phone ?? null,
+        managerEmployeeId: e.current_manager_employee_id ?? null,
+        managerName: manager ? displayName(manager as never) : (e.manager_name ?? null),
+        managerDesignation: manager ? ((await fieldById(tx, 'designations', [manager.current_designation_id])).get(manager.current_designation_id) ?? null) : null,
+        managerRoleTags: manager ? (await roleTagsFor(tx, [manager.id])).get(manager.id) ?? [] : [],
+        managerPhotoUpdatedAt: manager?.photo_updated_at ?? null,
+        hrManagerEmployeeId: e.hr_manager_employee_id ?? null,
+        hrManager: hrManager ? displayName(hrManager as never) : (e.hr_manager_name ?? null),
+        hrManagerDesignation: hrManager ? ((await fieldById(tx, 'designations', [hrManager.current_designation_id])).get(hrManager.current_designation_id) ?? null) : null,
+        hrManagerRoleTags: hrManager ? (await roleTagsFor(tx, [hrManager.id])).get(hrManager.id) ?? [] : [],
+        hrManagerPhotoUpdatedAt: hrManager?.photo_updated_at ?? null,
       };
 
       const identityDocs = p.identity_documents ?? {};
@@ -300,55 +461,243 @@ export class ProfileService implements OnModuleInit {
         employment: !!(p.employment?.records?.length || p.employment?.totalExperienceMonths === 0), skills: !!(p.skills?.skills?.length || p.skills?.languages?.length),
         bank: !!sens.bank_account_enc, identity: !!(sens.national_id_enc || sens.tax_id_enc),
       };
-      // The latest open or recently decided update for each section, so the employee sees what is waiting.
-      const requests = self || covers(s, 'profiles:review', e)
-        ? await tx.collection('profile_change_requests').find({ employee_id: e.id, status: { $in: ['pending', 'info_requested', 'rejected', 'approved'] } }, { sort: { created_at: -1 }, limit: 60 })
+      // The latest open or recently decided update for each section, so the employee sees what is waiting, plus the
+      // employee's draft (changes saved but not sent yet), the update waiting for HR and the last decided one.
+      const reviewer = covers(s, 'profiles:review', e);
+      const requests = self || reviewer
+        ? await tx.collection('profile_change_requests').find({ employee_id: e.id, status: { $in: [...OPEN, ...DECIDED] } }, { sort: { created_at: -1 }, limit: 60 })
         : [];
-      const updates: Partial<Record<ProfileSection, Doc>> = {};
-      for (const r of requests) if (!updates[r.section as ProfileSection]) updates[r.section as ProfileSection] = { id: r.id, status: r.status, createdAt: r.created_at, decidedAt: r.decided_at ?? null, remarks: r.remarks ?? null, changes: r.changes };
+      const updates: Partial<Record<string, Doc>> = {};
+      for (const r of requests) {
+        for (const sec of this.sectionsOf(r)) {
+          if (updates[sec]) continue;
+          const ch = (r.changes as Change[]).filter((c) => (c.section ?? r.section) === sec);
+          const status = r.status !== 'partly_approved' ? r.status : ch.every((c) => c.decision === 'approved') ? 'approved' : ch.every((c) => c.decision === 'rejected') ? 'rejected' : 'partly_approved';
+          updates[sec] = { id: r.id, status, createdAt: r.submitted_at ?? r.created_at, decidedAt: r.decided_at ?? null, remarks: r.remarks ?? null, changes: ch.map((c) => this.changeView(c, r)) };
+        }
+      }
+      const open = requests.find((r) => OPEN.includes(r.status));
+      const last = requests.find((r) => DECIDED.includes(r.status) && Date.now() - new Date(r.decided_at ?? r.created_at).getTime() < 30 * 864e5);
+      const draft = self ? await tx.collection('profile_change_requests').findOne({ employee_id: e.id, status: 'draft' }) : null;
+      const pendingPhoto = (draft?.photo && !draft.photo.removed ? draft : open?.photo && !open.photo.removed ? open : null) as Doc | null;
       return {
-        employee: { id: e.id, name: displayName(e as never), legalName: [e.first_name, e.middle_name, e.last_name].filter((x) => x && String(x).trim()).join(' '), preferredName: e.preferred_name ?? null, code: e.employee_code, photo: !!e.photo_key, photoUpdatedAt: e.photo_updated_at ?? null },
+        roleTags: (await roleTagsFor(tx, [e.id])).get(e.id) ?? [],
+        employee: {
+          id: e.id, name: displayName(e as never), legalName: [e.first_name, e.middle_name, e.last_name].filter((x) => x && String(x).trim()).join(' '), preferredName: e.preferred_name ?? null, code: e.employee_code, photo: !!e.photo_key, photoUpdatedAt: e.photo_updated_at ?? null,
+          // A new photo in the draft or waiting for HR: shown to the employee (and HR) with its status, not on the record yet.
+          pendingPhoto: pendingPhoto ? { requestId: pendingPhoto.id as string, status: pendingPhoto.status as string } : null,
+        },
         self, completeness: profileCompleteness(filled), filled, professional, sections, updates,
+        draft: draft ? this.draftView(draft) : null,
+        openUpdate: open ? await this.view(tx, open, s) : null,
+        lastUpdate: last && (!open || new Date(last.created_at).getTime() > new Date(open.created_at).getTime()) ? await this.view(tx, last, s) : null,
         can: {
           submit: self,
           editDirect: !self && covers(s, 'employees:update', e),
           editSensitive: !self && covers(s, 'employees:update', e) && covers(s, 'employees:sensitive:read', e),
           seeSensitive,
-          review: !self && covers(s, 'profiles:review', e),
+          review: !self && reviewer,
+          // Job and reporting details straight from the profile (1 December 2026): HR and the Super Workspace.
+          editJob: !self && covers(s, 'employees:update', e) && covers(s, 'employees:lifecycle', e),
+          editContact: !self && covers(s, 'employees:update', e),
+          // Role tags: the Super Workspace, or an HR Workspace it handed the Organization Hierarchy to.
+          editTags: covers(s, 'employees:update', e) && (await mayManageArea(tx, HIERARCHY_SWITCH)),
         },
       };
     });
   }
 
-  /** The employee submits new values for a section. Nothing changes on the record until HR approves. */
+  /** The caller's own employee record, for draft and submit (only the employee changes their profile this way). */
+  private async me(tx: TenantTx) {
+    const s = await this.authz.subject(tx);
+    if (!s.employeeId) throw Errors.notFound('Employee record');
+    return { s, e: await this.employee(tx, s.employeeId) };
+  }
+
+  /** A section's changes against the record, checked: the data is valid and its documents are the employee's own. */
+  private async sectionChanges(tx: TenantTx, e: Doc, section: ProfileSection, raw: unknown) {
+    const data = this.parse(section, raw);
+    await this.checkDocuments(tx, e, data);
+    return { data, changes: await this.withFiles(tx, compare(section, await this.current(tx, e, section), data)) };
+  }
+
+  /**
+   * The employee submits new values for one section straight to HR (the phone app). It joins the update already waiting
+   * for HR, if there is one, so HR still gets one request with everything. Nothing changes on the record until HR approves.
+   */
   async submit(employeeId: string, input: z.infer<typeof profileChangeInput>) {
-    const actor = requestContext.tenantActor();
     return this.db.tenant(async (tx) => {
       const s = await this.authz.subject(tx);
       const e = await this.employee(tx, employeeId);
       if (s.employeeId !== e.id) throw Errors.forbidden('Only the employee submits a profile update. HR changes the profile directly.');
-      const section = input.section;
-      const data = this.parse(section, input.data);
-      await this.checkDocuments(tx, e, data);
-      const changes = compare(section, await this.current(tx, e, section), data);
+      const { data, changes } = await this.sectionChanges(tx, e, input.section, input.data);
       if (!changes.length) throw Errors.badRequest('no_changes', 'Nothing has changed in this section');
-      // A newer submission replaces an open one for the same section.
-      for (const old of await tx.collection('profile_change_requests').find({ employee_id: e.id, section, status: { $in: OPEN } })) {
-        if (old.approval_request_id) await this.approvals.cancel(tx, old.approval_request_id);
-        await tx.collection('profile_change_requests').updateOne({ id: old.id }, { $set: { status: 'superseded' }, $push: { history: { at: new Date(), by: actor.membershipId, action: 'superseded', remarks: null } } });
-      }
-      const sensitive = SENSITIVE_SECTIONS.includes(section);
-      const row = await tx.collection('profile_change_requests').insert({
-        employee_id: e.id, section, changes, status: 'pending', requested_by_membership_id: actor.membershipId, note: input.note?.trim() || null,
-        new_data: sensitive ? null : data, new_enc: sensitive ? this.enc(JSON.stringify(data)) : null,
-        history: [{ at: new Date(), by: actor.membershipId, action: 'submitted', remarks: input.note?.trim() || null }],
+      const id = await this.sendToHr(tx, e, { [input.section]: data }, changes, null, input.note?.trim() || null);
+      return this.view(tx, (await tx.collection('profile_change_requests').findOne({ id }))!, s);
+    });
+  }
+
+  /**
+   * Sends changes to HR as one profile update. When an update is already open (waiting for HR, or sent back for more
+   * information) the new changes join it: a section sent again replaces its earlier changes, the approval starts again
+   * with everything in it, and HR is told once. Returns the update's id.
+   */
+  private async sendToHr(tx: TenantTx, e: Doc, data: Partial<Record<ProfileSection, Doc>>, changes: Change[], photo: PendingPhoto | null, note: string | null, draftId?: string) {
+    const actor = requestContext.tenantActor();
+    const newSections = ordered([...Object.keys(data), ...(photo ? ['photo'] : [])]);
+    const open = await tx.collection('profile_change_requests').findOne({ employee_id: e.id, status: { $in: OPEN } }, { sort: { created_at: -1 } });
+    let id: string;
+    let all: Change[];
+    let sections: string[];
+    if (open) {
+      if (open.approval_request_id) await this.approvals.cancel(tx, open.approval_request_id);
+      const merged = { ...this.dataOf(open), ...data };
+      all = [...(open.changes as Change[]).filter((c) => !newSections.includes(c.section ?? open.section)), ...changes];
+      sections = ordered([...this.sectionsOf(open).filter((x) => x !== 'photo' || !photo), ...newSections].filter((x) => (x === 'photo' ? !!(photo ?? open.photo) : !!merged[x as ProfileSection])));
+      const keepPhoto = photo ?? (open.photo as PendingPhoto | null) ?? null;
+      await tx.collection('profile_change_requests').updateOne({ id: open.id }, {
+        $set: { version: 2, ...this.stored(merged), changes: all, sections, section: sections.find((x) => x !== 'photo') ?? 'photo', photo: keepPhoto, status: 'pending', remarks: null, field_decisions: null, note: note ?? open.note ?? null, submitted_at: new Date() },
+        $push: { history: { at: new Date(), by: actor.membershipId, action: open.status === 'info_requested' ? 'resubmitted' : 'updated', remarks: note } },
       });
-      const dept = (await fieldById(tx, 'departments', [e.current_department_id])).get(e.current_department_id);
-      const summary = `${displayName(e as never)} (${e.employee_code}${dept ? `, ${dept}` : ''}): ${PROFILE_SECTION_LABELS[section]}, ${changes.length} ${changes.length === 1 ? 'change' : 'changes'}, submitted ${istToday()}`;
-      const requestId = await this.approvals.start(tx, { resourceType: 'profile_update', resourceId: row.id, subjectEmployeeId: e.id, summary });
-      await tx.collection('profile_change_requests').updateOne({ id: row.id }, { $set: { approval_request_id: requestId } });
-      await this.audit.record(tx, { action: 'profile_update.submitted', resourceType: 'employee', resourceId: e.id, metadata: { requestId: row.id, section, fields: changes.map((c) => c.field) } });
-      return this.view(tx, (await tx.collection('profile_change_requests').findOne({ id: row.id }))!, s);
+      id = open.id as string;
+      if (draftId) await tx.collection('profile_change_requests').delete({ id: draftId, status: 'draft' });
+    } else {
+      all = changes;
+      sections = newSections;
+      const row = { version: 2, ...this.stored(data), changes, sections, section: sections.find((x) => x !== 'photo') ?? 'photo', photo, status: 'pending', note, submitted_at: new Date(), field_decisions: null };
+      if (draftId) {
+        await tx.collection('profile_change_requests').updateOne({ id: draftId }, { $set: row, $push: { history: { at: new Date(), by: actor.membershipId, action: 'submitted', remarks: note } } });
+        id = draftId;
+      } else {
+        id = (await tx.collection('profile_change_requests').insert({ employee_id: e.id, requested_by_membership_id: actor.membershipId, ...row, history: [{ at: new Date(), by: actor.membershipId, action: 'submitted', remarks: note }] })).id as string;
+      }
+    }
+    const dept = (await fieldById(tx, 'departments', [e.current_department_id])).get(e.current_department_id);
+    const summary = `${displayName(e as never)} (${e.employee_code}${dept ? `, ${dept}` : ''}): ${listLabel(sections)}, ${all.length} ${all.length === 1 ? 'change' : 'changes'}, submitted ${istToday()}`;
+    const requestId = await this.approvals.start(tx, { resourceType: 'profile_update', resourceId: id, subjectEmployeeId: e.id, summary });
+    await tx.collection('profile_change_requests').updateOne({ id }, { $set: { approval_request_id: requestId } });
+    await this.audit.record(tx, { action: 'profile_update.submitted', resourceType: 'employee', resourceId: e.id, metadata: { requestId: id, sections, fields: all.map((c) => c.id) } });
+    return id;
+  }
+
+  /** The employee's draft: changes saved section by section, sent to HR together with one Submit. */
+  private draftView(r: Doc) {
+    const changes = (r.changes as Change[]).map((c) => this.changeView(c, r));
+    return { id: r.id as string, sections: this.sectionsOf(r), sectionLabels: this.sectionsOf(r).map(sectionLabel), changes, count: changes.length, photo: !!(r.photo && !r.photo.removed), updatedAt: r.updated_at ?? r.created_at };
+  }
+
+  private async draftRow(tx: TenantTx, e: Doc) {
+    const actor = requestContext.tenantActor();
+    return (await tx.collection('profile_change_requests').findOne({ employee_id: e.id, status: 'draft' }))
+      ?? (await tx.collection('profile_change_requests').insert({ employee_id: e.id, requested_by_membership_id: actor.membershipId, status: 'draft', version: 2, sections: [], changes: [], history: [] }));
+  }
+
+  /** Writes the draft back; a draft with nothing left in it is removed. */
+  private async saveDraft(tx: TenantTx, draft: Doc, data: Partial<Record<ProfileSection, Doc>>, changes: Change[], photo: PendingPhoto | null) {
+    const sections = ordered([...Object.keys(data), ...(photo ? ['photo'] : [])]);
+    if (!sections.length) {
+      await tx.collection('profile_change_requests').delete({ id: draft.id, status: 'draft' });
+      return null;
+    }
+    await tx.collection('profile_change_requests').updateOne({ id: draft.id }, { $set: { ...this.stored(data), changes, sections, section: sections.find((x) => x !== 'photo') ?? 'photo', photo } });
+    return this.draftView((await tx.collection('profile_change_requests').findOne({ id: draft.id }))!);
+  }
+
+  /** The employee keeps a section's new values in their draft. Nothing goes to HR until they press Submit. */
+  async saveDraftSection(section: ProfileSection, raw: unknown) {
+    return this.db.tenant(async (tx) => {
+      const { e } = await this.me(tx);
+      const { data, changes } = await this.sectionChanges(tx, e, section, raw);
+      const draft = await this.draftRow(tx, e);
+      const all = this.dataOf(draft);
+      if (changes.length) all[section] = data;
+      else if (!all[section]) throw Errors.badRequest('no_changes', 'Nothing has changed in this section');
+      else delete all[section];
+      const list = [...(draft.changes as Change[]).filter((c) => c.section !== section), ...changes].sort((x, y) => ORDER.indexOf(x.section) - ORDER.indexOf(y.section));
+      return { draft: await this.saveDraft(tx, draft, all, list, (draft.photo as PendingPhoto | null) ?? null) };
+    });
+  }
+
+  /** The employee takes a section out of their draft (the record is untouched). */
+  async discardDraftSection(section: string) {
+    let photoKey: string | null = null;
+    const out = await this.db.tenant(async (tx) => {
+      const { e } = await this.me(tx);
+      const draft = await tx.collection('profile_change_requests').findOne({ employee_id: e.id, status: 'draft' });
+      if (!draft) return { draft: null };
+      const all = this.dataOf(draft);
+      delete all[section as ProfileSection];
+      const photo = section === 'photo' ? null : ((draft.photo as PendingPhoto | null) ?? null);
+      if (section === 'photo' && draft.photo?.key) photoKey = draft.photo.key as string;
+      return { draft: await this.saveDraft(tx, draft, all, (draft.changes as Change[]).filter((c) => c.section !== section), photo) };
+    });
+    if (photoKey) await this.storage.remove(photoKey).catch(() => undefined);
+    return out;
+  }
+
+  /** The employee throws the whole draft away. */
+  async discardDraft() {
+    const key = await this.db.tenant(async (tx) => {
+      const { e } = await this.me(tx);
+      const draft = await tx.collection('profile_change_requests').findOne({ employee_id: e.id, status: 'draft' });
+      if (!draft) return null;
+      await tx.collection('profile_change_requests').delete({ id: draft.id, status: 'draft' });
+      return (draft.photo?.key as string | undefined) ?? null;
+    });
+    if (key) await this.storage.remove(key).catch(() => undefined);
+    return { draft: null };
+  }
+
+  /** A new photo goes into the draft: HR sees it beside the current one and it replaces the photo once approved. */
+  async saveDraftPhoto(file: { mimetype: string; size: number; buffer: Buffer } | undefined) {
+    if (!file) throw Errors.badRequest('file_required', 'Choose a photo');
+    if (!(PHOTO_TYPES as readonly string[]).includes(file.mimetype)) throw Errors.badRequest('unsupported_type', 'Use a PNG, JPEG or WebP image');
+    if (file.size <= 0 || file.size > PHOTO_MAX_BYTES) throw Errors.badRequest('file_too_large', 'Photos can be up to 5 MB');
+    if (!sniffMatches(file.mimetype, file.buffer.subarray(0, 512))) throw Errors.badRequest('content_mismatch', 'The file is not the image type it claims to be');
+    const key = this.storage.newKey(requestContext.tenantActor().tenantId);
+    await this.storage.put(key, file.buffer, { upload: true });
+    let old: string | null = null;
+    const out = await this.db.tenant(async (tx) => {
+      const { e } = await this.me(tx);
+      const draft = await this.draftRow(tx, e);
+      old = (draft.photo?.key as string | undefined) ?? null;
+      const change: Change = { id: PROFILE_PHOTO_CHANGE, section: 'photo', field: 'photo', label: 'Profile photo', old: e.photo_key ? 'Current photo' : null, new: 'New photo', kind: 'photo' };
+      const list = [change, ...(draft.changes as Change[]).filter((c) => c.section !== 'photo')];
+      return { draft: await this.saveDraft(tx, draft, this.dataOf(draft), list, { key, contentType: file.mimetype, size: file.size }) };
+    }).catch(async (err) => {
+      await this.storage.remove(key).catch(() => undefined);
+      throw err;
+    });
+    if (old) await this.storage.remove(old).catch(() => undefined);
+    return out;
+  }
+
+  /**
+   * The employee presses Submit: everything in the draft goes to HR as one request (joining the update already
+   * waiting for HR, if any). Each section is checked against the record again, in case HR changed it meanwhile.
+   */
+  async submitDraft(input: z.infer<typeof profileDraftSubmitInput>) {
+    return this.db.tenant(async (tx) => {
+      const { s, e } = await this.me(tx);
+      const draft = await tx.collection('profile_change_requests').findOne({ employee_id: e.id, status: 'draft' });
+      if (!draft || !this.sectionsOf(draft).length) throw Errors.badRequest('no_changes', 'You have no changes to send. Update a section first.');
+      const data: Partial<Record<ProfileSection, Doc>> = {};
+      let changes: Change[] = [];
+      for (const [section, d] of Object.entries(this.dataOf(draft)) as [ProfileSection, Doc][]) {
+        const c = await this.sectionChanges(tx, e, section, d);
+        if (!c.changes.length) continue;
+        data[section] = c.data;
+        changes = [...changes, ...c.changes];
+      }
+      const photo = draft.photo && !draft.photo.removed ? (draft.photo as PendingPhoto) : null;
+      if (photo) changes = [{ id: PROFILE_PHOTO_CHANGE, section: 'photo', field: 'photo', label: 'Profile photo', old: e.photo_key ? 'Current photo' : null, new: 'New photo', kind: 'photo' }, ...changes];
+      if (!changes.length) {
+        await tx.collection('profile_change_requests').delete({ id: draft.id, status: 'draft' });
+        throw Errors.badRequest('no_changes', 'Your profile already holds these details, so there is nothing to send.');
+      }
+      changes.sort((x, y) => ORDER.indexOf(x.section) - ORDER.indexOf(y.section));
+      const id = await this.sendToHr(tx, e, data, changes, photo, input.note?.trim() || null, draft.id as string);
+      return this.view(tx, (await tx.collection('profile_change_requests').findOne({ id }))!, s);
     });
   }
 
@@ -383,6 +732,61 @@ export class ProfileService implements OnModuleInit {
   }
 
   /** HR changes a section of someone else's profile directly (audited, and the employee is told). */
+  /**
+   * HR or the Super Workspace changes someone's job and reporting details from their profile (1 December 2026). Job
+   * fields go through the same job change as the Job & history tab (effective today unless a date is given, never
+   * before the joining date), contact and HR manager fields through the same update as Edit details; both in one
+   * transaction, so either everything is saved or nothing is. The person is told.
+   */
+  async editProfessional(employeeId: string, input: ProfessionalEditInput) {
+    const actor = requestContext.tenantActor();
+    return this.db.tenant(async (tx) => {
+      const s = await this.authz.subject(tx);
+      const e = await this.employee(tx, employeeId);
+      if (s.employeeId === e.id) throw Errors.forbidden('Your job and reporting details are set by HR. Ask HR if anything is wrong.');
+      const job: Record<string, unknown> = {};
+      const plain: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(input)) {
+        if (v === undefined || k === 'effectiveFrom' || k === 'note') continue;
+        if ((PROFESSIONAL_JOB_FIELDS as readonly string[]).includes(k)) job[k] = v;
+        else plain[k] = v;
+      }
+      // Only what really changes: a form sends every field back.
+      const was: Record<string, unknown> = {
+        designationId: e.current_designation_id ?? null, departmentId: e.current_department_id ?? null, managerEmployeeId: e.current_manager_employee_id ?? null,
+        locationId: e.current_location_id ?? null, legalEntityId: e.current_legal_entity_id ?? null, employmentType: e.employment_type, grade: e.current_grade ?? null,
+        hrManagerEmployeeId: e.hr_manager_employee_id ?? null, hrManagerName: e.hr_manager_name ?? null, workEmail: e.work_email ?? null, officePhone: e.office_phone ?? null,
+      };
+      for (const bag of [job, plain]) for (const k of Object.keys(bag)) if ((bag[k] ?? null) === (was[k] ?? null)) delete bag[k];
+      if (plain.hrManagerEmployeeId === undefined && plain.hrManagerName !== undefined && !plain.hrManagerName && was.hrManagerEmployeeId) delete plain.hrManagerName;
+      if (!Object.keys(job).length && !Object.keys(plain).length) throw Errors.badRequest('no_change', 'Nothing changes with these values');
+      // The Employee profile form as the Super Workspace set it up in Form management: a required field cannot be emptied.
+      const values: Record<string, unknown> = { ...job, ...plain };
+      if ('hrManagerName' in plain && !('hrManagerEmployeeId' in plain)) values.hrManagerEmployeeId = plain.hrManagerName;
+      if (plain.hrManagerName) values.hrManagerEmployeeId = plain.hrManagerName;
+      await checkFormRules(tx, 'employee_profile', values, Object.keys(values));
+      if (job.managerEmployeeId === e.id) throw Errors.validation([{ path: 'managerEmployeeId', message: 'Someone cannot report to themselves' }]);
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const effectiveFrom = input.effectiveFrom ?? (e.date_of_joining > todayIso ? e.date_of_joining : todayIso);
+      if (Object.keys(job).length) {
+        const onlyManager = Object.keys(job).length === 1 && 'managerEmployeeId' in job;
+        await this.employees.changeJobIn(tx, e.id, { ...job, effectiveFrom, reason: onlyManager ? 'manager_change' : 'correction', note: input.note ?? null } as never);
+      }
+      if (Object.keys(plain).length) await this.employees.updateIn(tx, e.id, plain as never);
+      const changed = [...Object.keys(job), ...Object.keys(plain)];
+      if (e.membership_id && e.membership_id !== actor.membershipId) {
+        await this.notifications.notify(tx, {
+          membershipIds: [e.membership_id],
+          kind: 'profile.updated_by_hr',
+          title: 'HR updated your job details',
+          body: `${actor.label} changed: ${changed.map((k) => PROFESSIONAL_LABEL[k] ?? k).join(', ')}.`,
+          link: '/profile?tab=professional',
+        });
+      }
+      return { updated: changed, effectiveFrom: Object.keys(job).length ? effectiveFrom : null };
+    });
+  }
+
   async edit(employeeId: string, section: ProfileSection, raw: unknown) {
     const actor = requestContext.tenantActor();
     return this.db.tenant(async (tx) => {
@@ -404,14 +808,31 @@ export class ProfileService implements OnModuleInit {
     });
   }
 
+  /** A change as clients show it: the stored change plus its decision (older updates keep their own shape). */
+  private changeView(c: Change, r: Doc) {
+    const section = c.section ?? (r.section as string);
+    return {
+      id: c.id ?? `${section}.${c.field}`, section, sectionLabel: sectionLabel(section), field: c.field, label: c.label, old: c.old, new: c.new,
+      kind: c.kind ?? 'text', oldFile: c.oldFile ?? null, newFile: c.newFile ?? null, decision: c.decision ?? null, reason: c.reason ?? null,
+    };
+  }
+
   private async view(tx: TenantTx, r: Doc, s: Subject) {
     const e = (await tx.collection('employees').findOne({ id: r.employee_id }))!;
     const dept = (await fieldById(tx, 'departments', [e.current_department_id])).get(e.current_department_id) ?? null;
     const names = await membershipUserNames(tx, [...((r.history ?? []) as Doc[]).map((h) => h.by), r.decided_by_membership_id]);
+    const sections = this.sectionsOf(r);
+    const changes = (r.changes as Change[]).map((c) => this.changeView(c, r));
+    const approved = changes.filter((c) => c.decision === 'approved').length;
+    const rejected = changes.filter((c) => c.decision === 'rejected').length;
+    const photo = r.photo as PendingPhoto | null;
     return {
-      id: r.id as string, section: r.section as ProfileSection, sectionLabel: PROFILE_SECTION_LABELS[r.section as ProfileSection], status: r.status as string,
-      employee: { id: e.id, name: displayName(e as never), code: e.employee_code, department: dept },
-      changes: r.changes as Change[], note: r.note ?? null, remarks: r.remarks ?? null, createdAt: r.created_at, decidedAt: r.decided_at ?? null,
+      id: r.id as string, section: (r.section ?? sections[0]) as string, sections, sectionLabels: sections.map(sectionLabel), sectionLabel: listLabel(sections), status: r.status as string,
+      employee: { id: e.id, name: displayName(e as never), code: e.employee_code, department: dept, photoUpdatedAt: e.photo_updated_at ?? null, photo: !!e.photo_key },
+      changes, counts: { total: changes.length, approved, rejected },
+      outcome: DECIDED.includes(r.status) ? profileOutcomeLabel(approved || (r.status === 'approved' ? changes.length : 0), changes.length) : null,
+      photo: photo ? { available: !photo.removed, oldAvailable: OPEN.includes(r.status) && !!e.photo_key } : null,
+      note: r.note ?? null, remarks: r.remarks ?? null, createdAt: r.submitted_at ?? r.created_at, decidedAt: r.decided_at ?? null,
       decidedBy: r.decided_by_membership_id ? names.get(r.decided_by_membership_id) ?? null : null,
       history: ((r.history ?? []) as Doc[]).map((h) => ({ at: h.at, by: names.get(h.by) ?? null, action: h.action, remarks: h.remarks ?? null })),
       mine: s.employeeId === r.employee_id,
@@ -419,24 +840,24 @@ export class ProfileService implements OnModuleInit {
     };
   }
 
-  /** Profile updates HR can review (pending by default). */
+  /** Profile updates HR can review (pending by default). Drafts are the employee's own and never listed. */
   async list(status: 'pending' | 'all') {
     return this.db.tenant(async (tx) => {
       const s = await this.authz.subject(tx);
       if (!grantsFor(s, 'profiles:review').length) throw Errors.forbidden('You cannot review profile updates');
       const scope = await this.authz.filter('profiles:review', EMPLOYEE_FIELDS, tx);
       const ids = (await tx.collection('employees').find(scope, { projection: { id: 1 } })).map((x) => x.id as string).filter((id) => id !== s.employeeId);
-      const rows = await tx.collection('profile_change_requests').find({ employee_id: { $in: ids }, ...(status === 'pending' ? { status: { $in: OPEN } } : { status: { $ne: 'superseded' } }) }, { sort: { created_at: -1 }, limit: 200 });
+      const rows = await tx.collection('profile_change_requests').find({ employee_id: { $in: ids }, ...(status === 'pending' ? { status: { $in: OPEN } } : { status: { $nin: ['superseded', 'draft'] } }) }, { sort: { created_at: -1 }, limit: 200 });
       return Promise.all(rows.map((r) => this.view(tx, r, s)));
     });
   }
 
-  /** The caller's own profile updates. */
+  /** The caller's own profile updates (their draft is part of the profile, not this list). */
   async mine() {
     return this.db.tenant(async (tx) => {
       const s = await this.authz.subject(tx);
       if (!s.employeeId) return [];
-      const rows = await tx.collection('profile_change_requests').find({ employee_id: s.employeeId, status: { $ne: 'superseded' } }, { sort: { created_at: -1 }, limit: 50 });
+      const rows = await tx.collection('profile_change_requests').find({ employee_id: s.employeeId, status: { $nin: ['superseded', 'draft'] } }, { sort: { created_at: -1 }, limit: 50 });
       return Promise.all(rows.map((r) => this.view(tx, r, s)));
     });
   }
@@ -444,7 +865,7 @@ export class ProfileService implements OnModuleInit {
   private async load(tx: TenantTx, id: string) {
     const s = await this.authz.subject(tx);
     const r = await tx.collection('profile_change_requests').findOne({ id });
-    if (!r) throw Errors.notFound('Profile update');
+    if (!r || r.status === 'draft') throw Errors.notFound('Profile update');
     const e = (await tx.collection('employees').findOne({ id: r.employee_id }))!;
     if (s.employeeId !== r.employee_id && !covers(s, 'profiles:review', e)) throw Errors.notFound('Profile update');
     return { r, s, e };
@@ -454,61 +875,176 @@ export class ProfileService implements OnModuleInit {
     return this.db.tenant(async (tx) => {
       const { r, s } = await this.load(tx, id);
       const v = await this.view(tx, r, s);
-      // Documents the update links, so HR can open them while reviewing.
-      const data = r.new_data ?? (r.new_enc && v.canDecide ? JSON.parse(this.dec(r.new_enc)!) : null) ?? {};
-      const docIds = [data.identityDocumentId, data.addressProofDocumentId, ...((data.records ?? []) as Doc[]).map((x) => x.documentId)].filter(Boolean);
-      const docs = docIds.length ? await tx.collection('employee_documents').find({ id: { $in: docIds }, archived_at: null }) : [];
+      // Documents the update links, so HR can open and preview them while reviewing.
+      const seen = new Set<string>();
+      const documents = v.changes.flatMap((c) => [c.newFile, c.oldFile]).filter((f): f is FileRef => !!f && !seen.has(f.id) && !!seen.add(f.id))
+        .map((f) => ({ id: f.id, title: f.name, fileName: f.fileName ?? f.name, contentType: f.contentType }));
       const trail = r.approval_request_id ? await this.approvals.trail(tx, r.approval_request_id) : [];
-      return { ...v, documents: docs.map((d) => ({ id: d.id, title: d.title, fileName: d.file_name, category: d.category })), approvalTrail: trail };
+      return { ...v, documents, approvalTrail: trail, approvalId: (r.approval_request_id as string | null) ?? null };
     });
   }
 
-  /** HR approves, rejects or asks for more information (approve and reject go through the approvals engine). */
+  /**
+   * What approving would write: for each section, the data with only the approved changes (the rest keep what is on
+   * record), checked by the section's rules, so a decision that cannot be applied is refused before anything changes.
+   */
+  private async plan(tx: TenantTx, r: Doc, e: Doc, approved: Set<string>) {
+    const data = this.dataOf(r);
+    const out: { section: ProfileSection; data: Doc }[] = [];
+    for (const section of this.sectionsOf(r).filter((x) => x !== 'photo') as ProfileSection[]) {
+      const ids = (r.changes as Change[]).filter((c) => (c.section ?? r.section) === section).map((c) => c.id ?? `${section}.${c.field}`);
+      const take = ids.filter((x) => approved.has(x));
+      if (!take.length || !data[section]) continue;
+      const next = take.length === ids.length ? data[section]! : mergePartial(section, await this.current(tx, e, section), data[section]!, new Set(take));
+      const ok = PROFILE_SECTION_SCHEMAS[section].safeParse(next);
+      if (!ok.success) {
+        throw Errors.badRequest('partial_not_possible', `${PROFILE_SECTION_LABELS[section]}: these changes only work together (${ok.error.issues.map((i) => i.message).join('; ')}). Approve or reject them together.`);
+      }
+      out.push({ section, data: ok.data as Doc });
+    }
+    return out;
+  }
+
+  /**
+   * HR decides: approve every change, reject every change (with a reason), approve some and reject others (each
+   * rejected change with its own reason or the remarks), or ask for more information. Approve and reject go through
+   * the approvals engine, so a longer approval chain still applies.
+   */
   async decide(id: string, input: z.infer<typeof profileDecisionInput>) {
     const actor = requestContext.tenantActor();
-    const reqId = await this.db.tenant(async (tx) => {
+    const step = await this.db.tenant(async (tx) => {
       const { r, s, e } = await this.load(tx, id);
       if (s.employeeId === r.employee_id || !covers(s, 'profiles:review', e)) throw Errors.forbidden('You cannot decide this profile update');
       if (r.status !== 'pending') throw Errors.conflict('invalid_state', 'This profile update is not waiting for a decision');
-      if (input.decision !== 'request_info') return r.approval_request_id as string;
-      if (r.approval_request_id) await this.approvals.cancel(tx, r.approval_request_id);
-      await tx.collection('profile_change_requests').updateOne({ id }, { $set: { status: 'info_requested', remarks: input.remarks!.trim(), decided_at: new Date(), decided_by_membership_id: actor.membershipId }, $push: { history: { at: new Date(), by: actor.membershipId, action: 'info_requested', remarks: input.remarks!.trim() } } });
-      await this.audit.record(tx, { action: 'profile_update.info_requested', resourceType: 'employee', resourceId: r.employee_id, metadata: { requestId: id } });
-      if (e.membership_id) await this.notifications.notify(tx, { membershipIds: [e.membership_id], kind: 'profile_update.info_requested', title: `HR needs more information for your ${PROFILE_SECTION_LABELS[r.section as ProfileSection].toLowerCase()} update`, body: input.remarks!.trim(), link: '/profile', email: true });
-      return null;
+      const remarks = input.remarks?.trim() || null;
+      if (input.decision === 'request_info') {
+        if (r.approval_request_id) await this.approvals.cancel(tx, r.approval_request_id);
+        await tx.collection('profile_change_requests').updateOne({ id }, { $set: { status: 'info_requested', remarks, decided_at: new Date(), decided_by_membership_id: actor.membershipId }, $push: { history: { at: new Date(), by: actor.membershipId, action: 'info_requested', remarks } } });
+        await this.audit.record(tx, { action: 'profile_update.info_requested', resourceType: 'employee', resourceId: r.employee_id, metadata: { requestId: id } });
+        if (e.membership_id) await this.notifications.notify(tx, { membershipIds: [e.membership_id], kind: 'profile_update.info_requested', title: 'HR needs more information for your profile changes', body: remarks!, link: '/profile', email: true });
+        return null;
+      }
+      const ids = (r.changes as Change[]).map((c) => c.id ?? `${r.section}.${c.field}`);
+      let decision: 'approve' | 'reject' = input.decision;
+      let fields: Decisions | null = null;
+      if (decision === 'approve' && input.fields) {
+        const unknown = Object.keys(input.fields).filter((k) => !ids.includes(k));
+        if (unknown.length) throw Errors.badRequest('unknown_change', 'A decision names a change that is not in this update');
+        fields = Object.fromEntries(ids.map((k) => [k, { decision: input.fields![k]?.decision ?? 'approve', reason: input.fields![k]?.reason?.trim() || null }]));
+        if (Object.values(fields).every((f) => f.decision === 'reject')) decision = 'reject';
+      }
+      const approved = new Set(decision === 'reject' ? [] : ids.filter((k) => fields?.[k]?.decision !== 'reject'));
+      if (decision === 'approve') await this.plan(tx, r, e, approved);
+      await tx.collection('profile_change_requests').updateOne({ id }, { $set: { field_decisions: fields } });
+      const reasons = fields ? Object.entries(fields).filter(([, f]) => f.decision === 'reject' && f.reason).map(([k, f]) => `${(r.changes as Change[]).find((c) => (c.id ?? `${r.section}.${c.field}`) === k)?.label}: ${f.reason}`) : [];
+      return { approvalId: r.approval_request_id as string, decision, comment: remarks ?? (decision === 'reject' ? reasons.join('; ') || null : null) };
     });
-    if (reqId) await this.approvals.decide(reqId, input.decision === 'approve' ? 'approve' : 'reject', input.remarks?.trim() || undefined);
+    if (step) {
+      try {
+        await this.approvals.decide(step.approvalId, step.decision, step.comment ?? undefined);
+      } catch (err) {
+        await this.db.tenant((tx) => tx.collection('profile_change_requests').updateOne({ id, status: 'pending' }, { $set: { field_decisions: null } }));
+        throw err;
+      }
+      // Files no longer needed once the photo is decided: the replaced photo, or a rejected new one.
+      const done = await this.db.tenant((tx) => tx.collection('profile_change_requests').findOne({ id }));
+      const drop = done?.photo?.removed ? (done.photo.key as string) : (done?.photo?.previousKey as string | undefined);
+      if (drop && DECIDED.includes(done!.status)) await this.storage.remove(drop).catch(() => undefined);
+    }
     return this.get1(id);
   }
 
   /** The employee withdraws an update that is still open. */
   async cancel(id: string) {
     const actor = requestContext.tenantActor();
-    return this.db.tenant(async (tx) => {
+    let photoKey: string | null = null;
+    const out = await this.db.tenant(async (tx) => {
       const { r, s } = await this.load(tx, id);
       if (s.employeeId !== r.employee_id) throw Errors.forbidden('Only the employee can withdraw their update');
       if (!OPEN.includes(r.status)) throw Errors.conflict('invalid_state', 'This update is already decided');
       if (r.approval_request_id) await this.approvals.cancel(tx, r.approval_request_id);
-      await tx.collection('profile_change_requests').updateOne({ id }, { $set: { status: 'cancelled' }, $push: { history: { at: new Date(), by: actor.membershipId, action: 'cancelled', remarks: null } } });
+      if (r.photo?.key && !r.photo.removed) photoKey = r.photo.key as string;
+      await tx.collection('profile_change_requests').updateOne({ id }, { $set: { status: 'cancelled', new_enc: null, ...(photoKey ? { 'photo.removed': true } : {}) }, $push: { history: { at: new Date(), by: actor.membershipId, action: 'cancelled', remarks: null } } });
       return this.view(tx, (await tx.collection('profile_change_requests').findOne({ id }))!, s);
     });
+    if (photoKey) await this.storage.remove(photoKey).catch(() => undefined);
+    return out;
   }
 
-  /** Called by the approvals engine: an approved update is written to the official record. */
+  /**
+   * The photo in an update: the new one (to the employee and HR) or, while it waits, the one on record beside it.
+   */
+  async openPhoto(id: string, which: 'new' | 'old') {
+    const row = await this.db.tenant(async (tx) => {
+      const { r, e } = await this.load(tx, id);
+      if (which === 'old') return e.photo_key && OPEN.includes(r.status) ? { key: e.photo_key as string, contentType: e.photo_content_type as string } : null;
+      return r.photo?.key && !r.photo.removed ? { key: r.photo.key as string, contentType: r.photo.contentType as string } : null;
+    });
+    if (!row) throw Errors.notFound('Photo');
+    const f = await this.storage.open(row.key).catch(() => { throw Errors.notFound('Photo'); });
+    return { ...f, contentType: row.contentType };
+  }
+
+  /** The new photo in the employee's own draft, so they see what they are about to send. */
+  async openDraftPhoto() {
+    const row = await this.db.tenant(async (tx) => {
+      const { e } = await this.me(tx);
+      return tx.collection('profile_change_requests').findOne({ employee_id: e.id, status: 'draft' });
+    });
+    if (!row?.photo?.key || row.photo.removed) throw Errors.notFound('Photo');
+    const f = await this.storage.open(row.photo.key).catch(() => { throw Errors.notFound('Photo'); });
+    return { ...f, contentType: row.photo.contentType as string };
+  }
+
+  /**
+   * Called by the approvals engine when the chain ends: approved changes are written to the official record (the rest
+   * keep what is on record), each change is marked approved or rejected, and the employee is told the outcome.
+   */
   private async decided(tx: TenantTx, id: string, approvalId: string, result: 'approved' | 'rejected') {
     const r = await tx.collection('profile_change_requests').findOne({ id });
     if (!r || r.status !== 'pending') return;
     const step = await tx.collection('approval_steps').findOne({ request_id: approvalId, status: result }, { sort: { seq: -1 } });
     const remarks = (step?.comment ?? null) as string | null;
     const by = requestContext.tenantActor().membershipId;
-    if (result === 'approved') {
-      const e = (await tx.collection('employees').findOne({ id: r.employee_id }))!;
-      const data = r.new_data ?? JSON.parse(this.dec(r.new_enc)!);
-      await this.apply(tx, e, r.section as ProfileSection, this.parse(r.section as ProfileSection, data));
+    const fields = (result === 'approved' ? r.field_decisions : null) as Decisions | null;
+    const changes = (r.changes as Change[]).map((c) => {
+      const cid = c.id ?? `${r.section}.${c.field}`;
+      const no = result === 'rejected' || fields?.[cid]?.decision === 'reject';
+      return { ...c, id: cid, section: c.section ?? r.section, decision: no ? 'rejected' : 'approved', reason: no ? (fields?.[cid]?.reason ?? remarks ?? null) : null } as Change;
+    });
+    const approved = new Set(changes.filter((c) => c.decision === 'approved').map((c) => c.id));
+    const e = (await tx.collection('employees').findOne({ id: r.employee_id }))!;
+    let photo = (r.photo as PendingPhoto | null) ?? null;
+    if (approved.size) {
+      for (const p of await this.plan(tx, r, e, approved)) await this.apply(tx, e, p.section, p.data);
+      if (photo && approved.has(PROFILE_PHOTO_CHANGE)) {
+        await tx.collection('employees').updateOne({ id: e.id }, { $set: { photo_key: photo.key, photo_content_type: photo.contentType, photo_updated_at: new Date() } });
+        await this.audit.record(tx, { action: 'employee.photo_updated', resourceType: 'employee', resourceId: e.id, metadata: { contentType: photo.contentType, sizeBytes: photo.size, via: 'profile_update' } });
+        photo = { ...photo, previousKey: (e.photo_key as string | null) ?? null };
+      }
     }
+    if (photo && !approved.has(PROFILE_PHOTO_CHANGE)) photo = { ...photo, removed: true };
+    const status = approved.size === changes.length ? 'approved' : approved.size ? 'partly_approved' : 'rejected';
     // Once applied, the submitted numbers are not kept twice.
-    await tx.collection('profile_change_requests').updateOne({ id }, { $set: { status: result, remarks, decided_at: new Date(), decided_by_membership_id: by, ...(result === 'approved' ? { new_enc: null } : {}) }, $push: { history: { at: new Date(), by, action: result, remarks } } });
-    await this.audit.record(tx, { action: `profile_update.${result}`, resourceType: 'employee', resourceId: r.employee_id, metadata: { requestId: id, section: r.section, fields: (r.changes as Change[]).map((c) => c.field), remarks } });
+    await tx.collection('profile_change_requests').updateOne({ id }, {
+      $set: { status, changes, photo, remarks, field_decisions: null, decided_at: new Date(), decided_by_membership_id: by, ...(status !== 'rejected' ? { new_enc: null } : {}) },
+      $push: { history: { at: new Date(), by, action: status, remarks } },
+    });
+    await this.audit.record(tx, { action: `profile_update.${status}`, resourceType: 'employee', resourceId: r.employee_id, metadata: { requestId: id, sections: this.sectionsOf(r), approved: [...approved], rejected: changes.filter((c) => c.decision === 'rejected').map((c) => c.id), remarks } });
+    if (e.membership_id) {
+      const no = changes.filter((c) => c.decision === 'rejected');
+      await this.notifications.notify(tx, {
+        membershipIds: [e.membership_id],
+        kind: `profile_update.${status}`,
+        title: status === 'approved' ? 'HR approved your profile changes' : status === 'rejected' ? 'HR rejected your profile changes' : `HR approved ${approved.size} of ${changes.length} profile changes`,
+        body: [approved.size ? `Approved: ${changes.filter((c) => c.decision === 'approved').map((c) => c.label).join(', ')}` : null, ...no.map((c) => `Rejected: ${c.label}${c.reason ? `, ${c.reason}` : ''}`)].filter(Boolean).join('\n'),
+        link: `/profile/updates/${id}`,
+        email: true,
+        priority: status === 'approved' ? 'normal' : 'high',
+        actorMembershipId: by,
+        resource: { type: 'profile_update', id },
+      });
+    }
   }
 
   /** Sections in order, for clients. */

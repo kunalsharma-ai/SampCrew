@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { CAREER_CAP_LABEL, CAREER_CAPS, CAREER_CENTRAL, type CareerAccessInput, type CareerCap, type CareerScope } from '@crew/contracts';
+import { CAREER_CAP_LABEL, CAREER_CAPS, CAREER_CENTRAL, CAREER_DEFAULT_HR_CAPS, type CareerAccessInput, type CareerCap, type CareerScope } from '@crew/contracts';
 import { AuditService } from '../../platform/audit/audit.service';
 import { AuthzService } from '../../platform/authz/authz.service';
 import { hasPermission } from '../../platform/authz/policy';
@@ -11,8 +11,9 @@ import { accessKeyOf, type Doc, namesOf } from './career-common';
 /**
  * Who works in Career Enquiry and what they reach, worked out on every request (a switch takes effect at once):
  *  - Super Workspace: every application, every power, the settings and the switches.
- *  - HR Workspace: only applications of the HR Workspaces they run (or the company-wide HR team's) where Super
- *    Workspace switched Career Enquiry on; with scope "assigned", only those assigned to them; with the powers given.
+ *  - HR Workspace: applications of the HR Workspaces they run, plus the company-wide ones (not handed to one HR
+ *    Workspace), which every HR Workspace shares. On by default (1 December 2026) with CAREER_DEFAULT_HR_CAPS until Super
+ *    Workspace switches an HR Workspace off or changes its powers; scope "assigned" limits it to their own.
  *  - Employee Workspace: never.
  */
 export interface CareerActor {
@@ -53,16 +54,23 @@ export class CareerAccessService {
       ids.forEach((id) => wanted.add(id));
     }
     const live = new Set(await tx.collection('hr_workspaces').distinct<string>('id', { id: { $in: [...wanted].filter((k) => k !== CAREER_CENTRAL) }, status: 'active' }));
-    const rows = await tx.collection('career_access').find({ key: { $in: [...wanted] }, enabled: true });
+    const rows = new Map((await tx.collection('career_access').find({ key: { $in: [...wanted] } })).map((r) => [r.key as string, r]));
     const caps = new Map<string, Set<CareerCap>>();
     const scope = new Map<string, CareerScope>();
-    for (const r of rows) {
-      if (r.key !== CAREER_CENTRAL && !live.has(r.key)) continue;
-      caps.set(r.key as string, new Set((r.caps ?? []) as CareerCap[]));
-      scope.set(r.key as string, (r.scope as CareerScope | undefined) ?? 'all');
+    for (const key of wanted) {
+      if (key !== CAREER_CENTRAL && !live.has(key)) continue;
+      const r = rows.get(key);
+      if (r && !r.enabled) continue;
+      caps.set(key, new Set((r ? r.caps ?? [] : CAREER_DEFAULT_HR_CAPS) as CareerCap[]));
+      scope.set(key, (r?.scope as CareerScope | undefined) ?? 'all');
     }
     if (!caps.size) {
-      throw Errors.forbiddenCode('career_not_enabled', 'Career Enquiry is not switched on for your HR Workspace. Your Super Workspace can switch it on in Settings > Career Integration.');
+      throw Errors.forbiddenCode('career_not_enabled', 'Website Enquiries is switched off for your HR Workspace. Your Super Workspace can switch it on in Settings > Career Integration.');
+    }
+    // Company-wide applications are shared with every HR Workspace that has Website Enquiries, with its powers.
+    if (!caps.has(CAREER_CENTRAL)) {
+      caps.set(CAREER_CENTRAL, new Set([...caps.values()].flatMap((c) => [...c])));
+      scope.set(CAREER_CENTRAL, [...scope.values()].every((x) => x === 'assigned') ? 'assigned' : 'all');
     }
     return { level: 'hr', membershipId, keys: [...caps.keys()], scope, caps, canManage };
   }
@@ -124,14 +132,18 @@ export class CareerAccessService {
     const held = await tx.collection('role_assignments').find({ role_id: { $in: [...levels.keys()] } }, { projection: { membership_id: 1, role_id: 1, constraints: 1 } });
     const active = new Set(await tx.collection('memberships').distinct<string>('id', { id: { $in: held.map((h) => h.membership_id) }, status: 'active' }));
     const key = accessKeyOf(app.hr_workspace_id);
-    const row = await tx.collection('career_access').findOne({ key, enabled: true });
+    const rows = new Map((await tx.collection('career_access').find({})).map((r) => [r.key as string, r]));
+    /** Website Enquiries on for this key, for everyone it reaches (on by default; off only when switched off). */
+    const on = (k: string) => { const r = rows.get(k); return !r || (!!r.enabled && r.scope !== 'assigned'); };
+    if (out.size && rows.get(key)?.scope === 'assigned') return [...out];
     for (const h of held) {
       if (!active.has(h.membership_id)) continue;
       if (levels.get(h.role_id) === 'super_workspace') { if (opts.superWorkspace) out.add(h.membership_id); continue; }
-      if (out.size && row?.scope === 'assigned') continue;
       const ids = (h.constraints?.hrWorkspaceIds ?? []) as string[];
-      const reaches = key === CAREER_CENTRAL ? !ids.length : ids.includes(key);
-      if (row && row.scope !== 'assigned' && reaches) out.add(h.membership_id);
+      const own = ids.length ? ids : [CAREER_CENTRAL];
+      // A company-wide application reaches every HR Workspace with Website Enquiries; others only their own.
+      const reaches = key === CAREER_CENTRAL ? own.some(on) : ids.includes(key) && on(key);
+      if (reaches) out.add(h.membership_id);
     }
     return [...out];
   }
@@ -148,7 +160,7 @@ export class CareerAccessService {
       const view = (key: string, name: string, central: boolean) => {
         const r = rows.get(key);
         return {
-          key, name, central, enabled: !!r?.enabled, scope: ((r?.scope as CareerScope | undefined) ?? 'all'), caps: (r?.caps ?? []) as CareerCap[],
+          key, name, central, enabled: r ? !!r.enabled : true, scope: ((r?.scope as CareerScope | undefined) ?? 'all'), caps: (r ? r.caps ?? [] : CAREER_DEFAULT_HR_CAPS) as CareerCap[], byDefault: !r,
           applications: counts.get(key) ?? 0, updatedAt: r?.updated_at ?? null, updatedBy: r ? names.get(r.updated_by_membership_id) ?? null : null,
         };
       };

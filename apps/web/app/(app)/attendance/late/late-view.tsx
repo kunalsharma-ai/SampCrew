@@ -1,13 +1,14 @@
 'use client';
 import { Alert, Badge, Button, Card, CardHeader, Dialog, EmptyState, Field, Table, TBody, TD, TH, THead, TR, Textarea } from '@crew/ui';
 import { AlarmClock, Bell } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import type { ActionResult } from '@/lib/api';
 import type { AttendancePenalty, LateMonth, LateTier } from '@/lib/types';
 import { sendReminderAction, waivePenaltyAction, withdrawReminderAction } from './actions';
 import { DeleteRecordButton } from '@/components/delete-record-button';
+import { PersonTags } from '@/components/person-tags';
 
 export const deduction = (t: Pick<LateTier, 'basis' | 'value'>) => (t.basis === 'percent' ? `${t.value}% of the month's gross pay` : `${t.value} day${t.value === '1' ? "'s" : "s'"} pay`);
 const time = (iso: string | null) => (iso ? new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Kolkata' }).format(new Date(iso)) : '—');
@@ -100,7 +101,7 @@ export function LateMonthView({ data }: { data: LateMonth }) {
               {data.lateDays.map((d) => (
                 <TR key={`${d.employeeId}-${d.workDate}`}>
                   <TD className="whitespace-nowrap"><Link className="hover:underline" href={`/attendance/day/${d.employeeId}/${d.workDate}`}>{d.workDate}</Link></TD>
-                  <TD>{d.employeeName}<div className="text-xs text-fg-subtle">{d.employeeCode}</div></TD>
+                  <TD>{d.employeeName}<PersonTags employeeId={d.employeeId} name={d.employeeName} className="ml-1.5" /><div className="text-xs text-fg-subtle">{d.employeeCode}</div></TD>
                   <TD className="tabular">{time(d.firstIn)}</TD>
                   <TD className="tabular">{d.lateMinutes}m{!d.counts && <span className="block text-xs text-fg-subtle">under the threshold</span>}</TD>
                   <TD>{d.reminder ? <Badge tone="warning">Reminder {d.reminder.sequence} · {d.reminder.source === 'auto' ? 'automatic' : 'by hand'}</Badge> : <span className="text-fg-subtle">None</span>}</TD>
@@ -127,7 +128,7 @@ export function LateMonthView({ data }: { data: LateMonth }) {
               {data.reminders.map((r) => (
                 <TR key={r.id}>
                   <TD className="whitespace-nowrap">{r.workDate}</TD>
-                  <TD>{r.employeeName}{r.note && <div className="text-xs text-fg-subtle">“{r.note}”</div>}</TD>
+                  <TD>{r.employeeName}<PersonTags employeeId={r.employeeId} name={r.employeeName} className="ml-1.5" />{r.note && <div className="text-xs text-fg-subtle">“{r.note}”</div>}</TD>
                   <TD className="tabular">{r.sequence}</TD>
                   <TD className="text-[0.8125rem]">{r.source === 'auto' ? 'Automatically' : `By ${r.sentBy ?? 'a manager'}`}{r.emailed ? ', with email' : ''}</TD>
                   <TD>{r.status === 'sent' ? <Badge tone="warning">Sent</Badge> : <Badge>Withdrawn</Badge>}{r.withdrawnReason && <div className="text-xs text-fg-subtle">{r.withdrawnReason}</div>}</TD>

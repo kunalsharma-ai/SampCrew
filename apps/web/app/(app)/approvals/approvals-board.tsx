@@ -1,7 +1,7 @@
 'use client';
 import { Badge, Card, EmptyState, cn } from '@crew/ui';
 import { ChevronRight, Inbox } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useState } from 'react';
 import { useRefreshOn } from '@/components/live';
 import { ICONS } from '@/lib/icons';

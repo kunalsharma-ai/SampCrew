@@ -60,3 +60,17 @@ export async function retryAction(jobIds?: string[]) {
   const d = r.data!;
   return { ...r, message: !d.retried ? 'Nothing is waiting to retry.' : d.stillFailing ? `${d.succeeded} of ${d.retried} went through. ${d.stillFailing} still failing: see the error on each.` : `All ${d.retried} went through.` };
 }
+
+// Website Enquiries: fetching from the website ------------------------------------------------------------------------
+
+export const saveFetchAction = async (body: { apiKey?: string | null; enabled: boolean; baseUrl?: string | null }) =>
+  put('/settings/fetch', body, body.apiKey === null ? 'Website read key removed.' : 'Website read key saved. SampCrew fetches every few minutes now.');
+
+export async function fetchNowAction() {
+  const r = await act(() => api<{ ok: boolean; message: string; read: number; imported: number; alreadyHere: number; failed: number }>(`${BASE}/fetch`, { method: 'POST', body: {} }));
+  revalidatePath('/website-enquiries');
+  revalidatePath('/settings/career-integration');
+  refresh();
+  if (!r.ok) return r;
+  return r.data!.ok ? { ...r, message: r.data!.message } : { ok: false as const, message: r.data!.message };
+}

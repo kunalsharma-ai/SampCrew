@@ -529,6 +529,8 @@ export const workModeCheckpointInput = z.object({
   accuracyM: z.number().min(0).max(100_000).optional(),
   locationStatus: z.enum(LOCATION_STATUSES).optional(),
   mockLocation: z.boolean().optional(),
+  /** Where the update was pressed (the phone app sends mobile). */
+  source: z.enum(['web', 'mobile']).optional(),
 }).refine((v) => (v.latitude === undefined) === (v.longitude === undefined), { message: 'Send both latitude and longitude', path: ['longitude'] });
 
 export const attendanceNoticePrefsInput = z.record(z.string().max(40), z.boolean()).refine(

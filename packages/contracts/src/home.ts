@@ -110,7 +110,7 @@ export interface EmployeeHome {
   } | null;
   announcements: {
     unread: number;
-    items: { id: string; title: string; priority: string; category: string | null; publishedAt: string | null; author: string | null; authorLevel: string | null; read: boolean; needsAck: boolean }[];
+    items: { id: string; title: string; summary?: string; theme?: string; priority: string; category: string | null; publishedAt: string | null; author: string | null; authorLevel: string | null; read: boolean; needsAck: boolean }[];
   } | null;
   actions: HomeAction[];
   activity: { at: string; kind: string; title: string; href: string | null }[];

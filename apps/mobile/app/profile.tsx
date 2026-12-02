@@ -3,9 +3,11 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { ApiError } from '../src/lib/api';
 import { profileUpdateStatus } from '../src/lib/labels';
+import { useFormRules } from '../src/lib/company-settings';
 import { useSession } from '../src/lib/session';
 import type { MyProfile } from '../src/lib/types';
 import { Badge, Button, Card, CardTitle, Choice, Empty, Field, fmt, Loading, Meter, Notice, Row, Screen, Text, useLoad, useReloadOnFocus } from '../src/ui';
+import { PersonTags } from '../src/ui/role-tags';
 
 const line = (label: string, value: string | null | undefined) => (
   <View key={label} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
@@ -32,6 +34,8 @@ export default function ProfileScreen() {
   const [form, setForm] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ tone: 'ok' | 'danger'; text: string } | null>(null);
+  // The profile form as the Super Workspace set it up in Form management: names, hidden fields, required, "i" text.
+  const rules = useFormRules('employee_profile');
 
   if (!p) return <Screen>{error ? <Notice tone="danger">{error}</Notice> : <Loading />}</Screen>;
   const s = p.sections;
@@ -103,6 +107,7 @@ export default function ProfileScreen() {
       {msg && !editing && <Notice tone={msg.tone} testID="profile-message">{msg.text}</Notice>}
       <Card testID="profile-header">
         <Text size={18} weight="700">{p.employee.name}</Text>
+        <PersonTags employeeId={p.employee.id} max={3} small={false} />
         <Text muted size={13}>{[p.employee.code, p.professional.designation, p.professional.department].filter(Boolean).join(' · ')}</Text>
         <Meter label="Profile complete" value={p.completeness} max={100} caption={`${p.completeness}%`} />
       </Card>
@@ -110,6 +115,7 @@ export default function ProfileScreen() {
       <Card testID="profile-work">
         <CardTitle help="profile.work">Work details</CardTitle>
         {line('Manager', p.professional.manager)}
+        <PersonTags name={p.professional.manager} max={3} />
         {line('Location', p.professional.location?.name)}
         {line('Joined', fmt.date(p.professional.dateOfJoining))}
         {line('Work email', p.professional.workEmail)}
@@ -123,9 +129,9 @@ export default function ProfileScreen() {
         {status('personal')}
         {editing === 'personal' ? (
           <>
-            <Field label="Preferred name" value={f('preferredName')} onChangeText={setF('preferredName')} maxLength={80} />
-            <Field label="Mobile number" value={f('phone')} onChangeText={setF('phone')} keyboardType="phone-pad" maxLength={40} hint="With the country code, such as +91 98765 43210." />
-            <Field label="Personal email" value={f('personalEmail')} onChangeText={setF('personalEmail')} keyboardType="email-address" autoCapitalize="none" maxLength={200} />
+            {rules.show('preferredName') && <Field label={rules.label('preferredName', 'Preferred name')} required={rules.required('preferredName')} info={rules.info('preferredName')} value={f('preferredName')} onChangeText={setF('preferredName')} maxLength={80} />}
+            {rules.show('phone') && <Field label={rules.label('phone', 'Mobile number')} required={rules.required('phone')} info={rules.info('phone')} value={f('phone')} onChangeText={setF('phone')} keyboardType="phone-pad" maxLength={40} hint="With the country code, such as +91 98765 43210." />}
+            {rules.show('personalEmail') && <Field label={rules.label('personalEmail', 'Personal email')} required={rules.required('personalEmail')} info={rules.info('personalEmail')} value={f('personalEmail')} onChangeText={setF('personalEmail')} keyboardType="email-address" autoCapitalize="none" maxLength={200} />}
             <Choice label="Marital status" value={f('maritalStatus')} onChange={setF('maritalStatus')} options={MARITAL_STATUSES.map((m) => ({ value: m, label: m === 'undisclosed' ? 'Prefer not to say' : m[0]!.toUpperCase() + m.slice(1) }))} />
             {msg?.tone === 'danger' && <Notice tone="danger">{msg.text}</Notice>}
             <Button title="Send to HR" busy={busy === 'send'} onPress={send} testID="send-personal" />

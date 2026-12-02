@@ -9,7 +9,7 @@ import {
   type customFieldUpdate,
   fieldKeyFromLabel,
   fieldValueText,
-  OPTION_TYPES, impliedLevelKeys, levelRoleKeyFor } from '@crew/contracts';
+  FORM_OF_ENTITY, OPTION_TYPES, impliedLevelKeys, levelRoleKeyFor } from '@crew/contracts';
 import type { z } from 'zod';
 import { AuditService } from '../../platform/audit/audit.service';
 import { AuthzService } from '../../platform/authz/authz.service';
@@ -23,6 +23,7 @@ import { employeeAttrs } from '../employees/employee-attrs';
 import { listEntries } from '../master-data/master-data.service';
 import { candidateScopeFilter } from '../recruitment/recruitment-common';
 import { isSuperWorkspace } from '../communication/identity';
+import { mayConfigureEmployeeForm } from '../employees/employee-form';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Doc = Record<string, any>;
@@ -83,6 +84,18 @@ const RULES: Record<CustomFieldEntity, EntityRule> = {
   },
 };
 
+/**
+ * The text of each custom field's "i" button, set in Form management (kept with the form of the field's record type
+ * as cf_<key>, 1 December 2026).
+ */
+async function fieldInfoOf(tx: TenantTx, rows: Doc[]): Promise<(d: Doc) => string | null> {
+  const forms = [...new Set(rows.map((r) => `form:${FORM_OF_ENTITY[r.entity as CustomFieldEntity]}`))];
+  if (!forms.length) return () => null;
+  const saved = await tx.collection('form_settings').find({ form_key: { $in: forms } }, { projection: { form_key: 1, settings: 1 } });
+  const by = new Map(saved.map((x) => [x.form_key as string, ((x.settings?.fields ?? {}) as Record<string, { info?: string | null }>)]));
+  return (d) => by.get(`form:${FORM_OF_ENTITY[d.entity as CustomFieldEntity]}`)?.[`cf_${d.key}`]?.info ?? null;
+}
+
 export function definitionView(d: Doc): CustomFieldDefinition {
   return {
     id: d.id, entity: d.entity, key: d.key, label: d.label, type: d.type, helpText: d.help_text ?? null, required: !!d.required, defaultValue: d.default_value ?? null,
@@ -134,7 +147,8 @@ export class CustomFieldsService {
       const reach = fieldReach(await this.authz.subject(tx));
       const rows = (await withListOptions(tx, await tx.collection('custom_fields').find(filter, { sort: { entity: 1, position: 1, created_at: 1 } }))).filter((r) => !r.hr_workspace_id || !reach || reach.has(r.hr_workspace_id));
       const usage = manage ? new Map((await tx.collection('custom_field_values').aggregate<{ _id: string; n: number }>([{ $match: { field_id: { $in: rows.map((r) => r.id) }, value: { $ne: null } } }, { $group: { _id: '$field_id', n: { $sum: 1 } } }])).map((x) => [x._id, x.n])) : new Map();
-      return rows.map((r) => ({ ...definitionView(r), ...(manage ? { valueCount: usage.get(r.id) ?? 0 } : {}) }));
+      const info = await fieldInfoOf(tx, rows);
+      return rows.map((r) => ({ ...definitionView(r), info: info(r), ...(manage ? { valueCount: usage.get(r.id) ?? 0 } : {}) }));
     });
   }
 
@@ -166,8 +180,8 @@ export class CustomFieldsService {
 
   async create(input: z.infer<typeof customFieldInput>) {
     return this.db.tenant(async (tx) => {
-      await this.requireSuper(tx);
-      return this.createIn(tx, input);
+      await this.requireSuper(tx, input.entity);
+      return this.createIn(tx, input, undefined, true);
     });
   }
 
@@ -176,18 +190,26 @@ export class CustomFieldsService {
    * hides, orders or removes fields. HR Workspaces fill the fields in. (A data import that adds a column as a new
    * field goes through createIn, under the import's own permission.)
    */
-  private async requireSuper(tx: TenantTx) {
-    await this.authz.require('fields:manage', undefined, tx);
+  private async requireSuper(tx: TenantTx, entity?: string | ((tx: TenantTx) => Promise<string | undefined>)) {
     const actor = requestContext.get()?.actor;
+    const kind = typeof entity === 'function' ? await entity(tx) : entity;
+    // Employee fields: an HR Workspace the Super Workspace allowed to set up the Add Employee form (1 December 2026).
+    if (kind === 'employee' && actor?.kind === 'user' && !(await isSuperWorkspace(tx, requestContext.tenantActor().membershipId)) && (await mayConfigureEmployeeForm(tx))) return;
+    await this.authz.require('fields:manage', undefined, tx);
     if (!actor || actor.kind !== 'user' || !(await isSuperWorkspace(tx, requestContext.tenantActor().membershipId))) {
       throw Errors.forbidden('Only the Super Workspace sets up forms and their fields (Settings > Form management)');
     }
   }
 
+  /** The kind of record a field belongs to, read when its access is checked. */
+  private entityOf(id: string) {
+    return async (tx: TenantTx) => ((await tx.collection('custom_fields').findOne({ id }, { projection: { entity: 1 } }))?.entity as string | undefined);
+  }
+
   /** create() inside a transaction the caller holds (a data import adds a field while it saves the column mapping). */
-  async createIn(tx: TenantTx, input: z.infer<typeof customFieldInput>, via?: string) {
+  async createIn(tx: TenantTx, input: z.infer<typeof customFieldInput>, via?: string, checked = false) {
     {
-      await this.authz.require('fields:manage', undefined, tx);
+      if (!checked) await this.authz.require('fields:manage', undefined, tx);
       const key = input.key ?? fieldKeyFromLabel(input.label);
       if (await tx.collection('custom_fields').exists({ entity: input.entity, key })) throw Errors.validation([{ path: input.key ? 'key' : 'label', message: `A field with the key ${key} already exists on ${CUSTOM_FIELD_ENTITY_LABEL[input.entity]}` }]);
       await this.validateRoles(tx, [...input.viewRoles, ...input.editRoles]);
@@ -211,7 +233,7 @@ export class CustomFieldsService {
 
   async update(id: string, input: z.infer<typeof customFieldUpdate>) {
     return this.db.tenant(async (tx) => {
-      await this.requireSuper(tx);
+      await this.requireSuper(tx, this.entityOf(id));
       const before = await tx.collection('custom_fields').findOne({ id });
       if (!before) throw Errors.notFound('Field');
       await this.ownField(tx, before);
@@ -265,7 +287,7 @@ export class CustomFieldsService {
 
   async archive(id: string, archived: boolean) {
     return this.db.tenant(async (tx) => {
-      await this.requireSuper(tx);
+      await this.requireSuper(tx, this.entityOf(id));
       const f = await tx.collection('custom_fields').findOne({ id });
       if (!f) throw Errors.notFound('Field');
       await this.ownField(tx, f);
@@ -278,7 +300,7 @@ export class CustomFieldsService {
   /** Deletes a field that never held a value. Fields with values must be archived, so no history is lost. */
   async remove(id: string) {
     return this.db.tenant(async (tx) => {
-      await this.requireSuper(tx);
+      await this.requireSuper(tx, this.entityOf(id));
       const f = await tx.collection('custom_fields').findOne({ id });
       if (!f) throw Errors.notFound('Field');
       await this.ownField(tx, f);
@@ -292,7 +314,7 @@ export class CustomFieldsService {
 
   async reorder(input: z.infer<typeof customFieldReorder>) {
     return this.db.tenant(async (tx) => {
-      await this.requireSuper(tx);
+      await this.requireSuper(tx, input.entity);
       const rows = await tx.collection('custom_fields').find({ entity: input.entity }, { projection: { _id: 1 } });
       const known = new Set(rows.map((r) => r.id as string));
       if (input.ids.some((x) => !known.has(x)) || new Set(input.ids).size !== input.ids.length) throw Errors.badRequest('invalid_order', 'The list must name fields of this form, once each');
@@ -352,10 +374,11 @@ export class CustomFieldsService {
       const a = await this.access(tx, entity, recordId);
       const defs = (await withListOptions(tx, await tx.collection('custom_fields').find({ entity }, { sort: { position: 1, created_at: 1 } }))).filter(a.applies);
       const vals = new Map((await tx.collection('custom_field_values').find({ entity, record_id: recordId })).map((v) => [v.field_id as string, v.value]));
+      const info = await fieldInfoOf(tx, defs);
       return defs
         .filter((d) => this.visible(d, a.roles) && (d.enabled || vals.has(d.id)) && (!d.archived_at || (vals.get(d.id) !== undefined && vals.get(d.id) !== null)))
         .map((d) => {
-          const def = definitionView(d);
+          const def = { ...definitionView(d), info: info(d) };
           const value = vals.has(d.id) ? vals.get(d.id) : null;
           const fits = value === null || checkFieldValue({ ...def, required: false }, value, { allowedArchived: value }).ok;
           return { field: def, value, text: fieldValueText(def, value), editable: this.editable(d, a), fits };

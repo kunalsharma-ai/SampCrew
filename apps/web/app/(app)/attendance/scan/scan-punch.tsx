@@ -1,7 +1,7 @@
 'use client';
 import { Alert, Button, Card, CardBody } from '@crew/ui';
 import { QrCode } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useState, useTransition } from 'react';
 import { clock } from '@/lib/time';
 import { qrPunchAction } from '../actions';

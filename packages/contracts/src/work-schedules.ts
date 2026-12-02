@@ -18,7 +18,7 @@ import { z } from 'zod';
  * weekly offs of the person's location (or legal entity, or company) apply, as before.
  */
 
-export const SCHEDULE_DAY_TYPES = ['holiday', 'weekly_off', 'wfh', 'working'] as const;
+export const SCHEDULE_DAY_TYPES = ['holiday', 'weekly_off', 'wfh', 'working', 'event'] as const;
 export type ScheduleDayType = (typeof SCHEDULE_DAY_TYPES)[number];
 
 export const SCHEDULE_DAY_TYPE_INFO: Record<ScheduleDayType, { label: string; short: string; description: string; color: string }> = {
@@ -26,11 +26,14 @@ export const SCHEDULE_DAY_TYPE_INFO: Record<ScheduleDayType, { label: string; sh
   weekly_off: { label: 'Weekly off', short: 'Off', description: 'An off day. Nobody is marked absent and leave does not count the day.', color: '#64748b' },
   wfh: { label: 'Work from home', short: 'WFH', description: 'A working day worked from home, under the WFH attendance rule you choose.', color: '#0d9488' },
   working: { label: 'Working day', short: 'Working', description: 'A special working day: people work as usual, even on a weekly off or holiday.', color: '#2563eb' },
+  // Holiday calendar (1 December 2026): a company event is shown on every calendar and greeted on the dashboards,
+  // but the day stays what it was (attendance and leave ignore it).
+  event: { label: 'Company event', short: 'Event', description: 'A company event or celebration. It shows on every calendar and dashboard; the day itself stays a working day (check in as usual).', color: '#d97706' },
 };
 
-export const HOLIDAY_KINDS = ['public', 'company'] as const;
+export const HOLIDAY_KINDS = ['public', 'company', 'festival'] as const;
 export type HolidayKind = (typeof HOLIDAY_KINDS)[number];
-export const HOLIDAY_KIND_LABEL: Record<HolidayKind, string> = { public: 'Public holiday', company: 'Company holiday' };
+export const HOLIDAY_KIND_LABEL: Record<HolidayKind, string> = { public: 'Public holiday', company: 'Company holiday', festival: 'Festival' };
 
 /**
  * How attendance is recorded on a WFH day: check_in (the person checks in and out as usual, from anywhere; the day
@@ -73,6 +76,8 @@ const base = z.object({
   appliesTo: z.enum(SCHEDULE_AUDIENCES).default('all'),
   /** Selected only: the people it applies to (one person is a selection of one). */
   employeeIds: z.array(z.uuid()).max(SCHEDULE_MAX_PEOPLE).default([]),
+  /** Holiday calendar: the emoji shown with the day on calendars and in the dashboard greeting (optional). */
+  emoji: z.string().trim().max(16).nullable().optional(),
 }).strict();
 
 type Draft = z.infer<typeof base>;
@@ -92,6 +97,7 @@ export function scheduleProblems(v: Draft): { path: string; message: string }[] 
   if (v.appliesTo === 'selected' && !v.employeeIds.length) out.push({ path: 'employeeIds', message: 'Choose at least one person' });
   if (v.appliesTo === 'all' && v.employeeIds.length) out.push({ path: 'employeeIds', message: 'People are chosen only for "Selected employees"' });
   if (new Set(v.employeeIds).size !== v.employeeIds.length) out.push({ path: 'employeeIds', message: 'A person is chosen twice' });
+  if (v.dayType === 'event' && v.appliesTo === 'selected') out.push({ path: 'appliesTo', message: 'A company event is for everyone' });
   if (v.holidayKind && v.dayType !== 'holiday') out.push({ path: 'holidayKind', message: 'Only a holiday has a holiday kind' });
   if (v.wfhAttendance && v.dayType !== 'wfh') out.push({ path: 'wfhAttendance', message: 'Only a work from home day has a WFH attendance rule' });
   return out;
@@ -125,6 +131,7 @@ export interface WorkScheduleView {
   weekdays: number[];
   reason: string;
   holidayKind: HolidayKind | null;
+  emoji: string | null;
   wfhAttendance: WfhAttendanceRule | null;
   appliesTo: ScheduleAudience;
   employees: { id: string; name: string; code: string }[];
@@ -192,7 +199,8 @@ const time = (r: ScheduleRule) => (r.created_at instanceof Date ? r.created_at.g
 export function scheduleFor(rules: readonly ScheduleRule[], person: { id: string; hrWorkspaceId: string | null }, date: string): ScheduleRule | null {
   let best: ScheduleRule | null = null;
   for (const r of rules) {
-    if (!scheduleOn(r, date) || !scheduleCovers(r, person)) continue;
+    // A company event never changes the day (it is shown, not scheduled).
+    if (r.day_type === 'event' || !scheduleOn(r, date) || !scheduleCovers(r, person)) continue;
     if (!best || rank(r) > rank(best) || (rank(r) === rank(best) && time(r) > time(best))) best = r;
   }
   return best;
@@ -206,7 +214,7 @@ export function plannedDay(
   base: { dayType: 'working' | 'weekly_off' | 'holiday'; holidayName: string | null; fromCalendar: boolean },
   rule: ScheduleRule | null,
 ): Omit<ScheduleCalendarDay, 'date'> {
-  if (!rule) {
+  if (!rule || rule.day_type === 'event') {
     return {
       kind: base.dayType, source: base.dayType === 'holiday' ? 'calendar' : base.dayType === 'weekly_off' ? 'weekly' : 'none',
       label: base.holidayName, scheduleId: null, wfhAttendance: null, special: false,
@@ -214,7 +222,7 @@ export function plannedDay(
   }
   const special = rule.day_type === 'working' && base.dayType !== 'working';
   return {
-    kind: rule.day_type === 'working' ? 'working' : rule.day_type,
+    kind: rule.day_type === 'working' ? 'working' : (rule.day_type as Exclude<ScheduleDayType, 'working' | 'event'>),
     source: 'schedule', label: rule.reason, scheduleId: rule.id,
     wfhAttendance: rule.day_type === 'wfh' ? (rule.wfh_attendance ?? 'check_in') : null,
     special,

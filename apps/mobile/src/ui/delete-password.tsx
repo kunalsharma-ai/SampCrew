@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, Text as RNText, TextInput, View } from 'react-native';
+import { Modal, Pressable, View } from 'react-native';
+import { ScaledText as RNText, ScaledTextInput as TextInput } from './scaled';
 import { deletePrompt } from '../lib/api';
 import { useAppearanceTheme } from '../lib/appearance';
 import { alpha } from '../lib/theme';

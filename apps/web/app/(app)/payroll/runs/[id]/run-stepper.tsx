@@ -67,8 +67,8 @@ export function RunStepper({ run, checks }: { run: PayrollRunDetail; checks: Pay
             <span
               className={cn(
                 'mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
-                st.state === 'done' && 'bg-success text-white',
-                st.state === 'current' && (st.tone === 'warning' ? 'bg-warning text-white ring-4 ring-warning/20' : 'bg-accent text-accent-fg ring-4 ring-accent/20'),
+                st.state === 'done' && 'bg-success text-on-success',
+                st.state === 'current' && (st.tone === 'warning' ? 'bg-warning text-on-warning ring-4 ring-warning/20' : 'bg-accent text-accent-fg ring-4 ring-accent/20'),
                 (st.state === 'todo' || st.state === 'stopped') && 'border border-border text-fg-subtle',
               )}
               aria-hidden

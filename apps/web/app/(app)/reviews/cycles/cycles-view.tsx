@@ -2,7 +2,7 @@
 import { DEFAULT_RATING_SCALE } from '@crew/contracts';
 import { Alert, Badge, Button, Card, CardHeader, Checkbox, Dialog, EmptyState, Field, Input, Select, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { CalendarRange, Plus, Trash2 } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import type { Department, LegalEntity } from '@/lib/types';

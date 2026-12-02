@@ -145,7 +145,7 @@ export function EmailApprovalButton({ requestId, latest, size = 'sm', label = 'E
         description="A formal record of an approval you already have. It does not start another approval."
         footer={(
           <div className="flex w-full flex-wrap items-center justify-between gap-2">
-            <span className="text-xs text-fg-muted">{data && !data.mailReady ? 'Email delivery is not set up for your company yet: the email will show as Not sent.' : 'Replies come back to you.'}</span>
+            <span className="text-xs text-fg-muted">{data && !data.mailReady ? 'Email delivery is not set up for your company yet: the email will show as Not sent.' : data?.sendsFrom ? <span data-testid="sends-from-own">Sent from your own mailbox, {data.sendsFrom}.</span> : 'Sent from your company’s address. Replies come back to you.'}</span>
             <div className="flex gap-2">
               <Button variant="ghost" onClick={() => setOpen(false)}>Close</Button>
               <Button onClick={send} loading={sending} disabled={!data || !to.length || subject.trim().length < 5 || body.trim().length < 10} data-testid="send-confirmation"><Send className="size-4" /> Send email</Button>

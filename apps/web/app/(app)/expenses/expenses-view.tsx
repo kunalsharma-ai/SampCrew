@@ -1,7 +1,7 @@
 'use client';
-import { Alert, Badge, Button, Card, CardBody, CardHeader, EmptyState, Field, Input, Select, Table, TBody, TD, TH, THead, TR, Textarea } from '@crew/ui';
+import { Alert, Badge, Button, Card, CardBody, CardHeader, EmptyState, Field, FormFieldRules, Input, Select, Table, TBody, TD, TH, THead, TR, Textarea } from '@crew/ui';
 import { Paperclip, Receipt } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRef, useState } from 'react';
 import { decideAction } from '../leave/actions';
 import { cancelClaimAction, submitClaimAction } from '../payroll/actions';
@@ -9,6 +9,9 @@ import { amount, CLAIM_STATUS, CLAIM_TONE, monthLabel } from '../payroll/labels'
 import type { ExpenseCategory, ExpenseClaim } from '../payroll/types';
 import { useRunner } from '../recruitment/use-runner';
 import { DeleteRecordButton } from '@/components/delete-record-button';
+import { extrasBody, FormExtraInputs, FormExtraValues } from '@/components/form-extras';
+import { useFormRules } from '@/lib/form-rules';
+import { PersonTags } from '@/components/person-tags';
 
 export function ExpensesView({ view, claims, categories, canApprove, canSubmit, currency }: {
   view: 'mine' | 'approvals' | 'all'; claims: ExpenseClaim[]; categories: ExpenseCategory[]; canApprove: boolean; canSubmit: boolean; currency: string;
@@ -17,6 +20,9 @@ export function ExpensesView({ view, claims, categories, canApprove, canSubmit, 
   const formRef = useRef<HTMLFormElement>(null);
   const [categoryId, setCategoryId] = useState(categories[0]?.id ?? '');
   const [fe, setFe] = useState<Record<string, string>>({});
+  const [extra, setExtra] = useState<Record<string, string>>({});
+  // The expense claim form as set up in Form management (1 December 2026).
+  const rules = useFormRules('expense_claim');
   const cat = categories.find((c) => c.id === categoryId);
   const tabs = [{ v: 'mine', l: 'My claims' }, ...(canApprove ? [{ v: 'approvals', l: 'Waiting for me' }, { v: 'all', l: 'All I can approve' }] : [])];
 
@@ -39,10 +45,11 @@ export function ExpensesView({ view, claims, categories, canApprove, canSubmit, 
               <TBody>
                 {claims.map((c) => (
                   <TR key={c.id}>
-                    {view !== 'mine' && <TD>{c.employeeName} <span className="font-mono text-xs text-fg-muted">{c.employeeCode}</span></TD>}
+                    {view !== 'mine' && <TD>{c.employeeName}<PersonTags employeeId={c.employeeId} name={c.employeeName} className="ml-1.5" /> <span className="font-mono text-xs text-fg-muted">{c.employeeCode}</span></TD>}
                     <TD>
                       <div className="font-medium">{c.categoryName}</div>
                       <div className="text-xs text-fg-muted">{c.description}</div>
+                      <FormExtraValues items={c.formExtras} className="mt-1 grid gap-x-4 gap-y-0.5 text-xs sm:grid-cols-2" />
                     </TD>
                     <TD className="text-fg-muted">{c.spentOn}</TD>
                     <TD className="text-right tabular-nums">{amount(c.amount, c.currency)}</TD>
@@ -81,23 +88,29 @@ export function ExpensesView({ view, claims, categories, canApprove, canSubmit, 
               onSubmit={(e) => {
                 e.preventDefault();
                 const form = new FormData(e.currentTarget);
+                // Added fields (Form management) travel as one JSON value.
+                for (const k of [...form.keys()]) if (k.startsWith('extra.')) form.delete(k);
+                if (rules.extras.length) form.set('formExtras', JSON.stringify(extrasBody(extra)));
                 setFe({});
                 run(async () => {
                   const r = await submitClaimAction(form);
                   if (!r.ok) setFe(r.fieldErrors ?? {});
                   return r;
-                }, () => formRef.current?.reset());
+                }, () => { formRef.current?.reset(); setExtra({}); });
               }}
             >
-              <Field label="Category" required>
+              <FormFieldRules rules={rules.managed}>
+              <Field fieldKey="categoryId" label="Category" required>
                 {(p) => <Select {...p} name="categoryId" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
                   {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </Select>}
               </Field>
-              <Field label="Date spent" required error={fe.spentOn}>{(p) => <Input {...p} type="date" name="spentOn" required max={new Date().toISOString().slice(0, 10)} />}</Field>
-              <Field label={`Amount (${currency})`} required error={fe.amount} hint={cat?.maxPerClaim ? `Up to ${amount(cat.maxPerClaim, currency)} per claim` : undefined}>{(p) => <Input {...p} name="amount" inputMode="decimal" required placeholder="1200" />}</Field>
-              <Field label="What was it for" required error={fe.description}>{(p) => <Textarea {...p} name="description" required rows={2} placeholder="Cab to the client site" />}</Field>
-              <Field label="Receipt" required={cat?.receiptRequired} hint="PDF, JPEG or PNG up to 5 MB">{(p) => <Input {...p} type="file" name="receipt" accept="application/pdf,image/jpeg,image/png" />}</Field>
+              <Field fieldKey="spentOn" label="Date spent" required error={fe.spentOn}>{(p) => <Input type="date" name="spentOn" required max={new Date().toISOString().slice(0, 10)} {...p} />}</Field>
+              <Field fieldKey="amount" label={`Amount (${currency})`} required error={fe.amount} hint={cat?.maxPerClaim ? `Up to ${amount(cat.maxPerClaim, currency)} per claim` : undefined}>{(p) => <Input name="amount" inputMode="decimal" required placeholder="1200" {...p} />}</Field>
+              <Field fieldKey="description" label="What was it for" required error={fe.description}>{(p) => <Textarea name="description" required rows={2} placeholder="Cab to the client site" {...p} />}</Field>
+              <Field fieldKey="receipt" label="Receipt" required={cat?.receiptRequired} error={fe.receipt} hint="PDF, JPEG or PNG up to 5 MB">{(p) => <Input type="file" name="receipt" accept="application/pdf,image/jpeg,image/png" {...p} required={p.required || cat?.receiptRequired} />}</Field>
+              <FormExtraInputs extras={rules.extras} values={extra} onChange={setExtra} errors={fe} className="grid gap-4" />
+              </FormFieldRules>
               <Button type="submit" loading={pending} disabled={!categories.length}>Submit claim</Button>
             </form>
           </CardBody>

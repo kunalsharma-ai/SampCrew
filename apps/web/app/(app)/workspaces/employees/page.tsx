@@ -1,7 +1,7 @@
 import type { EmployeeWorkspaceRow, HrWorkspaceCard } from '@crew/contracts';
 import { Badge, Card, PageHeader, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import type { Me } from '@/lib/types';
 import { superOnly, WorkspacesTabs } from '../guard';

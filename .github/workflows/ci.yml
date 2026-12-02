@@ -130,6 +130,7 @@ jobs:
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
           pnpm e2e:workspace
           pnpm e2e:mobile-workspace
+          pnpm e2e:profile-changes
       - name: Requests, leave application, menu, My Day and corner chat end-to-end flow
         # On a fresh demo workspace: the flow raises and decides requests, books leave and starts chats.
         run: |
@@ -138,6 +139,25 @@ jobs:
           node apps/api/dist/main.js > api.log 2>&1 &
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
           pnpm e2e:requests
+      - name: Admin Control Centre end-to-end flow (Super Workspace manages, hands areas to HR, request types, dashboard cards)
+        # On a fresh demo workspace: the flow deletes and brings back a request type and designs the dashboard cards.
+        run: |
+          pkill -f "dist/main.js" || true
+          pnpm db:reset
+          node apps/api/dist/main.js > api.log 2>&1 &
+          npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
+          pnpm e2e:control-centre
+          pnpm e2e:org-hierarchy
+          pnpm e2e:employee-filters
+          pnpm e2e:hr-policies
+      - name: Access sync end-to-end flow (a change reaches open screens below without a reload; Sync status)
+        # On a fresh demo workspace: HR switches Announcements off and on for Employee Workspace.
+        run: |
+          pkill -f "dist/main.js" || true
+          pnpm db:reset
+          node apps/api/dist/main.js > api.log 2>&1 &
+          npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
+          pnpm e2e:access-sync
       - name: Workspace redesign end-to-end flow (WFH form, approved-request email, Leave Management, Team Status, My Day)
         # On a fresh demo workspace: the flow raises and approves a request and queues its approved-request email.
         run: |
@@ -146,7 +166,7 @@ jobs:
           node apps/api/dist/main.js > api.log 2>&1 &
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
           pnpm e2e:workspace-redesign
-      - name: Issue 102 end-to-end flow (menu management, no self notices, Requests & leave for HR, master data)
+      - name: Issue 102 and rich announcements end-to-end flows (menus, Requests & leave for HR, Diwali post with email)
         # On a fresh demo workspace: the flow changes the menus and puts them back, and raises a request.
         run: |
           pkill -f "dist/main.js" || true
@@ -154,6 +174,7 @@ jobs:
           node apps/api/dist/main.js > api.log 2>&1 &
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
           pnpm e2e:feedback-102
+          pnpm e2e:rich-announcements
       - name: Role-based Home and notification center end-to-end flow
         # On a fresh demo workspace: the flow punches the operator in and out, assigns a course and adds an HR Workspace.
         run: |
@@ -197,6 +218,22 @@ jobs:
           node apps/api/dist/main.js > api.log 2>&1 &
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
           pnpm e2e:work-schedule
+      - name: Holiday calendar and dashboard greetings end-to-end flow
+        # On a fresh demo workspace: the flow marks today and tomorrow as a holiday and changes who may mark days.
+        run: |
+          pkill -f "dist/main.js" || true
+          pnpm db:reset
+          node apps/api/dist/main.js > api.log 2>&1 &
+          npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
+          pnpm e2e:holiday-calendar
+      - name: Attendance calendar, weekly off and Update my location end-to-end flow
+        # On a fresh demo workspace: the flow changes the company weekly off and adds an HR Workspace with its own.
+        run: |
+          pkill -f "dist/main.js" || true
+          pnpm db:reset
+          node apps/api/dist/main.js > api.log 2>&1 &
+          npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
+          pnpm e2e:attendance-calendar
       - name: Form management, Leave page order, attendance report templates and server clock end-to-end flow (issue #91)
         # On a fresh demo workspace: the flow changes the Leave request and Add Employee forms and adds custom fields.
         run: |
@@ -229,6 +266,22 @@ jobs:
           node apps/api/dist/main.js > api.log 2>&1 &
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
           pnpm e2e:data-import
+      - name: Add Employee end-to-end flow
+        # On a fresh demo workspace: salary components, the seven-section Add employee with an invitation, the import checks and bulk invitations.
+        run: |
+          pkill -f "dist/main.js" || true
+          pnpm db:reset
+          node apps/api/dist/main.js > api.log 2>&1 &
+          npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
+          pnpm e2e:add-employee
+      - name: My Salary and payroll end-to-end flow
+        # On a fresh demo workspace: sample salaries, a month through every review stage, payslip PDF and email, payment, policy and reports.
+        run: |
+          pkill -f "dist/main.js" || true
+          pnpm db:reset
+          node apps/api/dist/main.js > api.log 2>&1 &
+          npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
+          pnpm e2e:my-salary
       - name: Learning & Development end-to-end flow
         # On a fresh demo workspace: the flow creates an HR Workspace, changes learning permissions and publishes modules.
         run: |
@@ -265,6 +318,15 @@ jobs:
           INTEGRATIONS_ALLOW_PRIVATE_URLS=true node apps/api/dist/main.js > api.log 2>&1 &
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
           pnpm e2e:enterprise
+      - name: Email connections end-to-end flow (local stand-in mail server, no real mailbox)
+        # e2e/email-connections-flow.cjs runs a mail server on 127.0.0.1 that wants each mailbox's password; the API
+        # signs in to it only with INTEGRATIONS_ALLOW_PRIVATE_URLS (refused outside local and test).
+        run: |
+          pkill -f "dist/main.js" || true
+          pnpm db:reset
+          INTEGRATIONS_ALLOW_PRIVATE_URLS=true node apps/api/dist/main.js > api.log 2>&1 &
+          npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
+          pnpm e2e:email-connections
       - name: Phase 11 end-to-end flow (local SAML test stub, no real identity provider)
         # e2e/saml-stub.cjs runs inside the flow on 4031 and stands in for a SAML identity provider; the mobile app's
         # browser build is served on 8081 and its /sso address is allowed to receive single sign-on for this run (saved
@@ -329,6 +391,14 @@ jobs:
           node apps/api/dist/main.js > api.log 2>&1 &
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
           pnpm e2e:delete-everything
+      - name: Delete centre (one by one, ticked, all at once, employee fields) and Recently deleted restore
+        # Deletes and restores demo leave and an employee's department, so it runs on a fresh database; Web Portal is still running.
+        run: |
+          pkill -f "dist/main.js" || true
+          pnpm db:reset
+          node apps/api/dist/main.js > api.log 2>&1 &
+          npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
+          pnpm e2e:delete-centre
       - name: Feature management at every level (Console, Super Workspace, HR Workspace, Employee Workspace)
         # Enrols console admin and owner MFA, so it needs a fresh database; Web Portal and Console are still running.
         run: |
@@ -413,6 +483,15 @@ jobs:
           INTEGRATIONS_ALLOW_PRIVATE_URLS=true node apps/api/dist/main.js > api.log 2>&1 &
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login http-get://localhost:3001/login
           pnpm e2e:integration-hub
+      - name: Website Enquiries end-to-end flow (SampCrew fetches applications from a local stand-in website on 4061)
+        # The stand-in answers like the company website's read API and refuses anything but GET, so the flow also proves
+        # SampCrew never writes to the website. Loopback addresses need INTEGRATIONS_ALLOW_PRIVATE_URLS (local and test only).
+        run: |
+          pkill -f "dist/main.js" || true
+          pnpm db:reset
+          INTEGRATIONS_ALLOW_PRIVATE_URLS=true node apps/api/dist/main.js > api.log 2>&1 &
+          npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
+          pnpm e2e:website-enquiries
       - name: Billing with online payment (local Razorpay stand-in, keys typed into the Console)
         # The flow starts e2e/payments-stub.cjs on 4060 itself; no real Razorpay keys, money or network are used.
         # Needs a console admin and owner without MFA, so it runs on a fresh database.
@@ -430,6 +509,15 @@ jobs:
           node apps/api/dist/main.js > api.log 2>&1 &
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login http-get://localhost:3001/login
           pnpm e2e:superadmin
+      - name: Phone app redesign and layout audit (check-in card, live Form management and dashboard design, 4 phone sizes)
+        # On a fresh demo workspace: the flow punches in, out and breaks, and changes company settings the open phone must pick up.
+        run: |
+          pkill -f "dist/main.js" || true
+          pnpm db:reset
+          node apps/api/dist/main.js > api.log 2>&1 &
+          npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready
+          pnpm e2e:mobile-redesign
+          pnpm e2e:mobile-layout
       - name: In-app help icons (web, console and mobile; mouse, touch, keyboard, themes)
         # Needs a console admin without MFA, so it runs on a fresh database; the script serves the mobile browser build.
         run: |
@@ -446,6 +534,16 @@ jobs:
           node apps/api/dist/main.js > api.log 2>&1 &
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login http-get://localhost:3001/login
           pnpm e2e:a11y
+      - name: Text contrast in every theme (light, dark, classic, multicolor) and the header theme switch at every level
+        # On a fresh demo workspace: the flows change people's saved theme (and put it back) and add an HR Workspace
+        # without Data import, so the Employees page shows its notice.
+        run: |
+          pkill -f "dist/main.js" || true
+          pnpm db:reset
+          node apps/api/dist/main.js > api.log 2>&1 &
+          npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login http-get://localhost:3001/login
+          pnpm e2e:theme-switch
+          pnpm e2e:contrast --report contrast-report.md
       - name: Workflow load test (overlapping writes must not fail)
         # Shared CI machines vary, so the latency threshold is looser than on a dedicated machine; errors must stay under 1%.
         run: |

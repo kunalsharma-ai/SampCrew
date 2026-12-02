@@ -2,7 +2,7 @@
 import { DEFAULT_HUB_SHARE, HUB_ACTION_LABEL, type HubCatalogueItem, type HubConnectionView, type HubLogView, type HubShare } from '@crew/contracts';
 import { Alert, Badge, Button, buttonClass, Card, CardBody, CardHeader, cn, Dialog, EmptyState, Field, Input, Stat } from '@crew/ui';
 import { ArrowRight, BookOpen, Check, ExternalLink, Plug, Search, ShieldCheck } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
 import { useMfaRetry } from '@/components/mfa-step-up';
@@ -251,7 +251,7 @@ function ConnectWizard({ item, workspaces, onClose }: { item: HubCatalogueItem; 
           <ol className="flex flex-wrap gap-2 text-xs" aria-label="Steps">
             {STEPS.map((s, i) => (
               <li key={s} className={cn('flex items-center gap-1.5 rounded-full px-3 py-1', i === step ? 'bg-accent-subtle font-medium text-accent' : i < step ? 'text-success' : 'text-fg-subtle')}>
-                <span className={cn('inline-flex size-4 items-center justify-center rounded-full text-[0.625rem]', i < step ? 'bg-success text-white' : 'border border-current')}>{i < step ? '✓' : i + 1}</span>{s}
+                <span className={cn('inline-flex size-4 items-center justify-center rounded-full text-[0.625rem]', i < step ? 'bg-success text-on-success' : 'border border-current')}>{i < step ? '✓' : i + 1}</span>{s}
               </li>
             ))}
           </ol>

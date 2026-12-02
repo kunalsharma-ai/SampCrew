@@ -6,7 +6,7 @@ import { useRef, useState } from 'react';
 export interface UploadedFile { id: string; name: string; type: string; size: number }
 
 /** Sends one file to the learning library through the web server (never straight to the API). */
-export async function uploadLearningFile(file: File, purpose: 'content' | 'submission'): Promise<{ ok: true; data: UploadedFile } | { ok: false; message: string }> {
+export async function uploadLearningFile(file: File, purpose: 'content' | 'submission' | 'branding'): Promise<{ ok: true; data: UploadedFile } | { ok: false; message: string }> {
   const form = new FormData();
   form.append('file', file);
   try {
@@ -22,7 +22,7 @@ export const sizeLabel = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024)
 
 /** A button that picks a file and uploads it, showing progress and the error if it is refused. */
 export function UploadButton({ purpose, accept, label, onUploaded, testId, variant = 'secondary' }: {
-  purpose: 'content' | 'submission'; accept?: string; label: string; onUploaded: (f: UploadedFile) => void; testId?: string; variant?: 'secondary' | 'ghost' | 'primary';
+  purpose: 'content' | 'submission' | 'branding'; accept?: string; label: string; onUploaded: (f: UploadedFile) => void; testId?: string; variant?: 'secondary' | 'ghost' | 'primary';
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -60,8 +60,10 @@ export function UploadButton({ purpose, accept, label, onUploaded, testId, varia
 export const ACCEPT = {
   video: 'video/mp4,video/webm',
   audio: 'audio/mpeg,audio/mp4,audio/wav,audio/ogg,audio/webm',
-  document: 'application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain',
+  document: 'application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv,.csv,application/zip,.zip',
   presentation: 'application/pdf,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation',
   image: 'image/png,image/jpeg,image/webp',
+  /** Anything a course can hold: the "add content" box works out what it is. */
+  content: 'video/mp4,video/webm,audio/mpeg,audio/mp4,audio/wav,audio/ogg,audio/webm,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv,.csv,application/zip,.zip,text/plain,image/png,image/jpeg,image/webp',
   any: 'application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain,image/png,image/jpeg,image/webp',
 } as const;

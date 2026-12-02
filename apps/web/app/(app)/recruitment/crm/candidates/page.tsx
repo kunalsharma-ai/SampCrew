@@ -2,7 +2,7 @@ import type { SavedView } from '@crew/contracts';
 import { buttonClass } from '@crew/ui';
 import { Plus } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { redirect } from 'next/navigation';
 import { load, loadOptional } from '@/lib/api';
 import { CrmShell } from '../crm-shell';

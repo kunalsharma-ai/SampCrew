@@ -5,26 +5,28 @@ import {
   type ReportDay, type ReportInput, type ReportLeave,
 } from './index';
 
-const rule = (over: Partial<{ visible: boolean; required: boolean; label: string | null; hint: string | null; placeholder: string | null }> = {}) => ({
-  visible: true, required: false, label: null, hint: null, placeholder: null, ...over,
+const rule = (over: Partial<{ visible: boolean; required: boolean; label: string | null; hint: string | null; placeholder: string | null; deleted: boolean; info: string | null; order: number | null }> = {}) => ({
+  visible: true, required: false, label: null, hint: null, placeholder: null, deleted: false, info: null, order: null, ...over,
 });
 
 describe('issue #91: Form management covers every form', () => {
-  it('lists every form once, each with a record type', () => {
-    expect(FORMS.map((f) => f.key)).toEqual([...FORM_KEYS]);
-    for (const f of FORMS) expect(f.entity).toBeTruthy();
+  it('lists every form once, each in an area and with the levels that fill it in', () => {
+    expect(FORMS.map((f) => f.key).sort()).toEqual([...FORM_KEYS].sort());
+    for (const f of FORMS) expect(f.area && f.levels.length).toBeTruthy();
     expect(FORM_OF_ENTITY.employee).toBe('employee_profile');
     expect(FORM_OF_ENTITY.leave_request).toBe('leave_request');
     expect(formDefinition('nope')).toBeUndefined();
   });
 
-  it('Add Employee: only the first name is compulsory, every other field can be hidden or optional', () => {
+  it('Add Employee: only the first name is locked; the redesign starts the names, personal phone and both emails as required, and every other field can be hidden or optional', () => {
     const locked = EMPLOYEE_FORM_FIELDS.filter((f) => 'locked' in f && f.locked).map((f) => f.key);
     expect(locked).toEqual(['firstName']);
     const resolved = resolveEmployeeForm({ fields: {} });
-    expect(resolved.filter((f) => f.required).map((f) => f.key)).toEqual(['firstName']);
+    expect(resolved.filter((f) => f.required).map((f) => f.key)).toEqual(['firstName', 'lastName', 'phone', 'workEmail', 'personalEmail']);
+    // Imports and other forms keep the old rule: only what the company made required.
+    expect(resolveEmployeeForm({ fields: {} }, { defaults: false }).filter((f) => f.required).map((f) => f.key)).toEqual(['firstName']);
     const def = formDefinition('add_employee')!;
-    const hideAll = Object.fromEntries(def.builtIn.filter((f) => !f.locked).map((f) => [f.key, rule({ visible: false })]));
+    const hideAll = Object.fromEntries(def.builtIn.filter((f) => !f.core).map((f) => [f.key, rule({ visible: false })]));
     expect(formRulesError(def, hideAll)).toBeNull();
     const r = resolveForm(def, hideAll);
     expect(r.filter((f) => f.visible).map((f) => f.key)).toEqual(['firstName']);
@@ -33,13 +35,16 @@ describe('issue #91: Form management covers every form', () => {
   it('the joining date, legal entity and employment type say what is used when hidden', () => {
     const def = formDefinition('add_employee')!;
     const fb = Object.fromEntries(def.builtIn.filter((f) => f.fallback).map((f) => [f.key, f.fallback]));
-    expect(fb).toEqual({ dateOfJoining: 'Today', legalEntityId: 'The first legal entity', employmentType: 'Full time' });
+    expect(fb).toMatchObject({ dateOfJoining: 'Today', legalEntityId: 'The first legal entity', employmentType: 'Full time' });
   });
 
-  it('with no rules, no field is reported missing (the first name is checked by the record schema itself)', () => {
-    expect(missingEmployeeFields({ firstName: 'Asha' }, { fields: {} })).toEqual({});
-    expect(missingEmployeeFields({}, { fields: {} })).toEqual({});
-    expect(missingEmployeeFields({}, { fields: { phone: rule({ required: true }) } })).toEqual({ phone: 'Phone is required' });
+  it('with no rules and no defaults, no field is reported missing (the first name is checked by the record schema itself)', () => {
+    const plain = { defaults: false };
+    expect(missingEmployeeFields({ firstName: 'Asha' }, { fields: {} }, plain)).toEqual({});
+    expect(missingEmployeeFields({}, { fields: {} }, plain)).toEqual({});
+    expect(missingEmployeeFields({}, { fields: { phone: rule({ required: true }) } }, plain)).toEqual({ phone: 'Personal phone number is required' });
+    expect(Object.keys(missingEmployeeFields({ firstName: 'Asha' }, { fields: {} }))).toEqual(['lastName', 'phone', 'workEmail', 'personalEmail']);
+    expect(missingEmployeeFields({ firstName: 'Asha' }, { fields: { lastName: rule({ required: false }) } })).not.toHaveProperty('lastName');
   });
 
   it('resolves label, placeholder, help line and required, and drops required on a hidden field', () => {
@@ -54,8 +59,8 @@ describe('issue #91: Form management covers every form', () => {
 
   it('refuses rules that cannot work', () => {
     const def = formDefinition('employee_profile')!;
-    expect(formRulesError(def, { firstName: rule({ visible: false }) })).toMatch(/always on the form/);
-    expect(formRulesError(def, { phone: rule({ visible: false, required: true }) })).toMatch(/cannot be hidden and required/);
+    expect(formRulesError(def, { firstName: rule({ visible: false }) })).toMatch(/stays on the form: SampCrew shows this name/);
+    expect(formRulesError(def, { phone: rule({ visible: false, required: true }) })).toMatch(/cannot be hidden or deleted and required/);
     expect(formRulesError(def, { salary: rule() })).toMatch(/no field salary/);
     expect(formRulesError(formDefinition('leave_request')!, { reason: rule({ required: true }) })).toBeNull();
   });

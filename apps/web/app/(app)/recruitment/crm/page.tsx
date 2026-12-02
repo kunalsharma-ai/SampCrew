@@ -1,7 +1,7 @@
 import { buttonClass, Card, CardBody, CardHeader, EmptyState, Stat, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { CalendarClock, Plus, UserPlus, Users } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import { CrmShell } from './crm-shell';
 import type { CrmContext, Overview } from './crm-types';

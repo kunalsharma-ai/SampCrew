@@ -92,7 +92,8 @@ const PDF = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF');
     // 1. Home.
     const e = (current = await signIn(b, 'operator2@demo.crew.local'));
     await e.getByTestId('attendance-hero').getByRole('button', { name: /^(Check in|Check out|Start break|End break|Check in again)$/ }).first().waitFor();
-    for (const t of ['This month', 'Attendance rewards', 'Attendance calendar']) await e.getByText(t, { exact: true }).first().waitFor();
+    // The attendance calendar on Home is the full-width "My attendance calendar" since the attendance redesign (#113).
+    for (const t of ['This month', 'Attendance rewards', /^(My attendance calendar|Attendance calendar)$/]) await e.getByText(t, typeof t === 'string' ? { exact: true } : undefined).first().waitFor();
     await e.getByText('Perfect attendance').first().waitFor();
     // Recent notifications, live: HR's new task for Neha is among them.
     await inBell(e, `Upload your degree certificate ${run}`);
@@ -121,13 +122,16 @@ const PDF = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF');
     await e.getByLabel(/^Account number(?! again)/).fill(account);
     await e.getByLabel('Account number again').fill(account);
     await e.getByLabel('IFSC').fill('SBIN0001234');
-    await e.getByRole('button', { name: 'Send to HR for approval' }).click();
+    // Changes wait on the profile until one Submit sends them all to HR (1 December 2026).
+    await e.getByRole('button', { name: 'Add to my changes' }).click();
+    await e.getByTestId('profile-draft').waitFor();
+    await e.getByTestId('submit-profile-changes').click();
     await e.getByText('Waiting for HR approval').first().waitFor();
     assert((await e.getByText(account).count()) === 0, 'the full account number is never shown');
     current = hr;
     await hr.goto(`${BASE}/profile/updates`);
     await hr.getByRole('link', { name: /Neha/ }).first().click();
-    await hr.getByRole('button', { name: 'Approve' }).click();
+    await hr.getByRole('button', { name: /^Approve all/ }).click();
     await hr.getByText('Approved').first().waitFor();
     current = e;
     await e.goto(`${BASE}/profile?tab=bank`);

@@ -2,7 +2,7 @@
 import { WORKSPACE_PERMISSION_LEVEL_LABEL, type WorkspacePermissionsView } from '@crew/contracts';
 import { Alert, Badge, Button, Card, Input, Select, Switch } from '@crew/ui';
 import { ChevronDown, ChevronRight, Lock, Search } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
 import { saveTemplateAction, saveWorkspacePermissionsAction } from './actions';
@@ -42,7 +42,7 @@ export function PermissionsEditor({ view, canEdit }: { view: WorkspacePermission
     setNotice({ tone: 'info', text: `${t.label} applied on screen. Press Save Changes to keep it.` });
   };
   const save = () => start(async () => {
-    const r = await saveWorkspacePermissionsAction({ level: view.level, groupId: view.groupId, permissions: switches(), template });
+    const r = await saveWorkspacePermissionsAction({ level: view.level, groupId: view.groupId, permissions: switches(), template, rev: view.rev });
     setNotice(r.ok ? { tone: 'success', text: r.message ?? 'Saved' } : { tone: 'danger', text: r.message ?? 'Could not save' });
     if (r.ok) router.refresh();
   });

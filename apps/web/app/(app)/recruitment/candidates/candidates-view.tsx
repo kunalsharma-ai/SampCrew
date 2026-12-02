@@ -2,7 +2,7 @@
 import type { SavedView, ViewState } from '@crew/contracts';
 import { Badge, Button, buttonClass, Card, type DataColumn, DataTable, EmptyState, Input, Select } from '@crew/ui';
 import { Download, Plus, Search, UserSearch } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ResourceDialog } from '@/components/resource-form';

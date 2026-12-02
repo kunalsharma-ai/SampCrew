@@ -192,7 +192,7 @@ export class MembersService {
    * the person must replace it at their first sign-in. An email that already has a SampCrew account cannot be given a
    * password by HR; that person joins through an invitation instead.
    */
-  async createLoginWithPassword(tx: TenantTx, input: z.infer<typeof inviteMemberRequest>, temporaryPassword: string): Promise<{ membershipId: string }> {
+  async createLoginWithPassword(tx: TenantTx, input: z.infer<typeof inviteMemberRequest>, temporaryPassword: string, opts: { quiet?: boolean } = {}): Promise<{ membershipId: string }> {
     const actor = requestContext.tenantActor();
     const count = await tx.collection('memberships').count({ status: { $ne: 'suspended' } });
     await this.entitlements.requireWithinLimit('max_employees', count, tx);
@@ -219,8 +219,9 @@ export class MembersService {
     });
     await writeAccess(tx, membership.id, access.level, access.constraints, actor.membershipId);
     const workspace = (await tx.collection('tenants').findOne({}))!;
-    // The password itself is never emailed: HR hands it over in person.
-    await this.notifications.queueEmail(
+    // The password itself is never emailed here: HR hands it over in person. With the Add Employee email invitation
+    // (quiet), the welcome email sent by HR carries it instead.
+    if (!opts.quiet) await this.notifications.queueEmail(
       tx,
       actor.tenantId,
       input.email,

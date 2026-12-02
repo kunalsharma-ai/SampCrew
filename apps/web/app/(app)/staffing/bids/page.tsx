@@ -2,7 +2,7 @@ import { BID_STATUSES } from '@crew/contracts';
 import { PageHeader, buttonClass } from '@crew/ui';
 import { Plus, Zap } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import { can } from '@/lib/nav';
 import type { Me } from '@/lib/types';

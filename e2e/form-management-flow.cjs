@@ -1,22 +1,22 @@
 /**
- * Issue #91 (27 Nov feedback) end to end in a real browser, against a fresh demo workspace (it changes the Leave
- * request and Add Employee forms and adds custom fields, so CI runs it in its own step after `pnpm db:reset`).
+ * Form management end to end in a real browser, against a fresh demo workspace (it changes forms and adds fields, so
+ * CI runs it in its own step after `pnpm db:reset`). Issue #91 (27 Nov) and full control (Kunal, 1 December 2026).
  *
  *   pnpm db:reset
  *   node apps/api/dist/main.js & pnpm --filter @crew/web start &
  *   node e2e/form-management-flow.cjs        (SHOTS=<dir> saves a screenshot of each screen)
  *
- * 1. Super Workspace, Form management: every form is listed; the Leave request form gets a renamed, required reason
- *    with a placeholder and a custom "Cover person" field; Add Employee hides Grade and gets a custom employee field.
- * 2. HR Workspace: the old Custom fields and Employee form links open Form management read-only, without Save.
+ * 1. Super Workspace, Form management: every form of the app is listed, by area. Add Employee: the first name says
+ *    why it stays, Grade is deleted (and listed under Deleted fields). Leave request: the reason is renamed, required,
+ *    given a placeholder and "i" text, and a custom "Cover person" field is added. Work from home: the reason is
+ *    deleted, the work location renamed and moved, and a required "Laptop tag" field is added with its "i" text.
+ * 2. Super Workspace hands Form management to the central HR Workspace; HR then edits a form; the old links open
+ *    Form management. Taken back at the end.
  * 3. HR Workspace, Add Employee: the custom employee field is on the form, Grade is not, and no leave days are asked.
- * 4. Employee Workspace, Leave: counts, then My requests (collapses and expands), then the calendar, then My leave
- *    types at the bottom; applying follows the form (required reason with its new label, the custom field), and the
- *    request is sent.
- * 5. Employee Workspace, Attendance: the export dialog offers the report templates; the Monthly Attendance Report
- *    downloads as CSV with the person's own row only.
- * 6. The clock on the home page is the server's: the attendance card shows the server time even with the browser's
- *    clock set hours off.
+ * 4. Employee Workspace, Leave: counts, My requests, calendar, My leave types; applying follows the form.
+ * 5. Employee Workspace, Work from home request: the renamed field, no reason, the added field required and saved.
+ * 6. Employee Workspace, Attendance: the report templates; the Monthly Attendance Report downloads as CSV.
+ * 7. The clock on the home page is the server's.
  * Fails on any browser error.
  */
 const path = require('node:path');
@@ -88,14 +88,34 @@ async function apiAs(email) {
   };
 }
 
-/** Adds a short text custom field from the Form management page that is open. */
+/** Waits for the auto-save of the Form management page. */
+async function saved(p) {
+  await p.getByTestId('form-save-status').filter({ hasText: 'All changes saved' }).waitFor({ timeout: 15000 }).catch((e) => fail(p, e));
+}
+
+/** Adds a short text custom field (forms of a record type: employees, leave, assets...). */
 async function addField(p, label) {
   await p.getByTestId('form-add-field').click();
   const fd = dialogOf(p);
   await fd.getByLabel('Label').fill(label);
   await fd.getByLabel('Field type').selectOption('short_text');
   await fd.getByRole('button', { name: 'Save field' }).click();
-  await p.getByRole('table', { name: 'Custom fields' }).getByText(label).waitFor({ timeout: 15000 }).catch((e) => fail(p, e));
+  await p.getByRole('list', { name: 'Custom fields' }).getByText(label).waitFor({ timeout: 15000 }).catch((e) => fail(p, e));
+}
+
+/** Opens a form from the picker. */
+async function pick(p, key, title) {
+  await p.getByTestId('form-picker').getByTestId(`form-pick-${key}`).click();
+  await p.waitForURL(new RegExp(`form=${key}`));
+  await p.getByTestId('form-current').getByText(title, { exact: false }).first().waitFor();
+}
+
+/** Renames a field in its row (saved when the box is left). */
+async function rename(p, builtIn, name) {
+  const box = p.getByLabel(`Label for ${builtIn}`, { exact: true });
+  await box.fill(name);
+  await box.press('Enter');
+  await saved(p);
 }
 
 (async () => {
@@ -113,49 +133,87 @@ async function addField(p, label) {
     const owner = await signIn(b, 'owner@demo.crew.local');
     await owner.goto(BASE + '/settings/forms');
     const picker = owner.getByTestId('form-picker');
-    for (const key of ['add_employee', 'employee_profile', 'leave_request', 'asset', 'bgv_case', 'candidate', 'client']) await picker.getByTestId(`form-pick-${key}`).waitFor();
-    await owner.getByTestId('form-current').getByRole('heading', { name: 'Add Employee form' }).waitFor();
-    // No field is required by default except the first name.
-    const firstName = owner.getByTestId('employee-form-field-firstName');
-    await firstName.getByText('Always on: a record needs it').waitFor();
-    expect(await owner.getByLabel('Require Last name').isChecked() === false, 'Last name should be optional by default');
-    expect(await owner.getByLabel('Show Work email').isEnabled(), 'Work email should be hideable');
-    await owner.getByLabel('Show Grade').uncheck();
-    await owner.getByTestId('employee-form-save').click();
-    await see(owner, 'Saved. The form shows it straight away');
+    for (const key of ['add_employee', 'employee_profile', 'leave_request', 'request_wfh', 'request_leave_cl', 'expense_claim', 'helpdesk_case', 'goal', 'asset', 'bgv_case', 'candidate', 'client']) {
+      await picker.getByTestId(`form-pick-${key}`).waitFor();
+    }
+    await owner.getByTestId('form-search').fill('home');
+    await picker.getByTestId('form-pick-request_wfh').waitFor();
+    expect(await picker.getByTestId('form-pick-asset').count() === 0, 'the search should narrow the list of forms');
+    await owner.getByTestId('form-search').fill('');
+    await owner.getByTestId('form-current').getByText('Add Employee').first().waitFor();
+    // Only the first name stays, and the page says why.
+    await owner.getByTestId('form-core-firstName').waitFor();
+    expect(await owner.getByLabel('Delete Last name', { exact: true }).count() === 1, 'Last name should be deletable');
+    expect(await owner.getByLabel('Delete First name', { exact: true }).count() === 0, 'First name must not be deletable');
+    await owner.getByLabel('Delete Grade', { exact: true }).click();
+    await owner.getByTestId('form-delete-confirm').click();
+    await saved(owner);
+    await owner.getByTestId('form-deleted').getByText('Grade').waitFor();
     await save(owner, '01-add-employee-form');
 
-    await picker.getByTestId('form-pick-employee_profile').click();
-    await owner.waitForURL(/form=employee_profile/);
-    await owner.getByTestId('form-current').getByRole('heading', { name: 'Employee profile form' }).waitFor();
+    await pick(owner, 'employee_profile', 'Employee profile');
     await addField(owner, blood);
-    ok('Super Workspace: every form listed; Add Employee hides Grade; a custom employee field added');
+    ok('Super Workspace: every form listed and searchable; Add Employee deletes Grade, keeps the first name with its reason; a custom employee field added');
 
-    await picker.getByTestId('form-pick-leave_request').click();
-    await owner.waitForURL(/form=leave_request/);
-    await owner.getByTestId('form-current').getByRole('heading', { name: 'Leave request form' }).waitFor();
-    await owner.getByLabel('Require Reason').check();
-    await owner.getByLabel('Label for Reason').fill(reason);
-    await owner.getByLabel('Placeholder for Reason').fill('For example: family function');
-    await owner.getByTestId('employee-form-save').click();
-    await see(owner, 'Saved. The form shows it straight away');
+    await pick(owner, 'leave_request', 'Leave request');
+    await owner.getByLabel('Required: Reason', { exact: true }).check();
+    await saved(owner);
+    await rename(owner, 'Reason', reason);
+    await owner.getByRole('button', { name: /^(Details|i text set) for Reason$/ }).click();
+    let d = dialogOf(owner);
+    await d.getByLabel('Placeholder for Reason').fill('For example: family function');
+    await d.getByTestId('form-info-text').fill('Your approver reads this before deciding.');
+    await d.getByTestId('form-details-save').click();
+    await saved(owner);
     await addField(owner, cover);
     await save(owner, '02-leave-request-form');
     const rules = await asOwner('GET', '/forms/leave_request');
-    expect(rules.resolved[0].required && rules.resolved[0].label === reason, `the reason rule did not save: ${JSON.stringify(rules.resolved)}`);
-    ok('Super Workspace: the Leave request form has a required, renamed reason and a custom field');
+    const r0 = rules.resolved.find((f) => f.key === 'reason');
+    expect(r0.required && r0.label === reason && r0.info === 'Your approver reads this before deciding.', `the reason rule did not save: ${JSON.stringify(rules.resolved)}`);
+    ok('Super Workspace: the Leave request reason is renamed, required, with a placeholder and "i" text; a custom field added');
 
-    // 2. HR Workspace: read-only, from the old links too.
+    await pick(owner, 'request_wfh', 'Work From Home');
+    await owner.getByLabel('Delete Reason for WFH', { exact: true }).click();
+    await owner.getByTestId('form-delete-confirm').click();
+    await saved(owner);
+    await rename(owner, 'Work location', 'Working from');
+    await owner.getByTestId('form-add-extra').click();
+    d = dialogOf(owner);
+    await d.getByTestId('form-extra-label').fill('Laptop tag');
+    await d.getByTestId('form-extra-info').fill('The asset tag on the laptop you take home.');
+    await d.getByTestId('form-extra-required').check();
+    await d.getByTestId('form-extra-save').click();
+    await saved(owner);
+    await owner.getByTestId('form-extras-card').getByText('Added field').first().waitFor();
+    await owner.getByTestId('form-preview').click();
+    const preview = owner.getByTestId('form-preview-body');
+    await preview.getByText('Laptop tag').waitFor();
+    expect(await preview.getByText('Reason for WFH').count() === 0, 'the deleted reason still shows in the preview');
+    await save(owner, '03-wfh-preview');
+    await owner.keyboard.press('Escape');
+    const wfhRules = await asOwner('GET', '/forms/request_wfh');
+    expect(wfhRules.resolved.find((f) => f.key === 'reason').deleted, 'the WFH reason is not deleted');
+    expect(wfhRules.extras.some((x) => x.label === 'Laptop tag' && x.required && !x.deleted), 'the Laptop tag field did not save');
+    ok('Super Workspace: the Work from home form drops its reason, renames the location and gets a required added field');
+
+    // 2. Hand Form management to the central HR Workspace.
     const hr = await signIn(b, 'hr.admin@demo.crew.local');
-    await hr.goto(BASE + '/settings/employee-form');
-    await hr.waitForURL(/\/settings\/forms\?form=add_employee/, { timeout: 15000 }).catch((e) => fail(hr, e));
-    await see(hr, 'Only the Super Workspace sets up forms');
-    expect(await hr.getByTestId('employee-form-save').count() === 0, 'HR must not see Save on Form management');
+    await hr.goto(BASE + '/settings/forms?form=request_wfh');
+    await hr.getByTestId('form-rules').waitFor();
+    expect(await hr.getByTestId('form-add-extra').count() === 0, 'HR must not change forms before the hand-over');
+    await owner.getByTestId('form-managers').locator('summary').click();
+    const central = owner.getByTestId('form-manager-central');
+    await central.getByRole('switch').click();
+    await central.getByText('Manages forms').waitFor({ timeout: 15000 }).catch((e) => fail(owner, e));
+    await save(owner, '04-who-manages-forms');
+    await hr.reload();
+    await hr.getByTestId('form-add-extra').waitFor({ timeout: 15000 }).catch((e) => fail(hr, e));
+    await rename(hr, 'Work location', 'Working from today');
+    expect((await asOwner('GET', '/forms/request_wfh')).resolved.find((f) => f.key === 'workLocation').label === 'Working from today', 'HR could not change the form after the hand-over');
     await hr.goto(BASE + '/settings/custom-fields?entity=leave_request');
     await hr.waitForURL(/\/settings\/forms\?form=leave_request/, { timeout: 15000 }).catch((e) => fail(hr, e));
-    await hr.getByRole('table', { name: 'Custom fields' }).getByText(cover).waitFor();
-    expect(await hr.getByTestId('form-add-field').count() === 0, 'HR must not add form fields');
-    ok('HR Workspace: Form management opens read-only from the old links');
+    await hr.getByRole('list', { name: 'Custom fields' }).getByText(cover).waitFor();
+    ok('Super Workspace hands Form management to an HR Workspace, which then changes a form; old links open Form management');
 
     // 3. HR Workspace: Add Employee follows the form.
     await hr.goto(BASE + '/employees');
@@ -164,8 +222,12 @@ async function addField(p, label) {
     await hire.getByTestId('hire-custom-fields').getByText(blood).waitFor({ timeout: 15000 }).catch((e) => fail(hr, e));
     await hire.locator('input[name=firstName]').fill('Form');
     await hire.locator('input[name=lastName]').fill(`Check ${stamp}`);
+    // Add Employee asks for the personal phone and both emails by default (1 December 2026).
+    await hire.locator('input[name=phone]').fill(`+91 98222 ${String(Date.now()).slice(-5)}`);
+    await hire.locator('input[name=workEmail]').fill(`form.${stamp}@demo.crew.local`);
+    await hire.locator('input[name=personalEmail]').fill(`form.${stamp}@gmail.example`);
     await hire.getByRole('button', { name: 'Next: Employment' }).click();
-    await hire.locator('h3', { hasText: 'Employment' }).waitFor();
+    await hire.locator('h3', { hasText: 'Employment' }).waitFor().catch((e) => fail(hr, e));
     expect(await hire.locator('input[name=grade]').count() === 0, 'Grade is hidden on Add Employee but still shown');
     expect(await hire.getByTestId('hire-leave').count() === 0, 'the registration form still asks for leave days');
     await hire.locator('[data-testid=hire-leave-rules], [data-testid=hire-leave-later]').first().waitFor();
@@ -185,7 +247,7 @@ async function addField(p, label) {
     ok('Employee Workspace: counts, My requests, calendar, then My leave types at the bottom');
 
     await op.getByTestId('leave-calendar').locator(`button[data-date="${day}"]`).click();
-    let d = dialogOf(op);
+    d = dialogOf(op);
     const optionOf = (name) => d.locator('select[name=leaveTypeId]').evaluate((el, n) => [...el.options].find((o) => o.text.startsWith(n))?.value, name);
     await d.locator('select[name=leaveTypeId]').selectOption(await optionOf('Casual Leave'));
     await d.getByText(reason).waitFor();
@@ -213,7 +275,26 @@ async function addField(p, label) {
     await requests.getByText('Family function').first().waitFor();
     ok('Employee Workspace: My requests collapses and expands');
 
-    // 5. Employee Workspace: report templates in the export dialog.
+    // 5. Employee Workspace: the Work from home request follows its form.
+    await op.goto(BASE + '/requests/new?kind=wfh');
+    await op.getByText('Working from today').first().waitFor({ timeout: 15000 }).catch((e) => fail(op, e));
+    expect(await op.getByTestId('reason').count() === 0, 'the deleted reason is still on the Work from home form');
+    const laptop = op.locator('[data-extra=x_laptop_tag]');
+    await laptop.waitFor();
+    await op.getByTestId('work-location').fill('Home, Sector 62 Noida');
+    // The added field is required: Submit waits for it.
+    expect(await op.getByTestId('send-request').isDisabled(), 'Submit should wait for the required Laptop tag');
+    await laptop.fill(`LT-${stamp}`);
+    expect(await op.getByTestId('send-request').isEnabled(), 'Submit should be on once the Laptop tag is filled in');
+    await save(op, '05-wfh-request');
+    await op.getByTestId('send-request').click();
+    await op.waitForURL(/\/requests\/[0-9a-f-]{36}\?sent=1/, { timeout: 20000 }).catch((e) => fail(op, e));
+    await op.getByText(`LT-${stamp}`).first().waitFor();
+    const laptopValue = await db.collection('form_values').findOne({ form_key: 'request_wfh', 'values.x_laptop_tag': `LT-${stamp}` });
+    expect(laptopValue, 'the Laptop tag was not saved with the request');
+    ok('Employee Workspace: the Work from home form has the renamed field, no reason, and the required added field saved with the request');
+
+    // 6. Employee Workspace: report templates in the export dialog.
     await op.goto(BASE + '/attendance');
     await op.getByRole('button', { name: 'Export my attendance' }).click();
     const ed = op.getByTestId('attendance-export-dialog');
@@ -232,7 +313,7 @@ async function addField(p, label) {
     expect(lines.slice(2, -1).length === 1, `an Employee Workspace export should hold only their own row: ${lines.length}`);
     ok('Employee Workspace: the export dialog offers the report templates; the Monthly Attendance Report downloads with their own row');
 
-    // 6. The server clock: the browser's clock is four hours off, the home page still shows the server's time.
+    // 7. The server clock: the browser's clock is four hours off, the home page still shows the server's time.
     const skewed = await signIn(b, 'operator2@demo.crew.local');
     await skewed.clock.install({ time: new Date(Date.now() - 4 * 3600_000) });
     await skewed.goto(BASE + '/');
@@ -249,7 +330,8 @@ async function addField(p, label) {
     console.log('form management flow passed');
   } finally {
     // Leave the demo workspace as it was for anyone running flows after this one.
-    await asOwner('PUT', '/forms/leave_request', { fields: {} }).catch(() => {});
+    await asOwner('PUT', '/forms/managers', { groupId: 'central', on: false }).catch((e) => console.log(`cleanup: ${e.message}`));
+    for (const key of ['leave_request', 'request_wfh']) await asOwner('PUT', `/forms/${key}`, { fields: {}, extras: [] }).catch((e) => console.log(`cleanup: ${e.message}`));
     await asOwner('PUT', '/forms/add_employee', { workEmailDomains: [], enforceWorkEmailDomain: false, fields: {} }).catch(() => {});
     for (const label of [cover, blood]) {
       const f = await db.collection('custom_fields').findOne({ label });

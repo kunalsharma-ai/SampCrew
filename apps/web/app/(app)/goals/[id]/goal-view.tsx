@@ -1,7 +1,7 @@
 'use client';
 import { Alert, Badge, Button, Card, CardBody, CardHeader, EmptyState, Field, Input, Select, Textarea } from '@crew/ui';
 import { History, Pencil } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useRunner } from '../../recruitment/use-runner';
@@ -11,6 +11,8 @@ import { Progress } from '../../talent/progress';
 import type { Alignable, GoalDetail } from '../../talent/types';
 import { GoalDialog } from '../goal-form';
 import { DeleteRecordButton } from '@/components/delete-record-button';
+import { FormExtraValues } from '@/components/form-extras';
+import { PersonTags } from '@/components/person-tags';
 
 export function GoalView({ goal, alignable }: { goal: GoalDetail; alignable: Alignable[] }) {
   const router = useRouter();
@@ -39,6 +41,7 @@ export function GoalView({ goal, alignable }: { goal: GoalDetail; alignable: Ali
           />
           <CardBody className="grid gap-4">
             <Progress label="Goal progress" value={goal.progress} />
+            <FormExtraValues items={goal.formExtras} />
             {goal.keyResults.length > 0 && (
               <ul className="grid gap-3">
                 {goal.keyResults.map((k) => (
@@ -138,7 +141,7 @@ export function GoalView({ goal, alignable }: { goal: GoalDetail; alignable: Ali
                   {goal.children.map((c) => (
                     <div key={c.id}>
                       <Link className="font-medium text-accent hover:underline" href={`/goals/${c.id}`}>{c.title}</Link>
-                      <div className="text-xs text-fg-muted">{c.employeeName} · {GOAL_STATUS[c.status]}</div>
+                      <div className="text-xs text-fg-muted">{c.employeeName}<PersonTags name={c.employeeName} className="ml-1.5" /> · {GOAL_STATUS[c.status]}</div>
                       <Progress label="Progress at this check-in" value={c.progress} />
                     </div>
                   ))}

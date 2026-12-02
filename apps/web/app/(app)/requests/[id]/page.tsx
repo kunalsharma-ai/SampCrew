@@ -3,12 +3,13 @@ import { REQUEST_CORRECTION_LABELS, REQUEST_FORM_PROFILES, REQUEST_WORKFLOW_LABE
 import { Alert, Avatar, cn } from '@crew/ui';
 import { ArrowLeft, ArrowRight, Check, Clock3, Eye, Paperclip, X } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import { KindTile, StatusChip } from '../kind-visual';
 import { at, EVENT, Progress } from '../request-timeline';
 import { EmailApprovalButton, EmailStatusChip } from '../approvals/email-approval';
 import { AddComment, CancelApprovedLeave, CancelRequest, DecisionBar, LiveRefresh, ResubmitRequest } from './request-actions';
+import { PersonTags } from '@/components/person-tags';
 
 export const metadata: Metadata = { title: 'Request' };
 
@@ -67,7 +68,7 @@ export default async function RequestPage({ params, searchParams }: { params: Pr
               <Item label="Request ID" value={<span className="font-mono">{r.ref}</span>} />
               <Item label="Type" value={r.kindLabel} />
               <Item label="When" value={r.when} />
-              <Item label="Employee" value={`${p.name}${p.employeeCode ? ` (${p.employeeCode})` : ''}`} />
+              <Item label="Employee" value={<span className="inline-flex flex-wrap items-center gap-1.5">{`${p.name}${p.employeeCode ? ` (${p.employeeCode})` : ''}`}<PersonTags membershipId={p.membershipId} name={p.name} /></span>} />
               <Item label="Designation" value={p.designation ?? '—'} />
               <Item label="Department" value={p.department ?? '—'} />
               <Item label="Workspace" value={[p.levelLabel, p.workspace].filter(Boolean).join(', ')} />
@@ -83,7 +84,8 @@ export default async function RequestPage({ params, searchParams }: { params: Pr
               {r.leave?.contactDuringLeave && <Item label="Contact while on leave" value={r.leave.contactDuringLeave} />}
               {r.leave?.handoverTo && <Item label="Handover details" value={r.leave.handoverTo} />}
               {r.cancelsLeave && <Item label="Cancels leave" value={`${r.cancelsLeave.ref}, ${r.cancelsLeave.when}`} />}
-              <div className="sm:col-span-2 lg:col-span-3"><dt className="text-xs text-fg-subtle">Reason</dt><dd className="mt-0.5 whitespace-pre-line break-words font-medium text-fg">{r.reason}</dd></div>
+              {(r.formExtras ?? []).map((x) => <Item key={x.key} label={x.label} value={x.value} />)}
+              {r.reason && <div className="sm:col-span-2 lg:col-span-3"><dt className="text-xs text-fg-subtle">Reason</dt><dd className="mt-0.5 whitespace-pre-line break-words font-medium text-fg">{r.reason}</dd></div>}
               {r.details.remarks && <div className="sm:col-span-2 lg:col-span-3"><dt className="text-xs text-fg-subtle">Additional remarks</dt><dd className="mt-0.5 whitespace-pre-line break-words text-fg">{r.details.remarks}</dd></div>}
               {r.cancelReason && <div className="sm:col-span-2 lg:col-span-3"><dt className="text-xs text-fg-subtle">Why it was cancelled</dt><dd className="font-medium">{r.cancelReason}</dd></div>}
             </dl>
@@ -135,6 +137,7 @@ export default async function RequestPage({ params, searchParams }: { params: Pr
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="truncate text-[0.8125rem] font-semibold text-fg">{a.name}</span>
+                      <PersonTags membershipId={a.membershipId} name={a.name} />
                       <StatusChip status={a.status} />
                     </div>
                     <div className="truncate text-[0.6875rem] text-fg-muted">{a.part === 'primary' ? 'Primary approver' : 'Additional approver'} · {[a.levelLabel, a.designation].filter(Boolean).join(' · ')}{a.decidedAt ? ` · ${at(a.decidedAt)}` : ''}</div>

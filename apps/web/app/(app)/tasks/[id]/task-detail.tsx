@@ -1,13 +1,14 @@
 'use client';
 import { Alert, Button, Card, CardHeader, Dialog, Field, Textarea } from '@crew/ui';
 import { Download, FileUp } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import type { ActionResult } from '@/lib/api';
 import type { WorkTaskDetail } from '@/lib/types';
 import { seenTaskAction, taskProgressAction, taskReviewAction, uploadTaskDocumentAction, verifyTaskDocumentAction } from '../actions';
 import { fmtDate, KIND_LABEL, PriorityBadge, StatusBadge, VerificationBadge } from '../task-ui';
+import { PersonTags } from '@/components/person-tags';
 
 const ACTION_LABEL: Record<string, string> = {
   assigned: 'Assigned', edited: 'Edited', progress: 'Progress updated', acknowledged: 'Acknowledged', accepted: 'Accepted', reopened: 'Reopened', cancelled: 'Cancelled',
@@ -88,8 +89,8 @@ export function TaskDetail({ task }: { task: WorkTaskDetail }) {
             {task.description ? <p className="whitespace-pre-wrap text-sm text-fg">{task.description}</p> : <p className="text-sm text-fg-muted">No description.</p>}
             <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
               <div><dt className="text-xs text-fg-subtle">Type</dt><dd>{task.category === 'hr' ? 'HR task' : 'Manager task'} · {KIND_LABEL[task.kind]}</dd></div>
-              <div><dt className="text-xs text-fg-subtle">For</dt><dd>{task.employeeName}{task.employeeCode ? ` (${task.employeeCode})` : ''}</dd></div>
-              <div><dt className="text-xs text-fg-subtle">Assigned by</dt><dd>{task.assignedBy ?? '—'} on {fmtDate(task.assignedAt)}</dd></div>
+              <div><dt className="text-xs text-fg-subtle">For</dt><dd>{task.employeeName}<PersonTags employeeId={task.employeeId} name={task.employeeName} className="ml-1.5" />{task.employeeCode ? ` (${task.employeeCode})` : ''}</dd></div>
+              <div><dt className="text-xs text-fg-subtle">Assigned by</dt><dd>{task.assignedBy ?? '—'}{task.assignedBy && <PersonTags name={task.assignedBy} className="ml-1.5" />} on {fmtDate(task.assignedAt)}</dd></div>
               <div><dt className="text-xs text-fg-subtle">Due</dt><dd className={task.overdue ? 'font-medium text-danger' : ''}>{task.dueOn ? fmtDate(task.dueOn) : 'No due date'}</dd></div>
               {task.completedAt && <div><dt className="text-xs text-fg-subtle">Completed</dt><dd>{fmtDate(task.completedAt)}</dd></div>}
               {task.employeeRemarks && <div className="sm:col-span-2"><dt className="text-xs text-fg-subtle">Employee remarks</dt><dd className="whitespace-pre-wrap">{task.employeeRemarks}</dd></div>}

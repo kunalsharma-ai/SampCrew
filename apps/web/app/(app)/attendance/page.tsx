@@ -1,10 +1,11 @@
-import type { AttendanceOverview, AttendanceRecordRow, Paged, ScheduleCalendarDay } from '@crew/contracts';
-import { ScheduleCalendar } from '@/components/schedule-calendar';
+import type { AttendanceCalendarMonth, AttendanceOverview, AttendanceRecordRow, Paged } from '@crew/contracts';
+import { AttendanceCalendar } from '@/components/attendance-calendar/attendance-calendar';
+import { TeamAttendanceCalendar, type TeamCalendarMonth } from '@/components/attendance-calendar/team-calendar';
 import { Alert, Card, CardHeader, EmptyState, PageHeader, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { CalendarDays } from 'lucide-react';
 import type { Metadata } from 'next';
 import { ModuleNotices } from '@/components/module-notices';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { currentWorkView } from '@/lib/work-view';
 import { ApiError, api, load } from '@/lib/api';
 import { allowed, ModuleOverview } from '@/components/module-overview';
@@ -20,12 +21,13 @@ import { BucketBadge, ExportButton, Pager, PercentRing, PeriodBar, pct, periodQu
 
 export const metadata: Metadata = { title: 'Attendance' };
 
-/** A person's planned month (holidays, weekly offs, WFH, special working days), as HR's schedule page shows it (issue #93). */
-async function scheduleMonth(month: string, employeeId?: string) {
-  const { from, to } = monthBounds(month);
-  return api<{ employeeId: string; days: ScheduleCalendarDay[] }>(`/attendance/schedules/calendar?from=${from}&to=${to}${employeeId ? `&employeeId=${employeeId}` : ''}`).catch(() => null);
+/**
+ * A person's month on the attendance calendar (1 December 2026): check-in and check-out, hours against the target,
+ * breaks, holidays, festivals and weekly offs, each day in its colour.
+ */
+async function calendarMonth(month: string, employeeId?: string) {
+  return api<AttendanceCalendarMonth>(`/attendance/calendar?month=${month}${employeeId ? `&employeeId=${employeeId}` : ''}`).catch(() => null);
 }
-const statusesOf = (m: AttendanceMonth | null) => (m ? Object.fromEntries(m.days.map((d) => [d.workDate, d.status])) : undefined);
 const monthTitle = (m: string) => new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${m}-01T00:00:00Z`));
 
 type Search = { month?: string; employeeId?: string; period?: string; from?: string; to?: string; page?: string };
@@ -36,7 +38,7 @@ async function OtherPerson({ me, sp }: { me: Me; sp: Search }) {
   const { from, to } = monthBounds(month);
   const data = await load<AttendanceMonth>(`/attendance/days?from=${from}&to=${to}&employeeId=${sp.employeeId}`);
   const late = await api<LateMonth>(`/attendance/late/month?month=${month}&employeeId=${data.employee.id}`).catch(() => null);
-  const schedule = await scheduleMonth(month, data.employee.id);
+  const calendar = await calendarMonth(month, data.employee.id);
   return (
     <>
       <PageHeader
@@ -51,7 +53,7 @@ async function OtherPerson({ me, sp }: { me: Me; sp: Search }) {
         <Tile label="Absent" value={data.totals?.absent ?? data.summary.absent} tone="danger" />
       </div>
       <div className="grid gap-6">
-        {schedule && <ScheduleCalendar days={schedule.days} statuses={statusesOf(data)} today={todayIn(me.tenant.timezone)} title={`Calendar: ${monthTitle(month)}`} description="Holidays, weekly offs, work from home and special working days, with each past day's attendance. The same calendar the person sees." />}
+        {calendar && <AttendanceCalendar data={calendar} title={`Calendar: ${monthTitle(month)}`} monthLink={`/attendance?employeeId=${data.employee.id}&month={month}`} dayLink={`/attendance/day/${data.employee.id}/{date}`} description="Each day with check-in and check-out, hours against the target, breaks, and its colour. Tap a day for its details and location. The same calendar the person sees." />}
         {late && <LateSummary data={late} own={false} />}
         <MonthView data={data} month={month} own={false} canClaimFor={can(me, 'attendance:correct')} />
       </div>
@@ -88,7 +90,8 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
   const late = showOwn && !noRecord && o.me ? await api<LateMonth>(`/attendance/late/month?month=${(month ?? period.to).slice(0, 7)}&employeeId=${o.me.employeeId}`).catch(() => null) : null;
   const level = caps.level === 'super' ? 'Super Workspace' : caps.level === 'hr' ? 'HR Workspace' : 'Employee Workspace';
   const calMonth = (month ?? period.to).slice(0, 7);
-  const schedule = showOwn && !noRecord && o.me ? await scheduleMonth(calMonth) : null;
+  const calendar = showOwn && !noRecord && o.me ? await calendarMonth(calMonth) : null;
+  const teamCal = showTeam ? await api<TeamCalendarMonth>(`/attendance/calendar/team?month=${calMonth}`).catch(() => null) : null;
   const notices = await api<{ notices: { key: string; label: string; description: string; enabled: boolean }[] }>('/attendance/work-mode/notices').catch(() => null);
 
   return (
@@ -126,7 +129,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
           </Card>
         )}
         {today && <TodayCard today={today} />}
-        {schedule && <ScheduleCalendar days={schedule.days} statuses={statusesOf(monthData)} today={todayIn(me.tenant.timezone)} testId="my-schedule-calendar" title={`My calendar: ${monthTitle(calMonth)}`} description="Your holidays, weekly offs, work from home and special working days, set by HR, with your attendance on past days." />}
+        {calendar && <AttendanceCalendar data={calendar} testId="my-attendance-calendar" title={`My calendar: ${monthTitle(calMonth)}`} monthLink="/attendance?month={month}" dayLink={`/attendance/day/${calendar.employee.id}/{date}`} description="Every day with your check-in and check-out, hours against your target, breaks, holidays, festivals and weekly offs. Tap a day for everything about it." />}
         {late && <LateSummary data={late} own />}
         {monthData && month && <MonthView data={monthData} month={month} own canClaimFor={false} />}
         {history && (
@@ -176,6 +179,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
             <Tile label="On leave today" value={o.cards.onLeaveToday} tone="info" />
             <Tile label="Not counted today" value={o.cards.notCountedToday} />
           </div>
+          {teamCal && <TeamAttendanceCalendar data={teamCal} monthLink={`/attendance?view=workforce&month={month}`} />}
           <Card>
             <CardHeader title="Attendance trend" description="Each bar is one day's attendance percentage for everyone you can see." />
             <TrendChart points={o.trend} />
@@ -198,6 +202,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
             { label: 'One day', href: '/attendance/team', icon: 'users-round', permission: 'attendance:read' },
             { label: 'Missing punches', href: '/attendance/team?status=missing_punch', icon: 'clock', permission: 'attendance:read' },
             { label: 'Late coming & penalties', href: '/attendance/late', icon: 'alarm-clock', permission: 'attendance:approve' },
+            { label: 'Weekly off', href: '/attendance/weekly-off', icon: 'calendar-off', permission: 'attendance:read' },
             { label: 'Work schedule & holidays', href: '/attendance/schedule', icon: 'calendar', permission: 'shifts:manage' },
             { label: 'Shifts', href: '/shifts', icon: 'calendar-clock', permission: 'shifts:read', feature: 'shift_scheduling' },
             { label: 'Attendance settings', href: '/settings/attendance', icon: 'timer', permission: 'attendance:configure' },

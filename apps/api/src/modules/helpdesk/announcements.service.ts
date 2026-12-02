@@ -1,14 +1,19 @@
 import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
-import { ANNOUNCEMENT_CATEGORY_LABELS, EMPTY_AUDIENCE, htmlToText, type AnnouncementCategory, type AnnouncementInput, type AnnouncementPriority, type AudienceInput } from '@crew/contracts';
+import {
+  ANNOUNCEMENT_CATEGORY_LABELS, ANNOUNCEMENT_TEMPLATES, EMPTY_AUDIENCE, htmlToText, postImageIds, type AnnouncementCategory, type AnnouncementInput, type AnnouncementPriority,
+  type AnnouncementTemplateInput, type AnnouncementTheme, type AudienceInput,
+} from '@crew/contracts';
 import { AuditService } from '../../platform/audit/audit.service';
 import { AuthzService } from '../../platform/authz/authz.service';
 import { hasPermission } from '../../platform/authz/policy';
 import { APP_CONFIG, type AppConfig } from '../../platform/config/config';
-import { MongoService as DatabaseService, type TenantTx } from '../../platform/database/mongo.service';
+import { MongoService as DatabaseService, type TenantTx, usersTable } from '../../platform/database/mongo.service';
 import { Errors } from '../../platform/http/errors';
 import { NotificationService } from '../../platform/notify/notification.service';
 import { StorageService } from '../../platform/storage/storage.service';
-import { describeAudience, resolveAudience, safeHtml } from '../communication/audience';
+import { describeAudience, resolveAudience } from '../communication/audience';
+import { postEmail } from './announcement-email';
+import { safePostHtml } from './post-html';
 import { displayName, fieldById, memberNames } from '../employees/employee-view';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -21,6 +26,13 @@ const NOTICE_PRIORITY: Record<AnnouncementPriority, 'normal' | 'high' | 'urgent'
 const PRIORITY_RANK: Record<string, number> = { urgent: 2, important: 1, normal: 0 };
 /** HR can remind people who have not acknowledged at most this often. */
 const REMIND_EVERY_MS = 60 * 60 * 1000;
+/** Pictures shown in a post (cover and body): what can be uploaded as one. */
+const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+/** Attachments up to this much in all go inside the email; bigger sets are linked to the post instead. */
+const EMAIL_ATTACH_MAX_BYTES = 15 * 1024 * 1024;
+/** How long the picture links in an answer last (the phone app shows pictures with them). */
+const MEDIA_LINK_SECONDS = 3600;
+type Signer = (fileId: string) => string;
 
 const asAudience = (a: Doc | null | undefined): AudienceInput | null => (a ? { ...EMPTY_AUDIENCE, ...a } : null);
 const link = (id: string) => `/announcements/${id}`;
@@ -84,14 +96,14 @@ async function placementOf(tx: TenantTx, s: Subject): Promise<Doc | null> {
 }
 
 /** Announcements as the API shows them, with the audience, files and the publisher by name. */
-async function views(tx: TenantTx, docs: Doc[]): Promise<Doc[]> {
+async function views(tx: TenantTx, docs: Doc[], sign?: Signer): Promise<Doc[]> {
   const [entities, departments, locations, people] = await Promise.all([
     fieldById(tx, 'legal_entities', docs.map((a) => a.legal_entity_id)),
     fieldById(tx, 'departments', docs.map((a) => a.department_id)),
     fieldById(tx, 'locations', docs.map((a) => a.location_id)),
     memberNames(tx, docs.flatMap((a) => [a.published_by_membership_id, a.edited_by_membership_id, a.scheduled_by_membership_id])),
   ]);
-  const fileIds = [...new Set(docs.flatMap((a) => (a.file_ids as string[] | undefined) ?? []))];
+  const fileIds = [...new Set(docs.flatMap((a) => [...((a.file_ids as string[] | undefined) ?? []), ...(a.cover_file_id ? [a.cover_file_id as string] : [])]))];
   const fileRows = fileIds.length ? await tx.collection('comm_files').find({ id: { $in: fileIds } }, { projection: { name: 1, type: 1, size: 1 } }) : [];
   const files = new Map(fileRows.map((f) => [f.id as string, { id: f.id as string, name: f.name as string, type: f.type as string, size: f.size as number, href: `/announcement-files/${f.id}` }]));
   const out: Doc[] = [];
@@ -99,7 +111,12 @@ async function views(tx: TenantTx, docs: Doc[]): Promise<Doc[]> {
     const audience = asAudience(a.audience);
     const parts = [audience ? await describeAudience(tx, audience) : null, entities.get(a.legal_entity_id), departments.get(a.department_id), locations.get(a.location_id)].filter(Boolean);
     out.push({
-      id: a.id, title: a.title, body: a.body, html: a.body_html ?? null, audience, audienceLabel: !audience && parts.length === 0 ? 'Everyone' : parts.join(' · '),
+      id: a.id, title: a.title, summary: a.summary ?? '', body: a.body, html: a.body_html ?? null, audience,
+      theme: (a.theme ?? 'none') as AnnouncementTheme,
+      cover: a.cover_file_id ? (files.get(a.cover_file_id) ?? null) : null,
+      // Short signed links for the cover and the pictures in the body (the phone app shows them; the Web Portal uses href).
+      media: sign ? Object.fromEntries([...(a.cover_file_id ? [a.cover_file_id as string] : []), ...((a.image_ids as string[] | undefined) ?? [])].map((f) => [f, sign(f)])) : {},
+      sendEmail: !!a.send_email, emailedAt: a.emailed_at ?? null, emailedVersion: a.emailed_version ?? null, audienceLabel: !audience && parts.length === 0 ? 'Everyone' : parts.join(' · '),
       legalEntityId: a.legal_entity_id ?? null, legalEntityName: entities.get(a.legal_entity_id) ?? null,
       departmentId: a.department_id ?? null, departmentName: departments.get(a.department_id) ?? null, locationId: a.location_id ?? null,
       locationName: locations.get(a.location_id) ?? null, requiresAck: a.requires_ack, pinned: a.pinned, status: a.status,
@@ -114,6 +131,15 @@ async function views(tx: TenantTx, docs: Doc[]): Promise<Doc[]> {
     });
   }
   return out;
+}
+
+/** The cover must be an uploaded picture, and every picture in the body must be one too. */
+async function checkPictures(tx: TenantTx, coverFileId: string | null | undefined, html: string | null | undefined) {
+  const ids = [...new Set([...(coverFileId ? [coverFileId] : []), ...postImageIds(html ? safePostHtml(html) : null)])];
+  if (!ids.length) return;
+  const rows = await tx.collection('comm_files').find({ id: { $in: ids } }, { projection: { type: 1 } });
+  if (rows.length !== ids.length) throw Errors.badRequest('unknown_file', 'A picture is missing; add it again');
+  if (rows.some((r) => !IMAGE_TYPES.includes(r.type as string))) throw Errors.badRequest('not_a_picture', 'The cover and pictures in the message must be PNG, JPEG, WebP or GIF pictures');
 }
 
 /** Whether a receipt's acknowledgement is for the announcement's current wording. */
@@ -142,6 +168,8 @@ export class AnnouncementsService implements OnApplicationBootstrap, OnModuleDes
     private readonly storage: StorageService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
+
+  private readonly signer: Signer = (fileId) => this.storage.sign(fileId, MEDIA_LINK_SECONDS, 'comm').path;
 
   /** Scheduled announcements go out within a minute of their time (and whenever someone opens the feed). */
   onApplicationBootstrap() {
@@ -203,15 +231,69 @@ export class AnnouncementsService implements OnApplicationBootstrap, OnModuleDes
       kind: updated ? 'announcement.updated' : 'announcement',
       category: 'announcements',
       title: `${prefix ? `${prefix}: ` : ''}${ask}${a.title}`,
-      body: String(a.body ?? '').slice(0, 200),
+      body: String(a.summary || a.body || '').slice(0, 200),
       link: link(a.id),
       priority: NOTICE_PRIORITY[(a.priority ?? 'normal') as AnnouncementPriority],
       dedupeKey: `announcement:${a.id}:${a.ack_version ?? 1}`,
-      // Urgent ones also go by email (unless the person turned announcement emails off).
-      email: a.priority === 'urgent',
+      // Urgent ones also go by email (unless the person turned announcement emails off), unless the whole post is
+      // emailed anyway.
+      email: a.priority === 'urgent' && !a.send_email,
       actorMembershipId: a.published_by_membership_id ?? null,
     });
     await this.notifications.signal(tx, audience, 'announcements.changed', { announcementId: a.id });
+    if (a.send_email && !updated) await this.emailPost(tx, a, audience);
+  }
+
+  /**
+   * Emails the post to the people in the audience who have not been emailed this version yet, each their own copy,
+   * through the company's email setup (the mail queue). Pictures go inside the email; attachments are attached up to
+   * 15 MB in all, otherwise people open them in SampCrew. Returns how many emails were queued.
+   */
+  private async emailPost(tx: TenantTx, a: Doc, audience: string[]): Promise<number> {
+    const version = Number(a.version ?? 1);
+    const done = new Set(await tx.collection('announcement_emails').distinct<string>('membership_id', { announcement_id: a.id, version }));
+    const todo = audience.filter((m) => !done.has(m));
+    if (!todo.length) return 0;
+    const members = await tx.collection('memberships').find({ id: { $in: todo } }, { projection: { user_id: 1 } });
+    const users = new Map((await (await usersTable(tx)).find({ id: { $in: members.map((m) => m.user_id) } }, { projection: { email: 1 } })).map((u) => [u.id as string, u.email as string]));
+    const imageIds = (a.image_ids as string[] | undefined) ?? [];
+    const fileIds = (a.file_ids as string[] | undefined) ?? [];
+    const allIds = [...new Set([...(a.cover_file_id ? [a.cover_file_id] : []), ...imageIds, ...fileIds])];
+    const rows = new Map((allIds.length ? await tx.collection('comm_files').find({ id: { $in: allIds } }) : []).map((f) => [f.id as string, f]));
+    const pictures = [
+      ...(a.cover_file_id && rows.get(a.cover_file_id) ? [{ f: rows.get(a.cover_file_id)!, cid: `cover-${a.cover_file_id}` }] : []),
+      ...imageIds.filter((id) => rows.has(id)).map((id) => ({ f: rows.get(id)!, cid: `img-${id}` })),
+    ];
+    const files = fileIds.map((id) => rows.get(id)).filter((f): f is Doc => !!f);
+    let budget = EMAIL_ATTACH_MAX_BYTES - pictures.reduce((n, p) => n + Number(p.f.size ?? 0), 0);
+    const attached: Doc[] = [];
+    const linkedOnly: Doc[] = [];
+    for (const f of files) {
+      if (Number(f.size) <= budget) { attached.push(f); budget -= Number(f.size); } else linkedOnly.push(f);
+    }
+    const tenant = await tx.collection('tenants').findOne({ id: tx.tenantId }, { projection: { name: 1 } });
+    const publisher = a.published_by_membership_id ? (await memberNames(tx, [a.published_by_membership_id])).get(a.published_by_membership_id) ?? null : null;
+    const made = postEmail({
+      title: a.title, summary: a.summary ?? '', html: a.body_html ?? null, body: a.body, theme: (a.theme ?? 'none') as AnnouncementTheme,
+      categoryLabel: ANNOUNCEMENT_CATEGORY_LABELS[(a.category ?? 'general') as AnnouncementCategory], publisherName: publisher, companyName: (tenant?.name as string | undefined) ?? 'SampCrew',
+      link: `${this.config.WEB_PUBLIC_URL.replace(/\/$/, '')}${link(a.id)}`, coverFileId: a.cover_file_id && rows.has(a.cover_file_id) ? a.cover_file_id : null, inlineImageIds: imageIds.filter((id) => rows.has(id)),
+      attached: attached.map((f) => ({ name: f.name, size: f.size })), linkedOnly: linkedOnly.map((f) => ({ name: f.name, size: f.size })), requiresAck: !!a.requires_ack,
+    });
+    const attachments = [
+      ...pictures.map((p) => ({ filename: p.f.name, contentType: p.f.type, storageKey: p.f.storage_key, cid: p.cid })),
+      ...attached.map((f) => ({ filename: f.name, contentType: f.type, storageKey: f.storage_key })),
+    ];
+    const out: Doc[] = [];
+    for (const m of members) {
+      const address = users.get(m.user_id);
+      if (!address) continue;
+      const msg = await tx.collection('email_messages').insert({ tenant_id: tx.tenantId, to_email: address, subject: a.title, template: 'communication.announcement', attachments, text_body: made.text, html_body: made.html });
+      out.push({ announcement_id: a.id, membership_id: m.id, address, email_message_id: msg.id, version });
+    }
+    if (out.length) await tx.collection('announcement_emails').insertMany(out);
+    await tx.collection('announcements').updateOne({ id: a.id }, { $set: { emailed_at: new Date(), emailed_version: version } });
+    await this.audit.record(tx, { action: 'announcement.emailed', resourceType: 'announcement', resourceId: a.id, metadata: { emails: out.length, version, attached: attached.length, linkedOnly: linkedOnly.length } });
+    return out.length;
   }
 
   private async checkRefs(tx: TenantTx, input: AnnouncementInput) {
@@ -220,6 +302,7 @@ export class AnnouncementsService implements OnApplicationBootstrap, OnModuleDes
     if (input.locationId && !(await tx.collection('locations').exists({ id: input.locationId }))) throw Errors.badRequest('unknown_location', 'Choose an existing location');
     if (input.audience) await resolveAudience(tx, input.audience); // refuses unknown groups
     if (input.fileIds.length && (await tx.collection('comm_files').count({ id: { $in: input.fileIds } })) !== new Set(input.fileIds).size) throw Errors.badRequest('unknown_file', 'One of the files is missing; attach it again');
+    await checkPictures(tx, input.coverFileId, input.html);
   }
 
   // Everyone ---------------------------------------------------------------------------------------------------
@@ -242,7 +325,7 @@ export class AnnouncementsService implements OnApplicationBootstrap, OnModuleDes
       if (q.unread === 'true') mine = mine.filter((a) => !receipts.has(a.id) || (a.requires_ack && !ackCurrent(a, receipts.get(a.id))));
       mine.sort((x, y) => Number(y.pinned) - Number(x.pinned) || (PRIORITY_RANK[y.priority] ?? 0) - (PRIORITY_RANK[x.priority] ?? 0) || new Date(y.published_at).getTime() - new Date(x.published_at).getTime());
       mine = mine.slice(0, limit);
-      return (await views(tx, mine)).map((a, i) => this.withReceipt(a, mine[i]!, receipts.get(a.id)));
+      return (await views(tx, mine, this.signer)).map((a, i) => this.withReceipt(a, mine[i]!, receipts.get(a.id)));
     });
   }
 
@@ -273,7 +356,7 @@ export class AnnouncementsService implements OnApplicationBootstrap, OnModuleDes
       const doc = await tx.collection('announcements').findOne({ id });
       const inAudience = !!doc && doc.status === 'published' && !doc.deleted_at && (await this.addressedTo(tx, doc, s));
       if (!doc || (!inAudience && !manage)) throw Errors.notFound('Announcement');
-      const a = (await views(tx, [doc]))[0]!;
+      const a = (await views(tx, [doc], this.signer))[0]!;
       let receipt: Doc | undefined;
       if (inAudience) {
         const receipts = tx.collection('announcement_receipts');
@@ -322,14 +405,15 @@ export class AnnouncementsService implements OnApplicationBootstrap, OnModuleDes
     return this.db.tenant(async (tx) => {
       const s = await this.authz.subject(tx);
       const manage = hasPermission(s, 'announcements:manage').allowed;
-      const docs = await tx.collection('announcements').find({ file_ids: fileId });
+      const docs = await tx.collection('announcements').find({ $or: [{ file_ids: fileId }, { image_ids: fileId }, { cover_file_id: fileId }] });
       let allowed = manage && docs.length > 0;
       for (const a of docs) {
         if (allowed) break;
         allowed = a.status === 'published' && !a.deleted_at && (await this.addressedTo(tx, a, s));
       }
-      // Files HR uploaded but has not attached yet.
+      // Files HR uploaded but has not attached yet, and pictures in saved templates.
       if (!allowed && manage) allowed = await tx.collection('comm_files').exists({ id: fileId, uploaded_by_membership_id: s.membershipId });
+      if (!allowed && manage) allowed = await tx.collection('announcement_templates').exists({ $or: [{ image_ids: fileId }, { cover_file_id: fileId }] });
       if (!allowed) throw Errors.notFound('File');
       return this.storage.sign(fileId, 300, 'comm');
     });
@@ -362,13 +446,14 @@ export class AnnouncementsService implements OnApplicationBootstrap, OnModuleDes
       await this.authz.require('announcements:manage', undefined, tx);
       const doc = await tx.collection('announcements').findOne({ id });
       if (!doc) throw Errors.notFound('Announcement');
-      const a = (await views(tx, [doc]))[0]!;
+      const a = (await views(tx, [doc], this.signer))[0]!;
       const reaches = await audienceTest(tx, [doc]);
       const emps = (await reachable(tx)).filter((e) => reaches(doc, e));
       const departments = await fieldById(tx, 'departments', emps.map((e) => e.current_department_id));
       // Members without an employee record are listed by their login's name.
       const loginNames = await memberNames(tx, emps.filter((e) => !e.id).map((e) => e.membership_id));
       const receipts = new Map((await tx.collection('announcement_receipts').find({ announcement_id: id })).map((r) => [r.membership_id as string, r]));
+      const emailed = await this.emailStatuses(tx, id);
       const t = (v: unknown) => (v ? new Date(v as Date).getTime() : -Infinity);
       const people = emps
         .map((e) => {
@@ -378,22 +463,28 @@ export class AnnouncementsService implements OnApplicationBootstrap, OnModuleDes
             employeeId: (e.id as string | undefined) ?? null, membershipId: e.membership_id as string,
             name: e.id ? displayName(e as never) : (loginNames.get(e.membership_id) ?? 'Workspace member'), departmentName: departments.get(e.current_department_id) ?? null,
             readAt: r?.read_at ?? null, acknowledgedAt: current ? r!.acknowledged_at : null, acknowledgedEarlierAt: !current && r?.acknowledged_at ? r.acknowledged_at : null,
+            email: emailed.get(e.membership_id) ?? null,
           };
         })
         .sort((x, y) => t(x.acknowledgedAt) - t(y.acknowledgedAt) || t(x.readAt) - t(y.readAt) || x.name.localeCompare(y.name))
         .slice(0, 5000);
       const remindedAt = doc.reminded_at ?? null;
-      return { ...a, people, remindedAt, canRemind: doc.status === 'published' && !doc.deleted_at && doc.requires_ack && (!remindedAt || Date.now() - new Date(remindedAt).getTime() >= REMIND_EVERY_MS) };
+      const counts = { queued: 0, sent: 0, failed: 0, not_sent: 0 };
+      for (const e of emailed.values()) counts[e.status as keyof typeof counts]++;
+      return { ...a, people, remindedAt, emailCounts: counts, canEmail: doc.status === 'published' && !doc.deleted_at, canRemind: doc.status === 'published' && !doc.deleted_at && doc.requires_ack && (!remindedAt || Date.now() - new Date(remindedAt).getTime() >= REMIND_EVERY_MS) };
     });
   }
 
   /** The fields a save writes, from the input. Rich text is cleaned; the plain text is worked out from it. */
   private fields(input: AnnouncementInput) {
-    const html = input.html ? safeHtml(input.html) : null;
-    const body = (html ? htmlToText(html) : input.body).slice(0, 20_000);
+    const html = input.html ? safePostHtml(input.html) : null;
+    const images = postImageIds(html);
+    // A post can be pictures only (a festival poster): its plain text is then the summary or the subject.
+    const body = ((html ? htmlToText(html) : input.body) || (images.length ? input.summary || input.title : '')).slice(0, 20_000);
     if (!body) throw Errors.badRequest('empty_body', 'Write the message');
     return {
-      title: input.title, body, body_html: html, audience: input.audience, legal_entity_id: input.legalEntityId ?? null,
+      title: input.title, summary: input.summary, body, body_html: html, image_ids: images, cover_file_id: input.coverFileId ?? null, theme: input.theme, send_email: input.sendEmail,
+      audience: input.audience, legal_entity_id: input.legalEntityId ?? null,
       // A new-style audience chooses departments itself; the single department is the older addressing.
       department_id: input.audience ? null : (input.departmentId ?? null), location_id: input.locationId ?? null,
       category: input.category, priority: input.priority, file_ids: input.fileIds, requires_ack: input.requiresAck, pinned: input.pinned, expires_on: input.expiresOn ?? null,
@@ -419,7 +510,7 @@ export class AnnouncementsService implements OnApplicationBootstrap, OnModuleDes
         return { id, version: 1 };
       }
       // Published: what people see changes as a new version; pinning, expiry, category and priority just change.
-      const reworded = (['title', 'body', 'body_html', 'audience', 'legal_entity_id', 'department_id', 'location_id', 'file_ids', 'requires_ack'] as const)
+      const reworded = (['title', 'summary', 'body', 'body_html', 'cover_file_id', 'image_ids', 'audience', 'legal_entity_id', 'department_id', 'location_id', 'file_ids', 'requires_ack'] as const)
         .some((k) => JSON.stringify(cur[k] ?? null) !== JSON.stringify(f[k] ?? null));
       const askAgain = reworded && input.askAgain && f.requires_ack && cur.requires_ack;
       const version = Number(cur.version ?? 1) + (reworded ? 1 : 0);
@@ -427,7 +518,7 @@ export class AnnouncementsService implements OnApplicationBootstrap, OnModuleDes
       await announcements.updateOne({ id }, {
         $set: reworded
           ? { ...f, version, ack_version: ackVersion, edited_at: new Date(), edited_by_membership_id: s.membershipId }
-          : { pinned: f.pinned, expires_on: f.expires_on, category: f.category, priority: f.priority },
+          : { pinned: f.pinned, expires_on: f.expires_on, category: f.category, priority: f.priority, theme: f.theme, send_email: f.send_email },
       });
       if (reworded) {
         const after = { ...cur, ...f, version, ack_version: ackVersion };
@@ -529,6 +620,82 @@ export class AnnouncementsService implements OnApplicationBootstrap, OnModuleDes
       await this.notifications.signal(tx, people, 'notifications.read');
       await this.notifications.signal(tx, await this.audience(tx, a), 'announcements.changed', { announcementId: id });
       await this.audit.record(tx, { action: 'announcement.deleted', resourceType: 'announcement', resourceId: id, metadata: { title: a.title, status: a.status } });
+    });
+  }
+
+  /** Each person's latest email copy of an announcement: queued, sent, failed or not sent (email not set up). */
+  private async emailStatuses(tx: TenantTx, id: string) {
+    const rows = await tx.collection('announcement_emails').find({ announcement_id: id }, { sort: { version: 1 } });
+    const latest = new Map(rows.map((r) => [r.membership_id as string, r]));
+    if (!latest.size) return new Map<string, { status: string; version: number; error: string | null; sentAt: Date | null }>();
+    const msgs = await this.db.platform((p) => p.collection('email_messages').find({ id: { $in: [...latest.values()].map((r) => r.email_message_id) } }, { projection: { status: 1, last_error: 1, sent_at: 1 } }));
+    const byId = new Map(msgs.map((m) => [m.id as string, m]));
+    return new Map([...latest].map(([m, r]) => {
+      const msg = byId.get(r.email_message_id);
+      const status = !msg || msg.status === 'queued' || msg.status === 'sending' ? 'queued' : msg.status === 'sent' ? 'sent' : msg.status === 'skipped' ? 'not_sent' : 'failed';
+      return [m, { status, version: Number(r.version), error: (msg?.last_error as string | undefined) ?? null, sentAt: (msg?.sent_at as Date | undefined) ?? null }];
+    }));
+  }
+
+  /** Emails a published announcement now to everyone in its audience who has not had this version by email. */
+  async email(id: string) {
+    return this.db.tenant(async (tx) => {
+      await this.authz.require('announcements:manage', undefined, tx);
+      const a = await tx.collection('announcements').findOne({ id, status: 'published', deleted_at: null });
+      if (!a) throw Errors.conflict('not_published', 'Only published announcements can be emailed');
+      const emailed = await this.emailPost(tx, a, await this.audience(tx, a));
+      return { emailed };
+    });
+  }
+
+  // Templates --------------------------------------------------------------------------------------------------
+
+  /** The ready templates and the workspace's own, for starting an announcement. */
+  async templates() {
+    return this.db.tenant(async (tx) => {
+      await this.authz.require('announcements:manage', undefined, tx);
+      const rows = await tx.collection('announcement_templates').find({}, { sort: { updated_at: -1 }, limit: 200 });
+      const names = await memberNames(tx, rows.map((r) => r.updated_by_membership_id ?? r.created_by_membership_id));
+      const saved = rows.map((r) => ({
+        id: r.id, builtIn: false, group: 'saved', name: r.name, description: r.description ?? '', title: r.title, summary: r.summary ?? '', html: r.body_html,
+        category: r.category, priority: r.priority, theme: r.theme, coverFileId: r.cover_file_id ?? null, coverHref: r.cover_file_id ? `/announcement-files/${r.cover_file_id}` : null,
+        media: Object.fromEntries([...(r.cover_file_id ? [r.cover_file_id as string] : []), ...((r.image_ids as string[] | undefined) ?? [])].map((f) => [f, this.signer(f)])),
+        createdByName: names.get(r.updated_by_membership_id ?? r.created_by_membership_id) ?? null, updatedAt: r.updated_at,
+      }));
+      return [...saved, ...ANNOUNCEMENT_TEMPLATES];
+    });
+  }
+
+  async saveTemplate(id: string | null, input: AnnouncementTemplateInput) {
+    return this.db.tenant(async (tx) => {
+      await this.authz.require('announcements:manage', undefined, tx);
+      const s = await this.authz.subject(tx);
+      await checkPictures(tx, input.coverFileId, input.html);
+      const html = safePostHtml(input.html);
+      if (!htmlToText(html) && !postImageIds(html).length) throw Errors.badRequest('empty_body', 'Write the message');
+      const f = {
+        name: input.name, description: input.description, title: input.title, summary: input.summary, body_html: html, image_ids: postImageIds(html),
+        category: input.category, priority: input.priority, theme: input.theme, cover_file_id: input.coverFileId ?? null, updated_by_membership_id: s.membershipId,
+      };
+      const templates = tx.collection('announcement_templates');
+      if (id) {
+        if (!(await templates.updateOne({ id }, { $set: f }))) throw Errors.notFound('Template');
+      } else {
+        if ((await templates.count({})) >= 200) throw Errors.conflict('too_many_templates', 'You can keep up to 200 templates; delete one you no longer use');
+        id = (await templates.insert({ ...f, created_by_membership_id: s.membershipId })).id as string;
+      }
+      await this.audit.record(tx, { action: 'announcement_template.saved', resourceType: 'announcement_template', resourceId: id, changes: { name: input.name } });
+      return { id };
+    });
+  }
+
+  async removeTemplate(id: string) {
+    return this.db.tenant(async (tx) => {
+      await this.authz.require('announcements:manage', undefined, tx);
+      const cur = await tx.collection('announcement_templates').findOne({ id });
+      if (!cur) throw Errors.notFound('Template');
+      await tx.collection('announcement_templates').deleteOne({ id });
+      await this.audit.record(tx, { action: 'announcement_template.deleted', resourceType: 'announcement_template', resourceId: id, metadata: { name: cur.name } });
     });
   }
 }

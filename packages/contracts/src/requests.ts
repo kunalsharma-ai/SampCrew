@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { formExtrasInput } from './form-extras';
 
 /**
  * Requests (28 November 2026, Kunal's written spec): one place where anyone at any level raises a request (work from
@@ -67,7 +68,11 @@ export const REQUEST_MAX_CC = 10;
 
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use a time like 09:30');
 const date = z.iso.date('Use a date in YYYY-MM-DD format');
-const reason = z.string().trim().min(5, 'Write the reason in at least 5 characters').max(1000);
+/**
+ * The reason: asked on every request form unless the Super Workspace made it optional or deleted it in Form
+ * management (1 December 2026), so the form rules decide whether it is needed; when given it is at least 5 characters.
+ */
+const reason = z.string().trim().min(5, 'Write the reason in at least 5 characters').max(1000).optional().default('');
 const people = {
   /** The primary approver (the reporting manager, usually). */
   primaryApproverId: z.uuid('Choose the primary approver'),
@@ -129,10 +134,11 @@ export const requestInput = z.object({
    * versions that do not show them leave it out and are still accepted.
    */
   typedForm: z.boolean().optional(),
+  /** Values of the fields the Super Workspace added to this form in Form management. */
+  formExtras: formExtrasInput,
   ...people,
 }).strict().superRefine((v, ctx) => {
   peopleOk(v, ctx);
-  if (v.typedForm && v.kind === 'wfh' && !v.details.workLocation?.trim()) ctx.addIssue({ code: 'custom', path: ['details', 'workLocation'], message: 'Say where you will work from' });
   if (v.typedForm && v.kind === 'attendance_regularization' && !v.details.correction) ctx.addIssue({ code: 'custom', path: ['details', 'correction'], message: 'Choose what needs correcting' });
   if (v.typedForm && v.kind === 'comp_off' && v.details.extraHours === undefined) ctx.addIssue({ code: 'custom', path: ['details', 'extraHours'], message: 'Give the extra hours you worked' });
   if (v.kind === 'leave') ctx.addIssue({ code: 'custom', path: ['kind'], message: 'Apply for leave on the leave form' });
@@ -177,6 +183,8 @@ export const requestLeaveInput = z.object({
    * versions that do not show them leave it out and are still accepted.
    */
   typedForm: z.boolean().optional(),
+  /** Values of the fields the Super Workspace added to this form in Form management. */
+  formExtras: formExtrasInput,
   ...people,
 }).strict().superRefine((v, ctx) => {
   peopleOk(v, ctx);
@@ -211,6 +219,7 @@ export const requestResubmitInput = z.object({
   handoverTo: z.string().trim().max(500).optional(),
   /** What was changed, for the approvers. */
   note: z.string().trim().max(500).optional(),
+  formExtras: formExtrasInput,
 }).strict();
 export type RequestResubmitInput = z.infer<typeof requestResubmitInput>;
 
@@ -256,10 +265,20 @@ export const requestCategoryInput = z.object({
   enabled: z.boolean(),
   workflow: z.enum(REQUEST_WORKFLOWS),
   attachments: z.enum(['none', 'optional', 'required']).default('optional'),
-  /** Which levels may raise it. */
-  levels: z.array(z.enum(['super', 'hr', 'employee'])).min(1).default(['super', 'hr', 'employee']),
+  /**
+   * Which levels may raise it. The Super Workspace manages requests and never raises them (1 December 2026), so
+   * 'super' is accepted from older saved settings and dropped when the settings are read.
+   */
+  levels: z.array(z.enum(['super', 'hr', 'employee'])).min(1).default(['hr', 'employee']),
   /** A category the Super Workspace added (not built in). */
   custom: z.boolean().default(false),
+  /**
+   * Deleted by the Super Workspace (built-in ones too, Work from home for example): gone from the Request Center,
+   * the forms and this list, and refused by the API. Requests raised before keep their history; Bring back restores it.
+   */
+  deleted: z.boolean().default(false),
+  /** The card colour of a category the company added (#rrggbb). */
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
 });
 export type RequestCategoryInput = z.infer<typeof requestCategoryInput>;
 
@@ -275,14 +294,19 @@ export const requestSettingsInput = z.object({
   hrAsApprover: z.boolean().default(true),
 }).strict();
 export type RequestSettingsInput = z.infer<typeof requestSettingsInput>;
-export interface RequestCategory extends RequestCategoryInput { kind: RequestKind; icon: string; color: string; timing: RequestKindDef['timing'] }
+export interface RequestCategory extends Omit<RequestCategoryInput, 'color' | 'levels'> { kind: RequestKind; icon: string; color: string; timing: RequestKindDef['timing']; levels: ('hr' | 'employee')[] }
+
+/** Levels that raise requests: never the Super Workspace (it manages them). */
+export const raisingLevels = (levels: readonly string[] | undefined): ('hr' | 'employee')[] => {
+  return (levels ?? ['hr', 'employee']).filter((l): l is 'hr' | 'employee' => l === 'hr' || l === 'employee');
+};
 export interface RequestSettings extends Omit<RequestSettingsInput, 'categories'> { categories: RequestCategory[] }
 
 /** The categories a new workspace starts with: the built-in kinds as they come. */
 export function defaultRequestCategories(): RequestCategory[] {
   return RAISABLE_KINDS.map((k) => {
     const d = REQUEST_KIND_DEFS[k];
-    return { key: k, kind: k, label: d.label, description: d.description, enabled: d.enabledByDefault, workflow: 'all', attachments: k === 'leave' ? 'optional' : 'optional', levels: ['super', 'hr', 'employee'], custom: false, icon: d.icon, color: d.color, timing: d.timing };
+    return { key: k, kind: k, label: d.label, description: d.description, enabled: d.enabledByDefault, workflow: 'all', attachments: k === 'leave' ? 'optional' : 'optional', levels: ['hr', 'employee'], custom: false, deleted: false, icon: d.icon, color: d.color, timing: d.timing };
   });
 }
 
@@ -352,6 +376,8 @@ export interface RequestView {
   /** The type's own fields (work location, correction, extra hours, remarks) and which form the request used. */
   details: RequestDetails;
   formKey: string;
+  /** The values of fields added to this request's form in Form management (label and value, in the form's order). */
+  formExtras?: { key: string; label: string; value: string }[];
   /** Approved requests: the latest approved-request email, when one was sent. */
   confirmation?: { id: string; status: 'sending' | 'sent' | 'failed' | 'not_sent'; sentAt: string | null; createdAt: string } | null;
   /** Leave cancellation: the leave it cancels. */

@@ -1,11 +1,12 @@
 import { Badge, Card, CardHeader, EmptyState, Table, TBody, TD, TH, THead, TR, buttonClass } from '@crew/ui';
 import { GraduationCap } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { ChartPanel, DonutChart, KpiRow, MeterRows } from '@/components/neon';
 import { load } from '@/lib/api';
 import { dateLabel, scoreLabel } from '../labels';
 import type { Group, LearningAccessView, LearningDashboard } from '../types';
+import { PersonTags } from '@/components/person-tags';
 
 export const metadata: Metadata = { title: 'Learning management' };
 
@@ -45,6 +46,14 @@ export default async function LearningDashboardPage() {
         { key: 'overdue', label: 'Overdue', value: d.overdue, tone: 'orange', icon: 'alarm-clock', invert: true, ...(access.caps.reports ? { href: '/learning/manage/reports?status=overdue' } : {}) },
         { key: 'reviews', label: 'Waiting for review', value: d.pendingSubmissions + d.pendingQuizReviews, tone: 'teal', icon: 'clipboard-list', hint: `${d.pendingSubmissions} assignments · ${d.pendingQuizReviews} quizzes`, ...(access.caps.grade ? { href: '/learning/manage/reviews' } : {}) },
       ]} />
+      {!empty && (
+        <KpiRow tiles={[
+          { key: 'pending', label: 'Assessment pending', value: (d.pendingAssessments ?? 0) + (d.submitted ?? 0), tone: 'blue', icon: 'clipboard-list', hint: `${d.submitted ?? 0} submitted, waiting for a result`, ...(access.caps.reports ? { href: '/learning/manage/reports?stage=assessment_pending' } : {}) },
+          { key: 'passed', label: 'Passed', value: d.passed ?? 0, tone: 'green', icon: 'check', ...(access.caps.reports ? { href: '/learning/manage/reports?result=passed' } : {}) },
+          { key: 'failed', label: 'Failed, can reattempt', value: d.failed ?? 0, tone: 'orange', icon: 'x', invert: true, ...(access.caps.reports ? { href: '/learning/manage/reports?result=failed' } : {}) },
+          { key: 'certificates', label: 'Certificates issued', value: d.certificates ?? 0, tone: 'violet', icon: 'award', href: '/learning/manage/certificates' },
+        ]} />
+      )}
       {empty ? (
         <EmptyState icon={<GraduationCap className="size-5" />} title="No learning assigned yet" description="Create a module, publish it and assign it. Progress, scores and completions show here as people learn."
           action={access.caps.create ? <Link href="/learning/manage/new" className={buttonClass('primary', 'sm')}>Create a learning module</Link> : undefined} />
@@ -90,7 +99,7 @@ export default async function LearningDashboardPage() {
                 <ul className="divide-y divide-border">
                   {d.recentCompletions.map((r) => (
                     <li key={r.id} className="flex items-center justify-between gap-3 px-5 py-2.5 text-[0.8125rem]">
-                      <span><Link href={`/learning/manage/learners/${r.employeeId}`} className="font-medium hover:underline">{r.employeeName}</Link><span className="block text-xs text-fg-muted">{r.moduleTitle}</span></span>
+                      <span><Link href={`/learning/manage/learners/${r.employeeId}`} className="font-medium hover:underline">{r.employeeName}<PersonTags employeeId={r.employeeId} name={r.employeeName} className="ml-1.5" /></Link><span className="block text-xs text-fg-muted">{r.moduleTitle}</span></span>
                       <span className="text-right text-xs text-fg-muted">{dateLabel(r.completedOn)}{r.scorePercent !== null && <Badge tone="success" className="ml-2">{r.scorePercent}%</Badge>}</span>
                     </li>
                   ))}
@@ -103,7 +112,7 @@ export default async function LearningDashboardPage() {
                 <ul className="divide-y divide-border">
                   {d.overdueList.map((r) => (
                     <li key={r.id} className="flex items-center justify-between gap-3 px-5 py-2.5 text-[0.8125rem]">
-                      <span><Link href={`/learning/manage/learners/${r.employeeId}`} className="font-medium hover:underline">{r.employeeName}</Link><span className="block text-xs text-fg-muted">{r.moduleTitle} · {r.hrWorkspace ?? 'Central group'}</span></span>
+                      <span><Link href={`/learning/manage/learners/${r.employeeId}`} className="font-medium hover:underline">{r.employeeName}<PersonTags employeeId={r.employeeId} name={r.employeeName} className="ml-1.5" /></Link><span className="block text-xs text-fg-muted">{r.moduleTitle} · {r.hrWorkspace ?? 'Central group'}</span></span>
                       <span className="text-xs font-medium text-danger">Due {dateLabel(r.dueOn)}</span>
                     </li>
                   ))}

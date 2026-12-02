@@ -1,5 +1,6 @@
+import { displayName } from '../employees/employee-view';
 import { Injectable } from '@nestjs/common';
-import { gradeQuiz, type LearningCap, type LearningReportQuery, type QuizAnswers, type SubmissionStatus } from '@crew/contracts';
+import { gradeQuiz, LEARNING_STAGE_LABEL, type LearningCap, type LearningReportQuery, MANUAL_QUESTION_TYPES, type QuizAnswers, type SubmissionStatus } from '@crew/contracts';
 import { AuditService } from '../../platform/audit/audit.service';
 import { AuthzService } from '../../platform/authz/authz.service';
 import { MongoService as DatabaseService, membershipUserNames, type TenantTx } from '../../platform/database/mongo.service';
@@ -17,10 +18,13 @@ const avg = (xs: number[]) => (xs.length ? Math.round((xs.reduce((n, x) => n + x
 function tally(rows: EnrolmentRow[]) {
   const live = rows.filter((r) => r.status !== 'cancelled');
   const completed = live.filter((r) => r.status === 'completed').length;
-  const scores = live.filter((r) => r.status === 'completed' && r.scorePercent !== null).map((r) => r.scorePercent!);
+  const scores = live.filter((r) => r.scorePercent !== null && (r.status === 'completed' || r.stage === 'failed')).map((r) => r.scorePercent!);
+  const stage = (...s: string[]) => live.filter((r) => s.includes(r.stage)).length;
   return {
     assigned: live.length, completed, inProgress: live.filter((r) => r.status === 'in_progress').length, notStarted: live.filter((r) => r.status === 'not_started').length,
     overdue: live.filter((r) => r.status === 'overdue').length, averageScore: avg(scores), completionRate: pct(completed, live.length),
+    learning: stage('in_progress'), pendingAssessments: stage('assessment_pending', 'learning_completed'), submitted: stage('submitted'), passed: stage('passed'), failed: stage('failed'),
+    certificates: live.filter((r) => r.certificateNo).length, learners: new Set(live.map((r) => r.employeeId)).size,
   };
 }
 
@@ -54,16 +58,20 @@ export class LearningReportsService {
     if (q.employeeId) people.id = q.employeeId;
     if (q.departmentId) people.current_department_id = q.departmentId;
     if (q.designationId) people.current_designation_id = q.designationId;
+    if (q.managerId) people.current_manager_employee_id = q.managerId;
     if (q.hrWorkspaceId) people.hr_workspace_id = q.hrWorkspaceId === CENTRAL ? null : q.hrWorkspaceId;
     const ids = await tx.collection('employees').distinct<string>('id', people);
     const filter: Doc = { employee_id: { $in: ids }, status: { $ne: 'cancelled' } };
     if (q.moduleId) filter.course_id = q.moduleId;
     const list = await tx.collection('course_assignments').find(filter, { limit: 20_000 });
     const place = await placements(tx, list.map((r) => r.employee_id));
-    const courses = new Map((await tx.collection('courses').find({ id: { $in: [...new Set(list.map((r) => r.course_id))] } }, { projection: { title: 1 } })).map((c) => [c.id as string, c]));
+    const courses = new Map((await tx.collection('courses').find({ id: { $in: [...new Set(list.map((r) => r.course_id))] } }, { projection: { title: 1, created_by_membership_id: 1 } })).map((c) => [c.id as string, c]));
     const now = today();
     let rows = list.map((r) => enrolmentRow(r, courses.get(r.course_id), place.get(r.employee_id), now));
     if (q.status) rows = rows.filter((r) => r.status === q.status);
+    if (q.stage) rows = rows.filter((r) => r.stage === q.stage);
+    if (q.result) rows = rows.filter((r) => (q.result === 'passed' ? r.stage === 'passed' || (r.status === 'completed' && r.passed !== false) : q.result === 'failed' ? r.stage === 'failed' : r.status !== 'completed' && r.stage !== 'failed'));
+    if (q.creatorId) rows = rows.filter((r) => r.creatorMembershipId === q.creatorId);
     if (q.from) rows = rows.filter((r) => (r.completedOn ?? r.assignedOn ?? '') >= q.from!);
     if (q.to) rows = rows.filter((r) => (r.completedOn ?? r.assignedOn ?? '') <= q.to!);
     if (q.minScore !== undefined) rows = rows.filter((r) => r.scorePercent !== null && r.scorePercent >= q.minScore!);
@@ -87,6 +95,7 @@ export class LearningReportsService {
       const assignmentIds = rows.map((r) => r.id);
       const pendingSubmissions = await tx.collection('learning_submissions').count({ assignment_id: { $in: assignmentIds }, status: 'submitted' });
       const pendingQuizReviews = await tx.collection('learning_quiz_attempts').count({ assignment_id: { $in: assignmentIds }, status: 'pending_review' });
+      const heldResults = await tx.collection('learning_quiz_attempts').count({ assignment_id: { $in: assignmentIds }, status: 'graded', result_held: true });
       const attempts = await tx.collection('learning_quiz_attempts').find({ assignment_id: { $in: assignmentIds }, status: 'graded' }, { projection: { assignment_id: 1, block_id: 1, percent: 1, passed: 1 } });
       const byQuiz = new Map<string, { module: string; block: string; scores: number[]; passed: number }>();
       const moduleOf = new Map(rows.map((r) => [r.id, r]));
@@ -108,7 +117,7 @@ export class LearningReportsService {
       return {
         scope: a.isSuper ? 'Super Workspace' : a.scopes.map((s) => s.name).join(', '),
         modules: { total: modules.length, published: modules.filter((m) => m.status === 'published').length, draft: modules.filter((m) => m.status === 'draft').length, scheduled: modules.filter((m) => m.status === 'scheduled').length, archived: modules.filter((m) => m.status === 'archived').length },
-        learners: employeeIds.length, ...t, pendingSubmissions, pendingQuizReviews,
+        ...t, learners: employeeIds.length, pendingSubmissions, pendingQuizReviews, heldResults,
         split: { completed: pct(t.completed, t.assigned), inProgress: pct(t.inProgress, t.assigned), notStarted: pct(t.notStarted, t.assigned), overdue: pct(t.overdue, t.assigned) },
         byHrWorkspace: groupBy(rows, (r) => r.hrWorkspace, 'Central group'),
         byDepartment: groupBy(rows, (r) => r.department, 'No department'),
@@ -126,7 +135,13 @@ export class LearningReportsService {
       const a = await this.access(tx);
       a.require('reports');
       const rows = await this.rows(tx, a, 'reports', q);
-      return { rows: rows.slice(0, 2000), total: rows.length, summary: tally(rows), canExport: a.has('export') };
+      const all = q.creatorId ? await this.rows(tx, a, 'reports', { ...q, creatorId: undefined }) : rows;
+      const names = await membershipUserNames(tx, [...new Set(all.map((r) => r.creatorMembershipId).filter((x): x is string => !!x))]);
+      const creators = [...names.entries()].map(([id, name]) => ({ id, name: name ?? 'Former user' })).sort((x, y) => x.name.localeCompare(y.name));
+      // Reporting managers of the people in reach, for the manager filter.
+      const managerIds = await tx.collection('employees').distinct<string>('current_manager_employee_id', { ...a.peopleFilter('reports'), current_manager_employee_id: { $ne: null } });
+      const managers = (await tx.collection('employees').find({ id: { $in: managerIds } })).map((m) => ({ id: m.id as string, name: displayName(m as never) })).sort((x, y) => x.name.localeCompare(y.name));
+      return { rows: rows.slice(0, 2000), total: rows.length, summary: tally(rows), canExport: a.has('export'), creators, managers };
     });
   }
 
@@ -164,11 +179,13 @@ export class LearningReportsService {
       const tries = new Map<string, number>();
       for (const t of await tx.collection('learning_quiz_attempts').find({ assignment_id: { $in: out.map((r) => r.id) }, status: { $ne: 'in_progress' } }, { projection: { assignment_id: 1 } })) tries.set(t.assignment_id, (tries.get(t.assignment_id) ?? 0) + 1);
       await this.audit.record(tx, { action: 'learning.report_exported', resourceType: 'learning_report', metadata: { rows: out.length, filters: q } });
-      const header = ['Employee', 'Employee ID', 'HR Workspace', 'Department', 'Job role', 'Learning module', 'Version', 'Status', 'Progress %', 'Score %', 'Passed', 'Assignment status', 'Quiz attempts', 'Assigned on', 'Due date', 'Completed on', 'Time spent (min)', 'Certificate'];
+      const creators = await membershipUserNames(tx, out.map((r) => r.creatorMembershipId));
+      const header = ['Employee', 'Employee ID', 'HR Workspace', 'Department', 'Job role', 'Learning module', 'Course creator', 'Version', 'Stage', 'Status', 'Progress %', 'Score %', 'Passed', 'Assignment status', 'Quiz attempts', 'Assigned on', 'Due date', 'Completed on', 'Time spent (min)', 'Certificate'];
       const label: Record<string, string> = { not_started: 'Not started', in_progress: 'In progress', completed: 'Completed', overdue: 'Overdue' };
       const subLabel: Record<string, string> = { submitted: 'Waiting for review', approved: 'Approved', rejected: 'Rejected', resubmit: 'Resubmission requested' };
       return [header, ...out.map((r) => [
-        r.employeeName, r.employeeCode, r.hrWorkspace ?? 'Central group', r.department ?? '', r.designation ?? '', r.moduleTitle, r.version, label[r.status] ?? r.status, r.progressPercent,
+        r.employeeName, r.employeeCode, r.hrWorkspace ?? 'Central group', r.department ?? '', r.designation ?? '', r.moduleTitle, (r.creatorMembershipId && creators.get(r.creatorMembershipId)) || '', r.version,
+        LEARNING_STAGE_LABEL[r.stage] ?? r.stage, label[r.status] ?? r.status, r.progressPercent,
         r.scorePercent ?? '', r.passed === null ? '' : r.passed ? 'Yes' : 'No', lastSub.get(r.id) ? subLabel[lastSub.get(r.id)!] : '', tries.get(r.id) ?? 0,
         r.assignedOn ?? '', r.dueOn ?? '', r.completedOn ?? '', r.timeSpentMinutes, r.certificateNo ?? '',
       ])];
@@ -301,13 +318,67 @@ export class LearningReportsService {
         return {
           id: t.id as string, employeeName: place.get(t.employee_id)?.name ?? '', hrWorkspace: place.get(t.employee_id)?.hrWorkspace ?? 'Central group', moduleTitle: v.title, quizTitle: b?.title ?? t.block_id,
           attemptNo: t.attempt_no as number, submittedAt: iso(t.submitted_at),
-          questions: b?.kind === 'quiz' ? b.questions.filter((q) => q.type === 'short' || q.type === 'long').map((q) => ({ id: q.id, text: q.text, marks: q.marks, answer: typeof answers[q.id] === 'string' ? (answers[q.id] as string) : '' })) : [],
+          aiMarking: b?.kind === 'quiz' ? b.settings.aiEvaluation : false,
+          questions: b?.kind === 'quiz' ? b.questions.filter((q) => MANUAL_QUESTION_TYPES.includes(q.type)).map((q) => ({
+            id: q.id, type: q.type, text: q.text, marks: q.marks, modelAnswer: q.explanation, answer: typeof answers[q.id] === 'string' ? (answers[q.id] as string) : '',
+            suggestion: ((t.ai_suggestions ?? {}) as Record<string, { marks: number; reason: string }>)[q.id] ?? null,
+          })) : [],
         };
       }));
     });
   }
 
-  gradeAttempt(id: string, marks: Record<string, number>, feedback: string) {
+  /** Results held for HR to publish (quizzes set to publish results by hand). */
+  heldResults() {
+    return this.db.tenant(async (tx) => {
+      const a = await this.access(tx);
+      a.require('grade');
+      const people = await tx.collection('employees').distinct<string>('id', a.peopleFilter('grade'));
+      const list = await tx.collection('learning_quiz_attempts').find({ employee_id: { $in: people }, status: 'graded', result_held: true }, { sort: { submitted_at: 1 }, limit: 500 });
+      const place = await placements(tx, list.map((x) => x.employee_id));
+      const enrolments = new Map((await tx.collection('course_assignments').find({ id: { $in: list.map((x) => x.assignment_id) } })).map((r) => [r.id as string, r]));
+      return Promise.all(list.map(async (t) => {
+        const v = await versionOf(tx, enrolments.get(t.assignment_id)!);
+        const b = v.blocks.find((k) => k.id === t.block_id);
+        const r = (t.result ?? {}) as Record<string, number>;
+        return {
+          id: t.id as string, employeeName: place.get(t.employee_id)?.name ?? '', department: place.get(t.employee_id)?.department ?? null, moduleTitle: v.title, quizTitle: b?.title ?? t.block_id,
+          attemptNo: t.attempt_no as number, submittedAt: iso(t.submitted_at), percent: num(t.percent), passed: (t.passed as boolean | null) ?? null, earned: r.earned ?? null, total: r.total ?? null,
+          correct: r.correctCount ?? null, incorrect: r.incorrectCount ?? null, unanswered: r.unansweredCount ?? null, passPercent: b?.kind === 'quiz' ? b.settings.passPercent : null,
+        };
+      }));
+    });
+  }
+
+  /** Publishes held results: the learner sees their score, passes or fails, and gets their certificate. */
+  releaseResults(ids: string[]) {
+    return this.db.tenant(async (tx) => {
+      const a = await this.access(tx);
+      a.require('grade');
+      let released = 0;
+      for (const id of ids) {
+        const t = await tx.collection('learning_quiz_attempts').findOne({ id, status: 'graded', result_held: true });
+        const e = t && (await tx.collection('employees').findOne({ id: t.employee_id }));
+        if (!t || !e || !a.covers('grade', e)) throw Errors.notFound('Result');
+        await tx.collection('course_assignments').lock({ id: t.assignment_id });
+        await tx.collection('learning_quiz_attempts').updateOne({ id }, { $set: { result_held: false, released_at: new Date() } });
+        const enr = (await tx.collection('course_assignments').findOne({ id: t.assignment_id }))!;
+        const b = (await versionOf(tx, enr)).blocks.find((k) => k.id === t.block_id);
+        if (b?.kind === 'quiz') await foldQuiz(tx, this.notifications, enr, b);
+        if (e.membership_id && b) {
+          await this.notifications.notify(tx, {
+            membershipIds: [e.membership_id], kind: 'learning.quiz_result', title: `Your result for ${b.title}: ${num(t.percent)}% (${t.passed ? 'passed' : 'not passed'})`,
+            link: `/learning/my/${enr.id}`, actorMembershipId: a.subject.membershipId,
+          });
+        }
+        released++;
+      }
+      await this.audit.record(tx, { action: 'learning.results_released', resourceType: 'learning_quiz_attempt', metadata: { ids, released } });
+      return { released };
+    });
+  }
+
+  gradeAttempt(id: string, marks: Record<string, number>, feedback: string, remarks: Record<string, string> = {}) {
     return this.db.tenant(async (tx) => {
       const a = await this.access(tx);
       a.require('grade');
@@ -319,18 +390,21 @@ export class LearningReportsService {
       const enr = (await tx.collection('course_assignments').findOne({ id: t.assignment_id }))!;
       const b = (await versionOf(tx, enr)).blocks.find((k) => k.id === t.block_id);
       if (b?.kind !== 'quiz') throw Errors.notFound('Quiz');
-      const manual = b.questions.filter((q) => q.type === 'short' || q.type === 'long');
+      const manual = b.questions.filter((q) => MANUAL_QUESTION_TYPES.includes(q.type));
       for (const q of manual) {
         const m = marks[q.id];
         if (m === undefined) throw Errors.validation([{ path: `marks.${q.id}`, message: 'Give marks for every written answer' }]);
         if (m > q.marks) throw Errors.validation([{ path: `marks.${q.id}`, message: `At most ${q.marks}` }]);
       }
       const r = gradeQuiz(b, (t.answers ?? {}) as QuizAnswers, marks);
-      await tx.collection('learning_quiz_attempts').updateOne({ id }, { $set: { manual_marks: marks, result: r, percent: r.percent, passed: r.passed, status: 'graded', graded_at: new Date(), graded_by_membership_id: a.subject.membershipId, feedback: feedback || null } });
+      const known = new Set(b.questions.map((q) => q.id));
+      const kept = Object.fromEntries(Object.entries(remarks).filter(([k, v]) => known.has(k) && v.trim()));
+      // Marking by a reviewer publishes the result too.
+      await tx.collection('learning_quiz_attempts').updateOne({ id }, { $set: { manual_marks: marks, result: r, percent: r.percent, passed: r.passed, status: 'graded', graded_at: new Date(), graded_by_membership_id: a.subject.membershipId, feedback: feedback || null, remarks: kept, result_held: false, released_at: new Date() } });
       await foldQuiz(tx, this.notifications, enr, b);
       if (e.membership_id) {
         await this.notifications.notify(tx, {
-          membershipIds: [e.membership_id], kind: 'learning.quiz_result', title: `Your result for ${b.title}: ${r.percent}% (${r.passed ? 'passed' : 'not passed'})`,
+          membershipIds: [e.membership_id], kind: 'learning.quiz_result', title: `Your result for ${b.title}: ${r.earned} of ${r.total} marks, ${r.percent}% (${r.passed ? 'passed' : 'not passed'})`,
           body: feedback || undefined, link: `/learning/my/${enr.id}`, actorMembershipId: a.subject.membershipId,
         });
       }

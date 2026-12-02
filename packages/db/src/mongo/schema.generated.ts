@@ -5,6 +5,96 @@
 import type { TableSpec } from './schema';
 
 export const TABLES: Record<string, TableSpec> = {
+  access_edit_revisions: {
+    // Edit guard for the access editors (Workspace Permissions, level switches, HR Workspace switches for Employee
+    // Workspace, Console switches): one counter per editor and target. A save names the revision it was opened at and
+    // is refused when someone saved in between, instead of silently overwriting their change. Added by 0420.
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      key: {"required": true, "type": "string"},
+      rev: {"default": 0, "required": true, "type": "int"},
+      tenant_id: {"required": true, "type": "uuid"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_by: {"type": "string"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "access_edit_revisions_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}, {"col": "key"}], "name": "access_edit_revisions_key"},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+    ],
+    indexes: [],
+    checks: [],
+  },
+  access_sync_events: {
+    // One row per change to what people may use (Console, Super Workspace or HR Workspace), written in the same
+    // transaction as the change by the central access sync (apps/api/src/modules/access-sync). It is then delivered:
+    // the affected HR Workspaces and people are worked out, their open screens are told to reload, the workspace's
+    // access version goes up and an audit event names the workspaces reached. A failed delivery is retried with
+    // back-off and shows as failed after the last try, never silently dropped. tenant_id null = a platform-wide change
+    // (Console feature management, a plan), fanned out into one row per company. Added by 0420.
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      // Audit actions written in the same transaction: what was changed.
+      actions: {"default": {"json": []}, "required": true, "type": "string[]"},
+      actor_label: {"type": "string"},
+      actor_membership_id: {"type": "uuid"},
+      // Who was reached: HR Workspaces (id, name), whether the central group was, and how many people.
+      affected: {"default": {"json": {}}, "required": true, "type": "json"},
+      attempts: {"default": 0, "required": true, "type": "int"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      delivered_at: {"type": "timestamp"},
+      hr_workspace_ids: {"default": {"json": []}, "required": true, "type": "uuid[]"},
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      last_error: {"type": "string"},
+      level: {"enum": ["console", "super", "hr", "employee", "system"], "required": true, "type": "string"},
+      membership_ids: {"default": {"json": []}, "required": true, "type": "uuid[]"},
+      next_attempt_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      parent_id: {"type": "uuid"},
+      scope: {"enum": ["company", "hr_workspaces", "members"], "required": true, "type": "string"},
+      status: {"default": "pending", "enum": ["pending", "delivered", "retrying", "failed"], "required": true, "type": "string"},
+      // Settings collections the change wrote (workspace_modules, level_permissions, subscriptions ...).
+      tables: {"default": {"json": []}, "required": true, "type": "string[]"},
+      tenant_id: {"type": "uuid"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      version: {"type": "int"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "access_sync_events_pkey", "primary": true},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+    ],
+    indexes: [
+      {"cols": [{"col": "tenant_id"}, {"col": "created_at", "desc": true}], "name": "access_sync_events_tenant"},
+      {"cols": [{"col": "status"}, {"col": "next_attempt_at"}], "name": "access_sync_events_due"},
+    ],
+    checks: [],
+  },
+  access_versions: {
+    // A workspace's access version: goes up by one each time a change to what people may use is delivered. Phones
+    // compare it every few seconds and reload their access when it moved. Added by 0420.
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      version: {"default": 0, "required": true, "type": "int"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "access_versions_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}], "name": "access_versions_tenant"},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+    ],
+    indexes: [],
+    checks: [],
+  },
   access_level_migrations: {
     // The move from the old built-in roles to the four access levels (Super, HR and Employee Workspace), one row per
     // person or setting changed: what it was before (kept for rollback) and what it became. Written once per tenant.
@@ -334,7 +424,7 @@ export const TABLES: Record<string, TableSpec> = {
       credits: {"default": 0, "required": true, "type": "int"},
       error: {"type": "string"},
       evidence: {"default": {"json": []}, "required": true, "type": "json"},
-      feature: {"enum": ["assistant", "helpdesk_draft", "workflow_draft"], "required": true, "type": "string"},
+      feature: {"enum": ["assistant", "helpdesk_draft", "workflow_draft", "learning_assist"], "required": true, "type": "string"},
       feedback: {"type": "string"},
       feedback_at: {"type": "timestamp"},
       helpful: {"type": "bool"},
@@ -431,6 +521,8 @@ export const TABLES: Record<string, TableSpec> = {
       body: {"required": true, "type": "string"},
       body_html: {"type": "string"},
       category: {"default": "general", "enum": ["general", "policy", "event", "holiday", "celebration", "safety", "benefits", "it", "other"], "required": true, "type": "string"},
+      // Rich announcements (migration 0310): the cover picture (a comm_files image) shown big at the top.
+      cover_file_id: {"type": "uuid"},
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       created_by_membership_id: {"required": true, "type": "uuid"},
       deleted_at: {"type": "timestamp"},
@@ -438,9 +530,14 @@ export const TABLES: Record<string, TableSpec> = {
       department_id: {"type": "uuid"},
       edited_at: {"type": "timestamp"},
       edited_by_membership_id: {"type": "uuid"},
+      // When it was last emailed to its audience (send_email), and which version went out.
+      emailed_at: {"type": "timestamp"},
+      emailed_version: {"type": "int"},
       expires_on: {"type": "date"},
       file_ids: {"default": {"json": []}, "required": true, "type": "uuid[]"},
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      // Pictures inside the body (uploaded comm_files), worked out from body_html on every save.
+      image_ids: {"default": {"json": []}, "required": true, "type": "uuid[]"},
       legal_entity_id: {"type": "uuid"},
       location_id: {"type": "uuid"},
       pinned: {"default": false, "required": true, "type": "bool"},
@@ -453,8 +550,15 @@ export const TABLES: Record<string, TableSpec> = {
       reminded_at: {"type": "timestamp"},
       requires_ack: {"default": false, "required": true, "type": "bool"},
       scheduled_by_membership_id: {"type": "uuid"},
+      // Also email it to the audience when it is published.
+      send_email: {"default": false, "required": true, "type": "bool"},
       status: {"default": "draft", "enum": ["draft", "scheduled", "published", "archived"], "required": true, "type": "string"},
+      // A line or two under the subject (feed card, email preview).
+      summary: {"default": "", "required": true, "type": "string"},
       tenant_id: {"required": true, "type": "uuid"},
+      // The designed banner: none, diwali, festive, celebration, holiday, winter, company, wellbeing or safety.
+      theme: {"default": "none", "enum": ["none", "diwali", "festive", "celebration", "holiday", "winter", "company", "wellbeing", "safety"], "required": true, "type": "string"},
+      // The subject (the post's headline and the email subject).
       title: {"required": true, "type": "string"},
       updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       // Raised on every change to the wording, audience or files after publishing.
@@ -480,6 +584,63 @@ export const TABLES: Record<string, TableSpec> = {
       "CHECK (((length(title) >= 3) AND (length(title) <= 200)))",
       "CHECK (((length(body) >= 1) AND (length(body) <= 20000)))",
     ],
+  },
+  announcement_emails: {
+    // Rich announcements (migration 0310): each email copy of an announcement, one row per person and version. Its
+    // delivery status is read from email_messages, so HR sees who was emailed and whether it went out.
+    access: "tenant", grants: ["insert", "select"],
+    columns: {
+      address: {"required": true, "type": "string"},
+      announcement_id: {"required": true, "type": "uuid"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      email_message_id: {"required": true, "type": "uuid"},
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      membership_id: {"required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      version: {"default": 1, "required": true, "type": "int"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "announcement_emails_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}, {"col": "announcement_id"}, {"col": "membership_id"}, {"col": "version"}], "name": "announcement_emails_once"},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+      {"cols": ["tenant_id", "announcement_id"], "onDelete": "cascade", "ref": "announcements", "refCols": ["tenant_id", "id"]},
+    ],
+    indexes: [],
+    checks: [],
+  },
+  announcement_templates: {
+    // Rich announcements (migration 0310): templates a Super Workspace or HR Workspace saved for later (beside the ready
+    // ones in contracts). Starting an announcement from one copies it; changing the template later changes nothing sent.
+    access: "tenant", grants: ["delete", "insert", "select", "update"], touch: true,
+    columns: {
+      body_html: {"required": true, "type": "string"},
+      category: {"default": "general", "enum": ["general", "policy", "event", "holiday", "celebration", "safety", "benefits", "it", "other"], "required": true, "type": "string"},
+      cover_file_id: {"type": "uuid"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      created_by_membership_id: {"required": true, "type": "uuid"},
+      description: {"default": "", "required": true, "type": "string"},
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      image_ids: {"default": {"json": []}, "required": true, "type": "uuid[]"},
+      name: {"required": true, "type": "string"},
+      priority: {"default": "normal", "enum": ["normal", "important", "urgent"], "required": true, "type": "string"},
+      summary: {"default": "", "required": true, "type": "string"},
+      tenant_id: {"required": true, "type": "uuid"},
+      theme: {"default": "none", "enum": ["none", "diwali", "festive", "celebration", "holiday", "winter", "company", "wellbeing", "safety"], "required": true, "type": "string"},
+      title: {"required": true, "type": "string"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_by_membership_id: {"type": "uuid"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "announcement_templates_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}, {"col": "id"}], "name": "announcement_templates_tenant_id_id_key"},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+    ],
+    indexes: [],
+    checks: [],
   },
   api_keys: {
     access: "tenant", grants: ["insert", "select", "update"], triggers: ["api_keys_guard"],
@@ -1102,6 +1263,9 @@ export const TABLES: Record<string, TableSpec> = {
     columns: {
       approved_overtime_minutes: {"default": 0, "required": true, "type": "int"},
       break_minutes: {"default": 0, "required": true, "type": "int"},
+      // Breaks the person punched (out and back in) and their minutes, for the attendance calendar (1 December 2026).
+      break_count: {"default": 0, "type": "int"},
+      punched_break_minutes: {"default": 0, "type": "int"},
       computed_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       day_type: {"enum": ["working", "weekly_off", "holiday"], "required": true, "type": "string"},
       early_leave_minutes: {"default": 0, "required": true, "type": "int"},
@@ -1512,6 +1676,14 @@ export const TABLES: Record<string, TableSpec> = {
       tenant_id: {"required": true, "type": "uuid"},
       verification: {"enum": ["verified", "device", "no_location", "denied", "unavailable", "poor_accuracy", "mock_location", "not_needed"], "required": true, "type": "string"},
       zone: {"enum": ["office", "remote", "unverified", "neutral"], "required": true, "type": "string"},
+      // A reading that could not be verified, settled by the person's own "Update my location" the same day
+      // (1 December 2026): the zone and place it now counts as, and the update that settled it. The original
+      // verification and coordinates stay as recorded.
+      settled_zone: {"enum": ["office", "remote"], "type": "string"},
+      settled_place_id: {"type": "uuid"},
+      settled_place_name: {"type": "string"},
+      settled_by_location_id: {"type": "uuid"},
+      settled_at: {"type": "timestamp"},
     },
     unique: [
       {"cols": [{"col": "id"}], "name": "attendance_locations_pkey", "primary": true},
@@ -1521,6 +1693,7 @@ export const TABLES: Record<string, TableSpec> = {
       {"cols": ["tenant_id", "employee_id"], "onDelete": "cascade", "ref": "employees", "refCols": ["tenant_id", "id"]},
     ],
     indexes: [
+      {"cols": [{"col": "tenant_id"}, {"col": "employee_id"}, {"col": "kind"}, {"col": "captured_at"}], "name": "attendance_locations_employee_kind"},
       {"cols": [{"col": "tenant_id"}, {"col": "employee_id"}, {"col": "captured_at"}], "name": "attendance_locations_employee"},
       {"cols": [{"col": "tenant_id"}, {"col": "captured_at"}], "name": "attendance_locations_time"},
     ],
@@ -2515,6 +2688,8 @@ export const TABLES: Record<string, TableSpec> = {
       candidate_id: {"required": true, "type": "uuid"},
       code: {"required": true, "type": "string"},
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      // The CRM remark holding the whole application, written once when it was added to Candidate CRM.
+      crm_summary_note_id: {"type": "uuid"},
       cv_file_id: {"type": "uuid"},
       // none: the website sent no CV; pending: being fetched from the website; stored; failed (retried).
       cv_state: {"default": "none", "enum": ["none", "pending", "stored", "failed"], "required": true, "type": "string"},
@@ -2530,6 +2705,8 @@ export const TABLES: Record<string, TableSpec> = {
       moved_to_crm_at: {"type": "timestamp"},
       moved_to_crm_by_membership_id: {"type": "uuid"},
       next_follow_up_at: {"type": "timestamp"},
+      // Website ids of later submissions kept on this application (the same person, the same open position).
+      other_external_ids: {"default": {"json": []}, "required": true, "type": "string[]"},
       position: {"type": "string"},
       resubmissions: {"default": 0, "required": true, "type": "int"},
       source: {"default": "website", "required": true, "type": "string"},
@@ -2582,9 +2759,22 @@ export const TABLES: Record<string, TableSpec> = {
       last_received_at: {"type": "timestamp"},
       last_success_at: {"type": "timestamp"},
       last_test: {"type": "json"},
+      // Fetching from the website (1 December 2026): the website's read key (careers:read only, encrypted with the
+      // field key, never sent to a browser), when the last fetch ran and what it found, and the newest application
+      // seen so far, so each fetch reads only what is new.
+      last_pull: {"type": "json"},
+      last_pull_at: {"type": "timestamp"},
+      last_pull_ok_at: {"type": "timestamp"},
       mapping: {"default": {"json": {}}, "required": true, "type": "json"},
       notify_on_new: {"default": true, "required": true, "type": "bool"},
       notify_super_workspace: {"default": true, "required": true, "type": "bool"},
+      pull_base_url: {"type": "string"},
+      pull_enabled: {"default": false, "required": true, "type": "bool"},
+      pull_key_enc: {"type": "string"},
+      pull_key_hint: {"type": "string"},
+      pull_key_saved_at: {"type": "timestamp"},
+      pull_since: {"type": "timestamp"},
+      pulled_count: {"default": 0, "required": true, "type": "int"},
       received_count: {"default": 0, "required": true, "type": "int"},
       send_status_updates: {"default": true, "required": true, "type": "bool"},
       status_webhook_url: {"type": "string"},
@@ -2711,6 +2901,8 @@ export const TABLES: Record<string, TableSpec> = {
       payload: {"default": {"json": {}}, "required": true, "type": "json"},
       status: {"default": "pending", "enum": ["pending", "running", "succeeded", "failed"], "required": true, "type": "string"},
       tenant_id: {"required": true, "type": "uuid"},
+      // How an inbound application arrived: push (the website sent it) or fetch (SampCrew read it from the website).
+      via: {"enum": ["push", "fetch"], "type": "string"},
       updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
     },
     unique: [
@@ -2879,6 +3071,21 @@ export const TABLES: Record<string, TableSpec> = {
       audience_assignment_id: {"type": "uuid"},
       due_soon_notified_at: {"type": "timestamp"},
       overdue_notified_at: {"type": "timestamp"},
+      // The plain stage shown everywhere (learningStage in contracts), when the learning items were all done, and
+      // the reminders already sent for a waiting assessment and for a retake.
+      stage: {"default": "not_started", "enum": ["not_started", "in_progress", "learning_completed", "assessment_pending", "submitted", "passed", "failed", "completed", "overdue", "cancelled"], "required": true, "type": "string"},
+      content_done_at: {"type": "timestamp"},
+      assessment_reminded_at: {"type": "timestamp"},
+      retake_reminded_at: {"type": "timestamp"},
+      // Migration 0361: what the assigner chose for these people: start date, mandatory, priority, reminders, tries
+      // allowed on each assessment (null: the assessment's own setting) and a note to them.
+      starts_on: {"type": "date"},
+      mandatory: {"default": true, "required": true, "type": "bool"},
+      priority: {"enum": ["low", "normal", "high", "urgent"], "type": "string"},
+      reminders_off: {"default": false, "required": true, "type": "bool"},
+      remind_days: {"type": "int"},
+      max_attempts: {"type": "int"},
+      assign_note: {"type": "string"},
       source: {"enum": ["assigned", "self_enrolled", "audience"], "required": true, "type": "string"},
       started_at: {"type": "timestamp"},
       status: {"default": "assigned", "enum": ["assigned", "in_progress", "completed", "cancelled"], "required": true, "type": "string"},
@@ -2951,6 +3158,16 @@ export const TABLES: Record<string, TableSpec> = {
       certificate: {"default": false, "required": true, "type": "bool"},
       default_due_days: {"type": "int"},
       updated_by_membership_id: {"type": "uuid"},
+      // The simple Learning studio (migration 0360): learning objectives, where the material comes from, the task
+      // priority, and whether quizzes and assignments wait until the learning items are done.
+      objectives: {"default": {"json": []}, "required": true, "type": "string[]"},
+      source_name: {"type": "string"},
+      source_url: {"type": "string"},
+      priority: {"default": "normal", "enum": ["low", "normal", "high", "urgent"], "required": true, "type": "string"},
+      gate_assessment: {"default": false, "required": true, "type": "bool"},
+      // Migration 0361: how to take the training, and the date after which nobody new is assigned it.
+      instructions: {"default": "", "required": true, "type": "string"},
+      expires_on: {"type": "date"},
     },
     unique: [
       {"cols": [{"col": "id"}], "name": "courses_pkey", "primary": true},
@@ -2970,6 +3187,71 @@ export const TABLES: Record<string, TableSpec> = {
       "CHECK (((validity_months >= 1) AND (validity_months <= 120)))",
       "CHECK ((length(category) <= 60))",
     ],
+  },
+  delete_batches: {
+    // Recently deleted (1 December 2026): one row per password-confirmed delete (or bulk delete) of a workspace, with
+    // who did it and until when it can be restored. Its rows are in deleted_items; its files are removed when it is
+    // purged. Added by 0450.
+    access: "tenant", grants: ["delete", "insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      label: {"required": true, "type": "string"},
+      area: {"type": "string"},
+      kind: {"type": "string"},
+      source: {"default": "delete", "enum": ["delete", "bulk", "fields"], "required": true, "type": "string"},
+      level: {"enum": ["super", "hr", "employee"], "type": "string"},
+      deleted_by_membership_id: {"type": "uuid"},
+      deleted_by_name: {"type": "string"},
+      deleted_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      expires_at: {"required": true, "type": "timestamp"},
+      status: {"default": "in_bin", "enum": ["in_bin", "restored", "purged"], "required": true, "type": "string"},
+      items: {"default": 0, "required": true, "type": "int"},
+      summary: {"default": {"json": {}}, "required": true, "type": "json"},
+      files: {"default": {"json": []}, "required": true, "type": "string[]"},
+      restored_at: {"type": "timestamp"},
+      restored_by_membership_id: {"type": "uuid"},
+      purged_at: {"type": "timestamp"},
+      purged_by_membership_id: {"type": "uuid"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "delete_batches_pkey", "primary": true},
+    ],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
+    indexes: [
+      {"cols": [{"col": "tenant_id"}, {"col": "deleted_at", "desc": true}], "name": "delete_batches_recent"},
+      {"cols": [{"col": "status"}, {"col": "expires_at"}], "name": "delete_batches_expiry"},
+    ],
+    checks: [],
+  },
+  deleted_items: {
+    // Recently deleted (1 December 2026): what one delete did to one row, so it can be put back. op removed keeps the
+    // whole row, changed the fields as they were, inserted the id of a row it added. Written only by the database
+    // layer (packages/db recycle.ts), read back by a restore. Added by 0450.
+    access: "tenant", grants: ["delete", "insert", "select"], touch: false,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      batch_id: {"required": true, "type": "uuid"},
+      tx_order: {"default": 0, "required": true, "type": "int"},
+      seq: {"default": 0, "required": true, "type": "int"},
+      table_name: {"required": true, "type": "string"},
+      op: {"enum": ["removed", "changed", "inserted"], "required": true, "type": "string"},
+      row_id: {"type": "json"},
+      doc: {"type": "json"},
+      missing: {"type": "json"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "deleted_items_pkey", "primary": true},
+    ],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
+    indexes: [
+      {"cols": [{"col": "tenant_id"}, {"col": "batch_id"}], "name": "deleted_items_batch"},
+    ],
+    checks: [],
   },
   departments: {
     access: "tenant", grants: ["delete", "insert", "select", "update"], touch: true, triggers: ["departments_no_cycle"],
@@ -3082,7 +3364,9 @@ export const TABLES: Record<string, TableSpec> = {
       {"cols": ["tenant_id", "device_id"], "onDelete": "cascade", "ref": "attendance_devices", "refCols": ["tenant_id", "id"]},
       {"cols": ["tenant_id", "employee_id"], "onDelete": "cascade", "ref": "employees", "refCols": ["tenant_id", "id"]},
     ],
-    indexes: [],
+    indexes: [
+      {"cols": [{"col": "tenant_id"}, {"col": "employee_id"}], "name": "device_user_mappings_employee"},
+    ],
     checks: [
       "CHECK ((device_user_id ~ '^[A-Za-z0-9_-]{1,32}$'::text))",
     ],
@@ -3113,6 +3397,45 @@ export const TABLES: Record<string, TableSpec> = {
     indexes: [],
     checks: [],
   },
+  email_connections: {
+    // Email connections (1 December 2026): one employee's own work mailbox, connected by the Super Workspace (or an HR
+    // Workspace it allowed) so the employee's emails to HR and their reporting manager go out from their own address.
+    // The password is in secrets_enc, encrypted with the field key; only secret_hint is ever shown.
+    access: "tenant", grants: ["delete", "insert", "select", "update"], touch: true,
+    columns: {
+      connected_at: {"type": "timestamp"},
+      connected_by: {"type": "uuid"},
+      connected_by_name: {"type": "string"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      // The work email the connection was made for (a changed work email must be connected again).
+      email: {"required": true, "type": "citext"},
+      employee_id: {"required": true, "type": "uuid"},
+      host: {"required": true, "type": "string"},
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      // The last sign-in check: when, whether it worked, the plain-words reason and the server's own answer.
+      last_check: {"type": "json"},
+      last_sent_at: {"type": "timestamp"},
+      port: {"required": true, "type": "int"},
+      provider: {"enum": ["microsoft365", "google", "zoho", "yahoo", "godaddy", "hostinger", "custom"], "required": true, "type": "string"},
+      secret_hint: {"type": "string"},
+      secrets_enc: {"default": "", "required": true, "type": "string"},
+      security: {"enum": ["starttls", "tls", "none"], "required": true, "type": "string"},
+      status: {"default": "failed", "enum": ["connected", "failed"], "required": true, "type": "string"},
+      tenant_id: {"required": true, "type": "uuid"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      username: {"required": true, "type": "string"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "email_connections_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}, {"col": "employee_id"}], "name": "email_connections_one_per_employee"},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+      {"cols": ["tenant_id", "employee_id"], "onDelete": "cascade", "ref": "employees", "refCols": ["tenant_id", "id"]},
+    ],
+    indexes: [],
+    checks: [],
+  },
   email_messages: {
     access: "tenant", grants: ["insert"],
     columns: {
@@ -3134,6 +3457,12 @@ export const TABLES: Record<string, TableSpec> = {
       cc_emails: {"default": {"json": []}, "required": true, "type": "string[]"},
       // Replies go to this address (the employee who sent an approved-request email).
       reply_to: {"type": "citext"},
+      // The person the email is from (an employee's approved-request email): with a connected work mailbox
+      // (email_connections) it goes out from their own address.
+      sender_membership_id: {"type": "uuid"},
+      // The address it actually went out from, and how: the sender's own mailbox, the company's server or SampCrew's.
+      sent_from: {"type": "citext"},
+      sent_via: {"enum": ["own_mailbox", "company", "sampcrew"], "type": "string"},
       to_email: {"required": true, "type": "citext"},
     },
     unique: [
@@ -3330,6 +3659,69 @@ export const TABLES: Record<string, TableSpec> = {
       {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
     ],
     indexes: [],
+    checks: [],
+  },
+  employee_compensations: {
+    // The salary breakup of a person (Add Employee redesign, 1 December 2026): each component's monthly amount (Basic,
+    // HRA, Special, Internet, KRA...), when it starts and the days of the month salary is credited. A change is a new
+    // row, so the history is kept. Seen by HR who add employees and by payroll.
+    access: "tenant", grants: ["insert", "select"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      employee_id: {"required": true, "type": "uuid"},
+      currency: {"default": "INR", "required": true, "type": "string"},
+      // [{ key, label, kind: earning | variable | benefit | deduction, monthly: "25000.00" }]
+      lines: {"default": {"json": []}, "required": true, "type": "json"},
+      effective_from: {"required": true, "type": "date"},
+      pay_day_from: {"required": true, "type": "int"},
+      pay_day_to: {"required": true, "type": "int"},
+      note: {"type": "string"},
+      // Totals in minor units (paise), for lists and reports.
+      gross_monthly_minor: {"required": true, "type": "int"},
+      ctc_annual_minor: {"required": true, "type": "int"},
+      created_by_membership_id: {"type": "uuid"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "employee_compensations_pkey", "primary": true},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+    ],
+    indexes: [
+      {"cols": [{"col": "tenant_id"}, {"col": "employee_id"}, {"col": "effective_from", "desc": true}], "name": "employee_compensations_by_employee"},
+    ],
+    checks: [],
+  },
+  employee_invitations: {
+    // Welcome emails sent to a new employee (1 December 2026): to the work email, the personal email or both, with the
+    // sign-in name and the documents asked for. The temporary password is never stored here. Each address keeps its
+    // delivery status, copied from email_messages: "sent" only once the mail server accepted it.
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      employee_id: {"required": true, "type": "uuid"},
+      deliver_to: {"enum": ["work", "personal", "both"], "required": true, "type": "string"},
+      // [{ kind: work | personal, email, email_message_id, status: sending | sent | not_sent | failed, error, sent_at }]
+      emails: {"default": {"json": []}, "required": true, "type": "json"},
+      username: {"required": true, "type": "citext"},
+      documents: {"default": {"json": []}, "required": true, "type": "string[]"},
+      sent_by_membership_id: {"type": "uuid"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "employee_invitations_pkey", "primary": true},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+    ],
+    indexes: [
+      {"cols": [{"col": "tenant_id"}, {"col": "employee_id"}, {"col": "created_at", "desc": true}], "name": "employee_invitations_by_employee"},
+    ],
     checks: [],
   },
   employee_documents: {
@@ -3649,7 +4041,8 @@ export const TABLES: Record<string, TableSpec> = {
       acknowledged_at: {"type": "timestamp"},
       assigned_by_membership_id: {"required": true, "type": "uuid"},
       assignee_membership_id: {"type": "uuid"},
-      category: {"enum": ["hr", "manager"], "required": true, "type": "string"},
+      // learning: made and kept up to date by Learning, one per enrolment (course_assignment_id).
+      category: {"enum": ["hr", "manager", "learning"], "required": true, "type": "string"},
       completed_at: {"type": "timestamp"},
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       description: {"type": "string"},
@@ -3663,7 +4056,7 @@ export const TABLES: Record<string, TableSpec> = {
       // Every change: [{at, by, action, status, remarks}].
       history: {"default": {"json": []}, "required": true, "type": "json"},
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
-      kind: {"enum": ["general", "document", "acknowledgement"], "required": true, "type": "string"},
+      kind: {"enum": ["general", "document", "acknowledgement", "learning"], "required": true, "type": "string"},
       priority: {"default": "normal", "enum": ["low", "normal", "high", "urgent"], "required": true, "type": "string"},
       reviewer_remarks: {"type": "string"},
       // When the employee first opened it (clears the "new" count).
@@ -3677,10 +4070,15 @@ export const TABLES: Record<string, TableSpec> = {
       // A task made for a document request (migration 0100): the request, and its status shown on the task.
       request_id: {"type": "uuid"},
       request_status: {"type": "string"},
+      // A learning task (migration 0360): its enrolment, the learning stage it shows, and where it opens.
+      course_assignment_id: {"type": "uuid"},
+      learning_stage: {"type": "string"},
+      link: {"type": "string"},
     },
     unique: [
       {"cols": [{"col": "id"}], "name": "employee_tasks_pkey", "primary": true},
       {"cols": [{"col": "tenant_id"}, {"col": "id"}], "name": "employee_tasks_tenant_id_id_key"},
+      {"cols": [{"col": "tenant_id"}, {"col": "course_assignment_id"}], "name": "employee_tasks_learning", "where": [{"col": "course_assignment_id", "op": "notnull"}]},
     ],
     fks: [
       {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
@@ -3864,6 +4262,20 @@ export const TABLES: Record<string, TableSpec> = {
     columns: {
       // The data import that created it, if any.
       source_import_id: {"type": "uuid"},
+      // Add Employee redesign (1 December 2026): office phone besides the personal one; a reporting manager typed by
+      // name who is not in SampCrew (yet); the HR manager (someone in SampCrew or a name as typed); office, remote or
+      // hybrid work; and the last welcome email sent.
+      office_phone: {"type": "string"},
+      manager_name: {"type": "string"},
+      hr_manager_employee_id: {"type": "uuid"},
+      hr_manager_name: {"type": "string"},
+      work_arrangement: {"enum": ["office", "remote", "hybrid"], "type": "string"},
+      // Role tags shown next to the person's name everywhere (1 December 2026): [{ label, kind }], at most three.
+      role_tags: {"type": "json"},
+      role_tags_updated_at: {"type": "timestamp"},
+      role_tags_updated_by: {"type": "uuid"},
+      invited_at: {"type": "timestamp"},
+      invitation_id: {"type": "uuid"},
       confirmation_date: {"type": "date"},
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       current_department_id: {"type": "uuid"},
@@ -4150,10 +4562,14 @@ export const TABLES: Record<string, TableSpec> = {
       title: {"required": true, "type": "string"},
       updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       weight: {"default": 0, "required": true, "type": "int"},
+      // learning: a goal Learning keeps for one enrolment (migration 0360); its progress follows the course.
+      source: {"default": "manual", "enum": ["manual", "learning"], "required": true, "type": "string"},
+      course_assignment_id: {"type": "uuid"},
     },
     unique: [
       {"cols": [{"col": "id"}], "name": "goals_pkey", "primary": true},
       {"cols": [{"col": "tenant_id"}, {"col": "id"}], "name": "goals_tenant_id_id_key"},
+      {"cols": [{"col": "tenant_id"}, {"col": "course_assignment_id"}], "name": "goals_learning", "where": [{"col": "course_assignment_id", "op": "notnull"}]},
     ],
     fks: [
       {"cols": ["tenant_id", "parent_goal_id"], "onDelete": "no_action", "ref": "goals", "refCols": ["tenant_id", "id"]},
@@ -5352,6 +5768,8 @@ export const TABLES: Record<string, TableSpec> = {
       scope: {"default": {"json": []}, "required": true, "type": "string[]"},
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
       keep_enrolling: {"default": false, "required": true, "type": "bool"},
+      // Migration 0361: the assignment options copied to everyone it enrols (start date, mandatory, priority...).
+      options: {"default": {"json": {}}, "required": true, "type": "json"},
       tenant_id: {"required": true, "type": "uuid"},
       updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
     },
@@ -5401,7 +5819,8 @@ export const TABLES: Record<string, TableSpec> = {
       employee_id: {"type": "uuid"},
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
       name: {"required": true, "type": "string"},
-      purpose: {"default": "content", "enum": ["content", "submission"], "required": true, "type": "string"},
+      // branding: the certificate logo and signature (Learning settings).
+      purpose: {"default": "content", "enum": ["content", "submission", "branding"], "required": true, "type": "string"},
       sha256: {"required": true, "type": "string"},
       size: {"required": true, "type": "int"},
       storage_key: {"required": true, "type": "string"},
@@ -5421,6 +5840,71 @@ export const TABLES: Record<string, TableSpec> = {
     checks: [
       "CHECK (((length(name) >= 1) AND (length(name) <= 200)))",
     ],
+  },
+  learning_settings: {
+    // Learning settings for the company (Super Workspace): defaults for new courses, upload limits, the optional AI
+    // helpers, reminders and who hears about completions. One row; missing means the defaults (learning-studio.ts).
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      settings: {"default": {"json": {}}, "required": true, "type": "json"},
+      certificate: {"default": {"json": {}}, "required": true, "type": "json"},
+      updated_by_membership_id: {"type": "uuid"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "learning_settings_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}], "name": "learning_settings_one"},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+    ],
+    indexes: [],
+    checks: [],
+  },
+  learning_certificates: {
+    // A certificate issued when someone passes a course: what it said when it was issued (so it never changes), and
+    // the code anyone can use to check it on the public verification page. Revoked certificates stay, marked.
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      certificate_no: {"required": true, "type": "string"},
+      verify_code: {"required": true, "type": "string"},
+      course_assignment_id: {"required": true, "type": "uuid"},
+      course_id: {"required": true, "type": "uuid"},
+      employee_id: {"required": true, "type": "uuid"},
+      employee_name: {"required": true, "type": "string"},
+      course_title: {"required": true, "type": "string"},
+      category: {"default": "", "required": true, "type": "string"},
+      company_name: {"required": true, "type": "string"},
+      completed_on: {"required": true, "type": "date"},
+      score_percent: {"type": "decimal", "scale": 1},
+      // Migration 0361: the marks behind the score (e.g. 45 of 50) and the course subject, as issued.
+      marks_earned: {"type": "decimal", "scale": 2},
+      marks_total: {"type": "decimal", "scale": 2},
+      subject: {"default": "", "required": true, "type": "string"},
+      version: {"type": "int"},
+      issued_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      revoked_at: {"type": "timestamp"},
+      revoked_reason: {"type": "string"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "learning_certificates_pkey", "primary": true},
+      {"cols": [{"col": "verify_code"}], "name": "learning_certificates_code"},
+      {"cols": [{"col": "tenant_id"}, {"col": "course_assignment_id"}], "name": "learning_certificates_enrolment"},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+    ],
+    indexes: [
+      {"cols": [{"col": "tenant_id"}, {"col": "employee_id"}, {"col": "issued_at", "desc": true}], "name": "learning_certificates_employee"},
+    ],
+    checks: [],
   },
   learning_hr_permissions: {
     // What the Super Workspace lets each HR Workspace do in Learning (hr_workspace_id null: company-wide HR admins).
@@ -5489,10 +5973,17 @@ export const TABLES: Record<string, TableSpec> = {
       graded_by_membership_id: {"type": "uuid"},
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
       manual_marks: {"default": {"json": {}}, "required": true, "type": "json"},
+      // Migration 0361: the reviewer's remark on each question, shown to the learner with the result.
+      remarks: {"default": {"json": {}}, "required": true, "type": "json"},
       passed: {"type": "bool"},
       percent: {"type": "decimal", "scale": 1},
       result: {"type": "json"},
       seed: {"required": true, "type": "string"},
+      // Quizzes set to publish results by hand: the result is held (the learner sees "submitted") until HR releases it.
+      result_held: {"default": false, "required": true, "type": "bool"},
+      released_at: {"type": "timestamp"},
+      // Marks the SampCrew AI suggested for written answers ({questionId: {marks, reason}}), for the reviewer.
+      ai_suggestions: {"type": "json"},
       status: {"default": "in_progress", "enum": ["in_progress", "submitted", "pending_review", "graded"], "required": true, "type": "string"},
       submitted_at: {"type": "timestamp"},
       tenant_id: {"required": true, "type": "uuid"},
@@ -6588,7 +7079,9 @@ export const TABLES: Record<string, TableSpec> = {
       {"cols": ["tenant_id", "employee_id"], "onDelete": "cascade", "ref": "employees", "refCols": ["tenant_id", "id"]},
       {"cols": ["tenant_id", "approval_request_id"], "onDelete": "no_action", "ref": "approval_requests", "refCols": ["tenant_id", "id"]},
     ],
-    indexes: [],
+    indexes: [
+      {"cols": [{"col": "tenant_id"}, {"col": "employee_id"}, {"col": "work_date"}], "name": "overtime_claims_employee_date"},
+    ],
     checks: [
       "CHECK (((minutes >= 1) AND (minutes <= 1440)))",
       "CHECK ((length(reason) <= 500))",
@@ -6878,7 +7371,9 @@ export const TABLES: Record<string, TableSpec> = {
       {"cols": [{"col": "key"}], "name": "platform_feature_states_key"},
     ],
     fks: [],
-    indexes: [],
+    indexes: [
+      {"cols": [{"col": "state"}], "name": "platform_feature_states_state"},
+    ],
     checks: [],
   },
   password_resets: {
@@ -7062,30 +7557,43 @@ export const TABLES: Record<string, TableSpec> = {
     ],
   },
   profile_change_requests: {
-    // Profile updates employees submit for HR to approve (approval type profile_update). Old and new values are
-    // kept for comparison; bank and identity numbers are kept encrypted (new_enc) and only masked in old/new.
+    // Profile updates employees submit for HR to approve (approval type profile_update). Since 1 December 2026 one
+    // update holds every change made before Submit: several sections and the photo (version 2). Until Submit it is the
+    // employee's draft. Old and new values are kept for comparison; bank and identity numbers are kept encrypted
+    // (new_enc) and only masked in old/new.
     access: "tenant", grants: ["delete", "insert", "select", "update"], touch: true,
     columns: {
       approval_request_id: {"type": "uuid"},
-      // [{field, label, old, new}] as shown to HR (sensitive values masked).
+      // [{id, section, field, label, old, new, oldFile, newFile, decision, reason}] as shown to HR (sensitive values
+      // masked). decision is approved or rejected once HR decides; reason is HR's reason for a rejected change.
       changes: {"default": {"json": []}, "required": true, "type": "json"},
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       decided_at: {"type": "timestamp"},
       decided_by_membership_id: {"type": "uuid"},
       employee_id: {"required": true, "type": "uuid"},
+      // HR's field-by-field decision, kept while the approval chain finishes: {changeId: {decision, reason}}.
+      field_decisions: {"type": "json"},
       // [{at, by, action, remarks}].
       history: {"default": {"json": []}, "required": true, "type": "json"},
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
-      // The submitted section data; for bank and identity sections it is encrypted (new_enc) instead.
+      // Version 2: {section: data} for every section in the update; for bank and identity the same map is encrypted
+      // (new_enc) instead. Version 1 (older rows): the one section's data.
       new_data: {"type": "json"},
       new_enc: {"type": "string"},
       note: {"type": "string"},
+      // A new photo in the update: {key, contentType, size}, stored but not shown on the profile until approved.
+      photo: {"type": "json"},
       remarks: {"type": "string"},
       requested_by_membership_id: {"required": true, "type": "uuid"},
-      section: {"enum": ["personal", "address", "emergency", "education", "employment", "skills", "bank", "identity"], "required": true, "type": "string"},
-      status: {"default": "pending", "enum": ["pending", "approved", "rejected", "info_requested", "cancelled", "superseded"], "required": true, "type": "string"},
+      // The first section in the update (version 1: the only one).
+      section: {"enum": ["personal", "address", "emergency", "education", "employment", "skills", "bank", "identity", "photo"], "type": "string"},
+      // Every section in the update, in profile order ("photo" for a new photo).
+      sections: {"default": {"json": []}, "required": true, "type": "string[]"},
+      status: {"default": "pending", "enum": ["draft", "pending", "approved", "partly_approved", "rejected", "info_requested", "cancelled", "superseded"], "required": true, "type": "string"},
+      submitted_at: {"type": "timestamp"},
       tenant_id: {"required": true, "type": "uuid"},
       updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      version: {"default": 1, "required": true, "type": "int"},
     },
     unique: [
       {"cols": [{"col": "id"}], "name": "profile_change_requests_pkey", "primary": true},
@@ -7838,6 +8346,9 @@ export const TABLES: Record<string, TableSpec> = {
       color: {"default": "#0f766e", "required": true, "type": "string"},
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       end_time: {"required": true, "type": "time"},
+      // Flexible timing (1 December 2026): people may start up to this many minutes after start_time and are late only
+      // after that; a full day is then full_day_minutes from their own start. 0 (or none): a fixed timing.
+      flex_minutes: {"default": 0, "type": "int"},
       full_day_minutes: {"default": 480, "required": true, "type": "int"},
       grace_early_minutes: {"default": 10, "required": true, "type": "int"},
       grace_late_minutes: {"default": 10, "required": true, "type": "int"},
@@ -8981,6 +9492,11 @@ export const TABLES: Record<string, TableSpec> = {
       hr_menu_off: {"type": "string[]"},
       menu_by_membership_id: {"type": "uuid"},
       menu_at: {"type": "timestamp"},
+      // Dashboard design (1 December 2026): the HR Workspace and Employee Workspace dashboard cards removed, renamed or
+      // coloured for the whole company, { hr: { <card>: { hidden, label, color } }, employee: {...} }. Null: SampCrew's own.
+      dashboard_design: {"type": "json"},
+      dashboard_design_by_membership_id: {"type": "uuid"},
+      dashboard_design_at: {"type": "timestamp"},
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
       key: {"default": "workspace", "enum": ["workspace"], "required": true, "type": "string"},
       tenant_id: {"required": true, "type": "uuid"},
@@ -9769,6 +10285,29 @@ export const TABLES: Record<string, TableSpec> = {
     indexes: [],
     checks: [],
   },
+  form_values: {
+    // Values typed into the fields the Super Workspace added in Form management to a form without a record type of
+    // its own (requests, expense claims, helpdesk questions, goals), one row per record (1 December 2026). Values are
+    // kept when a field is hidden or deleted from the form.
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      form_key: {"required": true, "type": "string"},
+      record_id: {"required": true, "type": "uuid"},
+      // { x_field_key: "value" }
+      values: {"default": {"json": {}}, "required": true, "type": "json"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "form_values_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}, {"col": "form_key"}, {"col": "record_id"}], "name": "form_values_record"},
+    ],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
+    indexes: [],
+    checks: [],
+  },
   onboarding_doc_categories: {
     // Categories of the onboarding document library (A. Identity Verification ...), owned by the Super Workspace.
     access: "tenant", grants: ["insert", "select", "update"], touch: true,
@@ -9958,13 +10497,16 @@ export const TABLES: Record<string, TableSpec> = {
     columns: {
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
       tenant_id: {"required": true, "type": "uuid"},
-      day_type: {"enum": ["holiday", "weekly_off", "wfh", "working"], "required": true, "type": "string"},
+      // event: a company event on the holiday calendar (1 December 2026), shown and greeted, never changes the day.
+      day_type: {"enum": ["holiday", "weekly_off", "wfh", "working", "event"], "required": true, "type": "string"},
       pattern: {"default": "dates", "enum": ["dates", "weekly"], "required": true, "type": "string"},
       start_date: {"required": true, "type": "date"},
       end_date: {"type": "date"},
       weekdays: {"default": {"json": []}, "required": true, "type": "int[]"},
       reason: {"required": true, "type": "string"},
-      holiday_kind: {"enum": ["public", "company"], "type": "string"},
+      holiday_kind: {"enum": ["public", "company", "festival"], "type": "string"},
+      // The emoji shown with the day on calendars and in the dashboard greeting (holiday calendar).
+      emoji: {"type": "string"},
       wfh_attendance: {"enum": ["check_in", "auto_present"], "type": "string"},
       applies_to: {"default": "all", "enum": ["all", "selected"], "required": true, "type": "string"},
       employee_ids: {"default": {"json": []}, "required": true, "type": "uuid[]"},
@@ -9982,6 +10524,59 @@ export const TABLES: Record<string, TableSpec> = {
     fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
     indexes: [
       {"name": "work_schedule_rules_dates", "cols": [{"col": "tenant_id"}, {"col": "start_date"}]},
+    ],
+    checks: [],
+  },
+  holiday_calendar_settings: {
+    // The Super Workspace's choices for the holiday calendar (1 December 2026, contracts holiday-calendar.ts): whether
+    // HR Workspaces and Employee Workspaces may mark days, and which dashboard greetings show. One row per company;
+    // without one the defaults apply (HR yes, Employee no, reminder and weekend greetings on).
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      hr_may_mark: {"default": true, "required": true, "type": "bool"},
+      employee_may_mark: {"default": false, "required": true, "type": "bool"},
+      reminder_day_before: {"default": true, "required": true, "type": "bool"},
+      weekend_greeting: {"default": true, "required": true, "type": "bool"},
+      updated_by_membership_id: {"type": "uuid"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "holiday_calendar_settings_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}], "name": "holiday_calendar_settings_tenant"},
+    ],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
+    indexes: [],
+    checks: [],
+  },
+  weekly_off_rules: {
+    // Weekly offs (1 December 2026, contracts attendance-calendar.ts): the company's (set by the Super Workspace) or
+    // one HR Workspace's off days, any weekdays and optionally only some weeks of the month (2nd and 4th Saturday),
+    // from a date on. Each change is a new row, so earlier days keep the weekly off they had. An HR Workspace row with
+    // days null follows the company again. Replaces the holiday calendar's weekdays wherever a row applies.
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      scope: {"enum": ["company", "hr_workspace"], "required": true, "type": "string"},
+      hr_workspace_id: {"type": "uuid"},
+      // [{weekday: 0-6 (Sunday 0), weeks: [1-5] or [] for every week}], or null (HR Workspace follows the company).
+      days: {"type": "json"},
+      effective_from: {"required": true, "type": "date"},
+      note: {"type": "string"},
+      created_by_membership_id: {"type": "uuid"},
+      removed_at: {"type": "timestamp"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "weekly_off_rules_pkey", "primary": true},
+    ],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
+    indexes: [
+      {"name": "weekly_off_rules_scope", "cols": [{"col": "tenant_id"}, {"col": "scope"}, {"col": "effective_from"}]},
     ],
     checks: [],
   },
@@ -10171,6 +10766,530 @@ export const TABLES: Record<string, TableSpec> = {
     fks: [
       {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
     ],
+    indexes: [],
+    checks: [],
+  },
+  org_chart_nodes: {
+    // The Organization Hierarchy (1 December 2026): one box per row, a tree through parent_id. A person box names an
+    // employee (employee_id) or a name typed; a department box names a department. Built by the Super Workspace, and
+    // by an HR Workspace it handed the hierarchy to; everyone sees it.
+    access: "tenant", grants: ["delete", "insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      parent_id: {"type": "uuid"},
+      kind: {"enum": ["founder", "ceo", "director", "department", "head", "manager", "lead", "employee"], "required": true, "type": "string"},
+      employee_id: {"type": "uuid"},
+      department_id: {"type": "uuid"},
+      name: {"type": "string"},
+      title: {"type": "string"},
+      description: {"type": "string"},
+      tone: {"type": "string"},
+      sort_order: {"default": 0, "required": true, "type": "int"},
+      created_by: {"type": "uuid"},
+      updated_by: {"type": "uuid"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "org_chart_nodes_pkey", "primary": true},
+    ],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
+    indexes: [
+      {"cols": [{"col": "tenant_id"}, {"col": "parent_id"}, {"col": "sort_order"}], "name": "org_chart_nodes_parent"},
+      {"cols": [{"col": "tenant_id"}, {"col": "employee_id"}], "name": "org_chart_nodes_employee"},
+    ],
+    checks: [],
+  },
+  org_charts: {
+    // The Organization Hierarchy's own title and tagline, one row per company (1 December 2026).
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      title: {"default": "Organization Hierarchy", "required": true, "type": "string"},
+      tagline: {"type": "string"},
+      // Leadership tags (1 December 2026): the designations the Super Workspace allows ([{ label, kind, description }])
+      // and the tags SampCrew gives by itself ({ reportingManager, departmentHead, hrManager, hrCatalogueOnly }).
+      role_tag_catalogue: {"type": "json"},
+      role_tag_settings: {"type": "json"},
+      updated_by: {"type": "uuid"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "org_charts_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}], "name": "org_charts_tenant"},
+    ],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
+    indexes: [],
+    checks: [],
+  },
+  // ---------------------------------------------------------------------------------------------------------------
+  // HR Policies & Compliance (1 December 2026, Kunal). Added by 0460.
+  hr_policies: {
+    // One row per policy: the head the Super Workspace edits. Its content (title, description, clauses) reaches HR and
+    // Employee Workspaces only when published as a version (hr_policy_versions); its settings (shown/hidden, mandatory,
+    // who it applies to, dates, acknowledgment deadline) take effect at once. A delete sets deleted_at: the versions and
+    // every acknowledgment stay.
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      // POL-0001, from seq (unique per company, never reused).
+      code: {"required": true, "type": "string"},
+      seq: {"required": true, "type": "int"},
+      title: {"required": true, "type": "string"},
+      category: {"enum": ["monetary", "non_monetary", "statutory", "department", "operational"], "required": true, "type": "string"},
+      subject: {"default": "other", "required": true, "type": "string"},
+      description: {"default": "", "required": true, "type": "string"},
+      status: {"default": "draft", "enum": ["draft", "published", "archived"], "required": true, "type": "string"},
+      review_state: {"default": "none", "enum": ["none", "in_review", "approved", "changes_requested"], "required": true, "type": "string"},
+      review_note: {"type": "string"},
+      priority: {"default": "mandatory", "enum": ["mandatory", "optional"], "required": true, "type": "string"},
+      visible: {"default": true, "required": true, "type": "bool"},
+      ack_required: {"default": true, "required": true, "type": "bool"},
+      ack_deadline: {"type": "date"},
+      effective_from: {"type": "date"},
+      review_on: {"type": "date"},
+      expires_on: {"type": "date"},
+      // { levels, all, hrWorkspaceIds, departmentIds, designationIds, employeeIds } (contracts policyAudience).
+      audience: {"default": {"json": {}}, "required": true, "type": "json"},
+      appraisal_parameters: {"default": {"json": []}, "required": true, "type": "string[]"},
+      salary_areas: {"default": {"json": []}, "required": true, "type": "string[]"},
+      state_codes: {"default": {"json": ["IN"]}, "required": true, "type": "string[]"},
+      establishment: {"default": "any", "required": true, "type": "string"},
+      legal_reference: {"type": "string"},
+      template_key: {"type": "string"},
+      // The latest published version (0: never published), and whether the head changed since.
+      version: {"default": 0, "required": true, "type": "int"},
+      dirty: {"default": true, "required": true, "type": "bool"},
+      clause_seq: {"default": 0, "required": true, "type": "int"},
+      rev: {"default": 0, "required": true, "type": "int"},
+      published_at: {"type": "timestamp"},
+      archived_at: {"type": "timestamp"},
+      deleted_at: {"type": "timestamp"},
+      deleted_by: {"type": "uuid"},
+      created_by: {"type": "uuid"},
+      updated_by: {"type": "uuid"},
+      review_reminded_on: {"type": "date"},
+      deadline_reminded_on: {"type": "date"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "hr_policies_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}, {"col": "code"}], "name": "hr_policies_code"},
+    ],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
+    indexes: [
+      {"cols": [{"col": "tenant_id"}, {"col": "status"}, {"col": "category"}], "name": "hr_policies_status"},
+    ],
+    checks: [],
+  },
+  hr_policy_clauses: {
+    // The clauses of a policy's head, each controlled on its own. Removing a clause sets removed_at (its Clause ID is
+    // never reused); published versions keep their own copy of every clause.
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      policy_id: {"required": true, "type": "uuid"},
+      // POL-0001-C03.
+      code: {"required": true, "type": "string"},
+      title: {"required": true, "type": "string"},
+      body: {"required": true, "type": "string"},
+      sort_order: {"default": 0, "required": true, "type": "int"},
+      mandatory: {"default": true, "required": true, "type": "bool"},
+      visible: {"default": true, "required": true, "type": "bool"},
+      ack_required: {"default": true, "required": true, "type": "bool"},
+      effective_from: {"type": "date"},
+      audience: {"type": "json"},
+      removed_at: {"type": "timestamp"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "hr_policy_clauses_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}, {"col": "code"}], "name": "hr_policy_clauses_code"},
+    ],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}, {"cols": ["policy_id"], "onDelete": "cascade", "ref": "hr_policies", "refCols": ["id"]}],
+    indexes: [{"cols": [{"col": "tenant_id"}, {"col": "policy_id"}, {"col": "sort_order"}], "name": "hr_policy_clauses_policy"}],
+    checks: [],
+  },
+  hr_policy_versions: {
+    // Published versions, frozen: a version is never changed or removed by a workspace (insert and select only).
+    access: "tenant", grants: ["insert", "select"],
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      policy_id: {"required": true, "type": "uuid"},
+      version: {"required": true, "type": "int"},
+      // contracts PolicySnapshot: title, category, subject, description, legal reference and every clause.
+      snapshot: {"required": true, "type": "json"},
+      // Clause ids added / reworded / removed / only re-set compared with the previous version.
+      diff: {"default": {"json": {}}, "required": true, "type": "json"},
+      // Whether this version asked everyone for a fresh acknowledgment.
+      fresh_ack: {"default": true, "required": true, "type": "bool"},
+      change_summary: {"default": "", "required": true, "type": "string"},
+      published_by: {"type": "uuid"},
+      published_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "hr_policy_versions_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}, {"col": "policy_id"}, {"col": "version"}], "name": "hr_policy_versions_number"},
+    ],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
+    indexes: [],
+    checks: [],
+  },
+  hr_policy_acknowledgments: {
+    // One immutable record per person, policy and version acknowledged (insert and select only): who (the signed-in
+    // account and their employee record at that moment), what (version and clause ids), when (server time), from where
+    // (IP and device, where the privacy settings allow) and how long the policy was open.
+    access: "tenant", grants: ["insert", "select"],
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      policy_id: {"required": true, "type": "uuid"},
+      policy_code: {"required": true, "type": "string"},
+      version_id: {"required": true, "type": "uuid"},
+      version: {"required": true, "type": "int"},
+      membership_id: {"required": true, "type": "uuid"},
+      user_id: {"type": "uuid"},
+      employee_id: {"type": "uuid"},
+      employee_code: {"type": "string"},
+      name: {"required": true, "type": "string"},
+      level: {"enum": ["super", "hr", "employee"], "required": true, "type": "string"},
+      hr_workspace_id: {"type": "uuid"},
+      department_id: {"type": "uuid"},
+      designation_id: {"type": "uuid"},
+      status: {"default": "accepted", "enum": ["accepted"], "required": true, "type": "string"},
+      clause_ids: {"default": {"json": []}, "required": true, "type": "uuid[]"},
+      clause_codes: {"default": {"json": []}, "required": true, "type": "string[]"},
+      declaration: {"required": true, "type": "string"},
+      select_all: {"default": false, "required": true, "type": "bool"},
+      // One Submit Acknowledgment: every policy ticked together shares the receipt.
+      receipt: {"required": true, "type": "string"},
+      ip: {"type": "string"},
+      user_agent: {"type": "string"},
+      client: {"type": "string"},
+      session_id: {"type": "uuid"},
+      first_opened_at: {"type": "timestamp"},
+      open_seconds: {"type": "int"},
+      acknowledged_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "hr_policy_acknowledgments_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}, {"col": "membership_id"}, {"col": "policy_id"}, {"col": "version"}], "name": "hr_policy_acknowledgments_once"},
+    ],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
+    indexes: [
+      {"cols": [{"col": "tenant_id"}, {"col": "policy_id"}, {"col": "version"}], "name": "hr_policy_acknowledgments_policy"},
+      {"cols": [{"col": "tenant_id"}, {"col": "acknowledged_at"}], "name": "hr_policy_acknowledgments_at"},
+    ],
+    checks: [],
+  },
+  hr_policy_views: {
+    // A policy opened by a person: the screen pings while it stays open, so the time is measured by the server
+    // (it shows how long the policy was open, never that it was read or understood).
+    access: "tenant", grants: ["insert", "select", "update"],
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      policy_id: {"required": true, "type": "uuid"},
+      version: {"required": true, "type": "int"},
+      membership_id: {"required": true, "type": "uuid"},
+      opened_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      last_seen_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [{"cols": [{"col": "id"}], "name": "hr_policy_views_pkey", "primary": true}],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
+    indexes: [{"cols": [{"col": "tenant_id"}, {"col": "membership_id"}, {"col": "policy_id"}, {"col": "version"}], "name": "hr_policy_views_person"}],
+    checks: [],
+  },
+  hr_policy_concerns: {
+    // Raise a concern / ask for clarification: separate from acknowledging, and never marks a policy accepted.
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      policy_id: {"required": true, "type": "uuid"},
+      version: {"required": true, "type": "int"},
+      clause_id: {"type": "uuid"},
+      clause_code: {"type": "string"},
+      membership_id: {"required": true, "type": "uuid"},
+      employee_id: {"type": "uuid"},
+      hr_workspace_id: {"type": "uuid"},
+      kind: {"enum": ["disagree", "clarification", "question"], "required": true, "type": "string"},
+      message: {"required": true, "type": "string"},
+      status: {"default": "open", "enum": ["open", "answered", "closed"], "required": true, "type": "string"},
+      response: {"type": "string"},
+      responded_by: {"type": "uuid"},
+      responded_at: {"type": "timestamp"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [{"cols": [{"col": "id"}], "name": "hr_policy_concerns_pkey", "primary": true}],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
+    indexes: [{"cols": [{"col": "tenant_id"}, {"col": "status"}, {"col": "policy_id"}], "name": "hr_policy_concerns_status"}],
+    checks: [],
+  },
+  hr_policy_files: {
+    // Attachments (PDF, DOCX and other supporting documents) of a policy.
+    access: "tenant", grants: ["delete", "insert", "select", "update"],
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      policy_id: {"required": true, "type": "uuid"},
+      name: {"required": true, "type": "string"},
+      content_type: {"required": true, "type": "string"},
+      size: {"required": true, "type": "int"},
+      storage_key: {"required": true, "type": "string"},
+      sha256: {"type": "string"},
+      uploaded_by: {"type": "uuid"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [{"cols": [{"col": "id"}], "name": "hr_policy_files_pkey", "primary": true}],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
+    indexes: [{"cols": [{"col": "tenant_id"}, {"col": "policy_id"}], "name": "hr_policy_files_policy"}],
+    checks: [],
+  },
+  hr_policy_observations: {
+    // Appraisal integration: evidence-based observations a reporting manager or HR records about a person and a policy
+    // mapped to an appraisal parameter. The person can answer each one. Acknowledgments are never used here.
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      employee_id: {"required": true, "type": "uuid"},
+      policy_id: {"required": true, "type": "uuid"},
+      parameter: {"required": true, "type": "string"},
+      period: {"default": "", "required": true, "type": "string"},
+      rating: {"type": "int"},
+      positives: {"default": "", "required": true, "type": "string"},
+      violations: {"default": "", "required": true, "type": "string"},
+      evidence: {"default": "", "required": true, "type": "string"},
+      recommendation: {"default": "", "required": true, "type": "string"},
+      manager_remarks: {"default": "", "required": true, "type": "string"},
+      employee_comment: {"type": "string"},
+      employee_commented_at: {"type": "timestamp"},
+      recorded_by: {"required": true, "type": "uuid"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [{"cols": [{"col": "id"}], "name": "hr_policy_observations_pkey", "primary": true}],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
+    indexes: [{"cols": [{"col": "tenant_id"}, {"col": "employee_id"}], "name": "hr_policy_observations_employee"}],
+    checks: [],
+  },
+  hr_policy_salary_reviews: {
+    // A revised monetary policy opens a salary review of the salary areas it touches (link to Salary Management and
+    // My Salary). Pay never changes by itself: someone authorised reviews and makes any change in Salary Management.
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      policy_id: {"required": true, "type": "uuid"},
+      version: {"required": true, "type": "int"},
+      areas: {"default": {"json": []}, "required": true, "type": "string[]"},
+      status: {"default": "open", "enum": ["open", "reviewed"], "required": true, "type": "string"},
+      note: {"type": "string"},
+      reviewed_by: {"type": "uuid"},
+      reviewed_at: {"type": "timestamp"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [{"cols": [{"col": "id"}], "name": "hr_policy_salary_reviews_pkey", "primary": true}],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
+    indexes: [],
+    checks: [],
+  },
+  hr_policy_settings: {
+    // One row per company: privacy controls, reminders and the declaration text (contracts policySettingsInput).
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      settings: {"default": {"json": {}}, "required": true, "type": "json"},
+      seq: {"default": 0, "required": true, "type": "int"},
+      rev: {"default": 0, "required": true, "type": "int"},
+      updated_by: {"type": "uuid"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "hr_policy_settings_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}], "name": "hr_policy_settings_tenant"},
+    ],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
+    indexes: [],
+    checks: [],
+  },
+  salary_policies: {
+    // My Salary (1 December 2026): the company's salary policy (payroll divisor, half days, PF, ESI, professional tax,
+    // company components, payment dates, review stages), one version per effective date. A month is calculated with
+    // the version in force on its first day; earlier months keep theirs.
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      effective_from: {"required": true, "type": "date"},
+      policy: {"default": {"json": {}}, "required": true, "type": "json"},
+      note: {"type": "string"},
+      updated_by_membership_id: {"type": "uuid"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "salary_policies_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}, {"col": "effective_from"}], "name": "salary_policies_by_date"},
+    ],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
+    indexes: [],
+    checks: [],
+  },
+  employee_salary_profiles: {
+    // A person's salary profile: PF / ESI / professional tax as the policy says or switched on or off for them, their
+    // own payment day or category, UAN and ESI numbers, voluntary PF and their own exceptions (a loan instalment).
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      employee_id: {"required": true, "type": "uuid"},
+      profile: {"default": {"json": {}}, "required": true, "type": "json"},
+      updated_by_membership_id: {"type": "uuid"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "employee_salary_profiles_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}, {"col": "employee_id"}], "name": "employee_salary_profiles_employee"},
+    ],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
+    indexes: [],
+    checks: [],
+  },
+  salary_adjustments: {
+    // One-off earnings or deductions for a person's month (an incentive, KRA, an advance recovery), with the reason.
+    // A month already final takes no adjustment: a correction goes into a later month (supplementary).
+    access: "tenant", grants: ["delete", "insert", "select"],
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      employee_id: {"required": true, "type": "uuid"},
+      month: {"required": true, "type": "string"},
+      kind: {"enum": ["earning", "deduction"], "required": true, "type": "string"},
+      label: {"required": true, "type": "string"},
+      amount: {"required": true, "type": "string"},
+      reason: {"required": true, "type": "string"},
+      supplementary_for: {"type": "string"},
+      created_by_membership_id: {"type": "uuid"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [{"cols": [{"col": "id"}], "name": "salary_adjustments_pkey", "primary": true}],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
+    indexes: [{"cols": [{"col": "tenant_id"}, {"col": "month"}, {"col": "employee_id"}], "name": "salary_adjustments_by_month"}],
+    checks: [],
+  },
+  salary_cycles: {
+    // A month's salary for the whole company: calculated on the 1st (or by hand), then the review stages the policy
+    // names, finalised (locked), payment processing and paid. stage_history records who moved it and when.
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      month: {"required": true, "type": "string"},
+      status: {"default": "calculated", "enum": ["calculated", "hr_review", "accounts_review", "approval", "finalised", "payment_processing", "paid"], "required": true, "type": "string"},
+      stages: {"default": {"json": []}, "required": true, "type": "string[]"},
+      stage_history: {"default": {"json": []}, "required": true, "type": "json"},
+      policy_id: {"type": "uuid"},
+      totals: {"default": {"json": {}}, "required": true, "type": "json"},
+      employee_count: {"default": 0, "required": true, "type": "int"},
+      exception_count: {"default": 0, "required": true, "type": "int"},
+      generated_at: {"type": "timestamp"},
+      generated_by_membership_id: {"type": "uuid"},
+      finalised_at: {"type": "timestamp"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "salary_cycles_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}, {"col": "month"}], "name": "salary_cycles_month"},
+    ],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
+    indexes: [],
+    checks: [],
+  },
+  salary_statements: {
+    // One person's salary for one month, as the engine worked it out (statement: every line with how it was
+    // calculated), the inputs it used, payment status and reference, the payslip and its email delivery history.
+    // Locked once the month is finalised.
+    access: "tenant", grants: ["delete", "insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      cycle_id: {"required": true, "type": "uuid"},
+      month: {"required": true, "type": "string"},
+      employee_id: {"required": true, "type": "uuid"},
+      department_id: {"type": "uuid"},
+      category: {"required": true, "type": "string"},
+      statement: {"default": {"json": {}}, "required": true, "type": "json"},
+      inputs: {"default": {"json": {}}, "required": true, "type": "json"},
+      exceptions: {"default": {"json": []}, "required": true, "type": "string[]"},
+      gross_minor: {"default": 0, "required": true, "type": "int"},
+      net_minor: {"default": 0, "required": true, "type": "int"},
+      status: {"default": "calculated", "enum": ["calculated", "finalised", "on_hold"], "required": true, "type": "string"},
+      hold_reason: {"type": "string"},
+      pay_date: {"required": true, "type": "date"},
+      payment_status: {"default": "pending", "enum": ["pending", "processing", "paid", "on_hold"], "required": true, "type": "string"},
+      payment_reference: {"type": "string"},
+      paid_on: {"type": "date"},
+      payment_note: {"type": "string"},
+      payslip_number: {"type": "string"},
+      payslip_generated_at: {"type": "timestamp"},
+      email_status: {"default": "not_sent", "enum": ["not_sent", "sending", "sent", "failed", "skipped"], "required": true, "type": "string"},
+      email_to: {"type": "string"},
+      email_message_id: {"type": "uuid"},
+      email_sent_at: {"type": "timestamp"},
+      email_error: {"type": "string"},
+      email_history: {"default": {"json": []}, "required": true, "type": "json"},
+      reminder_sent_at: {"type": "timestamp"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "salary_statements_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}, {"col": "cycle_id"}, {"col": "employee_id"}], "name": "salary_statements_person"},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+      {"cols": ["cycle_id"], "onDelete": "cascade", "ref": "salary_cycles", "refCols": ["id"]},
+    ],
+    indexes: [{"cols": [{"col": "tenant_id"}, {"col": "employee_id"}, {"col": "month", "desc": true}], "name": "salary_statements_by_employee"}],
+    checks: [],
+  },
+  employee_list_filters: {
+    // The Employees list filters of a company (1 December 2026): the staff status, department and workspace dropdowns,
+    // their words, order and the rule behind each option. One row per company; missing means SampCrew's defaults.
+    access: "tenant", grants: ["insert", "select", "update", "delete"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      settings: {"default": {"json": {}}, "required": true, "type": "json"},
+      rev: {"default": 0, "required": true, "type": "int"},
+      updated_by: {"type": "uuid"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "employee_list_filters_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}], "name": "employee_list_filters_tenant"},
+    ],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
     indexes: [],
     checks: [],
   },

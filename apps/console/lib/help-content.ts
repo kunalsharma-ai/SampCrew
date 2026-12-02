@@ -204,6 +204,12 @@ export const CONSOLE_HELP: HelpContent = {
       how: 'Switch machine brands on or off, and pause a single machine with a reason shown to the workspace.',
       where: 'For support and operations.',
     },
+    '/sync': {
+      title: 'Sync status',
+      what: 'Every change to features, plans, permissions and settings, in every company, and whether it reached the Super Workspace, HR Workspaces and Employee Workspaces below.',
+      how: 'Filter by status or open one company. A failed delivery is retried on its own with growing gaps; Send again tries now.',
+      where: 'The change itself already applies to every request; this shows whether open screens were told.',
+    },
     '/features': {
       title: 'Feature management',
       what: 'Every module of SampCrew with each of its pages, and whether it is active, switched off or pending for the whole application.',

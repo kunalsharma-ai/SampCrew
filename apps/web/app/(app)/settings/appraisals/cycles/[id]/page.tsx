@@ -1,6 +1,6 @@
 import { Badge, buttonClass, Card, CardHeader, EmptyState, PageHeader, Stat, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { notFound } from 'next/navigation';
 import { load, loadOptional } from '@/lib/api';
 import type { AppraisalCycle, AppraisalForm, AppraisalSummary, Department } from '@/lib/types';
@@ -8,6 +8,7 @@ import { day, pct, StageBadge } from '../../../../appraisal/appraisal-ui';
 import { CycleCommands, CycleDialog } from '../../admin-ui';
 import { flatDepartments } from '../../departments';
 import { DeleteRecordButton } from '@/components/delete-record-button';
+import { PersonTags } from '@/components/person-tags';
 
 export const metadata: Metadata = { title: 'Appraisal cycle' };
 
@@ -48,7 +49,7 @@ export default async function AppraisalCyclePage({ params }: { params: Promise<{
               <TBody>
                 {appraisals.map((a) => (
                   <TR key={a.id}>
-                    <TD><div className="font-medium">{a.employeeName}</div><div className="text-xs text-fg-subtle">{a.departmentName ?? ''}</div></TD>
+                    <TD><div className="font-medium">{a.employeeName}<PersonTags employeeId={a.employeeId} name={a.employeeName} className="ml-1.5" /></div><div className="text-xs text-fg-subtle">{a.departmentName ?? ''}</div></TD>
                     <TD>{a.managerName ?? 'HR'}</TD>
                     <TD><StageBadge stage={a.stage} />{a.overdue && <span className="ml-2 text-xs font-medium text-danger">Overdue</span>}</TD>
                     <TD className="tabular">{pct(a.selfPercent)}</TD>

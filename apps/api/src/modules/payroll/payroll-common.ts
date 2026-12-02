@@ -1,6 +1,7 @@
 import { leaveMath, payrollEngine, startingNotice, startingStatutory, type StatutoryPack, type WorkCalendar } from '@crew/contracts';
 import type { TenantTx } from '../../platform/database/mongo.service';
 import { Errors } from '../../platform/http/errors';
+import { weeklyOffOverride } from '../attendance/weekly-off-rules';
 
 export type StatutorySettings = payrollEngine.AnyStatutory;
 
@@ -57,15 +58,17 @@ export function startingFor(le: { country_code: string; currency: string; fiscal
 }
 
 /** The holiday calendar for an employee: their location's, else their legal entity's, else the workspace default. */
-export async function calendarFor(tx: TenantTx, legalEntityId: string | null, locationId: string | null): Promise<WorkCalendar> {
+export async function calendarFor(tx: TenantTx, legalEntityId: string | null, locationId: string | null, hrWorkspaceId: string | null = null): Promise<WorkCalendar> {
   const candidates = await tx.collection('holiday_calendars').find({
     $or: [...(locationId ? [{ location_id: locationId }] : []), ...(legalEntityId ? [{ location_id: null, legal_entity_id: legalEntityId }] : []), { is_default: true }],
   });
   const rank = (c: Record<string, unknown>) => (locationId && c.location_id === locationId ? 0 : legalEntityId && !c.location_id && c.legal_entity_id === legalEntityId ? 1 : 2);
   const cal = candidates.sort((a, b) => rank(a) - rank(b))[0];
-  if (!cal) return { weeklyOffs: [0, 6], holidays: new Set() };
-  const hs = await tx.collection('holidays').find({ calendar_id: cal.id, is_optional: false }, { projection: { holiday_date: 1 } });
-  return { weeklyOffs: (cal.weekly_offs as number[]).map(Number), holidays: new Set(hs.map((h) => h.holiday_date as string)) };
+  const weekdays = cal ? (cal.weekly_offs as number[]).map(Number) : [0, 6];
+  const hs = cal ? await tx.collection('holidays').find({ calendar_id: cal.id, is_optional: false }, { projection: { holiday_date: 1 } }) : [];
+  // Weekly off settings of the Super Workspace or the HR Workspace (1 December 2026) decide over the calendar's weekdays.
+  const override = await weeklyOffOverride(tx, hrWorkspaceId, weekdays);
+  return override ? { weeklyOffs: [], holidays: new Set(hs.map((h) => h.holiday_date as string)), dayOverride: override } : { weeklyOffs: weekdays, holidays: new Set(hs.map((h) => h.holiday_date as string)) };
 }
 
 /** Days of [start, end] the person was employed (joining date to last working day). */
@@ -101,14 +104,14 @@ export interface LopResult {
  */
 export async function lossOfPay(
   tx: TenantTx,
-  e: { id: string; legal_entity_id: string | null; location_id: string | null },
+  e: { id: string; legal_entity_id: string | null; location_id: string | null; hr_workspace_id?: string | null },
   from: string,
   to: string,
   source: 'attendance_and_leave' | 'leave_only',
 ): Promise<LopResult> {
   const r: LopResult = { total: 0, absent: 0, halfDays: 0, unpaidLeave: 0, missingPunch: 0, source, notes: [] };
   if (to < from) return r;
-  const cal = await calendarFor(tx, e.legal_entity_id, e.location_id);
+  const cal = await calendarFor(tx, e.legal_entity_id, e.location_id, e.hr_workspace_id ?? null);
   const unpaid = await tx.collection('leave_types').find({ paid: false }, { projection: { name: 1 } });
   const leaves = await tx.collection<{ start_date: string; end_date: string; start_half: 'full' | 'second_half'; end_half: 'full' | 'first_half' }>('leave_requests').find({
     employee_id: e.id, status: 'approved', leave_type_id: { $in: unpaid.map((t) => t.id) }, start_date: { $lte: to }, end_date: { $gte: from },

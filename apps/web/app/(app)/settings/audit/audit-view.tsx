@@ -1,7 +1,7 @@
 'use client';
 import { Alert, Badge, Button, Card, EmptyState, Input, Select, Table, TBody, TD, TH, THead, TR, buttonClass } from '@crew/ui';
 import { ChevronDown, ChevronRight, ScrollText, ShieldCheck } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { Fragment, useState, useTransition } from 'react';
 import type { Page } from '@/lib/types';

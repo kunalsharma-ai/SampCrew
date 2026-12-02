@@ -1,14 +1,17 @@
 import {
   FEATURES, PERMISSIONS, designLevelOf, workspaceLevelLabel,
-  type EmployeeHome, type HomeCountCard, type TeamStatusView, type HomeSection, type MemberPreferences, type OrganizationHome, type WorkforceHome, type WorkforceTrend,
+  type AttendanceCalendarMonth, type DashboardDesignView, type EmployeeHome, type HolidayGreetings, type HomeCountCard, type TeamStatusView, type HomeSection, type MemberPreferences, type OrganizationHome, type WorkforceHome, type WorkforceTrend, dashboardName,
 } from '@crew/contracts';
 import { cookies } from 'next/headers';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { redirect } from 'next/navigation';
 import { ClientRedirect } from '@/components/client-redirect';
 import { Suspense } from 'react';
 import { EmployeeHomeView } from '@/components/home/employee-home';
+import { TeamAttendanceCalendar, type TeamCalendarMonth } from '@/components/attendance-calendar/team-calendar';
+import { HolidayGreetingBanner } from '@/components/holiday-greeting';
 import { HomeRefresh } from '@/components/home/home-refresh';
+import { MyShiftStrip } from '@/components/attendance/my-shift-strip';
 import { OrganizationHomeView } from '@/components/home/organization-home';
 import { HomeHeader, SectionSkeleton, StatSkeletonRow } from '@/components/home/ui';
 import { WorkforceHomeView } from '@/components/home/workforce-home';
@@ -50,7 +53,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const views = myDay ? [{ key: 'me', label: 'My day' }] : [
     ...(level === 'super' && me.levels?.super ? [{ key: 'organization', label: 'Organization' }] : []),
     ...(seesWorkforce ? [{ key: 'workforce', label: level === 'super' ? 'Workforce' : 'My workforce' }] : []),
-    ...(me.employee && !switchable ? [{ key: 'me', label: 'My day' }] : []),
+    // The Super Workspace has no day of its own (1 December 2026): it is the client's super admin.
+    ...(me.employee && !switchable && level !== 'super' ? [{ key: 'me', label: 'My day' }] : []),
   ];
   // The view is switched at the top of the sidebar (issue #89); it is remembered so Home opens where it was left.
   const remembered = (await cookies()).get(HOME_VIEW_COOKIE)?.value;
@@ -60,15 +64,19 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const trendDays = sp.trend === '7' ? 7 : sp.trend === '30' ? 30 : 14;
   // My Day is the person's own Employee Workspace, whatever level they hold.
   const levelLabel = myDay ? 'Employee Workspace · My Day' : workspaceLevelLabel(me.levels, { withName: true });
-  const firstName = me.user.fullName.split(' ')[0] ?? me.user.fullName;
+  const firstName = dashboardName(me);
   const renderedAt = Date.now();
   // The Super and HR Workspace dashboards open with a hero: who is in today and what waits for the person.
   const hero = view !== 'me';
   // Speed (30 November 2026): the setup steps, today's pulse and the approvals count load together, not one after another.
-  const [steps, pulse, reqSummary] = await Promise.all([
+  // Holiday calendar (1 December 2026): today's festive greeting, or tomorrow's reminder, on every dashboard.
+  const [steps, pulse, reqSummary, greetings, myToday] = await Promise.all([
     myDay ? [] : setupSteps(me),
     hero && me.features.includes('attendance_basic') ? loadOptional<TeamStatusView>('/team-status') : null,
     hero ? loadOptional<RequestSummary>('/requests/summary') : null,
+    loadOptional<HolidayGreetings>('/holiday-calendar/greetings'),
+    // Their own shift and breaks today, in bold above the workforce figures (1 December 2026).
+    hero && me.employee && me.features.includes('attendance_basic') && can(me, 'attendance:punch') ? loadOptional<AttendanceToday>('/attendance/today') : null,
   ]);
   const heroStats = hero ? [
     ...(pulse ? [
@@ -84,7 +92,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   return (
     <>
       <HomeRefresh poll={view !== 'me'} />
-      <HomeHeader name={me.user.fullName} level={levelLabel} workspace={me.tenant.name} timeZone={me.tenant.timezone} renderedAt={renderedAt} hero={hero} stats={heroStats} theme={level === 'super' ? 'super' : 'hr'} moods={moods} />
+      <HolidayGreetingBanner greetings={greetings} />
+      <HomeHeader name={dashboardName(me)} level={levelLabel} workspace={me.tenant.name} timeZone={me.tenant.timezone} renderedAt={renderedAt} hero={hero} stats={heroStats} theme={level === 'super' ? 'super' : 'hr'} moods={moods} />
+      {myToday && <MyShiftStrip today={myToday} />}
       {steps.length > 0 && !steps.every((s) => s.done) && !experience?.setupPromptSeenAt && <SetupPrompt steps={steps} />}
       {level !== 'employee' && !myDay && (
         <Suspense fallback={null}>
@@ -96,6 +106,11 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         {view === 'workforce' && <WorkforceSection me={me} sp={sp} trendDays={trendDays} level={level === 'super' ? 'super' : 'hr'} hiddenCards={experience?.hiddenCards ?? []} hiddenSections={experience?.hiddenSections ?? []} />}
         {view === 'me' && <MySection me={me} month={sp.month} renderedAt={renderedAt} />}
       </Suspense>
+      {view !== 'me' && me.features.includes('attendance_basic') && (
+        <Suspense fallback={<SectionSkeleton rows={5} />}>
+          <TeamCalendarSection month={sp.month} view={view} />
+        </Suspense>
+      )}
       {!myDay && (
         <Suspense fallback={null}>
           <MoreWidgets me={me} prefs={prefs} steps={steps} firstName={firstName} welcome={Boolean(sp.welcome)} />
@@ -154,13 +169,14 @@ async function WorkforceSection({ me, sp, trendDays, level, hiddenCards, hiddenS
   if (sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date)) q.set('date', sp.date);
   t.set('days', String(trendDays));
   const attendanceOn = me.features.includes('attendance_basic');
-  const [w, trend] = await Promise.all([
+  const [w, trend, design] = await Promise.all([
     loadOptional<WorkforceHome>(`/home/workforce?${q}`),
     attendanceOn ? loadOptional<WorkforceTrend>(`/home/workforce/trend?${t}`) : null,
+    loadOptional<DashboardDesignView>('/admin-centre/dashboard-design'),
   ]);
   const base = new URLSearchParams({ view: 'workforce' });
   for (const k of ['hrWorkspace', 'department', 'location', 'date'] as const) if (sp[k]) base.set(k, sp[k]!);
-  return <WorkforceHomeView w={w} trend={trend} trendDays={trendDays} actions={homeActions(me, level)} base={`/?${base}`} extraParams={{ view: 'workforce' }} hiddenCards={hiddenCards} hiddenSections={hiddenSections} />;
+  return <WorkforceHomeView w={w} trend={trend} trendDays={trendDays} actions={homeActions(me, level)} base={`/?${base}`} extraParams={{ view: 'workforce' }} hiddenCards={hiddenCards} hiddenSections={hiddenSections} design={design?.design ?? null} />;
 }
 
 async function MySection({ me, month, renderedAt }: { me: Me; month?: string; renderedAt: number }) {
@@ -168,16 +184,28 @@ async function MySection({ me, month, renderedAt }: { me: Me; month?: string; re
   const has = (f: string) => me.features.includes(f);
   const m = month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : undefined;
   const year = new Date(renderedAt + 330 * 60_000).toISOString().slice(0, 4);
-  const [home, today, balances, rewards, team] = await Promise.all([
+  const [home, today, balances, rewards, team, design] = await Promise.all([
     loadOptional<EmployeeHome>(`/home/employee${m ? `?month=${m}` : ''}`),
     has('attendance_basic') && can(me, 'attendance:punch') ? loadOptional<AttendanceToday>('/attendance/today') : null,
     has('leave') && can(me, 'leave:read') ? loadOptional<{ balances: LeaveBalance[] }>(`/leave/balances?year=${year}`).then((b) => b?.balances ?? null) : null,
     has('attendance_basic') ? loadOptional<MyRewards>('/workspace/rewards?history=0') : null,
     has('attendance_basic') ? loadOptional<TeamStatusView>('/team-status?mine=1') : null,
+    loadOptional<DashboardDesignView>('/admin-centre/dashboard-design'),
   ]);
   // Deadlines and holidays for the calendar, for the month the attendance calendar shows.
-  const calendar = home ? await loadOptional<MyCalendar>(`/workspace/calendar?month=${home.month}`) : null;
-  return <EmployeeHomeView home={home} today={today} balances={balances} rewards={rewards} calendar={calendar} renderedAt={renderedAt} firstName={me.user.fullName.split(" ")[0]} teamMoods={teamMoods(team, true)} teamName={team?.departments[0]?.name} />;
+  const [calendar, attendanceCalendar] = home ? await Promise.all([
+    loadOptional<MyCalendar>(`/workspace/calendar?month=${home.month}`),
+    has('attendance_basic') ? loadOptional<AttendanceCalendarMonth>(`/attendance/calendar?month=${home.month}`) : null,
+  ]) : [null, null];
+  return <EmployeeHomeView home={home} today={today} balances={balances} rewards={rewards} calendar={calendar} attendanceCalendar={attendanceCalendar} monthLink="/?view=me&month={month}" renderedAt={renderedAt} firstName={dashboardName(me)} teamMoods={teamMoods(team, true)} teamName={team?.departments[0]?.name} design={design?.design ?? null} />;
+}
+
+/** The month of everyone the Super or HR Workspace looks after, on the attendance calendar (1 December 2026). */
+async function TeamCalendarSection({ month, view }: { month?: string; view: string }) {
+  const m = month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : undefined;
+  const data = await loadOptional<TeamCalendarMonth>(`/attendance/calendar/team${m ? `?month=${m}` : ''}`);
+  if (!data) return null;
+  return <div className="mt-5"><TeamAttendanceCalendar data={data} monthLink={`/?view=${view}&month={month}`} title={view === 'organization' ? 'Company attendance calendar' : 'Team attendance calendar'} /></div>;
 }
 
 /** The steps of "Set up your workspace" for the people who set it up (shown on top of Home until done or opened). */

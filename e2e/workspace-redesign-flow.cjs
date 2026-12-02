@@ -6,7 +6,7 @@
  *   node e2e/workspace-redesign-flow.cjs   # E2E_SHOTS=<dir> also saves screenshots
  *
  * 1. Request: Neha raises Work From Home on its own form (work location required), Sunita approves it.
- * 2. My Approvals: Neha finds it under Approvals I received (All / Approved / Pending / Rejected), opens Email approved
+ * 2. My Approvals: Neha finds it in the one list of approvals (no tabs or sections), opens Email approved
  *    request, keeps HR in To and her manager in CC, edits the subject and sends. It is a record only: no new approval
  *    starts, the email is queued with CC and Reply-To, and it shows Sent only once the mail server accepts it.
  * 3. Leave Management: one page with totals, a card per leave type and the history in sentences.
@@ -105,19 +105,15 @@ function nextWeekday(after = 1) {
 
     // 2. My Approvals: the decision on her own request, and the formal email.
     await neha.goto(BASE + '/requests/approvals');
-    await neha.getByTestId('received-filters').waitFor();
-    for (const f of ['all', 'approved', 'pending', 'rejected']) await neha.getByTestId(`received-filter-${f}`).waitFor();
-    const card = neha.locator(`[data-testid=received-approval][data-request-id="${id}"]`);
+    await neha.getByTestId('approvals-list').waitFor();
+    // One list, no sub-tabs or filter sections (1 December 2026, Kunal).
+    for (const t of ['approvals-tabs', 'received-filters', 'approval-views']) assert((await neha.getByTestId(t).count()) === 0, `My Approvals still shows ${t}`);
+    const approvalsNav = neha.getByRole('navigation', { name: 'Main' });
+    assert((await approvalsNav.locator('a[href="/approvals"]').count()) === 0, 'the menu still has a second approvals entry');
+    const card = neha.locator(`[data-testid=approval-row][data-request-id="${id}"]`);
     await card.waitFor();
+    assert((await card.getAttribute('data-status')) === 'approved', 'the request is not shown as approved');
     assert((await card.getByTestId('approved-by').innerText()).includes('Sunita'), 'Approved by does not name the manager');
-    await neha.getByTestId('received-filter-approved').click();
-    await neha.waitForURL(/status=approved/);
-    await card.waitFor();
-    await neha.getByTestId('received-filter-rejected').click();
-    await neha.waitForURL(/status=rejected/);
-    assert((await card.count()) === 0, 'the approved request is listed under Rejected');
-    await neha.getByTestId('received-filter-approved').click();
-    await card.waitFor();
     await shot(neha, '02-my-approvals', true);
 
     const approvalsBefore = await db.collection('approval_requests').countDocuments({});
@@ -193,7 +189,7 @@ function nextWeekday(after = 1) {
 
     // 6. Holidays, and the HR dashboard hero.
     await neha.goto(BASE + '/holidays');
-    await neha.getByRole('heading', { name: 'Holidays', level: 1 }).waitFor();
+    await neha.getByRole('heading', { name: 'Holiday calendar', level: 1 }).waitFor();
     await priya.goto(BASE + '/?view=workforce');
     await priya.locator('[data-testid=home-header][data-variant=hero]').waitFor();
     await shot(priya, '08-hr-dashboard');

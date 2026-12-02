@@ -4,7 +4,7 @@ import {
   AlarmClock, ArrowRight, Baby, Briefcase, CalendarClock, CalendarHeart, CalendarPlus, ClipboardCheck, HeartPulse, House,
   LogOut, MessageSquarePlus, Palmtree, PlaneTakeoff, Repeat, Siren, SunMedium, Sparkles, Wallet, type LucideIcon,
 } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import type { CSSProperties } from 'react';
 import type { RequestOptions } from './types';
 
@@ -78,7 +78,7 @@ function Section({ n, id, title, description, cards, accent, cols }: { n: number
 export function RequestCenter({ options }: { options: RequestOptions }) {
   const cards = requestCenterCards(options.categories, options.leaveTypes);
   const withHref = (list: RequestCenterCard[]): Card[] => list.map((c) => ({ ...c, href: hrefOf(c) }));
-  const accents = { attendance: 'linear-gradient(135deg,#2563eb,#4f46e5)', leave: 'linear-gradient(135deg,#16a34a,#0d9488)', general: 'linear-gradient(135deg,#3b82f6,#64748b)' };
+  const accents = { attendance: 'linear-gradient(135deg,#2563eb,#4f46e5)', leave: 'linear-gradient(135deg,#15803d,#0f766e)', general: 'linear-gradient(135deg,#1d4ed8,#475569)' };
   const cols = { attendance: 'lg:grid-cols-3 2xl:grid-cols-5', leave: 'lg:grid-cols-3 xl:grid-cols-4', general: 'lg:grid-cols-3 xl:grid-cols-4' };
   let n = 0;
   return (

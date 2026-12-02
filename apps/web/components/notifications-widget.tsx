@@ -2,7 +2,7 @@
 import { NOTIFICATION_CATEGORIES, NOTIFICATION_NAV, type NotificationView } from '@crew/contracts';
 import { Badge, Card, CardHeader, cn } from '@crew/ui';
 import { BellRing } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { markNotificationReadAction } from '@/app/(app)/shell-actions';

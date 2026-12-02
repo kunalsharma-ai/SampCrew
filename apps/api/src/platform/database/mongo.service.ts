@@ -1,8 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import type { ClientSession, Db, MongoClient, TransactionOptions } from 'mongodb';
 import { mongo } from '@crew/db';
 import { APP_CONFIG, type AppConfig } from '../config/config';
-import { requestContext } from '../context/request-context';
+import { requestContext, type DbTiming } from '../context/request-context';
 import { ScopeViolationError, type Scope, type Table } from './mongo-scope';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -39,17 +40,71 @@ const TRANSACTION: TransactionOptions = {
   readPreference: 'primary',
 };
 
+/**
+ * The central access sync (modules/access-sync) hooks in here: every transaction that writes one of its watched tables
+ * (the settings that decide what people may use) gets a sync record written just before it commits, in the same
+ * transaction, and delivered as soon as it has committed. No module has to remember to do it, today's or a future one.
+ */
+export interface AccessSyncHook {
+  tables: ReadonlySet<string>;
+  /** Writes the sync record(s) inside the transaction; returns their ids. */
+  beforeCommit(tx: TenantTx | PlatformTx): Promise<string[]>;
+  /** Delivers them once the transaction committed (never throws: a failure is retried by the sync worker). */
+  afterCommit(ids: string[]): void;
+}
+
+let accessSync: AccessSyncHook | null = null;
+/** Installs the central access sync (once, at start-up). */
+export function registerAccessSync(hook: AccessSyncHook | null) {
+  accessSync = hook;
+}
+
 /** Work queued to run inside the transaction just before it commits (the audit trail), in the order it was asked. */
 abstract class BaseTx {
   private readonly jobs: Array<() => Promise<unknown>> = [];
   /** @internal Chains this transaction wrote events to (tenant id, or null for the platform), linked after commit. */
   readonly auditedChains = new Set<string | null>();
+  /** Watched access settings this transaction wrote (see AccessSyncHook). */
+  readonly accessWrites: Array<{ table: string; rows: mongo.WrittenRow[]; fields: string[] | null }> = [];
+  /** Audit actions this transaction recorded, in order: what the access sync says was changed. */
+  readonly auditActions: string[] = [];
+  /** Set by a caller that delivers its own access sync (the sync worker itself). */
+  skipAccessSync = false;
+
+  protected get watch(): mongo.TableOptions['watch'] {
+    return accessSync ? { tables: accessSync.tables, onWrite: (table, rows, fields) => this.accessWrites.push({ table, rows, fields }) } : undefined;
+  }
 
   constructor(
     readonly session: ClientSession,
     protected readonly db: Db,
     protected readonly tables: Record<string, mongo.TableSpec>,
   ) {}
+
+  private readMemo: Map<string, Promise<unknown>> | null = null;
+
+  /**
+   * Lets this transaction remember reads made through memo(): for hot paths (a check-in, the attendance view) that
+   * read the same settings, policies, shifts and calendars several times and never change them. Off by default, so
+   * a transaction that writes one of those and reads it again always sees its own write.
+   */
+  rememberReads(): this {
+    this.readMemo ??= new Map();
+    return this;
+  }
+
+  /** The first answer of `load` for `key` in this transaction, when rememberReads() is on; otherwise `load()`. */
+  memo<T>(key: string, load: () => Promise<T>): Promise<T> {
+    if (!this.readMemo) return load();
+    let hit = this.readMemo.get(key) as Promise<T> | undefined;
+    if (!hit) {
+      hit = load();
+      this.readMemo.set(key, hit);
+      // A failed read is not remembered: the next call tries again.
+      hit.catch(() => this.readMemo?.delete(key));
+    }
+    return hit;
+  }
 
   /** Runs `job` inside this transaction, after the rest of the work and just before commit. */
   defer(job: () => Promise<unknown>): void {
@@ -64,6 +119,7 @@ abstract class BaseTx {
     // Checked now, so a bad action fails where it is written rather than at commit.
     if (!mongo.AUDIT_ACTION.test(input.action)) throw new Error(`Invalid audit action "${input.action}"`);
     this.auditedChains.add(input.tenant_id ?? null);
+    this.auditActions.push(input.action);
     this.defer(() => mongo.appendAuditEvent(this.db, this.session, input));
   }
 
@@ -76,15 +132,61 @@ abstract class BaseTx {
 /** A transaction confined to one workspace. Everything it reads or writes carries that workspace's tenant_id. */
 export class TenantTx extends BaseTx {
   private readonly scope: Scope;
+  /**
+   * Recently deleted: set while the request is a password-confirmed delete of this workspace. Everything this
+   * transaction removes or changes is copied, and written to the delete's batch just before commit.
+   */
+  readonly recycle: mongo.RecycleCollector | null;
 
   constructor(session: ClientSession, db: Db, readonly tenantId: string, readonly userId: string | null, tables: Record<string, mongo.TableSpec>) {
     super(session, db, tables);
     this.scope = { kind: 'tenant', id: tenantId };
+    const ctx = requestContext.get();
+    const batch = ctx?.deleteBatch;
+    this.recycle = batch && ctx?.actor?.kind === 'user' && ctx.actor.tenantId === tenantId ? new mongo.RecycleCollector() : null;
   }
 
   /** A table seen from this workspace: its own rows only, shared reference data read-only. */
   collection<T extends Row = Row>(name: string, options: { flags?: string[] } = {}): Table<T> {
-    return new mongo.Table<T>(this.db, name, this.session, { scope: this.scope, tables: this.tables, readOnly: name === mongo.AUDIT_EVENTS, flags: options.flags });
+    return new mongo.Table<T>(this.db, name, this.session, { scope: this.scope, tables: this.tables, readOnly: name === mongo.AUDIT_EVENTS, flags: options.flags, watch: this.watch, recycle: this.recycle ?? undefined });
+  }
+
+  /** Puts a Recently deleted batch back (its items, newest first) inside this transaction. Items are read as stored. */
+  async restoreDeleted(batchId: string) {
+    const items = await this.db.collection<mongo.DeletedItemDoc>('deleted_items').find({ tenant_id: this.tenantId, batch_id: batchId }, { session: this.session }).toArray();
+    return mongo.restoreItems(this.db, this.session, this.tenantId, items, this.tables);
+  }
+
+  /** @internal Writes what this transaction's delete removed or changed to its batch, before commit. Returns how many. */
+  async writeRecycled(): Promise<number> {
+    const batch = requestContext.get()?.deleteBatch;
+    const items = this.recycle?.items ?? [];
+    if (!batch || !items.length) return 0;
+    const now = new Date();
+    const order = batch.txCount + 1;
+    const actor = requestContext.get()?.actor;
+    await this.db.collection('deleted_items').insertMany(items.map((it) => ({
+      _id: randomUUID(), tenant_id: this.tenantId, batch_id: batch.id, tx_order: order, seq: it.seq, table_name: it.table, op: it.op,
+      row_id: it.row_id as never, ...(it.doc ? { doc: it.doc } : {}), ...(it.missing ? { missing: it.missing } : {}), created_at: now,
+    })) as never[], { session: this.session, ordered: false });
+    const summary: Record<string, number> = {};
+    for (const it of items) if (it.op === 'removed') summary[`summary.${it.table}`] = (summary[`summary.${it.table}`] ?? 0) + 1;
+    await this.db.collection('delete_batches').updateOne(
+      { _id: batch.id as never, tenant_id: this.tenantId },
+      {
+        $setOnInsert: {
+          label: batch.label, area: batch.area, kind: batch.kind ?? null, source: batch.source, level: batch.level ?? null,
+          deleted_by_membership_id: actor?.kind === 'user' ? actor.membershipId : null, deleted_by_name: actor?.label ?? null,
+          deleted_at: now, expires_at: batch.expiresAt, status: 'in_bin', files: [], created_at: now,
+          // summary counts removed rows by table; a delete that only changed fields starts it empty.
+          ...(Object.keys(summary).length ? {} : { summary: {} }),
+        },
+        $set: { updated_at: now },
+        $inc: { items: items.length, ...summary },
+      },
+      { upsert: true, session: this.session },
+    );
+    return items.length;
   }
 
   /** People who are members of this workspace (invited, active or suspended), without password hashes or MFA secrets. */
@@ -98,7 +200,7 @@ export class TenantTx extends BaseTx {
    * action creates or changes a global record (a person's identity when they are invited). Prefer collection().
    */
   unscoped<T extends Row = Row>(name: string, options: { flags?: string[] } = {}): Table<T> {
-    return new mongo.Table<T>(this.db, name, this.session, { scope: null, tables: this.tables, flags: options.flags });
+    return new mongo.Table<T>(this.db, name, this.session, { scope: null, tables: this.tables, flags: options.flags, watch: this.watch, recycle: this.recycle ?? undefined });
   }
 
   /** Recomputes this workspace's audit hash chain. */
@@ -135,7 +237,7 @@ export class UserTx extends BaseTx {
  */
 export class PlatformTx extends BaseTx {
   collection<T extends Row = Row>(name: string): Table<T> {
-    return new mongo.Table<T>(this.db, name, this.session, { scope: null, tables: this.tables });
+    return new mongo.Table<T>(this.db, name, this.session, { scope: null, tables: this.tables, watch: this.watch });
   }
 
   /** The raw database, for the few operations tables do not cover. Pass `session` to every call. */
@@ -161,6 +263,8 @@ export class MongoService implements OnModuleDestroy {
   private client: MongoClient | null = null;
   private connecting: Promise<MongoClient> | null = null;
   private readonly dbName: string;
+  /** The request each open session works for, by session id, so database commands are counted per request. */
+  private readonly sessionTiming = new Map<string, DbTiming>();
   tables: Record<string, mongo.TableSpec> = mongo.TABLES;
 
   constructor(@Inject(APP_CONFIG) private readonly config: AppConfig) {
@@ -222,6 +326,11 @@ export class MongoService implements OnModuleDestroy {
     const client = await this.connect();
     const db = client.db(this.dbName!);
     const session = client.startSession({ causalConsistency: true });
+    const timing = requestContext.get()?.timing;
+    const sessionKey = timing ? sessionKeyOf(session.id) : null;
+    if (timing && sessionKey) this.sessionTiming.set(sessionKey, timing);
+    const began = performance.now();
+    if (timing) timing.transactions++;
     try {
       // Two transactions writing the same document: MongoDB aborts one with a transient error and the whole callback
       // runs again, a bounded number of times. Anything else ends the transaction, as an error did in PostgreSQL.
@@ -232,9 +341,17 @@ export class MongoService implements OnModuleDestroy {
           // A fresh handle per attempt, so work deferred by an aborted attempt is not replayed.
           const tx = make(session, db);
           const result = await fn(tx);
+          const hook = accessSync;
+          const recycled = tx instanceof TenantTx ? await tx.writeRecycled() : 0;
+          const synced = hook && tx.accessWrites.length && !tx.skipAccessSync && !(tx instanceof UserTx) ? await hook.beforeCommit(tx as unknown as TenantTx | PlatformTx) : [];
           await tx.flush();
           await commitWithRetry(session);
+          if (recycled) {
+            const batch = requestContext.get()?.deleteBatch;
+            if (batch) { batch.txCount++; batch.items += recycled; }
+          }
           await this.linkAudit(client, db, tx.auditedChains);
+          if (synced.length) hook!.afterCommit(synced);
           return result;
         } catch (err) {
           if (session.inTransaction()) await session.abortTransaction().catch(() => undefined);
@@ -246,6 +363,8 @@ export class MongoService implements OnModuleDestroy {
         }
       }
     } finally {
+      if (timing) timing.ms += performance.now() - began;
+      if (sessionKey) this.sessionTiming.delete(sessionKey);
       await session.endSession();
     }
   }
@@ -270,7 +389,13 @@ export class MongoService implements OnModuleDestroy {
   private connect(): Promise<MongoClient> {
     if (this.client) return Promise.resolve(this.client);
     this.connecting ??= (async () => {
-      const client = mongo.createMongoClient({ url: this.config.MONGODB_URL, maxPoolSize: this.config.MONGODB_POOL_MAX });
+      const client = mongo.createMongoClient({ url: this.config.MONGODB_URL, maxPoolSize: this.config.MONGODB_POOL_MAX, monitorCommands: true });
+      // Each command counts toward the request whose transaction sent it (Server-Timing, slow request log).
+      client.on('commandStarted', (ev) => {
+        const key = sessionKeyOf((ev.command as { lsid?: unknown }).lsid);
+        const t = key ? this.sessionTiming.get(key) : undefined;
+        if (t) t.commands++;
+      });
       try {
         await client.connect();
         await mongo.assertTransactionsSupported(client);
@@ -292,6 +417,12 @@ export async function countBy(tx: TenantTx | PlatformTx, table: string, field: s
   // Aggregation results come back with the group key as `id` (see Table.aggregate).
   const rows = await tx.collection(table).aggregate<{ id: string; n: number }>([{ $match: { ...filter, [field]: { $in: ids } } }, { $group: { _id: '$' + field, n: { $sum: 1 } } }]);
   return new Map(rows.map((r) => [r.id, r.n]));
+}
+
+/** A driver session id ({ id: Binary }) as a map key. */
+function sessionKeyOf(lsid: unknown): string | null {
+  const id = (lsid as { id?: { toString(enc: string): string } } | undefined)?.id;
+  return id ? id.toString('hex') : null;
 }
 
 /** Any of the three transaction kinds. */

@@ -1,5 +1,5 @@
 import { cn } from '@crew/ui';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 
 export interface SubNavItem {
   href: string;
@@ -33,7 +33,7 @@ export function SubNav({ items, current, label }: { items: SubNavItem[]; current
               >
                 {i.label}
                 {i.count ? (
-                  <span className={cn('min-w-5 rounded-full px-1.5 text-center text-[0.6875rem] font-semibold leading-5 tabular', active ? 'bg-accent-fg/20 text-accent-fg' : i.alert ? 'bg-danger text-white' : 'bg-bg-subtle text-fg')}>
+                  <span className={cn('min-w-5 rounded-full px-1.5 text-center text-[0.6875rem] font-semibold leading-5 tabular', active ? 'bg-accent-fg/20 text-accent-fg' : i.alert ? 'bg-danger text-on-danger' : 'bg-bg-subtle text-fg')}>
                     {i.count > 99 ? '99+' : i.count}
                   </span>
                 ) : null}

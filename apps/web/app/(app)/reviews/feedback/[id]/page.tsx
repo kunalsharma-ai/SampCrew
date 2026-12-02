@@ -1,7 +1,7 @@
 import { Card, EmptyState, PageHeader, buttonClass } from '@crew/ui';
 import { MessageSquareText } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { notFound } from 'next/navigation';
 import { loadOptional } from '@/lib/api';
 import type { FeedbackForm } from '../../../talent/types';

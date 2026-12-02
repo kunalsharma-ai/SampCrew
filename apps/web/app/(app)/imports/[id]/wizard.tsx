@@ -5,11 +5,13 @@ import {
 } from '@crew/contracts';
 import { Alert, Badge, Button, buttonClass, Card, CardBody, CardHeader, Checkbox, cn, Field, Input, Select, Stat, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { Check, Download, FilePlus2, Play, RefreshCw, Sparkles, X } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState, useTransition } from 'react';
 import { ImportSteps } from '../new/upload-view';
 import { STATUS_TONE } from '../status';
+import type { AssignOptions } from '../../onboarding-documents/types';
+import { InviteImported } from './invite-imported';
 import { cancelImportAction, decideRowsAction, guessColumnAction, importJobAction, importRowsAction, runImportAction, saveMappingAction, validateImportAction } from '../actions';
 
 type HrOption = { id: string; name: string };
@@ -21,7 +23,7 @@ const FINISHED = ['completed', 'completed_with_errors', 'failed', 'cancelled'];
 const NEW = '__create__';
 const IGNORE = '__ignore__';
 
-export function ImportWizard({ initial, hrWorkspaces, companyWide }: { initial: ImportJobView; hrWorkspaces: HrOption[]; companyWide: boolean }) {
+export function ImportWizard({ initial, hrWorkspaces, companyWide, invite }: { initial: ImportJobView; hrWorkspaces: HrOption[]; companyWide: boolean; invite?: { onboardingOptions: AssignOptions | null } | null }) {
   const [job, setJob] = useState(initial);
   const [remap, setRemap] = useState(false);
   const router = useRouter();
@@ -47,6 +49,7 @@ export function ImportWizard({ initial, hrWorkspaces, companyWide }: { initial: 
       {step === 2 && <PreviewStep job={job} setJob={setJob} onRemap={() => setRemap(true)} />}
       {step === 3 && <ProgressStep job={job} setJob={setJob} />}
       {step === 4 && <DoneStep job={job} setJob={setJob} />}
+      {step === 4 && invite && job.type === 'employees' && job.summary.imported > 0 && <InviteImported jobId={job.id} onboardingOptions={invite.onboardingOptions} />}
     </div>
   );
 }
@@ -305,6 +308,17 @@ function PreviewStep({ job, setJob, onRemap }: { job: ImportJobView; setJob: (j:
         <Stat label="Errors" value={s.errors.toLocaleString('en-IN')} hint="Not imported until fixed" />
         <Stat label="Valid" value={s.valid.toLocaleString('en-IN')} />
       </div>
+      {s.checks && (
+        <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-5" data-testid="import-checks">
+          {([['Missing mandatory fields', s.checks.missingMandatory, 'rows'], ['Invalid emails', s.checks.invalidEmail, 'rows'], ['Invalid phone numbers', s.checks.invalidPhone, 'rows'], ['Invalid dates', s.checks.invalidDate, 'rows'], ['Columns not imported', s.checks.unrecognizedColumns, 'columns']] as const).map(([label, n, unit]) => (
+            <div key={label} className={cn('rounded-xl border px-4 py-3', n ? 'border-warning/40 bg-warning/5' : 'border-border bg-surface')}>
+              <p className="text-xs text-fg-subtle">{label}</p>
+              <p className={cn('text-xl font-semibold tabular-nums', n ? 'text-warning' : 'text-success')}>{n ? n.toLocaleString('en-IN') : <Check className="inline size-5" aria-label="None" />}</p>
+              {n > 0 && <p className="text-[0.6875rem] text-fg-subtle">{n === 1 ? unit.slice(0, -1) : unit}{unit === 'columns' ? ' left unmapped' : ' to look at below'}</p>}
+            </div>
+          ))}
+        </div>
+      )}
       {job.createdFields.length > 0 && <Alert tone="info" title="New fields">{job.createdFields.map((f) => f.label).join(', ')}: created in Settings &gt; Custom fields, section Imported.</Alert>}
       {job.undecided > 0 && (
         <Alert tone="warning" title={`${job.undecided} ${job.undecided === 1 ? 'row matches' : 'rows match'} a record you already have`}>

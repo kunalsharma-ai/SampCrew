@@ -1,7 +1,7 @@
 'use client';
 import { Alert, Badge, Button, Card, CardBody, CardHeader, Field, Select, Textarea } from '@crew/ui';
 import { FileText } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useState } from 'react';
 import type { Feedback, InterviewDetail } from '@/lib/types';
 import { cancelInterviewAction, feedbackAction } from '../../actions';

@@ -1,7 +1,7 @@
 import { ACTIVITY_TYPES, CALL_OUTCOMES } from '@crew/contracts';
 import { Badge, Card, CardBody, CardHeader, EmptyState, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import { CrmShell } from '../crm-shell';
 import type { Activity, CrmContext } from '../crm-types';

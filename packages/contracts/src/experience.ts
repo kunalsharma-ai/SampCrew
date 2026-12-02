@@ -12,12 +12,13 @@ import { z } from 'zod';
 
 export const THEME_PRESET_KEYS = [
   'workspace', 'command', 'executive', 'people', 'everyday',
-  'midnight', 'aurora', 'pearl', 'graphite', 'oceanic', 'emerald', 'amethyst', 'sunset', 'arctic', 'copper', 'rose', 'monochrome', 'cyber',
+  'midnight', 'aurora', 'pearl', 'graphite', 'oceanic', 'emerald', 'amethyst', 'sunset', 'arctic', 'copper', 'rose', 'monochrome', 'cyber', 'multicolor',
 ] as const;
 export type ThemePresetKey = (typeof THEME_PRESET_KEYS)[number];
 
 interface NeutralSeed { bg: string; surface: string; fg: string }
-interface ModeSeed { primary: string; secondary: string; tertiary: string; neutral: NeutralSeed }
+/** `charts` gives a palette its own chart colours (Multicolor uses a full spectrum); otherwise they come from the seed. */
+interface ModeSeed { primary: string; secondary: string; tertiary: string; neutral: NeutralSeed; charts?: readonly [string, string, string, string, string] }
 export interface ThemePreset {
   key: ThemePresetKey;
   name: string;
@@ -97,6 +98,11 @@ export const THEME_PRESETS: readonly ThemePreset[] = [
   preset('cyber', 'Cyber Neon', 'Electric magenta, violet and cyan',
     { primary: '#a21caf', secondary: '#6d28d9', tertiary: '#0891b2', neutral: { bg: '#f8f4fe', surface: '#ffffff', fg: '#1b0f33' } },
     { primary: '#e879f9', secondary: '#a78bfa', tertiary: '#22d3ee', neutral: { bg: '#0a0618', surface: '#150d2c', fg: '#f5efff' } }),
+  // Multicolor (1 December 2026, Kunal): the third choice beside Light and Dark in the Employee Workspace header. A
+  // bright page with a full-spectrum wash and charts; text stays on plain light surfaces so it reads as well as Light.
+  preset('multicolor', 'Multicolor', 'Violet, pink, cyan, amber and green on a bright colour wash',
+    { primary: '#7c3aed', secondary: '#db2777', tertiary: '#0891b2', neutral: { bg: '#fbf7ff', surface: '#ffffff', fg: '#1a1033' }, charts: ['#7c3aed', '#db2777', '#0891b2', '#d97706', '#16a34a'] },
+    { primary: '#a78bfa', secondary: '#f472b6', tertiary: '#22d3ee', neutral: { bg: '#0d0a1f', surface: '#17122e', fg: '#f6f2ff' }, charts: ['#a78bfa', '#f472b6', '#22d3ee', '#fbbf24', '#4ade80'] }),
 ];
 
 /** The palette for a preset key; "workspace" stands for the design of the given level (Employee Workspace if none). */
@@ -143,6 +149,22 @@ export const DEFAULT_APPEARANCE: Appearance = {
   radius: 'default', fontSize: 'default', sidebar: 'expanded', sidebarStyle: 'glass', tableDensity: 'comfortable', chartPalette: 'theme', focusMode: false,
   style: 'neon', backdrop: 'aurora',
 };
+
+/**
+ * The Light / Dark / Multicolor switch in the Employee Workspace header (1 December 2026). It is a shortcut over the
+ * saved appearance: Multicolor is the "multicolor" palette on its colour wash; Light and Dark pin the mode and, coming
+ * back from Multicolor, return to the workspace design.
+ */
+export const THEME_CHOICES = ['light', 'dark', 'multicolor'] as const;
+export type ThemeChoice = (typeof THEME_CHOICES)[number];
+export function themeChoiceOf(a: Pick<Appearance, 'preset' | 'mode'>, systemDark: boolean): ThemeChoice {
+  if (a.preset === 'multicolor') return 'multicolor';
+  return a.mode === 'system' ? (systemDark ? 'dark' : 'light') : a.mode;
+}
+export function themeChoicePatch(choice: ThemeChoice, current: Pick<Appearance, 'preset'>): AppearancePatch {
+  if (choice === 'multicolor') return { preset: 'multicolor', mode: 'light', style: 'neon', backdrop: 'gradient' };
+  return { mode: choice, ...(current.preset === 'multicolor' ? { preset: 'workspace' as const, backdrop: 'aurora' as const } : {}) };
+}
 
 /** Colour palette swatches offered in the Themes panel: each sets the primary colour (null keeps the preset's own). */
 export const PALETTE_SWATCHES = ['#7c3aed', '#2563eb', '#0d9488', '#ea580c', '#db2777', '#4f46e5'] as const;
@@ -362,6 +384,12 @@ export function ensureContrast(color: string, against: string, min: number, towa
   for (let i = 0; i < 40 && contrast(c, against) < min; i++) c = mix(c, toward, 0.06);
   return c;
 }
+/**
+ * A colour deep enough to carry white text: banners and hero cards draw white (and 80-90% white) text over bright
+ * gradients, so each gradient stop goes through this first (1 December 2026). 5.5:1 against pure white leaves room
+ * for slightly see-through text and the soft light blobs drawn over the gradient, and keeps the hue.
+ */
+export const deepen = (color: string, min = 5.5) => (/^#[0-9a-f]{6}$/i.test(color) ? ensureContrast(color, '#ffffff', min, '#000000') : color);
 const readableOn = (bg: string) => (contrast('#ffffff', bg) >= contrast('#0a0a0a', bg) ? '#ffffff' : '#0a0a0a');
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -373,6 +401,9 @@ export const THEME_TOKENS = [
   'accent', 'accent-hover', 'accent-subtle', 'accent-fg', 'ember', 'ember-subtle',
   'success', 'success-subtle', 'warning', 'warning-subtle', 'danger', 'danger-subtle', 'info', 'info-subtle',
   'chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5', 'ring', 'glow-1', 'glow-2', 'glow-3',
+  // Text on a filled status colour (count badges, Approved / Rejected chips): white on the deep light-mode colours,
+  // near-black on the bright dark-mode ones (1 December 2026).
+  'on-success', 'on-warning', 'on-danger', 'on-info',
 ] as const;
 export type ThemeTokens = Record<(typeof THEME_TOKENS)[number], string>;
 
@@ -380,6 +411,8 @@ const STATUS = {
   light: { success: '#15803d', warning: '#b45309', danger: '#dc2626', info: '#0369a1' },
   dark: { success: '#4ade80', warning: '#fbbf24', danger: '#f87171', info: '#38bdf8' },
 };
+/** The strongest tint the neon backdrop gives the page, as a share of one theme colour over the background. */
+export const WASH = 0.3;
 const COLORBLIND = ['#0072b2', '#e69f00', '#009e73', '#cc79a7', '#56b4e9'];
 
 export function buildTheme(a: Pick<Appearance, 'preset' | 'primary' | 'secondary' | 'accent' | 'contrast' | 'chartPalette'>, mode: 'light' | 'dark', level: DesignLevel = 'employee'): ThemeTokens {
@@ -394,13 +427,20 @@ export function buildTheme(a: Pick<Appearance, 'preset' | 'primary' | 'secondary
   const surfaceRaised = dark ? mix(surface, fg, 0.05) : surface;
   const border = mix(surface, fg, high ? 0.32 : dark ? 0.13 : 0.1);
   const borderStrong = mix(surface, fg, high ? 0.5 : dark ? 0.22 : 0.18);
-  const fgMuted = ensureContrast(mix(fg, bg, high ? 0.12 : 0.3), bgSubtle, high ? 7 : 4.6, fg);
+  // Muted and subtle text also sit straight on the neon backdrop, which tints the page with the three theme colours
+  // (up to about a fifth of each, see .crew-ambient in @crew/ui). Light-mode page descriptions on the pink part of
+  // the HR Workspace backdrop fell to 4.2:1 (1 December 2026), so each one is checked against every tint too.
+  const washes = [bgSubtle, ...[a.primary ?? seed.primary, a.secondary ?? seed.secondary, a.accent ?? seed.tertiary].map((g) => mix(bg, g, WASH))];
+  const readable = (c: string, min: number) => washes.reduce((x, w) => ensureContrast(x, w, min, fg), c);
+  const fgMuted = readable(mix(fg, bg, high ? 0.12 : 0.3), high ? 7 : 4.6);
   // Subtle text is used at small sizes (table headings, timestamps, hints), so it needs the full 4.5:1 too.
-  const fgSubtle = ensureContrast(mix(fg, bg, high ? 0.25 : 0.4), bgSubtle, high ? 7 : 4.6, fg);
+  const fgSubtle = readable(mix(fg, bg, high ? 0.25 : 0.4), high ? 7 : 4.6);
 
   // Accent: used as text on surfaces and as a filled button. Keep it legible both ways.
   let accent = ensureContrast(a.primary ?? seed.primary, surface, high ? 6 : 4.5, toward);
   accent = ensureContrast(accent, bgSubtle, 3.2, toward);
+  // Accent text (eyebrows, links) also sits on the tinted neon backdrop.
+  accent = washes.reduce((x, w) => ensureContrast(x, w, 4.6, toward), accent);
   // Badges and the selected menu item put accent text on accent-subtle: a lighter tint first, then a stronger accent.
   let tint = dark ? 0.18 : 0.09;
   while (tint > 0.05 && contrast(accent, mix(surface, accent, tint)) < 4.6) tint -= 0.01;
@@ -422,7 +462,9 @@ export function buildTheme(a: Pick<Appearance, 'preset' | 'primary' | 'secondary
       ? COLORBLIND
       : a.chartPalette === 'monochrome'
         ? [0.95, 0.75, 0.55, 0.38, 0.24].map((t) => mix(surface, accent, t))
-        : [accent, a.secondary ?? seed.secondary, tertiary, dark ? '#fbbf24' : '#d97706', dark ? '#f472b6' : '#db2777'];
+        : seed.charts && !a.primary && !a.secondary && !a.accent
+          ? [...seed.charts]
+          : [accent, a.secondary ?? seed.secondary, tertiary, dark ? '#fbbf24' : '#d97706', dark ? '#f472b6' : '#db2777'];
 
   return {
     bg, 'bg-subtle': bgSubtle, surface, 'surface-raised': surfaceRaised, fg, 'fg-muted': fgMuted, 'fg-subtle': fgSubtle, border, 'border-strong': borderStrong,
@@ -433,6 +475,7 @@ export function buildTheme(a: Pick<Appearance, 'preset' | 'primary' | 'secondary
     'chart-1': charts[0]!, 'chart-2': charts[1]!, 'chart-3': charts[2]!, 'chart-4': charts[3]!, 'chart-5': charts[4]!,
     ring: mix(accent, toward, dark ? 0.2 : 0),
     'glow-1': a.primary ?? seed.primary, 'glow-2': a.secondary ?? seed.secondary, 'glow-3': tertiary,
+    'on-success': readableOn(status.success), 'on-warning': readableOn(status.warning), 'on-danger': readableOn(status.danger), 'on-info': readableOn(status.info),
   };
 }
 
@@ -467,6 +510,16 @@ export function levelStylesheet(level: DesignLevel): string {
   const light = declarations(buildTheme(a, 'light'));
   const dark = declarations(buildTheme(a, 'dark'));
   return `${R}{color-scheme:light;${light}}@media (prefers-color-scheme: dark){${R}:not([data-theme="light"]){color-scheme:dark;${dark}}}${R}[data-theme="dark"]{color-scheme:dark;${dark}}`;
+}
+
+/**
+ * A preset's colours for a level that has no per-person theme (the Console): applied while <html> carries
+ * data-preset="<preset>", over the level's own design. Multicolor is a bright theme, so it pins the light colours.
+ */
+export function presetOverlayStylesheet(level: DesignLevel, preset: ThemePresetKey): string {
+  const a = { ...DEFAULT_APPEARANCE, preset };
+  const R = `html:root[data-level="${level}"][data-preset="${preset}"]`;
+  return `${R}{color-scheme:light;${declarations(buildTheme(a, 'light', level))}}`;
 }
 
 /** Attributes for <html>, so the first paint already has the right density, motion and shape. */

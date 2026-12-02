@@ -1,4 +1,4 @@
-import type { AnnouncementCategory, AnnouncementPriority, AnnouncementStatus, AudienceInput } from '@crew/contracts';
+import type { AnnouncementCategory, AnnouncementPriority, AnnouncementStatus, AnnouncementTheme, AudienceInput } from '@crew/contracts';
 export type TargetState = 'none' | 'on_time' | 'due_soon' | 'overdue' | 'met' | 'missed';
 
 export interface Category {
@@ -61,7 +61,16 @@ export interface AnnouncementFile { id: string; name: string; type: string; size
 
 export interface Announcement {
   id: string;
+  /** The subject. */
   title: string;
+  summary: string;
+  theme: AnnouncementTheme;
+  cover: AnnouncementFile | null;
+  /** Signed links to the cover and pictures, by file id (the phone app uses them). */
+  media: Record<string, string>;
+  sendEmail: boolean;
+  emailedAt: string | null;
+  emailedVersion: number | null;
   body: string;
   /** Rich text, cleaned on the server (older announcements have only plain text). */
   html: string | null;

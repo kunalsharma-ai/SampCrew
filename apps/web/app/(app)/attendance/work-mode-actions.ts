@@ -9,7 +9,11 @@ const refresh = (...paths: string[]) => {
 };
 
 export async function checkpointAction(body: { latitude?: number; longitude?: number; accuracyM?: number; locationStatus?: string }) {
-  const r = await act(() => api<{ zone: { zone: string; place: { name: string } | null; verification: string; distanceM: number | null } }>('/attendance/work-mode/checkpoint', { method: 'POST', body }));
+  const r = await act(() => api<{
+    zone: { zone: string; place: { name: string } | null; verification: string; distanceM: number | null };
+    settled: number;
+    location: { latitude: number; longitude: number; accuracyM: number | null; at: string };
+  }>('/attendance/work-mode/checkpoint', { method: 'POST', body }));
   refresh();
   return r;
 }

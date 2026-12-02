@@ -47,7 +47,8 @@ export class AiService {
     await this.db.tenant(async (tx) => {
       const before = await this.gateway.settings(tx);
       const actor = requestContext.tenantActor();
-      const values = { features: input.features, prompt_log_days: input.promptLogDays, updated_by_membership_id: actor.membershipId };
+      const features = { ...before.features, ...Object.fromEntries(Object.entries(input.features).filter(([, v]) => v !== undefined)) };
+      const values = { features, prompt_log_days: input.promptLogDays, updated_by_membership_id: actor.membershipId };
       await tx.collection('ai_settings').upsert({}, values, { $set: { ...values, updated_at: new Date() } });
       await this.audit.record(tx, {
         action: 'ai.settings_changed', resourceType: 'ai_settings', resourceId: actor.tenantId,

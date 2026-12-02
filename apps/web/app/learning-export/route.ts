@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { apiDownload } from '@/lib/api';
 
-const PASS = ['moduleId', 'employeeId', 'hrWorkspaceId', 'departmentId', 'designationId', 'status', 'from', 'to', 'minScore', 'maxScore', 'q'];
+const PASS = ['moduleId', 'employeeId', 'hrWorkspaceId', 'departmentId', 'designationId', 'status', 'stage', 'result', 'creatorId', 'managerId', 'from', 'to', 'minScore', 'maxScore', 'q'];
 
 /** The learning report as Excel, with the filters on screen. The API limits it to the people the person may report on and audits it. */
 export async function GET(req: Request) {

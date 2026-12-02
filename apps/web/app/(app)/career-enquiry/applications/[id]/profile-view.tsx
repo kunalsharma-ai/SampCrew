@@ -5,7 +5,7 @@ import {
   ArrowRightLeft, BadgeCheck, Briefcase, CalendarClock, CalendarPlus, CheckCircle2, Download, ExternalLink, FileText, Globe, History, Lock, Mail, MapPin, MessageSquareText,
   Phone, PhoneCall, Send, StickyNote, UserCog, Video, XCircle,
 } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useState } from 'react';
 import { localInput, NoticeBar, toIso } from '../../../recruitment/crm/crm-ui';
 import { useRunner } from '../../../recruitment/use-runner';

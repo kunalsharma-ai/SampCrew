@@ -1,14 +1,13 @@
 import { ModuleNotices } from '@/components/module-notices';
 import { ANNOUNCEMENT_CATEGORIES, ANNOUNCEMENT_CATEGORY_LABELS } from '@crew/contracts';
 import { Badge, Card, CardBody, EmptyState, Input, PageHeader, buttonClass, cn } from '@crew/ui';
-import { Megaphone, Paperclip } from 'lucide-react';
-import { AnnouncementFiles } from './announcement-files';
+import { Megaphone } from 'lucide-react';
+import { PostCard } from '@/components/announcements/post';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import { can } from '@/lib/nav';
 import type { Me } from '@/lib/types';
-import { ANN_PRIORITY_LABEL, ANN_PRIORITY_TONE, dateTime } from '../helpdesk/labels';
 import type { Announcement } from '../helpdesk/types';
 import { LiveRefresh } from './live-refresh';
 
@@ -43,7 +42,7 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
         ) : undefined}
       />
       <ModuleNotices category="announcements" label="Announcement" />
-      <div className="grid max-w-3xl gap-4">
+      <div className="grid max-w-5xl gap-5">
         <div className="grid gap-2">
           <form action="/announcements" className="flex gap-2">
             {category && <input type="hidden" name="category" value={category} />}
@@ -59,27 +58,20 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
         {feed.length === 0 && (
           <Card><CardBody><EmptyState icon={<Megaphone className="size-5" />} title={filtered ? 'Nothing matches' : 'No announcements'} description={filtered ? 'Try another filter.' : 'Nothing has been announced to you yet.'} /></CardBody></Card>
         )}
-        {feed.map((a) => (
-          <Card key={a.id} className={cn(a.priority === 'urgent' && 'border-danger/40', !a.readAt && 'border-l-4 border-l-accent')} data-testid="announcement-card">
-            <CardBody>
-              <div className="flex flex-wrap items-center gap-2">
-                <Link href={`/announcements/${a.id}`} className="text-[0.9375rem] font-semibold text-fg hover:text-accent hover:underline">{a.title}</Link>
-                {a.priority !== 'normal' && <Badge tone={ANN_PRIORITY_TONE[a.priority]}>{ANN_PRIORITY_LABEL[a.priority]}</Badge>}
-                <Badge>{a.categoryLabel}</Badge>
-                {a.pinned && <Badge>Pinned</Badge>}
-                {!a.readAt && <Badge tone="info">New</Badge>}
-                {a.needsAck && <Badge tone="warning">{a.acknowledgedEarlierAt ? 'Changed: please acknowledge again' : 'Please acknowledge'}</Badge>}
-                {a.requiresAck && !a.needsAck && <Badge tone="success">Acknowledged</Badge>}
-              </div>
-              <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-[0.8125rem] text-fg-muted">{a.body}</p>
-              <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-fg-subtle">
-                <span suppressHydrationWarning>{a.publishedAt && dateTime(a.publishedAt)}{a.publishedByName ? ` · ${a.publishedByName}` : ''}{a.editedAt ? ' · edited' : ''}</span>
-                {a.files.length > 0 && <span className="inline-flex items-center gap-1"><Paperclip className="size-3" aria-hidden />{a.files.length} {a.files.length === 1 ? 'attachment' : 'attachments'}</span>}
-              </p>
-              {a.files.length > 0 && <div className="mt-2"><AnnouncementFiles files={a.files} compact /></div>}
-            </CardBody>
-          </Card>
-        ))}
+        {feed.length > 0 && (
+          <div className="grid gap-5 sm:grid-cols-2" data-testid="announcement-feed">
+            {feed.map((a, i) => (
+              <PostCard key={a.id} post={a} href={`/announcements/${a.id}`} featured={i === 0}
+                badges={(!a.readAt || a.needsAck || (a.requiresAck && !a.needsAck)) ? (
+                  <>
+                    {!a.readAt && <Badge tone="info">New</Badge>}
+                    {a.needsAck && <Badge tone="warning">{a.acknowledgedEarlierAt ? 'Changed: please acknowledge again' : 'Please acknowledge'}</Badge>}
+                    {a.requiresAck && !a.needsAck && <Badge tone="success">Acknowledged</Badge>}
+                  </>
+                ) : undefined} />
+            ))}
+          </div>
+        )}
       </div>
     </>
   );

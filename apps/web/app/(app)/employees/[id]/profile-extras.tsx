@@ -1,7 +1,7 @@
 'use client';
 import { Alert, Avatar, Badge, Button, Card, CardBody, CardHeader, Dialog, Field, Input, Select } from '@crew/ui';
 import { Camera, Copy, Fingerprint, KeyRound, Lock, LogOut, Mail, Plus, RotateCcw, Trash2, Unlock, X } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, useTransition } from 'react';
 import { photoUrl } from '@/lib/photo';
@@ -83,10 +83,10 @@ export function PhotoAvatar({ e, size = 56 }: { e: EmployeeProfile; size?: numbe
 }
 
 /** Shows a login's temporary password once, with a copy button. */
-export function TemporaryPassword({ login, onClose, title = 'SampCrew login created' }: { login: { email: string; temporaryPassword: string } | null; onClose: () => void; title?: string }) {
+export function TemporaryPassword({ login, onClose, title = 'SampCrew login created', emailed = false }: { login: { email: string; temporaryPassword: string } | null; onClose: () => void; title?: string; emailed?: boolean }) {
   const [copied, setCopied] = useState(false);
   return (
-    <Dialog open={!!login} onClose={onClose} title={title} description="Share the temporary password in person or by phone. It is shown only now and is never emailed." footer={<Button onClick={onClose}>Done</Button>}>
+    <Dialog open={!!login} onClose={onClose} title={title} description={emailed ? 'The welcome email carries this temporary password. It is shown here once too, in case they need it from you.' : 'Share the temporary password in person or by phone. It is shown only now and is never emailed.'} footer={<Button onClick={onClose}>Done</Button>}>
       {login && (
         <div className="space-y-3 text-[0.8125rem]">
           <p>Sign-in email: <span className="font-medium">{login.email}</span></p>
@@ -295,7 +295,7 @@ export function OwnPassword({ own, setOwn, password, setPassword, error }: { own
   );
 }
 
-export interface ShiftOption { id: string; name: string; code: string; startTime: string; endTime: string }
+export interface ShiftOption { id: string; name: string; code: string; startTime: string; endTime: string; flexMinutes?: number }
 export interface DeviceOption { id: string; name: string; serialNumber?: string }
 
 /** Rows of enrolment numbers (the user number on an attendance machine), each for one machine or all of them. */

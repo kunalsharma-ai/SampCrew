@@ -1,3 +1,5 @@
+import { deepen } from '@crew/contracts';
+
 /**
  * Team Status (30 November 2026, Kunal): each department card looks like its department. The look comes from the
  * department's name (Sales & Marketing gets a megaphone and warm colours, IT a laptop and cool blues ...); a name
@@ -29,8 +31,11 @@ const SPARE: DepartmentTheme[] = [
 
 export function departmentTheme(name: string): DepartmentTheme {
   const hit = THEMES.find((t) => t.match.test(name));
-  if (hit) return hit.theme;
+  if (hit) return readable(hit.theme);
   let h = 0;
   for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return SPARE[h % SPARE.length]!;
+  return readable(SPARE[h % SPARE.length]!);
 }
+
+/** The cards put white text on the gradient, so both ends are deepened until it reads (1 December 2026). */
+const readable = (t: DepartmentTheme): DepartmentTheme => ({ ...t, from: deepen(t.from), to: deepen(t.to) });

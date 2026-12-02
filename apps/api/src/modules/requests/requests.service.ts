@@ -1,8 +1,8 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import {
-  REQUEST_KIND_DEFS, REQUEST_WORKFLOW_LABELS, defaultRequestCategories, requestDetailsProblems, requestFormKey, leaveRef, requestDateLabel, requestDays, requestRef, requestSettingsInput,
+  ADMIN_SWITCHES, raisingLevels, REQUEST_FORM_OF, REQUEST_KIND_DEFS, REQUEST_WORKFLOW_LABELS, defaultRequestCategories, requestFormKey, leaveRef, requestDateLabel, requestDays, requestRef, requestSettingsInput,
   requestStatusMessage, requestTitle, requestWhen,
-  type LeaveDuration, type LeaveRequestInput, type RequestDetails, type RequestApprovalsQuery, type RequestApproverStatus, type RequestCategory, type RequestDecisionInput,
+  type LeaveDuration, type LeaveRequestInput, type RequestDetails, type RequestFormKey, type RequestApprovalsQuery, type RequestApproverStatus, type RequestCategory, type RequestDecisionInput,
   type RequestEventView, type RequestInput, type RequestKind, type RequestKindDef, type RequestLeaveInput, type RequestPerson, type RequestResubmitInput,
   type RequestSettings, type RequestSettingsInput, type RequestStatus, type RequestView, type RequestWorkflow,
 } from '@crew/contracts';
@@ -22,7 +22,9 @@ import { memberIdentities } from '../communication/identity';
 import type { UploadedFile } from '../documents/documents.service';
 import { displayName } from '../employees/employee-view';
 import { employeeAttrs } from '../employees/employee-attrs';
+import { checkFormRules, formExtrasFor, formValuesOf, saveFormExtras } from '../employees/form-rules';
 import { LeaveService } from '../leave/leave.service';
+import { mayManageArea, requireArea } from '../workspace-control/hand-over';
 import { leaveApplicationEmail } from './leave-application-email';
 import { syncRequestEmails } from './request-email-delivery';
 
@@ -48,6 +50,28 @@ function detailsFor(kind: string, d: RequestDetails | undefined): RequestDetails
   if (v.remarks?.trim()) out.remarks = v.remarks.trim();
   return out;
 }
+/**
+ * Checks a request against its form as set up in Form management (1 December 2026): required fields filled in and the
+ * added fields' values. Older app versions that do not show the type's own form (no typedForm) are only held to the
+ * reason, as before.
+ */
+async function checkRequestForm(
+  tx: TenantTx, rk: RequestFormKey,
+  v: { reason?: string | null; details?: RequestDetails | null; handover?: string | null; contact?: string | null; attachments?: readonly string[]; remarks?: string | null },
+  typed: boolean, extras: Record<string, unknown> | null | undefined,
+) {
+  const form = REQUEST_FORM_OF[rk];
+  if (!form) return;
+  const d = v.details ?? {};
+  const values: Record<string, unknown> = {
+    reason: v.reason, workLocation: d.workLocation, correction: d.correction, extraHours: d.extraHours, remarks: v.remarks ?? d.remarks,
+    handover: v.handover, contact: v.contact, document: v.attachments?.length ? 'attached' : undefined,
+  };
+  const keys = typed ? ['reason', 'workLocation', 'correction', 'extraHours', 'remarks', 'handover', 'contact', 'document'] : ['reason'];
+  const paths = { workLocation: 'details.workLocation', correction: 'details.correction', extraHours: 'details.extraHours', remarks: 'details.remarks', handover: 'handoverTo', contact: 'contactDuringLeave', document: 'attachmentIds' };
+  await checkFormRules(tx, form, values, keys, { paths, ...(typed || extras ? { extras: extras ?? {} } : {}) });
+}
+
 const NOBODY: RequestPerson = { membershipId: '', name: 'Unnamed', level: 'employee', levelLabel: 'Employee Workspace', workspace: null, designation: null, department: null, employeeCode: null };
 
 /**
@@ -153,11 +177,11 @@ export class RequestsService implements OnModuleInit {
     const categories: RequestCategory[] = [
       ...builtIn.map((d) => {
         const s = savedCats.find((c) => c.key === d.key);
-        return s ? { ...d, label: s.label, description: s.description ?? d.description, enabled: s.enabled, workflow: s.workflow, attachments: s.attachments ?? 'optional', levels: s.levels ?? d.levels, custom: false } : d;
+        return s ? { ...d, label: s.label, description: s.description ?? d.description, enabled: s.enabled, workflow: s.workflow, attachments: s.attachments ?? 'optional', levels: raisingLevels(s.levels ?? d.levels), custom: false, deleted: Boolean(s.deleted) } : d;
       }),
       ...savedCats.filter((c) => c.custom && !builtIn.some((d) => d.key === c.key)).map((c) => {
         const o = REQUEST_KIND_DEFS.other;
-        return { ...c, kind: 'other' as const, custom: true, icon: o.icon, color: o.color, timing: o.timing, attachments: c.attachments ?? 'optional', levels: c.levels ?? ['super', 'hr', 'employee'], description: c.description ?? '' } as RequestCategory;
+        return { ...c, kind: 'other' as const, custom: true, icon: o.icon, color: c.color ?? o.color, timing: o.timing, attachments: c.attachments ?? 'optional', levels: raisingLevels(c.levels), description: c.description ?? '', deleted: Boolean(c.deleted) } as RequestCategory;
       }),
     ];
     return {
@@ -172,13 +196,31 @@ export class RequestsService implements OnModuleInit {
   settings() {
     return this.db.tenant(async (tx) => {
       const s = await this.authz.subject(tx);
-      return { settings: await this.settingsOf(tx), canManage: hasPermission(s, 'org:manage').allowed, workflows: REQUEST_WORKFLOW_LABELS };
+      return { settings: await this.settingsOf(tx), canManage: hasPermission(s, 'org:manage').allowed && (await mayManageArea(tx, ADMIN_SWITCHES.requests)), workflows: REQUEST_WORKFLOW_LABELS };
     });
+  }
+
+  /**
+   * Deletes a request type (1 December 2026, Delete centre): the same as Delete on Request types, but as a delete of
+   * its own, so it asks for the password and Recently deleted can restore it. Bring back on Request types works too.
+   */
+  async deleteType(key: string) {
+    const cur = await this.db.tenant((tx) => this.settingsOf(tx));
+    const cat = cur.categories.find((c) => c.key === key && !c.deleted);
+    if (!cat) throw Errors.notFound('Request type');
+    const input = requestSettingsInput.parse({
+      ...cur,
+      categories: cur.categories.map(({ kind: _k, icon: _i, timing: _t, color, ...c }) => ({ ...c, ...(c.custom ? { color } : {}), ...(c.key === key ? { deleted: true, enabled: false } : {}) })),
+    });
+    await this.saveSettings(input);
+    return { deleted: true, key, label: cat.label };
   }
 
   saveSettings(input: RequestSettingsInput) {
     return this.db.tenant(async (tx) => {
       await this.authz.require('org:manage', undefined, tx);
+      // Request types are the Super Workspace's (1 December 2026), or an HR Workspace's it handed them to.
+      await requireArea(tx, ADMIN_SWITCHES.requests, 'Only the Super Workspace manages request types, or an HR Workspace it handed them to');
       const builtIn = new Set<string>(defaultRequestCategories().map((c) => c.key));
       const keys = input.categories.map((c) => c.key);
       if (new Set(keys).size !== keys.length) throw Errors.badRequest('duplicate_category', 'Each category needs its own key');
@@ -186,7 +228,10 @@ export class RequestsService implements OnModuleInit {
         if (!c.custom && !builtIn.has(c.key)) throw Errors.badRequest('unknown_category', `${c.label}: mark it as a custom category`);
         if (c.custom && builtIn.has(c.key)) throw Errors.badRequest('reserved_key', `${c.key} is a built-in category`);
       }
-      if (!input.categories.some((c) => c.enabled)) throw Errors.badRequest('no_categories', 'Keep at least one request category switched on');
+      if (!input.categories.some((c) => c.enabled && !c.deleted)) throw Errors.badRequest('no_categories', 'Keep at least one request type switched on');
+      const nobody = input.categories.find((c) => !c.deleted && !raisingLevels(c.levels).length);
+      if (nobody) throw Errors.badRequest('no_levels', `${nobody.label}: choose who may raise it (HR Workspace, Employee Workspace or both)`);
+      input = { ...input, categories: input.categories.map((c) => ({ ...c, levels: raisingLevels(c.levels) })) };
       const before = await this.settingsOf(tx);
       const existing = await tx.collection('request_settings').findOne({}, { projection: { _id: 1 } });
       const actor = requestContext.tenantActor();
@@ -194,7 +239,7 @@ export class RequestsService implements OnModuleInit {
       else await tx.collection('request_settings').insert({ settings: input, updated_by_membership_id: actor.membershipId });
       await this.audit.record(tx, {
         action: 'request_settings.updated', resourceType: 'request_settings', resourceId: existing?.id ?? null,
-        changes: { before: { ...before, categories: before.categories.map((c) => ({ key: c.key, enabled: c.enabled, workflow: c.workflow, levels: c.levels })) }, after: { ...input, categories: input.categories.map((c) => ({ key: c.key, enabled: c.enabled, workflow: c.workflow, levels: c.levels })) } },
+        changes: { before: { ...before, categories: before.categories.map((c) => ({ key: c.key, label: c.label, enabled: c.enabled, deleted: c.deleted, workflow: c.workflow, levels: c.levels })) }, after: { ...input, categories: input.categories.map((c) => ({ key: c.key, label: c.label, enabled: c.enabled, deleted: c.deleted, workflow: c.workflow, levels: c.levels })) } },
       });
       return { settings: await this.settingsOf(tx), canManage: true, workflows: REQUEST_WORKFLOW_LABELS };
     });
@@ -309,6 +354,7 @@ export class RequestsService implements OnModuleInit {
       const ids = [actor.membershipId, c.manager, c.skipManager, ...c.hr.slice(0, 6), ...c.supers.slice(0, 4)];
       const people = await this.peopleOf(tx, ids);
       const me = people.get(actor.membershipId)!;
+      const raiseAs = await this.raiseLevel(tx, actor.membershipId, me.level);
       const tag = (id: string | null, role: RequestPerson['role'], roleLabel: string) => (id && people.get(id) ? [{ ...people.get(id)!, role, roleLabel }] : []);
       const seen = new Set<string>();
       const suggested = [
@@ -328,7 +374,9 @@ export class RequestsService implements OnModuleInit {
           .map((b) => ({ id: b.leaveTypeId, name: b.name as string, code: b.code as string, color: b.color as string, available: b.available, notAssigned: b.notAssigned, allowHalfDay: Boolean(b.allowHalfDay), kind: b.kind, paid: b.paid !== false, category: b.category as string }))
         : [];
       return {
-        categories: settings.categories.filter((cat) => cat.enabled && cat.levels.includes(me.level)),
+        categories: raiseAs ? settings.categories.filter((cat) => cat.enabled && !cat.deleted && cat.levels.includes(raiseAs)) : [],
+        /** The Super Workspace manages requests; it raises none (1 December 2026). */
+        superManages: !raiseAs,
         kinds: Object.values(REQUEST_KIND_DEFS),
         me: { ...me, dateOfJoining: (c.employee?.date_of_joining as string | undefined) ?? null },
         reportingManager: manager,
@@ -363,10 +411,30 @@ export class RequestsService implements OnModuleInit {
   // ---------------------------------------------------------------------------------------------------------
 
   /** The category the request is filed under, checked: switched on, open to the caller's level, of that kind. */
-  private async categoryFor(tx: TenantTx, kind: RequestKind, categoryKey: string | undefined, level: Level): Promise<RequestCategory> {
+  /**
+   * The level a person raises requests at. The Super Workspace manages requests and never raises them (1 December
+   * 2026): a Super Workspace person who also holds an HR Workspace raises as that HR Workspace (its My Day); one who
+   * does not, raises nothing (null).
+   */
+  private async raiseLevel(tx: TenantTx, membershipId: string, level: Level): Promise<'hr' | 'employee' | null> {
+    if (level !== 'super') return level;
+    const hr = await tx.collection('roles').findOne({ key: 'hr_workspace', is_system: true }, { projection: { _id: 1 } });
+    return hr && (await tx.collection('role_assignments').exists({ membership_id: membershipId, role_id: hr.id })) ? 'hr' : null;
+  }
+
+  /** The caller's raising level, refused for the Super Workspace. */
+  private async raiserLevel(tx: TenantTx, membershipId: string): Promise<'hr' | 'employee'> {
+    const level = (await this.peopleOf(tx, [membershipId])).get(membershipId)?.level ?? 'employee';
+    const as = await this.raiseLevel(tx, membershipId, level);
+    if (!as) throw Errors.forbidden('The Super Workspace manages requests and does not raise them. Raise your own requests from an HR Workspace My Day or an Employee Workspace login.');
+    return as;
+  }
+
+  private async categoryFor(tx: TenantTx, kind: RequestKind, categoryKey: string | undefined, level: 'hr' | 'employee'): Promise<RequestCategory> {
     const settings = await this.settingsOf(tx);
     const cat = settings.categories.find((c) => c.key === (categoryKey ?? kind));
     if (!cat || (cat.custom ? kind !== 'other' : cat.kind !== kind)) throw Errors.badRequest('unknown_category', 'That request category does not exist');
+    if (cat.deleted) throw Errors.badRequest('category_deleted', `${cat.label} requests were removed by your company`);
     if (!cat.enabled) throw Errors.badRequest('category_disabled', `${cat.label} requests are switched off for this workspace`);
     if (!cat.levels.includes(level)) throw Errors.forbidden(`${cat.label} requests are not open to your workspace level`);
     return cat;
@@ -473,7 +541,7 @@ export class RequestsService implements OnModuleInit {
     const actor = requestContext.tenantActor();
     return this.db.tenant(async (tx) => {
       const approvers = [input.primaryApproverId, ...input.additionalApproverIds];
-      const meLevel = (await this.peopleOf(tx, [actor.membershipId])).get(actor.membershipId)?.level ?? 'employee';
+      const meLevel = await this.raiserLevel(tx, actor.membershipId);
       const cat = await this.categoryFor(tx, input.kind, input.categoryKey, meLevel);
       const c = await this.checkPeople(tx, actor.membershipId, approvers, input.ccIds);
       await this.checkAttachments(tx, input.attachmentIds, cat.attachments);
@@ -482,6 +550,8 @@ export class RequestsService implements OnModuleInit {
       }
       if (input.kind === 'attendance_regularization' && input.startDate > todayUtc()) throw Errors.badRequest('future_date', 'Attendance can be regularized for today or an earlier day');
       const end = input.endDate ?? input.startDate;
+      const rk = requestFormKey(input.kind);
+      await checkRequestForm(tx, rk, { reason: input.reason, details: input.details, attachments: input.attachmentIds }, input.typedForm === true, input.formExtras);
       await this.checkDuplicate(tx, { requester: actor.membershipId, kind: input.kind, categoryKey: cat.key, startDate: input.startDate, endDate: end });
       const row = await tx.collection('staff_requests').insert({
         kind: input.kind, category_key: cat.key, title: input.title?.trim() || null, reason: input.reason, start_date: input.startDate, end_date: end,
@@ -490,6 +560,7 @@ export class RequestsService implements OnModuleInit {
         approver_membership_ids: approvers, cc_membership_ids: input.ccIds, workflow: cat.workflow, attachment_ids: input.attachmentIds, round: 1, approval_ids: [],
       });
       await this.startRound(tx, row.id as string);
+      if (REQUEST_FORM_OF[rk]) await saveFormExtras(tx, REQUEST_FORM_OF[rk], row.id as string, input.formExtras);
       await this.audit.record(tx, {
         action: 'staff_request.submitted', resourceType: 'staff_request', resourceId: row.id,
         changes: { kind: input.kind, category: cat.key, startDate: input.startDate, endDate: end, startTime: input.startTime ?? null, endTime: input.endTime ?? null, approvers, cc: input.ccIds, workflow: cat.workflow },
@@ -570,7 +641,7 @@ export class RequestsService implements OnModuleInit {
       // The leave itself is the Leave module: the plan must include it.
       await this.entitlements.requireFeature('leave', tx);
       const approvers = [input.primaryApproverId, ...input.additionalApproverIds];
-      const meLevel = (await this.peopleOf(tx, [actor.membershipId])).get(actor.membershipId)?.level ?? 'employee';
+      const meLevel = await this.raiserLevel(tx, actor.membershipId);
       const cat = await this.categoryFor(tx, 'leave', undefined, meLevel);
       const c = await this.checkPeople(tx, actor.membershipId, approvers, input.ccIds);
       if (!c.employee) throw Errors.badRequest('no_employee_record', 'Your login is not linked to an employee record yet. Ask HR to link it.');
@@ -582,8 +653,7 @@ export class RequestsService implements OnModuleInit {
       // Each leave type's own form: planned (privilege) leave needs the handover details.
       const leaveType = await tx.collection('leave_types').findOne({ id: input.leaveTypeId }, { projection: { name: 1, code: 1, is_paid: 1 } });
       const formKey = requestFormKey('leave', leaveType ? { name: leaveType.name as string, code: (leaveType.code as string | undefined) ?? '' } : null, input.duration);
-      const problem = requestDetailsProblems(formKey, { handover: input.handoverTo ?? null })[0];
-      if (problem && input.typedForm) throw Errors.badRequest('handover_required', problem.message);
+      await checkRequestForm(tx, formKey, { reason: input.reason, handover: input.handoverTo, contact: input.contactDuringLeave, remarks: input.remarks, attachments: input.attachmentIds }, input.typedForm === true, input.formExtras);
       const details = {
         leaveTypeId: input.leaveTypeId, duration: input.duration, startHalf: input.startHalf, endHalf: input.endHalf,
         startTime: input.duration === 'hours' ? input.startTime ?? null : null, endTime: input.duration === 'hours' ? input.endTime ?? null : null,
@@ -726,14 +796,19 @@ export class RequestsService implements OnModuleInit {
       await this.checkAttachments(tx, attachments, cat?.attachments ?? 'optional', r.attachment_ids as string[]);
       if (kind !== 'leave') await this.checkDuplicate(tx, { requester: actor.membershipId, kind, categoryKey: r.category_key ?? kind, startDate: start, endDate: end, except: id });
       const set: Doc = {
-        reason: input.reason, start_date: start, end_date: end, start_time: startTime, end_time: endTime, worked_on: input.workedOn ?? r.worked_on ?? null,
+        reason: input.reason || r.reason || '', start_date: start, end_date: end, start_time: startTime, end_time: endTime, worked_on: input.workedOn ?? r.worked_on ?? null,
         title: input.title?.trim() || r.title || null, attachment_ids: attachments, round: (r.round ?? 1) + 1,
         details: input.details ? detailsFor(kind, input.details) : (r.details ?? {}),
       };
-      if (kind !== 'leave') {
-        const problem = requestDetailsProblems(requestFormKey(kind), set.details as RequestDetails)[0];
-        if (problem) throw Errors.badRequest('details_required', problem.message);
-      }
+      // The form as set up now (Form management): its required fields and added fields.
+      const lt = kind === 'leave' ? await tx.collection('leave_types').findOne({ id: input.leaveTypeId ?? r.leave_type_id }, { projection: { name: 1, code: 1 } }) : null;
+      const prevLeave = (r.leave_details ?? {}) as Doc;
+      const rk = kind === 'leave' ? requestFormKey('leave', lt ? { name: lt.name as string, code: (lt.code as string | undefined) ?? '' } : null, (input.duration ?? prevLeave.duration ?? 'full') as string) : requestFormKey(kind);
+      await checkRequestForm(tx, rk, {
+        reason: set.reason, details: set.details as RequestDetails, handover: input.handoverTo ?? (prevLeave.handoverTo as string | null | undefined), contact: prevLeave.contactDuringLeave as string | null | undefined,
+        attachments: attachments, remarks: (set.details as RequestDetails).remarks,
+      }, true, input.formExtras ?? (await formValuesOf(tx, REQUEST_FORM_OF[rk], id)));
+      if (input.formExtras && REQUEST_FORM_OF[rk]) await saveFormExtras(tx, REQUEST_FORM_OF[rk], id, input.formExtras);
       if (kind === 'leave') {
         const prev = (r.leave_details ?? {}) as Doc;
         const duration = (input.duration ?? prev.duration ?? 'full') as LeaveDuration;
@@ -746,8 +821,8 @@ export class RequestsService implements OnModuleInit {
         if (duration !== 'full' && duration !== 'half' && start !== end) throw Errors.badRequest('one_day', 'Hourly leave is for one day');
         Object.assign(set, { leave_type_id: details.leaveTypeId, leave_details: details, start_time: details.startTime, end_time: details.endTime });
         const ref = requestRef(id, 'leave');
-        const form = await this.leaveForm(tx, actor.membershipId, r.approver_membership_ids, r.cc_membership_ids ?? [], { ...details, startDate: start, endDate: end, reason: input.reason }, ref);
-        const leave = await this.fileLeave(tx, id, { ...details, startDate: start, endDate: end, reason: input.reason, attachmentIds: attachments }, form);
+        const form = await this.leaveForm(tx, actor.membershipId, r.approver_membership_ids, r.cc_membership_ids ?? [], { ...details, startDate: start, endDate: end, reason: set.reason as string }, ref);
+        const leave = await this.fileLeave(tx, id, { ...details, startDate: start, endDate: end, reason: set.reason as string, attachmentIds: attachments }, form);
         set.leave_request_id = leave.id;
         await tx.collection('staff_requests').updateOne({ id }, { $set: set });
         await this.startRound(tx, id, { resubmitted: input.note ?? null });
@@ -893,7 +968,7 @@ export class RequestsService implements OnModuleInit {
     const leaveOf = new Map(leaves.map((l) => [l.id as string, l]));
     const today = todayUtc();
     const person = (m: string) => people.get(m) ?? { ...NOBODY, membershipId: m };
-    return rows.map((r) => {
+    const views = rows.map((r) => {
       const kind = (REQUEST_KIND_DEFS[r.kind as RequestKind] ? r.kind : 'leave') as RequestKind;
       const def = defOf(kind);
       const workflow = ((r.workflow as RequestWorkflow | undefined) ?? 'all');
@@ -954,6 +1029,13 @@ export class RequestsService implements OnModuleInit {
         createdAt: iso(r.created_at)!, updatedAt: iso(r.updated_at ?? r.created_at)!, decidedAt: iso(r.decided_at), cancelReason: r.cancel_reason ?? null,
       } satisfies RequestView;
     });
+    // The values of fields added to each request form in Form management, in the form's order.
+    for (const fk of new Set(views.map((v) => REQUEST_FORM_OF[v.formKey as RequestFormKey]).filter((k): k is NonNullable<typeof k> => !!k))) {
+      const mine = views.filter((v) => REQUEST_FORM_OF[v.formKey as RequestFormKey] === fk);
+      const values = await formExtrasFor(tx, fk, mine.map((v) => v.id as string));
+      for (const v of mine) (v as RequestView).formExtras = values.get(v.id as string) ?? [];
+    }
+    return views as RequestView[];
   }
 
   /** My Requests: the caller's own requests, newest first, with counts for the tabs. */

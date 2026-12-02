@@ -25,11 +25,42 @@ export interface PlatformActor {
   label: string;
 }
 
+/**
+ * A password-confirmed delete in progress (Recently deleted): what the database layer copies goes to this batch, and
+ * files the delete removes are kept (named here) until the batch is purged.
+ */
+export interface DeleteBatchContext {
+  id: string;
+  label: string;
+  area: string | null;
+  kind?: string | null;
+  source: 'delete' | 'bulk' | 'fields';
+  /** The level of the person deleting (who may see and restore it). */
+  level?: 'super' | 'hr' | 'employee';
+  expiresAt: Date;
+  /** Transactions of the request that wrote items, in commit order. */
+  txCount: number;
+  /** Items written so far. */
+  items: number;
+  /** Storage keys the delete removed: kept until the batch is purged. */
+  files: string[];
+}
+
 export interface RequestContext {
   requestId: string;
+  deleteBatch?: DeleteBatchContext;
   ip?: string;
   userAgent?: string;
   actor?: TenantActor | PlatformActor;
+  /** Database work done for this request (Server-Timing header and the slow request log). */
+  timing?: DbTiming;
+}
+
+/** How many transactions and database commands a request ran, and how long its transactions took in total. */
+export interface DbTiming {
+  transactions: number;
+  commands: number;
+  ms: number;
 }
 
 const storage = new AsyncLocalStorage<RequestContext>();

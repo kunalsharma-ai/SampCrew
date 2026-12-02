@@ -2,12 +2,13 @@
 import type { NotificationView } from '@crew/contracts';
 import { cn } from '@crew/ui';
 import { BellRing, Check, X } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useEffect, useState, useTransition } from 'react';
 import { markCategoryReadAction } from '@/app/(app)/notifications/actions';
 import { markNotificationReadAction } from '@/app/(app)/shell-actions';
 import { useOptionalLive } from './live';
 import { ActionBadge, when } from './notification-bell';
+import { PersonTags } from '@/components/person-tags';
 
 const BAR: Record<string, string> = { low: 'bg-fg-subtle', normal: 'bg-accent', high: 'bg-warning', urgent: 'bg-danger' };
 
@@ -68,7 +69,7 @@ export function ModuleNoticesList({ categories, category, label, items: initial,
                 {n.actionRequired && <ActionBadge />}
               </span>
               {n.body && <p className="line-clamp-1 text-xs text-fg-muted">{n.body}</p>}
-              <p className="text-[0.6875rem] text-fg-subtle" suppressHydrationWarning>{when(n.updatedAt)}{n.actorName ? ` · from ${n.actorName}` : ''}</p>
+              <p className="flex flex-wrap items-center gap-x-1 text-[0.6875rem] text-fg-subtle" suppressHydrationWarning>{when(n.updatedAt)}{n.actorName ? <> · from {n.actorName}<PersonTags membershipId={n.actorMembershipId} name={n.actorName} max={1} /></> : ''}</p>
             </div>
             <button type="button" aria-label={`Mark "${n.title}" read`} onClick={() => read(n)} className="self-center rounded p-1 text-fg-subtle hover:bg-bg-subtle hover:text-fg"><X className="size-3.5" aria-hidden /></button>
           </li>

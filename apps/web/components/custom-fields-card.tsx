@@ -83,7 +83,7 @@ export function FieldInput({ r, value, onChange, error, entity, recordId }: { r:
   const [uploading, start] = useTransition();
   const [upErr, setUpErr] = useState<string | null>(null);
   return (
-    <Field label={f.label} required={f.required} hint={f.helpText ?? undefined} error={error ?? upErr ?? undefined} help={false} className={f.type === 'long_text' ? 'sm:col-span-2' : ''}>
+    <Field label={f.label} required={f.required} hint={f.helpText ?? undefined} error={error ?? upErr ?? undefined} help={f.info ? { title: f.label, what: f.info } : false} className={f.type === 'long_text' ? 'sm:col-span-2' : ''}>
       {(p) => {
         switch (f.type) {
           case 'long_text': return <Textarea {...p} rows={3} value={text} maxLength={f.config.maxLength ?? 5000} onChange={(e) => onChange(e.target.value)} />;

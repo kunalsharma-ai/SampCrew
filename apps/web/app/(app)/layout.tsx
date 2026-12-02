@@ -1,8 +1,9 @@
-import { designLevelOf, welcomeSceneFor, type MemberPreferences, type NotificationPreferences, type NotificationView } from '@crew/contracts';
+import { designLevelOf, welcomeSceneFor, type MemberPreferences, type NotificationPreferences, type NotificationView, type RoleTagDirectory } from '@crew/contracts';
+import { RoleTagsProvider } from '@/components/person-tags';
 import { RememberWelcome } from '@/components/remember-welcome';
 import { cookies, headers } from 'next/headers';
 import { DemoBanner, WelcomeIntro } from '@crew/ui';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { loadOptional, loadSession } from '@/lib/api';
 import { DeletePasswordProvider } from '@/components/delete-guard';
 import { MfaStepUpProvider } from '@/components/mfa-step-up';
@@ -21,7 +22,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const chatsOn = me.features.includes('helpdesk') && Boolean(me.permissions['helpdesk:use']);
   const newsOn = me.features.includes('announcements') && Boolean(me.permissions['announcements:read']);
   // Everything the shell needs is fetched together, so each page waits for one round of requests.
-  const [notifications, prefs, inbox, cookieAppearance, helpdesk, notificationPrefs, taskCounts, chats, news, noticeSummary, requestSummary] = await Promise.all([
+  const [notifications, prefs, inbox, cookieAppearance, helpdesk, notificationPrefs, taskCounts, chats, news, noticeSummary, requestSummary, roleTags] = await Promise.all([
     loadOptional<Notifications & { items: NotificationView[] }>('/notifications?limit=15'),
     loadOptional<MemberPreferences>('/me/preferences'),
     loadOptional<unknown[]>('/approvals/inbox'),
@@ -33,6 +34,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     newsOn ? loadOptional<{ total: number }>('/announcements/unread') : Promise.resolve(null),
     loadOptional<{ categories: { category: string; unread: number }[]; actionNeeded?: number }>('/notifications/summary'),
     loadOptional<{ pending: number; changesRequested: number; toDecide: number }>('/requests/summary'),
+    // Leadership tags for every name on every page, from the one central list.
+    loadOptional<RoleTagDirectory>('/org-hierarchy/role-tags'),
   ]);
   // Unread notices per category: the menu marks the matching module (Leave, Attendance, Learning ...) with them.
   const byCategory = noticeSummary ? Object.fromEntries(noticeSummary.categories.filter((c) => c.unread > 0).map((c) => [c.category, c.unread])) : null;
@@ -82,9 +85,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <MfaStepUpProvider mfaEnabled={me.user.mfaEnabled}>
         <DeletePasswordProvider>
         <LiveProvider initial={notifications ? { unread: notifications.unread, items: notifications.items } : null} byCategory={byCategory} actionNeeded={noticeSummary?.actionNeeded ?? 0} prefs={notificationPrefs}>
+        <RoleTagsProvider directory={roleTags}>
         <Shell me={me} nav={nav} workView={switchable ? workView : null} views={views.length > 1 ? views : []} homeView={homeView === 'organization' || homeView === 'workforce' ? homeView : null} context={context} modes={modes} notifications={notifications} prefs={prefs} cookieAppearance={cookieAppearance} counts={counts} quick={quickActions(me)} workflows={workflowActions(me)}>
           {children}
         </Shell>
+        </RoleTagsProvider>
         </LiveProvider>
         </DeletePasswordProvider>
       </MfaStepUpProvider>

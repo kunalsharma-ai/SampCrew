@@ -2,7 +2,7 @@
 import type { HelpArticleSummary, PublicHelpEntry, PublicHelpHome } from '@crew/contracts';
 import { HelpBody } from '@crew/ui';
 import { ArrowRight, ChevronDown, KeyRound, LifeBuoy, LogIn, MessageSquarePlus, Search, Sparkles, X } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useMemo, useState, type CSSProperties } from 'react';
 import { HelpLineIcon } from './icons';
 import { toneFor } from './tones';

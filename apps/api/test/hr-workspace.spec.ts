@@ -190,7 +190,10 @@ describe('HR workspace: verification, assets, custom fields, admin and import', 
 
   describe('custom fields', () => {
     it('adds typed fields, checks values, keeps archived values and logs every change', async () => {
-      // Form management (issue #91): only the Super Workspace sets up fields; HR fills them in.
+      // Form management: the HR Workspace sets up fields by default (Kunal, 1 December 2026); once the Super Workspace
+      // switches that off under Workspace Permissions, HR only fills them in.
+      const off = await api(app, owner).put('/workspace-permissions').send({ level: 'hr', groupId: 'central', permissions: { 'employees.form': false } });
+      expect(off.status, JSON.stringify(off.body)).toBe(200);
       expect((await api(app, hr).post('/custom-fields').send({ entity: 'employee', label: 'Locker', type: 'short_text' })).status).toBe(403);
       const blood = await api(app, owner).post('/custom-fields').send({
         entity: 'employee', label: 'Blood group', type: 'dropdown', options: [{ value: 'a_pos', label: 'A+' }, { value: 'o_pos', label: 'O+' }], employeeEditable: true,

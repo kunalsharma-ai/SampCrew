@@ -1,11 +1,12 @@
 'use client';
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, Input, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import type { LeaveRequest } from '@/lib/types';
 import { AuthorityStatus } from '../authority-status';
 import { decideLeaveAction } from './actions';
+import { PersonTags } from '@/components/person-tags';
 
 const dates = (r: LeaveRequest) => (r.startDate === r.endDate ? r.startDate : `${r.startDate} to ${r.endDate}`);
 
@@ -35,7 +36,7 @@ export function ApprovalsPanel({ waiting, recent }: { waiting: LeaveRequest[]; r
             <TBody>
               {waiting.map((r) => (
                 <TR key={r.id} data-testid="leave-review-row">
-                  <TD className="min-w-40"><span className="font-medium">{r.employeeName}</span><span className="block text-xs text-fg-subtle">{r.employeeCode}{r.hrWorkspaceName ? ` · ${r.hrWorkspaceName}` : ''}</span></TD>
+                  <TD className="min-w-40"><span className="font-medium">{r.employeeName}<PersonTags employeeId={r.employeeId} name={r.employeeName} className="ml-1.5" /></span><span className="block text-xs text-fg-subtle">{r.employeeCode}{r.hrWorkspaceName ? ` · ${r.hrWorkspaceName}` : ''}</span></TD>
                   <TD className="min-w-48">
                     <Link href={`/leave/requests/${r.id}`} className="font-medium hover:underline">{r.leaveTypeName}</Link> <Badge>{r.reference}</Badge>
                     <span className="block text-xs text-fg-muted">{dates(r)} · {r.days} days{r.documentCount ? ` · ${r.documentCount} document${r.documentCount === 1 ? '' : 's'}` : ''}</span>
@@ -64,7 +65,7 @@ export function ApprovalsPanel({ waiting, recent }: { waiting: LeaveRequest[]; r
             <TBody>
               {recent.map((r) => (
                 <TR key={r.id}>
-                  <TD className="font-medium">{r.employeeName}</TD>
+                  <TD className="font-medium">{r.employeeName}<PersonTags employeeId={r.employeeId} name={r.employeeName} className="ml-1.5" /></TD>
                   <TD><Link href={`/leave/requests/${r.id}`} className="hover:underline">{r.leaveTypeName}</Link><span className="block text-xs text-fg-muted">{dates(r)} · {r.days} days</span></TD>
                   <TD className="text-xs">{r.approvalRouteLabel}</TD>
                   <TD><Badge tone={r.status === 'approved' ? 'success' : r.status === 'rejected' ? 'danger' : r.status === 'pending' ? 'warning' : 'neutral'}>{r.status}</Badge><AuthorityStatus authorities={r.authorities} className="mt-1" /></TD>

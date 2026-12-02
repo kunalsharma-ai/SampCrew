@@ -36,10 +36,14 @@ export const EMPLOYEE_SECTIONS = [
   // Dashboard
   { key: 'dashboard', label: 'Dashboard', group: 'Dashboard', hrefs: ['/', '/my-day'], parts: [], basic: true, hint: 'Their own day at a glance' },
   { key: 'profile', label: 'My profile', group: 'Dashboard', hrefs: ['/profile'], parts: [], basic: true, hint: 'Their own employee record' },
+  // Everyone sees the company tree (1 December 2026, Kunal): who leads the company, each department and its managers.
+  { key: 'hierarchy', label: 'Organization Hierarchy', group: 'Dashboard', hrefs: ['/organization-hierarchy'], parts: [], basic: true, hint: 'Who leads the company, its departments and their people' },
+  // HR Policies (1 December 2026, Kunal): every workspace reads and acknowledges the policies that apply to it.
+  { key: 'policies', label: 'HR Policies', group: 'Dashboard', hrefs: ['/hr-policies'], parts: [], basic: true, hint: 'Read the company policies that apply to them and acknowledge them' },
   { key: 'attendance', label: 'Attendance and Team Status', group: 'Dashboard', hrefs: ['/attendance', '/team-status'], parts: ['attendance_basic.mine'], hint: 'Check in and out, their own attendance, who in their department is in' },
   { key: 'requests', label: 'Requests', group: 'Dashboard', hrefs: ['/requests', '/requests/new', '/requests/mine'], parts: [], basic: true, hint: 'Raise and track requests' },
   { key: 'leave', label: 'Leave management and holidays', group: 'Dashboard', hrefs: ['/leave', '/leave/apply', '/holidays'], parts: ['leave.requests'], hint: 'Leave totals, balances, history and holidays' },
-  { key: 'approvals', label: 'My approvals (requests & leave, all approvals)', group: 'Dashboard', hrefs: ['/requests/approvals', '/approvals'], parts: [], basic: true, hint: 'Approve what is waiting for them' },
+  { key: 'approvals', label: 'My approvals', group: 'Dashboard', hrefs: ['/requests/approvals', '/approvals'], parts: [], basic: true, hint: 'Approve what is waiting for them' },
   // Communication
   { key: 'chat', label: 'SampCrew Chat', group: 'Communication', hrefs: ['/communication', '/helpdesk'], parts: ['helpdesk.communication'], hint: 'Chat, emails from HR and Ask HR' },
   // Settings (the person's own)
@@ -55,6 +59,8 @@ export const EMPLOYEE_SECTIONS = [
   { key: 'help', label: 'Help & Support', group: 'Work', hrefs: ['/help'], parts: ['core_hr.help_centre', 'core_hr.help_queries'], hint: 'Guides and raising a query' },
   { key: 'documents', label: 'Documents', group: 'Work', hrefs: ['/documents'], parts: [], hint: 'Documents shared with them' },
   // Employee services (My work)
+  // My Salary and My Payslips (1 December 2026): a person's own salary, at every level, always on (the plan's payroll module still decides).
+  { key: 'salary', label: 'My Salary & My Payslips', group: 'Employee services', hrefs: ['/salary', '/salary/payslips'], parts: [], basic: true, hint: 'Their own salary, deductions and payslips' },
   { key: 'payslips', label: 'Payslips', group: 'Employee services', hrefs: ['/payslips'], parts: ['payroll.payslips'], hint: 'Their payslips' },
   { key: 'expenses', label: 'Expenses', group: 'Employee services', hrefs: ['/expenses'], parts: ['expenses.claims'], hint: 'Claim expenses' },
   { key: 'appraisal', label: 'Appraisal', group: 'Employee services', hrefs: ['/appraisal'], parts: ['performance.my_appraisal'], hint: 'Their appraisal' },

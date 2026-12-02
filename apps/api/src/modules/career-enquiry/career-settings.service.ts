@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  CAREER_TARGET_FIELDS, DEFAULT_CAREER_MAPPING, normaliseCareerStages, type CareerIntegrationInput, type careerMappingInput, type careerStagesInput,
+  CAREER_TARGET_FIELDS, DEFAULT_CAREER_MAPPING, intakeProblem, normaliseCareerStages, type CareerIntegrationInput, type careerMappingInput, type careerStagesInput,
 } from '@crew/contracts';
 import type { z } from 'zod';
 import { AuditService } from '../../platform/audit/audit.service';
@@ -12,6 +12,7 @@ import { Errors } from '../../platform/http/errors';
 import { checkUrlShape } from '../integrations/safe-http';
 import { CareerAccessService } from './career-access.service';
 import { careerSettings, careerStagesOf, type Doc } from './career-common';
+import { CareerPullService } from './career-pull.service';
 import { CareerSyncService } from './career-sync.service';
 
 const TEST_EXTERNAL_ID = 'sampcrew-connection-test';
@@ -54,7 +55,10 @@ export class CareerSettingsService {
       lastReceivedAt: i.last_received_at ?? null, lastSuccessAt: i.last_success_at ?? null, lastError: i.last_error ?? null, lastErrorAt: i.last_error_at ?? null,
       receivedCount: i.received_count ?? 0, lastFields: (i.last_fields ?? []) as string[], lastTest: i.last_test ?? null,
       mapping: { ...DEFAULT_CAREER_MAPPING, ...(i.mapping ?? {}) },
-      status: !i.api_key_hash ? 'not_connected' : !i.enabled ? 'paused' : i.last_error_at && (!i.last_success_at || i.last_error_at > i.last_success_at) ? 'error' : i.last_received_at ? 'connected' : 'waiting',
+      /** Why the website may be unable to send here (an http or private SampCrew address), in plain words. */
+      intakeProblem: intakeProblem(this.intakeUrl(i.id)),
+      pull: CareerPullService.view(i),
+      status: !i.api_key_hash && !i.pull_key_enc ? 'not_connected' : !i.enabled ? 'paused' : i.last_error_at && (!i.last_success_at || i.last_error_at > i.last_success_at) ? 'error' : i.last_received_at ? 'connected' : 'waiting',
     };
   }
 

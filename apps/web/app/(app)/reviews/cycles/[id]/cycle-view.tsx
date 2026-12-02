@@ -1,6 +1,6 @@
 'use client';
 import { Alert, Badge, Button, Card, CardBody, CardHeader, Stat, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { Department, LegalEntity } from '@/lib/types';
@@ -10,6 +10,7 @@ import { CYCLE_STATUS, CYCLE_TONE, PART_STATUS } from '../../../talent/labels';
 import type { CycleDetail, Distribution } from '../../../talent/types';
 import { CycleDialog } from '../cycles-view';
 import { DeleteRecordButton } from '@/components/delete-record-button';
+import { PersonTags } from '@/components/person-tags';
 
 function Bars({ title, d }: { title: string; d: Distribution }) {
   const max = Math.max(1, ...d.levels.map((l) => l.count));
@@ -103,7 +104,7 @@ export function CycleView({ cycle, entities, departments }: { cycle: CycleDetail
                 {cycle.reviews.map((r) => (
                   <TR key={r.id} className={r.excluded ? 'opacity-60' : undefined}>
                     <TD>
-                      <div className="font-medium">{r.employeeName}</div>
+                      <div className="font-medium">{r.employeeName}<PersonTags employeeId={r.employeeId} name={r.employeeName} className="ml-1.5" /></div>
                       <div className="text-xs text-fg-muted">{r.departmentName}{r.excluded ? ` · left out: ${r.excludedReason}` : ''}</div>
                     </TD>
                     <TD className="text-fg-muted">{r.managerName ?? 'HR'}</TD>

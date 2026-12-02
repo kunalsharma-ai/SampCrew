@@ -5,13 +5,14 @@ import { useMfaRetry } from '@/components/mfa-step-up';
 import { useCreateParam } from '@/lib/use-create-param';
 import { Alert, Avatar, Badge, Button, Card, Dialog, EmptyState, Field, Input, Select, StatusPill, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { Copy, Search, ShieldCheck, UserPlus, Users } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import type { SetAccessRequest } from '@crew/contracts';
 import { AccessEditor, AccessLabel, accessBody, accessFromMember } from '@/components/access-editor';
 import type { Department, LegalEntity, Location, Me, Member, Page } from '@/lib/types';
 import { inviteAction, resendInviteAction, setAccessAction, updateMemberAction } from './actions';
+import { PersonTags } from '@/components/person-tags';
 
 interface Props {
   me: Me;
@@ -86,7 +87,7 @@ export function PeopleView(props: Props) {
                     <button className="flex items-center gap-3 text-left" onClick={() => setSelected(m)}>
                       <Avatar name={m.fullName} size={32} />
                       <span>
-                        <span className="block font-medium">{m.fullName}</span>
+                        <span className="flex flex-wrap items-center gap-1.5 font-medium">{m.fullName}<PersonTags membershipId={m.id} name={m.fullName} /></span>
                         <span className="block text-xs text-fg-subtle">{m.title ? `${m.title} · ` : ''}{m.email}</span>
                       </span>
                     </button>

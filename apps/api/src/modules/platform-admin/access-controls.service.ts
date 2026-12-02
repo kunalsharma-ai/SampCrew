@@ -19,7 +19,8 @@ import { AuditService } from '../../platform/audit/audit.service';
 import { requestContext } from '../../platform/context/request-context';
 import { ilike, MongoService as DatabaseService, type PlatformTx as Tx } from '../../platform/database/mongo.service';
 import { Errors } from '../../platform/http/errors';
-import { HierarchyService } from '../hierarchy/hierarchy.service';
+import { AccessSyncService } from '../access-sync/access-sync.service';
+import { editRevision, guardEdit } from '../access-sync/edit-guard';
 import type { z } from 'zod';
 
 /**
@@ -32,18 +33,17 @@ import type { z } from 'zod';
  */
 @Injectable()
 export class AccessControlsService {
-  constructor(private readonly db: DatabaseService, private readonly audit: AuditService, private readonly hierarchy: HierarchyService) {}
+  constructor(private readonly db: DatabaseService, private readonly audit: AuditService, private readonly sync: AccessSyncService) {}
 
   /**
-   * After the Console changes what a company holds, checks every HR Workspace and member against the new set and
-   * refreshes everyone's screens. Never fails the Console change itself: entitlements are recomputed on each request.
+   * After the Console changes what a company holds, every HR Workspace and member is checked against the new set and
+   * everyone's screens refresh. This is now done by the central access sync (modules/access-sync): the Console change
+   * writes its sync record in the same transaction, and the delivery runs the recalculation, retried until it works
+   * and shown as failed if it never does (it used to be a best-effort call here whose failure only reached a log).
+   * Kept for callers; it only waits for deliveries already under way.
    */
-  async recalculate(tenantId: string): Promise<void> {
-    try {
-      await this.db.tenant((tx) => this.hierarchy.recalculate(tx, { level: 'console', label: 'SAMPLEDGE Console' }), { tenantId });
-    } catch (err) {
-      console.warn(`hierarchy recalculation failed for ${tenantId}:`, err instanceof Error ? err.message : err);
-    }
+  async recalculate(_tenantId: string): Promise<void> {
+    await this.sync.settle();
   }
 
   /** The company's delegation policy and its HR Workspaces, for the Console's Hierarchy tab. */
@@ -203,6 +203,7 @@ export class AccessControlsService {
         plan: sub ? { key: sub.plan_key, name: sub.plan_name, status: sub.status } : null,
         features,
         parts,
+        rev: await editRevision(tx, 'console_features', tenantId),
         permissions,
         channels: {
           web: controls?.web_portal_enabled ?? true,
@@ -217,9 +218,10 @@ export class AccessControlsService {
   }
 
   /** Applies the changes, then returns the workspace's access as now stored. */
-  async setFeatures(tenantId: string, changes: { key: string; state: FeatureSwitchState }[]): Promise<WorkspaceAccess> {
+  async setFeatures(tenantId: string, changes: { key: string; state: FeatureSwitchState }[], rev?: number): Promise<WorkspaceAccess> {
     await this.db.platform(async (tx) => {
       await this.requireTenant(tx, tenantId);
+      await guardEdit(tx, 'console_features', rev, tenantId);
       await tx.collection('subscriptions').lock({ tenant_id: tenantId });
       const sub = await tx.collection<{ id: string; feature_overrides: Record<string, boolean | number> }>('subscriptions').findOne({ tenant_id: tenantId });
       if (!sub) throw Errors.badRequest('no_subscription', 'This workspace has no subscription, so its modules cannot be switched.');

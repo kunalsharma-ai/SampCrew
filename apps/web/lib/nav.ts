@@ -1,4 +1,4 @@
-import { EMPLOYEE_SECTIONS, EMPTY_WORKSPACE_MENU, menuTabForPath, partForWebPath, sectionForPath, type EmployeeSection, type WorkspaceMenu } from '@crew/contracts';
+import { EMPLOYEE_SECTIONS, EMPTY_WORKSPACE_MENU, SUPER_MENU_HIDDEN, menuTabForPath, partForWebPath, sectionForPath, type EmployeeSection, type WorkspaceMenu } from '@crew/contracts';
 import type { Me } from './types';
 
 export interface NavItem {
@@ -59,6 +59,9 @@ const SETTINGS: NavItem = {
       // Workspace
       { href: '/settings/workspace', label: 'Workspace settings', icon: 'settings', permission: 'tenant:read' },
       { href: '/settings/workspace-permissions', label: 'Workspace Permissions', icon: 'shield-check', permission: 'hierarchy:read', adminOnly: true },
+      { href: '/settings/sync-status', label: 'Sync status', icon: 'refresh-cw', permission: 'hierarchy:read', adminOnly: true, keywords: 'sync synchronisation propagation changes delivered failed retry audit workspaces' },
+      { href: '/settings/delete-centre', label: 'Delete centre', icon: 'trash-2', adminOnly: true, keywords: 'delete remove bulk select all password erase clear employee fields purge' },
+      { href: '/settings/recently-deleted', label: 'Recently deleted', icon: 'rotate-ccw', adminOnly: true, keywords: 'restore undo bin trash recycle deleted' },
       { href: '/settings/hr-admin', label: 'Super Workspace Admin', icon: 'layout-grid', permission: 'tenant:read' },
       { href: '/settings/roles', label: 'Access levels', icon: 'shield', permission: 'roles:read' },
       { href: '/settings/requests', label: 'Requests & approvals', icon: 'send', adminOnly: true, keywords: 'request categories workflow approvers cc' },
@@ -72,6 +75,8 @@ const SETTINGS: NavItem = {
       // People and organization
       { href: '/settings/master-data', label: 'Master data', icon: 'list-tree', permission: 'org:read', keywords: 'dropdown lists choices departments job titles locations skills education candidate sources values' },
       { href: '/settings/forms', label: 'Form management', icon: 'text-cursor-input', permission: 'fields:manage', keywords: 'forms fields custom fields extra fields add employee form employee profile leave request work email domain required hidden labels placeholder configuration' },
+      { href: '/settings/employee-filters', label: 'Employees list filters', icon: 'sliders', permission: 'employees:read', adminOnly: true, keywords: 'employees list filters dropdown staff status probation permanent intern left exited department workspace level super hr employee counts' },
+      { href: '/settings/compensation', label: 'Salary components', icon: 'wallet', permission: 'employees:create', keywords: 'salary compensation ctc basic hra special allowance internet kra components breakup pay day gross take home' },
       { href: '/settings/onboarding', label: 'Onboarding checklists', icon: 'list-checks', permission: 'employees:create', feature: 'onboarding' },
       { href: '/settings/onboarding-documents', label: 'Onboarding document library', icon: 'clipboard-list', permission: 'documents:read', feature: 'documents', adminOnly: true, keywords: 'onboarding documents library templates categories mandatory optional' },
       // Leave and attendance
@@ -120,18 +125,21 @@ export const NAV: NavGroup[] = [
     label: 'Main',
     items: [
       { href: '/', label: 'Dashboard', icon: 'home', keywords: 'home my day', employeeLabel: 'My Day' },
+      // The Super Workspace's first page (1 December 2026): every area it controls for its HR and Employee Workspaces.
+      { href: '/control-centre', label: 'Admin Control Centre', icon: 'sliders', superOnly: true, keywords: 'admin control centre center super admin manage request types forms dashboard cards email templates salary holidays weekly off certificates permissions hand over' },
       // The Employee Workspace menu (30 November 2026, Kunal's spec): My Day, My Profile, Request, My Approvals, Leave
       // Management, Attendance, Team Status and Holidays. HR and Super Workspace keep their own profile behind the avatar.
       { href: '/profile', label: 'My Profile', icon: 'user', employeeOnly: true, keywords: 'my profile personal details' },
+      // Everyone's company tree (1 December 2026): founders, directors, departments, managers and employees.
+      { href: '/organization-hierarchy', label: 'Organization Hierarchy', icon: 'network', keywords: 'organization hierarchy org chart tree company structure ceo founder director department manager reporting who reports to role tags' },
+      // HR Policies & Compliance (1 December 2026): every level reads and acknowledges the policies that apply to it; the
+      // Super Workspace (and an HR Workspace it handed parts to) manages them and tracks compliance on the same page.
+      { href: '/hr-policies', label: 'HR Policies', icon: 'shield-check', keywords: 'hr policies policy compliance acknowledge acknowledgment code of conduct posh rules handbook clauses declaration templates monetary non monetary statutory' },
       { href: '/requests', label: 'Requests', icon: 'send', keywords: 'wfh work from home early leave late arrival comp off attendance regularization create request my requests track status pending approved rejected apply leave' },
-      {
-        // One entry for an Employee Workspace (Approvals I received and, for approvers, Waiting for my decision).
-        href: '', label: 'My Approvals', icon: 'inbox', collapseSingle: true, children: [
-          { href: '/requests/approvals', label: 'Requests & leave', icon: 'inbox', keywords: 'approve reject request changes pending my approval approved rejected email approved request' },
-          // Every level (issue #102): an Employee Workspace approves expenses, documents and profile updates here too.
-          { href: '/approvals', label: 'All approvals', icon: 'check', keywords: 'expenses documents profile updates payroll approvals' },
-        ],
-      },
+      // My Approvals is one menu entry and one page with every approval (1 December 2026, Kunal): requests and leave,
+      // expenses, documents, profile updates, payroll and the rest, with no sub-entries. Its count is the larger of the
+      // two waiting counts (requests are in the general approvals inbox too).
+      { href: '/requests/approvals', label: 'My Approvals', icon: 'inbox', countHrefs: ['/requests/approvals', '/approvals'], keywords: 'approve reject request changes pending my approval approved rejected email approved request leave expenses documents profile updates payroll approvals' },
       {
         // Leave Management is one page for the person's own leave; applying goes through Requests.
         href: '', label: 'Leave Management', icon: 'calendar', collapseSingle: true, children: [
@@ -144,7 +152,8 @@ export const NAV: NavGroup[] = [
       },
       { href: '/attendance', label: 'Attendance', icon: 'clock', permission: 'attendance:punch', feature: 'attendance_basic' },
       { href: '/team-status', label: 'Team Status', icon: 'users-round', feature: 'attendance_basic', keywords: 'who is in checked in break wfh on leave absent department live' },
-      { href: '/holidays', label: 'Holidays', icon: 'calendar-heart', employeeOnly: true, keywords: 'holiday calendar weekly off' },
+      // Holiday calendar (1 December 2026): every level sees the year; who may mark days is decided on the page.
+      { href: '/holidays', label: 'Holiday calendar', icon: 'calendar-heart', keywords: 'holidays holiday calendar festivals events weekends weekly off' },
       { href: '/employees', label: 'Employees', icon: 'contact', permission: 'employees:read', beyondOwn: true },
       {
         href: '', label: 'Reports', icon: 'chart', children: [
@@ -175,6 +184,9 @@ export const NAV: NavGroup[] = [
   {
     label: 'My work',
     items: [
+      // My Salary and My Payslips (1 December 2026): everyone's own salary, at every level.
+      { href: '/salary', label: 'My Salary', icon: 'wallet', feature: 'payroll', keywords: 'salary pay net gross deductions pf esi' },
+      { href: '/salary/payslips', label: 'My Payslips', icon: 'file-text', feature: 'payroll', keywords: 'payslip salary slip pdf' },
       { href: '/payslips', label: 'Payslips', icon: 'file-text', permission: 'payslips:read', feature: 'payroll' },
       { href: '/expenses', label: 'Expenses', icon: 'receipt', permission: 'expenses:submit', feature: 'expenses' },
       { href: '/appraisal', label: 'Appraisal', icon: 'award', permission: 'performance:read', feature: 'performance' },
@@ -188,6 +200,8 @@ export const NAV: NavGroup[] = [
     label: 'Employee management',
     items: [
       { href: '/people', label: 'Logins & access', icon: 'users', permission: 'users:read', beyondOwn: true },
+      // Every employee's own work mailbox (1 December 2026): Super Workspace, and HR Workspaces it allowed.
+      { href: '/email-connections', label: 'Email connections', icon: 'mail-check', permission: 'mail:connect', adminOnly: true, keywords: 'email connect mailbox password work email smtp outlook gmail send from own address employee email' },
       {
         href: '', label: 'Organization', icon: 'network', children: [
           { href: '/organization', label: 'Structure', icon: 'building', permission: 'org:read' },
@@ -218,6 +232,7 @@ export const NAV: NavGroup[] = [
           { href: '/attendance/register', label: 'All employees attendance', icon: 'calendar-range', permission: 'attendance:approve', feature: 'attendance_basic', adminOnly: true },
           { href: '/attendance/team', label: 'Team attendance', icon: 'users-round', permission: 'attendance:approve', feature: 'attendance_basic', adminOnly: true },
           { href: '/attendance/schedule', label: 'Work schedule & holidays', icon: 'calendar', permission: 'shifts:manage', feature: 'attendance_basic', adminOnly: true },
+          { href: '/attendance/weekly-off', label: 'Weekly off', icon: 'calendar-off', permission: 'attendance:read', feature: 'attendance_basic', adminOnly: true },
           { href: '/attendance/late', label: 'Late coming & penalties', icon: 'alarm-clock', permission: 'attendance:approve', feature: 'attendance_basic', adminOnly: true },
         ],
       },
@@ -250,8 +265,10 @@ export const NAV: NavGroup[] = [
     // Applications, CVs and enquiries from the company website (Settings > Career Integration connects it).
     label: 'Career Enquiry',
     items: [
+      // One inbox for every application from the website, for Super Workspace and HR Workspace (1 December 2026).
+      { href: '/website-enquiries', label: 'Website Enquiries', icon: 'inbox', feature: 'recruitment', careerEnquiry: true, keywords: 'website enquiries inquiries job applications cv resume applicants careers inbox add to crm' },
       { href: '/career-enquiry', label: 'Career dashboard', icon: 'briefcase-business', feature: 'recruitment', careerEnquiry: true, keywords: 'careers website applications cv enquiry' },
-      { href: '/career-enquiry/applications', label: 'Applications', icon: 'inbox', feature: 'recruitment', careerEnquiry: true, keywords: 'careers website cv resume applicants pipeline board' },
+      { href: '/career-enquiry/applications', label: 'Applications', icon: 'clipboard-list', feature: 'recruitment', careerEnquiry: true, keywords: 'careers website cv resume applicants pipeline board' },
       { href: '/career-enquiry/interviews', label: 'Career interviews', icon: 'calendar-clock', feature: 'recruitment', careerEnquiry: true },
       { href: '/settings/career-integration', label: 'Career Integration', icon: 'globe', feature: 'recruitment', careerEnquiry: true, superOnly: true, keywords: 'website careers api key webhook frequent research super admin connect sync field mapping stages' },
     ],
@@ -263,6 +280,8 @@ export const NAV: NavGroup[] = [
         href: '', label: 'Payroll', icon: 'wallet', children: [
           { href: '/payroll', label: 'Payroll runs', icon: 'wallet', permission: 'payroll:read', feature: 'payroll' },
           { href: '/payroll/salaries', label: 'Salaries', icon: 'banknote', permission: 'payroll:read', feature: 'payroll' },
+          // Salary Management (1 December 2026): Super Workspace, and HR Workspace within its Salary Management switches.
+          { href: '/salary/manage', label: 'Salary Management', icon: 'banknote', feature: 'payroll', adminOnly: true, keywords: 'salary payroll monthly cycle payslip email pf esi pt policy reports' },
         ],
       },
     ],
@@ -328,8 +347,10 @@ export function quickActions(me: Me): QuickAction[] {
   if (has('users:invite')) out.push({ key: 'invite', label: 'Invite a colleague', href: '/people?create=invite', icon: 'users', keywords: 'login access' });
   if (has('requisitions:create', 'recruitment')) out.push({ key: 'requisition', label: 'Create job requisition', href: '/recruitment?create=requisition', icon: 'briefcase', keywords: 'job opening hiring position' });
   if (has('bids:manage', 'staffing_bids')) out.push({ key: 'bid', label: 'Create staffing bid', href: '/staffing/bids/new?mode=quick', icon: 'handshake', keywords: 'proposal quote client staffing rate margin' });
-  if (has('leave:request', 'leave')) out.push({ key: 'leave', label: 'Apply for leave', href: '/leave/apply', icon: 'calendar', keywords: 'leave holiday vacation apply time off' });
-  out.push({ key: 'request', label: 'Create a request', href: '/requests/new', icon: 'send', keywords: 'wfh work from home late early comp off regularization request' });
+  // The Super Workspace manages requests and leave; it does not raise them (1 December 2026).
+  const raises = !me.levels?.super || Boolean(me.levels?.companyHr || me.levels?.hrWorkspaces?.length);
+  if (raises && has('leave:request', 'leave')) out.push({ key: 'leave', label: 'Apply for leave', href: '/leave/apply', icon: 'calendar', keywords: 'leave holiday vacation apply time off' });
+  if (raises) out.push({ key: 'request', label: 'Create a request', href: '/requests/new', icon: 'send', keywords: 'wfh work from home late early comp off regularization request' });
   if (has('performance:read', 'performance')) out.push({ key: 'goal', label: 'Set a goal', href: '/goals?create=goal', icon: 'target', keywords: 'okr objective' });
   if (has('expenses:submit', 'expenses')) out.push({ key: 'expense', label: 'Claim an expense', href: '/expenses', icon: 'receipt', keywords: 'reimbursement receipt' });
   if (has('helpdesk:use', 'helpdesk') && !me.permissions['helpdesk:manage']) out.push({ key: 'ask', label: 'Ask HR a question', href: '/helpdesk', icon: 'life-buoy', keywords: 'helpdesk case ticket' });
@@ -432,7 +453,7 @@ export function myDayNav(nav: NavGroup[], me: Pick<Me, 'sections' | 'menu'>): Na
     ...g,
     items: g.items.flatMap((i): NavItem[] => {
       // Dashboard opens the person's own day (/my-day) while they are in My Day.
-      if (i.href === '/') return [{ ...i, href: '/my-day', label: i.employeeLabel ?? i.label }];
+      if (i.href === '/') return [{ ...i, href: '/my-day' }];
       if (!i.children) return mine(i.href) ? [i] : [];
       const kids = i.children.filter((c) => mine(c.href));
       // An HR parent (Recruitment, Learning administration) never shows in My Day: its personal pages stand alone.
@@ -446,7 +467,7 @@ export function myDayNav(nav: NavGroup[], me: Pick<Me, 'sections' | 'menu'>): Na
  * The pages that are only about the person's own work. The HR Workspace view leaves them out for someone who has My
  * Day (30 November 2026: "do not mention My Work or Engagement & relationship in the HR Workspace"); they are in My Day.
  */
-const PERSONAL_HREFS = new Set(['/leave', '/leave/apply', '/holidays', '/profile', '/recognition', '/surveys', '/payslips', '/expenses', '/appraisal', '/goals', '/learning', '/assets/mine', '/onboarding-documents/mine', '/recruitment/interviews', '/settings/signature']);
+const PERSONAL_HREFS = new Set(['/leave', '/leave/apply', '/profile', '/recognition', '/surveys', '/payslips', '/salary', '/salary/payslips', '/expenses', '/appraisal', '/goals', '/learning', '/assets/mine', '/onboarding-documents/mine', '/recruitment/interviews', '/settings/signature']);
 
 /**
  * Whether a tab is in an Employee Workspace menu (issue #102): one of the person's own sections' pages (never an HR page
@@ -488,6 +509,28 @@ export function hrWorkspaceNav(nav: NavGroup[], me?: Pick<Me, 'menu'>): NavGroup
 }
 
 /**
+ * The Super Workspace's Organization menu (1 December 2026, Kunal): the client's super admin manages, it does not
+ * check in, raise requests or apply for leave, so the pages about a person's own work leave its menu ("My work" with
+ * them). Everything it manages stays, with the Admin Control Centre first.
+ */
+export function superWorkspaceNav(nav: NavGroup[]): NavGroup[] {
+  const hidden = new Set(SUPER_MENU_HIDDEN);
+  const off = (href: string) => hidden.has(href.split('?')[0] ?? href);
+  return nav.filter((g) => g.label !== 'My work').map((g) => ({
+    ...g,
+    items: g.items.flatMap((i): NavItem[] => {
+      // Requests: the Super Workspace manages the request types instead of raising requests.
+      if (i.href === '/requests') return [{ href: '/settings/requests', label: 'Request types', icon: 'send', keywords: 'request types wfh work from home comp off categories forms fields delete hide rename approvers' }];
+      if (!i.children) return off(i.href) ? [] : [i];
+      const kids = i.children.filter((c) => !off(c.href));
+      if (!kids.length && !i.ownPage) return [];
+      if (i.collapseSingle && kids.length === 1 && !i.ownPage) return [{ ...kids[0]!, label: i.label, icon: i.icon, countHrefs: i.countHrefs }];
+      return [{ ...i, href: i.ownPage ? i.href : kids[0]!.href, children: kids }];
+    }),
+  })).filter((g) => g.items.length);
+}
+
+/**
  * The Super Workspace's Workspaces menu: one place for HR Workspaces, Employee Workspaces, the Employee Workspace
  * basics and field rules, with the older detailed pages under "More".
  */
@@ -510,6 +553,7 @@ export function workspacesNav(me: Me): NavGroup[] {
       items: [
         ...(can('hierarchy:manage') ? [{ href: '/hr-workspaces', label: 'Create & set up HR Workspaces', icon: 'building' }] : []),
         ...(can('hierarchy:read') ? [{ href: '/settings/workspace-permissions', label: 'Workspace Permissions', icon: 'shield-check' }] : []),
+        ...(can('hierarchy:read') ? [{ href: '/settings/sync-status', label: 'Sync status', icon: 'refresh-cw' }] : []),
         ...(can('users:read') ? [{ href: '/people', label: 'Logins & access', icon: 'users' }] : []),
         ...(can('users:read') ? [{ href: '/settings/password-resets', label: 'Password resets', icon: 'key' }] : []),
         ...(can('fields:manage') ? [{ href: '/settings/forms', label: 'Custom fields & forms', icon: 'list-checks' }] : []),
@@ -587,6 +631,8 @@ export function visibleNav(me: Me): NavGroup[] {
 
 /** Every tab address in the menu catalogue (for Menu management and for closing pages that are not in a menu). */
 export const MENU_TAB_HREFS: readonly string[] = [...new Set(flatNav(NAV).map((i) => i.href).filter(Boolean))];
+const SUPER_ONLY_TABS = new Set(flatNav(NAV).filter((i) => i.href && i.superOnly).map((i) => i.href));
+const TAB_PERMISSION = new Map(flatNav(NAV).filter((i) => i.href && i.permission).map((i) => [i.href, i.permission!] as const));
 
 /**
  * Whether a page is outside the person's menu (issue #102): its tab is not in their Employee Workspace menu, or it is
@@ -595,8 +641,17 @@ export const MENU_TAB_HREFS: readonly string[] = [...new Set(flatNav(NAV).map((i
  */
 export function closedTab(me: Me, pathname: string): string | null {
   if (me.levels?.super) return null;
+  // One profile update opens for the employee who sent it (their changes and HR's decision on each); the API shows it
+  // only to them and to people who may review their profile (1 December 2026).
+  if (/^\/profile\/updates\/[0-9a-f-]{36}$/i.test(pathname)) return null;
   const tab = menuTabForPath(MENU_TAB_HREFS, pathname);
   if (!tab || tab === '/') return null;
+  // A page the person's permissions do not reach beyond their own record keeps its own handling (/no-access, or back
+  // to their own page), as before the menu rules: only pages their access would otherwise open are closed.
+  // Super Workspace pages (SampCrew Support ...) say for themselves that they are for the Super Workspace.
+  if (SUPER_ONLY_TABS.has(tab)) return null;
+  const perm = TAB_PERMISSION.get(tab);
+  if (perm && (!me.permissions[perm] || me.permissions[perm] === 'own')) return null;
   // Employee Workspace: only the tabs of their menu (sections, and tabs opened to every Employee Workspace).
   if (!isAdminLevel(me)) return employeeTab(me, { hidden: false })(tab) ? null : tab;
   // HR Workspace: every tab its access gives, less the ones switched off for HR Workspaces.
@@ -616,6 +671,7 @@ export function homeActions(me: Me, level: 'super' | 'hr'): QuickAction[] {
   const has = (p: string, f?: string) => Boolean(me.permissions[p]) && (!f || me.features.includes(f));
   const wide = (p: string) => Boolean(me.permissions[p]) && me.permissions[p] !== 'own';
   const out: QuickAction[] = [];
+  if (level === 'super' && me.levels?.super) out.push({ key: 'control-centre', label: 'Admin Control Centre', href: '/control-centre', icon: 'sliders' });
   if (level === 'super' && me.levels?.super && has('hierarchy:read')) out.push({ key: 'hr-workspaces', label: 'Manage HR Workspaces', href: '/workspaces/hr', icon: 'network' });
   if (level === 'super' && me.levels?.super && has('hierarchy:read')) out.push({ key: 'employee-features', label: 'Manage Employee Workspaces', href: '/workspaces/employees', icon: 'toggle-right' });
   if (has('employees:create')) out.push({ key: 'employee', label: 'Add employee', href: '/employees?create=employee', icon: 'user-plus' });

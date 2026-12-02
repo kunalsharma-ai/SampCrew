@@ -53,7 +53,9 @@ export class CareerService {
       const a = await this.access.actor(tx);
       const spaces = await tx.collection('hr_workspaces').find({ status: 'active' }, { projection: { name: 1 }, sort: { name: 1 } });
       const names = new Map(spaces.map((w) => [w.id as string, w.name as string]));
-      const integ = await tx.collection('career_integrations').findOne({}, { projection: { website_name: 1, website_url: 1, enabled: 1, api_key_hash: 1, last_received_at: 1, last_error: 1, last_error_at: 1, last_success_at: 1 } });
+      const integ = await tx.collection('career_integrations').findOne({}, { projection: {
+        website_name: 1, website_url: 1, enabled: 1, api_key_hash: 1, last_received_at: 1, last_error: 1, last_error_at: 1, last_success_at: 1, pull_key_enc: 1, pull_enabled: 1, last_pull_at: 1, last_pull: 1,
+      } });
       return {
         level: a.level,
         caps: CAREER_CAPS.filter((c) => this.access.has(a, c)),
@@ -66,7 +68,17 @@ export class CareerService {
         integration: integ ? {
           websiteName: integ.website_name, websiteUrl: integ.website_url, enabled: integ.enabled, connected: !!integ.api_key_hash,
           lastReceivedAt: integ.last_received_at ?? null, lastSuccessAt: integ.last_success_at ?? null, lastError: integ.last_error ?? null, lastErrorAt: integ.last_error_at ?? null,
+          fetching: !!integ.pull_key_enc && !!integ.pull_enabled, lastFetchAt: integ.last_pull_at ?? null,
+          lastFetch: integ.last_pull ? { ok: !!integ.last_pull.ok, message: String(integ.last_pull.message ?? ''), imported: Number(integ.last_pull.imported ?? 0) } : null,
         } : null,
+        counts: await (async () => {
+          const t = tx.collection('career_applications');
+          const scoped = this.access.filter(a);
+          return {
+            total: await t.count(scoped), newToday: await t.count({ $and: [scoped, { submitted_at: { $gte: new Date(Date.now() - DAY) } }] }),
+            notInCrm: await t.count({ $and: [scoped, { moved_to_crm_at: null }] }), unread: await t.count({ $and: [scoped, { stage: 'new_application' }] }),
+          };
+        })(),
       };
     });
   }

@@ -1,7 +1,7 @@
 import type { HubConnectionView, HubLogView } from '@crew/contracts';
 import { PageHeader } from '@crew/ui';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load, loadOptional } from '@/lib/api';
 import { ConnStatus, ProviderTile } from '../../hub-parts';
 import type { HubCatalogue } from '../../hub-view';

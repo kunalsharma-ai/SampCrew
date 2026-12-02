@@ -22,6 +22,9 @@ const CATEGORIES: { key: string; label: string; description: string }[] = [
 
 const PAGES: Record<string, { category: string; description: string; keywords?: string }> = {
   '/settings/workspace': { category: 'organization', description: 'Company name, logo, time zone and working week.', keywords: 'company profile timezone logo' },
+  '/settings/delete-centre': { category: 'access', description: 'Delete any record one by one, ticked or all at once, and clear single employee fields, with your password.', keywords: 'delete bulk select all erase clear fields password' },
+  '/settings/recently-deleted': { category: 'access', description: 'Every delete of the last 30 days, with what went. Restore it in one click.', keywords: 'restore undo recycle bin deleted' },
+  '/settings/sync-status': { category: 'access', description: 'Every change to features, permissions and settings, the workspaces it reached, and whether it was delivered.', keywords: 'sync status changes delivered failed retry propagation' },
   '/settings/workspace-permissions': { category: 'access', description: 'What each HR Workspace and the Employee Workspaces may do, with templates.', keywords: 'permissions access templates select all hr employee rights' },
   '/settings/hr-admin': { category: 'access', description: 'Modules for each workspace level and the admin shortcuts.', keywords: 'features modules switch' },
   '/settings/roles': { category: 'access', description: 'Who holds Super, HR and Employee Workspace access.', keywords: 'roles levels users' },
@@ -33,6 +36,7 @@ const PAGES: Record<string, { category: string; description: string; keywords?: 
   '/settings/notifications/organisation': { category: 'communication', description: 'Which notifications the whole company gets, and which ones people may turn off.', keywords: 'notification policy company alerts' },
   '/settings/master-data': { category: 'organization', description: 'Departments, designations, locations and other lists.', keywords: 'department designation location lists' },
   '/settings/forms': { category: 'employee', description: 'Every form in one place: built-in fields shown, required, renamed; custom fields added, hidden or removed.', keywords: 'fields form custom extra add employee profile leave request work email domain' },
+  '/settings/compensation': { category: 'employee', description: 'The salary breakup on Add Employee: Basic, HRA, Special, Internet, KRA and your own components, currency and pay days.', keywords: 'salary ctc basic hra kra pay day components' },
   '/settings/onboarding': { category: 'employee', description: 'Checklists new joiners and their HR work through.', keywords: 'joiner checklist' },
   '/settings/onboarding-documents': { category: 'employee', description: 'The onboarding document library, categories and templates HR assigns to new joiners.', keywords: 'documents library templates joining' },
   '/leave/manage': { category: 'attendance_leave', description: 'Create leave types, choose who sees them, assign quantities, approvals.', keywords: 'leave types visibility quantity casual sick' },

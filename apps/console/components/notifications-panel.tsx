@@ -16,7 +16,7 @@ export function NotificationsPanel({ initial }: { initial: ConsoleNotificationSu
   return (
     <Card data-testid="dashboard-notifications">
       <CardHeader
-        title={<span className="flex items-center gap-2">Notifications{summary?.unread ? <span className="rounded-full bg-danger px-1.5 text-[10.5px] font-semibold leading-4 text-white tabular">{summary.unread}</span> : null}</span>}
+        title={<span className="flex items-center gap-2">Notifications{summary?.unread ? <span className="rounded-full bg-danger px-1.5 text-[10.5px] font-semibold leading-4 text-on-danger tabular">{summary.unread}</span> : null}</span>}
         action={summary?.unread ? <button type="button" disabled={pending} onClick={() => start(async () => { await markAllNotificationsReadAction(); await reload(); })} className="inline-flex items-center gap-1 text-[12px] text-accent hover:underline"><CheckCheck className="size-3.5" aria-hidden />Mark all as read</button> : null}
       />
       <CardBody className="p-0">

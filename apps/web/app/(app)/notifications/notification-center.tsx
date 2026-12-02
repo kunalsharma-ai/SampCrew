@@ -2,7 +2,7 @@
 import { NOTIFICATION_CATEGORIES, type NotificationView } from '@crew/contracts';
 import { Badge, Button, Card, EmptyState, Input, Select, cn } from '@crew/ui';
 import { Bell, CheckCheck, Mail, MailOpen } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
 import { useLive, useRefreshOn } from '@/components/live';
@@ -12,6 +12,7 @@ import { markNotificationReadAction } from '../shell-actions';
 import { loadMoreNotificationsAction, markCategoryReadAction, markUnreadAction } from './actions';
 import type { NotificationSummary } from './page';
 import { DeleteRecordButton } from '@/components/delete-record-button';
+import { PersonTags } from '@/components/person-tags';
 
 const PRIORITY_BADGE: Record<string, { tone: 'neutral' | 'info' | 'warning' | 'danger'; label: string } | null> = {
   low: null,
@@ -131,8 +132,8 @@ export function NotificationCenter({ list, summary, query, filter, category, sea
                     {n.count > 1 && <Badge>{n.count} updates</Badge>}
                   </span>
                   {n.body && <span className="mt-0.5 block whitespace-pre-line text-xs text-fg-muted">{n.body}</span>}
-                  <span className="mt-1 block text-[0.6875rem] text-fg-subtle" suppressHydrationWarning>
-                    {originOf(n)}{n.actorName ? ` · from ${n.actorName}` : ''} · {when(n.updatedAt)}
+                  <span className="mt-1 flex flex-wrap items-center gap-x-1 text-[0.6875rem] text-fg-subtle" suppressHydrationWarning>
+                    {originOf(n)}{n.actorName ? <> · from {n.actorName}<PersonTags membershipId={n.actorMembershipId} name={n.actorName} max={1} /></> : ''} · {when(n.updatedAt)}
                   </span>
                 </button>
                 <button className="self-start rounded-md p-1.5 text-fg-subtle hover:bg-bg-subtle hover:text-fg" aria-label={n.readAt ? 'Mark unread' : 'Mark read'} title={n.readAt ? 'Mark unread' : 'Mark read'} onClick={() => toggle(n)}>

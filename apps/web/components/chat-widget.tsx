@@ -2,13 +2,15 @@
 import type { ChatMessageView, ConversationView } from '@crew/contracts';
 import { Avatar, cn } from '@crew/ui';
 import { ArrowLeft, Check, CheckCheck, ExternalLink, Maximize2, MessageCircle, Minimize2, Minus, PenSquare, Search, Send, X } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { markReadAction, openConversationAction, peopleAction, sendMessageAction } from '@/app/(app)/communication/actions';
 import type { Person } from '@/app/(app)/communication/types';
-import { widgetConversationAction, widgetConversationsAction } from '@/app/(app)/chat-widget-actions';
+import { widgetConversationAction } from '@/app/(app)/chat-widget-actions';
+import { chatList } from '@/lib/shell-signal';
 import { setChatWidgetOn, useOptionalLive } from './live';
+import { PersonTags } from '@/components/person-tags';
 
 type View = { kind: 'list' } | { kind: 'new' } | { kind: 'thread'; id: string };
 type Toast = { id: string; conversationId: string; title: string; body: string };
@@ -66,11 +68,11 @@ export function ChatWidget({ me }: { me: string }) {
   const onChatPage = pathname.startsWith('/communication/chat');
 
   const refresh = useCallback(async () => {
-    const r = await widgetConversationsAction();
-    if (r.ok && r.data) {
-      setList(r.data.items);
-      setUnread(r.data.items.reduce((n, c) => n + (c.muted ? 0 : c.unread), 0));
-      return r.data.items;
+    const r = await chatList();
+    if (r) {
+      setList(r.items);
+      setUnread(r.items.reduce((n, c) => n + (c.muted ? 0 : c.unread), 0));
+      return r.items;
     }
     return null;
   }, []);
@@ -200,7 +202,7 @@ export function ChatWidget({ me }: { me: string }) {
       >
         {open ? <X className="size-5" aria-hidden /> : <MessageCircle className="size-5" aria-hidden />}
         {unread > 0 && !open && (
-          <span data-testid="chat-unread" className="absolute -right-1 -top-1 min-w-5 rounded-full border-2 border-surface bg-danger px-1 text-center text-[0.625rem] font-bold leading-4 text-white tabular">{unread > 99 ? '99+' : unread}</span>
+          <span data-testid="chat-unread" className="absolute -right-1 -top-1 min-w-5 rounded-full border-2 border-surface bg-danger px-1 text-center text-[0.625rem] font-bold leading-4 text-on-danger tabular">{unread > 99 ? '99+' : unread}</span>
         )}
       </button>
     </div>
@@ -243,7 +245,7 @@ function ConversationListView({ list, onOpen, onNew }: { list: ConversationView[
                 <span className="relative shrink-0"><Avatar name={c.title} size={34} />{(c.kind === 'direct' || c.kind === 'hr') && <Presence online={c.online} />}</span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-baseline gap-2">
-                    <span className={cn('min-w-0 flex-1 truncate text-[0.8125rem]', c.unread ? 'font-semibold text-fg' : 'font-medium text-fg')}>{c.title}</span>
+                    <span className={cn('min-w-0 flex-1 truncate text-[0.8125rem]', c.unread ? 'font-semibold text-fg' : 'font-medium text-fg')}>{c.title}{c.kind === 'direct' && <PersonTags name={c.title} max={1} className="ml-1.5" />}</span>
                     {c.lastMessage && <span className="shrink-0 text-[0.6875rem] text-fg-subtle">{ago(c.lastMessage.at)}</span>}
                   </span>
                   <span className="flex items-center gap-2">
@@ -341,7 +343,7 @@ function Thread({ id, me, onRead }: { id: string; me: string; onRead: () => void
               if (m.system) return <li key={m.id} className="py-1 text-center text-[0.6875rem] text-fg-subtle">{m.body}</li>;
               return (
                 <li key={m.id} className={cn('flex flex-col', mine ? 'items-end' : 'items-start')}>
-                  {!mine && <span className="px-1 text-[0.6875rem] text-fg-subtle">{m.sender?.name ?? m.senderName}</span>}
+                  {!mine && <span className="inline-flex flex-wrap items-center gap-1 px-1 text-[0.6875rem] text-fg-subtle">{m.sender?.name ?? m.senderName}<PersonTags membershipId={m.senderMembershipId} name={m.sender?.name ?? m.senderName} max={1} /></span>}
                   <span className={cn('max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3 py-1.5 text-[0.8125rem] leading-5', mine ? 'rounded-br-md bg-accent text-accent-fg' : 'rounded-bl-md border border-border bg-surface text-fg')}>
                     {m.deleted ? <em className="opacity-70">Message deleted</em> : m.body || (m.files.length ? `${m.files.length} file${m.files.length === 1 ? '' : 's'}` : '')}
                   </span>

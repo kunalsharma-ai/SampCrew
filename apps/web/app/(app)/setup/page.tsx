@@ -1,3 +1,4 @@
+import { dashboardName } from '@crew/contracts';
 import type { CatalogueDepartment, CatalogueDesignation, Industry, CompanyRegistration } from '@crew/contracts';
 import { PageHeader } from '@crew/ui';
 import type { Metadata } from 'next';
@@ -34,7 +35,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHeader
-        title={setup.company.setupCompletedAt ? 'Company setup' : `Welcome to SampCrew, ${me.user.fullName.split(' ')[0]}`}
+        title={setup.company.setupCompletedAt ? 'Company setup' : `Welcome to SampCrew, ${dashboardName(me)}`}
         description={setup.company.setupCompletedAt
           ? 'Review your company details and structure. Changes apply straight away.'
           : 'A few minutes of setup before your first employee: your company, where you work, and your departments and designations.'}

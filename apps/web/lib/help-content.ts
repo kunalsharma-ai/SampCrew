@@ -182,9 +182,9 @@ export const WEB_HELP: HelpContent = {
     },
     '/requests/approvals': {
       title: 'My Approvals',
-      what: 'Requests and leave applications that name you as an approver, from any workspace, with the employee, dates, reason, approvers and status.',
-      how: 'Filter by status, type, employee, dates or workspace. Approve, reject or ask for changes on the row, or open the request.',
-      where: 'For everyone who approves requests.',
+      what: 'Every approval in one list: requests and leave, expenses, documents, profile updates, payroll and the rest. What waits for your decision comes first, then your own requests and past decisions.',
+      how: 'Approve, reject or ask for changes on the card, or open it for its full history. An approved request of yours can be emailed as a formal record.',
+      where: 'For everyone, at every level.',
     },
     '/leave/apply': {
       title: 'Apply for leave',
@@ -199,10 +199,22 @@ export const WEB_HELP: HelpContent = {
       where: 'Only for Super Workspace and HR Workspace people with an employee record.',
     },
     '/settings/requests': {
-      title: 'Requests & approvals',
-      what: 'The request categories: which are on, who may raise them, documents, and whether one, all or each approver in turn decides.',
-      how: 'Change a category and save. Reminders before a request starts and the rule for cancelling approved leave are set here too.',
-      where: 'For the Super Workspace and HR Workspaces that manage the organization.',
+      title: 'Request types & approvals',
+      what: 'The request types HR Workspace and Employee Workspace people raise: which are on, who may raise them, documents, and whether one, all or each approver in turn decides.',
+      how: 'Rename, switch off, delete or bring back any type (built-in ones too), add your own, open Fields to change its form, then save. Reminders and the rule for cancelling approved leave are set here too.',
+      where: 'The Super Workspace manages them and raises none. An HR Workspace changes them only when the Super Workspace hands them over.',
+    },
+    '/control-centre': {
+      title: 'Admin Control Centre',
+      what: 'Every area the Super Workspace controls for its HR Workspaces and Employee Workspaces, limited to the services SampCrew switched on for the company.',
+      how: 'Open an area to change it. Under each area, switch on an HR Workspace to let it change that area too; switch it off to take it back.',
+      where: 'The Super Workspace. An HR Workspace sees only the areas handed to it.',
+    },
+    '/control-centre/dashboards': {
+      title: 'Dashboard cards',
+      what: 'The cards of the HR Workspace dashboard and of the Employee Workspace My Day, for the whole company.',
+      how: 'Pick a dashboard, switch cards off, rename them or pick a colour, then save. Standard puts a card back as SampCrew made it.',
+      where: 'The Super Workspace, and an HR Workspace it handed Dashboard cards to. People can still hide cards for themselves.',
     },
     '/approvals/[id]': {
       title: 'Approval request',
@@ -369,8 +381,8 @@ export const WEB_HELP: HelpContent = {
     '/profile': {
       title: 'My profile',
       what: 'Everything HR keeps about you: personal and contact details, address, emergency contacts, education, previous employment, skills, bank and identity details, and your job details.',
-      how: 'Open a section and press Update. Your changes go to HR for approval and your current details stay until HR approves. Bank and identity numbers are shown masked.',
-      where: 'From your avatar menu. You are notified when HR approves, rejects or asks about an update.',
+      how: 'Press Update, then Add to my changes, in as many sections as you like (the camera button changes your photo). Then press Submit to HR once: HR gets one request. Nothing changes until HR approves.',
+      where: 'From your avatar menu. You are notified when HR decides, with the outcome of each change and HR\u2019s reason for any it rejected.',
     },
     '/profile/[employeeId]': {
       title: 'Employee profile',
@@ -380,26 +392,26 @@ export const WEB_HELP: HelpContent = {
     },
     '/profile/updates': {
       title: 'Profile updates',
-      what: 'Changes employees submitted to their profiles, waiting for HR review, and every earlier update.',
-      how: 'Open one to compare old and new values, then approve, reject or ask for more information.',
+      what: 'Changes employees submitted to their profiles, one request per Submit with every change in it, waiting for HR review, and every earlier update.',
+      how: 'Open one to compare old and new values and preview files and photos, then approve all, reject all, or approve some changes and reject others.',
       where: 'For HR. The same updates also show in Approvals.',
     },
     '/profile/updates/[id]': {
       title: 'Profile update',
-      what: 'One profile update: what is on record now, what the employee submitted, any proof they attached, and its history.',
-      how: 'Approve to update the official record at once, or reject or ask for information with remarks the employee will see.',
+      what: 'One profile update: every change the employee sent, what is on record now against the new value, the files and photo they attached, and its history.',
+      how: 'Each change is approved unless you press Reject on it and give a reason. Then approve all, reject all, or approve some and reject others in one go. Approved changes update the official record at once.',
       where: 'Opened from Profile updates, Approvals or a notification.',
     },
     '/announcements': {
       title: 'Announcements',
-      what: 'Company news published to you by HR or internal communications, with urgent ones and pinned ones first.',
-      how: 'Open an announcement to read it and download its files. Filter by category or show only unread ones. If it asks you to acknowledge, press I have read this; if HR changes it later you may be asked again.',
+      what: 'Company news published to you by HR or internal communications, as posts with a cover, with urgent ones and pinned ones first.',
+      how: 'Open an announcement to read the full post and open its attachments. Filter by category or show only unread ones. If it asks you to acknowledge, press I have read this; if HR changes it later you may be asked again.',
       where: 'For everyone. New announcements also appear on Home and in notifications.',
     },
     '/announcements/[id]': {
       title: 'Announcement',
-      what: 'One published announcement and who it was sent to.',
-      how: 'Read it and acknowledge it if asked.',
+      what: 'One announcement as a full post: subject, summary, cover, the message with its pictures and tables, and attachments.',
+      how: 'Read it, open or download the attachments, and acknowledge it if asked.',
       where: 'Opened from Announcements, Home or a notification.',
     },
     '/announcements/manage': {
@@ -416,8 +428,26 @@ export const WEB_HELP: HelpContent = {
     },
     '/announcements/manage/new': {
       title: 'New announcement',
-      what: 'Write an announcement with formatting and files, and choose who it is for.',
-      how: 'Pick the audience, category and priority, write it, then save a draft, publish now or schedule it for later. Urgent ones are also emailed.',
+      what: 'Write an announcement as a full post: subject, summary, cover picture or themed banner, formatted message with pictures, and attachments.',
+      how: 'Start from a template (Diwali, holidays, town halls ...) or paste your own; its look is kept. Choose the audience, tick Also send it as an email if you like, preview it, then publish now or schedule it.',
+      where: 'For the people who manage announcements.',
+    },
+    '/announcements/manage/templates': {
+      title: 'Announcement templates',
+      what: 'Ready templates for festivals, holidays and company news, and the templates your workspace saved.',
+      how: 'Use one to start an announcement, or make, edit and delete your own. Changing a template does not change announcements made from it.',
+      where: 'For the people who manage announcements.',
+    },
+    '/announcements/manage/templates/new': {
+      title: 'New announcement template',
+      what: 'A subject, summary, cover, theme and message to start announcements from.',
+      how: 'Give it a name, write or paste the content, then save it. It shows under Start from a template.',
+      where: 'For the people who manage announcements.',
+    },
+    '/announcements/manage/templates/[id]': {
+      title: 'Edit announcement template',
+      what: 'One of your saved announcement templates.',
+      how: 'Change it and save. Announcements already made from it stay as they are.',
       where: 'For the people who manage announcements.',
     },
     '/announcements/manage/[id]/edit': {
@@ -539,11 +569,41 @@ export const WEB_HELP: HelpContent = {
       how: 'An Employee Workspace sees its own department. HR and Super Workspace open a department card for its people, filter by status or search by name.',
       where: 'Someone counts as absent only after their shift, grace period, holidays and weekly offs say so. Until then they are not checked in yet.',
     },
+    '/organization-hierarchy': {
+      title: 'Organization Hierarchy',
+      what: 'Who leads the company, its departments and who works in each, with designations and role tags such as Sales Manager or Director of IT.',
+      how: 'Search or use Find me, open and close branches, zoom and drag to move around. The Super Workspace adds, changes, moves and removes boxes and gives role tags.',
+      where: 'Everyone sees it. An HR Workspace changes it only after the Super Workspace hands it over in the Admin Control Centre.',
+    },
+    '/hr-policies': {
+      title: 'HR Policies',
+      what: 'The company policies that apply to you, grouped as monetary, non-monetary, statutory, department and operational, with where you stand on each.',
+      how: 'Open a policy to read its clauses, tick it (or Select all), tick the declaration and press Submit Acknowledgment. Use Raise a concern if you disagree or need clarification: that never marks a policy accepted.',
+      where: 'Everyone sees the policies that apply to them. The Super Workspace creates, publishes and tracks them; an HR Workspace manages them or sees reports only after the Super Workspace hands that over in the Admin Control Centre.',
+    },
+    '/hr-policies/[id]': {
+      title: 'Policy',
+      what: 'One policy as it applies to you: its clauses, what changed since you last acknowledged it, attachments, your acknowledgment history and concerns.',
+      how: 'Read the clauses, then acknowledge it here or from the list. Raise a concern about the whole policy or one clause.',
+      where: 'Acknowledging records that the policy was presented and read; it is not agreement and never waives a legal right.',
+    },
+    '/hr-policies/manage/[id]': {
+      title: 'Edit policy',
+      what: 'A policy and its clauses: category, dates, who it applies to, acknowledgment and deadline, attachments, appraisal and salary links.',
+      how: 'Save keeps a draft of your changes. Publish makes them a new version; SampCrew asks for a fresh acknowledgment only when the words people acknowledge changed, unless you choose otherwise.',
+      where: 'Earlier versions and every acknowledgment stay in the history, even after a policy is edited, archived or deleted.',
+    },
     '/holidays': {
-      title: 'Holidays',
-      what: 'Your holidays for the year from your holiday calendar and work schedule, the next one up front, and your weekly offs.',
-      how: 'Use the arrows to see another year. Past holidays are dimmed.',
-      where: 'Your HR Workspace keeps the holiday calendar under Work schedule & holidays.',
+      title: 'Holiday calendar',
+      what: 'Every festival, public and company holiday, company event and weekend of the year, the same for every level, with what comes next.',
+      how: 'Click a day to see what it is. The Super Workspace and HR Workspaces (and Employee Workspaces when the Super Workspace allows it) click any date to mark it and click a marked day to change or remove it. Use the arrows to see another year.',
+      where: 'On a holiday or weekend nobody is marked absent or late, and every dashboard greets the day (and the day before). The Super Workspace decides who may mark days at the bottom of this page.',
+    },
+    '/attendance/weekly-off': {
+      title: 'Weekly off',
+      what: 'Which days are off for the company and for each HR Workspace: any days, every week or only some weeks of the month.',
+      how: 'Change the company weekly off, or give an HR Workspace its own, and choose the date it starts. An HR Workspace can also go back to following the company.',
+      where: 'The Super Workspace sets the company days; HR Workspaces set their own when the Super Workspace allows it. Every attendance calendar, dashboard, leave count and payroll follows it.',
     },
     '/leave/manage': {
       title: 'Leave management',
@@ -562,6 +622,55 @@ export const WEB_HELP: HelpContent = {
       what: 'What everyone you can see has available for each leave type, and every manual adjustment with its remark.',
       how: 'Filter by department or search a name. Adjust adds or deducts days with a required remark the person sees (comp-off is credited this way). Adjustment history lists every change.',
       where: 'For managers (their team) and HR (their scope).',
+    },
+    // My Salary, My Payslips and Salary Management (1 December 2026)
+    '/salary': {
+      title: 'My Salary',
+      what: 'Your own salary for each month: gross, every deduction with how it was worked out, net pay, paid days and the payment date. Only you see your figures.',
+      how: 'Pick a month at the top. The running month is an estimate; a month is calculated on the 1st of the next month and becomes final once approved.',
+      where: 'For everyone with a salary on Add Employee, at every level. Ask HR if a figure looks wrong.',
+    },
+    '/salary/payslips': {
+      title: 'My Payslips',
+      what: 'Your payslips for every approved month, as PDF, with whether each was emailed and to which address.',
+      how: 'Download any month as PDF. Each payslip is also emailed to your registered personal email when the month is finalised.',
+      where: 'For everyone at every level. Salary Management staff with Generate payslips also see everyone they look after.',
+    },
+    '/salary/manage': {
+      title: 'Salary Management',
+      what: 'The salaries of the people you look after: structure, the month\'s net pay, PF and ESI, payroll and payment status.',
+      how: 'Filter the list, open a person for the full working, or open Monthly payroll to review and approve a month.',
+      where: 'For the Super Workspace, and HR Workspaces within the Salary Management switches the Super Workspace gave them.',
+    },
+    '/salary/manage/cycle': {
+      title: 'Monthly payroll',
+      what: 'One month\'s salaries for everyone, from calculation through HR review, Accounts review and approval to payment.',
+      how: 'Check the people flagged, add adjustments or hold a salary, then move the month on. Finalising locks it, numbers and emails the payslips. Record payment once the bank transfer is done.',
+      where: 'Calculated automatically on the 1st for the month before; each stage needs its Salary Management switch.',
+    },
+    '/salary/manage/policy': {
+      title: 'Salary policy',
+      what: 'How every salary is worked out: the payroll divisor, half days, PF, ESI, professional tax, company components, payment dates and approval stages.',
+      how: 'Change what you need and save it from a date. Months already calculated keep the version they used.',
+      where: 'Changed by the Super Workspace; an HR Workspace changes only the parts it was allowed.',
+    },
+    '/salary/manage/email': {
+      title: 'Payslip email',
+      what: 'The email every employee receives with their payslip.',
+      how: 'Edit the words, colours and sections, watch the preview, send yourself a test, then save. Restore default brings the original back.',
+      where: 'Edited by the Super Workspace, or an HR Workspace it allowed.',
+    },
+    '/salary/manage/reports': {
+      title: 'Salary reports',
+      what: 'Salaries by month, department, employee, category and status, with totals and net pay by department.',
+      how: 'Choose filters and Show report; Excel and PDF export the same rows.',
+      where: 'For the Super Workspace and HR Workspaces with the Reports switch (Export needs its own switch).',
+    },
+    '/salary/manage/employees/[id]': {
+      title: 'Employee salary',
+      what: 'One person\'s salary month by month, worked out exactly as their My Salary page shows it, with their payroll settings, salary history and audit trail.',
+      how: 'Pick a month. Change their payroll settings with a reason; revise the salary itself on Add Employee or their profile.',
+      where: 'Opened from Salary Management.',
     },
     '/payslips': {
       title: 'Payslips',
@@ -635,6 +744,12 @@ export const WEB_HELP: HelpContent = {
       how: 'Filter, sort and save views. Select several to move, email or export them in bulk.',
       where: 'For recruiters.',
     },
+    '/website-enquiries': {
+      title: 'Website Enquiries',
+      what: 'Every job application and CV from your company website, in one inbox: the list on the left, the chosen applicant with their CV and every detail they wrote on the right.',
+      how: 'Open an applicant, read the CV, then press Add to Candidate CRM: the CV, experience, notice period, position, links and the message all go with them. Super Workspace can press Fetch now to read new applications from the website at once.',
+      where: 'Super Workspace sees every application. Each HR Workspace sees the company-wide ones and its own, unless Super Workspace switched it off in Career Integration.',
+    },
     '/career-enquiry': {
       title: 'Career Enquiry',
       what: 'Everything arriving from the website: totals by status, the pipeline, applications per week, interviews and follow-ups due.',
@@ -662,7 +777,7 @@ export const WEB_HELP: HelpContent = {
     '/settings/career-integration': {
       title: 'Career Integration',
       what: 'The link between your website and SampCrew: keys, connection test, field mapping, pipeline stages, access per HR Workspace and the sync log.',
-      how: 'Save the website, make the keys, paste them into the website’s super admin under Connections & keys, then test.',
+      how: 'Save the website and paste the website read key to bring in every application. For instant delivery, also make the keys and paste them into the website’s Connections & keys.',
       where: 'Super Workspace only. Keys are kept on the server and shown once.',
     },
     '/recruitment/crm': {
@@ -914,8 +1029,13 @@ export const WEB_HELP: HelpContent = {
     },
     '/learning/manage/reviews': {
       title: 'Learning reviews',
-      what: 'Assignment submissions and written quiz answers waiting for a reviewer.',
-      how: 'Approve with a score, ask for a resubmission or mark it not passed, with feedback. The learner is told.',
+      what: 'Assignment submissions, written quiz answers waiting for marks, and results waiting to be released.',
+      how: 'Approve with a score, ask for a resubmission or mark it not passed, with feedback. AI can suggest marks if it is switched on; you decide. The learner is told.',
+    },
+    '/learning/manage/certificates': {
+      title: 'Certificates',
+      what: 'Every learning certificate issued to the people you may report on, with its number and verification page.',
+      how: 'Download the PDF or open the public verification page. The Super Workspace can withdraw or restore a certificate.',
     },
     '/learning/manage/reports': {
       title: 'Learning reports',
@@ -931,8 +1051,8 @@ export const WEB_HELP: HelpContent = {
       what: 'One person’s progress through one module: each item, quiz attempts and assignment submissions.',
     },
     '/learning/manage/settings': {
-      title: 'Learning permissions',
-      what: 'What each HR Workspace may do in Learning, and your own learning categories.',
+      title: 'Learning settings',
+      what: 'Defaults for new courses, uploads, reminders, the optional AI helpers, the certificate design, what each HR Workspace may do in Learning, and your learning categories.',
       how: 'Switch powers on per HR Workspace. Only viewing is on by default.',
       where: 'For the Super Workspace only.',
     },
@@ -1136,9 +1256,21 @@ export const WEB_HELP: HelpContent = {
     },
     '/settings/forms': {
       title: 'Form management',
-      what: 'Every form in SampCrew in one place: Add Employee, Employee profile, Leave request, assets, background verification, candidates and clients.',
-      how: 'Pick a form on the left. For built-in fields, untick Shown to hide one, tick Required to make it compulsory, and change its label, placeholder or help line, then Save. Add, edit, show, hide, require or remove custom fields below.',
-      where: 'Only the Super Workspace changes forms; HR Workspaces and Employee Workspaces get them as set here. No field is required unless you make it so (a person’s first name is always asked).',
+      what: 'Every form in SampCrew in one place, across the Super, HR and Employee Workspaces: Add Employee, Employee profile, every request and leave form, expenses, helpdesk, goals, assets, background checks, candidates and clients.',
+      how: 'Pick a form. Rename a field in place, tick Required, switch Shown off, move it, or Delete it (Bring back undoes it). Details sets its i text and placeholder; Add field adds one. Changes save as you go.',
+      where: 'The Super Workspace manages forms, and can hand this page to chosen HR Workspaces under Who manages forms. A few fields SampCrew cannot work without stay on their form, and the page says why next to each.',
+    },
+    '/settings/employee-filters': {
+      title: 'Employees list filters',
+      what: 'The three dropdowns above the Employees list: staff status (probation, permanent, interns, people who left...), department (every department and your own groups) and workspace (Super, HR or Employee Workspace, no login).',
+      how: 'Rename a dropdown or option, reorder with the arrows, hide with the eye, Add option for your own, and use Who it shows to tick the statuses, types, departments or access it covers. Then Save filters.',
+      where: 'Everyone who sees the Employees list uses these filters, with a count next to each option. Only the Super Workspace changes them, unless it hands them to an HR Workspace in the Admin Control Centre.',
+    },
+    '/settings/compensation': {
+      title: 'Salary components',
+      what: 'The salary components on Add Employee, imports and profiles, and how each is worked out. It starts from your Annexure A (Basic 50% of fixed pay, HRA 40% of Basic, Special as the balance); every part is yours to change.',
+      how: 'Add, rename, reorder, switch off or remove components, choose how each counts, and set its rule: a percentage of the fixed pay or of another component, an amount per person, or the balance. Then Save.',
+      where: 'Changed by the Super Workspace and HR Workspaces, unless the Super Workspace switches it off under Workspace Permissions. Components switched off stay on salaries that have them.',
     },
     '/settings/email-templates': {
       title: 'Email templates',
@@ -1157,6 +1289,12 @@ export const WEB_HELP: HelpContent = {
       what: "Your company's own email server, so invitations, verification and password reset emails and notices reach people from your address.",
       how: 'Fill in the SMTP server, port, user name, password and From address, save, then send a test email.',
       where: 'Super Workspace. Without it, the server SAMPLEDGE set up is used; with neither, no email is sent.',
+    },
+    '/email-connections': {
+      title: 'Email connections',
+      what: "Every employee's work email from Add Employee, in one list, so their emails to HR and their reporting manager (such as approved-request emails) go out from their own mailbox.",
+      how: 'Find the person, type their email password (or app password) and press Connect. Green means connected; red says what is wrong and how to fix it. Test send proves it works.',
+      where: 'Super Workspace for everyone. An HR Workspace for its own people, once the Super Workspace switches it on here.',
     },
     '/settings/support': {
       title: 'Support access',
@@ -1229,6 +1367,24 @@ export const WEB_HELP: HelpContent = {
       what: 'Every setting you may change, in one place, by category.',
       how: 'Search by a word such as leave, holidays or permissions, or open a category. Each setting lives on one page only.',
       where: 'For the Super Workspace and HR Workspaces; your own account settings are here too.',
+    },
+    '/settings/delete-centre': {
+      title: 'Delete centre',
+      what: 'Every kind of record you may delete, with how many there are, and the single fields you may clear on employee records.',
+      how: 'Open a kind, search, tick records (or tick the whole page) and delete them, or delete all of them at once. Your password is asked once per delete. Records the law or another record still needs are refused with the reason.',
+      where: 'The Super Workspace reaches everything. An HR Workspace sees only the delete areas the Super Workspace handed to it in Admin Control Centre, and only its own records.',
+    },
+    '/settings/recently-deleted': {
+      title: 'Recently deleted',
+      what: 'Every delete of the last 30 days, with what it removed and changed.',
+      how: 'Restore puts it all back with the same details. Delete for good removes it now, files included. After 30 days it goes on its own.',
+      where: 'The Super Workspace sees every delete of the company; HR Workspace people see and restore their own.',
+    },
+    '/settings/sync-status': {
+      title: 'Sync status',
+      what: 'Every change to features, permissions, forms and settings, made by the Console Admin, the Super Workspace or an HR Workspace, and how it reached the workspaces below.',
+      how: 'Each row shows who, what, when, which HR Workspaces and how many people it reached, and whether it was delivered. A failed one is retried on its own; Send again tries now.',
+      where: 'The Super Workspace sees every change; an HR Workspace sees company-wide ones and those for its own HR Workspaces.',
     },
     '/settings/workspace-permissions': {
       title: 'Workspace Permissions',
@@ -1443,6 +1599,48 @@ export const WEB_HELP: HelpContent = {
   },
 
   sections: {
+    // Attendance calendar and weekly off (1 December 2026)
+    'HR Workspaces': { what: 'Each HR Workspace with the weekly off its people follow: the company days or its own.', how: 'Press Change on one to give it its own days or send it back to the company.' },
+    Changes: { what: 'Every weekly off change: who made it, for whom and from which date.', how: 'The newest change is first.' },
+    Weekends: { what: 'The regular weekly off that every calendar and dashboard shows.', how: 'Change it on Attendance > Weekly off.' },
+    // Delete centre (1 December 2026)
+    '1. Employees': { what: 'The employees whose fields you clear: pick one or more, or tick every employee you can reach.', how: 'Click a picked name to see what is saved for that person.' },
+    '2. Fields to clear': { what: 'The values to clear on the chosen employees. Name, employee code, joining date, legal entity and status always stay.', how: 'Tick the fields and press Clear. Your password is asked once; Recently deleted can put them back for 30 days.' },
+    // Access sync (1 December 2026)
+    'Changes to features and permissions': { what: 'Each change with who made it, at which level, what it changed and the workspaces it reached.', how: 'Filter by status. Delivered changes reached everyone; Retrying and Failed ones are sent again.' },
+    // My Salary and Salary Management (1 December 2026)
+    'Earnings and deductions': { what: 'Each earning and deduction of the month with how it was worked out and where the figure came from.', how: 'Net pay is the earnings less the deductions. Employer contributions are listed below and are not taken from what you get unless the policy says so.' },
+    'Attendance and leave this month': { what: 'The days behind the salary: present, work from home, paid leave by type, leave without pay, absences, holidays and paid days.', how: 'Paid leave is never deducted; leave without pay and unapproved absence are, at the daily rate.' },
+    'How it was worked out': { what: 'The calculation in order, from the salary structure to net pay, and why PF and ESI apply or not.' },
+    'Net pay over the months': { what: 'Net pay for each calculated month; the lighter part of a bar is what was deducted.', how: 'Click a bar to open that month.' },
+    'Next salary payment': { what: 'The date your next salary is scheduled to be paid, from the company\'s payment dates.' },
+    'Payslip email': { what: 'Whether your payslip was emailed, to which address (partly hidden) and when, and the PDF to download.' },
+    'Salary months': { what: 'Each calculated month with its net pay and where it is in review, approval and payment.', how: 'Click a month to open its payroll.' },
+    'People and salaries': { what: 'Everyone you look after with their monthly gross, PF and ESI, net pay and payroll and payment status for the month.', how: 'Filter, then click a name for the full working.' },
+    'Review and approve': { what: 'The month\'s next step, people who need a look, and payments and payslip emails once it is final.', how: 'Each step needs its Salary Management switch. Send back returns the month to Calculated with a reason.' },
+    'Salaries this month': { what: 'Each person\'s paid days, gross, leave deduction, PF and ESI, net pay, pay date, payment and payslip.', how: 'Tick people to pay, hold or email only them. Adjust adds a one-off earning or deduction and recalculates.' },
+    'Payroll history': { what: 'Every stage change, send-back and payment for the month, with who did it and their note.' },
+    'Payroll settings for this person': { what: 'Where this person differs from the salary policy: pay category, pay day, PF, ESI and professional tax, UAN and ESI number.', how: 'Change and save with a reason; months not yet final use the new settings.' },
+    'Adjustments this month': { what: 'One-off earnings and deductions in this month, such as KRA, a bonus, arrears or a recovery.', how: 'Add them from Monthly payroll; remove one before the month is final.' },
+    'Salary history': { what: 'Every salary breakup and revision from Add Employee, newest first, with who made it.' },
+    'Salary audit trail': { what: 'Who changed this person\'s salary, payroll settings, adjustments or holds, and when, with the reason.' },
+    'Divisor and attendance': { what: 'How a day\'s pay is worked out (calendar days, 30 days, working days or a custom number), what a half day counts as, and which days are deducted.' },
+    'Provident Fund (PF)': { what: 'Who has PF, the employee and employer percentages, the PF wages and the wage ceiling, and whether employer PF comes out of the salary.' },
+    ESI: { what: 'Who has ESI (usually gross at or below the threshold), the percentages and the ESI wages.' },
+    'Professional tax': { what: 'Professional tax by the state of the work location, from the slabs you enter, with a February amount where the state has one.' },
+    'Company components': { what: 'Components added on top of each person\'s breakup, such as health insurance, as a fixed amount or a percentage, with conditions.', how: 'Adding one needs Add salary components; changing one needs Edit salary components.' },
+    'Payment dates': { what: 'The day of the month each category is paid after the month (permanent on the 7th, probation on the 15th by default), and departments with their own day.' },
+    'Monthly cycle': { what: 'The day last month is calculated, the review stages before it is final, the payment reminder and whether payslips are emailed when it is finalised.' },
+    'Email design': { what: 'The words, colours, sender and contact of the payslip email. Placeholders such as {{first_name}} are filled in for each person.' },
+    'Net pay by department': { what: 'Net pay in the report for each department, largest first.' },
+    Report: { what: 'Filters for the salary report and the Excel and PDF exports.' },
+    Version: { what: 'The date this version of the policy applies from and what changed. Earlier versions are listed.' },
+    // Email connections (1 December 2026)
+    'Let HR Workspaces connect email': { what: 'Which HR Workspaces may connect the work email of the employees they look after.', how: 'Switch one on to allow it, off to stop it. The Super Workspace can always connect everyone.' },
+    // My Learning redesign (1 December 2026)
+    'Results waiting to be released': { what: 'Marked quiz results that the course holds back until HR releases them.', how: 'Select results and release them. Each learner is told their score.' },
+    'Learning settings': { what: 'Defaults for new courses, allowed uploads, reminders, notices and the optional AI helpers.', how: 'Change and save. New courses start with these defaults.' },
+    'Certificate design': { what: 'How certificates look: your company name, logo, colours, signatory and layout.', how: 'Preview the PDF, then save. New downloads use the design.' },
     // Workspaces (30 November 2026)
     'Latest changes': { what: 'Who gave or took away features and sections, for which workspace, and when.', how: 'The newest change is first.' },
     'How it works': { what: 'How features pass from the Console to the Super Workspace and on to HR and Employee Workspaces.', how: 'Open the basics to see what every employee gets.' },
@@ -1570,6 +1768,7 @@ export const WEB_HELP: HelpContent = {
     'HR Workspace documents': { what: 'Documents this HR Workspace submitted or keeps, with their status and history.' },
     'Request details': { what: 'The request ID, its type, when and by whom it was submitted, its status and who decides it now.' },
     'Supporting documents': { what: 'Files attached to the request, such as a receipt. Opening one is recorded.' },
+    'Every change the employee sent': { what: 'A profile update: each field the employee changed, what is on record against the new value, with files and the photo.', how: 'Open a file or photo to check it. Use Decide change by change to approve some and reject others.' },
     'Your decision': { what: 'Approve or reject this request. Your remarks are shared with the person who asked.', how: 'Remarks are needed when you reject.' },
     'Approval history': { what: 'Every step of the approval chain in order: who decided it, when, and their remarks, then the final decision.' },
     'Messages to HR waiting for a reply': { what: 'Conversations where an employee wrote to HR last. Anyone in the HR team can answer.' },
@@ -1932,6 +2131,29 @@ export const WEB_HELP: HelpContent = {
   },
 
   routes: {
+    '/salary': {
+      sections: {
+        'Salary structure': { what: 'The salary breakup from Add Employee in force now: each component a month, the gross and the CTC.', how: 'A revision from a date changes it for later months only.' },
+      },
+    },
+    '/salary/manage/email': {
+      sections: {
+        Preview: { what: 'The payslip email as a person will see it, filled in with a real calculated payslip.', how: 'It follows your changes; send yourself a test to see it in your inbox.' },
+        Sections: { what: 'The parts of the payslip email and their order.', how: 'Switch one off to leave it out; the arrows move it.' },
+      },
+    },
+    '/settings/compensation': {
+      sections: {
+        Components: { what: 'Each salary component in the order Add Employee shows it, how it counts (fixed pay, variable pay, employer cost or deduction) and how it is worked out.', how: 'Arrows reorder, On the form hides one, the bin removes one; add new ones below. Worked out as: a percentage of the fixed pay or of another component, an amount per person, or the balancing figure.' },
+        'Try your rules': { what: 'The breakup Suggest breakup on Add Employee gives for a fixed pay, worked out with the rules on this page before you save.', how: 'Type a yearly fixed pay and change the rules above: the example follows.' },
+        'Currency and pay days': { what: 'The currency salaries are written in and the days of the month salary is usually credited.', how: 'Add Employee starts with these days; HR can change them for one person.' },
+      },
+    },
+    '/imports/[id]': {
+      sections: {
+        'Send invitations': { what: 'The welcome email for the people this import added: their sign-in name, a temporary password and the documents to upload.', how: 'Tick the people, choose work email, personal email or both, tick the documents and send. Each person is sent on their own, so one problem does not stop the rest.' },
+      },
+    },
     '/onboarding-documents': {
       sections: {
         Progress: { what: 'How many onboarding documents are approved, waiting for HR, not submitted or rejected, and the % of mandatory ones approved.' },
@@ -1950,13 +2172,23 @@ export const WEB_HELP: HelpContent = {
         'Your progress': { what: 'How many of your onboarding documents HR has approved, and what is left.' },
       },
     },
+    '/settings/employee-filters': {
+      sections: {
+        'Staff status dropdown': { what: 'The staff status choices on the Employees list, such as On probation, Permanent, Interns and Left during probation.', how: 'Open Who it shows on an option to choose the statuses, employment types and kinds of leaving it covers.' },
+        'Department dropdown': { what: 'Every department is listed by itself and follows your company structure. Your own options can group departments.', how: 'Add option, then tick the departments it covers in Who it shows.' },
+        'Workspace dropdown': { what: 'Who has Super Workspace, HR Workspace or Employee Workspace access, who has no SampCrew login, and which HR Workspace people belong to.', how: 'Switch off List every HR Workspace to keep only the access levels.' },
+      },
+    },
     '/settings/email-templates': {
       sections: { Preview: { what: 'Your template filled in with a sample message, exactly as it will be sent.', how: 'Send a test to see it in your own inbox.' } },
     },
     '/settings/forms': {
       sections: {
         'Work email domain': { what: 'Your company’s email domains. The first one is shown as the example in Add Employee.', how: 'Turn on Only allow these domains to refuse work emails on any other domain.' },
-        'Built-in fields': { what: 'The fields SampCrew’s form has out of the box: shown or hidden, required or not, label, placeholder and help line.', how: 'Nothing is required unless you tick it. Save applies it to every HR Workspace and Employee Workspace at once.' },
+        'Fields on this form': { what: 'Every field on the chosen form, in the order people see it.', how: 'Rename a field in place, tick Required, switch Shown off to hide it, use the arrows to reorder, Details for the i text and placeholder, or Delete. Changes apply to every workspace at once.' },
+        'Added fields': { what: 'Fields your company added to this form, filled in with the record and shown on it afterwards.', how: 'Add field picks a type (text, number, date, dropdown, yes or no and more), a name, the i text and whether it is required. Edit or delete it like any other field.' },
+        'Deleted fields': { what: 'Fields taken off this form. They are not asked any more; values already saved are kept.', how: 'Bring back returns a field to the form where it was.' },
+        'Who manages forms': { what: 'Which HR Workspaces may use Form management as well as the Super Workspace.', how: 'Switch it on for an HR Workspace to hand it the page. Switch it off to take it back.' },
         'Custom fields': { what: 'Fields your company added to this form, in the order they show after the built-in ones.', how: 'Add a field of any type, tick Shown or Required, edit, reorder, archive or delete it.' },
       },
     },
@@ -2134,9 +2366,13 @@ export const WEB_HELP: HelpContent = {
     '/settings/career-integration': {
       sections: {
         Website: { what: 'The website that sends applications, where new ones go, and what happens when one arrives.' },
+        'Bring in every application from the website': {
+          what: 'SampCrew reads every application your website has received, including ones sent before you connected, and checks for new ones every 5 minutes. It never changes the website.',
+          how: 'In the website super admin, System > Sampforce, make an API key with only careers:read. Paste it here, save, then press Fetch now.',
+        },
         'Keys for the website': { what: 'The three keys the website needs: SAMPCREW_API_URL, SAMPCREW_API_KEY and SAMPCREW_WEBHOOK_SECRET.', how: 'Make them, copy them at once and paste them into the website’s Connections & keys.' },
         'Field mapping': { what: 'Which website field fills each SampCrew field. The defaults match the Frequent Research website.' },
-        'Who works on applications': { what: 'Switch Career Enquiry on per HR Workspace, choose all or assigned only, and what it may do.' },
+        'Who works on applications': { what: 'Each HR Workspace has Website Enquiries on by default. Switch one off, choose all or assigned only, and what it may do.' },
         'Sync log': { what: 'Each application, CV and status update between the website and SampCrew, with failures to retry.' },
       },
     },
@@ -2293,6 +2529,8 @@ export const WEB_HELP: HelpContent = {
     '/employees/[id]': {
       sections: {
         'Page access': { what: 'The everyday pages this person\'s login opens, first chosen when they were registered.', how: 'Tick or untick and save; it applies at their next page load.' },
+        Compensation: { what: 'Their salary breakup: each component a month, the gross, CTC and take-home, when it started and the pay days. Seen by HR who add employees and by payroll.', how: 'Revise starts a new breakup from a date; earlier ones stay under Earlier revisions.' },
+        'Welcome email': { what: 'Each welcome email sent to this person, where it went and whether the mail server accepted it.', how: 'Send again sets a new temporary password, as long as they have not signed in with their own.' },
         'Record details': { what: 'The details kept only with the employee record: family, gate pass, work status, CTC figures and notes.', how: 'Fill them in and save; the completion score goes up as items are filled.' },
       },
       fields: { Reason: { what: 'Why the change is made. Kept in the job history.' } },

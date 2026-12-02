@@ -15,13 +15,18 @@ import { FEATURE_KEY, PUBLIC_KEY, REALM_KEY } from '../src/platform/authz/decora
 
 /** Workspace routes that are part of the foundation every plan includes, by controller, with the reason. */
 const FOUNDATION: Record<string, string> = {
+  AccessSyncController: 'Access sync of every level: the access version, what a person may use, and sync status of changes to permissions and settings',
   IntegrationHubController: 'API & Integrations: each provider is checked against the plan rule and the Console\'s company access in HubAccessService (basic providers on every plan, the rest by plan or add-on)',
   IntegrationUseController: 'Using a shared integration: the same per-provider plan and company check (HubService.prepareUse)',
   AuthController: 'Sign-in, sign-out, invitations and workspace switching',
   MailSetupController: 'The company email server invitations and password resets go out by, needed on every plan',
   EmailTemplatesController: 'The company email design used for invitations, password resets and notices, which every plan sends',
+  EmailConnectionsController: "Each employee's own work mailbox, so their emails to HR and their manager (sent on every plan) go out from their own address",
   EmployeeFormController: 'How the Add Employee form works (work email domain, fields), part of Core HR on every plan',
+  CompensationController: 'The salary components on Add Employee (1 December 2026), part of Core HR on every plan; payroll runs stay gated by the payroll module',
   FormsController: 'Form management (issue #91): the fields of every form, set up by the Super Workspace; custom fields on a module record check that module in CustomFieldsService',
+  AttendanceCalendarController: 'The attendance calendar and weekly off (1 December 2026): the colour-coded month with holidays, festivals and weekly offs every level sees; punch data only exists where attendance is on, and the dashboards load it only then',
+  HolidayCalendarController: 'The holiday calendar (holidays, festivals, events, weekends) and the dashboard greeting every level sees on every plan; marks feed attendance only where attendance is on',
   MeController: 'The signed-in person, their sessions, password and two-step verification',
   PasswordResetsController: 'Super Workspace record of forgot-password resets, a security baseline like the audit trail',
   RequestsController: 'Requests (work from home, early leave, late coming ...) are raised by anyone and decided in Approvals; a leave application made from one goes through the leave module and its plan check',
@@ -43,6 +48,10 @@ const FOUNDATION: Record<string, string> = {
   CustomFieldsController: 'Custom fields are part of HR Workspace Admin; a field on a module record checks that module in CustomFieldsService',
   HierarchyController: 'Company structure: HR Workspaces and module delegation (the max_hr_workspaces limit is checked in WorkspaceLimitsService and a database guard)',
   WorkspaceControlController: 'Workspaces: the Super Workspace manages what each HR Workspace and Employee Workspace gets; it only hands out modules the plan already gives (entitlements and HierarchyService check them)',
+  AdminCentreController: 'Admin Control Centre (1 December 2026): the Super Workspace\'s list of the areas it controls (each limited to the services the plan gives), area hand-over saved as Workspace Permissions switches, and the company dashboard design',
+  EmployeeFiltersController: 'Employees list filters (1 December 2026): the staff status, department and workspace dropdowns of the Employees list, edited by the Super Workspace (or an HR Workspace it handed them to); part of Core HR on every plan',
+  OrgHierarchyController: 'Organization Hierarchy and role tags (1 December 2026): the company tree every workspace sees, built by the Super Workspace (or an HR Workspace it handed it to); part of Core HR on every plan',
+  HrPoliciesController: 'HR Policies & Compliance (1 December 2026): the company\'s policies every workspace reads and acknowledges, managed by the Super Workspace; part of Core HR on every plan',
   WorkspacePermissionsController: 'Settings > Workspace Permissions: switches that only take permissions away from HR and Employee Workspaces, and the templates new HR Workspaces start from',
   WorkspaceLimitsController: 'Plan-based workspace limits (HR Workspaces, Employee Workspaces): used / allowed, shown wherever they are created',
   HrAdminController: 'HR Workspace Admin: module switches (within the plan) and the role permission matrix',
@@ -52,6 +61,8 @@ const FOUNDATION: Record<string, string> = {
   PermissionsController: 'The permission catalogue',
   NotificationsController: 'In-app notifications from every module',
   RecordDeletesController: 'Deleting single records of every module, each checked against that module\'s own permission and delete area',
+  DeleteCentreController: 'Delete centre: bulk deletes and employee field clearing across every module, each record checked against its module\'s own permission and delete area',
+  RecentlyDeletedController: 'Recently deleted: restoring or deleting for good what a person deleted in any module',
   OrganizationController: 'Company structure',
   LegalentitiesController: 'Company structure (a second legal entity is the multi_entity module, enforced in OrganizationService)',
   BusinessunitsController: 'Company structure',
@@ -104,6 +115,7 @@ const PUBLIC_CHECKED_IN_SERVICE: Record<string, string> = {
   AssetsEmployeeController: 'signed, expiring links issued by a gated module',
   CustomFieldFilesController: 'signed, expiring links issued by a gated module',
   LearningFilesController: 'signed, expiring links issued by a gated module (learning)',
+  CertificateVerifyController: 'none (a certificate already issued by learning stays verifiable; random code, rate limited)',
   BillingWebhooksController: 'none (payment confirmations from Razorpay and Stripe, signed with the webhook secret)',
 };
 

@@ -120,14 +120,14 @@ async function waitPhase(p, want) {
     expect(notes.includes('Break') && notes.includes('Back from break'), `the break punches are recorded, got ${JSON.stringify(notes)}`);
     ok('employee checked in, took a break and checked out from Home; the punches are stored');
 
-    const cell = e.locator('[data-testid^="cal-"][data-status]:not([data-status=""])').first();
-    // On the first day of a month nothing is counted yet: the days with a status are in the month before.
-    await cell.waitFor({ timeout: 5000 }).catch(async () => {
-      await e.getByRole('link', { name: 'Previous month' }).first().click();
-      await e.waitForURL(/month=\d{4}-\d{2}/);
-    });
-    await cell.click();
-    await e.getByTestId('calendar-detail').waitFor();
+    // The attendance calendar on Home: today's cell carries today's tone and opens its detail panel.
+    const homeCal = e.getByTestId('home-attendance-calendar');
+    await homeCal.waitFor();
+    const todayCell = homeCal.locator('.ac-day.ac-today');
+    const tone = await todayCell.getAttribute('data-tone');
+    expect(tone && tone !== 'upcoming', `today's calendar cell shows how the day went, got ${tone}`);
+    await todayCell.click();
+    await homeCal.getByTestId('attendance-day-panel').waitFor();
     ok('clicking a calendar day opens its detail');
 
     // 2. A new course: live menu markers and the notice on the Learning page.
@@ -179,8 +179,10 @@ async function waitPhase(p, want) {
     ok('an Employee Workspace manager sees their own day; the workforce and organization views are refused');
 
     // Every level sees a notice on its menu tab and in the bell.
-    const everywhere = async (p, title) => {
-      await p.getByTestId('nav-unread-learning').waitFor({ timeout: 15000 });
+    // The Super Workspace manages only (Admin Control Centre): its menu has Learning management, not My learning, so
+    // its notice shows in the bell alone.
+    const everywhere = async (p, title, menuTab = true) => {
+      if (menuTab) await p.getByTestId('nav-unread-learning').waitFor({ timeout: 15000 });
       await inBell(p, title);
       await p.getByTestId('notification-count').waitFor();
     };
@@ -223,8 +225,8 @@ async function waitPhase(p, want) {
     await owner.getByTestId('organization-home').waitFor();
     expect(/Super Workspace/i.test(await owner.getByTestId('home-level').innerText()), 'the header names the Super Workspace level');
     await owner.getByTestId('org-alerts').waitFor();
-    await everywhere(owner, new RegExp(`Owner course ${run}`));
-    ok('Super Workspace sees the new notice on the Learning tab and in the bell');
+    await everywhere(owner, new RegExp(`Owner course ${run}`), false);
+    ok('Super Workspace sees the new notice in the bell');
     await owner.getByTestId(`ws-${ws.id}`).click();
     await owner.waitForURL((u) => u.searchParams.get('hrWorkspace') === ws.id);
     await owner.getByTestId('workforce-home').waitFor();

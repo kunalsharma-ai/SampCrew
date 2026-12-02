@@ -1,9 +1,10 @@
 'use client';
 import { Badge, Card, CardHeader, EmptyState, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { MessagesSquare } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { CYCLE_STATUS, CYCLE_TONE, FEEDBACK_STATUS, FEEDBACK_TONE, PART_STATUS } from '../talent/labels';
 import type { FeedbackListItem, ReviewListItem } from '../talent/types';
+import { PersonTags } from '@/components/person-tags';
 
 const TABS = [{ v: 'mine', l: 'My reviews' }, { v: 'team', l: 'Reviews I write' }, { v: 'feedback', l: 'Feedback asked of me' }];
 
@@ -25,7 +26,7 @@ export function ReviewsView({ view, items }: { view: 'mine' | 'team' | 'feedback
             <TBody>
               {(items as FeedbackListItem[]).map((f) => (
                 <TR key={f.id}>
-                  <TD className="font-medium">{f.employeeName}</TD>
+                  <TD className="font-medium">{f.employeeName}<PersonTags name={f.employeeName} className="ml-1.5" /></TD>
                   <TD className="text-fg-muted">{f.cycleName}</TD>
                   <TD><Badge tone={FEEDBACK_TONE[f.status] ?? 'neutral'} dot>{FEEDBACK_STATUS[f.status] ?? f.status}</Badge></TD>
                   <TD className="text-right"><Link className="text-[0.8125rem] font-medium text-accent hover:underline" href={`/reviews/feedback/${f.id}`}>{f.status === 'requested' && f.cycleStatus === 'active' ? 'Give feedback' : 'Open'}</Link></TD>
@@ -39,7 +40,7 @@ export function ReviewsView({ view, items }: { view: 'mine' | 'team' | 'feedback
             <TBody>
               {(items as ReviewListItem[]).map((r) => (
                 <TR key={r.id}>
-                  {view === 'team' && <TD className="font-medium">{r.employeeName}{r.excluded && <span className="ml-1 text-xs text-fg-muted">(left out)</span>}</TD>}
+                  {view === 'team' && <TD className="font-medium">{r.employeeName}<PersonTags name={r.employeeName} className="ml-1.5" />{r.excluded && <span className="ml-1 text-xs text-fg-muted">(left out)</span>}</TD>}
                   <TD>{r.cycleName}</TD>
                   <TD><Badge tone={CYCLE_TONE[r.cycleStatus] ?? 'neutral'} dot>{CYCLE_STATUS[r.cycleStatus] ?? r.cycleStatus}</Badge></TD>
                   <TD className="text-fg-muted">{r.selfReview ? PART_STATUS[r.selfStatus] : 'Not needed'}{r.selfStatus === 'pending' && r.selfDue ? ` · due ${r.selfDue}` : ''}</TD>

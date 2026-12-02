@@ -3,10 +3,11 @@ import { useFormRules } from '@/lib/form-rules';
 import { dateOfBirthError, dateOfBirthRange, phoneError } from '@crew/contracts';
 import { Alert, Badge, Button, Card, CardBody, CardHeader, DatePicker, Dialog, EmptyState, Field, Input, Select, StatusPill, Table, TBody, TD, TH, THead, TR, Textarea } from '@crew/ui';
 import { CheckCircle2, Circle, Download, Eye, FileText, Lock, Pencil, Upload } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useMfaRetry } from '@/components/mfa-step-up';
 import { DeleteRecordButton } from '@/components/delete-record-button';
+import { RoleTags } from '@/components/role-tags';
 import { AuthorityStatus } from '../../leave/authority-status';
 import { useState, useTransition, type ReactNode } from 'react';
 import type { ActionResult } from '@/lib/api';
@@ -16,6 +17,7 @@ import type { Department, Designation, Employee, EmployeeDocument, EmployeeProfi
 import {
   archiveDocumentAction, jobChangeAction, lifecycleAction, saveSensitiveAction, sensitiveAction, taskStatusAction, updateEmployeeAction, uploadDocumentAction,
 } from '../actions';
+import { PersonTags } from '@/components/person-tags';
 
 const humanize = (s: string) => s.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
 
@@ -126,7 +128,8 @@ export function OverviewTab({ e }: { e: EmployeeProfile }) {
             <Detail label="Probation ends">{e.probationEndDate}</Detail>
             <Detail label="Confirmed on">{e.confirmationDate}</Detail>
             <Detail label="Type">{humanize(e.employmentType)}</Detail>
-            <Detail label="Reports to">{e.managerEmployeeId ? <Link className="text-accent hover:underline" href={`/employees/${e.managerEmployeeId}`}>{e.managerName}</Link> : null}</Detail>
+            <Detail label="Reports to">{e.managerEmployeeId ? <span className="inline-flex flex-wrap items-center gap-1.5"><Link className="text-accent hover:underline" href={`/employees/${e.managerEmployeeId}`}>{e.managerName}</Link><RoleTags tags={e.managerRoleTags} size="xs" /></span> : null}</Detail>
+            <Detail label="HR manager">{e.hrManagerName ? <span className="inline-flex flex-wrap items-center gap-1.5">{e.hrManagerEmployeeId ? <Link className="text-accent hover:underline" href={`/employees/${e.hrManagerEmployeeId}`}>{e.hrManagerName}</Link> : e.hrManagerName}<RoleTags tags={e.hrManagerRoleTags} size="xs" /></span> : null}</Detail>
             {e.lastWorkingDay && <Detail label="Last working day">{e.lastWorkingDay}</Detail>}
           </dl>
         </CardBody>
@@ -153,16 +156,16 @@ export function OverviewTab({ e }: { e: EmployeeProfile }) {
         }}
       >
         {e.can.update && <>
-          <Field label={form.label('firstName', 'First name')} hint={form.hint('firstName')} required>{(p) => <Input {...p} name="firstName" placeholder={form.placeholder('firstName')} defaultValue={e.firstName} required />}</Field>
-          {form.show('lastName') && <Field label={form.label('lastName', 'Last name')} hint={form.hint('lastName')} required={form.required('lastName')}>{(p) => <Input {...p} name="lastName" placeholder={form.placeholder('lastName')} defaultValue={e.lastName} />}</Field>}
+          <Field help={form.help('firstName')} style={form.order('firstName')} label={form.label('firstName', 'First name')} hint={form.hint('firstName')} required>{(p) => <Input {...p} name="firstName" placeholder={form.placeholder('firstName')} defaultValue={e.firstName} required />}</Field>
+          {form.show('lastName') && <Field help={form.help('lastName')} style={form.order('lastName')} label={form.label('lastName', 'Last name')} hint={form.hint('lastName')} required={form.required('lastName')}>{(p) => <Input {...p} name="lastName" placeholder={form.placeholder('lastName')} defaultValue={e.lastName} />}</Field>}
         </>}
-        {form.show('preferredName') && <Field label={form.label('preferredName', 'Preferred name')} hint={form.hint('preferredName')} required={form.required('preferredName')}>{(p) => <Input {...p} name="preferredName" placeholder={form.placeholder('preferredName')} defaultValue={e.preferredName ?? ''} />}</Field>}
-        {e.can.update && form.show('workEmail') && <Field label={form.label('workEmail', 'Work email')} required={form.required('workEmail')} hint={form.hint('workEmail', 'Their company address, not a personal one')}>{(p) => <Input {...p} name="workEmail" type="email" autoComplete="off" placeholder={form.placeholder('workEmail')} defaultValue={e.workEmail ?? ''} />}</Field>}
-        {form.show('personalEmail') && <Field label={form.label('personalEmail', 'Personal email')} hint={form.hint('personalEmail')} required={form.required('personalEmail')}>{(p) => <Input {...p} name="personalEmail" type="email" autoComplete="off" placeholder={form.placeholder('personalEmail')} defaultValue={e.personalEmail ?? ''} />}</Field>}
-        {form.show('phone') && <Field label={form.label('phone', 'Phone')} required={form.required('phone')} hint={form.hint('phone', 'With the country code, such as +91 98201 23456')}>{(p) => <Input {...p} name="phone" type="tel" inputMode="tel" autoComplete="off" maxLength={40} placeholder={form.placeholder('phone')} defaultValue={e.phone ?? ''} />}</Field>}
+        {form.show('preferredName') && <Field help={form.help('preferredName')} style={form.order('preferredName')} label={form.label('preferredName', 'Preferred name')} hint={form.hint('preferredName')} required={form.required('preferredName')}>{(p) => <Input {...p} name="preferredName" placeholder={form.placeholder('preferredName')} defaultValue={e.preferredName ?? ''} />}</Field>}
+        {e.can.update && form.show('workEmail') && <Field help={form.help('workEmail')} style={form.order('workEmail')} label={form.label('workEmail', 'Work email')} required={form.required('workEmail')} hint={form.hint('workEmail', 'Their company address, not a personal one')}>{(p) => <Input {...p} name="workEmail" type="email" autoComplete="off" placeholder={form.placeholder('workEmail')} defaultValue={e.workEmail ?? ''} />}</Field>}
+        {form.show('personalEmail') && <Field help={form.help('personalEmail')} style={form.order('personalEmail')} label={form.label('personalEmail', 'Personal email')} hint={form.hint('personalEmail')} required={form.required('personalEmail')}>{(p) => <Input {...p} name="personalEmail" type="email" autoComplete="off" placeholder={form.placeholder('personalEmail')} defaultValue={e.personalEmail ?? ''} />}</Field>}
+        {form.show('phone') && <Field help={form.help('phone')} style={form.order('phone')} label={form.label('phone', 'Phone')} required={form.required('phone')} hint={form.hint('phone', 'With the country code, such as +91 98201 23456')}>{(p) => <Input {...p} name="phone" type="tel" inputMode="tel" autoComplete="off" maxLength={40} placeholder={form.placeholder('phone')} defaultValue={e.phone ?? ''} />}</Field>}
         {e.can.update && <>
-          {form.show('dateOfBirth') && <Field label={form.label('dateOfBirth', 'Date of birth')} required={form.required('dateOfBirth')} hint={form.hint('dateOfBirth', `At least 14 on the joining date, ${e.dateOfJoining}`)}>{(p) => <BirthDate {...p} joining={e.dateOfJoining} initial={e.dateOfBirth ?? ''} />}</Field>}
-          {form.show('gender') && <Field label={form.label('gender', 'Gender')} required={form.required('gender')} hint={form.hint('gender')}>
+          {form.show('dateOfBirth') && <Field help={form.help('dateOfBirth')} style={form.order('dateOfBirth')} label={form.label('dateOfBirth', 'Date of birth')} required={form.required('dateOfBirth')} hint={form.hint('dateOfBirth', `At least 14 on the joining date, ${e.dateOfJoining}`)}>{(p) => <BirthDate {...p} joining={e.dateOfJoining} initial={e.dateOfBirth ?? ''} />}</Field>}
+          {form.show('gender') && <Field help={form.help('gender')} style={form.order('gender')} label={form.label('gender', 'Gender')} required={form.required('gender')} hint={form.hint('gender')}>
             {(p) => (
               <Select {...p} name="gender" defaultValue={e.gender ?? ''}>
                 <option value="">Not recorded</option><option value="female">Female</option><option value="male">Male</option><option value="non_binary">Non-binary</option><option value="undisclosed">Prefer not to say</option>
@@ -312,7 +315,7 @@ export function JobTab({ e, history, reports, departments, entities, locations, 
           <CardHeader title={`Direct reports (${reports.length})`} />
           <CardBody>
             {reports.length ? (
-              <ul className="grid gap-2">{reports.map((r) => <li key={r.id}><Link className="text-sm text-accent hover:underline" href={`/employees/${r.id}`}>{r.displayName}</Link> <span className="text-xs text-fg-subtle">{r.designationName}</span></li>)}</ul>
+              <ul className="grid gap-2">{reports.map((r) => <li key={r.id}><Link className="text-sm text-accent hover:underline" href={`/employees/${r.id}`}>{r.displayName}</Link><PersonTags employeeId={r.id} name={r.displayName} className="ml-1.5" /> <span className="text-xs text-fg-subtle">{r.designationName}</span></li>)}</ul>
             ) : <p className="text-sm text-fg-subtle">No one reports to {e.displayName}.</p>}
           </CardBody>
         </Card>
@@ -579,7 +582,7 @@ export function TaskList({ tasks, showEmployee }: { tasks: OnboardingTask[]; sho
             <div className="min-w-0 flex-1">
               <div className={`text-sm ${t.status !== 'open' ? 'text-fg-subtle line-through' : 'font-medium'}`}>{t.title}</div>
               <div className="text-xs text-fg-subtle">
-                {showEmployee && <><Link className="text-accent hover:underline" href={`/employees/${t.employeeId}?tab=onboarding`}>{t.employeeName}</Link> · </>}
+                {showEmployee && <><Link className="text-accent hover:underline" href={`/employees/${t.employeeId}?tab=onboarding`}>{t.employeeName}<PersonTags employeeId={t.employeeId} name={t.employeeName} className="ml-1.5" /></Link> · </>}
                 {OWNER_LABEL[t.owner]}{t.assigneeName ? ` (${t.assigneeName})` : t.owner === 'it' ? ' queue' : ''}
                 {t.dueOn && <> · due {t.dueOn}</>}
                 {t.completedBy && <> · done by {t.completedBy}</>}

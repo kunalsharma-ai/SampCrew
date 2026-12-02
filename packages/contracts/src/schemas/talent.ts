@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { SURVEY_QUESTION_KINDS } from '../talent-math';
+import { formExtrasInput } from '../form-extras';
 import { isoDate } from './people';
 
 const decimal = z.string().trim().regex(/^-?\d{1,12}(\.\d{1,2})?$/, 'Use a number such as 40 or 12.5');
@@ -24,11 +25,14 @@ export const goalInput = z
     employeeId: z.uuid().optional(),
     parentGoalId: z.uuid().nullable().optional(),
     title: text(3, 200),
-    description: z.string().trim().max(2000).default(''),
+    /** Left out when the field is hidden in Form management: a new goal gets none, an edited goal keeps its own. */
+    description: z.string().trim().max(2000).optional(),
     periodStart: isoDate,
     periodEnd: isoDate,
-    weight: z.number().int().min(0).max(100).default(0),
+    weight: z.number().int().min(0).max(100).optional(),
     keyResults: z.array(keyResultInput).max(10).default([]),
+    /** Values for the fields the Super Workspace added to the goal form in Form management. */
+    formExtras: formExtrasInput,
   })
   .refine((v) => v.periodEnd >= v.periodStart, { message: 'The end date must be on or after the start date', path: ['periodEnd'] })
   .refine((v) => v.keyResults.every((k) => Number(k.startValue) !== Number(k.targetValue)), { message: 'A target must differ from its starting value', path: ['keyResults'] });

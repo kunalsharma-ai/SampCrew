@@ -1,11 +1,12 @@
 import { BLOCK_LABEL, type BlockKind } from '@crew/contracts';
 import { Badge, Card, CardHeader, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import { dateLabel, DueLabel, LearnerStatusBadge, ProgressBar, SubmissionBadge } from '../../../labels';
 import type { EnrolmentDetail } from '../../../types';
 import { DeleteRecordButton } from '@/components/delete-record-button';
+import { PersonTags } from '@/components/person-tags';
 
 export const metadata: Metadata = { title: 'Learning progress' };
 
@@ -19,7 +20,7 @@ export default async function EnrolmentPage({ params }: { params: Promise<{ id: 
         <div className="grid gap-3 p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-lg font-semibold"><Link href={`/learning/manage/learners/${d.employeeId}`} className="hover:underline">{d.employeeName}</Link> · {d.moduleTitle}</h2>
+              <h2 className="text-lg font-semibold"><Link href={`/learning/manage/learners/${d.employeeId}`} className="hover:underline">{d.employeeName}<PersonTags employeeId={d.employeeId} name={d.employeeName} className="ml-1.5" /></Link> · {d.moduleTitle}</h2>
               <p className="text-xs text-fg-muted">{[d.employeeCode, d.hrWorkspace ?? 'Central group', d.department, `Version ${d.version}`].filter(Boolean).join(' · ')}</p>
             </div>
             <div className="flex items-center gap-2"><DeleteRecordButton kind="learning-enrolment" id={id} name={`${d.employeeName} · ${d.moduleTitle}`} after="/learning/manage" /><LearnerStatusBadge status={d.status} />{d.scorePercent !== null && <Badge tone="neutral">Score {d.scorePercent}%</Badge>}</div>

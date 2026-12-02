@@ -1,13 +1,14 @@
 import { Badge, Card, CardBody, CardHeader, EmptyState, PageHeader, StatusPill, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { FileText } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import type { LeaveRequest, Me } from '@/lib/types';
 import { AuthorityStatus } from '../../authority-status';
 import { policyLines } from '../../manage/policy-text';
 import { CancelRequest } from './cancel';
 import { DeleteRecordButton } from '@/components/delete-record-button';
+import { PersonTags } from '@/components/person-tags';
 
 export const metadata: Metadata = { title: 'Leave application' };
 
@@ -56,7 +57,7 @@ export default async function LeaveRequestPage({ params }: { params: Promise<{ i
           <Card>
             <CardHeader title="Application" />
             <CardBody className="grid gap-2 text-sm sm:grid-cols-2">
-              <div><span className="text-fg-muted">Employee:</span> {r.employeeName} ({r.employeeCode}){r.hrWorkspaceName ? ` · ${r.hrWorkspaceName}` : ''}</div>
+              <div><span className="text-fg-muted">Employee:</span> {r.employeeName}<PersonTags employeeId={r.employeeId} name={r.employeeName} className="ml-1.5" /> ({r.employeeCode}){r.hrWorkspaceName ? ` · ${r.hrWorkspaceName}` : ''}</div>
               <div><span className="text-fg-muted">Leave type:</span> {r.leaveTypeName} <Badge>{r.leaveTypeCode}</Badge>{r.leaveTypeActive === false && <Badge tone="warning" className="ml-1">Now inactive</Badge>}</div>
               <div><span className="text-fg-muted">Dates:</span> {dates}{r.startHalf === 'second_half' ? ', from the second half' : ''}{r.endHalf === 'first_half' ? ', until the first half' : ''}</div>
               <div><span className="text-fg-muted">Days:</span> {r.days}</div>

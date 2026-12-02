@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { formExtrasInput } from '../form-extras';
 import { isoDate } from './people';
 
 const money = z.string().trim().regex(/^\d{1,12}(\.\d{1,2})?$/, 'Use an amount such as 25000 or 25000.50');
@@ -162,7 +163,10 @@ export const expenseClaimInput = z.object({
   categoryId: z.uuid(),
   spentOn: isoDate,
   amount: money.refine((v) => Number(v) > 0, 'Enter an amount above zero'),
-  description: z.string().trim().min(3).max(500),
+  /** Asked unless deleted or made optional in Form management (1 December 2026); the category name when left out. */
+  description: z.string().trim().min(3).max(500).optional(),
+  /** Values of fields added to the expense claim form in Form management (JSON text in a multipart form). */
+  formExtras: z.preprocess((v) => { if (typeof v !== 'string') return v; try { return JSON.parse(v); } catch { return v; } }, formExtrasInput),
 });
 export const RECEIPT_TYPES = ['application/pdf', 'image/jpeg', 'image/png'] as const;
 export const RECEIPT_MAX_BYTES = 5 * 1024 * 1024;

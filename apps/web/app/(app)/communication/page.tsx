@@ -1,13 +1,14 @@
 import { Badge, Card, CardBody, CardHeader, EmptyState, PageHeader, Stat, buttonClass } from '@crew/ui';
 import { Inbox, Mail, MessagesSquare, Send } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { redirect } from 'next/navigation';
 import { load } from '@/lib/api';
 import { can } from '@/lib/nav';
 import type { Me } from '@/lib/types';
 import { CommTabs } from './comm-tabs';
 import { EMAIL_STATUS_LABEL, EMAIL_STATUS_TONE, type ConversationList, type Dashboard } from './types';
+import { PersonTags } from '@/components/person-tags';
 
 export const metadata: Metadata = { title: 'Communication' };
 
@@ -40,7 +41,7 @@ export default async function CommunicationPage() {
                 {d.waiting.map((w) => (
                   <li key={w.conversationId}>
                     <Link href={`/communication/chat/${w.conversationId}`} className="flex items-start justify-between gap-3 rounded-lg border border-border px-3 py-2 hover:bg-bg-subtle">
-                      <span className="min-w-0"><span className="block text-[0.8125rem] font-semibold">{w.employeeName}</span><span className="block truncate text-xs text-fg-muted">{w.preview}</span></span>
+                      <span className="min-w-0"><span className="block text-[0.8125rem] font-semibold">{w.employeeName}<PersonTags name={w.employeeName} className="ml-1.5" /></span><span className="block truncate text-xs text-fg-muted">{w.preview}</span></span>
                       <span className="shrink-0 text-[0.6875rem] text-fg-subtle" suppressHydrationWarning>{when(w.at)}</span>
                     </Link>
                   </li>

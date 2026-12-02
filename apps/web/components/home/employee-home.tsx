@@ -1,51 +1,26 @@
 'use client';
-import { myDayGreeting, unverifiedReason, type EmployeeHome, type GreetingMood, type HomeCalendarDay } from '@crew/contracts';
+import { ANNOUNCEMENT_THEME_SPECS, deepen, designedCard, myDayGreeting, unverifiedReason, type AnnouncementTheme, type AttendanceCalendarMonth, type DashboardDesign, type EmployeeHome, type GreetingMood, type HomeCalendarDay } from '@crew/contracts';
+import { AttendanceCalendar as NewAttendanceCalendar } from '@/components/attendance-calendar/attendance-calendar';
 import { Alert, Badge, Button, Card, CardHeader, cn, type Tone } from '@crew/ui';
 import {
   AlarmClock, CalendarCheck2, CalendarDays, CalendarOff, ChevronLeft, ChevronRight, CircleDot, Clock3, Coffee, GraduationCap, Home as HomeIcon, LogIn, LogOut,
   Medal, Megaphone, PartyPopper, Plane, Star, TimerReset, TriangleAlert, Trophy, UserCheck, UserX, Sunrise, CircleCheckBig, BellRing, Moon, Sparkles,
 } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
+import { bannerStyle } from '@/components/announcements/post';
 import { ExportDialogButton } from '@/app/(app)/attendance/export-dialog';
-import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState, useTransition, type ReactNode } from 'react';
-import { punchAction } from '@/app/(app)/attendance/actions';
-import { punchLocation } from '@/lib/locate';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { punch as punchNow, useAttendanceToday } from '@/lib/attendance-live';
+import { BREAK_NOTE, startsBreak, tally } from '@/lib/attendance-day';
+import { DayTracker } from '@/components/attendance/day-tracker';
 import { hm } from '@/lib/time';
 import { serverNow, syncServerClock, useServerNow } from '@/lib/server-clock';
 import type { AttendanceToday, LeaveBalance, MyCalendar, MyRewards } from '@/lib/types';
 import { ActionCenter, Empty, MoodOrb, MoodStrip, Progress, relative, SectionError, shortDate, StatCard, type MoodCount } from './ui';
+import { PersonTags } from '@/components/person-tags';
 
 const toMin = (t: string) => { const [h, m] = t.split(':').map(Number); return (h ?? 0) * 60 + (m ?? 0); };
-/** The punch note that marks a check-out as the start of a break (the next check-in ends it). */
-export const BREAK_NOTE = 'Break';
-
-/** Worked and break minutes from today's punches, counting an open check-in (or break) up to now. */
-export function tally(punches: AttendanceToday['punches'], now: number) {
-  let worked = 0;
-  let breaks = 0;
-  let inAt: number | null = null;
-  let outAt: number | null = null;
-  for (const p of punches) {
-    const at = Date.parse(p.at);
-    if (p.direction === 'in') {
-      if (outAt !== null) breaks += at - outAt;
-      inAt = at;
-      outAt = null;
-    } else if (inAt !== null) {
-      worked += at - inAt;
-      inAt = null;
-      outAt = at;
-    }
-  }
-  const open = inAt !== null;
-  if (inAt !== null) worked += now - inAt;
-  const last = punches.at(-1);
-  const onBreak = !open && last?.direction === 'out' && last.note === BREAK_NOTE;
-  if (onBreak && outAt !== null) breaks += now - outAt;
-  const lastOut = [...punches].reverse().find((p) => p.direction === 'out' && p.note !== BREAK_NOTE)?.at ?? null;
-  return { worked: Math.max(0, Math.round(worked / 60000)), breaks: Math.round(breaks / 60000), open, onBreak, firstIn: punches.find((p) => p.direction === 'in')?.at ?? null, lastOut: open || onBreak ? null : lastOut };
-}
+export { BREAK_NOTE, tally } from '@/lib/attendance-day';
 
 type Phase = 'not_in' | 'working' | 'on_break' | 'done';
 
@@ -79,7 +54,7 @@ function breakTimes(punches: AttendanceToday['punches']) {
   let start: string | null = null;
   let end: string | null = null;
   punches.forEach((p, i) => {
-    if (p.direction === 'out' && p.note === BREAK_NOTE) {
+    if (startsBreak(p)) {
       start = p.at;
       end = punches.slice(i + 1).find((q) => q.direction === 'in')?.at ?? null;
     }
@@ -92,12 +67,14 @@ function breakTimes(punches: AttendanceToday['punches']) {
  * clock in the organization's time zone, four animated cards for check in, break in, break out and check out, and the
  * day's summary. The button the person needs now is the one that glows.
  */
-export function AttendanceHero({ today, renderedAt, firstName = '' }: { today: AttendanceToday; renderedAt: number; firstName?: string }) {
-  const router = useRouter();
+export function AttendanceHero({ today: rendered, renderedAt, firstName = '' }: { today: AttendanceToday; renderedAt: number; firstName?: string }) {
+  // The shared reading: a punch from here, the top bar or another card shows at once everywhere.
+  const { today: live, saving } = useAttendanceToday(rendered);
+  const today = live ?? rendered;
   // A fresh server reading with today's attendance sets the page clock before it starts ticking.
-  useEffect(() => { if (today.serverTime) syncServerClock(today.serverTime); }, [today.serverTime]);
-  const now = useServerNow(today.serverTime ?? renderedAt, 1000);
-  const [pending, start] = useTransition();
+  useEffect(() => { if (rendered.serverTime) syncServerClock(rendered.serverTime); }, [rendered.serverTime]);
+  const now = useServerNow(rendered.serverTime ?? renderedAt, 1000);
+  const pending = Boolean(saving);
   const [notice, setNotice] = useState<{ tone: Tone; text: string } | null>(null);
   const tz = today.timeZone;
   const t = tally(today.punches, now);
@@ -133,26 +110,19 @@ export function AttendanceHero({ today, renderedAt, firstName = '' }: { today: A
   const face = early ? '😕' : MOOD_FACE[greeting.mood];
   const faceLabel = early ? 'Concerned: you left early' : greeting.mood === 'late' ? 'Worried: you came in late' : greeting.mood === 'reminder' ? 'Worried: you have not checked in' : 'Your mood today';
 
-  const punch = (direction: 'in' | 'out', note?: string, done?: string) => start(async () => {
+  const punch = async (direction: 'in' | 'out', note?: string, done?: string) => {
     setNotice(null);
-    const { where, refused } = await punchLocation(today);
-    const fix = where;
-    if (refused) {
-      setNotice({ tone: 'danger', text: refused });
-      return;
-    }
-    const r = await punchAction({ ...where, direction, ...(note ? { note } : {}) });
-    if (!r.ok) setNotice({ tone: 'danger', text: r.message });
+    const r = await punchNow(direction, note);
+    const fix = r.where ?? {};
+    if (!r.ok) setNotice({ tone: 'danger', text: r.message ?? 'The punch was not saved.' });
     else {
-      const pz = r.data!.punch;
+      const pz = r.punch!;
       const outside = pz.geofence === 'outside' && !pz.workZone;
       const where = pz.workZone === 'office' ? ` at ${pz.place ?? 'the office'}` : pz.workZone === 'remote' ? ', away from the office' : '';
       const unverified = pz.workZone === 'unverified';
       setNotice({ tone: outside || unverified ? 'warning' : 'success', text: `${done ?? (direction === 'in' ? 'Checked in' : 'Checked out')}${where} at ${clock(new Date(serverNow()).toISOString())}.${outside ? ' You appear to be away from your workplace; this is recorded.' : ''}${unverified ? ` ${unverifiedReason(fix.locationStatus === 'ok' ? 'poor_accuracy' : fix.locationStatus === 'denied' ? 'denied' : fix.locationStatus ? 'unavailable' : 'no_location', { accuracyM: fix.accuracyM ?? null, maxAccuracyM: today.workMode?.maxAccuracyM ?? null })} Until then today waits for verification.` : ''}` });
-      window.dispatchEvent(new Event('crew:punched')); // the top bar's check-in button follows
-      router.refresh();
     }
-  });
+  };
 
   const PHASE_LABEL: Record<Phase, string> = { not_in: off ? (today.holidayName ?? 'Weekly off') : 'Not checked in', working: 'Working', on_break: 'On a break', done: 'Checked out' };
   const cards: { key: string; title: string; time: string; icon: typeof LogIn; color: string; done: boolean; action: ReactNode }[] = [
@@ -179,37 +149,37 @@ export function AttendanceHero({ today, renderedAt, firstName = '' }: { today: A
   return (
     <section className="grid gap-4" data-testid="attendance-hero" aria-label="Today">
       {/* Greeting and live clock */}
-      <div className="md-rise relative overflow-hidden rounded-3xl p-5 text-white shadow-pop sm:p-6" style={{ background: `linear-gradient(135deg, ${tone.from}, ${tone.to})` }} data-testid="my-day-greeting" data-mood={greeting.mood}>
-        <span aria-hidden className="md-float absolute -right-12 -top-16 size-56 rounded-full bg-white/15 blur-2xl" />
-        <span aria-hidden className="absolute -bottom-20 left-1/3 size-48 rounded-full blur-3xl" style={{ background: `${tone.accent}55` }} />
+      <div className="md-rise relative overflow-hidden rounded-3xl p-5 text-white shadow-pop sm:p-6" style={{ background: `linear-gradient(135deg, ${deepen(tone.from, 6)}, ${deepen(tone.to, 6)})` }} data-testid="my-day-greeting" data-mood={greeting.mood}>
+        <span aria-hidden className="md-float absolute -right-12 -top-16 size-56 rounded-full bg-white/10 blur-2xl" />
+        <span aria-hidden className="absolute -bottom-20 left-1/3 size-48 rounded-full blur-3xl" style={{ background: `${deepen(tone.accent)}55` }} />
         <div className="relative grid gap-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
           <div className="min-w-0">
-            <p className="text-sm font-medium text-white/85" data-testid="greeting-salutation">{greeting.salutation}</p>
+            <p className="text-sm font-medium text-white/95" data-testid="greeting-salutation">{greeting.salutation}</p>
             <h2 className="mt-1 flex items-start gap-2 text-2xl font-bold leading-tight tracking-tight sm:text-[1.75rem]" data-testid="greeting-headline">
-              <span className="md-float mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl bg-white/20 backdrop-blur"><MoodIcon className="size-5" aria-hidden /></span>
+              <span className="md-float mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl bg-black/20 backdrop-blur"><MoodIcon className="size-5" aria-hidden /></span>
               <span>{greeting.headline}</span>
             </h2>
             <p className="mt-2 max-w-xl text-[0.875rem] text-white/90" data-testid="greeting-message">{greeting.message}</p>
             <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-              {greeting.badge && <span className="rounded-full bg-white/20 px-2.5 py-1 font-semibold backdrop-blur" data-testid="greeting-badge">{greeting.badge}</span>}
+              {greeting.badge && <span className="rounded-full bg-black/20 px-2.5 py-1 font-semibold backdrop-blur" data-testid="greeting-badge">{greeting.badge}</span>}
               <span className="inline-flex items-center gap-1.5 rounded-full bg-black/15 px-2.5 py-1 font-semibold" data-testid="attendance-phase" data-phase={phase}>
                 <span className={cn('size-2 rounded-full bg-white', phase === 'working' && 'animate-pulse')} aria-hidden />{PHASE_LABEL[phase]}
               </span>
-              {today.shift ? <span className="text-white/80">{today.shift.name}: {today.shift.start} to {today.shift.end}{today.shift.graceLateMinutes ? `, ${today.shift.graceLateMinutes} min grace` : ''}</span> : <span className="text-white/80">No shift set, 8 hours expected</span>}
-              {early && <span className="rounded-full bg-white/20 px-2 py-0.5 font-semibold">Left {hm(day!.earlyLeaveMinutes)} early</span>}
-              {missing && <span className="rounded-full bg-white/20 px-2 py-0.5 font-semibold">Missing punch</span>}
+              {today.shift ? <span className="text-white/95">{today.shift.name}: {today.shift.start} to {today.shift.end}{today.shift.graceLateMinutes ? `, ${today.shift.graceLateMinutes} min grace` : ''}</span> : <span className="text-white/95">No shift set, 8 hours expected</span>}
+              {early && <span className="rounded-full bg-black/20 px-2 py-0.5 font-semibold">Left {hm(day!.earlyLeaveMinutes)} early</span>}
+              {missing && <span className="rounded-full bg-black/20 px-2 py-0.5 font-semibold">Missing punch</span>}
             </div>
           </div>
           <div className="flex items-center gap-4">
           <MoodOrb emoji={face} color={tone.accent} size={88} worry={early || greeting.mood === 'late' || greeting.mood === 'reminder'} label={faceLabel} className="hidden sm:grid" />
-          <div className="rounded-2xl bg-white/12 px-5 py-4 text-center ring-1 ring-white/25 backdrop-blur lg:min-w-64" data-testid="live-clock" aria-label={`Time now ${part('hour')}:${part('minute')} ${part('dayPeriod')}`}>
+          <div className="rounded-2xl bg-black/15 px-5 py-4 text-center ring-1 ring-white/25 backdrop-blur lg:min-w-64" data-testid="live-clock" aria-label={`Time now ${part('hour')}:${part('minute')} ${part('dayPeriod')}`}>
             <div className="flex items-baseline justify-center gap-1 font-bold tabular tracking-tight">
               <span className="text-4xl sm:text-5xl">{part('hour')}<span className="md-tick">:</span>{part('minute')}</span>
-              <span className="text-xl text-white/85 sm:text-2xl">:{part('second')}</span>
-              <span className="ml-1 text-sm font-semibold text-white/85">{part('dayPeriod')}</span>
+              <span className="text-xl text-white/95 sm:text-2xl">:{part('second')}</span>
+              <span className="ml-1 text-sm font-semibold text-white/95">{part('dayPeriod')}</span>
             </div>
             <div className="mt-1 text-[0.8125rem] font-medium text-white/90" data-testid="clock-date">{dateLine}</div>
-            <div className="text-[0.6875rem] text-white/70">{tz.replaceAll('_', ' ')}</div>
+            <div className="text-[0.6875rem] text-white/90">{tz.replaceAll('_', ' ')}</div>
           </div>
           </div>
         </div>
@@ -236,6 +206,9 @@ export function AttendanceHero({ today, renderedAt, firstName = '' }: { today: A
         })}
       </div>
       {!canPunch && <p className="text-sm text-fg-muted">{today.locked ? 'This day is locked by HR.' : 'Web check-in is off; use the mobile app or the site kiosk.'}</p>}
+
+      {/* Shift done and breaks taken, in bold (1 December 2026) */}
+      {today.dayType === 'working' || today.punches.length ? <DayTracker today={today} now={now} /> : null}
 
       {/* The day's summary */}
       <Card className="md-rise overflow-hidden" data-testid="daily-summary">
@@ -304,7 +277,7 @@ export function dayKey(d: HomeCalendarDay): string | null {
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 /** Month calendar of the person's own attendance; a day opens its detail. */
-export function AttendanceCalendar({ home, events }: { home: EmployeeHome; events?: MyCalendar | null }) {
+export function AttendanceCalendar({ home, events, title: cardTitle = 'Attendance calendar' }: { home: EmployeeHome; events?: MyCalendar | null; title?: string }) {
   const eventsOn = new Map((events?.month === home.month ? events.days : []).map((d) => [d.date, d.events]));
   const a = home.attendance!;
   const [selected, setSelected] = useState(home.today.startsWith(home.month) ? home.today : a.days[0]!.date);
@@ -320,7 +293,7 @@ export function AttendanceCalendar({ home, events }: { home: EmployeeHome; event
   return (
     <Card data-testid="attendance-calendar">
       <CardHeader
-        title="Attendance calendar"
+        title={cardTitle}
         description="Each day as it was counted, with holidays, leave and deadlines. Pick a day for its times."
         action={
           <div className="flex items-center gap-1">
@@ -401,7 +374,7 @@ export function AttendanceCalendar({ home, events }: { home: EmployeeHome; event
   );
 }
 
-export function MonthSummary({ home }: { home: EmployeeHome }) {
+export function MonthSummary({ home, title = 'This month' }: { home: EmployeeHome; title?: string }) {
   const s = home.attendance!.summary;
   const counted = s.present + s.absent + s.halfDay + s.missingPunch;
   const items: [string, number, typeof UserCheck, string][] = [
@@ -414,7 +387,7 @@ export function MonthSummary({ home }: { home: EmployeeHome }) {
   ];
   return (
     <Card data-testid="month-summary">
-      <CardHeader title="This month" href="/attendance" linkAs={Link} description={`${hm(s.workedMinutes) === '—' ? '0h' : hm(s.workedMinutes)} worked over ${counted} counted day${counted === 1 ? '' : 's'}`} action={<Link className="text-xs font-medium text-accent hover:underline" href="/attendance">Details</Link>} />
+      <CardHeader title={title} href="/attendance" linkAs={Link} description={`${hm(s.workedMinutes) === '—' ? '0h' : hm(s.workedMinutes)} worked over ${counted} counted day${counted === 1 ? '' : 's'}`} action={<Link className="text-xs font-medium text-accent hover:underline" href="/attendance">Details</Link>} />
       <ul className="grid grid-cols-1 gap-2 px-5 pb-5">
         {items.map(([label, n, I, tone]) => (
           <li key={label} className="flex items-center gap-3">
@@ -454,12 +427,12 @@ export function TodayStatus({ home, today }: { home: EmployeeHome; today: Attend
   );
 }
 
-export function LeaveCard({ home, balances }: { home: EmployeeHome; balances: LeaveBalance[] | null }) {
+export function LeaveCard({ home, balances, title = 'Leave' }: { home: EmployeeHome; balances: LeaveBalance[] | null; title?: string }) {
   const l = home.leave;
   const shown = (balances ?? []).filter((b) => b.kind !== 'wfh').slice(0, 4);
   return (
     <Card data-testid="leave-card">
-      <CardHeader title="Leave" href="/leave" linkAs={Link} description="Balance, requests waiting and leave coming up." action={<Link href="/leave/apply" className="inline-flex h-8 items-center rounded-md bg-accent px-3 text-xs font-semibold text-accent-fg hover:opacity-90" data-testid="apply-leave">Apply leave</Link>} />
+      <CardHeader title={title} href="/leave" linkAs={Link} description="Balance, requests waiting and leave coming up." action={<Link href="/leave/apply" className="inline-flex h-8 items-center rounded-md bg-accent px-3 text-xs font-semibold text-accent-fg hover:opacity-90" data-testid="apply-leave">Apply leave</Link>} />
       <div className="grid grid-cols-1 gap-4 px-5 pb-5">
         {shown.length > 0 ? (
           <ul className="grid grid-cols-1 gap-2">
@@ -489,10 +462,10 @@ export function LeaveCard({ home, balances }: { home: EmployeeHome; balances: Le
   );
 }
 
-export function LearningCard({ learning }: { learning: NonNullable<EmployeeHome['learning']> }) {
+export function LearningCard({ learning, title = 'My learning' }: { learning: NonNullable<EmployeeHome['learning']>; title?: string }) {
   return (
     <Card data-testid="learning-card">
-      <CardHeader title="My learning" href="/learning" linkAs={Link} description={learning.completion === null ? 'Nothing assigned yet.' : `${learning.completed} completed, ${learning.inProgress} in progress, ${learning.assigned} not started`} action={<Link className="text-xs font-medium text-accent hover:underline" href="/learning">All learning</Link>} />
+      <CardHeader title={title} href="/learning" linkAs={Link} description={learning.completion === null ? 'Nothing assigned yet.' : `${learning.completed} completed, ${learning.inProgress} in progress, ${learning.assigned} not started`} action={<Link className="text-xs font-medium text-accent hover:underline" href="/learning">All learning</Link>} />
       <div className="grid grid-cols-1 gap-3 px-5 pb-5">
         {learning.items.length === 0 ? <Empty icon={<GraduationCap className="size-5" />} title="No courses waiting" text="New learning shows here when it is assigned." /> : learning.items.map((i) => {
           const value = i.progress ?? (i.status === 'in_progress' ? 50 : 0);
@@ -515,11 +488,11 @@ export function LearningCard({ learning }: { learning: NonNullable<EmployeeHome[
 const REWARD_ICON = { trophy: Trophy, medal: Medal, star: Star, clock: Clock3 } as const;
 const REWARD_STATUS: Record<string, [string, Tone]> = { earned: ['Earned', 'success'], on_track: ['On track', 'accent'], missed: ['Missed this month', 'danger'], not_eligible: ['Not counted', 'neutral'] };
 
-export function Rewards({ rewards }: { rewards: MyRewards }) {
+export function Rewards({ rewards, title = 'Attendance rewards' }: { rewards: MyRewards; title?: string }) {
   if (!rewards.rewards.length) return null;
   return (
     <Card>
-      <CardHeader title="Attendance rewards" href="/attendance" linkAs={Link} description="Set by HR. Holidays and weekly offs never count, and sick leave does not break a reward." />
+      <CardHeader title={title} href="/attendance" linkAs={Link} description="Set by HR. Holidays and weekly offs never count, and sick leave does not break a reward." />
       <ul className="grid grid-cols-1 gap-3 px-5 pb-5">
         {rewards.rewards.map((r) => {
           const Icon = REWARD_ICON[r.icon] ?? Trophy;
@@ -527,7 +500,7 @@ export function Rewards({ rewards }: { rewards: MyRewards }) {
           const pct = r.total ? Math.round((r.done / r.total) * 100) : 0;
           return (
             <li key={r.id} className="flex items-center gap-3" data-testid={`reward-${r.kind}`}>
-              <span className={cn('grid size-10 shrink-0 place-items-center rounded-xl', r.status === 'earned' ? 'bg-success text-white' : r.status === 'missed' ? 'bg-bg-subtle text-fg-subtle' : 'bg-accent/15 text-accent')}><Icon className="size-5" aria-hidden /></span>
+              <span className={cn('grid size-10 shrink-0 place-items-center rounded-xl', r.status === 'earned' ? 'bg-success text-on-success' : r.status === 'missed' ? 'bg-bg-subtle text-fg-subtle' : 'bg-accent/15 text-accent')}><Icon className="size-5" aria-hidden /></span>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2"><span className="font-medium">{r.name}</span><Badge tone={tone}>{label}</Badge>{r.payout && <span className="text-xs font-medium text-success" data-testid="reward-payout">Wins {r.payout}</span>}</div>
                 <div className="truncate text-xs text-fg-muted">{r.reason ?? r.description ?? ''}{!r.reason && r.total ? ` ${r.done} of ${r.total} working days so far.` : ''}</div>
@@ -551,11 +524,15 @@ export function AnnouncementsCard({ a }: { a: NonNullable<EmployeeHome['announce
         <ul className="divide-y divide-border border-t border-border">
           {a.items.map((n) => (
             <li key={n.id}>
-              <Link href="/announcements" className="flex gap-3 px-5 py-2.5 hover:bg-bg-subtle">
-                <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', n.read ? 'bg-transparent' : 'bg-accent')} aria-hidden />
+              <Link href={`/announcements/${n.id}`} className="flex gap-3 px-5 py-2.5 hover:bg-bg-subtle">
+                <span className="relative grid size-9 shrink-0 place-items-center rounded-lg text-base" style={bannerStyle((n.theme ?? 'none') as AnnouncementTheme)} aria-hidden>
+                  {ANNOUNCEMENT_THEME_SPECS[(n.theme ?? 'none') as AnnouncementTheme]?.motif ?? '📣'}
+                  {!n.read && <span className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-accent ring-2 ring-surface" />}
+                </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2"><span className={cn('truncate text-[0.8125rem]', !n.read && 'font-semibold')}>{n.title}</span>{n.priority !== 'normal' && n.priority !== 'low' && <Badge tone={PRIORITY_TONE[n.priority]}>{n.priority === 'urgent' ? 'Urgent' : 'Important'}</Badge>}{n.needsAck && <Badge tone="accent">Acknowledge</Badge>}</span>
-                  <span className="block truncate text-[0.6875rem] text-fg-subtle" suppressHydrationWarning>{n.author ? `From ${n.author}${n.authorLevel ? `, ${n.authorLevel}` : ''}` : 'From HR'} · {relative(n.publishedAt)}{n.read ? '' : ' · Unread'}</span>
+                  {n.summary && <span className="block truncate text-[0.75rem] text-fg-muted">{n.summary}</span>}
+                  <span className="block truncate text-[0.6875rem] text-fg-subtle" suppressHydrationWarning>{n.author ? <>From {n.author}<PersonTags name={n.author} max={1} className="mx-1" />{n.authorLevel ? `, ${n.authorLevel}` : ''}</> : 'From HR'} · {relative(n.publishedAt)}{n.read ? '' : ' · Unread'}</span>
                 </span>
               </Link>
             </li>
@@ -566,10 +543,10 @@ export function AnnouncementsCard({ a }: { a: NonNullable<EmployeeHome['announce
   );
 }
 
-export function ActivityCard({ items }: { items: EmployeeHome['activity'] }) {
+export function ActivityCard({ items, title = 'Recent activity' }: { items: EmployeeHome['activity']; title?: string }) {
   return (
     <Card data-testid="activity-card">
-      <CardHeader title="Recent activity" href="/activity" linkAs={Link} description="What you did in SampCrew lately." />
+      <CardHeader title={title} href="/activity" linkAs={Link} description="What you did in SampCrew lately." />
       {items.length === 0 ? <Empty icon={<CalendarDays className="size-5" />} title="Nothing yet" text="Check-ins, leave and learning show here." /> : (
         <ol className="relative mx-5 mb-5 grid gap-3 border-l border-border pl-4">
           {items.map((x, i) => (
@@ -589,7 +566,11 @@ export function ActivityCard({ items }: { items: EmployeeHome['activity'] }) {
  * The Employee Workspace Home, in the order an employee needs it: today's attendance, what needs them, the month and
  * calendar, leave, learning, announcements, notifications and recent activity.
  */
-export function EmployeeHomeView({ home, today, balances, rewards, calendar, renderedAt, firstName, teamMoods, teamName }: { home: EmployeeHome | null; today: AttendanceToday | null; balances: LeaveBalance[] | null; rewards?: MyRewards | null; calendar?: MyCalendar | null; renderedAt: number; firstName?: string; teamMoods?: MoodCount[]; teamName?: string }) {
+export function EmployeeHomeView({ home, today, balances, rewards, calendar, attendanceCalendar, monthLink, renderedAt, firstName, teamMoods, teamName, design }: { home: EmployeeHome | null; today: AttendanceToday | null; balances: LeaveBalance[] | null; rewards?: MyRewards | null; calendar?: MyCalendar | null; attendanceCalendar?: AttendanceCalendarMonth | null; monthLink?: string; renderedAt: number; firstName?: string; teamMoods?: MoodCount[]; teamName?: string; design?: DashboardDesign | null }) {
+  // The company's design of My Day (Admin Control Centre > Dashboard cards, 1 December 2026): removed, renamed, coloured.
+  const on = (k: string) => !designedCard(design, 'employee', k).hidden;
+  const t = (k: string) => designedCard(design, 'employee', k).label;
+  const tint = (k: string, node: ReactNode) => (!node || !on(k) ? null : !design?.employee[k]?.color ? node : <div className="dash-designed" data-dash-card={k} style={{ ['--dash-accent' as string]: designedCard(design, 'employee', k).color }}>{node}</div>);
   // A check-in that is due shows first among the actions.
   const actions = home ? [...home.actions] : [];
   if (today && today.dayType === 'working' && !today.punches.length && today.allowed.web && today.shift && !today.locked) {
@@ -599,12 +580,12 @@ export function EmployeeHomeView({ home, today, balances, rewards, calendar, ren
   }
   return (
     <section data-testid="employee-home" aria-label="My day" className="grid grid-cols-1 gap-5 animate-fade-in">
-      {today ? <AttendanceHero today={today} renderedAt={renderedAt} firstName={firstName} /> : null}
-      {home && home.attendance && <TodayStatus home={home} today={today} />}
-      {teamMoods && teamMoods.length > 0 && (
+      {today ? tint('hero', <AttendanceHero today={today} renderedAt={renderedAt} firstName={firstName} />) : null}
+      {home && home.attendance && tint('today_status', <TodayStatus home={home} today={today} />)}
+      {teamMoods && teamMoods.length > 0 && on('team_mood') && (
         <div className="md-rise relative overflow-hidden rounded-2xl border border-border p-4 shadow-card" style={{ background: 'linear-gradient(120deg, color-mix(in srgb, #f97316 10%, var(--color-surface)) 0%, var(--color-surface) 45%, color-mix(in srgb, #ec4899 10%, var(--color-surface)) 100%)' }} data-testid="my-team-mood">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <span className="flex items-center gap-2"><MoodOrb emoji="👥" color="#f97316" size={36} /><span><span className="block text-[0.9375rem] font-semibold">{teamName ? `${teamName} today` : 'Your department today'}</span><span className="text-xs text-fg-muted">How your colleagues&apos; day is going</span></span></span>
+            <span className="flex items-center gap-2"><MoodOrb emoji="👥" color="#f97316" size={36} /><span><span className="block text-[0.9375rem] font-semibold">{designedCard(design, 'employee', 'team_mood').label !== 'Your department today' ? t('team_mood') : teamName ? `${teamName} today` : 'Your department today'}</span><span className="text-xs text-fg-muted">How your colleagues&apos; day is going</span></span></span>
             <a href="/team-status" className="text-[0.75rem] font-semibold text-accent hover:underline">Team Status</a>
           </div>
           <MoodStrip moods={teamMoods} />
@@ -613,19 +594,33 @@ export function EmployeeHomeView({ home, today, balances, rewards, calendar, ren
       {!home ? <SectionError title="My day" what="Your attendance, leave and learning" /> : (
         <>
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-            <ActionCenter actions={actions} title="Today's attention" description={actions.length ? undefined : 'Nothing needs you right now.'} />
-            {home.attendance && <MonthSummary home={home} />}
+            {tint('attention', <ActionCenter actions={actions} title={t('attention')} description={actions.length ? undefined : 'Nothing needs you right now.'} />)}
+            {home.attendance && tint('month_summary', <MonthSummary home={home} title={t('month_summary')} />)}
           </div>
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-            {home.attendance ? <AttendanceCalendar home={home} events={calendar} /> : <div />}
-            <div className="grid grid-cols-1 content-start gap-5">
-              {rewards && <Rewards rewards={rewards} />}
-              {(home.leave || balances) && <LeaveCard home={home} balances={balances} />}
-              {home.learning && <LearningCard learning={home.learning} />}
+          {attendanceCalendar ? (
+            <>
+              {/* The same attendance calendar as the Attendance page (1 December 2026), full width. */}
+              {on('calendar') && tint('calendar', <NewAttendanceCalendar data={attendanceCalendar} testId="home-attendance-calendar" title={design?.employee.calendar?.label ? t('calendar') : 'My attendance calendar'} monthLink={monthLink}
+                dayLink={`/attendance/day/${attendanceCalendar.employee.id}/{date}`}
+                description="Check-in and check-out, hours against your target, breaks, holidays, festivals and weekly offs. Tap a day for everything about it." />)}
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+                {(home.leave || balances) && tint('leave', <LeaveCard home={home} balances={balances} title={t('leave')} />)}
+                {rewards && tint('rewards', <Rewards rewards={rewards} title={t('rewards')} />)}
+                {home.learning && tint('learning', <LearningCard learning={home.learning} title={t('learning')} />)}
+              </div>
+            </>
+          ) : (
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+              {home.attendance && on('calendar') ? tint('calendar', <AttendanceCalendar home={home} events={calendar} title={t('calendar')} />) : <div />}
+              <div className="grid grid-cols-1 content-start gap-5">
+                {rewards && tint('rewards', <Rewards rewards={rewards} title={t('rewards')} />)}
+                {(home.leave || balances) && tint('leave', <LeaveCard home={home} balances={balances} title={t('leave')} />)}
+                {home.learning && tint('learning', <LearningCard learning={home.learning} title={t('learning')} />)}
+              </div>
             </div>
-          </div>
+          )}
           {/* Announcements and notifications are read from the bell and their own pages, not repeated here (issue #86). */}
-          <ActivityCard items={home.activity} />
+          {tint('activity', <ActivityCard items={home.activity} title={t('activity')} />)}
         </>
       )}
     </section>

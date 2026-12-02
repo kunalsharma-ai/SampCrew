@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 import { SubNav } from '@/components/sub-nav';
 import { load } from '@/lib/api';
 import { creatorLabel, dateLabel, difficultyLabel, formatLabel, minutesLabel, ModuleStatusBadge } from '../../../labels';
-import type { EnrolmentRow, LearningAccessView, LearningOptions, ModuleDetail, Tally } from '../../../types';
+import type { EnrolmentRow, LearningAccessView, LearningOptions, ModuleDetail, StudioSettings, Tally } from '../../../types';
 import { ModuleEditor } from '../../module-editor';
 import { AssignPanel, LearnersTable, ModuleActions } from './module-parts';
 
@@ -16,7 +16,7 @@ export default async function ModulePage({ params, searchParams }: { params: Pro
   const { id } = await params;
   const { tab: t } = await searchParams;
   if (!/^[0-9a-f-]{36}$/.test(id)) return null;
-  const [m, access, options] = await Promise.all([load<ModuleDetail>(`/learning/modules/${id}`), load<LearningAccessView>('/learning/access'), load<LearningOptions>('/learning/options')]);
+  const [m, access, options, studio] = await Promise.all([load<ModuleDetail>(`/learning/modules/${id}`), load<LearningAccessView>('/learning/access'), load<LearningOptions>('/learning/options'), load<StudioSettings>('/learning/settings')]);
   const tab = (TABS as readonly string[]).includes(t ?? '') ? t! : m.status === 'published' && !m.can.edit ? 'learners' : 'content';
   const learners = tab === 'learners' ? await load<{ rows: EnrolmentRow[]; total: number; summary: Tally; canExport: boolean }>(`/learning/modules/${id}/learners`) : null;
   const base = `/learning/manage/modules/${id}`;
@@ -51,7 +51,7 @@ export default async function ModulePage({ params, searchParams }: { params: Pro
         { href: `${base}?tab=learners`, label: 'Learners', count: m.assigned, testId: 'tab-learners' },
         { href: `${base}?tab=versions`, label: 'Versions', count: m.versions.length },
       ]} />
-      {tab === 'content' && (m.can.edit ? <ModuleEditor key={`${m.id}:${m.version}:${String(m.unpublishedChanges)}`} options={options} access={access} initial={m} /> : (
+      {tab === 'content' && (m.can.edit ? <ModuleEditor key={`${m.id}:${m.version}:${String(m.unpublishedChanges)}`} options={options} access={access} initial={m} studio={{ defaults: studio.settings.defaults, ai: { available: studio.ai.questions, reason: studio.ai.reason } }} /> : (
         <Card>
           <CardHeader title="About this module" />
           <CardBody className="grid gap-3 text-[0.8125rem]">

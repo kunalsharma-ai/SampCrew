@@ -1,10 +1,10 @@
 'use client';
-import { HOME_COUNT_CARDS, type HomeCountCard, type HomeSection, type WorkforceHome, type WorkforceTrend } from '@crew/contracts';
+import { designedCard, HOME_COUNT_CARDS, type DashboardDesign, type HomeCountCard, type HomeSection, type WorkforceHome, type WorkforceTrend } from '@crew/contracts';
 import { Badge, Card, CardHeader, cn } from '@crew/ui';
 import {
   AlarmClock, CalendarClock, CircleDot, Home as HomeIcon, MessagesSquare, Plane, TriangleAlert, UserCheck, UserPlus, Users, UserX,
 } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTransition } from 'react';
 import { ExportDialogButton } from '@/app/(app)/attendance/export-dialog';
@@ -58,28 +58,31 @@ function Filters({ w, extra }: { w: WorkforceHome; extra?: Record<string, string
 }
 
 /** Today's workforce cards; each opens the attendance list with that filter. */
-export function WorkforceCards({ w, hidden = [] }: { w: WorkforceHome; hidden?: readonly string[] }) {
+export function WorkforceCards({ w, hidden = [], design }: { w: WorkforceHome; hidden?: readonly string[]; design?: DashboardDesign | null }) {
   const t = w.today;
   if (!t) return null;
-  const show = (k: HomeCountCard) => !hidden.includes(k);
+  // The company's design (Admin Control Centre > Dashboard cards) first, then what the person hid for themselves.
+  const show = (k: HomeCountCard) => !hidden.includes(k) && !designedCard(design, 'hr', k).hidden;
+  const lbl = (k: HomeCountCard) => designedCard(design, 'hr', k).label;
+  const col = (k: HomeCountCard) => designedCard(design, 'hr', k).color;
   if (HOME_COUNT_CARDS.every((c) => !show(c.key))) return null;
   const qs = (patch: Record<string, string>) => `/attendance/team?${new URLSearchParams({ date: w.date, ...(w.filters.applied.departmentId ? { departmentId: w.filters.applied.departmentId } : {}), ...(w.filters.applied.locationId ? { locationId: w.filters.applied.locationId } : {}), ...patch })}`;
   return (
     <section aria-label="Today's workforce" className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-8" data-testid="workforce-cards">
-      {show('employees') && <StatCard label="Employees" value={t.employees} hint={`${t.expected} expected today`} href="/employees" icon={<Users className="size-4" />} tone="bg-accent-subtle text-accent" testId="wf-employees" color="#0d9488" />}
-      {show('present') && <StatCard label="Present" value={t.present} hint={t.rate === null ? 'Nobody expected' : `${t.rate}% of expected`} href={qs({ status: 'present' })} icon={<UserCheck className="size-4" />} tone="bg-success-subtle text-success" testId="wf-present" color="#16a34a" emoji="😄" />}
-      {show('working') && <StatCard label="Working now" value={t.workingNow} hint={`${t.notInYet} not in yet`} href={qs({ filter: 'working_now' })} icon={<CircleDot className="size-4" />} tone="bg-success-subtle text-success" testId="wf-working" color="#0891b2" emoji="💪" />}
-      {show('absent') && <StatCard label="Absent" value={t.absent} level={t.absent ? 'attention' : 'normal'} href={qs({ status: 'absent' })} icon={<UserX className="size-4" />} testId="wf-absent" color="#e11d48" emoji="😶" />}
-      {show('leave') && <StatCard label="On leave" value={t.onLeave} href={qs({ status: 'on_leave' })} icon={<Plane className="size-4" />} tone="bg-info-subtle text-info" testId="wf-leave" color="#8b5cf6" emoji="🌴" />}
-      {show('late') && <StatCard label="Late" value={t.late} level={t.late ? 'attention' : 'normal'} href={qs({ filter: 'late' })} icon={<AlarmClock className="size-4" />} testId="wf-late" color="#f59e0b" emoji="😟" />}
-      {show('missing') && <StatCard label="Missing punch" value={t.missingPunch} level={t.missingPunch ? 'warning' : 'normal'} href={qs({ status: 'missing_punch' })} icon={<TriangleAlert className="size-4" />} testId="wf-missing" color="#ea580c" emoji="🤔" />}
-      {show('wfh') && <StatCard label="Work from home" value={t.wfh} href={qs({ filter: 'wfh' })} icon={<HomeIcon className="size-4" />} tone="bg-accent-subtle text-accent" testId="wf-wfh" color="#2563eb" emoji="🏡" />}
+      {show('employees') && <StatCard label={lbl('employees')} value={t.employees} hint={`${t.expected} expected today`} href="/employees" icon={<Users className="size-4" />} tone="bg-accent-subtle text-accent" testId="wf-employees" color={col('employees')} />}
+      {show('present') && <StatCard label={lbl('present')} value={t.present} hint={t.rate === null ? 'Nobody expected' : `${t.rate}% of expected`} href={qs({ status: 'present' })} icon={<UserCheck className="size-4" />} tone="bg-success-subtle text-success" testId="wf-present" color={col('present')} emoji="😄" />}
+      {show('working') && <StatCard label={lbl('working')} value={t.workingNow} hint={`${t.notInYet} not in yet`} href={qs({ filter: 'working_now' })} icon={<CircleDot className="size-4" />} tone="bg-success-subtle text-success" testId="wf-working" color={col('working')} emoji="💪" />}
+      {show('absent') && <StatCard label={lbl('absent')} value={t.absent} level={t.absent ? 'attention' : 'normal'} href={qs({ status: 'absent' })} icon={<UserX className="size-4" />} testId="wf-absent" color={col('absent')} emoji="😶" />}
+      {show('leave') && <StatCard label={lbl('leave')} value={t.onLeave} href={qs({ status: 'on_leave' })} icon={<Plane className="size-4" />} tone="bg-info-subtle text-info" testId="wf-leave" color={col('leave')} emoji="🌴" />}
+      {show('late') && <StatCard label={lbl('late')} value={t.late} level={t.late ? 'attention' : 'normal'} href={qs({ filter: 'late' })} icon={<AlarmClock className="size-4" />} testId="wf-late" color={col('late')} emoji="😟" />}
+      {show('missing') && <StatCard label={lbl('missing')} value={t.missingPunch} level={t.missingPunch ? 'warning' : 'normal'} href={qs({ status: 'missing_punch' })} icon={<TriangleAlert className="size-4" />} testId="wf-missing" color={col('missing')} emoji="🤔" />}
+      {show('wfh') && <StatCard label={lbl('wfh')} value={t.wfh} href={qs({ filter: 'wfh' })} icon={<HomeIcon className="size-4" />} tone="bg-accent-subtle text-accent" testId="wf-wfh" color={col('wfh')} emoji="🏡" />}
     </section>
   );
 }
 
 /** Where everyone is today, as one stacked bar, plus the people who need a look. */
-function AttendanceMonitor({ w }: { w: WorkforceHome }) {
+function AttendanceMonitor({ w, title = 'Attendance monitoring' }: { w: WorkforceHome; title?: string }) {
   const t = w.today!;
   const parts: [string, number, string, string][] = [
     ['Present', t.present, 'bg-success', 'present'], ['Not in yet', t.notInYet, 'bg-border-strong', 'not_in_yet'], ['Absent', t.absent, 'bg-danger', 'absent'],
@@ -89,7 +92,7 @@ function AttendanceMonitor({ w }: { w: WorkforceHome }) {
   const team = (k: string) => `/attendance/team?${new URLSearchParams({ date: w.date, ...(['not_in_yet'].includes(k) ? { filter: k } : k ? { status: k } : {}) })}`;
   return (
     <Card data-testid="attendance-monitor">
-      <CardHeader title="Attendance monitoring" href="/attendance" linkAs={Link} description={`${t.workingNow} working now, ${t.earlyLeave} left early, ${t.late} late.`} action={<Link className="text-xs font-medium text-accent hover:underline" href={`/attendance/team?date=${w.date}`}>Team attendance</Link>} />
+      <CardHeader title={title} href="/attendance" linkAs={Link} description={`${t.workingNow} working now, ${t.earlyLeave} left early, ${t.late} late.`} action={<Link className="text-xs font-medium text-accent hover:underline" href={`/attendance/team?date=${w.date}`}>Team attendance</Link>} />
       <div className="grid grid-cols-1 gap-4 px-5 pb-5">
         <div className="flex h-3 overflow-hidden rounded-full bg-bg-subtle" role="img" aria-label={parts.map((p) => `${p[0]} ${p[1]}`).join(', ')}>
           {parts.map(([label, n, cls]) => n > 0 && <div key={label} className={cn('h-full', cls)} style={{ width: `${(n / total) * 100}%` }} title={`${label}: ${n}`} />)}
@@ -138,7 +141,7 @@ export function TrendCard({ trend, days, base, title = 'Attendance trend' }: { t
 
 const DOW = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 /** The last weeks as a calendar: each day's attendance rate; a day opens the team list for it. */
-export function WorkforceCalendar({ trend, canExport = false }: { trend: WorkforceTrend | null; canExport?: boolean }) {
+export function WorkforceCalendar({ trend, canExport = false, title = 'Attendance calendar' }: { trend: WorkforceTrend | null; canExport?: boolean; title?: string }) {
   if (!trend || trend.days.length < 14) return null;
   const from = trend.days[0]!.date;
   const to = trend.days[trend.days.length - 1]!.date;
@@ -146,7 +149,7 @@ export function WorkforceCalendar({ trend, canExport = false }: { trend: Workfor
   const lead = (first + 6) % 7;
   return (
     <Card data-testid="workforce-calendar">
-      <CardHeader title="Attendance calendar" href="/attendance/team" linkAs={Link} description="Daily workforce attendance. Pick a day for who was in." action={canExport ? <ExportDialogButton period={{ from, to, today: to, label: `${shortDate(from)} to ${shortDate(to)}` }} label="Download report" /> : undefined} />
+      <CardHeader title={title} href="/attendance/team" linkAs={Link} description="Daily workforce attendance. Pick a day for who was in." action={canExport ? <ExportDialogButton period={{ from, to, today: to, label: `${shortDate(from)} to ${shortDate(to)}` }} label="Download report" /> : undefined} />
       <div className="px-5 pb-5">
         <div className="grid grid-cols-7 gap-1 text-center text-[0.625rem] text-fg-subtle" aria-hidden>{DOW.map((d, i) => <div key={i}>{d}</div>)}</div>
         <div className="mt-1 grid grid-cols-7 gap-1">
@@ -171,13 +174,13 @@ export function WorkforceCalendar({ trend, canExport = false }: { trend: Workfor
   );
 }
 
-function LeaveSummary({ l }: { l: NonNullable<WorkforceHome['leave']> }) {
+function LeaveSummary({ l, title = 'Leave management' }: { l: NonNullable<WorkforceHome['leave']>; title?: string }) {
   return (
     <Card data-testid="leave-summary">
-      <CardHeader title="Leave management" href="/leave" linkAs={Link} description="Requests, who is away today and leave coming up." />
+      <CardHeader title={title} href="/leave" linkAs={Link} description="Requests, who is away today and leave coming up." />
       <div className="grid grid-cols-1 gap-4 px-5 pb-5">
         <div className="grid grid-cols-3 gap-2 text-center">
-          <Link href="/approvals?category=leave" className="rounded-lg bg-warning-subtle p-2 hover:ring-1 hover:ring-warning"><div className="text-xl font-bold tabular text-warning">{l.pending}</div><div className="text-[0.6875rem] text-fg-muted">Pending</div></Link>
+          <Link href="/requests/approvals" className="rounded-lg bg-warning-subtle p-2 hover:ring-1 hover:ring-warning"><div className="text-xl font-bold tabular text-warning">{l.pending}</div><div className="text-[0.6875rem] text-fg-muted">Pending</div></Link>
           <div className="rounded-lg bg-success-subtle p-2"><div className="text-xl font-bold tabular text-success">{l.approvedThisMonth}</div><div className="text-[0.6875rem] text-fg-muted">Approved this month</div></div>
           <div className="rounded-lg bg-danger-subtle p-2"><div className="text-xl font-bold tabular text-danger">{l.rejectedThisMonth}</div><div className="text-[0.6875rem] text-fg-muted">Rejected this month</div></div>
         </div>
@@ -190,7 +193,7 @@ function LeaveSummary({ l }: { l: NonNullable<WorkforceHome['leave']> }) {
           {l.upcoming.length === 0 ? <p className="text-[0.8125rem] text-fg-muted">No approved leave coming up.</p> : <ul className="grid grid-cols-1 gap-1 text-[0.8125rem]">{l.upcoming.map((p) => <li key={p.id} className="flex justify-between gap-2"><span>{p.name}</span><span className="text-fg-subtle">{p.type}, {shortDate(p.startDate)}{p.endDate !== p.startDate ? ` to ${shortDate(p.endDate)}` : ''}</span></li>)}</ul>}
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link href="/approvals?category=leave" className="rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-accent-fg">Review requests</Link>
+          <Link href="/requests/approvals" className="rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-accent-fg">Review requests</Link>
           <Link href="/leave?view=year" className="rounded-md border border-border px-3 py-1.5 text-xs font-semibold hover:bg-bg-subtle">View leave calendar</Link>
           <Link href="/leave/manage?tab=quantities" className="rounded-md border border-border px-3 py-1.5 text-xs font-semibold hover:bg-bg-subtle">Assign quantities</Link>
           <Link href="/leave/balances" className="rounded-md border border-border px-3 py-1.5 text-xs font-semibold hover:bg-bg-subtle">Balances</Link>
@@ -200,11 +203,11 @@ function LeaveSummary({ l }: { l: NonNullable<WorkforceHome['leave']> }) {
   );
 }
 
-function EmployeeInsights({ w }: { w: WorkforceHome }) {
+function EmployeeInsights({ w, title = 'Employee overview' }: { w: WorkforceHome; title?: string }) {
   const p = w.people;
   return (
     <Card data-testid="employee-insights">
-      <CardHeader title="Employee overview" href="/employees" linkAs={Link} description="New joiners and people who may need a word." />
+      <CardHeader title={title} href="/employees" linkAs={Link} description="New joiners and people who may need a word." />
       <div className="grid grid-cols-1 gap-4 px-5 pb-5 text-[0.8125rem]">
         <div className="grid grid-cols-3 gap-2 text-center">
           <div className="rounded-lg bg-bg-subtle p-2"><div className="text-lg font-bold tabular">{p.newJoiners.length}</div><div className="text-[0.6875rem] text-fg-subtle">Joined in 30 days</div></div>
@@ -289,13 +292,18 @@ export function QuickActionsCard({ actions, title = 'Quick actions' }: { actions
  * The HR Workspace Home (also the Super Workspace's Workforce view): workforce today, what needs HR, attendance,
  * leave, people, learning and communication for the people this person looks after.
  */
-export function WorkforceHomeView({ w, trend, trendDays, actions, base, extraParams, hiddenCards = [], hiddenSections = [] }: {
+export function WorkforceHomeView({ w, trend, trendDays, actions, base, extraParams, hiddenCards = [], hiddenSections = [], design }: {
   w: WorkforceHome | null; trend: WorkforceTrend | null; trendDays: number; actions: QuickAction[]; base: string; extraParams?: Record<string, string>;
   /** Cards and sections the person switched off in Settings > Home dashboard (issue #86). */
   hiddenCards?: readonly HomeCountCard[]; hiddenSections?: readonly HomeSection[];
+  /** The company's dashboard design (Admin Control Centre > Dashboard cards, 1 December 2026). */
+  design?: DashboardDesign | null;
 }) {
   if (!w) return <SectionError title="Workforce" what="Today's workforce" />;
-  const on = (k: HomeSection) => !hiddenSections.includes(k);
+  const on = (k: HomeSection) => !hiddenSections.includes(k) && !designedCard(design, 'hr', k).hidden;
+  const t = (k: HomeSection) => designedCard(design, 'hr', k).label;
+  // A panel in the company's colour: a coloured line along its top.
+  const tint = (k: HomeSection, node: React.ReactNode) => (!node ? null : !design?.hr[k]?.color ? node : <div className="dash-designed" data-dash-card={k} style={{ ['--dash-accent' as string]: designedCard(design, 'hr', k).color }}>{node}</div>);
   const pair = (a: React.ReactNode, b: React.ReactNode, cls = 'lg:grid-cols-2') => (a || b ? <div className={cn('grid grid-cols-1 gap-5', a && b ? cls : '')}>{a}{b}</div> : null);
   return (
     <section data-testid="workforce-home" aria-label="Workforce" className="grid grid-cols-1 gap-5 animate-fade-in">
@@ -306,16 +314,16 @@ export function WorkforceHomeView({ w, trend, trendDays, actions, base, extraPar
         </div>
         <Filters w={w} extra={extraParams} />
       </div>
-      {on('quick_actions') && <QuickActionsCard actions={actions} />}
+      {on('quick_actions') && <QuickActionsCard actions={actions} title={t('quick_actions')} />}
       {w.scope.employees === 0 ? (
         <Card><Empty icon={<Users className="size-5" />} title="No employees here yet" text="Employees you look after show here once they are added or moved in." action={<Link href="/employees" className="mt-2 text-xs font-semibold text-accent hover:underline">Employees</Link>} /></Card>
       ) : (
         <>
-          <WorkforceCards w={w} hidden={hiddenCards} />
-          {pair(on('action_center') && <ActionCenter actions={w.actions} title="HR action center" />, on('monitoring') && w.today ? <AttendanceMonitor w={w} /> : null, 'xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]')}
-          {w.today && pair(on('trend') && <TrendCard trend={trend} days={trendDays} base={base} />, on('calendar') && <WorkforceCalendar trend={trend} canExport={Boolean(w.canExport)} />)}
-          {pair(on('leave') && w.leave ? <LeaveSummary l={w.leave} /> : null, on('people') && <EmployeeInsights w={w} />)}
-          {pair(on('learning') && w.learning ? <LearningSummary l={w.learning} /> : null, on('communication') && w.communication ? <CommunicationCard c={w.communication} /> : null)}
+          <WorkforceCards w={w} hidden={hiddenCards} design={design} />
+          {pair(on('action_center') && tint('action_center', <ActionCenter actions={w.actions} title={t('action_center')} />), on('monitoring') && w.today ? tint('monitoring', <AttendanceMonitor w={w} title={t('monitoring')} />) : null, 'xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]')}
+          {w.today && pair(on('trend') && tint('trend', <TrendCard trend={trend} days={trendDays} base={base} title={t('trend')} />), on('calendar') && tint('calendar', <WorkforceCalendar trend={trend} canExport={Boolean(w.canExport)} title={t('calendar')} />))}
+          {pair(on('leave') && w.leave ? tint('leave', <LeaveSummary l={w.leave} title={t('leave')} />) : null, on('people') && tint('people', <EmployeeInsights w={w} title={t('people')} />))}
+          {pair(on('learning') && w.learning ? tint('learning', <LearningSummary l={w.learning} title={t('learning')} />) : null, on('communication') && w.communication ? tint('communication', <CommunicationCard c={w.communication} title={t('communication')} />) : null)}
         </>
       )}
       <p className="text-[0.6875rem] text-fg-subtle" suppressHydrationWarning>Updated {relative(w.generatedAt)}. Figures refresh when approvals, leave or notifications change, and every minute. Choose the cards and sections in <Link href="/settings/home" className="text-accent underline underline-offset-2">Settings &gt; Home dashboard</Link>.</p>

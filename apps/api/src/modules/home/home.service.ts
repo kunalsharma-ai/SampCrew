@@ -14,7 +14,7 @@ import { AttendanceAccessService } from '../attendance/attendance-access.service
 import { AttendanceService } from '../attendance/attendance.service';
 import { ChatService } from '../communication/chat.service';
 import { EMPLOYEE_FIELDS } from '../employees/employee-attrs';
-import { accessLevels, displayName, fieldById } from '../employees/employee-view';
+import { accessLevels, legalName, fieldById } from '../employees/employee-view';
 import { AnnouncementsService } from '../helpdesk/announcements.service';
 import { HelpdeskService } from '../helpdesk/helpdesk.service';
 import { TasksService } from '../tasks/tasks.service';
@@ -229,7 +229,7 @@ export class HomeService {
       if (open) actions.push({ key: 'tasks', level: overdue ? 'warning' : 'attention', count: open, title: `${plural(open, 'task')} to do${overdue ? `, ${overdue} overdue` : ''}`, detail: `${tc.hr.open} from HR, ${tc.manager.open} from your manager`, href: '/tasks', cta: 'Open tasks' });
     }
     if (rest.profileAsks) actions.push({ key: 'profile-info', level: 'attention', count: rest.profileAsks, title: 'HR asked for more details on your profile update', detail: null, href: '/profile', cta: 'Complete profile' });
-    if (inbox.length) actions.push({ key: 'approvals', level: 'attention', count: inbox.length, title: `${plural(inbox.length, 'request')} waiting for your approval`, detail: null, href: '/approvals', cta: 'Review' });
+    if (inbox.length) actions.push({ key: 'approvals', level: 'attention', count: inbox.length, title: `${plural(inbox.length, 'request')} waiting for your approval`, detail: null, href: '/requests/approvals', cta: 'Review' });
 
     // Recent activity: what the person did (from the audit trail) and their punches, newest first.
     const activity: EmployeeHome['activity'] = [];
@@ -260,7 +260,7 @@ export class HomeService {
           const who = by.get(a.id) ?? null;
           const level = who ? levels.get(who) : undefined;
           return {
-            id: a.id as string, title: a.title as string, priority: (a.priority as string) ?? 'normal', category: (a.category as string | null) ?? null, publishedAt: iso(a.publishedAt),
+            id: a.id as string, title: a.title as string, summary: (a.summary as string | undefined) ?? '', theme: (a.theme as string | undefined) ?? 'none', priority: (a.priority as string) ?? 'normal', category: (a.category as string | null) ?? null, publishedAt: iso(a.publishedAt),
             author: (a.publishedByName as string | null) ?? null, authorLevel: level ? PLATFORM_LEVEL_LABEL[level] : null, read: Boolean(a.readAt), needsAck: Boolean(a.needsAck),
           };
         }),
@@ -372,7 +372,7 @@ export class HomeService {
       features.has('helpdesk') && hasPermission(s, 'helpdesk:manage').allowed ? this.helpdesk.summary() : Promise.resolve(null),
       features.has('announcements') && hasPermission(s, 'announcements:read').allowed ? this.announcements.feed({}, 3) : Promise.resolve(null),
     ]);
-    const name = new Map(people.map((p) => [p.id as string, displayName(p as never)]));
+    const name = new Map(people.map((p) => [p.id as string, legalName(p as never)]));
     const today = att?.today ?? null;
 
     const actions: HomeAction[] = [];
@@ -389,7 +389,7 @@ export class HomeService {
     const leaveApprovals = inboxBy.get('leave') ?? 0;
     if (leaveApprovals) actions.push({ key: 'leave-approvals', level: 'attention', count: leaveApprovals, title: `${plural(leaveApprovals, 'leave request')} waiting for you`, detail: null, href: '/approvals?category=leave', cta: 'Review' });
     const otherApprovals = inbox.length - leaveApprovals - (inboxBy.get('attendance') ?? 0);
-    if (otherApprovals > 0) actions.push({ key: 'approvals', level: 'attention', count: otherApprovals, title: `${plural(otherApprovals, 'other approval')} waiting for you`, detail: null, href: '/approvals', cta: 'Review' });
+    if (otherApprovals > 0) actions.push({ key: 'approvals', level: 'attention', count: otherApprovals, title: `${plural(otherApprovals, 'other approval')} waiting for you`, detail: null, href: '/requests/approvals', cta: 'Review' });
     if (data.profileUpdates) actions.push({ key: 'profile-updates', level: 'attention', count: data.profileUpdates, title: `${plural(data.profileUpdates, 'profile update')} to check`, detail: null, href: '/profile/updates', cta: 'Review' });
     const awaitingHr = (desk as { queue?: { awaitingHr: number } | null } | null)?.queue?.awaitingHr ?? null;
     if (awaitingHr) actions.push({ key: 'helpdesk', level: 'attention', count: awaitingHr, title: `${plural(awaitingHr, 'employee question')} waiting for HR`, detail: null, href: '/communication', cta: 'Answer' });

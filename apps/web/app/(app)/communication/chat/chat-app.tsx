@@ -2,7 +2,7 @@
 import { CHAT_REACTIONS, senderLine, type ChatMessageView, type CommFile, type ConversationView } from '@crew/contracts';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Input, Select, Textarea, cn } from '@crew/ui';
 import { BellOff, Check, CheckCheck, FileText, Headset, LogOut, MessagesSquare, Paperclip, Pencil, Plus, Search, Send, SmilePlus, Trash2, Users, X } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRefreshOn } from '@/components/live';
@@ -10,6 +10,7 @@ import {
   deleteMessageAction, editMessageAction, leaveConversationAction, reactAction, restoreMessageAction, manageConversationAction, markReadAction, muteAction, openConversationAction,
   searchMessagesAction, sendMessageAction, uploadFileAction,
 } from '../actions';
+import { PersonTags } from '@/components/person-tags';
 import { PeoplePicker } from '../people-picker';
 import type { ConversationDetail, Person } from '../types';
 
@@ -91,7 +92,7 @@ export function ChatApp({ list, detail, isHr, departments, startNew, me, support
                   <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-accent-subtle text-accent" aria-hidden><Icon className="size-4" /></span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center justify-between gap-2">
-                      <span className={cn('truncate text-[0.8125rem]', c.unread ? 'font-semibold text-fg' : 'font-medium')}>{c.title}</span>
+                      <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5"><span className={cn('min-w-0 truncate text-[0.8125rem]', c.unread ? 'font-semibold text-fg' : 'font-medium')}>{c.title}</span>{c.kind === 'direct' && <PersonTags name={c.title} max={1} />}</span>
                       {c.lastMessage && <span className="shrink-0 text-[0.6875rem] text-fg-subtle" suppressHydrationWarning>{listWhen(c.lastMessage.at)}</span>}
                     </span>
                     {c.subtitle && c.lastMessage && <span className="block truncate text-[0.6875rem] text-fg-subtle" data-testid="conversation-identity">{c.subtitle}</span>}
@@ -124,6 +125,7 @@ function SenderTag({ m }: { m: ChatMessageView }) {
   return (
     <span className="mb-0.5 flex flex-wrap items-center gap-1.5 text-[0.6875rem]" data-testid="message-sender">
       <span className="font-semibold text-fg">{m.sender.name}</span>
+      <PersonTags membershipId={m.senderMembershipId} name={m.sender.name} />
       <Badge tone={m.sender.level === 'super' ? 'ember' : m.sender.level === 'hr' ? 'info' : 'neutral'}>{m.sender.levelLabel}</Badge>
       {m.sender.workspace && <span className="text-fg-subtle">{m.sender.workspace}</span>}
     </span>
@@ -215,7 +217,7 @@ function Thread({ d, me }: { d: ConversationDetail; me: string }) {
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
         <div className="min-w-0">
           <Link href="/communication/chat" className="text-xs text-fg-muted lg:hidden">← Conversations</Link>
-          <h2 className="truncate text-sm font-semibold" data-testid="thread-title">{c.title}</h2>
+          <h2 className="flex min-w-0 items-center gap-1.5 text-sm font-semibold" data-testid="thread-title"><span className="truncate">{c.title}</span>{c.kind === 'direct' && <PersonTags name={c.title} />}</h2>
           <p className="truncate text-xs text-fg-muted" data-testid="thread-identity">{c.kind === 'group' || c.kind === 'department' ? c.members.map((m) => (m.identity ? `${m.name ?? 'Unnamed'} (${m.identity.levelLabel})` : m.name ?? 'Unnamed')).join(', ') : c.subtitle}{c.asHr ? ' · You are answering for the HR team' : ''}</p>
         </div>
         <div className="flex gap-1">
@@ -418,7 +420,7 @@ function ManageDialog({ c, onClose }: { c: ConversationView; onClose: () => void
             <div className="text-xs font-medium">Members</div>
             <ul className="grid gap-1">{c.members.map((m) => (
               <li key={m.membershipId} className="flex items-center justify-between text-[0.8125rem]">
-                <span className={cn(remove.includes(m.membershipId) && 'line-through opacity-60')}>{m.name}</span>
+                <span className={cn('inline-flex flex-wrap items-center gap-1.5', remove.includes(m.membershipId) && 'line-through opacity-60')}>{m.name}<PersonTags membershipId={m.membershipId} name={m.name} /></span>
                 <button className="text-xs text-danger hover:underline" onClick={() => setRemove((cur) => (cur.includes(m.membershipId) ? cur.filter((x) => x !== m.membershipId) : [...cur, m.membershipId]))}>{remove.includes(m.membershipId) ? 'Keep' : 'Remove'}</button>
               </li>
             ))}</ul>

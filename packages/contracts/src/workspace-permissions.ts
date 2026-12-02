@@ -3,6 +3,7 @@ import { CENTRAL_GROUP, EMPLOYEE_LEVEL_PERMISSIONS, HR_LEVEL_PERMISSIONS } from 
 import { DELETE_AREA_LIST, deleteSwitchKey, recordKindsOfArea } from './delete-permissions';
 import { PERMISSIONS } from './permissions';
 import { SYSTEM_ROLES } from './roles';
+import { SALARY_PERMISSIONS } from './salary';
 
 /**
  * Settings > Workspace Permissions: one place where the Super Workspace decides what HR Workspace and Employee
@@ -75,7 +76,9 @@ const HR_CURATED: WorkspacePermissionCategory[] = [
       item('employees.profiles', 'Manage employee profiles', 'Review the profile changes employees submit: approve, reject or ask for more.', ['profiles:review']),
       item('employees.sensitive', 'View bank, tax and ID details', 'Sensitive personal data (needs two-step verification).', ['employees:sensitive:read']),
       item('employees.import', 'Import employee data', 'Bring employees in from Excel or CSV and see the import history.', ['imports:run', 'imports:read']),
+      item('employees.form', 'Set up the Add Employee form', 'Add, rename, hide, require, reorder and delete Add Employee fields and custom employee fields, and change the salary components and their rules. Off: only the Super Workspace does this.', [], { default: true }),
       item('employees.export', 'Export employee data', 'Download the employee list as CSV or Excel.', ['employees:export']),
+      item('employees.email_connections', "Connect employees' work email", "Type the mailbox password of the employees this HR Workspace looks after on Email connections, so their emails to HR and their reporting manager go out from their own address. Off until the Super Workspace allows it.", ['mail:connect'], { default: false }),
     ],
   },
   {
@@ -103,6 +106,11 @@ const HR_CURATED: WorkspacePermissionCategory[] = [
       item('attendance.manage', 'Manage attendance records and settings', 'Attendance policies, geofences, locks and devices.', ['attendance:configure', 'devices:manage']),
       ...attendanceFlags(HR_LEVEL_PERMISSIONS),
     ],
+  },
+  {
+    key: 'salary_management', label: 'Salary Management', feature: 'payroll',
+    description: 'My Salary, Salary Management, the monthly salary cycle and payslip emails (1 December 2026). Each switch is checked by the salary module itself.',
+    items: SALARY_PERMISSIONS.map((p) => item(p.key, p.label, p.description, [], { default: p.default })),
   },
   {
     key: 'department_management', label: 'Department Management', feature: null,
@@ -141,7 +149,17 @@ const HR_CURATED: WorkspacePermissionCategory[] = [
     items: [
       item('settings.general', 'View workspace settings', 'Read the company settings (name, time zone, branding).', ['tenant:read'], { locked: true }),
       item('settings.fields', 'Custom fields', 'Add and change custom fields on forms.', ['fields:manage']),
+      item('settings.forms', 'Manage Form management', 'Set up every form in SampCrew: add, rename, hide, delete, reorder and require fields, and write their "i" help. Off: only the Super Workspace does this.', [], { default: false }),
       item('settings.masterdata', 'Master data', 'Dropdown values such as job titles and skills.', ['masterdata:manage']),
+      // Admin Control Centre (1 December 2026): areas only the Super Workspace changes until it hands them over.
+      item('admin.requests', 'Manage request types', 'Add, rename, hide and delete request types and choose how each is approved. Off: only the Super Workspace does this.', [], { default: false }),
+      item('admin.dashboards', 'Design dashboard cards', 'Remove, rename and colour the cards of the HR Workspace and Employee Workspace dashboards. Off: only the Super Workspace does this.', [], { default: false }),
+      item('admin.hierarchy', 'Build the Organization Hierarchy and role tags', 'Add, move and remove people and departments in the Organization Hierarchy, and give people role tags. Off: only the Super Workspace does this; everyone still sees the hierarchy.', [], { default: false }),
+      item('admin.employee_filters', 'Edit the Employees list filters', 'Rename, hide, add and delete the options of the staff status, department and workspace dropdowns on the Employees list. Off: only the Super Workspace does this; everyone still uses the filters.', [], { default: false }),
+      item('admin.policies', 'Create and edit HR policies', 'Create HR policies, edit their clauses and send them to the Super Workspace for review. Off: only the Super Workspace does this; publishing always stays with the Super Workspace.', [], { default: false }),
+      item('policies.reports', 'View HR policy compliance reports', 'See who acknowledged which HR policy, pending and disputed acknowledgments, and download the reports, for the people the HR Workspace looks after. Off: only the Super Workspace sees them.', [], { default: false }),
+      item('policies.concerns', 'Answer HR policy concerns', 'Reply to concerns and clarification requests about HR policies from the people the HR Workspace looks after. Off: only the Super Workspace answers them.', [], { default: false }),
+      item('admin.email_templates', 'Design email templates', 'Import and change the email templates SampCrew sends. Off: only the Super Workspace does this.', [], { default: false }),
     ],
   },
 ];
@@ -301,6 +319,8 @@ export const workspacePermissionsInput = z.object({
   permissions: switches,
   /** The template the switches came from, recorded with the change. */
   template: z.enum(PERMISSION_TEMPLATE_KEYS).optional(),
+  /** The editor's revision when it was opened (edit guard): a save after someone else's is refused, not overwritten. */
+  rev: z.number().int().min(0).optional(),
 }).strict().refine((v) => (v.level === 'employee') === (v.groupId === 'all'), { message: 'Employee Workspace permissions are set for all Employee Workspaces; HR Workspace permissions for one HR Workspace or central', path: ['groupId'] });
 export type WorkspacePermissionsInput = z.infer<typeof workspacePermissionsInput>;
 
@@ -322,6 +342,8 @@ export interface WorkspacePermissionsView {
   updatedAt: string | null;
   updatedBy: string | null;
   template: string | null;
+  /** Edit guard: send it back with the save. */
+  rev: number;
   categories: {
     key: string; label: string; description: string; feature: string | null;
     /** The module is off for this level (Console or Super Workspace): switches have no effect until it is on. */

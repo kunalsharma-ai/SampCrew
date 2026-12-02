@@ -12,7 +12,7 @@ import { ZodPipe } from '../../platform/http/zod';
 import { Doc } from '../../platform/openapi/openapi';
 import { AttendanceService } from '../attendance/attendance.service';
 import { EMPLOYEE_FIELDS } from '../employees/employee-attrs';
-import { displayName, fieldById } from '../employees/employee-view';
+import { legalName, fieldById } from '../employees/employee-view';
 import { ENTITY_FIELDS } from '../payroll/payroll-common';
 import { REQ_FIELDS, visibleRequisitionIds } from '../recruitment/recruitment-common';
 
@@ -349,14 +349,14 @@ export class OverviewService {
     const types = [...daysBy].map(([id, days]) => ({ name: leaveTypes.get(id)?.name as string, color: leaveTypes.get(id)?.color as string, days: String(days) })).sort((a, b) => Number(b.days) - Number(a.days));
     const away = requests
       .filter((x) => x.status === 'approved' && x.end_date >= today && x.start_date <= addDays(today, 14))
-      .map((x) => ({ name: displayName(people.get(x.employee_id) as never), type: leaveTypes.get(x.leave_type_id)?.name as string, start: x.start_date as string, end: x.end_date as string, employeeId: x.employee_id as string }))
+      .map((x) => ({ name: legalName(people.get(x.employee_id) as never), type: leaveTypes.get(x.leave_type_id)?.name as string, start: x.start_date as string, end: x.end_date as string, employeeId: x.employee_id as string }))
       .sort((a, b) => a.start.localeCompare(b.start) || a.name.localeCompare(b.name))
       .slice(0, 6);
     const totalDays = types.reduce((s, x) => s + Number(x.days), 0);
     return [[
       { key: 'requests', label: 'Leave requests', value: t.total, hint: 'This month', tone: 'violet', icon: 'calendar-range', href: '/leave' },
       { key: 'approved', label: 'Approved', value: t.approved, hint: 'This month', tone: 'green', icon: 'check', href: '/leave' },
-      { key: 'pending', label: 'Pending', value: t.pending_all, hint: 'Waiting for a decision', tone: 'orange', icon: 'clock', href: '/approvals' },
+      { key: 'pending', label: 'Pending', value: t.pending_all, hint: 'Waiting for a decision', tone: 'orange', icon: 'clock', href: '/requests/approvals' },
       { key: 'rejected', label: 'Rejected', value: t.rejected, hint: 'This month', tone: 'pink', icon: 'x', href: '/leave' },
     ], [
       { kind: 'donut', key: 'types', title: 'Leave taken this year', slices: types.map((x) => ({ label: x.name, value: Number(x.days), color: x.color })), centerValue: String(Math.round(totalDays * 10) / 10), centerLabel: 'Days' },

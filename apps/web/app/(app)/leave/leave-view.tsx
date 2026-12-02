@@ -1,5 +1,5 @@
 'use client';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useCreateParam } from '@/lib/use-create-param';
 import { Alert, Button, Card, CardHeader, Dialog, EmptyState, Field, Input, Select, StatusPill, Table, TBody, TD, TH, THead, TR, Textarea } from '@crew/ui';
 import { CalendarPlus, ChevronDown, ChevronUp, Paperclip, X } from 'lucide-react';
@@ -11,6 +11,7 @@ import { cancelLeaveAction, leaveFormAction, type LeaveRoute, modifyLeaveAction,
 import { FieldInput, RecordFieldsButton } from '@/components/custom-fields-card';
 import { DeleteRecordButton } from '@/components/delete-record-button';
 import { checkFieldValue, type FormView } from '@crew/contracts';
+import { PersonTags } from '@/components/person-tags';
 
 export function ApplyLeave({ balances }: { balances: LeaveBalance[] }) {
   const [open, setOpen, prefill] = useCreateParam('leave', ['date']);
@@ -190,7 +191,7 @@ export function LeaveDialog({ balances, open, onClose, date, change, forEmployee
               )}
             </div>
           )}
-          {showReason && <Field label={reasonRule?.label ?? 'Reason'} required={reasonRule?.required} hint={reasonRule?.hint ?? undefined} error={extraErrors.reason} className="sm:col-span-2">{(p) => <Textarea {...p} name="reason" maxLength={1000} placeholder={reasonRule?.placeholder ?? undefined} value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />}</Field>}
+          {showReason && <Field label={reasonRule?.label ?? 'Reason'} help={reasonRule?.info ? { title: reasonRule.label, what: reasonRule.info } : undefined} required={reasonRule?.required} hint={reasonRule?.hint ?? undefined} error={extraErrors.reason} className="sm:col-span-2">{(p) => <Textarea {...p} name="reason" maxLength={1000} placeholder={reasonRule?.placeholder ?? undefined} value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />}</Field>}
           {!change && extraFields.map((f) => (
             <FieldInput key={f.id} r={{ field: f, value: extra[f.key] ?? null, text: '', editable: true, fits: true }} value={extra[f.key] ?? null} onChange={(x) => setExtra((cur) => ({ ...cur, [f.key]: x }))} error={extraErrors[f.key]} entity="leave_request" recordId="" />
           ))}
@@ -307,7 +308,7 @@ export function TeamAway({ rows }: { rows: LeaveRequest[] }) {
           <TBody>
             {rows.map((r) => (
               <TR key={r.id}>
-                <TD className="font-medium">{r.employeeName}</TD>
+                <TD className="font-medium">{r.employeeName}<PersonTags employeeId={r.employeeId} name={r.employeeName} className="ml-1.5" /></TD>
                 <TD>{r.leaveTypeName}</TD>
                 <TD className="whitespace-nowrap">{r.startDate}</TD>
                 <TD className="whitespace-nowrap">{r.endDate}</TD>

@@ -159,6 +159,12 @@ export const MOBILE_MODULES = [
     features: [{ key: 'read', name: 'Read and acknowledge', description: 'Read announcements addressed to the person and acknowledge them.' }],
   },
   {
+    // Holiday calendar (1 December 2026): every level sees the year; Home greets holidays and weekends.
+    key: 'holidays', name: 'Holiday calendar', icon: 'calendar', route: '/holidays', entitlement: null, defaultPlacement: 'more',
+    description: 'Festivals, holidays, company events and weekends of the year, the same for everyone.',
+    features: [{ key: 'calendar', name: 'Holiday calendar', description: 'The year by month, with what comes next and the weekly offs.' }],
+  },
+  {
     key: 'notifications', name: 'Notifications', icon: 'notifications', route: '/notifications', entitlement: null, defaultPlacement: 'more',
     description: 'One notification centre: the bell, badges and history, with read and unread kept in step everywhere.',
     features: [{ key: 'center', name: 'Notification centre', description: 'Every notification with category, priority and a link to the screen it is about.' }],
@@ -195,6 +201,18 @@ export const MOBILE_MODULES = [
     key: 'directory', name: 'Employee directory', icon: 'people', route: '/directory', entitlement: null, permissionsAny: ['employees:read'], defaultPlacement: 'more',
     description: 'Colleagues the person may see, with department and designation.',
     features: [{ key: 'browse', name: 'Browse and search', description: 'Search colleagues by name, department or designation.' }],
+  },
+  {
+    // Everyone's company tree (1 December 2026), read only on the phone: built in the Web Portal.
+    key: 'hierarchy', name: 'Organization Hierarchy', icon: 'git-network', route: '/hierarchy', entitlement: null, defaultPlacement: 'more',
+    description: 'Who leads the company, its departments, managers and employees, with designations and role tags.',
+    features: [{ key: 'view', name: 'View the hierarchy', description: 'Browse and search the company tree.' }],
+  },
+  {
+    // HR Policies (1 December 2026): read and acknowledge the company's policies, raise a concern.
+    key: 'policies', name: 'HR Policies', icon: 'shield-checkmark', route: '/policies', entitlement: null, defaultPlacement: 'more',
+    description: 'The HR policies that apply to the person: read clauses, acknowledge (one by one or Select all) and raise a concern.',
+    features: [{ key: 'acknowledge', name: 'Acknowledge policies', description: 'Tick policies, confirm the declaration and submit.' }],
   },
   {
     key: 'profile', tabbable: true, name: 'My profile', icon: 'person-circle', route: '/me', entitlement: null, locked: true, defaultPlacement: 'more',

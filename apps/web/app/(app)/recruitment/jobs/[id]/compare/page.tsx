@@ -1,7 +1,7 @@
 import { Card, EmptyState, PageHeader, buttonClass } from '@crew/ui';
 import { Columns3 } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { notFound } from 'next/navigation';
 import { ApiError, load, loadOptional } from '@/lib/api';
 import type { Pipeline, RequisitionDetail } from '@/lib/types';

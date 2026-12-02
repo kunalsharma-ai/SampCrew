@@ -182,17 +182,22 @@ function futureWeekday(taken) {
     // Works whether or not the QA lead has punched already today (reruns): first punch follows the server.
     const first = (await api(qa, 'GET', '/attendance/today')).nextDirection;
     const second = first === 'in' ? 'out' : 'in';
-    const label = (d) => (d === 'in' ? 'Punch in' : 'Punch out');
+    // The check-in card (1 December 2026): "Check in" (or "Check in again"), "Check out" with a confirmation.
+    const label = (d) => (d === 'in' ? /^Check in/ : 'Check out');
+    const press = async (d) => {
+      await p.getByTestId('punch-button').click();
+      if (d === 'out') await p.getByTestId('punch-confirm').click();
+    };
     await p.getByTestId('punch-button').getByText(label(first)).waitFor();
     await p.getByTestId('punches-card').waitFor();
-    await p.getByTestId('punch-button').click();
-    await p.getByTestId('punch-result').getByText(new RegExp(`Punched ${first} at`)).waitFor();
+    await press(first);
+    await p.getByTestId('punch-result').getByText(new RegExp(`Checked ${first} at`)).waitFor();
     await p.getByTestId('punches-card').getByText(/Mobile app/).first().waitFor();
     ok(`punched ${first} online with the phone location`);
 
     await ctx.setOffline(true);
     await p.getByTestId('punch-button').getByText(label(second)).waitFor();
-    await p.getByTestId('punch-button').click();
+    await press(second);
     await p.getByTestId('punch-result').getByText(/Saved on this phone/).waitFor({ timeout: 30000 });
     await p.getByTestId('queue-card').getByText('Waiting to send (1)').waitFor();
     const queuedAt = Date.now();
@@ -402,6 +407,23 @@ function futureWeekday(taken) {
     await card.locator('[role="radio"][aria-label="Sunset Fusion"][aria-checked="true"]').waitFor();
     ok('picked Emerald in dark mode on the phone; saved to the account, kept after a reload, and a web change reaches the phone');
 
+    // 6b'. Light / Dark / Multicolor in the app's header (1 December 2026), the same saved choice as the web's switch.
+    const hsw = p.getByTestId('theme-switch').first();
+    await hsw.waitFor();
+    await hsw.getByTestId('theme-multicolor').click();
+    await hsw.locator('[data-testid="theme-multicolor"][aria-checked="true"]').waitFor();
+    let hs = (await api(qa, 'GET', '/me/preferences')).appearance;
+    for (let i = 0; i < 20 && hs.preset !== 'multicolor'; i++) { await p.waitForTimeout(250); hs = (await api(qa, 'GET', '/me/preferences')).appearance; }
+    assert(hs.preset === 'multicolor' && hs.mode === 'light', `Multicolor from the header is saved (${hs.preset}, ${hs.mode})`);
+    const box = await hsw.boundingBox();
+    assert(box && box.x >= 0 && box.x + box.width <= (p.viewportSize()?.width ?? 390), 'the header switch fits the phone screen');
+    if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/mobile-header-theme-switch.png` });
+    await hsw.getByTestId('theme-light').click();
+    await hsw.locator('[data-testid="theme-light"][aria-checked="true"]').waitFor();
+    for (let i = 0; i < 20 && hs.preset === 'multicolor'; i++) { await p.waitForTimeout(250); hs = (await api(qa, 'GET', '/me/preferences')).appearance; }
+    assert(hs.preset === 'workspace' && hs.mode === 'light', `Light from the header goes back to the workspace design (${hs.preset}, ${hs.mode})`);
+    ok('the app header has Light / Dark / Multicolor; the choice is saved to the account like the web switch');
+
     // 6c. Neon design: Home's KPI tiles come from live records; templates and the Classic style save to the account.
     await p.goto(APP + '/');
     const tileText = async (id) => (await p.getByTestId(id).textContent()).replace(/\s+/g, ' ');
@@ -435,7 +457,7 @@ function futureWeekday(taken) {
     const ukSales = 'uk.sales@demo.crew.local';
     const two = await phone(b, 'uk.sales');
     await signIn(two.p, ukSales);
-    await two.p.getByText(/^Good (morning|afternoon|evening), Oliver$/).waitFor();
+    await two.p.getByText(/^Good (morning|afternoon|evening), Oliver\b/).waitFor();
     ok('an employee signed in on the phone with email and password only');
     await two.ctx.close();
     await mgr.ctx.close();

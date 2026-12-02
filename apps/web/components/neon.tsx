@@ -1,7 +1,7 @@
 import type { ListItem, OverviewChart, OverviewTile, SeriesPoint, Slice } from '@crew/contracts';
 import { Card, cn } from '@crew/ui';
 import { ArrowDownRight, ArrowRight, ArrowUpRight, Circle } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useId, type ReactNode } from 'react';
 import { ICONS } from '@/lib/icons';
 

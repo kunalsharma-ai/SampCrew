@@ -5,6 +5,7 @@ import { setAccessRequest } from './access';
 import { email, name } from './common';
 import { PAGE_ACCESS_KEYS } from '../page-access';
 import { assignChecklistInput } from '../onboarding-documents';
+import { salaryBreakupInput, hireScheduleInput, INVITE_DELIVERY } from '../add-employee';
 
 /** Calendar date as YYYY-MM-DD (no time zone; dates are local to the employee's entity). */
 export const isoDate = z.iso.date('Use a date in YYYY-MM-DD format');
@@ -178,6 +179,31 @@ export const createEmployeeInput = placementInput
     onboardingDocuments: assignChecklistInput.optional(),
     /** Custom employee fields from the Add Employee form (Form management, issue #91), by field key. */
     customFields: z.record(z.string().regex(/^[a-z][a-z0-9_]{1,40}$/), z.unknown()).optional(),
+    // Add Employee redesign (1 December 2026) -----------------------------------------------------------------------
+    /** Which form sent the hire: the Add Employee form applies its default required fields; imports and other callers do not. */
+    form: z.enum(['add_employee', 'import', 'api']).optional(),
+    /** An office (desk) phone number, besides the personal phone. */
+    officePhone: phone.optional(),
+    /** Where they live: saved as the current address on their profile. */
+    address: z.object({
+      country: optionalText(60),
+      state: optionalText(80),
+      city: optionalText(80),
+      line1: optionalText(200),
+    }).strict().optional(),
+    /** A department typed in rather than picked: an existing one with this name is used, otherwise it is added. */
+    departmentName: z.string().trim().min(1).max(120).optional(),
+    /** The reporting manager as typed when they are not (yet) someone in SampCrew; managerEmployeeId when they are. */
+    managerName: z.string().trim().min(1).max(160).optional(),
+    /** The HR manager: someone in SampCrew, or a name as typed. */
+    hrManagerEmployeeId: z.uuid().optional(),
+    hrManagerName: z.string().trim().min(1).max(160).optional(),
+    /** The salary breakup (Compensation). */
+    compensation: salaryBreakupInput.optional(),
+    /** Working days and office, remote or hybrid work (Attendance & access). */
+    schedule: hireScheduleInput.optional(),
+    /** Send the welcome email with a temporary password now: to the work email, the personal email or both. */
+    invitation: z.object({ deliverTo: z.enum(INVITE_DELIVERY) }).strict().optional(),
   })
   // Leave is not assigned by hand at registration (issue #89): it comes from the leave rules for the employment
   // status. Only someone already working here brings the balance they have today.
@@ -192,7 +218,15 @@ export const createEmployeeInput = placementInput
   .refine((v) => !(v.inviteToCrew || v.loginMode === 'invite' || v.loginMode === 'password') || !!v.workEmail, { message: 'A work email is needed to give this person a SampCrew login', path: ['workEmail'] })
   .refine((v) => !((v.inviteToCrew || (v.loginMode && v.loginMode !== 'none')) && v.membershipId), { message: 'Choose either a new login or an existing member', path: ['membershipId'] })
   .refine((v) => !v.initialPassword || v.loginMode === 'password', { message: 'A temporary password is only used when creating the login now', path: ['initialPassword'] })
-  .refine((v) => !v.access || v.access.level === 'employee' || v.inviteToCrew || v.loginMode === 'invite' || v.loginMode === 'password', { message: 'Workspace access needs a SampCrew login: choose an invitation or a temporary password', path: ['access'] });
+  .refine((v) => !v.access || v.access.level === 'employee' || v.inviteToCrew || v.loginMode === 'invite' || v.loginMode === 'password' || !!v.invitation, { message: 'Workspace access needs a SampCrew login: choose an invitation or a temporary password', path: ['access'] })
+  .refine((v) => !(v.departmentId && v.departmentName), { message: 'Pick a department or type a new one, not both', path: ['departmentName'] })
+  .refine((v) => !(v.managerEmployeeId && v.managerName), { message: 'Choose the reporting manager or type their name, not both', path: ['managerName'] })
+  .refine((v) => !(v.hrManagerEmployeeId && v.hrManagerName), { message: 'Choose the HR manager or type their name, not both', path: ['hrManagerName'] })
+  .refine((v) => !v.officePhone || !v.phone || v.officePhone !== v.phone, { message: 'The office number is the same as the personal number', path: ['officePhone'] })
+  .refine((v) => !v.invitation || !!v.workEmail, { message: 'A work email is needed for the invitation: it is their sign-in name', path: ['workEmail'] })
+  .refine((v) => !v.invitation || v.invitation.deliverTo === 'work' || !!v.personalEmail, { message: 'Add a personal email, or send the invitation to the work email', path: ['personalEmail'] })
+  .refine((v) => !v.invitation || !v.loginMode || v.loginMode === 'none', { message: 'Choose the email invitation or another login, not both', path: ['loginMode'] })
+  .refine((v) => !v.invitation || !v.membershipId, { message: 'This person already has a login: send the invitation from their profile', path: ['membershipId'] });
 export type CreateEmployeeInput = z.infer<typeof createEmployeeInput>;
 
 /** Fields HR may change on the profile. Placement changes go through lifecycle actions so history is kept. */
@@ -206,6 +240,11 @@ export const updateEmployeeInput = z
     phone: phone.nullable(),
     dateOfBirth: isoDate.nullable(),
     gender: z.enum(GENDERS).nullable(),
+    /** Office (desk) phone, besides the personal phone. */
+    officePhone: phone.nullable(),
+    /** The HR manager who looks after them: someone in SampCrew, or a name as typed (one of the two). */
+    hrManagerEmployeeId: z.uuid().nullable(),
+    hrManagerName: z.string().trim().max(160).nullable(),
   })
   .partial()
   .strict();
@@ -249,6 +288,12 @@ export const employeeListQuery = z.object({
   /** People added or updated by one data import. */
   importId: z.uuid().optional(),
   includeExited: z.enum(['true', 'false']).optional(),
+  /** Employees list filters (1 December 2026): the option chosen in each dropdown (staff status, department, workspace). */
+  staff: z.string().max(60).optional(),
+  dept: z.string().max(60).optional(),
+  level: z.string().max(60).optional(),
+  /** true: also return how many people each dropdown option matches. */
+  facets: z.enum(['true', 'false']).optional(),
   sort: z.enum(['name', 'code', 'joined', 'department', 'location', 'status']).default('name'),
   dir: z.enum(['asc', 'desc']).default('asc'),
 });

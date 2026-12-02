@@ -2,7 +2,7 @@
 import { type MasterList, type MasterListSummary, type MasterValue, systemValues } from '@crew/contracts';
 import { Alert, Badge, Button, Card, CardBody, CardHeader, Checkbox, cn, Dialog, EmptyState, Field, Input, Select, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { BookOpen, ListTree, Pencil, Plus } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { addFromLibraryAction, addMasterValueAction, masterLibraryAction, updateMasterValueAction } from './actions';

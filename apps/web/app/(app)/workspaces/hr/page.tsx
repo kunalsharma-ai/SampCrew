@@ -2,7 +2,7 @@ import type { HrWorkspaceCard } from '@crew/contracts';
 import { Badge, Card, CardBody, EmptyState, PageHeader } from '@crew/ui';
 import { ArrowRight, Network, Plus } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import type { Me } from '@/lib/types';
 import { superOnly, WorkspacesTabs } from '../guard';

@@ -1,5 +1,5 @@
 import { Alert, PageHeader, cn } from '@crew/ui';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import type { Metadata } from 'next';
 import { load, loadOptional } from '@/lib/api';
 import { can } from '@/lib/nav';

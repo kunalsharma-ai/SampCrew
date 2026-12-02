@@ -23,6 +23,8 @@ const companySwitchKey = z.string().refine((k) => Boolean(featurePart(k)) || (BO
 export const featureSwitchUpdate = z.object({
   /** For a page or button, "off" switches it off for the company and "on" or "plan" lets it follow its module. */
   changes: z.array(z.object({ key: companySwitchKey, state: z.enum(FEATURE_SWITCH_STATES) }).strict()).min(1).max(100),
+  /** The editor's revision when it was opened (edit guard): a save after another Console Admin's is refused. */
+  rev: z.number().int().min(0).optional(),
 }).strict();
 
 export const permissionSwitchUpdate = z.object({
@@ -161,6 +163,8 @@ export interface WorkspaceAccess {
    * for this company; `effective` is whether the company has it now (its module on and nothing above switched it off).
    */
   parts: { key: string; name: string; feature: string; kind: 'page' | 'action'; page: string | null; audience: 'employee' | 'hr' | 'admin'; off: boolean; effective: boolean }[];
+  /** Edit guard for the module, page and button switches: send it back with a save. */
+  rev: number;
   permissions: {
     key: string; module: string; description: string; sensitive: boolean;
     enabled: boolean; feature: string | null; featureOn: boolean;

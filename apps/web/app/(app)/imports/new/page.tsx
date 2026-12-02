@@ -1,7 +1,7 @@
 import { IMPORT_MAX_FILE_BYTES, IMPORT_JOB_MAX_ROWS, IMPORT_TYPE_INFO, IMPORT_TYPES, type ImportType, MASTER_LIST_INFO, VALUE_LISTS, type ValueList } from '@crew/contracts';
 import { PageHeader } from '@crew/ui';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { redirect } from 'next/navigation';
 import { UploadView } from './upload-view';
 

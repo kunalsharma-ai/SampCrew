@@ -1,11 +1,12 @@
 'use client';
 import { Alert, Badge, Button, Checkbox, DatePicker, Dialog, EmptyState, Field, Input, Select, Textarea, type Tone } from '@crew/ui';
 import { CalendarClock, CheckCircle2, ClipboardCheck, FileUp, ListTodo, Search, UserRound } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
 import type { AssignablePerson, WorkTask } from '@/lib/types';
 import { assignTaskAction } from './actions';
+import { PersonTags } from '@/components/person-tags';
 
 export const STATUS_LABEL: Record<WorkTask['displayStatus'], string> = {
   new: 'New', not_started: 'Not started', in_progress: 'In progress', pending_review: 'Pending review', completed: 'Completed', reopened: 'Reopened', cancelled: 'Cancelled', overdue: 'Overdue',
@@ -63,7 +64,7 @@ export function TaskCards({ tasks, showEmployee, empty }: { tasks: WorkTask[]; s
               </div>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-muted">
                 <span className="inline-flex items-center gap-1"><CalendarClock className="size-3.5" aria-hidden />{t.dueOn ? `Due ${fmtDate(t.dueOn)}` : 'No due date'}</span>
-                <span className="inline-flex min-w-0 items-center gap-1"><UserRound className="size-3.5 shrink-0" aria-hidden /><span className="truncate">{showEmployee ? t.employeeName : `From ${t.assignedBy ?? 'HR'}`}</span></span>
+                <span className="inline-flex min-w-0 items-center gap-1"><UserRound className="size-3.5 shrink-0" aria-hidden /><span className="truncate">{showEmployee ? t.employeeName : `From ${t.assignedBy ?? 'HR'}`}</span>{showEmployee ? <PersonTags employeeId={t.employeeId} name={t.employeeName} max={1} /> : t.assignedBy ? <PersonTags name={t.assignedBy} max={1} /> : null}</span>
               </div>
             </Link>
           </li>

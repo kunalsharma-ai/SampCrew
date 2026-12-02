@@ -5,6 +5,8 @@ import {
   announcementInput,
   type AnnouncementInput,
   announcementPublishInput,
+  announcementTemplateInput,
+  type AnnouncementTemplateInput,
   COMM_FILE_MAX_BYTES,
   articleInput,
   type ArticleInput,
@@ -227,6 +229,35 @@ export class AnnouncementsController {
     return this.announcements.detail(id);
   }
 
+  @Get('templates')
+  @RequirePermission('announcements:manage')
+  @Doc({ summary: 'Templates to start an announcement from: the workspace’s own, then the ready ones (Diwali, Holi, Christmas, holidays, events ...)' })
+  templates() {
+    return this.announcements.templates();
+  }
+
+  @Post('templates')
+  @RequirePermission('announcements:manage')
+  @Doc({ summary: 'Save a template (subject, summary, rich body, theme, cover) for later announcements', body: announcementTemplateInput })
+  createTemplate(@Body(new ZodPipe(announcementTemplateInput)) body: AnnouncementTemplateInput) {
+    return this.announcements.saveTemplate(null, body);
+  }
+
+  @Put('templates/:id')
+  @RequirePermission('announcements:manage')
+  @Doc({ summary: 'Change a saved template (announcements made from it do not change)', body: announcementTemplateInput })
+  updateTemplate(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(announcementTemplateInput)) body: AnnouncementTemplateInput) {
+    return this.announcements.saveTemplate(id, body);
+  }
+
+  @Delete('templates/:id')
+  @HttpCode(204)
+  @RequirePermission('announcements:manage')
+  @Doc({ summary: 'Delete a saved template' })
+  async removeTemplate(@Param('id', UuidPipe) id: string) {
+    await this.announcements.removeTemplate(id);
+  }
+
   @Post('files')
   @RequirePermission('announcements:manage')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: COMM_FILE_MAX_BYTES, files: 1 } }))
@@ -279,6 +310,14 @@ export class AnnouncementsController {
   @Doc({ summary: 'Publish a draft now and notify its audience, or schedule it (publishAt)', body: announcementPublishInput })
   publish(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(announcementPublishInput)) body: z.infer<typeof announcementPublishInput>) {
     return this.announcements.publish(id, body.publishAt);
+  }
+
+  @Post(':id/email')
+  @HttpCode(200)
+  @RequirePermission('announcements:manage')
+  @Doc({ summary: 'Email a published announcement (with its pictures and attachments) to everyone in its audience who has not had this version by email' })
+  email(@Param('id', UuidPipe) id: string) {
+    return this.announcements.email(id);
   }
 
   @Post(':id/unschedule')

@@ -11,7 +11,7 @@ export default async function RequestSettingsPage() {
   const data = await load<RequestSettingsView>('/requests/settings');
   return (
     <>
-      <PageHeader title="Requests & approvals" description="The request categories people can raise, who may raise each, how each is approved (one approver, all of them, or one after another), and the rules for leave cancellations and reminders. Changes are audited." />
+      <PageHeader title="Request types & approvals" description="The request types HR Workspace and Employee Workspace people can raise, who may raise each, how each is approved (one approver, all of them, or one after another), and the rules for leave cancellations and reminders. The Super Workspace manages them and raises none. Changes are audited." />
       <RequestSettingsEditor initial={data.settings} canManage={data.canManage} workflows={data.workflows} />
     </>
   );

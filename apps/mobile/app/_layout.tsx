@@ -3,7 +3,8 @@ import { type ErrorBoundaryProps, Stack, useRouter, useSegments } from 'expo-rou
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
+import { ScaledText as Text } from '../src/ui/scaled';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { appRoute } from '../src/lib/format';
 import { configureForeground } from '../src/lib/push';
@@ -11,6 +12,7 @@ import { AppearanceProvider, useAppearanceTheme } from '../src/lib/appearance';
 import { BadgesProvider } from '../src/lib/badges';
 import { DeletePasswordHost } from '../src/ui/delete-password';
 import { MobileAppProvider } from '../src/lib/mobile-app';
+import { RoleTagsProvider } from '../src/lib/role-tags';
 import { API_URL, SessionProvider, useSession } from '../src/lib/session';
 import { hostOf } from '../src/lib/startup';
 import { BrandLoader, screenHelp, useTheme } from '../src/ui';
@@ -116,6 +118,7 @@ function Gate() {
       <Stack.Screen name="sso" options={{ headerShown: false }} />
       <Stack.Screen name="approvals" options={{ title: 'Approvals', ...screenHelp('approvals') }} />
       <Stack.Screen name="notifications" options={{ title: 'Notifications', ...screenHelp('notifications') }} />
+      <Stack.Screen name="holidays" options={{ title: 'Holiday calendar', ...screenHelp('holidays') }} />
       <Stack.Screen name="notification-settings" options={{ title: 'Notification settings', ...screenHelp('notification-settings') }} />
       <Stack.Screen name="leave/new" options={{ title: 'Apply for leave', ...screenHelp('leave.new') }} />
       <Stack.Screen name="helpdesk/new" options={{ title: 'Ask HR', ...screenHelp('helpdesk.new') }} />
@@ -137,6 +140,8 @@ function Gate() {
       <Stack.Screen name="announcements/index" options={{ title: 'Announcements', ...screenHelp('announcements') }} />
       <Stack.Screen name="payslips/index" options={{ title: 'Payslips', ...screenHelp('payslips') }} />
       <Stack.Screen name="directory" options={{ title: 'Directory', ...screenHelp('directory') }} />
+      <Stack.Screen name="hierarchy" options={{ title: 'Organization Hierarchy', ...screenHelp('hierarchy') }} />
+      <Stack.Screen name="policies" options={{ title: 'HR Policies', ...screenHelp('policies') }} />
       <Stack.Screen name="sessions" options={{ title: 'Login and sessions', ...screenHelp('sessions') }} />
       <Stack.Screen name="search" options={{ title: 'Search', ...screenHelp('search') }} />
       <Stack.Screen name="help/index" options={{ title: 'Help & Support', ...screenHelp('help') }} />
@@ -146,6 +151,8 @@ function Gate() {
       <Stack.Screen name="help/ask" options={{ title: 'Raise a Query', ...screenHelp('help.ask') }} />
       <Stack.Screen name="help/queries/index" options={{ title: 'My queries', ...screenHelp('help.queries') }} />
       <Stack.Screen name="help/queries/[id]" options={{ title: 'Query', ...screenHelp('help.query') }} />
+      <Stack.Screen name="requests/index" options={{ title: 'Requests', ...screenHelp('requests') }} />
+      <Stack.Screen name="requests/new" options={{ title: 'New request', ...screenHelp('requests.new') }} />
     </Stack>
     </>
   );
@@ -163,9 +170,11 @@ export default function RootLayout() {
         <AppearanceProvider>
           <MobileAppProvider>
             <BadgesProvider>
+            <RoleTagsProvider>
               <ThemedStatusBar />
               <Gate />
               <DeletePasswordHost />
+            </RoleTagsProvider>
             </BadgesProvider>
           </MobileAppProvider>
         </AppearanceProvider>

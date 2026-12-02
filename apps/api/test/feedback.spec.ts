@@ -266,7 +266,8 @@ describe('SAMPLEDGE feedback', () => {
       expect([403, 404]).toContain(other.status);
       // /me carries the person's own record and photo version, for the top bar and the mobile app.
       const me = await api(app, plainToken).get('/me');
-      expect(me.body.employee).toEqual({ id: self, photoUpdatedAt: own.body.photoUpdatedAt });
+      // It also carries the legal first and last name the dashboards greet them by (1 December 2026).
+      expect(me.body.employee).toEqual({ id: self, photoUpdatedAt: own.body.photoUpdatedAt, firstName: expect.any(String), lastName: expect.any(String) });
       expect((await api(app, plainToken).get(`/employees/${self}/photo`)).status).toBe(200);
       // They can change it and remove it again.
       const again = await api(app, plainToken).put(`/employees/${self}/photo`).attach('file', PNG, { filename: 'new.png', contentType: 'image/png' });

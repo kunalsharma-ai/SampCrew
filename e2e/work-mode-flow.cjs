@@ -160,7 +160,7 @@ async function checkIn(p, state) {
     const sunitaDay = await freshDay('supervisor@demo.crew.local');
     const sunita = await signIn(b, 'supervisor@demo.crew.local'); // no location permission
     await checkIn(sunita, 'pending_verification');
-    await see(sunita, 'Your location is waiting for verification');
+    await see(sunita, 'Your location needs one tap: press Update my location');
     ok('a check-in with the location refused waits for verification and is never counted as home');
 
     // Month summary on the employee view (demo history has office, home and hybrid days).
@@ -214,8 +214,9 @@ async function checkIn(p, state) {
     await hr.getByTestId('workforce-cards').waitFor().catch((e) => fail(hr, e));
     ok('HR Workspace opens the workforce dashboard');
     await arjun.goto(BASE + '/attendance/work-mode');
-    await arjun.waitForURL((u) => u.pathname === '/attendance', { timeout: 15000 }).catch((e) => fail(arjun, e));
-    ok('Employee Workspace is sent back to its own attendance');
+    // Kept out either way: sent back to own attendance, or (issue #102) shown that the page is not in the Employee Workspace.
+    await Promise.any([arjun.waitForURL((u) => u.pathname === '/attendance', { timeout: 15000 }), arjun.getByTestId('menu-closed').waitFor({ timeout: 15000 })]).catch((e) => fail(arjun, e));
+    ok('Employee Workspace is kept out of the workforce dashboard');
 
     if (errs.length) throw new Error(`browser errors:\n${errs.join('\n')}`);
   } finally {

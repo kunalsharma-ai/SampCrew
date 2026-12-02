@@ -1,7 +1,7 @@
 import { Badge, Card, EmptyState } from '@crew/ui';
 import { CalendarClock, MapPin, Phone, Video } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { load } from '@/lib/api';
 import { Tile3D } from '../career-art';
 import type { CareerContext, CareerInterviewRow } from '../career-types';

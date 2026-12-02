@@ -209,6 +209,8 @@ describe('Phase 12 production readiness', () => {
       'POST /hub-in/:id', 'GET /hub-in/sampconnect/:id/connect/health', 'POST /hub-in/sampconnect/:id/connect/actions',
       // A verification agency's private link: the token is checked against an unrevoked, unexpired link, rate limited.
       'GET /bgv-portal/:token', 'GET /bgv-portal/:token/files/:fileId', 'POST /bgv-portal/:token/findings', 'POST /bgv-portal/:token/report',
+      // A learning certificate's QR code page: a random verification code, only what the certificate shows, rate limited.
+      'GET /certificates/:code',
     ];
 
     it('only the reviewed routes are reachable without signing in', () => {

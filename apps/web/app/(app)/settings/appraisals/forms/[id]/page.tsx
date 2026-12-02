@@ -1,6 +1,6 @@
 import { PageHeader } from '@crew/ui';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import { notFound } from 'next/navigation';
 import { load, loadOptional } from '@/lib/api';
 import type { AppraisalForm, Department, Designation } from '@/lib/types';

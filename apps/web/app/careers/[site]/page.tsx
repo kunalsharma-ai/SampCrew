@@ -1,6 +1,6 @@
 import { Badge, EmptyState } from '@crew/ui';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/app-link';
 import type { PublicJob } from '@/lib/types';
 import { publicLoad } from '../public-api';
 

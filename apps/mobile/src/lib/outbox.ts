@@ -1,4 +1,4 @@
-import { mobileSync } from '@crew/contracts';
+import { mobileSync, PUNCH_MAX_WAIT_MS } from '@crew/contracts';
 
 /**
  * The offline punch queue. Every punch is first written to the phone's storage with a per-device sequence
@@ -118,15 +118,20 @@ export class Outbox {
     await this.write('refused', (await this.refused()).filter((r) => r.sequence !== sequence));
   }
 
-  /** Records a punch on the phone. It is safe from here on, even if the app closes before it is sent. */
-  async add(draft: PunchDraft): Promise<QueuedPunch> {
+  /**
+   * Records a punch on the phone. It is safe from here on, even if the app closes before it is sent. `waitedMs` is how
+   * long ago the person pressed the button (the time spent reading the location): the punch is dated at the press,
+   * up to PUNCH_MAX_WAIT_MS back, so a slow GPS fix never makes anyone late.
+   */
+  async add(draft: PunchDraft, waitedMs = 0): Promise<QueuedPunch> {
+    const back = Math.max(0, Math.min(Math.round(waitedMs), PUNCH_MAX_WAIT_MS));
     const sequence = (await this.read<number>('sequence', 0)) + 1;
     await this.write('sequence', sequence);
     const punch: QueuedPunch = {
       ...draft,
       sequence,
-      capturedAt: new Date(this.clock.now()).toISOString(),
-      capturedElapsedMs: Math.round(this.clock.elapsed()),
+      capturedAt: new Date(this.clock.now() - back).toISOString(),
+      capturedElapsedMs: Math.max(0, Math.round(this.clock.elapsed() - back)),
       capturedRunId: this.clock.runId,
       offline: false,
     };
