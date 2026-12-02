@@ -1,7 +1,8 @@
 import { SIGN_IN_PALETTES, WELCOME_COPY, WELCOME_HELLOS, WORKSPACE_WELCOME_CHOICES, timeGreeting, type SignInMode, type WelcomeScene } from '@crew/contracts';
 import { WORLDS, type World } from '../lib/signin-theme';
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Image, Platform, Pressable, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Image, Platform, Pressable, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { ScaledText as Text } from './scaled';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { gradient, useTheme } from './index';
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Platform, Text, View, type TextStyle } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Platform, View, type TextStyle } from 'react-native';
+import { ScaledText as Text } from './scaled';
 import { LOADER_DELAY_MS, markLayout } from '../lib/loader';
 import { alpha } from '../lib/theme';
 import { gradient, useTheme } from './index';

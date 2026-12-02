@@ -67,6 +67,25 @@ export function neonOn(a: Pick<Appearance, 'style' | 'contrast' | 'focusMode'>):
   return a.style === 'neon' && a.contrast !== 'high' && !a.focusMode;
 }
 
+/**
+ * A company colour made dark enough to carry white text (4.5:1) on a tile: mixed towards black until it reads.
+ * `amount` darkens further for the second gradient stop.
+ */
+export function deepen(hex: string, amount = 0): string {
+  const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  if (rgb.some((v) => Number.isNaN(v))) return '#4f46e5';
+  const lum = (c: number[]) => {
+    const [r, g, b] = c.map((v) => {
+      const x = v / 255;
+      return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  };
+  let c = rgb.map((v) => v * (1 - amount * 0.35));
+  for (let i = 0; i < 20 && 1.05 / (lum(c) + 0.05) < 4.5; i++) c = c.map((v) => v * 0.9);
+  return `#${c.map((v) => Math.round(Math.max(0, v)).toString(16).padStart(2, '0')).join('')}`;
+}
+
 /** #rrggbb with an alpha, as an rgba() colour. */
 export function alpha(hex: string, a: number): string {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));

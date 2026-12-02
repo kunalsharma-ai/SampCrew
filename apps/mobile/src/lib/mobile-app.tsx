@@ -7,11 +7,11 @@ import { kv } from './storage';
 /** How often an open app checks whether the Super Workspace published a new configuration. */
 const POLL_MS = 60_000;
 /**
- * How often an open phone checks the workspace's access version. Every request also pays for the sign-in checks, so a
- * short interval across hundreds of open phones is real load: the phone checks on start and each time it comes back to
- * the front, and otherwise every 5 minutes.
+ * How often an open phone checks the workspace's access version. Every request also pays for the sign-in checks, so the
+ * interval is a balance between load across many open phones and how soon a Super Workspace change shows: 30 seconds
+ * by default, plus a check on start and each time the app comes back to the front. EXPO_PUBLIC_ACCESS_POLL_MS changes it.
  */
-const ACCESS_POLL_MS = 5 * 60_000;
+const ACCESS_POLL_MS = Math.max(5_000, Number(process.env.EXPO_PUBLIC_ACCESS_POLL_MS) || 30_000);
 const CACHE = 'crew.mobileApp';
 
 export type MobileAppState = {
@@ -24,6 +24,12 @@ export type MobileAppState = {
   refresh(): Promise<void>;
   /** Shown while the last check could not reach the server; the cached menu stays in use. */
   stale: boolean;
+  /**
+   * Goes up each time the phone notices that the Super Workspace (or the Console, or an HR Workspace) changed a
+   * setting: forms, dashboard cards, permissions, modules. Screens that show such settings load them again when it
+   * moves, so the change shows within seconds without signing out or reopening the app.
+   */
+  syncVersion: number;
 };
 
 const Ctx = createContext<MobileAppState | null>(null);
@@ -37,6 +43,11 @@ export function useMobileApp(): MobileAppState {
 /** Whether the last configuration check failed (no connection), for the offline bar; false outside the provider. */
 export function useAppStale(): boolean {
   return useContext(Ctx)?.stale ?? false;
+}
+
+/** The sync version (see MobileAppState.syncVersion); 0 outside the provider. */
+export function useSyncVersion(): number {
+  return useContext(Ctx)?.syncVersion ?? 0;
 }
 
 /** Whether a resolved app has a module or module.feature (pure, for tests and the provider). */
@@ -60,6 +71,7 @@ export function MobileAppProvider({ children }: { children: ReactNode }) {
   refreshMeRef.current = refreshMe;
   const [app, setApp] = useState<ResolvedMobileApp | null>(null);
   const [stale, setStale] = useState(false);
+  const [syncVersion, setSyncVersion] = useState(0);
   const version = useRef<number | undefined>(undefined);
   const key = me ? `${CACHE}.${me.membership.id}` : null;
 
@@ -125,7 +137,10 @@ export function MobileAppProvider({ children }: { children: ReactNode }) {
         if (!live) return;
         const before = accessVersion.current;
         accessVersion.current = version;
-        if (before !== null && before !== version) await Promise.all([refreshMeRef.current(), refresh()]);
+        if (before !== null && before !== version) {
+          await Promise.all([refreshMeRef.current(), refresh()]);
+          setSyncVersion((n) => n + 1);
+        }
       } catch {
         /* offline or signed out: the next check tries again */
       }
@@ -145,6 +160,6 @@ export function MobileAppProvider({ children }: { children: ReactNode }) {
   // Stable while the menu is the same, so screens can list them as effect dependencies without reloading.
   const has = useCallback((k: string) => appHas(app, k), [app]);
   const module = useCallback((k: string) => app?.modules.find((m) => m.key === k), [app]);
-  const value = useMemo<MobileAppState>(() => ({ app, stale, refresh, has, module }), [app, stale, refresh, has, module]);
+  const value = useMemo<MobileAppState>(() => ({ app, stale, refresh, has, module, syncVersion }), [app, stale, refresh, has, module, syncVersion]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

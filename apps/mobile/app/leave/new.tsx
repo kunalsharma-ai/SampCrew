@@ -5,6 +5,7 @@ import { randomId } from '../../src/lib/clock';
 import { useSession } from '../../src/lib/session';
 import type { Balance } from '../../src/lib/types';
 import { Button, Card, Choice, Field, Notice, Screen, Text, useLoad } from '../../src/ui';
+import { useFormRules } from '../../src/lib/company-settings';
 import { DateField } from '../../src/ui/calendar';
 import { ModuleGate } from '../../src/ui/kit';
 
@@ -23,6 +24,8 @@ const localToday = () => {
 
 function NewLeaveBody() {
   const { api } = useSession();
+  // The Leave request form as the Super Workspace set it up in Form management (the reason: name, required, hidden, "i" text).
+  const form = useFormRules('leave_request');
   const router = useRouter();
   // A day chosen on the leave calendar starts the request on that day.
   const params = useLocalSearchParams<{ date?: string }>();
@@ -147,7 +150,21 @@ function NewLeaveBody() {
             onChange={(v) => setRoute(v as Route)}
           />
         )}
-        <Field label="Reason (optional)" value={reason} onChangeText={setReason} multiline maxLength={1000} error={errors.reason} />
+        {form.show('reason') && (
+          <Field
+            // "Reason (optional)" until the Super Workspace makes it required in Form management.
+            label={form.required('reason') ? form.label('reason', 'Reason') : `${form.label('reason', 'Reason')} (optional)`}
+            required={form.required('reason')}
+            info={form.info('reason')}
+            hint={form.hint('reason')}
+            placeholder={form.placeholder('reason')}
+            value={reason}
+            onChangeText={setReason}
+            multiline
+            maxLength={1000}
+            error={errors.reason}
+          />
+        )}
         {preview && (
           <Notice tone={preview.warnings.length ? 'warn' : 'info'} testID="leave-preview">
             {`${preview.days} working day${preview.days === '1.00' ? '' : 's'}.${preview.balanceAfter !== null ? ` Balance after: ${preview.balanceAfter}.` : ''}${preview.holidaysInRange.length ? ` Holidays not counted: ${preview.holidaysInRange.join(', ')}.` : ''}${preview.warnings.length ? ` ${preview.warnings.join(' ')}` : ''}`}

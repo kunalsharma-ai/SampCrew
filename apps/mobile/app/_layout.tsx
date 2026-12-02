@@ -3,7 +3,8 @@ import { type ErrorBoundaryProps, Stack, useRouter, useSegments } from 'expo-rou
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
+import { ScaledText as Text } from '../src/ui/scaled';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { appRoute } from '../src/lib/format';
 import { configureForeground } from '../src/lib/push';
@@ -149,6 +150,8 @@ function Gate() {
       <Stack.Screen name="help/ask" options={{ title: 'Raise a Query', ...screenHelp('help.ask') }} />
       <Stack.Screen name="help/queries/index" options={{ title: 'My queries', ...screenHelp('help.queries') }} />
       <Stack.Screen name="help/queries/[id]" options={{ title: 'Query', ...screenHelp('help.query') }} />
+      <Stack.Screen name="requests/index" options={{ title: 'Requests', ...screenHelp('requests') }} />
+      <Stack.Screen name="requests/new" options={{ title: 'New request', ...screenHelp('requests.new') }} />
     </Stack>
     </>
   );

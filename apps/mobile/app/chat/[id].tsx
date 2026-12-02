@@ -1,7 +1,8 @@
 import { COMM_FILE_MAX_BYTES, COMM_FILE_TYPES } from '@crew/contracts';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { AppState, FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
+import { AppState, FlatList, KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
+import { ScaledTextInput as TextInput } from '../../src/ui/scaled';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useBadges } from '../../src/lib/badges';
 import { useMobileApp } from '../../src/lib/mobile-app';

@@ -1,6 +1,7 @@
 import { Tabs } from 'expo-router';
 import { cloneElement, type ReactElement } from 'react';
-import { type ColorValue, View } from 'react-native';
+import { type ColorValue, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBadges } from '../../src/lib/badges';
 import { useMobileApp } from '../../src/lib/mobile-app';
 import { useSession } from '../../src/lib/session';
@@ -11,6 +12,8 @@ import { Icon } from '../../src/ui/kit';
 const TAB_LABEL: Record<string, string> = {
   attendance: 'Attendance', leave: 'Leave', chat: 'Chat', email: 'Email', documents: 'Documents', learning: 'Learning', help: 'Ask HR', profile: 'Me',
 };
+/** The same on small phones, where five tabs share 320-360 pt (the header still shows the full name). */
+const TAB_SHORT: Record<string, string> = { attendance: 'Check in', documents: 'Docs', learning: 'Learn' };
 /** The screen in this folder that each tabbable module opens. */
 const TAB_SCREEN: Record<string, string> = {
   attendance: 'attendance', leave: 'leave', chat: 'chat', email: 'email', documents: 'documents', learning: 'learning', help: 'helpdesk', profile: 'me',
@@ -23,6 +26,11 @@ const TAB_SCREEN: Record<string, string> = {
  */
 export default function TabsLayout() {
   const t = useTheme();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  // Five tabs on a 320-400 pt phone: a slightly smaller label, and on the smallest phones a shorter word, never "Attenda...".
+  const narrow = width < 360;
+  const smallText = width < 400;
   const { can, queue } = useSession();
   const { app } = useMobileApp();
   const badges = useBadges();
@@ -43,21 +51,26 @@ export default function TabsLayout() {
   const badge = (n: number) => (n > 0 ? (n > 99 ? '99+' : n) : undefined);
 
   const screens: Record<string, ReactElement> = {
-    attendance: <Tabs.Screen name="attendance" options={{ title: TAB_LABEL.attendance, ...screenHelp('attendance'), href: shown('attendance'), tabBarIcon: glyph('time'), tabBarBadge: badge(queue.pending.length) }} />,
+    attendance: <Tabs.Screen name="attendance" options={{ title: TAB_LABEL.attendance, tabBarLabel: narrow ? TAB_SHORT.attendance : TAB_LABEL.attendance, tabBarAccessibilityLabel: TAB_LABEL.attendance, ...screenHelp('attendance'), href: shown('attendance'), tabBarIcon: glyph('time'), tabBarBadge: badge(queue.pending.length) }} />,
     leave: <Tabs.Screen name="leave" options={{ title: TAB_LABEL.leave, ...screenHelp('leave'), href: shown('leave'), tabBarIcon: glyph('sunny') }} />,
     chat: <Tabs.Screen name="chat" options={{ title: TAB_LABEL.chat, ...screenHelp('chat'), href: shown('chat'), tabBarIcon: glyph('chatbubbles'), tabBarBadge: badge(badges.chat) }} />,
     email: <Tabs.Screen name="email" options={{ title: TAB_LABEL.email, ...screenHelp('email'), href: shown('email'), tabBarIcon: glyph('mail') }} />,
-    documents: <Tabs.Screen name="documents" options={{ title: TAB_LABEL.documents, ...screenHelp('documents'), href: shown('documents'), tabBarIcon: glyph('document-text') }} />,
-    learning: <Tabs.Screen name="learning" options={{ title: TAB_LABEL.learning, ...screenHelp('learning'), href: shown('learning'), tabBarIcon: glyph('school') }} />,
+    documents: <Tabs.Screen name="documents" options={{ title: TAB_LABEL.documents, tabBarLabel: narrow ? TAB_SHORT.documents : TAB_LABEL.documents, tabBarAccessibilityLabel: TAB_LABEL.documents, ...screenHelp('documents'), href: shown('documents'), tabBarIcon: glyph('document-text') }} />,
+    learning: <Tabs.Screen name="learning" options={{ title: TAB_LABEL.learning, tabBarLabel: narrow ? TAB_SHORT.learning : TAB_LABEL.learning, tabBarAccessibilityLabel: TAB_LABEL.learning, ...screenHelp('learning'), href: shown('learning'), tabBarIcon: glyph('school') }} />,
     help: <Tabs.Screen name="helpdesk" options={{ title: handler ? 'HR helpdesk' : 'Ask HR', ...screenHelp('helpdesk'), href: shown('help'), tabBarIcon: glyph('help-buoy') }} />,
     profile: <Tabs.Screen name="me" options={{ title: TAB_LABEL.profile, ...screenHelp('me'), href: shown('profile'), tabBarIcon: glyph('person-circle') }} />,
   };
   // Tabs keep the order of their screens: the configured ones first (in the configured order), then the hidden ones.
   const order = [...tabs, ...Object.keys(screens).filter((k) => !tabs.includes(k))];
 
+  // The bar sits above the phone's home bar (iPhones without a home button, Android gesture navigation): its height
+  // grows by the bottom safe area instead of being fixed, so labels are never drawn under the home indicator.
+  const bottom = Math.max(insets.bottom, 8);
+  const barStyle = { height: 56 + bottom, paddingTop: 6, paddingBottom: bottom };
   const bar = t.neon
-    ? { tabBarStyle: { backgroundColor: t.night.bg, borderTopColor: t.night.border, height: 64, paddingTop: 6, paddingBottom: 8 }, tabBarActiveTintColor: t.night.fg, tabBarInactiveTintColor: t.night.muted }
-    : { tabBarStyle: { backgroundColor: t.card, borderTopColor: t.border }, tabBarActiveTintColor: t.accent, tabBarInactiveTintColor: t.muted };
+    ? { tabBarStyle: { backgroundColor: t.night.bg, borderTopColor: t.night.border, ...barStyle }, tabBarActiveTintColor: t.night.fg, tabBarInactiveTintColor: t.night.muted }
+    : { tabBarStyle: { backgroundColor: t.card, borderTopColor: t.border, ...barStyle }, tabBarActiveTintColor: t.accent, tabBarInactiveTintColor: t.muted };
+
   return (
     <Tabs
       screenOptions={{
@@ -65,7 +78,10 @@ export default function TabsLayout() {
         headerTitleStyle: { fontWeight: t.neon ? '700' : '600' },
         headerTintColor: t.fg,
         ...bar,
-        tabBarLabelStyle: { fontWeight: '600', fontSize: 11 },
+        tabBarLabelStyle: { fontWeight: '600', fontSize: smallText ? 10 : 11 },
+        // The phone's text size setting does not grow the tab labels: the bar has room for one short word each.
+        tabBarAllowFontScaling: false,
+        headerTitleAllowFontScaling: false,
         // Screens that are not open are not kept drawing in the background.
         freezeOnBlur: true,
       }}

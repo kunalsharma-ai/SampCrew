@@ -465,6 +465,15 @@ jobs:
           node apps/api/dist/main.js > api.log 2>&1 &
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login http-get://localhost:3001/login
           pnpm e2e:superadmin
+      - name: Phone app redesign and layout audit (check-in card, live Form management and dashboard design, 4 phone sizes)
+        # On a fresh demo workspace: the flow punches in, out and breaks, and changes company settings the open phone must pick up.
+        run: |
+          pkill -f "dist/main.js" || true
+          pnpm db:reset
+          node apps/api/dist/main.js > api.log 2>&1 &
+          npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready
+          pnpm e2e:mobile-redesign
+          pnpm e2e:mobile-layout
       - name: In-app help icons (web, console and mobile; mouse, touch, keyboard, themes)
         # Needs a console admin without MFA, so it runs on a fresh database; the script serves the mobile browser build.
         run: |

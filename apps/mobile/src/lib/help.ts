@@ -67,6 +67,22 @@ export const MOBILE_HELP = {
     how: 'Tap Apply for leave to ask for time off. You can cancel a request while it is still pending.',
     where: 'Whenever you plan time off. Your manager is notified to approve it.',
   },
+  requests: {
+    title: 'Requests',
+    what: 'Raise a request (work from home, late arrival, comp off and more) or apply for leave, from colourful cards.',
+    how: 'Tap a card, fill in its form and send it. Your approvers are told at once, and so are you about every decision.',
+    where: 'The cards and the fields on each form are the ones your company switched on in Settings.',
+  },
+  'requests.new': {
+    title: 'New request',
+    what: 'The form of the request type you chose, with the fields your company set up for it.',
+    how: 'Fill in the fields, check the primary approver and send. Fields marked * are needed.',
+  },
+  'punch.card': {
+    title: 'Check in and breaks',
+    what: 'Check in when you start, take breaks, and check out when you finish. The timer and shift bar show your day as it goes.',
+    how: 'Tap the big button. Your location is read only at that moment. Without a connection the punch is kept on this phone and sent later with its original time.',
+  },
   'leave.new': {
     title: 'Apply for leave',
     what: 'Ask for time off.',
@@ -223,7 +239,6 @@ export const MOBILE_HELP = {
   search: { title: 'Search', what: 'Search people, messages, documents, learning and announcements you can see.', how: 'Type at least two letters.' },
 
   // Sections
-  'home.today': { title: 'Today', what: 'Your shift today and whether you have punched in.', how: 'Tap Punch in or Punch out.' },
   'home.approvals': { title: 'Waiting for your approval', what: 'Requests from your team that need your decision.' },
   'home.announcements': { title: 'Announcements', what: 'The latest company news. Some ask you to acknowledge them.' },
   'home.notifications': { title: 'Notifications', what: 'Your newest notifications.' },
