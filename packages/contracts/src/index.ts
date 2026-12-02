@@ -121,3 +121,5 @@ export * from './workspace-menu';
 export * from './admin-centre';
 export * from './dashboard-design';
 export * from './org-hierarchy';
+export * from './hr-policies';
+export * from './hr-policy-templates';

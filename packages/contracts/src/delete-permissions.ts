@@ -239,6 +239,10 @@ export const WORKSPACE_DELETE_ACTIONS: readonly DeleteAction[] = [
   d('org/departments/*', 'organization', 'Department'),
   d('designations/*', 'organization', 'Job title'),
   d('org-hierarchy/nodes/*', 'organization', 'Organization Hierarchy box'),
+  // HR Policies (1 December 2026): a deleted policy leaves HR and Employee Workspaces, but its versions and every
+  // acknowledgment stay in the history (and the delete can be restored for 30 days).
+  d('hr-policies/admin/*', 'documents', 'HR policy'),
+  d('hr-policies/admin/*/files/*', 'documents', 'HR policy attachment'),
   p('hr-workspaces/*/status', 'organization', 'HR Workspace (archive)', { field: 'status', values: ['archived'] }),
   // leave
   d('leave/types/*', 'leave', 'Leave type'),

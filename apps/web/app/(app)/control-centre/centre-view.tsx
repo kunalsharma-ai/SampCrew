@@ -7,7 +7,7 @@ import { useState, useTransition } from 'react';
 import { handOverAction } from './actions';
 
 const GROUP_COLOR: Record<string, string> = {
-  requests_forms: '#2563eb', design: '#db2777', time: '#0d9488', pay_learning: '#ca8a04', access: '#7c3aed',
+  requests_forms: '#2563eb', design: '#db2777', time: '#0d9488', pay_learning: '#ca8a04', compliance: '#059669', access: '#7c3aed',
 };
 
 export function CentreView({ view: initial }: { view: AdminCentreView }) {
