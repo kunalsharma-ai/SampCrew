@@ -1496,8 +1496,8 @@ export const WEB_HELP: HelpContent = {
     },
     '/workspaces': {
       title: 'Workspaces',
-      what: 'The Super Workspace overview of every HR Workspace and Employee Workspace: how many there are, what they get, personal overrides and the latest changes.',
-      how: 'Open a card to go to that list. Switch between Organization and Workspaces in the header.',
+      what: 'The permission centre: how access flows from the Console to you, your HR Workspaces and the Employee Workspaces, whether every change arrived, and the latest changes.',
+      how: 'Open an HR Workspace or the Employee Workspace rules to see exactly what they get and change it.',
       where: 'Only the Super Workspace sees Workspaces.',
     },
     '/workspaces/hr': {
@@ -1508,8 +1508,8 @@ export const WEB_HELP: HelpContent = {
     },
     '/workspaces/hr/[id]': {
       title: 'HR Workspace',
-      what: 'One HR Workspace: its features as badges (default, added, not given), its employees, its admins with their login details, and its field rules.',
-      how: 'Switch a feature to give it or take it away. Use the tabs for employees, admins and fields.',
+      what: 'One HR Workspace in full: what it gets and what it does not get yet, its menu with every tab explained, its modules and permission switches, its fields, employees and admins.',
+      how: 'Start on What it gets: click a tab of its menu to see the screen it opens. Give or take modules on Modules and switch actions on Permissions.',
       where: 'Changes apply on each person’s next page and show who made them and when.',
     },
     '/workspaces/employees': {
@@ -1526,9 +1526,14 @@ export const WEB_HELP: HelpContent = {
     },
     '/workspaces/basics': {
       title: 'Features & permissions',
-      what: 'The Employee Workspace basics: the sections every employee gets, and every HR Workspace person sees in My Day.',
-      how: 'Switch sections on or off and save. Reset brings back the SampCrew basics.',
-      where: 'People with personal additions or removals keep them.',
+      what: 'The Employee Workspace basics, now on Employee Workspace rules (Sections).',
+      where: 'Opens Employee Workspace rules.',
+    },
+    '/workspaces/employee-workspace': {
+      title: 'Employee Workspace rules',
+      what: 'What every Employee Workspace gets, and every HR Workspace person in My Day: the menu with each tab explained, the predefined and special sections, the permission switches and the form fields.',
+      how: 'Pick an HR Workspace to see its employees’ menu. Click a tab to see which screen it opens and why. Change sections, permissions or fields on their tabs.',
+      where: 'Only the Super Workspace changes these. One person’s own sections are under Employees one by one.',
     },
     '/workspaces/menu': {
       title: 'Menu management',
@@ -1649,6 +1654,17 @@ export const WEB_HELP: HelpContent = {
     Sections: { what: 'Every Employee Workspace section and where it comes from: default, added or removed by the Super Workspace.', how: 'Switch one to give it to this person or take it away.' },
     'Features this HR Workspace gets': { what: 'Each module as a badge: default (given at setup), added later, or not given.', how: 'Switch one to give it or take it away. Its people follow at once.' },
     'Add Employee field rules for this HR Workspace': { what: 'Field rules for this HR Workspace only; the rest follow the company form.', how: 'Choose a rule per field and save.' },
+    // Permission centre (2 December 2026)
+    'Not given yet': { what: 'Modules your company has that this workspace does not get yet, with the tabs each would add to its menu.', how: 'Press Give to switch one on in Modules; its tabs appear in their menu at once.' },
+    'My Day stays separate': { what: 'HR Workspace people also have My Day, their own work as an employee. It follows the Employee Workspace rules.', how: 'Change My Day under Employee Workspace rules; changes to this HR Workspace never reach it.' },
+    'Modules this HR Workspace gets': { what: 'Each module as a badge: default (given at setup), added later, or not given, with the tabs it shows in their menu.', how: 'Switch one to give it or take it away. It saves at once and their open screens follow.' },
+    'Forms the HR Workspace uses': { what: 'The forms HR Workspace people fill in, with their predefined fields and the special fields your company added.', how: 'Open a form to add, rename, hide or require fields.' },
+    'Forms employees fill in': { what: 'The forms Employee Workspace people fill in, with their predefined fields and the special fields your company added.', how: 'Open a form to add, rename, hide or require fields.' },
+    'Predefined sections': { what: 'The sections every Employee Workspace and every My Day gets, grouped like the menu.', how: 'Switch sections and save. Always-on sections stay with everyone.' },
+    'Special sections': { what: 'What you gave beyond the predefined sections: extra tabs for every Employee Workspace, and sections for single people.', how: 'Open Menu management or Employees one by one to change them.' },
+    'How it fits together': { what: 'How sections, modules and permissions decide an Employee Workspace menu.', how: 'Change one under its tab; the menu above follows.' },
+    'Employee Workspace rules': { what: 'The one set of rules for every Employee Workspace and every My Day.', how: 'Open it to see the employee menu, sections, permissions and fields.' },
+    'Sync of every change': { what: 'Whether each change made in the Console or here has reached every workspace it applies to.', how: 'A change that did not arrive is retried by itself; press Retry on Sync status to send it now.' },
     // Issue #93
     'Schedule entries': { what: 'Every holiday, weekly off, work from home and special working day entry you or the Super Workspace made, with its reason and who it covers.', how: 'Filter by type, Add entry for new days, or Change one to edit or remove it. Attendance, leave and calendars follow at once.' },
     "See a person's month": { what: "One person's calendar with every entry applied, exactly as their own Attendance page shows it.", how: 'Search for the person, pick them and choose the month.' },

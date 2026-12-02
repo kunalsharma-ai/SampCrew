@@ -158,6 +158,14 @@ jobs:
           node apps/api/dist/main.js > api.log 2>&1 &
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
           pnpm e2e:access-sync
+      - name: Permission centre end-to-end flow (what each workspace gets, menu explained, quick toggles, live menus, My Day kept separate)
+        # On a fresh demo workspace: the flow creates an HR Workspace, gives modules and switches a permission, then archives it.
+        run: |
+          pkill -f "dist/main.js" || true
+          pnpm db:reset
+          node apps/api/dist/main.js > api.log 2>&1 &
+          npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
+          pnpm e2e:permission-centre
       - name: Workspace redesign end-to-end flow (WFH form, approved-request email, Leave Management, Team Status, My Day)
         # On a fresh demo workspace: the flow raises and approves a request and queues its approved-request email.
         run: |

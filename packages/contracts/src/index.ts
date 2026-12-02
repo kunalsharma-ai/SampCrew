@@ -120,6 +120,7 @@ export * from './holiday-calendar';
 export * from './attendance-calendar';
 export * from './integration-hub';
 export * from './workspace-sections';
+export * from './permission-centre';
 export * from './workspace-menu';
 export * from './admin-centre';
 export * from './dashboard-design';

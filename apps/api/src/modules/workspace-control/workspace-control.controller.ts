@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, Post, Put, Query } from '@nestjs/common';
-import { employeeDefaultsInput, employeeWorkspacesQuery, fieldRulesInput, personSectionsInput, workspaceMenuInput, type EmployeeDefaultsInput, type FieldRulesInput, type PersonSectionsInput, type WorkspaceMenuInput } from '@crew/contracts';
+import { accessMapQuery, employeeDefaultsInput, employeeWorkspacesQuery, type AccessMapQuery, fieldRulesInput, personSectionsInput, workspaceMenuInput, type EmployeeDefaultsInput, type FieldRulesInput, type PersonSectionsInput, type WorkspaceMenuInput } from '@crew/contracts';
 import { z } from 'zod';
 import { RequirePermission } from '../../platform/authz/decorators';
 import { UuidPipe, ZodPipe } from '../../platform/http/zod';
@@ -22,6 +22,13 @@ export class WorkspaceControlController {
   @Doc({ summary: 'Super Workspace: HR Workspaces, Employee Workspaces, features and overrides in numbers, with the latest changes' })
   overview() {
     return this.control.overview();
+  }
+
+  @Get('access-map')
+  @RequirePermission('hierarchy:read')
+  @Doc({ summary: 'Super Workspace: what a person of one HR Workspace (or the Employee Workspaces) gets: features, permissions, sections, menu settings, every module given or not, and sync', query: accessMapQuery })
+  accessMap(@Query(new ZodPipe(accessMapQuery)) q: AccessMapQuery) {
+    return this.control.accessMap(q);
   }
 
   @Get('hr-workspaces')

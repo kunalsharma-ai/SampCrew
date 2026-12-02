@@ -541,11 +541,12 @@ export function workspacesNav(me: Me): NavGroup[] {
       label: 'Workspaces',
       items: [
         { href: '/workspaces', label: 'Overview', icon: 'layout-grid' },
-        { href: '/workspaces/hr', label: 'HR Workspaces', icon: 'network' },
-        { href: '/workspaces/employees', label: 'Employee Workspaces', icon: 'users-round' },
-        { href: '/workspaces/basics', label: 'Features & permissions', icon: 'toggle-right', keywords: 'employee workspace basics predefined default sections my day' },
+        { href: '/workspaces/hr', label: 'HR Workspaces', icon: 'network', keywords: 'hr workspace modules permissions menu given pending not given' },
+        { href: '/workspaces/employee-workspace', label: 'Employee Workspace rules', icon: 'toggle-right', keywords: 'employee workspace basics predefined default sections my day permissions fields menu' },
+        { href: '/workspaces/employees', label: 'Employees one by one', icon: 'users-round', keywords: 'employee workspaces person sections override login' },
         { href: '/workspaces/menu', label: 'Menu management', icon: 'list-checks', keywords: 'sidebar menu tabs employee workspace hr workspace show hide enable disable' },
         { href: '/workspaces/fields', label: 'Field management', icon: 'text-cursor-input', keywords: 'fields hide lock required add employee form' },
+        ...(can('hierarchy:read') ? [{ href: '/settings/sync-status', label: 'Sync status', icon: 'refresh-cw', keywords: 'sync delivered retry changes reached' }] : []),
       ],
     },
     {
@@ -553,7 +554,7 @@ export function workspacesNav(me: Me): NavGroup[] {
       items: [
         ...(can('hierarchy:manage') ? [{ href: '/hr-workspaces', label: 'Create & set up HR Workspaces', icon: 'building' }] : []),
         ...(can('hierarchy:read') ? [{ href: '/settings/workspace-permissions', label: 'Workspace Permissions', icon: 'shield-check' }] : []),
-        ...(can('hierarchy:read') ? [{ href: '/settings/sync-status', label: 'Sync status', icon: 'refresh-cw' }] : []),
+
         ...(can('users:read') ? [{ href: '/people', label: 'Logins & access', icon: 'users' }] : []),
         ...(can('users:read') ? [{ href: '/settings/password-resets', label: 'Password resets', icon: 'key' }] : []),
         ...(can('fields:manage') ? [{ href: '/settings/forms', label: 'Custom fields & forms', icon: 'list-checks' }] : []),

@@ -162,6 +162,16 @@ export async function loadEntitlements(tx: TenantTx, membershipId?: string, clie
   return { planKey: plan.key, status: sub.status, features, limits, trialEndsOn: sub.trial_ends_on ?? null, blocked, overage, locked: Boolean(sub.locked_at) };
 }
 
+/**
+ * Whether an HR Workspace person is in My Day (the switch in the header, saved with their preferences). Only someone
+ * with an employee record has a My Day; the Super Workspace never has one.
+ */
+export async function inMyDay(tx: TenantTx, membershipId: string): Promise<boolean> {
+  const prefs = await tx.collection('member_preferences').findOne({ membership_id: membershipId }, { projection: { experience: 1 } });
+  if ((prefs?.experience as { workView?: string } | undefined)?.workView !== 'myday') return false;
+  return tx.collection('employees').exists({ membership_id: membershipId });
+}
+
 /** The level a person works at, from their access levels: the highest one counts. */
 export type WorkLevel = 'super' | 'hr' | 'employee';
 
@@ -211,7 +221,13 @@ export async function applyHierarchy(tx: TenantTx, membershipId: string, feature
   );
   // Only the access levels count (old roles kept for rollback give nothing).
   const assignments = held.filter((a) => keyOf.has(a.role_id as string));
-  const level: WorkLevel = assignments.some((a) => keyOf.get(a.role_id) === 'super_workspace') ? 'super' : assignments.some((a) => keyOf.get(a.role_id) === 'hr_workspace') ? 'hr' : 'employee';
+  const heldLevel: WorkLevel = assignments.some((a) => keyOf.get(a.role_id) === 'super_workspace') ? 'super' : assignments.some((a) => keyOf.get(a.role_id) === 'hr_workspace') ? 'hr' : 'employee';
+  // My Day (2 December 2026, Kunal): an HR Workspace person who switched to My Day works as an employee there, so
+  // My Day follows the Employee Workspace rules (the predefined sections, the Employee Workspace switches, the modules
+  // of the HR Workspace they are an employee of) and never the HR Workspace's own settings. A change to an HR
+  // Workspace's modules or switches therefore never changes anyone's My Day; switching back gives the HR view again.
+  const myDay = heldLevel === 'hr' && (await inMyDay(tx, membershipId));
+  const level: WorkLevel = myDay ? 'employee' : heldLevel;
   const own = company === undefined ? await tx.collection('workspace_modules').findOne({ key: 'workspace' }) : company;
   const drop = (keys: unknown, reason: Entitlements['blocked'][string]) => {
     for (const key of (keys ?? []) as string[]) if (!CORE.has(key) && features.delete(key)) blocked[key] = reason;
@@ -233,9 +249,9 @@ export async function applyHierarchy(tx: TenantTx, membershipId: string, feature
     const sections = effectiveSections(employeeDefaults(own?.employee_default_sections as string[] | null | undefined), (mine?.added_sections ?? []) as string[], (mine?.removed_sections ?? []) as string[]);
     drop(partsOffFor(sections), 'hr_member_off');
   }
-  // Company-wide: Super Workspace, and HR Workspace not limited to HR Workspaces.
-  if (assignments.some((a) => COMPANY_ADMIN_ROLES.has(keyOf.get(a.role_id) ?? '') && !((a.constraints?.hrWorkspaceIds ?? []) as string[]).length)) return;
-  const administered = [...new Set(assignments.flatMap((a) => ((a.constraints?.hrWorkspaceIds ?? []) as string[])))];
+  // Company-wide: Super Workspace, and HR Workspace not limited to HR Workspaces (in My Day they are an employee).
+  if (!myDay && assignments.some((a) => COMPANY_ADMIN_ROLES.has(keyOf.get(a.role_id) ?? '') && !((a.constraints?.hrWorkspaceIds ?? []) as string[]).length)) return;
+  const administered = myDay ? [] : [...new Set(assignments.flatMap((a) => ((a.constraints?.hrWorkspaceIds ?? []) as string[])))];
   const employee = await tx.collection('employees').findOne({ membership_id: membershipId }, { projection: { hr_workspace_id: 1 } });
   const ids = administered.length ? administered : employee?.hr_workspace_id ? [employee.hr_workspace_id as string] : [];
   // Employee Workspace people of the central group: what company-wide HR switched off for them.

@@ -1,4 +1,4 @@
-import type { HrWorkspaceCard } from '@crew/contracts';
+import type { HrWorkspaceCard, WorkspaceControlOverview } from '@crew/contracts';
 import { Badge, Card, CardBody, EmptyState, PageHeader } from '@crew/ui';
 import { ArrowRight, Network, Plus } from 'lucide-react';
 import type { Metadata } from 'next';
@@ -14,10 +14,13 @@ export default async function HrWorkspacesListPage() {
   const me = await load<Me>('/me');
   const blocked = superOnly(me);
   if (blocked) return blocked;
-  const { items } = await load<{ items: HrWorkspaceCard[] }>('/workspace-control/hr-workspaces');
+  const [{ items }, o] = await Promise.all([
+    load<{ items: HrWorkspaceCard[] }>('/workspace-control/hr-workspaces'),
+    load<WorkspaceControlOverview>('/workspace-control/overview'),
+  ]);
   return (
     <div className="crew-workspaces">
-      <PageHeader eyebrow="Super Workspace" title="HR Workspaces" description="Each HR Workspace with its people and the features you gave it. Open one to see every permission and change it."
+      <PageHeader eyebrow="Super Workspace" title="HR Workspaces" description="Each HR Workspace with its people and the modules you gave it. Open one to see its menu, what it gets, what is not given yet, and change it."
         actions={me.permissions['hierarchy:manage'] ? <Link href="/hr-workspaces?create=hr-workspace" className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-[0.8125rem] font-semibold text-accent-fg shadow-card hover:opacity-90"><Plus className="size-4" aria-hidden /> New HR Workspace</Link> : null} />
       <WorkspacesTabs active="hr" />
       {items.length ? (
@@ -36,9 +39,9 @@ export default async function HrWorkspacesListPage() {
                   </div>
                   <div className="grid grid-cols-2 gap-2 text-center">
                     <div className="rounded-lg bg-bg-subtle py-2"><div className="text-lg font-semibold tabular">{w.members}</div><div className="text-[0.6875rem] text-fg-muted">Members</div></div>
-                    <div className="rounded-lg bg-bg-subtle py-2"><div className="text-lg font-semibold tabular">{w.features}</div><div className="text-[0.6875rem] text-fg-muted">Features</div></div>
+                    <div className="rounded-lg bg-bg-subtle py-2"><div className="text-lg font-semibold tabular" data-testid={`hr-card-modules-${w.id}`}>{w.features}<span className="text-[0.75rem] font-normal text-fg-subtle"> / {o.features.available}</span></div><div className="text-[0.6875rem] text-fg-muted">Modules given</div></div>
                   </div>
-                  <div className="flex items-center justify-end gap-1 text-[0.75rem] font-medium text-accent">View permissions <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden /></div>
+                  <div className="flex items-center justify-end gap-1 text-[0.75rem] font-medium text-accent">See what it gets <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden /></div>
                 </CardBody>
               </Card>
             </Link>

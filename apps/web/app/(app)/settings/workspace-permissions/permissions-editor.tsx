@@ -15,7 +15,14 @@ type Item = Category['items'][number];
  * one by one; Expand / Collapse; Save Changes and Reset to Default; templates. Locked items (what a workspace cannot
  * work without) stay on. Nothing is saved until Save Changes.
  */
-export function PermissionsEditor({ view, canEdit }: { view: WorkspacePermissionsView; canEdit: boolean }) {
+export function PermissionsEditor({ view, canEdit, embedded = false, opens = {} }: {
+  view: WorkspacePermissionsView;
+  canEdit: boolean;
+  /** Inside the Permission centre (Workspaces): one workspace only, no level or HR Workspace picker. */
+  embedded?: boolean;
+  /** For each switch, the menu tabs it puts in front of the workspace ("Opens: Leave › Leave Management"). */
+  opens?: Record<string, string[]>;
+}) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [notice, setNotice] = useState<{ tone: 'success' | 'danger' | 'info'; text: string } | null>(null);
@@ -55,8 +62,8 @@ export function PermissionsEditor({ view, canEdit }: { view: WorkspacePermission
   const onCount = all.filter((i) => on[i.key]).length;
 
   return (
-    <div className="grid gap-4 pb-20">
-      <nav aria-label="Level" className="flex flex-wrap items-center gap-2">
+    <div className="grid gap-4" data-testid="permissions-editor">
+      {!embedded && <nav aria-label="Level" className="flex flex-wrap items-center gap-2">
         {(canEdit ? (['hr', 'employee'] as const) : (['hr'] as const)).map((l) => (
           <Link key={l} href={groupHref(l)} aria-current={view.level === l ? 'page' : undefined} data-testid={`perm-level-${l}`}
             className={view.level === l ? 'rounded-md bg-accent px-3 py-1.5 text-sm font-semibold text-accent-fg' : 'rounded-md border border-border px-3 py-1.5 text-sm text-fg-muted hover:text-fg'}>
@@ -71,7 +78,7 @@ export function PermissionsEditor({ view, canEdit }: { view: WorkspacePermission
             </Select>
           </label>
         )}
-      </nav>
+      </nav>}
 
       {notice && <Alert tone={notice.tone}>{notice.text}</Alert>}
       {!canEdit && <Alert tone="info">Only the Super Workspace changes these switches. This is what your workspace may do today.</Alert>}
@@ -136,6 +143,7 @@ export function PermissionsEditor({ view, canEdit }: { view: WorkspacePermission
                     <div className="flex-1">
                       <div className="flex items-center gap-2 text-sm">{i.label}{i.locked && <Lock className="size-3.5 text-fg-subtle" aria-label="Always on" />}{i.blockedByConsole && <Badge tone="warning">Not allowed by Console Admin</Badge>}{on[i.key] !== initial[i.key] && <Badge tone="accent">Changed</Badge>}</div>
                       <div className="text-xs text-fg-muted">{i.description}</div>
+                      {(opens[i.key]?.length ?? 0) > 0 && <div className="mt-0.5 break-words text-[0.6875rem] text-fg-subtle" data-testid={`perm-opens-${i.key}`}><span className="font-medium">{on[i.key] ? 'Shows in their menu:' : 'Would show:'}</span> {opens[i.key]!.slice(0, 4).join(', ')}{opens[i.key]!.length > 4 ? ` and ${opens[i.key]!.length - 4} more` : ''}</div>}
                     </div>
                     <Switch checked={Boolean(on[i.key])} disabled={!editable(i) || pending} label={i.label} testId={`perm-switch-${i.key}`}
                       onChange={(v) => { setOn((x) => ({ ...x, [i.key]: v })); setTemplate('custom'); }} />
@@ -149,8 +157,8 @@ export function PermissionsEditor({ view, canEdit }: { view: WorkspacePermission
       {!shown.length && <p className="text-sm text-fg-muted">No permission matches “{q}”.</p>}
 
       {canEdit && (
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-bg/95 backdrop-blur">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2 px-4 py-3">
+        <div className="sticky bottom-2 z-20 rounded-xl border border-border bg-surface/95 shadow-pop backdrop-blur" data-testid="perm-save-bar">
+          <div className="flex flex-wrap items-center gap-2 py-3 pl-4 pr-20">
             <span className="text-xs text-fg-muted">{dirty ? 'You have unsaved changes.' : 'No unsaved changes.'}</span>
             <span className="ml-auto flex flex-wrap gap-2">
               <Button size="sm" variant="ghost" disabled={pending} onClick={() => saveTemplate(false)} data-testid="perm-save-template">Save as {view.level === 'hr' ? 'Default HR' : 'Default Employee'} template</Button>

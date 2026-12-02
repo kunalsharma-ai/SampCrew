@@ -12,21 +12,21 @@ export function superOnly(me: Me) {
   );
 }
 
-/** The tabs across the top of every Workspaces page. */
-export function WorkspacesTabs({ active }: { active: 'overview' | 'hr' | 'employees' | 'basics' | 'menu' | 'fields' }) {
+/** The tabs across the top of every Workspaces page: the permission centre in five places. */
+export function WorkspacesTabs({ active }: { active: 'overview' | 'hr' | 'employees' | 'employee' | 'menu' | 'fields' }) {
   const tabs = [
     { key: 'overview', label: 'Overview', href: '/workspaces' },
     { key: 'hr', label: 'HR Workspaces', href: '/workspaces/hr' },
-    { key: 'employees', label: 'Employee Workspaces', href: '/workspaces/employees' },
-    { key: 'basics', label: 'Features & permissions', href: '/workspaces/basics' },
+    { key: 'employee', label: 'Employee Workspace rules', href: '/workspaces/employee-workspace' },
+    { key: 'employees', label: 'Employees one by one', href: '/workspaces/employees' },
     { key: 'menu', label: 'Menu management', href: '/workspaces/menu' },
     { key: 'fields', label: 'Field management', href: '/workspaces/fields' },
   ] as const;
   return (
     <nav aria-label="Workspaces" className="crew-ws-tabs -mx-1 mb-6 flex gap-1 overflow-x-auto px-1 pb-1" data-testid="workspaces-tabs">
       {tabs.map((t) => (
-        <a key={t.key} href={t.href} aria-current={t.key === active ? 'page' : undefined}
-          className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-[0.8125rem] font-medium transition-all duration-300 ${t.key === active ? 'bg-gradient-to-r from-sky-600 to-indigo-600 text-white shadow-card' : 'text-fg-muted hover:bg-bg-subtle hover:text-fg'}`}>
+        <a key={t.key} href={t.href} aria-current={t.key === active ? 'page' : undefined} data-testid={`ws-tab-${t.key}`}
+          className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[0.8125rem] font-medium transition-colors duration-200 ${t.key === active ? 'bg-gradient-to-r from-sky-600 to-indigo-600 text-white shadow-card' : 'text-fg-muted hover:bg-bg-subtle hover:text-fg'}`}>
           {t.label}
         </a>
       ))}

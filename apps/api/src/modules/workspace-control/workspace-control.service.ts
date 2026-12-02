@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import {
   BOOLEAN_FEATURES, effectiveSections, EMPLOYEE_FORM_FIELDS, EMPLOYEE_SECTIONS, employeeDefaults, isCoreFeature, isFeaturePart,
-  BASIC_SECTION_KEYS, workspaceFieldRules,
+  BASIC_SECTION_KEYS, CENTRAL_GROUP, EMPLOYEE_SELF_GRANTS, levelGrantScope, partsOffFor, SCOPE_RANK, workspaceFieldRules, workspacePermissionItems, workspacePermissionOn, workspacePermissionsOff,
+  type AccessMapFeature, type AccessMapQuery, type Scope, type WorkspaceAccessMap,
   type EmployeeDefaultsInput, type EmployeeDefaultsView, type EmployeeSection, type EmployeeWorkspaceDetail, type EmployeeWorkspaceRow, type FeatureBadge,
   type FieldRuleRow, type FieldRulesInput, type FieldRulesView, type FieldState, type HrWorkspaceCard, type HrWorkspaceControlDetail, type LoginInfo,
   type PersonSectionsInput, type PersonSectionState, type SectionChange, type WorkspaceChangeRow, type WorkspaceControlOverview,
@@ -10,7 +11,7 @@ import {
 import { AuditService, type AuditInput } from '../../platform/audit/audit.service';
 import { requestContext } from '../../platform/context/request-context';
 import { MongoService as DatabaseService, type TenantTx } from '../../platform/database/mongo.service';
-import { loadEntitlements } from '../../platform/entitlements/entitlements.service';
+import { levelFeatures, loadEntitlements } from '../../platform/entitlements/entitlements.service';
 import { Errors } from '../../platform/http/errors';
 import { NotificationService } from '../../platform/notify/notification.service';
 import { PasswordResetService } from '../auth/password-reset.service';
@@ -108,6 +109,83 @@ export class WorkspaceControlService {
 
   private async names(tx: TenantTx, ids: (string | null | undefined)[]) {
     return memberNames(tx, [...new Set(ids.filter(Boolean))]);
+  }
+
+  // Permission centre ----------------------------------------------------------------------------------------------------
+
+  /**
+   * What a person of one workspace gets (2 December 2026): the features after every level above (the same chain each
+   * request uses), the permissions of the access level less the Workspace Permissions switches, the predefined
+   * sections and the menu settings. The Web Portal builds that person's menu from it with the real menu functions.
+   *  - hr: an HR Workspace admin of `hrWorkspaceId` (or a company-wide HR person for "central"), in the HR Workspace view;
+   *  - employee: an employee of `hrWorkspaceId` (or of no HR Workspace for "central") with the predefined sections, which
+   *    is also every HR Workspace person's My Day.
+   */
+  accessMap(q: AccessMapQuery): Promise<WorkspaceAccessMap> {
+    return this.db.tenant(async (tx) => {
+      await this.requireSuper(tx);
+      const spaceId = q.hrWorkspaceId === CENTRAL_GROUP ? null : q.hrWorkspaceId;
+      const space = spaceId ? await tx.collection('hr_workspaces').findOne({ id: spaceId, status: { $ne: 'archived' } }, { projection: { name: 1, features: 1 } }) : null;
+      if (spaceId && !space) throw Errors.notFound('HR Workspace');
+      const company = await loadEntitlements(tx);
+      const features = await levelFeatures(tx, q.level, spaceId);
+      const defaults = await this.companyDefaults(tx);
+      if (q.level === 'employee') for (const k of partsOffFor(defaults.sections)) features.delete(k);
+
+      // Permissions: the level's grants (as the access level role holds them), limited like an HR Workspace admin's.
+      const roleKey = q.level === 'hr' ? 'hr_workspace' : 'employee_workspace';
+      const role = await tx.collection('roles').findOne({ is_system: true, key: roleKey }, { projection: { _id: 1 } });
+      const rows = role ? await tx.collection('role_permissions').find({ role_id: role.id }, { projection: { permission: 1, scope: 1 } }) : [];
+      const controls = await tx.collection('tenant_access_controls').findOne({}, { projection: { disabled_permissions: 1 } });
+      const disabled = new Set<string>((controls?.disabled_permissions ?? []) as string[]);
+      const subjectType = q.level === 'hr' ? 'hr_workspace' : 'employee_workspace';
+      const subjectId = q.level === 'hr' ? q.hrWorkspaceId : 'all';
+      const saved = await tx.collection('level_permissions').findOne({ subject_type: subjectType, subject_id: subjectId });
+      const switches = (saved?.permissions ?? null) as Record<string, unknown> | null;
+      const off = workspacePermissionsOff(q.level, [switches]).permissions;
+      const permissions: Record<string, Scope> = {};
+      const put = (p: string, scope: Scope) => {
+        if (disabled.has(p) || off.has(p)) return;
+        if (!permissions[p] || SCOPE_RANK[scope] > SCOPE_RANK[permissions[p]!]) permissions[p] = scope;
+      };
+      for (const r of rows) {
+        const own = q.level === 'employee' ? (EMPLOYEE_SELF_GRANTS as Record<string, Scope | undefined>)[r.permission as string] : undefined;
+        // Employee Workspace: someone nobody reports to (the common case) holds their own records only.
+        if (q.level === 'employee') { if (own) put(r.permission as string, own); continue; }
+        const scope = levelGrantScope(r.permission as string, r.scope as Scope, spaceId ? { hrWorkspaceIds: [spaceId] } : null);
+        if (scope) put(r.permission as string, scope);
+      }
+      const items = workspacePermissionItems(q.level).filter((i) => !i.locked);
+      const who = saved?.updated_by_membership_id ? (await this.names(tx, [saved.updated_by_membership_id])).get(saved.updated_by_membership_id) ?? null : null;
+
+      // Every module: given here, not given yet (the company has it), or not in the plan (nobody below can have it).
+      const modules: AccessMapFeature[] = BOOLEAN_FEATURES.filter((f) => !CORE.has(f.key) && !isFeaturePart(f.key) && !('planned' in f && f.planned)).map((f) => ({
+        key: f.key as string, name: f.name, group: f.module,
+        state: features.has(f.key) ? 'given' : company.features.has(f.key) ? 'not_given' : 'not_in_plan',
+      }));
+
+      // Sync: the latest change that reached this workspace, and what is still on its way.
+      const reach = spaceId ? { $or: [{ scope: 'company' }, { hr_workspace_ids: spaceId }, { 'affected.hrWorkspaces.id': spaceId }] } : {};
+      const last = await tx.collection('access_sync_events').findOne(reach, { sort: { created_at: -1 }, projection: { created_at: 1, delivered_at: 1 } });
+      const lastDelivered = await tx.collection('access_sync_events').findOne({ ...reach, status: 'delivered' }, { sort: { delivered_at: -1 }, projection: { delivered_at: 1 } });
+      const waiting = await tx.collection('access_sync_events').count({ ...reach, status: { $in: ['pending', 'retrying'] } });
+      const failed = await tx.collection('access_sync_events').count({ ...reach, status: 'failed', created_at: { $gte: new Date(Date.now() - 7 * 86_400_000) } });
+      const version = ((await tx.collection('access_versions').findOne({}))?.version as number | undefined) ?? 0;
+      return {
+        level: q.level,
+        hrWorkspaceId: q.hrWorkspaceId,
+        name: space ? (space.name as string) : q.level === 'hr' ? 'Company HR team (central)' : 'Employees of no HR Workspace',
+        features: [...features].sort(),
+        permissions,
+        sections: q.level === 'employee' ? defaults.sections : [],
+        menu: workspaceMenuOf(defaults.row),
+        candidateCrm: q.level === 'hr' && (await tx.collection('candidate_crm_access').exists({ key: q.hrWorkspaceId, enabled: true })),
+        careerEnquiry: q.level === 'hr' && !(await tx.collection('career_access').exists({ key: q.hrWorkspaceId, enabled: false })),
+        modules,
+        switches: { on: items.filter((i) => workspacePermissionOn(i, switches)).length, total: items.length, updatedAt: iso(saved?.updated_at), updatedBy: who },
+        sync: { version, lastChangeAt: iso(last?.created_at), lastDeliveredAt: iso(lastDelivered?.delivered_at), waiting, failed },
+      };
+    });
   }
 
   // Overview -----------------------------------------------------------------------------------------------------------

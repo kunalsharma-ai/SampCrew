@@ -4,7 +4,7 @@ import { Alert, Badge, Button, Card, CardBody, cn, Switch } from '@crew/ui';
 import { CheckCircle2, ChevronDown, KeyRound, Lock, Mail, MinusCircle, PlusCircle, ShieldCheck, ShieldOff } from 'lucide-react';
 import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
-import { useMemo, useState, useTransition } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { loginLabel, loginTone } from './login-status';
 import { sendPasswordResetAction, setDefaultsAction, setFieldRulesAction, setHrFeaturesAction, setSectionsAction } from './actions';
 
@@ -18,8 +18,16 @@ function groupsOf<T extends { group: string }>(items: T[]): [string, T[]][] {
   return [...out.entries()];
 }
 
-function Group({ title, count, total, children, testId, open: startOpen }: { title: string; count: number; total: number; children: React.ReactNode; testId: string; open?: boolean }) {
+function Group({ title, count, total, children, testId, open: startOpen, anchors }: { title: string; count: number; total: number; children: React.ReactNode; testId: string; open?: boolean; anchors?: string[] }) {
   const [open, setOpen] = useState(startOpen ?? true);
+  // Opened from a link to one item ("Give" on the permission centre): open its group and show the item.
+  const anchorKey = anchors?.join(',') ?? '';
+  useEffect(() => {
+    const hash = window.location.hash.slice(1);
+    if (!hash || !anchorKey.split(',').includes(hash)) return;
+    setOpen(true);
+    requestAnimationFrame(() => document.getElementById(hash)?.scrollIntoView({ block: 'center' }));
+  }, [anchorKey]);
   return (
     <div className="crew-ws-group overflow-hidden rounded-xl border border-border bg-surface" data-testid={testId}>
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-[0.8125rem] font-semibold hover:bg-bg-subtle">
@@ -40,28 +48,56 @@ const SOURCE: Record<PersonSectionState['source'], { label: string; tone: 'neutr
   off: { label: 'Not given', tone: 'neutral' },
 };
 
+/**
+ * Runs saves one after another with the newest version, so quick clicks never clash with each other (each save used
+ * to send the version the page was opened with, and the second click in a row was refused as someone else's change).
+ */
+function useSaveQueue(serverVersion: number) {
+  const version = useRef(serverVersion);
+  const chain = useRef<Promise<unknown>>(Promise.resolve());
+  const [busy, setBusy] = useState(0);
+  useEffect(() => { if (serverVersion > version.current) version.current = serverVersion; }, [serverVersion]);
+  const run = useCallback(<T,>(job: (v: number) => Promise<T & { nextVersion?: number }>) => {
+    setBusy((n) => n + 1);
+    const p = chain.current.then(() => job(version.current)).then((r) => {
+      if (typeof r.nextVersion === 'number') version.current = r.nextVersion;
+      return r;
+    }).finally(() => setBusy((n) => n - 1));
+    chain.current = p.catch(() => undefined);
+    return p;
+  }, []);
+  return { run, busy: busy > 0 };
+}
+
 /** One person's sections as badges, grouped, with a switch on each (the Super Workspace's override). */
 export function SectionBoard({ employeeId, sections, version, hasLogin }: { employeeId: string; sections: PersonSectionState[]; version: number; hasLogin: boolean }) {
   const router = useRouter();
-  const [pending, start] = useTransition();
   const [flash, setFlash] = useState<Flash>(null);
-  const toggle = (s: PersonSectionState, on: boolean) => start(async () => {
-    const r = await setSectionsAction(employeeId, on ? { add: [s.key], remove: [] } : { add: [], remove: [s.key] }, version);
-    setFlash(r.ok ? { tone: 'success', text: `${s.label}: ${r.message}` } : { tone: 'danger', text: r.message });
-    router.refresh();
-  });
+  const [on, setOn] = useState<Record<string, boolean>>(() => Object.fromEntries(sections.map((x) => [x.key, x.on])));
+  useEffect(() => setOn(Object.fromEntries(sections.map((x) => [x.key, x.on]))), [sections]);
+  const queue = useSaveQueue(version);
+  const toggle = (s: PersonSectionState, next: boolean) => {
+    setOn((m) => ({ ...m, [s.key]: next }));
+    void queue.run(async (v) => {
+      const r = await setSectionsAction(employeeId, next ? { add: [s.key], remove: [] } : { add: [], remove: [s.key] }, v);
+      setFlash(r.ok ? { tone: 'success', text: `${s.label}: ${r.message}` } : { tone: 'danger', text: r.message });
+      if (!r.ok) setOn((m) => ({ ...m, [s.key]: !next }));
+      return { ...r, nextVersion: r.ok ? r.data?.version : undefined };
+    }).then(() => router.refresh());
+  };
   return (
-    <div className="space-y-3" data-testid="section-board">
+    <div className="space-y-3" data-testid="section-board" aria-busy={queue.busy}>
       {flash && <Alert tone={flash.tone}>{flash.text}</Alert>}
       {!hasLogin && <Alert tone="info">No SampCrew login yet: they get these sections when they are invited.</Alert>}
       {groupsOf(sections).map(([group, items]) => (
-        <Group key={group} title={group} count={items.filter((i) => i.on).length} total={items.length} testId={`section-group-${group.toLowerCase().replace(/[^a-z]+/g, '-')}`}>
+        <Group key={group} title={group} count={items.filter((i) => on[i.key]).length} total={items.length} testId={`section-group-${group.toLowerCase().replace(/[^a-z]+/g, '-')}`}>
           {items.map((s) => {
-            const src = SOURCE[s.source];
+            const isOn = Boolean(on[s.key]);
+            const src = SOURCE[isOn === s.on ? s.source : isOn ? 'added' : 'removed'];
             return (
-              <div key={s.key} data-testid={`section-${s.key}`} data-source={s.source} className={cn('flex items-start gap-3 rounded-lg border p-3 transition-colors', s.on ? 'border-border bg-bg' : 'border-dashed border-border bg-bg-subtle/50')}>
-                <span className={cn('mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full', s.on ? 'bg-success-subtle text-success' : 'bg-bg-subtle text-fg-subtle')}>
-                  {s.source === 'basic' ? <Lock className="size-3.5" aria-hidden /> : s.on ? <CheckCircle2 className="size-4" aria-hidden /> : <MinusCircle className="size-4" aria-hidden />}
+              <div key={s.key} data-testid={`section-${s.key}`} data-source={s.source} className={cn('flex items-start gap-3 rounded-lg border p-3 transition-colors', isOn ? 'border-border bg-bg' : 'border-dashed border-border bg-bg-subtle/50')}>
+                <span className={cn('mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full', isOn ? 'bg-success-subtle text-success' : 'bg-bg-subtle text-fg-subtle')}>
+                  {s.source === 'basic' ? <Lock className="size-3.5" aria-hidden /> : isOn ? <CheckCircle2 className="size-4" aria-hidden /> : <MinusCircle className="size-4" aria-hidden />}
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -70,10 +106,10 @@ export function SectionBoard({ employeeId, sections, version, hasLogin }: { empl
                     {s.unavailable && <Badge tone="warning">Not in your plan</Badge>}
                   </div>
                   <p className="mt-0.5 text-[0.75rem] text-fg-muted">{s.hint}</p>
-                  {s.changed && <p className="mt-0.5 text-[0.6875rem] text-fg-subtle" data-testid={`section-changed-${s.key}`}>{s.source === 'added' ? 'Given' : 'Taken away'} by {s.changed.by ?? 'the Super Workspace'}{s.changed.at ? ` on ${when(s.changed.at)}` : ''}</p>}
+                  {s.changed && isOn === s.on && <p className="mt-0.5 text-[0.6875rem] text-fg-subtle" data-testid={`section-changed-${s.key}`}>{s.source === 'added' ? 'Given' : 'Taken away'} by {s.changed.by ?? 'the Super Workspace'}{s.changed.at ? ` on ${when(s.changed.at)}` : ''}</p>}
                 </div>
                 {s.source !== 'basic' && hasLogin && (
-                  <Switch checked={s.on} disabled={pending} onChange={(v) => toggle(s, v)} label={`${s.on ? 'Take away' : 'Give'} ${s.label}`} testId={`section-switch-${s.key}`} />
+                  <Switch checked={isOn} onChange={(v) => toggle(s, v)} label={`${isOn ? 'Take away' : 'Give'} ${s.label}`} testId={`section-switch-${s.key}`} />
                 )}
               </div>
             );
@@ -91,36 +127,54 @@ const FEATURE_STATE: Record<FeatureBadge['state'], { label: string; tone: 'neutr
   locked: { label: 'Not available', tone: 'warning' },
 };
 
-/** An HR Workspace's modules as badges, grouped by area, with a switch on each (Super Workspace). */
-export function FeatureBoard({ id, features, version, editable }: { id: string; features: FeatureBadge[]; version: number; editable: boolean }) {
+/**
+ * An HR Workspace's modules as badges, grouped by area, with a switch on each (Super Workspace). Each module says which
+ * menu tabs it puts in front of the HR Workspace ("Shows: Leave › Leave Management ..."). A switch changes at once on
+ * screen; saves run one after another, so quick clicks are never lost.
+ */
+export function FeatureBoard({ id, features, version, editable, opens = {} }: { id: string; features: FeatureBadge[]; version: number; editable: boolean; opens?: Record<string, string[]> }) {
   const router = useRouter();
-  const [pending, start] = useTransition();
   const [flash, setFlash] = useState<Flash>(null);
-  const on = features.filter((f) => f.state === 'default' || f.state === 'added').map((f) => f.key);
-  const toggle = (f: FeatureBadge, next: boolean) => start(async () => {
-    const r = await setHrFeaturesAction(id, next ? [...on, f.key] : on.filter((k) => k !== f.key), version);
-    setFlash(r.ok ? { tone: 'success', text: `${f.name}: ${r.message}` } : { tone: 'danger', text: r.message });
-    router.refresh();
-  });
+  const serverOn = useMemo(() => new Set(features.filter((f) => f.state === 'default' || f.state === 'added').map((f) => f.key)), [features]);
+  const [on, setOn] = useState<Set<string>>(serverOn);
+  useEffect(() => setOn(serverOn), [serverOn]);
+  const current = useRef(on);
+  current.current = on;
+  const queue = useSaveQueue(version);
+  const toggle = (f: FeatureBadge, next: boolean) => {
+    const nextSet = new Set(current.current);
+    if (next) nextSet.add(f.key);
+    else nextSet.delete(f.key);
+    current.current = nextSet;
+    setOn(nextSet);
+    void queue.run(async (v) => {
+      const r = await setHrFeaturesAction(id, [...current.current], v);
+      setFlash(r.ok ? { tone: 'success', text: `${f.name}: ${r.message}` } : { tone: 'danger', text: r.message });
+      return { ...r, nextVersion: r.ok ? r.data?.version : undefined };
+    }).then(() => router.refresh());
+  };
   return (
-    <div className="space-y-3" data-testid="feature-board">
+    <div className="space-y-3" data-testid="feature-board" aria-busy={queue.busy}>
       {flash && <Alert tone={flash.tone}>{flash.text}</Alert>}
       {groupsOf(features).map(([group, items]) => (
-        <Group key={group} title={group} count={items.filter((i) => i.state === 'default' || i.state === 'added').length} total={items.length} testId={`feature-group-${group.toLowerCase().replace(/[^a-z]+/g, '-')}`} open={items.some((i) => i.state === 'default' || i.state === 'added')}>
+        <Group key={group} title={group} count={items.filter((i) => on.has(i.key)).length} total={items.length} testId={`feature-group-${group.toLowerCase().replace(/[^a-z]+/g, '-')}`} open={items.some((i) => on.has(i.key))} anchors={items.map((i) => `feature-${i.key}`)}>
           {items.map((f) => {
-            const st = FEATURE_STATE[f.state];
-            const isOn = f.state === 'default' || f.state === 'added';
+            const isOn = f.state !== 'locked' && on.has(f.key);
+            const shownState: FeatureBadge['state'] = f.state === 'locked' ? 'locked' : isOn ? (serverOn.has(f.key) ? f.state : 'added') : 'off';
+            const st = FEATURE_STATE[shownState];
+            const tabs = opens[f.key] ?? [];
             return (
-              <div key={f.key} data-testid={`feature-${f.key}`} data-state={f.state} className={cn('flex items-start gap-3 rounded-lg border p-3', isOn ? 'border-border bg-bg' : 'border-dashed border-border bg-bg-subtle/50')}>
+              <div key={f.key} id={`feature-${f.key}`} data-testid={`feature-${f.key}`} data-state={shownState} className={cn('flex items-start gap-3 rounded-lg border p-3', isOn ? 'border-border bg-bg' : 'border-dashed border-border bg-bg-subtle/50')}>
                 <span className={cn('mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full', isOn ? 'bg-success-subtle text-success' : 'bg-bg-subtle text-fg-subtle')}>
                   {f.state === 'locked' ? <Lock className="size-3.5" aria-hidden /> : isOn ? <ShieldCheck className="size-4" aria-hidden /> : <ShieldOff className="size-4" aria-hidden />}
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5"><span className="text-[0.8125rem] font-medium">{f.name}</span><Badge tone={st.tone}>{st.label}</Badge></div>
-                  {f.changed && isOn && <p className="mt-0.5 text-[0.6875rem] text-fg-subtle">{f.state === 'added' ? 'Added' : 'Given at setup'}{f.changed.by ? ` by ${f.changed.by}` : ''}{f.changed.at ? ` on ${when(f.changed.at)}` : ''}</p>}
+                  {tabs.length > 0 && <p className="mt-0.5 break-words text-[0.6875rem] text-fg-muted" data-testid={`feature-opens-${f.key}`}><span className="font-medium">{isOn ? 'Shows in their menu:' : 'Would show:'}</span> {tabs.slice(0, 4).join(', ')}{tabs.length > 4 ? ` and ${tabs.length - 4} more` : ''}</p>}
+                  {f.changed && isOn && serverOn.has(f.key) && <p className="mt-0.5 text-[0.6875rem] text-fg-subtle">{f.state === 'added' ? 'Added' : 'Given at setup'}{f.changed.by ? ` by ${f.changed.by}` : ''}{f.changed.at ? ` on ${when(f.changed.at)}` : ''}</p>}
                   {f.state === 'locked' && <p className="mt-0.5 text-[0.6875rem] text-fg-subtle">Your plan or SAMPLEDGE keeps this at company level.</p>}
                 </div>
-                {editable && f.state !== 'locked' && <Switch checked={isOn} disabled={pending} onChange={(v) => toggle(f, v)} label={`${isOn ? 'Take away' : 'Give'} ${f.name}`} testId={`feature-switch-${f.key}`} />}
+                {editable && f.state !== 'locked' && <Switch checked={isOn} onChange={(v) => toggle(f, v)} label={`${isOn ? 'Take away' : 'Give'} ${f.name}`} testId={`feature-switch-${f.key}`} />}
               </div>
             );
           })}
