@@ -109,6 +109,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     await dialog.getByRole('button', { name: 'Next: Compensation' }).click();
     await dialog.getByRole('button', { name: 'Next: Documentation' }).click();
     await dialog.getByRole('button', { name: 'Next: Attendance & access' }).click();
+    await dialog.getByRole('button', { name: /^New (timing|shift)$/ }).click();
     await dialog.getByRole('button', { name: /^New shift/ }).click();
     await dialog.getByRole('button', { name: /^New (timing|shift)/ }).click();
     await dialog.getByLabel('New shift name').fill('Early shift');

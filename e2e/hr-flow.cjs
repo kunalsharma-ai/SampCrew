@@ -86,6 +86,8 @@ function leaveDay() {
   ok('employee added and the welcome email with a temporary password queued');
   await hr.fill('input[name=q]', 'Riya');
   await hr.press('input[name=q]', 'Enter');
+  // The new person's name also shows in the "added" notice, so open the link in the list.
+  await hr.locator(`main a:has-text("Riya Tester ${stamp % 10000}")`).first().click();
   // The row's link, not the "… was added" notice above the list, which has the same name in it.
   await hr.locator('a[href^="/employees/"]', { hasText: `Riya Tester ${stamp % 10000}` }).first().click();
   await hr.waitForURL(/\/employees\/[0-9a-f-]{36}/);

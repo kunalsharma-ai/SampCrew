@@ -15,6 +15,41 @@
 const { chromium } = require('playwright');
 require('./delete-password.cjs');
 const { openToEmployees, closeToEmployees } = require('./menu-helper.cjs');
+const path = require('node:path');
+const { randomUUID } = require('node:crypto');
+const { MongoClient } = require(require.resolve('mongodb', { paths: [path.join(__dirname, '../apps/api')] }));
+const MONGODB_URL = process.env.MONGODB_URL ?? 'mongodb://localhost:27017/crew?replicaSet=rs0';
+const API = (process.env.CREW_API_URL ?? 'http://localhost:4000') + '/api/v1';
+
+/**
+ * Early in a month the demo's late days all fall in last month, which the payroll flow has finalised (locked for
+ * payroll, so no reminder can be sent for them). Neha then gets a late punch this month, at 09:34 India time on the
+ * latest working day so far, stored the way her web punch is and recomputed by HR, so the reminder has a day to use.
+ */
+async function lateDayThisMonth() {
+  const india = new Date(Date.now() + 5.5 * 3600_000);
+  const month = india.toISOString().slice(0, 8);
+  const d = new Date(india);
+  while (d.getUTCDay() === 0 && d.toISOString().startsWith(month)) d.setUTCDate(d.getUTCDate() - 1);
+  const day = d.toISOString().slice(0, 10);
+  if (!day.startsWith(month) || new Date(`${day}T09:34:00+05:30`) > new Date()) return null;
+  const mongo = new MongoClient(MONGODB_URL);
+  await mongo.connect();
+  try {
+    const neha = await mongo.db().collection('employees').findOne({ work_email: 'operator2@demo.crew.local' });
+    const sourceEventId = `e2e-late-${day}-in`;
+    const db = mongo.db().collection('attendance_events');
+    if (!(await db.findOne({ tenant_id: neha.tenant_id, source_event_id: sourceEventId }))) {
+      await db.insertOne({ _id: randomUUID(), tenant_id: neha.tenant_id, employee_id: neha._id, source: 'web', source_event_id: sourceEventId, direction: 'in', captured_at: new Date(`${day}T09:34:00+05:30`), received_at: new Date(), arrived_after_lock: false, risk_flags: [], note: 'e2e late arrival' });
+    }
+  } finally {
+    await mongo.close();
+  }
+  const login = await (await fetch(`${API}/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'hr.admin@demo.crew.local', password: PASSWORD }) })).json();
+  const r = await fetch(`${API}/attendance/recompute`, { method: 'POST', headers: { authorization: `Bearer ${login.accessToken}`, 'content-type': 'application/json' }, body: JSON.stringify({ from: day, to: day }) });
+  if (!r.ok) throw new Error(`recompute ${day}: ${r.status} ${await r.text()}`);
+  return day;
+}
 const BASE = process.env.WEB_URL ?? 'http://localhost:3000';
 const PASSWORD = process.env.CREW_DEMO_PASSWORD;
 if (!PASSWORD) throw new Error('Set CREW_DEMO_PASSWORD (source .env)');
@@ -99,7 +134,8 @@ const leaveDay = () => {
   const sup = await signIn(b, 'supervisor@demo.crew.local');
   await sup.goto(BASE + '/attendance/late');
   const remindButton = () => sup.locator('tr', { hasText: 'Neha' }).locator('button', { hasText: 'Send reminder' }).first();
-  // Early in a month the demo week's late days fall in the previous month.
+  // Early in a month the demo week's late days fall in the previous month, locked once its payroll is finalised.
+  if (!(await remindButton().count()) && (await lateDayThisMonth())) await sup.reload();
   if (!(await remindButton().count())) await sup.getByRole('link', { name: 'Previous month' }).click();
   await remindButton().waitFor({ timeout: 10000 }).catch((e) => fail(sup, e));
   await remindButton().click();

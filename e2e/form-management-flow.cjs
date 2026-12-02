@@ -159,7 +159,7 @@ async function rename(p, builtIn, name) {
     await owner.getByLabel('Require Reason', { exact: true }).check();
     await saved(owner);
     await rename(owner, 'Reason', reason);
-    await owner.getByLabel('Edit Reason: help, placeholder and "i" text').click();
+    await owner.getByLabel(/^(Details|i text set): edit Reason, its help, placeholder and "i" text$/).click();
     let d = dialogOf(owner);
     await d.getByLabel('Placeholder for Reason').fill('For example: family function');
     await d.getByTestId('form-info-text').fill('Your approver reads this before deciding.');

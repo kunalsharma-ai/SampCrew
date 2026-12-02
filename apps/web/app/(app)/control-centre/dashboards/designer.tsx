@@ -43,6 +43,7 @@ export function DashboardDesigner({ view: initial, level: startLevel }: { view: 
         {defs.map((d) => {
           const c = designedCard({ ...view.design, [level]: cards }, level, d.key);
           return (
+            // HR has a figure and a panel both keyed leave: the React key includes the kind so switching level leaves no stale card.
             <li key={`${d.kind}:${d.key}`} data-testid={`design-card-${d.key}`} data-hidden={c.hidden ? 'true' : 'false'}
               className={cn('rounded-2xl border border-border bg-surface p-3 shadow-card transition-opacity', c.hidden && 'opacity-55')} style={{ borderLeft: `4px solid ${c.color}` }}>
               <div className="flex items-center justify-between gap-2">

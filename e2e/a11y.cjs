@@ -48,7 +48,8 @@ async function signIn(ctx, email) {
   await p.fill('input[name=email]', email);
   await p.fill('input[name=password]', PASSWORD);
   await p.click('button[type=submit]');
-  await p.waitForURL(`${WEB}/`, { timeout: 15000 });
+  // Home is / or, for someone whose dashboard opens their own day, /my-day (issue #102).
+  await p.waitForURL((u) => u.pathname === '/' || u.pathname === '/my-day', { timeout: 15000 });
   return p;
 }
 

@@ -214,6 +214,9 @@ async function checkIn(p, state) {
     await hr.getByTestId('workforce-cards').waitFor().catch((e) => fail(hr, e));
     ok('HR Workspace opens the workforce dashboard');
     await arjun.goto(BASE + '/attendance/work-mode');
+    // Kept out either way: sent back to own attendance, or (issue #102) shown that the page is not in the Employee Workspace.
+    await Promise.any([arjun.waitForURL((u) => u.pathname === '/attendance', { timeout: 15000 }), arjun.getByTestId('menu-closed').waitFor({ timeout: 15000 })]).catch((e) => fail(arjun, e));
+    ok('Employee Workspace is kept out of the workforce dashboard');
     // The page-access guard blocks pages about other people (older builds sent them to /attendance).
     await Promise.race([
       arjun.waitForURL((u) => u.pathname === '/attendance', { timeout: 15000 }),

@@ -279,6 +279,14 @@ async function run(b) {
   await fd.getByLabel('Label').fill(label);
   await fd.getByLabel('Field type').selectOption('short_text');
   await fd.getByRole('button', { name: 'Save field' }).click();
+  await owner.locator('[aria-label="Custom fields"]').getByText(label).waitFor({ timeout: 10000 }).catch((e) => fail(owner, e));
+  await save(owner, '07b-custom-fields');
+  // HR sees the field too. The employee forms are HR's to set up by default (Kunal, 1 December 2026: the Workspace
+  // Permissions switch "Set up the Add Employee form" starts on), so HR keeps the controls.
+  await hr.goto(BASE + '/settings/custom-fields');
+  await hr.waitForURL(/\/settings\/forms\?form=employee_profile/, { timeout: 15000 }).catch((e) => fail(hr, e));
+  await hr.locator('[aria-label="Custom fields"]').getByText(label).waitFor({ timeout: 10000 }).catch((e) => fail(hr, e));
+  ok('The Super Workspace added a custom field for employees in Form management; HR sees it');
   await owner.getByRole('list', { name: 'Custom fields' }).getByText(label).waitFor({ timeout: 10000 }).catch((e) => fail(owner, e));
   await save(owner, '07b-custom-fields');
   // HR sees the same form.

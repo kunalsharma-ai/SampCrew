@@ -256,7 +256,8 @@ const soon = (d) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
     const teamCard = mgr.getByTestId('appraisal-team');
     await teamCard.waitFor();
     await snap(mgr, 'phone-manager-appraisals');
-    await teamCard.getByText(new RegExp(`Mobile appraisal ${run}`)).first().click();
+    // Other people in her department (people added by earlier flows) are in the same cycle: open Neha's.
+    await teamCard.locator('[data-testid^="review-"]').filter({ hasText: 'Neha Deshmukh' }).filter({ hasText: `Mobile appraisal ${run}` }).first().click();
     await mgr.getByTestId('appraisal-actions').waitFor();
     await mgr.getByText(/Employee: 4/).first().waitFor();
     const mRadios = mgr.getByRole('radio', { name: '3', exact: true });
