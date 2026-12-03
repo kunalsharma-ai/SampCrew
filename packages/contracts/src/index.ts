@@ -18,6 +18,7 @@ export type { TaxLine, TaxResult, TaxParty, TaxSettings, UpgradeQuote, BillingCy
 export * from './schemas/platform';
 export * from './schemas/people';
 export * from './schemas/leave';
+export * from './leave-credit';
 export * as leaveMath from './leave-math';
 export type { WorkCalendar, Hundredths } from './leave-math';
 export * from './schemas/attendance';

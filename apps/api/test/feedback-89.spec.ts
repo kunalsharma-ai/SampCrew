@@ -83,9 +83,10 @@ describe('Issue #89', () => {
     const e = ok(await hire(owner, { firstName: 'Neel', lastName: 'New', probationMonths: 6, membershipId: m.membershipId }), 201).employee;
     expect(e.status).toBe('probation');
     const neel = (await login(app, m.email)).accessToken;
-    const apply = await api(app, neel).post('/leave/requests').send({ leaveTypeId: el.id, startDate: day(5), endDate: day(5), reason: 'Family function' });
-    expect(apply.status).toBeGreaterThanOrEqual(400);
-    expect(JSON.stringify(apply.body)).toMatch(/not_during_probation|probation/);
+    // 3 December 2026 (item 17): applying on probation is allowed, and the leave counts as unpaid.
+    const apply = ok(await api(app, neel).post('/leave/requests').send({ leaveTypeId: el.id, startDate: day(5), endDate: day(5), reason: 'Family function' }), 201);
+    expect(apply).toMatchObject({ paid: false, unpaidReason: 'probation' });
+    ok(await api(app, neel).post(`/leave/requests/${apply.id}/cancel`).send({ reason: 'Not needed' }), 201);
     expect(await pool.count('leave_ledger', { employee_id: e.id, leave_type_id: el.id })).toBe(0);
 
     ok(await api(app, owner).post(`/employees/${e.id}/confirm`).send({ effectiveOn: day(0) }), 201);

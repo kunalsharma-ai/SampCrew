@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { leaveCreditDays, leaveCreditFrequency } from '../leave-credit';
 import { isoDate } from './people';
 
 /**
@@ -182,6 +183,9 @@ export const leaveTypeSimpleInput = z.object({
   /** Paid or unpaid leave (unpaid leave is deducted in payroll). */
   paid: z.boolean().default(true),
   monthlyCredit: monthlyCredit.optional(),
+  /** Credit every month, quarter or year (3 December 2026): creditDays each period. Replaces monthlyCredit. */
+  creditFrequency: leaveCreditFrequency.optional(),
+  creditDays: leaveCreditDays.optional(),
 }).strict();
 export type LeaveTypeSimpleInput = z.infer<typeof leaveTypeSimpleInput>;
 
@@ -221,6 +225,8 @@ export const leaveTypeInput = z.object({
   /** Whether the Super Workspace may make it available to HR Workspaces for them to allocate. */
   hrAllocatable: z.boolean().default(true),
   monthlyCredit: monthlyCredit.default(null),
+  creditFrequency: leaveCreditFrequency.default(null),
+  creditDays: leaveCreditDays.default(null),
   eligibility: leaveEligibility.default({ employmentTypes: [], departmentIds: [], designationIds: [], locationIds: [], legalEntityIds: [], groupIds: [], employeeIds: [] }),
   policy: leaveTypePolicy.default(leaveTypePolicy.parse({})),
   approval: leaveApprovalRules.default(leaveApprovalRules.parse({})),
@@ -246,6 +252,8 @@ export const leaveTypeUpdate = z.object({
   effectiveFrom: isoDate.nullable().optional(),
   hrAllocatable: z.boolean().optional(),
   monthlyCredit: monthlyCredit.optional(),
+  creditFrequency: leaveCreditFrequency.optional(),
+  creditDays: leaveCreditDays.optional(),
   eligibility: leaveEligibility.optional(),
   policy: leaveTypePolicy.optional(),
   approval: leaveApprovalRules.optional(),

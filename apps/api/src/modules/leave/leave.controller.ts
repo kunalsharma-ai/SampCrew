@@ -27,6 +27,7 @@ import {
   leaveVisibilityInput,
 } from '@crew/contracts';
 import { compOffDecisionInput, compOffRequestInput, leaveStatusRuleInput, type CompOffRequestInput, type LeaveStatusRuleInput } from '@crew/contracts';
+import { carryForwardRunInput, leaveTypeDecisionInput, type CarryForwardRunInput, type LeaveTypeDecisionInput } from '@crew/contracts';
 import { z } from 'zod';
 import { RequireFeature, RequirePermission } from '../../platform/authz/decorators';
 import { UuidPipe, ZodPipe } from '../../platform/http/zod';
@@ -110,6 +111,15 @@ export class LeaveController {
   @Doc({ summary: 'Deactivate or reactivate a leave type, with a reason (records and balances are kept)', body: leaveTypeStatusInput })
   setTypeStatus(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(leaveTypeStatusInput)) body: z.infer<typeof leaveTypeStatusInput>) {
     return this.leave.setTypeStatus(id, body.active, body.reason);
+  }
+
+  @Post('types/:id/decision')
+  @HttpCode(200)
+  @RequireFeature('leave')
+  @RequirePermission('leave:configure')
+  @Doc({ summary: 'Super Workspace: approve a leave type an HR Workspace created (people can use it from now on), or put it on hold with a reason', body: leaveTypeDecisionInput })
+  decideType(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(leaveTypeDecisionInput)) body: LeaveTypeDecisionInput) {
+    return this.leave.decideType(id, body);
   }
 
   @Delete('types/:id')
@@ -376,6 +386,15 @@ export class LeaveController {
   @Doc({ summary: 'Set a leave type\'s rule by employment status (Super Workspace or HR)', body: leaveStatusRuleInput })
   setStatusRule(@Param('leaveTypeId', UuidPipe) id: string, @Body(new ZodPipe(leaveStatusRuleInput)) body: LeaveStatusRuleInput) {
     return this.leave.setStatusRule(id, body);
+  }
+
+  @Post('carry-forward')
+  @HttpCode(200)
+  @RequireFeature('leave')
+  @RequirePermission('leave:assign')
+  @Doc({ summary: 'Carry forward now: move the share of last year\'s unused quantity into this year, as the leave rules say (dryRun: preview only)', body: carryForwardRunInput })
+  carryForward(@Body(new ZodPipe(carryForwardRunInput)) body: CarryForwardRunInput) {
+    return this.leave.runCarryForward(body);
   }
 
   @Get('comp-off')

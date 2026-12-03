@@ -56,7 +56,17 @@ export interface CompOff {
   id: string; employeeId: string; employeeName: string; workDate: string; dayKind: 'weekly_off' | 'holiday'; holidayName: string | null; days: string; reason: string;
   workedMinutes: number | null; status: string; decidedBy: string | null; comment: string | null; decidedAt: string | null; createdAt: string; canDecide: boolean;
 }
-export interface StatusRule { leaveTypeId: string; code: string; name: string; kind: string; probation: 'allowed' | 'no_leave'; onConfirmationDays: string | null; prorate: boolean; updatedAt: string | null }
+export interface StatusRule {
+  leaveTypeId: string; code: string; name: string; kind: string; probation: 'allowed' | 'no_leave'; onConfirmationDays: string | null; prorate: boolean; updatedAt: string | null;
+  /** Carry forward (3 December 2026): % of last year's unused days moved to the new year (null: off), the cap, and probation. */
+  carryForwardPercent: number | null; carryForwardMaxDays: string | null; carryForwardProbation: 'include' | 'exclude'; carryForwardFromYear: number | null;
+  approvalState?: 'approved' | 'pending' | 'held';
+}
+export interface CarryForwardResult {
+  toYear: number; fromYear: number; dryRun: boolean; total: string;
+  rows: { employeeId: string; name: string; code: string; leaveTypeId: string; leaveTypeName: string; left: string; percent: number; days: string; probation: boolean }[];
+  skipped: { employeeId: string; name: string; leaveTypeName: string; reason: string }[];
+}
 
 export async function requestCompOffAction(body: { workDate: string; days: '1' | '0.5'; reason: string }) {
   const r = await act(() => api<CompOff>('/leave/comp-off', { method: 'POST', body, idempotencyKey: crypto.randomUUID() }), 'Comp-off requested. Your manager or HR will approve it.');
@@ -71,9 +81,16 @@ export async function decideCompOffAction(id: string, decision: 'approve' | 'rej
   return r;
 }
 
-export async function saveStatusRuleAction(leaveTypeId: string, body: { probation: 'allowed' | 'no_leave'; onConfirmationDays: string | null; prorate: boolean }) {
+export async function saveStatusRuleAction(leaveTypeId: string, body: { probation: 'allowed' | 'no_leave'; onConfirmationDays: string | null; prorate: boolean; carryForwardPercent?: number | null; carryForwardMaxDays?: string | null; carryForwardProbation?: 'include' | 'exclude' }) {
   const r = await act(() => api<StatusRule>(`/leave/status-rules/${leaveTypeId}`, { method: 'PUT', body }), 'Saved. It applies to new joiners and to everyone confirmed from now on.');
   revalidatePath('/leave/manage');
+  return r;
+}
+
+/** Carry forward now: last year's unused days into this year, as the leave rules say (dryRun: only show it). */
+export async function carryForwardAction(body: { toYear?: number; leaveTypeId?: string; dryRun: boolean }) {
+  const r = await act(() => api<CarryForwardResult>('/leave/carry-forward', { method: 'POST', body }), body.dryRun ? 'Preview ready' : 'Carried forward');
+  if (!body.dryRun) revalidatePath('/leave/manage');
   return r;
 }
 

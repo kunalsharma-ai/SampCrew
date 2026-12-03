@@ -1,11 +1,11 @@
 'use client';
-import { LEAVE_VISIBILITIES, LEAVE_VISIBILITY_LABELS, leaveCodeFrom, type LeaveVisibility } from '@crew/contracts';
+import { creditProblem, LEAVE_CREDIT_FREQUENCIES, LEAVE_CREDIT_FREQUENCY_LABELS, LEAVE_VISIBILITIES, LEAVE_VISIBILITY_LABELS, leaveCodeFrom, type LeaveCreditFrequency, type LeaveVisibility } from '@crew/contracts';
 import { Alert, Badge, Button, Card, CardHeader, Checkbox, Dialog, EmptyState, Field, Input, Select, Table, TBody, TD, Textarea, TH, THead, TR } from '@crew/ui';
 import { History, Plus, SlidersHorizontal } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import type { LeaveType } from '@/lib/types';
-import { createLeaveTypeAction, deleteLeaveTypeAction, leaveTypeAction, setLeaveTypeStatusAction, setLeaveVisibilityAction, updateLeaveTypeAction } from './actions';
+import { createLeaveTypeAction, decideLeaveTypeAction, deleteLeaveTypeAction, leaveTypeAction, setLeaveTypeStatusAction, setLeaveVisibilityAction, updateLeaveTypeAction } from './actions';
 import { type LeaveOptions } from './pickers';
 import { byLine } from './policy-text';
 import { LeaveTypeEditor } from './type-editor';
@@ -27,6 +27,8 @@ export function TypesPanel({ types, options, isSuper, canCreate, canVisibility }
   const [rules, setRules] = useState<LeaveType | null>(null);
   const [status, setStatus] = useState<LeaveType | null>(null);
   const [history, setHistory] = useState<LeaveType | null>(null);
+  const [decide, setDecide] = useState<{ type: LeaveType; decision: 'approve' | 'hold' } | null>(null);
+  const waiting = types.filter((t) => t.approvalState === 'pending' || t.approvalState === 'held');
   const [showInactive, setShowInactive] = useState(false);
   const shown = types.filter((t) => showInactive || t.active);
   const run: Run = (fn, text) => start(async () => {
@@ -38,6 +40,31 @@ export function TypesPanel({ types, options, isSuper, canCreate, canVisibility }
   return (
     <div className="grid gap-4">
       {notice && <Alert tone={notice.tone}>{notice.text}</Alert>}
+      {waiting.length > 0 && (
+        <Card data-testid="leave-types-waiting">
+          <CardHeader title={isSuper ? 'Leave types waiting for your approval' : 'Your leave types waiting for the Super Workspace'}
+            description={isSuper
+              ? 'An HR Workspace created these. Nobody can apply for them or be given days of them until you approve them. Put one on hold to say what to change.'
+              : 'Nobody can apply for these or be given days of them until the Super Workspace approves them. Change one that is on hold to send it again.'} />
+          <ul className="divide-y divide-border">
+            {waiting.map((t) => (
+              <li key={t.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3" data-testid={`waiting-${t.code}`}>
+                <div>
+                  <div className="flex items-center gap-2"><span className="font-medium">{t.name}</span> <Badge>{t.code}</Badge> <Badge tone={t.approvalState === 'held' ? 'warning' : 'info'} dot>{t.approvalLabel}</Badge></div>
+                  <div className="mt-0.5 text-xs text-fg-subtle">Created by {byLine(t.createdBy)} · {owner(t)}{t.creditLabel ? ` · ${t.creditLabel}` : ''} · {t.paid ? 'Paid' : 'Unpaid'}</div>
+                  {t.approvalState === 'held' && t.approvalComment && <div className="mt-1 text-xs text-warning">On hold: {t.approvalComment}{t.approvalDecidedBy ? ` (${t.approvalDecidedBy})` : ''}</div>}
+                </div>
+                {t.canDecide && (
+                  <div className="flex gap-2">
+                    <Button size="sm" onClick={() => setDecide({ type: t, decision: 'approve' })} data-testid={`approve-type-${t.code}`}>Approve</Button>
+                    {t.approvalState === 'pending' && <Button size="sm" variant="secondary" onClick={() => setDecide({ type: t, decision: 'hold' })} data-testid={`hold-type-${t.code}`}>Hold</Button>}
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       {!isSuper && !canCreate && <Alert tone="info">You can review applications for these leave types. Creating your own types is switched on by the Super Workspace in Settings, Workspace Permissions.</Alert>}
       <Card>
         <CardHeader title="Leave types"
@@ -56,7 +83,7 @@ export function TypesPanel({ types, options, isSuper, canCreate, canVisibility }
                       <span className="font-medium">{t.name}</span> <Badge>{t.code}</Badge>
                     </div>
                     {t.description && <div className="mt-0.5 max-w-md text-xs text-fg-muted">{t.description}</div>}
-                    <div className="mt-0.5 text-xs text-fg-subtle">{t.paid ? 'Paid' : 'Unpaid'}{t.monthlyCredit ? ` · ${t.monthlyCredit} days credited every month` : ''} · Managed by {owner(t)}</div>
+                    <div className="mt-0.5 text-xs text-fg-subtle">{t.paid ? 'Paid' : 'Unpaid'}{t.creditLabel ? ` · ${t.creditLabel} credited` : ''} · Managed by {owner(t)}</div>
                   </TD>
                   <TD>
                     {t.canManage && (isSuper || canVisibility) ? (
@@ -66,7 +93,7 @@ export function TypesPanel({ types, options, isSuper, canCreate, canVisibility }
                       </Select>
                     ) : <Badge tone={VIS_TONE[t.visibility]}>{t.visibilityLabel}</Badge>}
                   </TD>
-                  <TD>{t.active ? <Badge tone="success" dot>Active</Badge> : <Badge tone="warning" dot>Inactive</Badge>}{t.deactivatedReason && !t.active && <div className="mt-0.5 text-xs text-fg-subtle">{t.deactivatedReason}</div>}</TD>
+                  <TD>{t.approvalState && t.approvalState !== 'approved' ? <Badge tone={t.approvalState === 'held' ? 'warning' : 'info'} dot>{t.approvalLabel}</Badge> : t.active ? <Badge tone="success" dot>Active</Badge> : <Badge tone="warning" dot>Inactive</Badge>}{t.deactivatedReason && !t.active && <div className="mt-0.5 text-xs text-fg-subtle">{t.deactivatedReason}</div>}</TD>
                   <TD className="min-w-44 text-xs text-fg-muted" data-testid="leave-type-created-by">{byLine(t.createdBy)}</TD>
                   <TD>
                     <div className="flex flex-wrap justify-end gap-1">
@@ -89,6 +116,7 @@ export function TypesPanel({ types, options, isSuper, canCreate, canVisibility }
       {rules && <LeaveTypeEditor key={rules.id} open onClose={() => setRules(null)} type={rules} options={options} />}
       {status && <StatusDialog type={status} onClose={() => setStatus(null)} run={run} />}
       {history && <HistoryDialog type={history} onClose={() => setHistory(null)} />}
+      {decide && <DecisionDialog type={decide.type} decision={decide.decision} onClose={() => setDecide(null)} run={run} />}
     </div>
   );
 }
@@ -98,22 +126,30 @@ function TypeForm({ type, isSuper, canVisibility, hrWorkspaces, onClose, run }: 
   const [f, setF] = useState({
     name: type?.name ?? '', description: type?.description ?? '', code: type?.code ?? '', visibility: (type?.visibility ?? 'both') as LeaveVisibility,
     status: type ? (type.active ? 'active' : 'inactive') : 'active', hrWorkspaceId: hrWorkspaces[0]?.id ?? '',
-    paid: type ? type.paid : true, monthlyCredit: type?.monthlyCredit ?? '',
+    paid: type ? type.paid : true,
+    creditFrequency: (type?.creditFrequency ?? (type?.monthlyCredit ? 'monthly' : '')) as LeaveCreditFrequency | '',
+    creditDays: type?.creditDays ?? type?.monthlyCredit ?? '',
   });
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
-  const credit = f.monthlyCredit.trim();
-  const creditOk = !credit || (/^\d{1,2}(\.\d{1,2})?$/.test(credit) && Number(credit) > 0 && Number(credit) <= 31);
-  const valid = f.name.trim().length > 0 && creditOk;
+  const credit = f.creditFrequency ? f.creditDays.trim() : '';
+  const creditError = !f.creditFrequency ? null : !credit ? 'Type the days credited each time, such as 1.5'
+    : !/^\d{1,3}(\.\d{1,2})?$/.test(credit) || Number(credit) <= 0 ? 'Use a number of days, such as 1 or 1.5' : creditProblem(f.creditFrequency, credit);
+  const valid = f.name.trim().length > 0 && !creditError;
+  const beforeFreq = type ? type.creditFrequency ?? (type.monthlyCredit ? 'monthly' : null) : null;
+  const beforeDays = type ? type.creditDays ?? type.monthlyCredit ?? null : null;
   const save = () => {
     if (type) {
       const body: Record<string, unknown> = { name: f.name.trim(), description: f.description.trim(), version: type.version };
       if (f.code.trim() && f.code.trim().toUpperCase() !== type.code) body.code = f.code.trim();
       if (canVisibility && f.visibility !== type.visibility) body.visibility = f.visibility;
       if (f.paid !== type.paid) body.paid = f.paid;
-      if ((credit || null) !== (type.monthlyCredit ?? null)) body.monthlyCredit = credit || null;
+      if ((f.creditFrequency || null) !== beforeFreq || Number(credit || 0) !== Number(beforeDays ?? 0)) {
+        body.creditFrequency = f.creditFrequency || null;
+        body.creditDays = credit || null;
+      }
       run(() => updateLeaveTypeAction(type.id, body), () => `${f.name.trim()} saved`);
     } else {
-      const body: Record<string, unknown> = { name: f.name.trim(), description: f.description.trim() || undefined, code: f.code.trim(), visibility: f.visibility, status: f.status, paid: f.paid, monthlyCredit: credit || null };
+      const body: Record<string, unknown> = { name: f.name.trim(), description: f.description.trim() || undefined, code: f.code.trim(), visibility: f.visibility, status: f.status, paid: f.paid, creditFrequency: f.creditFrequency || null, creditDays: credit || null };
       if (!isSuper && hrWorkspaces.length > 1) body.hrWorkspaceId = f.hrWorkspaceId;
       run(() => createLeaveTypeAction(body), () => `${f.name.trim()} created and visible to ${LEAVE_VISIBILITY_LABELS[f.visibility]}`);
     }
@@ -137,10 +173,20 @@ function TypeForm({ type, isSuper, canVisibility, hrWorkspaces, onClose, run }: 
             <option value="paid">Paid leave</option><option value="unpaid">Unpaid leave</option>
           </Select>
         )}</Field>
-        <Field label="Credit every month" error={creditOk ? undefined : 'Use a number of days from 0.5 to 31, such as 1 or 1.5'}
-          hint="Optional. Days added to everyone who can use this leave on the 1st of each month, starting this month. Leave empty to assign days by hand only.">{(p) => (
-          <Input {...p} value={f.monthlyCredit} inputMode="decimal" maxLength={5} placeholder="e.g. 1.5" onChange={(e) => set('monthlyCredit', e.target.value)} data-testid="leave-type-monthly-credit" />
-        )}</Field>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Leave credit" hint="Optional. Days added automatically to everyone who can use this leave, from this period on.">{(p) => (
+            <Select {...p} value={f.creditFrequency} onChange={(e) => set('creditFrequency', e.target.value as LeaveCreditFrequency | '')} data-testid="leave-type-credit-frequency">
+              <option value="">No automatic credit (by hand)</option>
+              {LEAVE_CREDIT_FREQUENCIES.map((x) => <option key={x} value={x}>{LEAVE_CREDIT_FREQUENCY_LABELS[x]}</option>)}
+            </Select>
+          )}</Field>
+          {f.creditFrequency && (
+            <Field label={`Days ${f.creditFrequency === 'monthly' ? 'each month' : f.creditFrequency === 'quarterly' ? 'each quarter' : 'each year'}`} required error={creditError ?? undefined}
+              hint={f.creditFrequency === 'monthly' ? 'Credited on the 1st of each month.' : f.creditFrequency === 'quarterly' ? 'Credited on 1 January, April, July and October. Joiners get the share of the months left.' : 'Credited on 1 January. Joiners get the share of the months left.'}>{(p) => (
+              <Input {...p} value={f.creditDays} inputMode="decimal" maxLength={6} placeholder="e.g. 1.5" onChange={(e) => set('creditDays', e.target.value)} data-testid="leave-type-credit-days" />
+            )}</Field>
+          )}
+        </div>
         {!type && (
           <Field label="Status">{(p) => (
             <Select {...p} value={f.status} onChange={(e) => set('status', e.target.value)}>
@@ -156,6 +202,20 @@ function TypeForm({ type, isSuper, canVisibility, hrWorkspaces, onClose, run }: 
           )}</Field>
         )}
       </div>
+    </Dialog>
+  );
+}
+
+/** Super Workspace: approve a leave type an HR Workspace created, or put it on hold with the reason. */
+function DecisionDialog({ type, decision, onClose, run }: { type: LeaveType; decision: 'approve' | 'hold'; onClose: () => void; run: Run }) {
+  const [comment, setComment] = useState('');
+  const hold = decision === 'hold';
+  return (
+    <Dialog open onClose={onClose} title={`${hold ? 'Hold' : 'Approve'} ${type.name}`}
+      description={hold ? 'It stays unusable. The HR Workspace sees your reason and can change the type, which sends it to you again.' : 'People it is visible to can apply for it from now on, and HR can give days of it.'}
+      footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button variant={hold ? 'danger' : 'primary'} disabled={hold && comment.trim().length < 3} data-testid="confirm-type-decision"
+        onClick={() => { run(() => decideLeaveTypeAction(type.id, decision, comment.trim()), () => hold ? `${type.name} is on hold` : `${type.name} approved`); onClose(); }}>{hold ? 'Put on hold' : 'Approve'}</Button></>}>
+      <Field label={hold ? 'Reason' : 'Note (optional)'} required={hold} hint="The HR Workspace sees it">{(p) => <Textarea {...p} rows={2} value={comment} maxLength={500} onChange={(e) => setComment(e.target.value)} data-testid="type-decision-comment" />}</Field>
     </Dialog>
   );
 }

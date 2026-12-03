@@ -134,7 +134,10 @@ describe('simple leave and workspace permissions (18 scenarios)', () => {
     const field = ok(await api(app, puneHr).post('/leave/types').send({ name: 'Pune Field Leave', description: 'Site visits', visibility: 'both' }), 201);
     types.field = field.id;
     expect(field).toMatchObject({ owner: { level: 'hr', hrWorkspaceId: puneId, hrWorkspaceName: 'Pune Branch' }, createdBy: { level: 'hr', name: 'Priya Pune' }, canManage: true });
-    // It appears for the Pune HR Workspace's own employees only.
+    // It waits for the Super Workspace (3 December 2026), then appears for the Pune HR Workspace's own employees only.
+    expect(field).toMatchObject({ approvalState: 'pending' });
+    expect(await mineCodes(tok.perm!)).not.toContain('Pune Field Leave');
+    ok(await api(app, sup).post(`/leave/types/${types.field}/decision`).send({ decision: 'approve' }));
     expect(await mineCodes(tok.perm!)).toContain('Pune Field Leave');
     expect(await mineCodes(tok.central!)).not.toContain('Pune Field Leave');
     // It cannot reach Employee Workspace while the Super Workspace keeps Leave from Employee Workspace.
@@ -202,7 +205,8 @@ describe('simple leave and workspace permissions (18 scenarios)', () => {
 
   it('14-15. quantities appear only when entered by hand; otherwise Not Assigned, and nothing is credited automatically', async () => {
     const bal = async (who: string, typeId: string) => (ok(await as(who).get(`/leave/balances?year=${Y}`)).balances as Any[]).find((b) => b.leaveTypeId === typeId);
-    expect(await bal('perm', types.casual!)).toMatchObject({ notAssigned: true, assigned: null, available: null, used: '1.00' });
+    // The day taken with nothing assigned was unpaid leave (3 December 2026): it never comes off a balance.
+    expect(await bal('perm', types.casual!)).toMatchObject({ notAssigned: true, assigned: null, available: null, used: '0.00' });
     expect(await bal('central', types.casual!)).toMatchObject({ notAssigned: true, assigned: null });
     // The hourly job and hiring credit nothing.
     ok(await api(app, sup).post('/leave/escalations/run').send({}), 201);
@@ -212,11 +216,11 @@ describe('simple leave and workspace permissions (18 scenarios)', () => {
     // An administrator types 5 days.
     expect((await api(app, puneHr).put('/leave/quantities').send({ employeeId: people.central!.employeeId, leaveTypeId: types.casual, year: Y, quantity: '5' })).status).toBe(404);
     const q = ok(await api(app, puneHr).put('/leave/quantities').send({ employeeId: people.perm!.employeeId, leaveTypeId: types.casual, year: Y, quantity: '5', note: 'Agreed in contract' }));
-    expect(q).toMatchObject({ assigned: '5.00', used: '1.00', remaining: '4.00' });
-    expect(await bal('perm', types.casual!)).toMatchObject({ notAssigned: false, assigned: '5.00', balance: '4.00', available: '4.00' });
+    expect(q).toMatchObject({ assigned: '5.00', used: '0.00', remaining: '5.00' });
+    expect(await bal('perm', types.casual!)).toMatchObject({ notAssigned: false, assigned: '5.00', balance: '5.00', available: '5.00' });
     // Setting it again replaces it (history stays in the ledger and the audit trail).
     ok(await api(app, puneHr).put('/leave/quantities').send({ employeeId: people.perm!.employeeId, leaveTypeId: types.casual, year: Y, quantity: '3' }));
-    expect(await bal('perm', types.casual!)).toMatchObject({ assigned: '3.00', balance: '2.00' });
+    expect(await bal('perm', types.casual!)).toMatchObject({ assigned: '3.00', balance: '3.00' });
     expect(await pool.count('audit_events', { tenant_id: t.id, action: 'leave_quantity.assigned' })).toBe(2);
     // The quantities page lists people in scope with Not Assigned shown as null.
     const list = ok(await api(app, puneHr).get(`/leave/quantities?year=${Y}`));
@@ -224,7 +228,7 @@ describe('simple leave and workspace permissions (18 scenarios)', () => {
     expect(list.rows[0].cells[types.emergency!]).toMatchObject({ assigned: null });
     // Without a quantity the person still applies; with one, going over it warns and does not block.
     const over = ok(await as('perm').post('/leave/requests/preview').send({ leaveTypeId: types.casual, startDate: weekday(6, 1, 1), endDate: plusDays(weekday(6, 1, 1), 4) }), 201);
-    expect(over.warnings.join(' ')).toMatch(/more than the 2.00 days/);
+    expect(over.warnings.join(' ')).toMatch(/more than the 3.00 days/);
     ok(await as('central').post('/leave/requests/preview').send({ leaveTypeId: types.emergency, startDate: weekday(6, 1, 1), endDate: weekday(6, 1, 1) }), 201);
     // Nobody assigns to themselves; an Employee Workspace cannot assign at all.
     expect((await as('perm').put('/leave/quantities').send({ employeeId: people.perm!.employeeId, leaveTypeId: types.casual, year: Y, quantity: '50' })).status).toBe(403);

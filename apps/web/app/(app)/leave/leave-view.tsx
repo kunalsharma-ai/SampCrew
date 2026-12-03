@@ -309,7 +309,7 @@ export function TeamAway({ rows }: { rows: LeaveRequest[] }) {
             {rows.map((r) => (
               <TR key={r.id}>
                 <TD className="font-medium">{r.employeeName}<PersonTags employeeId={r.employeeId} name={r.employeeName} className="ml-1.5" /></TD>
-                <TD>{r.leaveTypeName}</TD>
+                <TD>{r.leaveTypeName}{r.unpaidReason && <span className="ml-1 text-xs text-warning">(unpaid)</span>}</TD>
                 <TD className="whitespace-nowrap">{r.startDate}</TD>
                 <TD className="whitespace-nowrap">{r.endDate}</TD>
                 <TD className="tabular-nums">{r.days}</TD>
