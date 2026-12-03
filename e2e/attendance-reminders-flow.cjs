@@ -190,7 +190,7 @@ const istToday = () => istNow().toISOString().slice(0, 10);
       await neha.reload();
       await neha.getByTestId('checkin-reminder').waitFor({ timeout: 20000 });
       await neha.getByTestId('checkin-reminder-checkin').click();
-      await neha.locator('dialog[open]').getByText('Checked in').waitFor({ timeout: 20000 });
+      await neha.locator('dialog[open]').getByText('Checked in. Have a good day.', { exact: true }).waitFor({ timeout: 20000 });
       const after = await must(nehaT, 'GET', '/attendance/today');
       expect(after.state === 'working', `she is not checked in after "Check in now": ${after.state}`);
       expect((await must(nehaT, 'GET', '/attendance/check-in-reminder')).reminder === null, 'the reminder is still due after checking in');
