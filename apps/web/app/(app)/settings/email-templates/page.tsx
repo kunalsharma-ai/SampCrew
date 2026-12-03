@@ -14,7 +14,7 @@ export default async function EmailTemplatesPage() {
       <PageHeader
         title="Email templates"
         description="Make the emails SampCrew sends for your company look like your company's. Import your own HTML design for every email, or for one kind of email. The message goes where the template has {{content}}."
-        actions={<Link className="text-sm font-medium text-accent hover:underline" href="/settings/email">Email setup</Link>}
+        actions={<Link className="text-sm font-medium text-accent hover:underline" href="/communication-settings">Communication Settings</Link>}
       />
       {data.canChange === false && <Alert tone="info" className="mb-4" data-testid="email-templates-read-only">Only the Super Workspace designs email templates. It can hand them to your HR Workspace in its Admin Control Centre.</Alert>}
       <TemplatesEditor data={data} />

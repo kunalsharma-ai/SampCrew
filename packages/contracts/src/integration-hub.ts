@@ -237,7 +237,7 @@ function page(key: string, name: string, category: HubCategory, description: str
   };
 }
 
-const mail = (key: string, name: string, description: string, preset: string, tags: string[] = []) => page(key, name, 'email_calendar', description, `/settings/email?preset=${preset}`, 'mail', { tags: ['email', 'smtp', ...tags] });
+const mail = (key: string, name: string, description: string, preset: string, tags: string[] = []) => page(key, name, 'email_calendar', description, `/communication-settings/connect?preset=${preset}`, 'mail', { tags: ['email', 'smtp', ...tags] });
 const zohoDc: HubField = { key: 'dc', label: 'Zoho data centre', kind: 'select', required: true, default: 'in', options: [{ value: 'in', label: 'India (zoho.in)' }, { value: 'com', label: 'United States (zoho.com)' }, { value: 'eu', label: 'Europe (zoho.eu)' }, { value: 'com.au', label: 'Australia (zoho.com.au)' }, { value: 'jp', label: 'Japan (zoho.jp)' }, { value: 'sa', label: 'Saudi Arabia (zoho.sa)' }] };
 const zohoToken = secret('token', 'OAuth access token', 'From the Zoho API console (Self Client): generate a token with the scopes this connection needs.');
 const graphToken = secret('token', 'Microsoft Graph access token', 'An app registration token from Microsoft Entra ID with the Graph permissions this connection needs.');

@@ -60,7 +60,7 @@ const PAGES: Record<string, { category: string; description: string; keywords?: 
   '/settings/password-resets': { category: 'access', description: 'Password reset requests and who handled them.', keywords: 'forgot password' },
   '/settings/home': { category: 'you', description: 'Which count cards and sections your Home dashboard shows.', keywords: 'dashboard cards widgets home' },
   '/activity': { category: 'you', description: 'Your sign-ins with IP address and location, and what you did in each.', keywords: 'login ip location sessions access' },
-  '/settings/email': { category: 'communication', description: 'Your company’s own email server for invitations and notices.', keywords: 'smtp mail' },
+  '/communication-settings': { category: 'communication', description: 'Every SMTP and IMAP connection, email account, workspace allocation and email permission in one place.', keywords: 'smtp imap mail email accounts' },
   '/settings/email-templates': { category: 'communication', description: 'Import your company’s own HTML design for the emails SampCrew sends.', keywords: 'email template html branding design layout' },
   '/settings/notifications': { category: 'you', description: 'Which notifications reach you, and where.', keywords: 'email alerts' },
   '/settings/appearance': { category: 'you', description: 'Theme, colours and density.', keywords: 'dark light theme' },

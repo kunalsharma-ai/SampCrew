@@ -45,6 +45,9 @@ export const EMPLOYEE_SECTIONS = [
   { key: 'leave', label: 'Leave management and holidays', group: 'Dashboard', hrefs: ['/leave', '/leave/apply', '/holidays'], parts: ['leave.requests'], hint: 'Leave totals, balances, history and holidays' },
   { key: 'approvals', label: 'My approvals', group: 'Dashboard', hrefs: ['/requests/approvals', '/approvals'], parts: [], basic: true, hint: 'Approve what is waiting for them' },
   // Communication
+  // Email (3 December 2026): the shared and personal email accounts given to them in Communication Settings. Always in
+  // the menu; what they may do in each account is set per account, and with none the page says so.
+  { key: 'email', label: 'Email', group: 'Communication', hrefs: ['/mail'], parts: [], basic: true, hint: 'The email accounts given to them, with the actions their access allows' },
   { key: 'chat', label: 'SampCrew Chat', group: 'Communication', hrefs: ['/communication', '/helpdesk'], parts: ['helpdesk.communication'], hint: 'Chat, emails from HR and Ask HR' },
   // Settings (the person's own)
   { key: 'notification_settings', label: 'Notification settings', group: 'Settings', hrefs: ['/settings/notifications'], parts: [], basic: true, hint: 'Which alerts they get' },

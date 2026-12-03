@@ -50,7 +50,7 @@ export function PeopleView(props: Props) {
       {limits && canInvite && <div className="mb-4"><WorkspaceLimitsCard limits={limits} only="employee" title="Employee Workspaces on your plan" /></div>}
       {inviteLink && (
         <Alert tone="info" title="Invitation created" className="mb-4">
-          If the invitation email cannot be sent (for example when email is not set up yet), share this one-time link with the person yourself. To have SampCrew email invitations, set up your company email in <Link className="font-medium text-accent hover:underline" href="/settings/email">Settings, Email setup</Link>.
+          If the invitation email cannot be sent (for example when email is not set up yet), share this one-time link with the person yourself. To have SampCrew email invitations, set up your company email in <Link className="font-medium text-accent hover:underline" href="/communication-settings">Communication Settings</Link>.
           <div className="mt-2 flex items-center gap-2">
             <code className="min-w-0 flex-1 truncate rounded bg-surface px-2 py-1 font-mono text-[0.6875rem] text-fg">{inviteLink}</code>
             <Button size="sm" variant="secondary" onClick={() => navigator.clipboard.writeText(inviteLink)}><Copy className="size-3.5" /> Copy</Button>

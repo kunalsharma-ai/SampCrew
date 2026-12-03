@@ -218,7 +218,7 @@ export function LoginControlCard({ e, details }: { e: EmployeeProfile; details: 
             <Button size="sm" variant="secondary" loading={pending} onClick={resend} data-testid="profile-resend-invite"><Mail className="size-3.5" /> Resend invitation email</Button>
             {link && (
               <Alert tone="warning" title={notice ? 'Invitation link' : 'Email is not set up yet'}>
-                {notice ? 'You can also share this one-time link yourself:' : <>Share this one-time link with them yourself, or set up your company email in <Link className="font-medium text-accent hover:underline" href="/settings/email">Settings, Email setup</Link>.</>}
+                {notice ? 'You can also share this one-time link yourself:' : <>Share this one-time link with them yourself, or set up your company email in <Link className="font-medium text-accent hover:underline" href="/communication-settings">Communication Settings</Link>.</>}
                 <div className="mt-2 flex items-center gap-2">
                   <code className="min-w-0 flex-1 truncate rounded bg-surface px-2 py-1 font-mono text-[0.6875rem] text-fg" data-testid="profile-invite-link">{link}</code>
                   <Button size="sm" variant="secondary" onClick={() => navigator.clipboard.writeText(link)}><Copy className="size-3.5" /> Copy</Button>
