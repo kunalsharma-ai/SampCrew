@@ -148,7 +148,7 @@ export const SYSTEM_ROLES: readonly RoleTemplate[] = [
     grants: {
       ...EMPLOYEE_SELF,
       'tenant:read': 'tenant', 'org:read': 'tenant', 'org:manage': 'tenant',
-      'users:read': 'tenant', 'users:invite': 'tenant', 'users:manage': 'tenant', 'roles:read': 'tenant', 'mail:configure': 'tenant', 'mail:connect': 'tenant',
+      'users:read': 'tenant', 'users:invite': 'tenant', 'users:manage': 'tenant', 'roles:read': 'tenant', 'mail:configure': 'tenant', 'mail:connect': 'tenant', 'comms:admin': 'tenant',
       'employees:read': 'tenant', 'employees:create': 'tenant', 'employees:update': 'tenant', 'employees:sensitive:read': 'tenant',
       'employees:lifecycle': 'tenant', 'documents:read': 'tenant', 'documents:manage': 'tenant',
       'leave:read': 'tenant', 'leave:approve': 'tenant', 'leave:configure': 'tenant', 'leave:allocate': 'tenant',
@@ -181,7 +181,7 @@ export const SYSTEM_ROLES: readonly RoleTemplate[] = [
       'helpdesk:manage': 'tenant', 'announcements:manage': 'tenant', 'reports:read': 'tenant',
       'tasks:assign': 'tenant', 'tasks:hr': 'tenant', 'profiles:review': 'tenant',
       'bgv:view': 'tenant', 'bgv:create': 'tenant', 'assets:view': 'tenant', 'assets:create': 'tenant', 'assets:edit': 'tenant', 'assets:approve': 'tenant',
-      'hierarchy:read': 'tenant', 'modules:assign': 'tenant', 'mail:connect': 'tenant',
+      'hierarchy:read': 'tenant', 'modules:assign': 'tenant', 'mail:connect': 'tenant', 'comms:admin': 'tenant',
     },
   },
   {
@@ -346,6 +346,9 @@ export const SPLIT_PERMISSIONS: Record<string, string> = {
   // Email connections (1 December 2026): whoever could change employee records connects their work mailboxes, while
   // the Super Workspace allows it for their HR Workspace (Workspace Permissions, off until switched on).
   'mail:connect': 'employees:update',
+  // Communication Settings (3 December 2026): HR people get the page; what they may do in it is the Super Workspace's
+  // delegation per HR Workspace (all off until switched on), checked by the module itself.
+  'comms:admin': 'employees:update',
 };
 
 /**

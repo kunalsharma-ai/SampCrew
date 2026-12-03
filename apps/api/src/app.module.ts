@@ -48,10 +48,12 @@ import { MasterDataService } from './modules/master-data/master-data.service';
 import { HrAdminService } from './modules/hr-admin/hr-admin.service';
 import { HierarchyController } from './modules/hierarchy/hierarchy.controller';
 import { WorkspaceLimitsController } from './modules/workspace-limits/workspace-limits.controller';
-import { EmailConnectionsController } from './modules/mail-setup/email-connections.controller';
-import { EmailConnectionsService } from './modules/mail-setup/email-connections.service';
-import { MailSetupController } from './modules/mail-setup/mail-setup.controller';
-import { MailSetupService } from './modules/mail-setup/mail-setup.service';
+import { CommAdminService } from './modules/communication-settings/comm-admin.service';
+import { CommCredentials } from './modules/communication-settings/comm-credentials';
+import { CommMailService } from './modules/communication-settings/comm-mail.service';
+import { CommOAuthService } from './modules/communication-settings/comm-oauth.service';
+import { CommSyncService } from './modules/communication-settings/comm-sync.service';
+import { CommunicationSettingsController, MailController } from './modules/communication-settings/communication-settings.controller';
 import { EmailTemplatesController, EmailTemplatesService } from './modules/mail-setup/email-templates';
 import { WorkspacePermissionsController } from './modules/workspace-permissions/workspace-permissions.controller';
 import { WorkspacePermissionsService } from './modules/workspace-permissions/workspace-permissions.service';
@@ -309,8 +311,8 @@ export const CONTROLLERS = [
   HrAdminController,
   HierarchyController,
   WorkspaceLimitsController,
-  MailSetupController,
-  EmailConnectionsController,
+  CommunicationSettingsController,
+  MailController,
   EmailTemplatesController,
   WorkspacePermissionsController,
   AccessSyncController,
@@ -510,8 +512,11 @@ export const CONTROLLERS = [
     HrAdminService,
     HierarchyService,
     WorkspaceLimitsService,
-    MailSetupService,
-    EmailConnectionsService,
+    CommCredentials,
+    CommSyncService,
+    CommAdminService,
+    CommOAuthService,
+    CommMailService,
     EmailTemplatesService,
     WorkspacePermissionsService,
     AccessSyncService,

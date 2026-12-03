@@ -320,6 +320,11 @@ export const WORKSPACE_DELETE_ACTIONS: readonly DeleteAction[] = [
   d('workspace/reward-rules/*', 'settings', 'Reward rule'),
   d('approvals/categories/*', 'settings', 'Approval category'),
   p('automation/workflows/*/archive', 'settings', 'Automation workflow (archive)'),
+  // Communication Settings: deleting a connection or an email account erases its saved sign-in (password or token)
+  d('communication-settings/smtp/*', 'settings', 'SMTP connection'),
+  d('communication-settings/imap/*', 'settings', 'IMAP connection'),
+  d('communication-settings/accounts/*', 'settings', 'Email account'),
+  d('communication-settings/oauth-apps/*', 'settings', 'OAuth app keys'),
   // personal
   d('me/views/*', 'personal', 'Saved view'),
   d('iq/conversations/*', 'personal', 'AI conversation'),
@@ -346,7 +351,7 @@ export const NOT_DELETE_ACTIONS: readonly { method: 'DELETE'; path: string; reas
   { method: 'DELETE', path: 'workspace-permissions/templates/*', reason: 'Resets a permission template to its defaults' },
   { method: 'DELETE', path: 'attendance/work-mode/saved-reports/*', reason: 'Removes one of your own saved report filters' },
   { method: 'DELETE', path: 'signatures/me/agents/*', reason: 'Disconnects your own Outlook signature add-in' },
-  { method: 'DELETE', path: 'email-connections/*', reason: "Disconnects an employee's work mailbox (deletes its saved password); the employee and their emails stay" },
+  { method: 'DELETE', path: 'mail/*/drafts/*', reason: 'Discards your own email draft that was never sent' },
   { method: 'DELETE', path: 'scim/v2/Users/*', reason: 'SCIM provisioning from the identity provider (token, no person signed in); it deactivates, never deletes' },
   { method: 'DELETE', path: 'scim/v2/Groups/*', reason: 'SCIM provisioning from the identity provider (token, no person signed in)' },
 ];
