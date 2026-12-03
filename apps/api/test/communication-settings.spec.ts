@@ -5,7 +5,8 @@ import { SMTPServer } from 'smtp-server';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { m0500CommunicationSettings } from '../../../packages/db/src/mongo/migrations/0500_communication_settings';
 import { OAUTH_ENDPOINTS } from '../src/modules/communication-settings/comm-credentials';
-import { resetConfigForTests } from '../src/platform/config/config';
+import { encryptField } from '../src/platform/auth/crypto';
+import { loadConfig, resetConfigForTests } from '../src/platform/config/config';
 import { MailerService } from '../src/platform/notify/mailer.service';
 import { addMember, adminPool, api, createApp, createTenant, department, login, loginWithMfa, type TestDb, type TestTenant } from './helpers';
 
@@ -463,14 +464,17 @@ describe('Communication Settings: central SMTP and IMAP, workspace hand-over, pe
   it('moves Email setup and Email connections records into the registry (migration 0500), once', async () => {
     const t2 = await createTenant(pool);
     const m = await addMember(pool, t2, { name: 'Old Mailbox' });
+    // Real ciphertext: the rows stay in the shared test database, where the field-key rotation test decrypts every one.
+    const sealed = encryptField(JSON.stringify({ password: 'old-company-pass' }), loadConfig().fieldKeys);
+    const sealed2 = encryptField(JSON.stringify({ password: 'old-own-pass' }), loadConfig().fieldKeys);
     const emp = await pool.insert('employees', { tenant_id: t2.id, legal_entity_id: t2.legalEntityId, membership_id: m.membershipId, employee_code: 'E-1', first_name: 'Old', last_name: 'Mailbox', date_of_joining: new Date('2024-01-01'), status: 'active' }).catch(() => null);
-    await pool.insert('tenant_mail_settings', { tenant_id: t2.id, enabled: true, host: 'smtp.acme.example', port: 587, security: 'starttls', username: 'apikey', from_name: 'Acme', from_address: 'hr@acme.example', reply_to: '', secrets_enc: 'sealed', secret_hint: '••••1234' });
-    if (emp) await pool.insert('email_connections', { tenant_id: t2.id, employee_id: emp.id, email: 'old@acme.example', provider: 'custom', host: 'smtp.acme.example', port: 587, security: 'starttls', username: 'old@acme.example', secrets_enc: 'sealed2', status: 'connected' });
+    await pool.insert('tenant_mail_settings', { tenant_id: t2.id, enabled: true, host: 'smtp.acme.example', port: 587, security: 'starttls', username: 'apikey', from_name: 'Acme', from_address: 'hr@acme.example', reply_to: '', secrets_enc: sealed, secret_hint: '••••1234' });
+    if (emp) await pool.insert('email_connections', { tenant_id: t2.id, employee_id: emp.id, email: 'old@acme.example', provider: 'custom', host: 'smtp.acme.example', port: 587, security: 'starttls', username: 'old@acme.example', secrets_enc: sealed2, status: 'connected' });
     await m0500CommunicationSettings.up((await pool.database()) as never);
     await m0500CommunicationSettings.up((await pool.database()) as never);
     const company = await pool.find('comm_smtp_connections', { tenant_id: t2.id, migrated_from: { $regex: '^tenant_mail_settings' } });
     expect(company).toHaveLength(1);
-    expect(company[0]).toMatchObject({ is_default: true, status: 'active', owner_group: 'super', secrets_enc: 'sealed', email: 'hr@acme.example' });
+    expect(company[0]).toMatchObject({ is_default: true, status: 'active', owner_group: 'super', secrets_enc: sealed, email: 'hr@acme.example' });
     if (emp) {
       const own = await pool.one('comm_accounts', { tenant_id: t2.id, email: 'old@acme.example' });
       expect(own).toMatchObject({ sharing: 'private', owner_group: 'central' });

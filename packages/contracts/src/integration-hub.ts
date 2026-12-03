@@ -620,7 +620,7 @@ export function hubProvider(key: string, custom: readonly HubProviderDef[] = [])
   return HUB_PROVIDERS.find((p) => p.key === key) ?? custom.find((p) => p.key === key);
 }
 
-/** Mail presets for Settings > Email setup (?preset=...). */
+/** Mail presets for the Communication Settings wizard (?preset=...). */
 export const MAIL_PRESETS: Record<string, { name: string; host: string; port: number; security: 'starttls' | 'tls'; username?: string; hint: string }> = {
   smtp: { name: 'Your email server', host: '', port: 587, security: 'starttls', hint: 'Use the server, port, user name and password your email provider gives you.' },
   office365: { name: 'Microsoft 365', host: 'smtp.office365.com', port: 587, security: 'starttls', hint: 'Sign in as the mailbox (for example hr@yourcompany.com). SMTP AUTH must be allowed for that mailbox in the Microsoft 365 admin centre.' },
