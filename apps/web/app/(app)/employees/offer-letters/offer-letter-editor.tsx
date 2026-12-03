@@ -106,7 +106,8 @@ export function OfferLetterEditor(p: Props) {
   const fieldError = (k: string) => errors[`values.${k}`] || errors[k] || undefined;
 
   return (
-    <div className="grid gap-4" data-testid="offer-letter-editor">
+    // The editor also sits inside the Add employee form: Enter in one of its fields must not move the hire on or add them.
+    <div className="grid gap-4" data-testid="offer-letter-editor" onKeyDown={(e) => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') e.preventDefault(); }}>
       <div className="flex flex-wrap items-center gap-2">
         <FileText className="size-4 text-fg-muted" aria-hidden />
         <span className="text-sm font-medium">{letter ? `${letter.code} · ${title}` : 'New offer letter'}</span>
@@ -156,8 +157,8 @@ export function OfferLetterEditor(p: Props) {
           <span className="text-xs text-fg-subtle">Exactly what prints; blanks (__________) are details still empty.</span>
           {!final && (
             <span className="ml-auto flex gap-2">
-              {(letter?.customised || wording) && <Button size="sm" variant="ghost" onClick={resetWording} disabled={pending}><RotateCcw className="size-3.5" aria-hidden /> Template wording</Button>}
-              <Button size="sm" variant="secondary" onClick={() => setWording((w) => !w)} data-testid="offer-edit-wording">{wording ? 'Show preview' : 'Edit wording'}</Button>
+              {(letter?.customised || wording) && <Button type="button" size="sm" variant="ghost" onClick={resetWording} disabled={pending}><RotateCcw className="size-3.5" aria-hidden /> Template wording</Button>}
+              <Button type="button" size="sm" variant="secondary" onClick={() => setWording((w) => !w)} data-testid="offer-edit-wording">{wording ? 'Show preview' : 'Edit wording'}</Button>
             </span>
           )}
         </div>
@@ -175,12 +176,12 @@ export function OfferLetterEditor(p: Props) {
 
       {missing.length > 0 && !final && <p className="text-xs text-fg-subtle">Still needed before it can be final: {missing.map((f) => f.label).join(', ')}.</p>}
       <div className="flex flex-wrap items-center gap-2">
-        {!final && <Button variant="secondary" onClick={saveDraft} loading={pending} data-testid="offer-save-draft"><Save className="size-4" aria-hidden /> Save draft</Button>}
-        {!final && <Button variant="secondary" onClick={makeFinal} disabled={pending || missing.length > 0} data-testid="offer-make-final"><Lock className="size-4" aria-hidden /> Make final</Button>}
-        {final && <Button variant="secondary" onClick={reopen} loading={pending} data-testid="offer-reopen"><Unlock className="size-4" aria-hidden /> Reopen as draft</Button>}
+        {!final && <Button type="button" variant="secondary" onClick={saveDraft} loading={pending} data-testid="offer-save-draft"><Save className="size-4" aria-hidden /> Save draft</Button>}
+        {!final && <Button type="button" variant="secondary" onClick={makeFinal} disabled={pending || missing.length > 0} data-testid="offer-make-final"><Lock className="size-4" aria-hidden /> Make final</Button>}
+        {final && <Button type="button" variant="secondary" onClick={reopen} loading={pending} data-testid="offer-reopen"><Unlock className="size-4" aria-hidden /> Reopen as draft</Button>}
         <span className="flex-1" />
-        <Button variant="secondary" onClick={() => download('pdf')} disabled={pending || !templateId} data-testid="offer-download-pdf"><Download className="size-4" aria-hidden /> PDF</Button>
-        <Button variant="secondary" onClick={() => download('docx')} disabled={pending || !templateId} data-testid="offer-download-docx"><Download className="size-4" aria-hidden /> Word</Button>
+        <Button type="button" variant="secondary" onClick={() => download('pdf')} disabled={pending || !templateId} data-testid="offer-download-pdf"><Download className="size-4" aria-hidden /> PDF</Button>
+        <Button type="button" variant="secondary" onClick={() => download('docx')} disabled={pending || !templateId} data-testid="offer-download-docx"><Download className="size-4" aria-hidden /> Word</Button>
       </div>
     </div>
   );

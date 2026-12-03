@@ -35,8 +35,8 @@ export function OfferLettersView({ letters, templates, currency, tab, filters, o
         ))}
         <span className="flex-1" />
         {tab === 'letters'
-          ? <Button size="sm" onClick={() => setOpen('new')} data-testid="offer-new"><Plus className="size-4" aria-hidden /> New offer letter</Button>
-          : <Button size="sm" onClick={() => setEditing('new')} data-testid="offer-template-new"><Plus className="size-4" aria-hidden /> New template</Button>}
+          ? <Button type="button" size="sm" onClick={() => setOpen('new')} data-testid="offer-new"><Plus className="size-4" aria-hidden /> New offer letter</Button>
+          : <Button type="button" size="sm" onClick={() => setEditing('new')} data-testid="offer-template-new"><Plus className="size-4" aria-hidden /> New template</Button>}
       </div>
 
       {tab === 'letters' ? (
@@ -84,7 +84,7 @@ export function OfferLettersView({ letters, templates, currency, tab, filters, o
                     <TD>{t.title}</TD>
                     <TD>{[t.signatoryName, t.signatoryTitle].filter(Boolean).join(', ') || '—'}</TD>
                     <TD>{t.letters}</TD>
-                    <TD className="text-right"><Button size="sm" variant="secondary" onClick={() => setEditing(t)}>Edit</Button></TD>
+                    <TD className="text-right"><Button type="button" size="sm" variant="secondary" onClick={() => setEditing(t)}>Edit</Button></TD>
                   </TR>
                 ))}
               </TBody>
@@ -124,10 +124,10 @@ function TemplateDialog({ template, onClose }: { template: OfferTemplateView | n
     <Dialog open onClose={onClose} size="lg" title={template ? `Edit template: ${template.name}` : 'New offer letter template'}
       description="Plain text. Put a placeholder such as {{date_of_joining}} where a detail goes; each letter fills it in."
       footer={<>
-        {template && !template.isDefault && <Button variant="ghost" onClick={() => submit({ archived: !template.archived })} disabled={pending}>{template.archived ? 'Bring back' : 'Archive'}</Button>}
+        {template && !template.isDefault && <Button type="button" variant="ghost" onClick={() => submit({ archived: !template.archived })} disabled={pending}>{template.archived ? 'Bring back' : 'Archive'}</Button>}
         <span className="flex-1" />
-        <Button variant="secondary" onClick={onClose}>Cancel</Button>
-        <Button onClick={() => submit()} loading={pending} data-testid="offer-template-save">{template ? 'Save' : 'Add template'}</Button>
+        <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
+        <Button type="button" onClick={() => submit()} loading={pending} data-testid="offer-template-save">{template ? 'Save' : 'Add template'}</Button>
       </>}>
       <div className="grid gap-3">
         {error && <Alert tone="danger">{error}</Alert>}

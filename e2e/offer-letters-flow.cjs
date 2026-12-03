@@ -189,6 +189,9 @@ async function download(p, click) {
     ok('a recruiter (HR Workspace, recruitment only) may add assets while the switch is on');
     const owner = await signIn(b, 'owner@demo.crew.local');
     await owner.goto(BASE + '/settings/workspace-permissions?level=hr');
+    const cat = owner.getByTestId('perm-category-asset_management');
+    await cat.waitFor({ timeout: 15000 }).catch((er) => fail(owner, er));
+    await cat.locator('button[aria-expanded]').first().click();
     const item = owner.getByTestId('perm-item-assets.add');
     await item.waitFor({ timeout: 15000 }).catch((er) => fail(owner, er));
     await item.getByText('Add new assets').first().waitFor();

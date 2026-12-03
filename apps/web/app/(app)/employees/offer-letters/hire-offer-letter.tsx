@@ -44,7 +44,7 @@ export function HireOfferLetter({ templates, hireDraftId, prefill, currency, onL
         <h4 className="text-sm font-semibold">Offer letter</h4>
         {letter ? <><span className="text-xs text-fg-muted">{letter.code}</span><Badge tone={letter.status === 'final' ? 'success' : 'neutral'}>{OFFER_LETTER_STATUS_LABEL[letter.status]}</Badge></> : <span className="text-xs text-fg-subtle">Optional</span>}
         <span className="flex-1" />
-        <Button size="sm" variant="secondary" onClick={() => setOpen((o) => !o)} disabled={!loaded} data-testid="hire-offer-toggle">
+        <Button type="button" size="sm" variant="secondary" onClick={() => setOpen((o) => !o)} disabled={!loaded} data-testid="hire-offer-toggle">
           {open ? <><ChevronUp className="size-3.5" aria-hidden /> Hide</> : letter ? <><ChevronDown className="size-3.5" aria-hidden /> Open letter</> : <><ChevronDown className="size-3.5" aria-hidden /> Create offer letter</>}
         </Button>
       </div>
