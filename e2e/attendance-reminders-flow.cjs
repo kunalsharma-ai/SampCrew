@@ -152,6 +152,12 @@ const istToday = () => istNow().toISOString().slice(0, 10);
       await dialog.waitFor({ state: 'hidden' });
       ok('the dashboard reminds her to check in; "Remind me in 10 minutes" hides it');
     } else {
+      // Late at night the reminder can still be due (its timing started 5 minutes ago): put it aside so comp-off shows.
+      const due = neha.getByTestId('checkin-reminder');
+      if (reminder && (await due.waitFor({ timeout: 10000 }).then(() => true, () => false))) {
+        await neha.getByTestId('checkin-reminder-later').click();
+        await due.waitFor({ state: 'hidden' });
+      }
       ok(`check-in reminder skipped: ${today.dayType !== 'working' ? `today is a ${today.dayType}` : today.state !== 'not_started' ? 'she already punched today' : 'too close to midnight'}`);
     }
     if (sundayOff) {
