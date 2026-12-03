@@ -2545,7 +2545,8 @@ export const WEB_HELP: HelpContent = {
     '/employees/[id]': {
       sections: {
         'Page access': { what: 'The everyday pages this person\'s login opens, first chosen when they were registered.', how: 'Tick or untick and save; it applies at their next page load.' },
-        Compensation: { what: 'Their salary breakup: each component a month, the gross, CTC and take-home, when it started and the pay days. Seen by HR who add employees and by payroll.', how: 'Revise starts a new breakup from a date; earlier ones stay under Earlier revisions.' },
+        Compensation: { what: 'Their salary breakup: each component a month, the gross, CTC and take-home, when it started and the pay days. Seen by HR who add employees and by payroll.', how: 'Revise starts a new breakup from a date; earlier ones stay under Earlier revisions. Correct fixes amounts entered wrongly in place, with what was wrong.' },
+        'Employment details': { what: 'Their employee ID, joining date, employment type, grade, probation end and confirmation date, as recorded at hire or by an import.', how: 'HR chooses Edit to correct a value entered wrongly and says what was wrong; the change is kept in the audit trail.' },
         'Welcome email': { what: 'Each welcome email sent to this person, where it went and whether the mail server accepted it.', how: 'Send again sets a new temporary password, as long as they have not signed in with their own.' },
         'Record details': { what: 'The details kept only with the employee record: family, gate pass, work status, CTC figures and notes.', how: 'Fill them in and save; the completion score goes up as items are filled.' },
       },
