@@ -45,6 +45,14 @@ export interface WorkspacePermissionItem {
   locked?: boolean;
   /** A delete permission (delete-permissions.ts): the area it opens. Enforced by the delete check, not as a permission. */
   deleteArea?: string;
+  /** Saved keys this switch was known by before (its value is read from them while it has none of its own). */
+  aliases?: readonly string[];
+  /**
+   * HR Workspace only. Switched on, it gives these permissions (at the HR Workspace level's own scope) to every HR
+   * Workspace person it applies to, even one whose own access covers other areas only, such as a recruiter or payroll
+   * person. Switched off, `permissions` are taken away as usual.
+   */
+  gives?: readonly string[];
 }
 
 export interface WorkspacePermissionCategory {
@@ -56,8 +64,9 @@ export interface WorkspacePermissionCategory {
   items: readonly WorkspacePermissionItem[];
 }
 
-const item = (key: string, label: string, description: string, permissions: string[], opts: Partial<Pick<WorkspacePermissionItem, 'default' | 'locked' | 'routes'>> = {}): WorkspacePermissionItem => ({
+const item = (key: string, label: string, description: string, permissions: string[], opts: Partial<Pick<WorkspacePermissionItem, 'default' | 'locked' | 'routes' | 'aliases' | 'gives'>> = {}): WorkspacePermissionItem => ({
   key, label, description, permissions, default: opts.default ?? true, ...(opts.locked ? { locked: true } : {}), ...(opts.routes ? { routes: opts.routes } : {}),
+  ...(opts.aliases ? { aliases: opts.aliases } : {}), ...(opts.gives ? { gives: opts.gives } : {}),
 });
 
 /** Settings modules already read on their own (attendance), folded in so there is one page for all of it. */
@@ -111,6 +120,16 @@ const HR_CURATED: WorkspacePermissionCategory[] = [
     key: 'salary_management', label: 'Salary Management', feature: 'payroll',
     description: 'My Salary, Salary Management, the monthly salary cycle and payslip emails (1 December 2026). Each switch is checked by the salary module itself.',
     items: SALARY_PERMISSIONS.map((p) => item(p.key, p.label, p.description, [], { default: p.default })),
+  },
+  {
+    // 3 December 2026 (Kunal, item 14): the Super Workspace decides whether the HR side adds new assets.
+    key: 'asset_management', label: 'Asset Management', feature: 'asset_management',
+    description: 'Company property (laptops, phones, SIM and ID cards ...) and who holds it.',
+    items: [
+      item('assets.add', 'Add new assets', 'Register new company assets and hand them to employees, also while adding an employee. On: every person of this HR Workspace may do it and sees the asset inventory, even one whose own access covers other areas only (a recruiter or payroll person; view-only people excepted). Off: only the Super Workspace adds assets.', ['assets:create'], {
+        aliases: ['perm.assets:create'], gives: ['assets:create', 'assets:view'],
+      }),
+    ],
   },
   {
     key: 'department_management', label: 'Department Management', feature: null,
@@ -255,10 +274,13 @@ export function workspacePermissionItems(level: WorkspacePermissionLevel): reado
 }
 
 /** A switch's value from what is saved; locked ones are always their default. */
-export function workspacePermissionOn(it: Pick<WorkspacePermissionItem, 'default' | 'locked' | 'key'>, saved: Record<string, unknown> | null | undefined): boolean {
+export function workspacePermissionOn(it: Pick<WorkspacePermissionItem, 'default' | 'locked' | 'key'> & { aliases?: readonly string[] }, saved: Record<string, unknown> | null | undefined): boolean {
   if (it.locked) return it.default;
-  const v = saved?.[it.key];
-  return typeof v === 'boolean' ? v : it.default;
+  for (const k of [it.key, ...(it.aliases ?? [])]) {
+    const v = saved?.[k];
+    if (typeof v === 'boolean') return v;
+  }
+  return it.default;
 }
 
 /**
@@ -275,6 +297,11 @@ export function workspacePermissionsOff(level: WorkspacePermissionLevel, saved: 
     routes.push(...(it.routes ?? []));
   }
   return { permissions, routes };
+}
+
+/** HR Workspace switches that give permissions when on (see WorkspacePermissionItem.gives). */
+export function workspacePermissionGivers(): readonly WorkspacePermissionItem[] {
+  return workspacePermissionItems('hr').filter((i) => i.gives?.length);
 }
 
 /** Does a request match one of the routes (path below /api/v1, * matches one segment)? */

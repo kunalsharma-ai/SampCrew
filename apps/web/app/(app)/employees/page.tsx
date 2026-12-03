@@ -1,4 +1,5 @@
 import { type CustomFieldDefinition, EMPLOYEE_COLUMNS_CATALOGUE, EMPLOYEE_SORTS, type EmployeeFilterCounts, type EmployeeFilterDropdown, type EmployeeFiltersView, FILTER_OPTION_ID, pickedOption, type SavedView, type ViewState, type WorkspaceLimits, workspaceLimitMessage } from '@crew/contracts';
+import type { OfferTemplateView } from '@crew/contracts';
 import { Alert, PageHeader } from '@crew/ui';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
@@ -92,6 +93,8 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
     canHire && can(me, 'hierarchy:read') ? loadOptional<{ items: { id: string; name: string }[] }>('/hr-workspaces?status=active') : null,
     canHire ? loadOptional<WorkspaceLimits>('/workspace-limits') : null,
   ]);
+  // Offer letters on Add employee (3 December 2026): for whoever may add employees.
+  const offerTemplates = canHire ? await loadOptional<OfferTemplateView[]>('/offer-letters/templates') : null;
   // The Super Workspace's Add Employee form rules and the onboarding document library (issue #89).
   const [employeeForm, onboardingOptions, salary] = canHire ? await Promise.all([
     loadOptional<EmployeeFormSettings>('/employee-form'),
@@ -137,6 +140,7 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
         { label: 'Structure', href: '/organization', icon: 'building', permission: 'org:read' },
         { label: 'Import existing employees', href: '/imports/new?type=employees', icon: 'upload', permission: 'imports:run', feature: 'data_import' },
         { label: 'Onboarding checklists', href: '/settings/onboarding', icon: 'list-checks', permission: 'employees:create' },
+        { label: 'Offer letters', href: '/employees/offer-letters', icon: 'file-text', permission: 'employees:create' },
         { label: 'Logins & access', href: '/people', icon: 'users', permission: 'users:read' },
         { label: 'Workforce Universe', href: '/insights/universe', icon: 'orbit', permission: 'employees:read', feature: 'workforce_universe' },
       ])} />
@@ -175,6 +179,8 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
         hireFields={hireFields}
         onboardingOptions={onboardingOptions}
         salary={salary}
+        offerTemplates={offerTemplates}
+        companyName={me.tenant.name}
         canImport={can(me, 'imports:run') && me.features.includes('data_import')}
       />
     </>

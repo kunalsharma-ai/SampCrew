@@ -696,6 +696,12 @@ export const WEB_HELP: HelpContent = {
       how: 'Search or filter the list and open a person. Use Create employee to hire someone; it walks you through every step.',
       where: 'For HR and managers. What you see depends on your role’s scope.',
     },
+    '/employees/offer-letters': {
+      title: 'Offer letters',
+      what: 'Offer letters made from your templates while adding employees: drafts to finish, final letters, and the templates they start from.',
+      how: 'Open a letter to change its details or wording, save a draft, make it final, or download it as PDF or Word. Add or edit templates on Templates.',
+      where: 'For people who may add employees. Letters are also made on Add employee, Review step.',
+    },
     '/employees/[id]': {
       title: 'Employee profile',
       what: 'Everything about one employee: details, employment, job history, timeline, requests, documents, onboarding and their SampCrew login.',
@@ -2540,6 +2546,12 @@ export const WEB_HELP: HelpContent = {
         Checks: { what: 'Each check on this case with its status, remarks and files.', how: 'Change a check\'s status as you verify it. Add remarks to explain a result.' },
         Result: { what: 'The final outcome of the case.', how: 'Record Verified or Failed once every check is done. The case then closes.' },
         Agency: { what: 'The agency doing this case and its private link.', how: 'Send the link to the agency. Switch it off if it should no longer have access.' },
+      },
+    },
+    '/employees/offer-letters': {
+      sections: {
+        Letters: { what: 'Every offer letter, newest change first, with the employee once they are added.', how: 'Open a letter by its number. Search by name or OL number.' },
+        Templates: { what: 'The wording new letters start from, with {{placeholders}} for the details.', how: 'Edit a template or add one; mark one as the default. Letters already made keep their own wording.' },
       },
     },
     '/employees/[id]': {

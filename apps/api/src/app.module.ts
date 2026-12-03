@@ -62,6 +62,8 @@ import { WorkspaceControlService } from './modules/workspace-control/workspace-c
 import { AdminCentreController, AdminCentreService } from './modules/workspace-control/admin-centre';
 import { OrgHierarchyController } from './modules/org-hierarchy/org-hierarchy.controller';
 import { HrPoliciesController } from './modules/hr-policies/hr-policies.controller';
+import { OfferLettersController } from './modules/offer-letters/offer-letters.controller';
+import { OfferLettersService } from './modules/offer-letters/offer-letters.service';
 import { HrPoliciesService } from './modules/hr-policies/hr-policies.service';
 import { HrPolicyJobsService } from './modules/hr-policies/hr-policy-jobs.service';
 import { HrPolicyReportsService } from './modules/hr-policies/hr-policy-reports.service';
@@ -319,6 +321,7 @@ export const CONTROLLERS = [
   AdminCentreController,
   OrgHierarchyController,
   HrPoliciesController,
+  OfferLettersController,
   OnboardingController,
   TasksController,
   RecordDeletesController,
@@ -519,6 +522,7 @@ export const CONTROLLERS = [
     AdminCentreService,
     OrgHierarchyService,
     HrPoliciesService,
+    OfferLettersService,
     HrPolicyReportsService,
     HrPolicyJobsService,
     FeatureLevelsService,

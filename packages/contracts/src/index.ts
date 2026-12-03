@@ -131,3 +131,4 @@ export * from './hr-policy-templates';
 export * from './salary';
 export * from './announcement-posts';
 export * from './email-connections';
+export * from './offer-letters';

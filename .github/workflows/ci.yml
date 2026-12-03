@@ -282,6 +282,15 @@ jobs:
           node apps/api/dist/main.js > api.log 2>&1 &
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
           pnpm e2e:add-employee
+      - name: Offer letters and Add new assets end-to-end flow
+        # On a fresh demo workspace: an offer letter made on Add employee (edited, draft, PDF, linked), made final and
+        # downloaded as Word, a new template, and the HR Workspace "Add new assets" switch on and off.
+        run: |
+          pkill -f "dist/main.js" || true
+          pnpm db:reset
+          node apps/api/dist/main.js > api.log 2>&1 &
+          npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
+          pnpm e2e:offer-letters
       - name: My Salary and payroll end-to-end flow
         # On a fresh demo workspace: sample salaries, a month through every review stage, payslip PDF and email, payment, policy and reports.
         run: |
