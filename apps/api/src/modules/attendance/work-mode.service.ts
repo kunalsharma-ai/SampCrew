@@ -1,6 +1,7 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import {
   ATTENDANCE_NOTICES,
+  CENTRAL_GROUP,
   DEFAULT_WORK_MODE_LABELS,
   DEFAULT_WORK_MODE_SETTINGS,
   classifyWorkMode,
@@ -33,7 +34,7 @@ import { employeeAttrs } from '../employees/employee-attrs';
 import { displayName, fieldById } from '../employees/employee-view';
 import { OrganizationService } from '../organization/organization.service';
 import { AttendanceAccessService } from './attendance-access.service';
-import { AttendanceDaysService, type DayPunch, type EmployeeCtx } from './attendance-days.service';
+import { AttendanceDaysService, type ComputedDay, type DayPunch, type EmployeeCtx } from './attendance-days.service';
 
 const { localToday, toLocal } = zonedTime;
 
@@ -102,6 +103,34 @@ export class WorkModeService implements OnModuleInit {
 
   onModuleInit() {
     this.days.setClassifier((tx, e, d) => this.classify(tx, e, d));
+    this.days.onComputed((tx, e, d) => this.noticeOffDayWork(tx, e, d));
+  }
+
+  /**
+   * Issue #141: someone checked in on a weekly off or a company holiday. The HR Workspace looking after them (and the
+   * Super Workspace) hears it once per day, with the name, date and check-in time, so comp-off can be followed up.
+   */
+  private async noticeOffDayWork(tx: TenantTx, e: EmployeeCtx, d: ComputedDay) {
+    const r = d.result;
+    if (!r.flags.includes('off_day_work') || r.firstIn === null) return;
+    const marked = await tx.collection('attendance_days').updateOne(
+      { employee_id: e.id, work_date: d.workDate, notices_sent: { $ne: 'offday_work' } },
+      { $addToSet: { notices_sent: 'offday_work' } },
+    );
+    if (!marked) return;
+    const v = await this.access.levelMemberships(tx);
+    const group = e.hr_workspace_id ?? CENTRAL_GROUP;
+    const to = new Set([...(v.adminsByGroup.get(group) ?? []), ...v.superMemberships]);
+    if (e.membership_id) to.delete(e.membership_id);
+    if (!to.size) return;
+    const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: e.tz }).format(new Date(r.firstIn));
+    const what = r.status === 'holiday' ? `a holiday${d.holidayName ? ` (${d.holidayName})` : ''}` : 'a weekly off';
+    await this.notifications.notify(tx, {
+      membershipIds: [...to], kind: 'attendance.offday_work',
+      title: `${e.name} checked in on ${what}`,
+      body: `${e.name} (${e.code}) checked in at ${time} on ${d.workDate}, ${what}. They may apply for comp-off for this day.`,
+      link: `/attendance/day/${e.id}/${d.workDate}`, dedupeKey: `offday-work:${e.id}:${d.workDate}`,
+    });
   }
 
   // ---------------------------------------------------------------------------------------------------------- settings

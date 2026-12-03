@@ -119,6 +119,13 @@ describe('Issue #89', () => {
     const req = ok(await api(app, sara).post('/leave/comp-off').send({ workDate: day(sunday), days: '1', reason: 'Quarter close' }), 201);
     expect(req).toMatchObject({ status: 'pending', dayKind: 'weekly_off', days: '1' });
     expect((await api(app, sara).post('/leave/comp-off').send({ workDate: day(sunday), days: '1', reason: 'Quarter close again' })).status).toBe(409);
+    // Issue #141: the Super Workspace (Sara has no HR Workspace) hears once that she checked in on a weekly off; recomputing
+    // the day again does not repeat it, Sara is not told about herself, and Delhi's HR Workspace does not look after her.
+    const told = await pool.find('notifications', { tenant_id: t.id, kind: 'attendance.offday_work' });
+    expect(told.map((n) => n.membership_id)).toEqual([t.ownerMembershipId]);
+    expect(String(told[0]!.title)).toBe('Sara Sunday checked in on a weekly off');
+    expect(String(told[0]!.body)).toContain(`checked in at 10:00 on ${day(sunday)}`);
+    expect(await pool.find('attendance_days', { tenant_id: t.id, employee_id: e.id, work_date: day(sunday), notices_sent: 'offday_work' })).toHaveLength(1);
     expect((await api(app, sara).post(`/leave/comp-off/${req.id}/decide`).send({ decision: 'approve' })).status).toBe(403);
 
     const team = ok(await api(app, owner).get('/leave/comp-off?scope=team')) as unknown as { id: string }[];

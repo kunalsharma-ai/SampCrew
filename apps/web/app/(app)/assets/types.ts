@@ -45,7 +45,7 @@ export interface AssetDetail {
   }[];
   history: { id: string; kind: string; from: string | null; to: string | null; note: string | null; vendor: string | null; cost: string | null; by: string | null; at: string }[];
   files: { id: string; title: string; fileName: string; sizeBytes: number; uploadedBy: string | null; createdAt: string }[];
-  can: { edit: boolean; assign: boolean; return: boolean; moves: string[]; writeOff: boolean; delete: boolean };
+  can: { edit: boolean; assign: boolean; return: boolean; moves: string[]; writeOff: boolean; delete: boolean; files?: boolean };
 }
 
 export interface MyAsset {

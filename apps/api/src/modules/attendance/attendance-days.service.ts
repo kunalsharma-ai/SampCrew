@@ -146,6 +146,8 @@ export interface ComputedDay {
   result: DayResult;
   /** Instant the day was computed for. */
   now: number;
+  /** The holiday's name when the day is a company holiday (issue #141: HR hears about work on days off). */
+  holidayName?: string | null;
 }
 export type DayHook = (tx: TenantTx, e: EmployeeCtx, day: ComputedDay) => Promise<void>;
 
@@ -432,7 +434,7 @@ export class AttendanceDaysService {
       const extra = this.classifier ? await this.classifier(tx, e, { workDate: d, punches, window: win, remote: remoteToday, scheduledWfh: day.wfh === 'check_in', result: r, now }) : {};
       Object.assign(values, extra);
       await tx.collection('attendance_days').upsert({ employee_id: e.id, work_date: d }, { employee_id: e.id, work_date: d, ...values }, { $set: values });
-      for (const hook of this.hooks) await hook(tx, e, { workDate: d, shift: day.shift, result: r, now });
+      for (const hook of this.hooks) await hook(tx, e, { workDate: d, shift: day.shift, result: r, now, holidayName: day.holidayName });
       results.set(d, r);
     }
     return results;

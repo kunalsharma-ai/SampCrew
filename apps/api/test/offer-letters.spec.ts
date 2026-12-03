@@ -185,10 +185,15 @@ describe('offer letters and the HR "Add new assets" switch', () => {
       const view = ok(await api(app, owner).get('/workspace-permissions?level=hr&groupId=central'));
       const cat = (view.categories as { key: string; label: string; items: { key: string; on: boolean; label: string }[] }[]).find((c) => c.key === 'asset_management')!;
       expect(cat.label).toBe('Asset Management');
-      expect(cat.items.map((i) => [i.key, i.label, i.on])).toEqual([['assets.add', 'Add new assets', true]]);
+      // Issue #141: view, add, edit, assign and allocation records, each its own switch.
+      expect(cat.items.map((i) => [i.key, i.label, i.on])).toEqual([
+        ['assets.view', 'View Asset Management', true], ['assets.add', 'Add new assets', true], ['assets.edit', 'Edit and update asset details', true],
+        ['assets.assign', 'Assign and distribute assets to employees', true], ['assets.records', 'Manage asset allocation records', true],
+      ]);
       // assets:create is no longer listed twice (it was a switch of its own in the Assets list).
       const all = (view.categories as { items: { key: string }[] }[]).flatMap((c) => c.items.map((i) => i.key));
       expect(all).not.toContain('perm.assets:create');
+      expect(all).not.toContain('perm.assets:view');
     });
 
     it('lets every HR person add assets while on, a recruiter included, and nobody on the HR side once off', async () => {
@@ -212,6 +217,29 @@ describe('offer letters and the HR "Add new assets" switch', () => {
       ok(await register(recruiter, 'Back on'), 201);
     });
 
+    it('switches editing, assigning and allocation records off separately (issue #141)', async () => {
+      const asset = ok(await register(hr, 'ThinkPad X1'), 201);
+      const employeeId = (ok(await api(app, owner).post('/employees').send({ legalEntityId: t.legalEntityId, firstName: 'Asset', lastName: 'Holder', dateOfJoining: '2026-01-05', probationMonths: 0, onboardingTemplateId: null }), 201)).employee.id as string;
+      ok(await api(app, owner).put('/workspace-permissions').send({ level: 'hr', groupId: 'central', permissions: { 'assets.edit': false, 'assets.assign': false, 'assets.records': false } }));
+      expect((await api(app, hr).patch(`/assets/${asset.id}`).send({ location: 'Floor 2' })).status).toBe(403);
+      expect((await api(app, hr).post(`/assets/${asset.id}/assign`).send({ employeeId, assignedOn: '2026-12-01', condition: 'new' })).status).toBe(403);
+      // The asset page stops offering them.
+      expect(ok(await api(app, hr).get(`/assets/${asset.id}`)).can).toMatchObject({ edit: false, assign: false, files: false });
+      // Viewing and adding stay on; the Super Workspace is never limited.
+      ok(await api(app, hr).get('/assets'));
+      ok(await api(app, owner).patch(`/assets/${asset.id}`).send({ location: 'Floor 2' }));
+      // Assign on, records off: HR hands the asset over but cannot take the return.
+      ok(await api(app, owner).put('/workspace-permissions').send({ level: 'hr', groupId: 'central', permissions: { 'assets.assign': true } }));
+      ok(await api(app, hr).post(`/assets/${asset.id}/assign`).send({ employeeId, assignedOn: '2026-12-01', condition: 'new' }), 201);
+      expect((await api(app, hr).post(`/assets/${asset.id}/return`).send({ returnedOn: '2026-12-02', condition: 'good' })).status).toBe(403);
+      ok(await api(app, owner).put('/workspace-permissions').send({ level: 'hr', groupId: 'central', permissions: { 'assets.edit': true, 'assets.records': true } }));
+      ok(await api(app, hr).post(`/assets/${asset.id}/return`).send({ returnedOn: '2026-12-02', condition: 'good' }), 201);
+      // View off: the inventory goes; the assets they hold themselves stay theirs.
+      ok(await api(app, owner).put('/workspace-permissions').send({ level: 'hr', groupId: 'central', permissions: { 'assets.view': false, 'assets.add': false } }));
+      expect((await api(app, hr).get('/me')).body.permissions['assets:view']).not.toBe('tenant');
+      ok(await api(app, owner).put('/workspace-permissions').send({ level: 'hr', groupId: 'central', permissions: { 'assets.view': true, 'assets.add': true } }));
+    });
+
     it('keeps the value a company saved before under the old switch', async () => {
       // Saved before 3 December 2026: the switch was perm.assets:create (keys hold dots, so the map is set whole).
       await pool.platform(async (tx) => {
@@ -222,7 +250,7 @@ describe('offer letters and the HR "Add new assets" switch', () => {
       });
       expect((await register(hr, 'Old switch off')).status).toBe(403);
       const view = ok(await api(app, owner).get('/workspace-permissions?level=hr&groupId=central'));
-      const item = (view.categories as { key: string; items: { key: string; on: boolean }[] }[]).find((c) => c.key === 'asset_management')!.items[0]!;
+      const item = (view.categories as { key: string; items: { key: string; on: boolean }[] }[]).find((c) => c.key === 'asset_management')!.items.find((i) => i.key === 'assets.add')!;
       expect(item.on).toBe(false);
     });
   });

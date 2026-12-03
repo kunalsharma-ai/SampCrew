@@ -133,8 +133,15 @@ const HR_CURATED: WorkspacePermissionCategory[] = [
     key: 'asset_management', label: 'Asset Management', feature: 'asset_management',
     description: 'Company property (laptops, phones, SIM and ID cards ...) and who holds it.',
     items: [
+      // Issue #141 (3 December 2026): one switch for each asset operation, next to Add new assets.
+      item('assets.view', 'View Asset Management', 'Open Asset Management: the asset inventory and who holds what, for the people this HR Workspace looks after. Off: HR sees only the assets they hold themselves.', ['assets:view'], { aliases: ['perm.assets:view'] }),
       item('assets.add', 'Add new assets', 'Register new company assets and hand them to employees, also while adding an employee. On: every person of this HR Workspace may do it and sees the asset inventory, even one whose own access covers other areas only (a recruiter or payroll person; view-only people excepted). Off: only the Super Workspace adds assets.', ['assets:create'], {
         aliases: ['perm.assets:create'], gives: ['assets:create', 'assets:view'],
+      }),
+      item('assets.edit', 'Edit and update asset details', 'Change an asset\u2019s details (name, serial number, purchase, warranty, location).', [], { routes: [{ method: 'PATCH', path: '/assets/*' }] }),
+      item('assets.assign', 'Assign and distribute assets to employees', 'Hand available assets to employees, who are asked to acknowledge them (also while adding an employee). Needs Add new assets.', [], { routes: [{ method: 'POST', path: '/assets/*/assign' }] }),
+      item('assets.records', 'Manage asset allocation records', 'Record returns and their condition, maintenance and status changes, and attach or remove documents such as invoices and handover forms.', [], {
+        routes: [{ method: 'POST', path: '/assets/*/return' }, { method: 'POST', path: '/assets/*/status' }, { method: 'POST', path: '/assets/*/files' }, { method: 'DELETE', path: '/assets/files/*' }],
       }),
     ],
   },
