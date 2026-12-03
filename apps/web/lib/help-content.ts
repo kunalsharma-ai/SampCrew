@@ -2231,6 +2231,10 @@ export const WEB_HELP: HelpContent = {
     '/leave/manage': {
       sections: {
         'Leave rules by employment status': { what: 'For each leave type: whether people on probation may take it, and the days credited automatically on the day they are confirmed.', how: 'Prorate gives only the months left in the year. New joiners get no leave typed in at hire.' },
+        'Leave rules': { what: 'For each leave type: whether people on probation may take it (if not, leave they apply for then counts as unpaid), the days credited when they are confirmed, and how much of last year’s unused leave carries forward.', how: 'Carry forward: the percent of the days left, an optional most days, and whether people on probation get it. It runs on its own on 1 January from next year.' },
+        'Carry forward now': { what: 'Moves the share of last year’s unused days into the year you choose, as the leave rules say.', how: 'Press Preview to see who gets how many days, then Carry forward. Nobody is carried twice.' },
+        'Leave types waiting for your approval': { what: 'Leave types an HR Workspace created. Nobody can use them until you approve them.', how: 'Approve makes the type usable at once. Hold keeps it unusable and tells HR your reason.' },
+        'Your leave types waiting for the Super Workspace': { what: 'Leave types your HR Workspace created that the Super Workspace has not approved yet.', how: 'Change a type that is on hold to send it for approval again.' },
     'Your HR Workspaces': { what: 'The HR Workspaces you look after, with their people, leave types and applications.' },
     'By department': { what: 'Days credited and taken per department in the year.' },
       },
