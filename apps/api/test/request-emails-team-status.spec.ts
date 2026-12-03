@@ -148,4 +148,24 @@ describe('Approved-request emails and Team Status', () => {
     expect(total).toBeGreaterThanOrEqual(4);
     expect((await as('hr').get('/team-status?department=00000000-0000-4000-8000-000000000000')).status).toBe(404);
   });
+
+  it('Team Status: a department with no employees gets no card (3 December 2026)', async () => {
+    const empty = await department(pool, t, 'Quality');
+    const left = await department(pool, t, 'Logistics');
+    // Logistics' only person has left: nobody current is under it either.
+    people.gone = await addMember(pool, t, { name: 'Gita Gone' });
+    const hired = ok(await as('hr').post('/employees').send({
+      legalEntityId: t.legalEntityId, firstName: 'Gita', lastName: 'Test', dateOfJoining: '2024-01-01', probationMonths: 0,
+      membershipId: people.gone.membershipId, onboardingTemplateId: null, departmentId: left,
+    }), 201);
+    await pool.update('employees', { id: hired.employee.id }, { $set: { status: 'exited', last_working_day: '2024-06-30' } });
+    const v = ok(await as('hr').get('/team-status'));
+    const ids = v.departments.map((d: { id: string | null }) => d.id);
+    expect(ids).toEqual(expect.arrayContaining([assembly, packing]));
+    expect(ids).not.toContain(empty);
+    expect(ids).not.toContain(left);
+    for (const d of v.departments) expect(d.counts.total).toBeGreaterThan(0);
+    // Opening an empty department is a 404, not an empty page.
+    expect((await as('hr').get(`/team-status?department=${empty}`)).status).toBe(404);
+  });
 });
