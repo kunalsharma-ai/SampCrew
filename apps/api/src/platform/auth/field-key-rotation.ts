@@ -24,6 +24,10 @@ export const ENCRYPTED_COLUMNS: ReadonlyArray<{ table: string; key: string; colu
   { table: 'instance_secrets', key: 'key', column: 'value_enc' },
   { table: 'tenant_mail_settings', key: 'id', column: 'secrets_enc' },
   { table: 'email_connections', key: 'id', column: 'secrets_enc' },
+  { table: 'comm_smtp_connections', key: 'id', column: 'secrets_enc' },
+  { table: 'comm_imap_connections', key: 'id', column: 'secrets_enc' },
+  { table: 'comm_oauth_apps', key: 'id', column: 'secrets_enc' },
+  { table: 'comm_oauth_grants', key: 'id', column: 'secrets_enc' },
   { table: 'career_integrations', key: 'id', column: 'webhook_secret_enc' },
   { table: 'career_integrations', key: 'id', column: 'pull_key_enc' },
 ];

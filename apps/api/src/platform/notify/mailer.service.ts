@@ -1,13 +1,13 @@
 import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
-import { explainMailError, mailFromLine, type MailProviderKey } from '@crew/contracts';
+import { mailFromLine, type MailProviderKey } from '@crew/contracts';
 import { createTransport, type Transporter } from 'nodemailer';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import { MongoService as DatabaseService } from '../database/mongo.service';
 import { PlatformIntegrationsService } from '../integrations/platform-integrations.service';
 import { StorageService } from '../storage/storage.service';
-import { connectionTransport, isSignInRefusal } from '../../modules/mail-setup/email-connection-transport';
+import { logActivity } from '../../modules/communication-settings/comm-activity';
+import { classifyMailError, CommCredentials } from '../../modules/communication-settings/comm-credentials';
 import { applyCompanyEmailTemplate } from '../../modules/mail-setup/email-templates';
-import { companyMailRuntime, connectable } from '../../modules/mail-setup/mail-setup.service';
 
 /** A stored file sent with an email (for example a proposal PDF). */
 export interface EmailAttachment {
@@ -22,11 +22,15 @@ const MAX_ATTEMPTS = 5;
 /** How long a sender holds a message it took, so another server does not send it too. */
 const LEASE_SECONDS = 120;
 
-interface QueuedEmail { id: string; tenant_id?: string | null; template?: string | null; to_email: string; cc_emails?: string[] | null; reply_to?: string | null; sender_membership_id?: string | null; subject: string; text_body: string; html_body?: string | null; attempts: number; attachments: EmailAttachment[]; next_attempt_at: Date }
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Doc = Record<string, any>;
+
+interface QueuedEmail { id: string; tenant_id?: string | null; template?: string | null; to_email: string; cc_emails?: string[] | null; reply_to?: string | null; sender_membership_id?: string | null; bcc_emails?: string[] | null; comm_account_id?: string | null; comm_message_id?: string | null; message_id_header?: string | null; in_reply_to?: string | null; references_list?: string[] | null; subject: string; text_body: string; html_body?: string | null; attempts: number; attachments: EmailAttachment[]; next_attempt_at: Date }
 
 /**
- * Sends queued email over SMTP, with the email settings SAMPLEDGE saved in the Super Admin Console (Integrations),
- * else SMTP_URL from the environment. While email is not set up nothing is sent: messages are marked 'skipped' with
+ * Sends queued email over SMTP. In order: an email written in a mailbox goes out from that account; a person's own
+ * email from their default sending account; the rest from the company's default sending account (Communication
+ * Settings), else from the email settings SAMPLEDGE saved in the Super Admin Console (Integrations). While email is not set up nothing is sent: messages are marked 'skipped' with
  * a clear reason, so the product never claims an email went out when it did not.
  */
 /**
@@ -50,82 +54,103 @@ export class MailerService implements OnApplicationBootstrap, OnModuleDestroy {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly storage: StorageService,
     private readonly integrations: PlatformIntegrationsService,
+    private readonly creds: CommCredentials,
   ) {}
 
   /** Whether an email for this company (or, without one, a platform email) would be sent now. */
   async isConfigured(tenantId?: string | null, senderMembershipId?: string | null) {
     if (await this.integrations.email()) return true;
-    if (tenantId && senderMembershipId && (await this.ownMailboxOf(tenantId, senderMembershipId))) return true;
     if (!tenantId) return false;
-    return this.db.platform(async (tx) => Boolean(await tx.collection('tenant_mail_settings').findOne({ tenant_id: tenantId, enabled: true })));
-  }
-
-  /** Companies' own email servers (Settings > Email setup), rebuilt only when their settings change. */
-  private readonly companies = new Map<string, { hash: string; transport: Transporter; from: string; replyTo: string | null }>();
-  private async companyTransport(tenantId: string) {
-    const r = await this.db.platform((tx) => companyMailRuntime(tx, tenantId, this.config));
-    const cached = this.companies.get(tenantId);
-    if (!r) {
-      cached?.transport.close();
-      this.companies.delete(tenantId);
-      return null;
-    }
-    if (cached?.hash === r.hash) return cached;
-    cached?.transport.close();
-    const built = { hash: r.hash, transport: createTransport(r.transport), from: r.from, replyTo: r.replyTo };
-    this.companies.set(tenantId, built);
-    return built;
+    if (senderMembershipId && (await this.senderAccountOf(tenantId, senderMembershipId))) return true;
+    return this.db.platform(async (tx) => Boolean(await tx.collection('comm_smtp_connections').findOne({ tenant_id: tenantId, is_default: true, status: 'active' })));
   }
 
   /**
-   * The sender's own connected work mailbox (Email connections), when it is connected for their current work email.
-   * Read outside any request, by the sender.
+   * An email account of Communication Settings that can send now: the account and its SMTP connection are active, and
+   * the provider is not limiting it. Read outside any request, by the sender.
    */
-  async ownMailboxOf(tenantId: string, membershipId: string): Promise<{ row: Record<string, unknown>; from: string } | null> {
+  private async sendingAccount(tenantId: string, accountId: string): Promise<{ account: Doc; smtp: Doc } | { problem: string }> {
     return this.db.platform(async (tx) => {
-      const e = await tx.collection('employees').findOne({ tenant_id: tenantId, membership_id: membershipId, status: { $ne: 'exited' } }, { projection: { id: 1, work_email: 1, first_name: 1, last_name: 1, preferred_name: 1 } });
-      if (!e?.work_email) return null;
-      const c = await tx.collection('email_connections').findOne({ tenant_id: tenantId, employee_id: e.id, status: 'connected' });
-      if (!c || String(c.email).toLowerCase() !== String(e.work_email).toLowerCase()) return null;
-      const name = `${(e.preferred_name as string | null) ?? (e.first_name as string)} ${(e.last_name as string | null) ?? ''}`.trim();
-      return { row: c, from: mailFromLine(name, c.email as string) };
+      const account = await tx.collection('comm_accounts').findOne({ tenant_id: tenantId, id: accountId });
+      if (!account) return { problem: 'The email account was deleted' };
+      if (account.status !== 'active') return { problem: `The email account ${account.email as string} is ${account.status as string}` };
+      if (!account.smtp_connection_id) return { problem: `The email account ${account.email as string} has no SMTP (sending) connection` };
+      const smtp = await tx.collection('comm_smtp_connections').findOne({ tenant_id: tenantId, id: account.smtp_connection_id });
+      if (!smtp) return { problem: 'The SMTP connection of this account was deleted' };
+      if (smtp.status !== 'active') return { problem: `The SMTP connection "${smtp.name as string}" is ${smtp.status as string}` };
+      return { account, smtp };
     });
   }
 
-  private readonly mailboxes = new Map<string, { hash: string; transport: Transporter }>();
-  private async ownTransport(row: Record<string, unknown>): Promise<Transporter> {
-    const hash = `${row.id as string}:${new Date(row.updated_at as string).getTime()}`;
-    const cached = this.mailboxes.get(row.id as string);
+  /**
+   * The account a person's own emails go out from (their default sender in Communication Settings): an active grant
+   * with Send, not Read-Only, on an active account with an active SMTP connection.
+   */
+  async senderAccountOf(tenantId: string, membershipId: string): Promise<{ account: Doc; smtp: Doc } | null> {
+    const grant = await this.db.platform((tx) => tx.collection('comm_access').findOne({ tenant_id: tenantId, membership_id: membershipId, is_default_sender: true, status: 'active', read_only: false, permissions: { $in: ['send', 'compose'] } }));
+    if (!grant) return null;
+    const r = await this.sendingAccount(tenantId, grant.account_id as string);
+    return 'problem' in r ? null : r;
+  }
+
+  /** The company's default sending account (Communication Settings > SMTP Management, "Default"). */
+  private async companyDefault(tenantId: string): Promise<{ account: Doc | null; smtp: Doc } | null> {
+    return this.db.platform(async (tx) => {
+      const smtp = await tx.collection('comm_smtp_connections').findOne({ tenant_id: tenantId, is_default: true, status: 'active' });
+      if (!smtp) return null;
+      const account = await tx.collection('comm_accounts').findOne({ tenant_id: tenantId, smtp_connection_id: smtp.id, status: 'active' });
+      return { account: account ?? null, smtp };
+    });
+  }
+
+  /** SMTP connections' transports, rebuilt when the connection (or its OAuth access token) changes. */
+  private readonly connections = new Map<string, { hash: string; transport: Transporter }>();
+  private async smtpTransport(row: Doc): Promise<Transporter> {
+    const options = await this.creds.smtpOptions(row);
+    const auth = options.auth as { accessToken?: string } | undefined;
+    const hash = `${new Date(row.updated_at as string).getTime()}:${options.host as string}:${auth?.accessToken ?? ''}`;
+    const cached = this.connections.get(row.id as string);
     if (cached?.hash === hash) return cached.transport;
     cached?.transport.close();
-    const transport = createTransport(await connectable(connectionTransport(row, this.config), this.config.INTEGRATIONS_ALLOW_PRIVATE_URLS === 'true'));
-    this.mailboxes.set(row.id as string, { hash, transport });
+    const transport = createTransport(options);
+    this.connections.set(row.id as string, { hash, transport });
     return transport;
   }
 
-  /**
-   * Sends one email from the sender's own mailbox. True when it went; false when the mailbox could not send it (the
-   * email then goes out from the company's address instead). A refused sign-in marks the connection Failed, with the
-   * reason, so the Email connections page shows it.
-   */
-  private async sendFromOwn(m: QueuedEmail, mail: Record<string, unknown>): Promise<string | null> {
-    if (!m.tenant_id || !m.sender_membership_id) return null;
-    const own = await this.ownMailboxOf(m.tenant_id, m.sender_membership_id).catch(() => null);
-    if (!own) return null;
-    try {
-      const t = await this.ownTransport(own.row);
-      await t.sendMail({ ...mail, from: own.from });
-      await this.db.platform((tx) => tx.collection('email_connections').updateOne({ id: own.row.id }, { $set: { last_sent_at: new Date() } }));
-      return own.row.email as string;
-    } catch (err) {
-      const e = err as { code?: string; responseCode?: number; message?: string };
-      this.logger.warn(`Email ${m.id}: the sender's own mailbox did not send it (${e.message ?? 'error'}); sending from the company address`);
-      if (isSignInRefusal(e)) {
-        const p = explainMailError(e.message ?? '', own.row.provider as MailProviderKey);
-        await this.db.platform((tx) => tx.collection('email_connections').updateOne({ id: own.row.id }, { $set: { status: 'failed', last_check: { at: new Date().toISOString(), ok: false, title: p.title, fix: p.fix, raw: (e.message ?? '').slice(0, 500) } } })).catch(() => undefined);
+  /** Writes what happened to a send on the connection, the central log and (for a mailbox email) its message. */
+  private async recordSend(m: QueuedEmail, smtp: Doc, account: Doc | null, ok: boolean, err?: Error, final = true) {
+    const tenantId = m.tenant_id!;
+    const provider = smtp.provider as MailProviderKey;
+    const problem = err ? classifyMailError(err.message ?? '', provider) : null;
+    await this.db.platform(async (tx) => {
+      const set: Doc = ok
+        ? { last_sent_at: new Date(), last_success_at: new Date(), health: 'ok', rate_limited_until: null }
+        : problem!.code === 'rate_limit'
+          ? { rate_limited_until: new Date(Date.now() + 15 * 60_000) }
+          : ['auth', 'oauth_expired', 'tls', 'private', 'connection'].includes(problem!.code)
+            ? { health: 'failed', last_check: { at: new Date().toISOString(), ok: false, title: problem!.title, fix: problem!.fix, raw: (err!.message ?? '').slice(0, 500), code: problem!.code } }
+            : {};
+      if (Object.keys(set).length) await tx.collection('comm_smtp_connections').updateOne({ tenant_id: tenantId, id: smtp.id }, { $set: set });
+      if (m.comm_message_id && (ok || final)) {
+        await tx.collection('comm_messages').updateOne({ tenant_id: tenantId, id: m.comm_message_id }, { $set: { delivery: ok ? 'sent' : 'failed', delivery_error: ok ? null : `${problem!.title}: ${(err!.message ?? '').slice(0, 300)}` } });
       }
-      return null;
-    }
+      if (ok || final || problem?.code !== 'rate_limit') {
+        await logActivity(tx, {
+          tenantId, kind: 'smtp', event: ok ? 'sent' : 'send_failed', outcome: ok ? 'ok' : 'failed',
+          summary: ok ? `Sent "${m.subject.slice(0, 80)}" to ${m.to_email}` : `Could not send "${m.subject.slice(0, 80)}" to ${m.to_email}: ${problem!.title}${final ? '' : ' (will try again)'}`,
+          detail: err ? (err.message ?? '').slice(0, 500) : null,
+          account: account ? { id: account.id as string, email: account.email as string, owner_group: account.owner_group as string } : null,
+          connection: { id: smtp.id as string, name: smtp.name as string, owner_group: smtp.owner_group as string },
+          actor: m.sender_membership_id ? { membershipId: m.sender_membership_id, name: null } : null,
+        });
+      }
+    });
+    if (problem?.code === 'oauth_expired') this.creds.forget(smtp.id as string);
+  }
+
+  private fromOf(smtp: Doc, account: Doc | null) {
+    const name = ((account?.display_name as string) || (smtp.display_name as string) || '').trim();
+    return mailFromLine(name, (account?.email as string) ?? (smtp.email as string));
   }
 
   /** The SMTP transport for the settings in effect, rebuilt only when they change. */
@@ -149,8 +174,7 @@ export class MailerService implements OnApplicationBootstrap, OnModuleDestroy {
   onModuleDestroy() {
     if (this.timer) clearInterval(this.timer);
     this.built?.transport.close();
-    for (const c of this.companies.values()) c.transport.close();
-    for (const c of this.mailboxes.values()) c.transport.close();
+    for (const c of this.connections.values()) c.transport.close();
   }
 
   private async read(key: string): Promise<Buffer> {
@@ -166,63 +190,122 @@ export class MailerService implements OnApplicationBootstrap, OnModuleDestroy {
     if (this.running) return out;
     this.running = true;
     try {
-      const smtp = await this.transport();
+      const platform = await this.transport();
       const update = (id: string, set: Record<string, unknown>, inc?: Record<string, number>) =>
         this.db.platform((tx) => tx.collection('email_messages').updateOne({ id }, { $set: set, ...(inc ? { $inc: inc } : {}) }));
+      const retry = (m: QueuedEmail, err: Error) => {
+        const attempts = m.attempts + 1;
+        const final = attempts >= MAX_ATTEMPTS;
+        return { final, set: { attempts, last_error: err.message.slice(0, 1000), status: final ? 'failed' : 'queued', ...(final ? redacted(m) : {}), next_attempt_at: new Date(Date.now() + Math.min(30 * 2 ** attempts, 3600) * 1000) } };
+      };
+      const limited = (smtp: Doc) => smtp.rate_limited_until && new Date(smtp.rate_limited_until as string) > new Date();
       for (let n = 0; n < batch; n++) {
         // Each message is taken under a short lease and sent outside any transaction, so a retried transaction
         // never sends an email twice.
         const m = await this.claim();
         if (!m) break;
-        // A company with its own email server (Settings > Email setup) sends through it, from its own address.
-        let company: Awaited<ReturnType<MailerService['companyTransport']>> = null;
-        try {
-          company = m.tenant_id ? await this.companyTransport(m.tenant_id) : null;
-        } catch (err) {
-          // The company's server name did not resolve or points somewhere SampCrew does not connect to: retry later.
-          const attempts = m.attempts + 1;
-          await update(m.id, { attempts, last_error: (err as Error).message.slice(0, 1000), status: attempts >= MAX_ATTEMPTS ? 'failed' : 'queued', next_attempt_at: new Date(Date.now() + Math.min(30 * 2 ** attempts, 3600) * 1000) });
-          out.failed++;
-          continue;
-        }
-        const via = company ?? smtp;
-        // An employee's own email (to their HR manager and reporting manager) goes out from their own connected mailbox.
-        if (m.sender_membership_id) {
-          try {
-            const attachments = await Promise.all((m.attachments ?? []).map(async (a) => ({ filename: a.filename, contentType: a.contentType, content: await this.read(a.storageKey), ...(a.cid ? { cid: a.cid, contentDisposition: 'inline' as const } : {}) })));
-            const made = await this.db.platform((tx) => applyCompanyEmailTemplate(tx, m));
-            const sentFrom = await this.sendFromOwn(m, { to: m.to_email, ...(m.cc_emails?.length ? { cc: m.cc_emails } : {}), subject: made.subject, text: m.text_body, ...(made.html ? { html: made.html } : {}), attachments });
-            if (sentFrom) {
-              await update(m.id, { status: 'sent', sent_at: new Date(), last_error: null, sent_via: 'own_mailbox', sent_from: sentFrom, ...redacted(m) }, { attempts: 1 });
-              out.sent++;
-              continue;
-            }
-          } catch (err) {
-            this.logger.warn(`Email ${m.id}: own mailbox step failed: ${(err as Error).message}`);
-          }
-        }
-        if (!via) {
-          await update(m.id, { status: 'skipped', last_error: 'Email delivery is not set up (Settings > Email setup in the workspace, or Super Admin Console > Integrations > Email)', ...redacted(m) });
-          out.skipped++;
-          continue;
-        }
+        let mail: Record<string, unknown>;
         try {
           const attachments = await Promise.all((m.attachments ?? []).map(async (a) => ({ filename: a.filename, contentType: a.contentType, content: await this.read(a.storageKey), ...(a.cid ? { cid: a.cid, contentDisposition: 'inline' as const } : {}) })));
           // The company's own email design (Settings > Email templates), when it has one switched on.
           const made = await this.db.platform((tx) => applyCompanyEmailTemplate(tx, m));
+          mail = {
+            to: m.to_email, ...(m.cc_emails?.length ? { cc: m.cc_emails } : {}), ...(m.bcc_emails?.length ? { bcc: m.bcc_emails } : {}),
+            subject: made.subject, text: m.text_body, ...(made.html ? { html: made.html } : {}), attachments,
+            ...(m.message_id_header ? { messageId: m.message_id_header } : {}), ...(m.in_reply_to ? { inReplyTo: m.in_reply_to } : {}),
+            ...(m.references_list?.length ? { references: m.references_list } : {}),
+          };
+        } catch (err) {
+          const r = retry(m, err as Error);
+          await update(m.id, r.set);
+          out.failed++;
+          continue;
+        }
+
+        // 1. An email written on the Email page goes out from that mailbox only, never from another address.
+        if (m.tenant_id && m.comm_account_id) {
+          const r = await this.sendingAccount(m.tenant_id, m.comm_account_id);
+          if ('problem' in r) {
+            await update(m.id, { status: 'failed', last_error: r.problem, ...redacted(m) });
+            if (m.comm_message_id) await this.db.platform((tx) => tx.collection('comm_messages').updateOne({ tenant_id: m.tenant_id, id: m.comm_message_id }, { $set: { delivery: 'failed', delivery_error: r.problem } }));
+            out.failed++;
+            continue;
+          }
+          if (limited(r.smtp)) {
+            await update(m.id, { next_attempt_at: new Date(r.smtp.rate_limited_until as string), last_error: 'The provider is limiting this account for now; waiting' });
+            continue;
+          }
+          try {
+            const t = await this.smtpTransport(r.smtp);
+            const from = this.fromOf(r.smtp, r.account);
+            await t.sendMail({ ...mail, from, ...(r.smtp.reply_to ? { replyTo: r.smtp.reply_to } : {}) });
+            await update(m.id, { status: 'sent', sent_at: new Date(), last_error: null, sent_via: 'account', sent_from: r.account.email, ...redacted(m) }, { attempts: 1 });
+            await this.recordSend(m, r.smtp, r.account, true);
+            out.sent++;
+          } catch (err) {
+            const x = retry(m, err as Error);
+            await update(m.id, x.set);
+            await this.recordSend(m, r.smtp, r.account, false, err as Error, x.final).catch(() => undefined);
+            this.logger.warn(`Email ${m.id} from account ${r.account.email as string} failed (attempt ${m.attempts + 1}): ${(err as Error).message}`);
+            out.failed++;
+          }
+          continue;
+        }
+
+        // 2. A person's own email (to their HR manager and reporting manager) goes out from their default sending account.
+        if (m.tenant_id && m.sender_membership_id) {
+          const own = await this.senderAccountOf(m.tenant_id, m.sender_membership_id).catch(() => null);
+          if (own && !limited(own.smtp)) {
+            try {
+              const t = await this.smtpTransport(own.smtp);
+              await t.sendMail({ ...mail, from: this.fromOf(own.smtp, own.account), ...(m.reply_to ? { replyTo: m.reply_to } : own.smtp.reply_to ? { replyTo: own.smtp.reply_to } : {}) });
+              await update(m.id, { status: 'sent', sent_at: new Date(), last_error: null, sent_via: 'own_mailbox', sent_from: own.account.email, ...redacted(m) }, { attempts: 1 });
+              await this.recordSend(m, own.smtp, own.account, true);
+              out.sent++;
+              continue;
+            } catch (err) {
+              // Logged on the account; the email still goes out from the company's address below.
+              this.logger.warn(`Email ${m.id}: the sender's own account did not send it (${(err as Error).message}); sending from the company address`);
+              await this.recordSend(m, own.smtp, own.account, false, err as Error, true).catch(() => undefined);
+            }
+          }
+        }
+
+        // 3. The company's default sending account, else 4. SampCrew's own email server.
+        let company: { account: Doc | null; smtp: Doc } | null = null;
+        let via: { transport: Transporter; from: string } | null = null;
+        try {
+          company = m.tenant_id ? await this.companyDefault(m.tenant_id) : null;
+          if (company && limited(company.smtp)) {
+            await update(m.id, { next_attempt_at: new Date(company.smtp.rate_limited_until as string), last_error: 'The provider is limiting the company’s sending account for now; waiting' });
+            continue;
+          }
+          via = company ? { transport: await this.smtpTransport(company.smtp), from: this.fromOf(company.smtp, company.account) } : platform;
+        } catch (err) {
+          // The company's server name did not resolve, points somewhere SampCrew does not connect to, or its sign-in expired.
+          const x = retry(m, err as Error);
+          await update(m.id, x.set);
+          if (company) await this.recordSend(m, company.smtp, company.account, false, err as Error, x.final).catch(() => undefined);
+          out.failed++;
+          continue;
+        }
+        if (!via) {
+          await update(m.id, { status: 'skipped', last_error: 'Email delivery is not set up (Communication Settings > SMTP Management in the Super Workspace, or Super Admin Console > Integrations > Email)', ...redacted(m) });
+          out.skipped++;
+          continue;
+        }
+        try {
           // An email can name its own reply address (an employee's approved-request email) and people in CC.
-          const replyTo = m.reply_to ?? company?.replyTo ?? null;
-          await via.transport.sendMail({ from: via.from, ...(replyTo ? { replyTo } : {}), to: m.to_email, ...(m.cc_emails?.length ? { cc: m.cc_emails } : {}), subject: made.subject, text: m.text_body, ...(made.html ? { html: made.html } : {}), attachments });
+          const replyTo = m.reply_to ?? ((company?.smtp.reply_to as string | undefined) || null);
+          await via.transport.sendMail({ ...mail, from: via.from, ...(replyTo ? { replyTo } : {}) });
           await update(m.id, { status: 'sent', sent_at: new Date(), last_error: null, sent_via: company ? 'company' : 'sampcrew', sent_from: via.from, ...redacted(m) }, { attempts: 1 });
+          if (company) await this.recordSend(m, company.smtp, company.account, true).catch(() => undefined);
           out.sent++;
         } catch (err) {
-          const attempts = m.attempts + 1;
-          const final = attempts >= MAX_ATTEMPTS;
-          await update(m.id, {
-            attempts, last_error: (err as Error).message.slice(0, 1000), status: final ? 'failed' : 'queued', ...(final ? redacted(m) : {}),
-            next_attempt_at: new Date(Date.now() + Math.min(30 * 2 ** attempts, 3600) * 1000),
-          });
-          this.logger.warn(`Email ${m.id} failed (attempt ${attempts}): ${(err as Error).message}`);
+          const x = retry(m, err as Error);
+          await update(m.id, x.set);
+          if (company) await this.recordSend(m, company.smtp, company.account, false, err as Error, x.final).catch(() => undefined);
+          this.logger.warn(`Email ${m.id} failed (attempt ${m.attempts + 1}): ${(err as Error).message}`);
           out.failed++;
         }
       }

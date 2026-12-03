@@ -1284,17 +1284,28 @@ export const WEB_HELP: HelpContent = {
       how: 'Change a default here; legal entities and locations can override time zone and currency.',
       where: 'For workspace owners.',
     },
-    '/settings/email': {
-      title: 'Email setup',
-      what: "Your company's own email server, so invitations, verification and password reset emails and notices reach people from your address.",
-      how: 'Fill in the SMTP server, port, user name, password and From address, save, then send a test email.',
-      where: 'Super Workspace. Without it, the server SAMPLEDGE set up is used; with neither, no email is sent.',
+    '/communication-settings': {
+      title: 'Communication Settings',
+      what: 'Every email connection in one place: SMTP for sending, IMAP for receiving, the accounts they make, which HR Workspace owns each, who may use it and how, health and activity.',
+      how: 'Press Connect an email account for the 8-step setup. Use the tabs to test, switch off, share, change permissions or read the activity log.',
+      where: 'Super Workspace. An HR Workspace sees only its own accounts, and only the parts the Super Workspace handed to it.',
     },
-    '/email-connections': {
-      title: 'Email connections',
-      what: "Every employee's work email from Add Employee, in one list, so their emails to HR and their reporting manager (such as approved-request emails) go out from their own mailbox.",
-      how: 'Find the person, type their email password (or app password) and press Connect. Green means connected; red says what is wrong and how to fix it. Test send proves it works.',
-      where: 'Super Workspace for everyone. An HR Workspace for its own people, once the Super Workspace switches it on here.',
+    '/communication-settings/connect': {
+      title: 'Connect an email account',
+      what: 'Eight short steps: provider, sign-in, sending (SMTP), receiving (IMAP), a live test, the HR Workspace that owns it, the people who may use it, and activate.',
+      how: 'Pick your provider and the server settings are filled in. Sign in with Google or Microsoft, or type the password or app password. Nothing is saved until both tests pass.',
+      where: 'Super Workspace, and HR Workspaces the Super Workspace allowed to connect accounts. Passwords are stored encrypted and never shown again.',
+    },
+    '/communication-settings/oauth': {
+      title: 'Finishing sign-in',
+      what: 'Google or Microsoft sent you back here after you signed in. SampCrew finishes the sign-in and returns you to the setup steps.',
+      how: 'Wait a moment. If it says sign-in failed, go back and try again, or check the sign-in app under Communication Settings.',
+    },
+    '/mail': {
+      title: 'Email',
+      what: 'The email accounts shared with you: inbox, sent, drafts and folders, with replies kept together as conversations.',
+      how: 'Pick the account at the top. Only the buttons you are allowed to use are shown; Read-Only accounts can be read but never changed.',
+      where: 'Everyone with an account shared with them in Communication Settings. New email arrives every few minutes, or press Sync now.',
     },
     '/settings/support': {
       title: 'Support access',
@@ -2147,6 +2158,23 @@ export const WEB_HELP: HelpContent = {
   },
 
   routes: {
+    '/communication-settings': {
+      sections: {
+        'Company sending account': { what: 'The SMTP connection that invitations, password resets and notices go out from when no personal account applies.', how: 'Make another SMTP connection the default on the SMTP tab to change it.' },
+        'Email traffic': { what: 'Emails sent and failed, and emails received, over the last 14 days across the accounts you can see.', how: 'A red day means some emails failed; the Activity tab says why.' },
+        'By provider': { what: 'How many accounts use each email provider, such as Gmail, Microsoft 365 or your own server.' },
+        'By workspace': { what: 'How many accounts each HR Workspace owns, and how many the Super Workspace keeps for itself.', how: 'Move an account on the Allocation tab.' },
+        'Needs attention': { what: 'Connections whose last test or sync failed, with the reason and when the next try is.', how: 'Fix the password or settings, then press Test again.' },
+        'SMTP connections': { what: 'The servers that send email. Each one is tested before it is saved; the default one sends company emails.', how: 'Add, edit, test, send a test email, switch on or off, make default or delete each one.' },
+        'IMAP connections': { what: 'The servers that receive email. Inbox and Sent are fetched every few minutes, and failures wait longer before the next try.', how: 'Press Sync now to fetch at once. Instant push (IMAP IDLE) is not available.' },
+        'Workspace allocation': { what: 'Which HR Workspace owns each email account. An HR Workspace sees only its own accounts, never another one.', how: 'Pick a new owner to move an account; its credentials stay where they are.' },
+        'What each HR Workspace may do': { what: 'What the Super Workspace hands each HR Workspace: SMTP, IMAP, connecting accounts, assigning people, changing permissions and viewing activity.', how: 'Switch each part on or off; it applies at once.' },
+        'Who may use each account': { what: 'Everyone an account is shared with and exactly what they may do. Read-Only blocks every change on the server too.', how: 'Pick a preset or tick single permissions, then Save. Remove takes access away at once.' },
+        'Connection health': { what: 'The state of every connection: last test, last sync, failures in a row and when the next try is.', how: 'Press Test to check one now.' },
+        'Activity log': { what: 'Every connection, test, sync, send, failure and permission change on the accounts you can see, newest first.' },
+        'Outgoing email queue': { what: 'Emails waiting to go out or that failed, with the account they use and the reason for a failure.' },
+      },
+    },
     '/salary': {
       sections: {
         'Salary structure': { what: 'The salary breakup from Add Employee in force now: each component a month, the gross and the CTC.', how: 'A revision from a date changes it for later months only.' },

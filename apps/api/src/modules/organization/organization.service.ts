@@ -161,7 +161,7 @@ export class OrganizationService {
       leaveTypes: await tx.collection('leave_types').count({ archived_at: null }),
       paidLeaveTypes: await tx.collection('leave_types').count({ archived_at: null, paid: true }),
       employees: await tx.collection('employees').count({}),
-      mailConfigured: await tx.collection('tenant_mail_settings').exists({ enabled: true }),
+      mailConfigured: await tx.collection('comm_smtp_connections').exists({ is_default: true, status: 'active' }),
     }));
   }
 

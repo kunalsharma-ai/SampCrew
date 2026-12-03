@@ -237,7 +237,7 @@ function page(key: string, name: string, category: HubCategory, description: str
   };
 }
 
-const mail = (key: string, name: string, description: string, preset: string, tags: string[] = []) => page(key, name, 'email_calendar', description, `/settings/email?preset=${preset}`, 'mail', { tags: ['email', 'smtp', ...tags] });
+const mail = (key: string, name: string, description: string, preset: string, tags: string[] = []) => page(key, name, 'email_calendar', description, `/communication-settings/connect?preset=${preset}`, 'mail', { tags: ['email', 'smtp', ...tags] });
 const zohoDc: HubField = { key: 'dc', label: 'Zoho data centre', kind: 'select', required: true, default: 'in', options: [{ value: 'in', label: 'India (zoho.in)' }, { value: 'com', label: 'United States (zoho.com)' }, { value: 'eu', label: 'Europe (zoho.eu)' }, { value: 'com.au', label: 'Australia (zoho.com.au)' }, { value: 'jp', label: 'Japan (zoho.jp)' }, { value: 'sa', label: 'Saudi Arabia (zoho.sa)' }] };
 const zohoToken = secret('token', 'OAuth access token', 'From the Zoho API console (Self Client): generate a token with the scopes this connection needs.');
 const graphToken = secret('token', 'Microsoft Graph access token', 'An app registration token from Microsoft Entra ID with the Graph permissions this connection needs.');
@@ -620,7 +620,7 @@ export function hubProvider(key: string, custom: readonly HubProviderDef[] = [])
   return HUB_PROVIDERS.find((p) => p.key === key) ?? custom.find((p) => p.key === key);
 }
 
-/** Mail presets for Settings > Email setup (?preset=...). */
+/** Mail presets for the Communication Settings wizard (?preset=...). */
 export const MAIL_PRESETS: Record<string, { name: string; host: string; port: number; security: 'starttls' | 'tls'; username?: string; hint: string }> = {
   smtp: { name: 'Your email server', host: '', port: 587, security: 'starttls', hint: 'Use the server, port, user name and password your email provider gives you.' },
   office365: { name: 'Microsoft 365', host: 'smtp.office365.com', port: 587, security: 'starttls', hint: 'Sign in as the mailbox (for example hr@yourcompany.com). SMTP AUTH must be allowed for that mailbox in the Microsoft 365 admin centre.' },

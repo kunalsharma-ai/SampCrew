@@ -43,7 +43,8 @@ Within the company, access combines **RBAC** (the level bundles permissions) wit
 | `users:read` View workspace members | 1 |  | A | A | T |
 | `users:invite` Invite people to the workspace | 1 |  | A | A | · |
 | `mail:configure` Set up the company's own email server (Settings > Email setup) that invitations and notices are sent from | 31 |  | A | A | · |
-| `mail:connect` Connect employees' own work mailboxes (Email connections) so their emails to HR and their reporting manager go out from their own address | 34 |  | A | A | · |
+| `comms:admin` Open Communication Settings: SMTP and IMAP connections, email accounts, workspace allocation, email permissions, health and activity (Super Workspace; an HR Workspace only for what the Super Workspace hands it) | 40 |  | A | A | · |
+| `mail:connect` Replaced by Communication Settings (comms:admin) on 3 December 2026; kept so older role records still load | 34 |  | A | A | · |
 | `users:manage` Change member placement, suspend or reactivate members | 1 |  | A | A | · |
 | `roles:read` View roles and role assignments | 1 |  | A | A | · |
 | `roles:manage` Create custom roles and assign roles to members | 1 | yes | A | · | · |

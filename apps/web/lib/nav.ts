@@ -69,7 +69,9 @@ const SETTINGS: NavItem = {
       { href: '/settings/billing', label: 'Plan & billing', icon: 'credit-card', permission: 'billing:read' },
       { href: '/settings/mobile-app', label: 'Mobile app', icon: 'smartphone', permission: 'mobileapp:manage', superOnly: true },
       { href: '/settings/notifications/organisation', label: 'Notification policy', icon: 'bell', superOnly: true },
-      { href: '/settings/email', label: 'Email setup', icon: 'mail', permission: 'mail:configure', keywords: 'smtp mail server outgoing email invitation verification password reset' },
+      // Communication Settings (3 December 2026) replaces Email setup and Email connections: every SMTP and IMAP connection,
+      // email account, workspace allocation and permission in one place. HR Workspaces see only what was handed to them.
+      { href: '/communication-settings', label: 'Communication Settings', icon: 'mail-check', permission: 'comms:admin', keywords: 'communication settings smtp imap email server outgoing incoming mailbox connect gmail outlook google microsoft oauth email accounts allocation permissions health diagnostics activity log default sender invitation verification password reset' },
       { href: '/settings/email-templates', label: 'Email templates', icon: 'mail', permission: 'mail:configure', keywords: 'email template html design branding import company layout' },
       { href: '/settings/support', label: 'Support access', icon: 'life-buoy', permission: 'tenant:read' },
       // People and organization
@@ -139,6 +141,8 @@ export const NAV: NavGroup[] = [
       // My Approvals is one menu entry and one page with every approval (1 December 2026, Kunal): requests and leave,
       // expenses, documents, profile updates, payroll and the rest, with no sub-entries. Its count is the larger of the
       // two waiting counts (requests are in the general approvals inbox too).
+      // Email (3 December 2026): the mailboxes Communication Settings shared with this person, with only the actions allowed.
+      { href: '/mail', label: 'Email', icon: 'mail', keywords: 'email inbox mail read reply forward compose drafts sent folders attachments mailbox' },
       { href: '/requests/approvals', label: 'My Approvals', icon: 'inbox', countHrefs: ['/requests/approvals', '/approvals'], keywords: 'approve reject request changes pending my approval approved rejected email approved request leave expenses documents profile updates payroll approvals' },
       {
         // Leave Management is one page for the person's own leave; applying goes through Requests.
@@ -200,8 +204,6 @@ export const NAV: NavGroup[] = [
     label: 'Employee management',
     items: [
       { href: '/people', label: 'Logins & access', icon: 'users', permission: 'users:read', beyondOwn: true },
-      // Every employee's own work mailbox (1 December 2026): Super Workspace, and HR Workspaces it allowed.
-      { href: '/email-connections', label: 'Email connections', icon: 'mail-check', permission: 'mail:connect', adminOnly: true, keywords: 'email connect mailbox password work email smtp outlook gmail send from own address employee email' },
       {
         href: '', label: 'Organization', icon: 'network', children: [
           { href: '/organization', label: 'Structure', icon: 'building', permission: 'org:read' },

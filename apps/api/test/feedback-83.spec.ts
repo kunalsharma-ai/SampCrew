@@ -141,24 +141,26 @@ describe('issue #83 feedback', () => {
     expect(again.status, JSON.stringify(again.body)).toBe(201);
     expect(again.body.inviteUrl).toContain('/accept-invite?token=');
 
-    // Company-wide HR may set it up; an Employee Workspace person may not.
+    // Communication Settings (3 December 2026): the Super Workspace sets it up; an Employee Workspace person may not,
+    // and company-wide HR only once the Super Workspace hands it Manage SMTP.
     const staff = await addMember(pool, t, { name: 'Sam Staff' });
     const staffToken = (await login(app, staff.email)).accessToken;
-    expect((await api(app, staffToken).get('/settings/mail')).status).toBe(403);
+    expect((await api(app, staffToken).get('/communication-settings/smtp')).status).toBe(403);
+    expect((await api(app, hr).get('/communication-settings/smtp')).status).toBe(403);
     const { port } = smtp.server.address() as AddressInfo;
-    const body = { enabled: true, host: '127.0.0.1', port, security: 'none', username: '', fromName: 'Acme HR', fromAddress: 'hr@acme.example', replyTo: '' };
-    const saved = await api(app, hr).put('/settings/mail').send(body);
-    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
-    expect(saved.body).toMatchObject({ enabled: true, host: '127.0.0.1', fromAddress: 'hr@acme.example' });
-    expect(JSON.stringify(saved.body)).not.toContain('secrets');
+    const body = { email: 'hr@acme.example', displayName: 'Acme HR', provider: 'custom', smtp: { host: '127.0.0.1', port, security: 'none', username: '' }, imap: null, isDefault: true };
     // A user name needs its password.
-    expect((await api(app, hr).put('/settings/mail').send({ ...body, username: 'apikey' })).status).toBe(422);
+    expect((await api(app, owner).post('/communication-settings/wizard').send({ ...body, smtp: { ...body.smtp, username: 'apikey' } })).status).toBe(422);
+    const saved = await api(app, owner).post('/communication-settings/wizard').send(body);
+    expect(saved.status, JSON.stringify(saved.body)).toBe(201);
+    expect(saved.body.account).toMatchObject({ email: 'hr@acme.example', status: 'active', smtp: { isDefault: true } });
+    expect(JSON.stringify(saved.body)).not.toContain('secrets');
 
-    const test = await api(app, hr).post('/settings/mail/test').send({ sendTo: 'check@acme.example' });
+    const test = await api(app, owner).post(`/communication-settings/smtp/${saved.body.account.smtp.id}/test`).send({ sendTo: 'check@acme.example' });
     expect(test.status, JSON.stringify(test.body)).toBe(200);
     expect(test.body.ok, test.body.message).toBe(true);
     expect(smtp.received.some((m) => /From: "?Acme HR"? <hr@acme\.example>/.test(m) && m.includes('test email from SampCrew'))).toBe(true);
-    expect(await pool.count('audit_events', { tenant_id: t.id, action: 'workspace.mail_settings_saved' })).toBeGreaterThan(0);
+    expect(await pool.count('audit_events', { tenant_id: t.id, action: 'comms.account_connected' })).toBeGreaterThan(0);
 
     // Now invitations are emailed through the company's server and no link is handed back in production-like setups.
     const sentBefore = smtp.received.length;

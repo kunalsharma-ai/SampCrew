@@ -249,7 +249,7 @@ export class MembersService {
 
   /**
    * Outside staging/production the link is also returned so the flow can be tested without a mail server. While no
-   * email server is set up (Settings > Email setup, or SAMPLEDGE's), the person who invited gets the link too, so
+   * email server is set up (Communication Settings, or SAMPLEDGE's), the person who invited gets the link too, so
    * they can pass it on themselves: otherwise the invitation would reach nobody.
    */
   private async inviteResult(token: string) {

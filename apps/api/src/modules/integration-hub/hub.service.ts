@@ -212,7 +212,7 @@ export class HubService {
   private async pageStatus(tx: TenantTx): Promise<Record<string, boolean | null>> {
     const safe = async (fn: () => Promise<boolean>) => { try { return await fn(); } catch { return null; } };
     return {
-      mail: await safe(() => tx.collection('tenant_mail_settings').exists({ enabled: true })),
+      mail: await safe(() => tx.collection('comm_smtp_connections').exists({ is_default: true, status: 'active' })),
       sso: await safe(() => tx.collection('sso_connections').exists({ status: 'active' })),
       career: await safe(async () => Boolean(await tx.collection('career_integrations').findOne({ enabled: true, api_key_hash: { $ne: null } }))),
       devices: await safe(() => tx.collection('attendance_devices').exists({ archived_at: null })),
