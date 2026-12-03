@@ -11736,4 +11736,75 @@ export const TABLES: Record<string, TableSpec> = {
     indexes: [],
     checks: [],
   },
+  // ---------------------------------------------------------------------------------------------------------------
+  // Offer letters (3 December 2026, Kunal, item 13). Added by 0560.
+  offer_letter_templates: {
+    // The company's offer letter templates: plain text with {{placeholders}} (contracts offer-letters.ts). The first
+    // one ("Standard offer letter") is added the first time someone opens offer letters. Archived ones stay for the
+    // letters made from them; exactly one live template is the default.
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      name: {"required": true, "type": "string"},
+      title: {"default": "Offer of Employment", "required": true, "type": "string"},
+      body: {"required": true, "type": "string"},
+      signatory_name: {"type": "string"},
+      signatory_title: {"type": "string"},
+      is_default: {"default": false, "required": true, "type": "bool"},
+      archived_at: {"type": "timestamp"},
+      created_by: {"type": "uuid"},
+      updated_by: {"type": "uuid"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "offer_letter_templates_pkey", "primary": true},
+    ],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
+    indexes: [{"cols": [{"col": "tenant_id"}, {"col": "archived_at"}, {"col": "name"}], "name": "offer_letter_templates_live"}],
+    checks: [],
+  },
+  offer_letters: {
+    // One offer letter: its own copy of the wording (body, with placeholders) and the values typed for it, filled in
+    // when shown or downloaded. Started from Add employee (hire_draft_id links it to the hire draft) and linked to the
+    // employee when the hire completes. A final letter is locked until it is reopened as a draft.
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      // OL-0001, numbered per company.
+      code: {"required": true, "type": "string"},
+      seq: {"required": true, "type": "int"},
+      template_id: {"required": true, "type": "uuid"},
+      title: {"required": true, "type": "string"},
+      body: {"required": true, "type": "string"},
+      values: {"default": {"json": {}}, "required": true, "type": "json"},
+      currency: {"default": "INR", "required": true, "type": "string"},
+      status: {"default": "draft", "enum": ["draft", "final"], "required": true, "type": "string"},
+      // Kept for search and lists: the employee name typed in the letter.
+      candidate_name: {"type": "string"},
+      employee_id: {"type": "uuid"},
+      hire_draft_id: {"type": "uuid"},
+      finalized_at: {"type": "timestamp"},
+      created_by: {"type": "uuid"},
+      updated_by: {"type": "uuid"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "offer_letters_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}, {"col": "code"}], "name": "offer_letters_code"},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+      {"cols": ["template_id"], "onDelete": "restrict", "ref": "offer_letter_templates", "refCols": ["id"]},
+    ],
+    indexes: [
+      {"cols": [{"col": "tenant_id"}, {"col": "employee_id"}], "name": "offer_letters_employee"},
+      {"cols": [{"col": "tenant_id"}, {"col": "hire_draft_id"}], "name": "offer_letters_hire_draft"},
+      {"cols": [{"col": "tenant_id"}, {"col": "updated_at", "desc": true}], "name": "offer_letters_recent"},
+    ],
+    checks: [],
+  },
 };

@@ -1,4 +1,5 @@
 'use client';
+import type { OfferTemplateView } from '@crew/contracts';
 import type { CustomFieldDefinition, EmployeeFilterCounts, EmployeeFilterDropdown, EmployeeFilterDropdownView, SavedView, ViewState } from '@crew/contracts';
 import { Alert, Avatar, Button, Card, type DataColumn, DataTable, EmptyState, Input, buttonClass } from '@crew/ui';
 import { Contact, Copy, Download, FilePen, Search, SlidersHorizontal, Trash2, UserPlus, X } from 'lucide-react';
@@ -106,6 +107,9 @@ interface Props {
   /** Bulk changes: dated job changes (employees:lifecycle) and custom fields (employees:update). */
   bulk: { canMove: boolean; canFields: boolean; fields: CustomFieldDefinition[] } | null;
   salary?: CompensationSettings | null;
+  /** Offer letter templates for Add employee's offer letter (3 December 2026); null hides it. */
+  offerTemplates?: OfferTemplateView[] | null;
+  companyName?: string;
 }
 
 export type HireDone = { inviteUrl: string | null; warnings: string[]; name: string; login?: { email: string; temporaryPassword: string } | null; invitation?: { emails: string[]; mailReady: boolean } | null; employeeId?: string };
