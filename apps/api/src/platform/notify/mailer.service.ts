@@ -7,7 +7,7 @@ import { PlatformIntegrationsService } from '../integrations/platform-integratio
 import { StorageService } from '../storage/storage.service';
 import { logActivity } from '../../modules/communication-settings/comm-activity';
 import { classifyMailError, CommCredentials } from '../../modules/communication-settings/comm-credentials';
-import { applyCompanyEmailTemplate } from '../../modules/mail-setup/email-templates';
+import { finishedEmail } from '../../modules/mail-setup/email-templates';
 
 /** A stored file sent with an email (for example a proposal PDF). */
 export interface EmailAttachment {
@@ -207,8 +207,8 @@ export class MailerService implements OnApplicationBootstrap, OnModuleDestroy {
         let mail: Record<string, unknown>;
         try {
           const attachments = await Promise.all((m.attachments ?? []).map(async (a) => ({ filename: a.filename, contentType: a.contentType, content: await this.read(a.storageKey), ...(a.cid ? { cid: a.cid, contentDisposition: 'inline' as const } : {}) })));
-          // The company's own email design (Settings > Email templates), when it has one switched on.
-          const made = await this.db.platform((tx) => applyCompanyEmailTemplate(tx, m));
+          // The company's own email design (Settings > Email templates) when it has one switched on, else the standard one.
+          const made = await this.db.platform((tx) => finishedEmail(tx, m));
           mail = {
             to: m.to_email, ...(m.cc_emails?.length ? { cc: m.cc_emails } : {}), ...(m.bcc_emails?.length ? { bcc: m.bcc_emails } : {}),
             subject: made.subject, text: m.text_body, ...(made.html ? { html: made.html } : {}), attachments,

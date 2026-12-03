@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Injectable, Param, Post, Put } from '@nestjs/common';
 import {
   ADMIN_SWITCHES, cleanEmailHtml, DEFAULT_EMAIL_LAYOUT, EMAIL_PLACEHOLDERS, EMAIL_TEMPLATE_KEYS, EMAIL_TEMPLATE_LABEL, emailTemplateGroup, emailTemplateInput, emailTemplatePreviewInput,
-  emailTemplateTestInput, renderEmailSubject, renderEmailTemplate, SAMPLE_EMAIL_TEXT, textToHtml, type EmailTemplateInput, type EmailTemplateKey,
+  emailTemplateTestInput, isSystemEmail, renderEmailSubject, renderEmailTemplate, SAMPLE_EMAIL_TEXT, splitEmailFooter, systemEmailContent, systemEmailHtml, type EmailTemplateInput, type EmailTemplateKey,
 } from '@crew/contracts';
 import { z } from 'zod';
 import { AuditService } from '../../platform/audit/audit.service';
@@ -25,7 +25,18 @@ export async function applyCompanyEmailTemplate(tx: PlatformTx, m: { tenant_id?:
   const tenant = await tx.collection('tenants').findOne({ id: m.tenant_id }, { projection: { name: 1 } });
   const company = (tenant?.name as string | undefined) ?? '';
   const subject = renderEmailSubject(t.subject as string | null, { subject: m.subject, company_name: company });
-  return { subject, html: renderEmailTemplate(t.html as string, { content: m.html_body ?? textToHtml(m.text_body), subject, company_name: company, recipient_email: m.to_email, year: String(new Date().getUTCFullYear()) }) };
+  return { subject, html: renderEmailTemplate(t.html as string, { content: m.html_body ?? systemEmailContent(splitEmailFooter(m.text_body).message), subject, company_name: company, recipient_email: m.to_email, year: String(new Date().getUTCFullYear()) }) };
+}
+
+/**
+ * The email as it goes out (issue #142): the company's design when it has one, else SampCrew's standard design for
+ * every email the system writes; emails people wrote and finished designs are left as they are.
+ */
+export async function finishedEmail(tx: PlatformTx, m: { tenant_id?: string | null; template?: string | null; to_email: string; subject: string; text_body: string; html_body?: string | null; comm_account_id?: string | null }): Promise<{ subject: string; html: string | null }> {
+  const made = await applyCompanyEmailTemplate(tx, m);
+  if (made.html || !isSystemEmail(m)) return made;
+  const tenant = m.tenant_id ? await tx.collection('tenants').findOne({ id: m.tenant_id }, { projection: { name: 1 } }) : undefined;
+  return { subject: made.subject, html: systemEmailHtml({ subject: made.subject, text: m.text_body, company: (tenant?.name as string | undefined) ?? 'SampCrew', recipientEmail: m.to_email }) };
 }
 
 const NOT_HANDED = 'Only the Super Workspace designs email templates, or an HR Workspace it handed them to';
@@ -86,7 +97,7 @@ export class EmailTemplatesService {
       const tenant = await tx.collection('tenants').findOne({});
       const company = (tenant?.name as string | undefined) ?? 'Your company';
       const subject = renderEmailSubject(input.subject, { subject: 'Leave approved', company_name: company });
-      return { subject, html: renderEmailTemplate(input.html, { content: textToHtml(SAMPLE_EMAIL_TEXT), subject, company_name: company, recipient_email: 'priya@example.com', year: String(new Date().getUTCFullYear()) }) };
+      return { subject, html: renderEmailTemplate(input.html, { content: systemEmailContent(SAMPLE_EMAIL_TEXT), subject, company_name: company, recipient_email: 'priya@example.com', year: String(new Date().getUTCFullYear()) }) };
     });
   }
 
@@ -99,7 +110,7 @@ export class EmailTemplatesService {
       const tenant = await tx.collection('tenants').findOne({});
       const company = (tenant?.name as string | undefined) ?? '';
       const subject = `Test: ${renderEmailSubject(input.subject ?? (saved?.subject as string | undefined), { subject: 'Leave approved', company_name: company })}`;
-      const out = renderEmailTemplate(html, { content: textToHtml(SAMPLE_EMAIL_TEXT), subject, company_name: company, recipient_email: input.sendTo, year: String(new Date().getUTCFullYear()) });
+      const out = renderEmailTemplate(html, { content: systemEmailContent(SAMPLE_EMAIL_TEXT), subject, company_name: company, recipient_email: input.sendTo, year: String(new Date().getUTCFullYear()) });
       await tx.collection('email_messages').insert({ tenant_id: tx.tenantId, to_email: input.sendTo, subject, text_body: SAMPLE_EMAIL_TEXT, html_body: out, template: 'email_template.test' });
       await this.audit.record(tx, { action: 'email_template.tested', resourceType: 'email_template', resourceId: key, metadata: { key, sendTo: input.sendTo } });
       return { ok: true, message: `A test email is on its way to ${input.sendTo}. Check Email setup for its delivery status.` };

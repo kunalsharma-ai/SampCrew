@@ -52,6 +52,16 @@ export interface Notice {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Doc = Record<string, any>;
 
+/**
+ * The text of a notice sent by email (issue #142): a greeting by first name, what happened, and the page to open as
+ * the last line, which the standard email design shows as a button.
+ */
+export const NOTICE_EMAIL_REPEAT_MINUTES = 10;
+
+export function noticeEmailText(firstName: string, notice: Pick<Notice, 'title' | 'body'>, url: string): string {
+  return [`Hello ${firstName || 'there'},`, notice.body?.trim() || notice.title, `Open in SampCrew: ${url}`].join('\n\n');
+}
+
 /** A stored notification as the API returns it; older rows without the newer fields get their derived values. */
 export function notificationView(n: Doc, names?: Map<string, string | null>): NotificationView {
   return {
@@ -87,7 +97,9 @@ export class NotificationService {
     const category = notice.category ?? categoryOfKind(notice.kind);
     const priority = notice.priority ?? 'normal';
     const memberships = await tx.collection('memberships').find({ id: { $in: ids } });
-    const emails = new Map((await (await usersTable(tx)).find({ id: { $in: memberships.map((m) => m.user_id) } }, { projection: { email: 1 } })).map((u) => [u.id as string, u.email as string]));
+    const users = await (await usersTable(tx)).find({ id: { $in: memberships.map((m) => m.user_id) } }, { projection: { email: 1, full_name: 1 } });
+    const emails = new Map(users.map((u) => [u.id as string, u.email as string]));
+    const firstNames = new Map(users.map((u) => [u.id as string, String(u.full_name ?? '').trim().split(/\s+/)[0] ?? '']));
     // The organisation's policy (Super Workspace) sits above each person's own choices.
     const policies = new Map<string, unknown>();
     for (const t of new Set(memberships.map((m) => m.tenant_id as string))) {
@@ -100,7 +112,7 @@ export class NotificationService {
     );
     const resolved = new Map(ids.map((id) => [id, resolveNotificationPreferences(saved.get(id), policies.get(tenantOf.get(id) ?? ''))]));
     const prefs = new Map([...resolved].map(([id, p]) => [id, p.categories[category]]));
-    const active = memberships.filter((m) => m.status === 'active').map((m) => ({ id: m.id as string, tenant_id: m.tenant_id as string, email: emails.get(m.user_id)! }));
+    const active = memberships.filter((m) => m.status === 'active').map((m) => ({ id: m.id as string, tenant_id: m.tenant_id as string, email: emails.get(m.user_id)!, firstName: firstNames.get(m.user_id) ?? '' }));
     const live: Doc[] = [];
     // Who caused it, so their own open page does not pop up a notice about what they just did.
     const by = (() => { const a = requestContext.get()?.actor; return a?.kind === 'user' ? a.membershipId : null; })();
@@ -111,6 +123,11 @@ export class NotificationService {
     for (const r of active) {
       if (doer && r.id === doer && !toActor) continue;
       const channel = prefs.get(r.id) ?? { inApp: true, email: true, push: true, sound: true };
+      // Issue #142: the same notice raised again within a few minutes (a double click, a retried job) is emailed once.
+      const since = new Date(Date.now() - NOTICE_EMAIL_REPEAT_MINUTES * 60_000);
+      const repeat = notice.email
+        ? await tx.collection('notifications').exists({ membership_id: r.id, kind: notice.kind, title: notice.title, body: notice.body ?? null, link: notice.link ?? null, $or: [{ created_at: { $gte: since } }, { updated_at: { $gte: since } }] })
+        : false;
       if (channel.inApp) {
         const n = await this.store(tx, r, notice, category, priority);
         live.push({ tenant_id: r.tenant_id, membership_ids: [r.id], type: 'notification', data: { notificationId: n.id, folded: n.folded, by } });
@@ -129,8 +146,7 @@ export class NotificationService {
         }
       }
       if (notice.email && (channel.email || category === 'system')) {
-        const url = notice.link ? `${this.config.WEB_PUBLIC_URL}${notice.link}` : this.config.WEB_PUBLIC_URL;
-        await this.queueEmail(tx, r.tenant_id, r.email, notice.title, `${notice.body ? `${notice.body}\n\n` : ''}Open SampCrew: ${url}`, notice.kind);
+        if (!repeat) await this.queueEmail(tx, r.tenant_id, r.email, notice.title, noticeEmailText(r.firstName, notice, this.webUrl(notice.link ?? '/')), notice.kind);
       }
     }
     if (live.length) await tx.collection('live_events').insertMany(live);
@@ -213,9 +229,10 @@ export class NotificationService {
     await tx.collection('email_messages').insert({ tenant_id: tenantId, to_email: to, subject, text_body: `${text}\n\n--\n${foot}`, html_body: html, template });
   }
 
-  /** The Web Portal address links in emails point to. */
+  /** The Web Portal address links in emails point to (never with a double slash). */
   webUrl(path = ''): string {
-    return `${this.config.WEB_PUBLIC_URL}${path}`;
+    const base = this.config.WEB_PUBLIC_URL.replace(/\/+$/, '');
+    return path ? `${base}${path.startsWith('/') ? path : `/${path}`}` : base;
   }
 
   async queueEmail(tx: AnyTx, tenantId: string | null, to: string, subject: string, text: string, template: string, footer?: string) {
