@@ -270,7 +270,9 @@ export class AttendanceDaysService {
       } else {
         day = { shift: fallback, dayType: holidayName ? 'holiday' : offOn(d).off ? 'weekly_off' : 'working', source: fallback ? 'policy' : 'none', holidayName };
       }
-      const entry = entryOn(d);
+      const found = entryOn(d);
+      // A weekday someone works every week (a weekly off switched off for them) is still off on a public holiday.
+      const entry = found && found.day_type === 'working' && found.pattern === 'weekly' && holidayName ? null : found;
       if (entry) {
         const working = entry.day_type === 'working' || entry.day_type === 'wfh';
         day = {

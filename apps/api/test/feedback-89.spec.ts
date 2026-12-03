@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { applyCompanyEmailTemplate } from '../src/modules/mail-setup/email-templates';
@@ -107,6 +108,13 @@ describe('Issue #89', () => {
 
     expect((await api(app, sara).post('/leave/comp-off').send({ workDate: day(monday), days: '1', reason: 'Quarter close' })).status).toBe(400);
     expect((await api(app, sara).post('/leave/comp-off').send({ workDate: day(3), days: '1', reason: 'Quarter close' })).status).toBe(400);
+    // 3 December 2026: comp-off needs an actual check-in on that day (attendance is on in this plan).
+    const notWorked = await api(app, sara).post('/leave/comp-off').send({ workDate: day(sunday), days: '1', reason: 'Quarter close' });
+    expect(notWorked.status).toBe(400);
+    expect(notWorked.body.error.code).toBe('not_worked');
+    for (const [time, direction] of [['10:00', 'in'], ['18:30', 'out']] as const) {
+      await pool.insert('attendance_events', { tenant_id: t.id, employee_id: e.id, source: 'import', source_event_id: randomUUID(), captured_at: new Date(`${day(sunday)}T${time}:00+05:30`), direction });
+    }
     const req = ok(await api(app, sara).post('/leave/comp-off').send({ workDate: day(sunday), days: '1', reason: 'Quarter close' }), 201);
     expect(req).toMatchObject({ status: 'pending', dayKind: 'weekly_off', days: '1' });
     expect((await api(app, sara).post('/leave/comp-off').send({ workDate: day(sunday), days: '1', reason: 'Quarter close again' })).status).toBe(409);

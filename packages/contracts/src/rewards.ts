@@ -69,7 +69,7 @@ export interface RewardDay {
  * track or missed. Pure, so the API and the tests share it.
  */
 export function evaluateReward(rule: Pick<RewardRuleInput, 'kind' | 'maxLateDays' | 'excusedLeaveTypeIds' | 'allowHalfDays' | 'minWorkingDays'>, days: RewardDay[], complete: boolean): { status: RewardStatus; done: number; total: number; reason: string | null } {
-  const working = days.filter((d) => d.dayType === 'working' && d.status !== 'not_joined' && d.status !== 'in_progress');
+  const working = days.filter((d) => d.dayType === 'working' && d.status !== 'not_joined' && d.status !== 'in_progress' && d.status !== 'not_in_yet');
   const excused = new Set(rule.excusedLeaveTypeIds);
   const isExcusedLeave = (d: RewardDay) => (d.status === 'on_leave' || d.status === 'half_day_leave') && !!d.leaveTypeId && excused.has(d.leaveTypeId);
   const counted = working.filter((d) => !isExcusedLeave(d));

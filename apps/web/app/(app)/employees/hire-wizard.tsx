@@ -85,6 +85,8 @@ interface Props {
   canPay: boolean;
   canDocs: boolean;
   shifts: ShiftOption[] | null;
+  /** The weekdays the company gives off every week, and its weekly off in words (the Saturday / Sunday WO switches). */
+  companyWeeklyOff?: { days: number[]; description: string } | null;
   devices: DeviceOption[] | null;
   canManageOrg: boolean;
   canAttendance: boolean;
@@ -992,7 +994,7 @@ export function HireWizard(p: Props) {
                 {shifts && addInline('shift')}
               </>
             )}
-            <WorkWeekPicker arrangement={arrangement} workingDays={workingDays} homeDays={homeDays} error={errors.schedule}
+            <WorkWeekPicker arrangement={arrangement} workingDays={workingDays} homeDays={homeDays} error={errors.schedule} companyOff={p.companyWeeklyOff?.days ?? null} companyLabel={p.companyWeeklyOff?.description ?? null}
               onChange={(x) => { set('arrangement', x.arrangement); set('workingDays', JSON.stringify(x.workingDays)); set('homeDays', JSON.stringify(x.homeDays)); setErrors((e) => ({ ...e, schedule: '' })); }} />
             {p.canAttendance && (p.devices ? (
               <>

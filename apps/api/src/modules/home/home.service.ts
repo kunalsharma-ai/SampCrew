@@ -326,7 +326,7 @@ export class HomeService {
     const off = rows.filter((r) => OFF.has(r.status)).length;
     const onLeave = by('on_leave').length;
     const workingNow = rows.filter((r) => r.status === 'in_progress' && r.firstIn && !r.lastOut).length;
-    const notInYet = rows.filter((r) => r.status === 'in_progress' && !r.firstIn).length;
+    const notInYet = rows.filter((r) => r.status === 'not_in_yet' || (r.status === 'in_progress' && !r.firstIn)).length;
     const present = by('present').length + by('half_day').length + by('half_day_leave').length + rows.filter((r) => r.status === 'in_progress' && r.firstIn).length;
     const expected = rows.length - off - onLeave;
     return {

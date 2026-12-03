@@ -37,11 +37,13 @@ export function personSchedule(rules: readonly ScheduleRule[], person: { id: str
 }
 
 /** For the leave day count: a working (or WFH) day is true, a holiday or weekly off false, no entry undefined. */
-export function leaveDayOverride(rules: readonly ScheduleRule[], person: { id: string; hrWorkspaceId: string | null }) {
+export function leaveDayOverride(rules: readonly ScheduleRule[], person: { id: string; hrWorkspaceId: string | null }, holidays?: ReadonlySet<string>) {
   const at = personSchedule(rules, person);
   return (date: string): boolean | undefined => {
     const r = at(date);
     if (!r) return undefined;
+    // A weekday worked every week (weekly off switched off for the person) stays off on a public holiday.
+    if (r.day_type === 'working' && r.pattern === 'weekly' && holidays?.has(date)) return false;
     return r.day_type === 'working' || r.day_type === 'wfh';
   };
 }

@@ -1282,7 +1282,7 @@ export const TABLES: Record<string, TableSpec> = {
       overtime_minutes: {"default": 0, "required": true, "type": "int"},
       punch_count: {"default": 0, "required": true, "type": "int"},
       shift_template_id: {"type": "uuid"},
-      status: {"enum": ["present", "half_day", "absent", "missing_punch", "on_leave", "half_day_leave", "holiday", "weekly_off", "in_progress", "not_joined"], "required": true, "type": "string"},
+      status: {"enum": ["present", "half_day", "absent", "missing_punch", "on_leave", "half_day_leave", "holiday", "weekly_off", "in_progress", "not_joined", "not_in_yet"], "required": true, "type": "string"},
       tenant_id: {"required": true, "type": "uuid"},
       work_date: {"required": true, "type": "date"},
       // Where the day was worked (contracts work-mode.ts, 2026-11-25): office, remote or hybrid, or

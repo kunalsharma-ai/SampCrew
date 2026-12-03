@@ -167,7 +167,7 @@ export function MonthView({ data, month, own, canClaimFor }: { data: AttendanceM
             <THead><TR><TH>Date</TH><TH>Shift</TH><TH>Status</TH>{labels && <TH>Where</TH>}<TH>In</TH><TH>Out</TH><TH>Worked</TH><TH>Late</TH><TH>Overtime</TH><TH><span className="sr-only">Actions</span></TH></TR></THead>
             <TBody>
               {data.days.map((d) => {
-                const fixable = ['missing_punch', 'absent', 'half_day'].includes(d.status) || d.flags.includes('missing_out') || d.flags.includes('missing_in') || (Boolean(labels) && Boolean(d.workMode) && d.status !== 'in_progress');
+                const fixable = ['missing_punch', 'absent', 'half_day'].includes(d.status) || d.flags.includes('missing_out') || d.flags.includes('missing_in') || (Boolean(labels) && Boolean(d.workMode) && d.status !== 'in_progress' && d.status !== 'not_in_yet');
                 const otClaim = claimed.get(d.workDate);
                 return (
                   <TR key={d.workDate}>
@@ -185,7 +185,7 @@ export function MonthView({ data, month, own, canClaimFor }: { data: AttendanceM
                       {d.overtimeMinutes ? `${hm(d.overtimeMinutes)}${d.approvedOvertimeMinutes ? ` (${hm(d.approvedOvertimeMinutes)} ok)` : otClaim ? ` (${otClaim.status})` : ''}` : '—'}
                     </TD>
                     <TD className="text-right whitespace-nowrap">
-                      {canAct && fixable && !pendingCorrection.has(d.workDate) && d.status !== 'in_progress' && (
+                      {canAct && fixable && !pendingCorrection.has(d.workDate) && d.status !== 'in_progress' && d.status !== 'not_in_yet' && (
                         <Button size="sm" variant="ghost" onClick={() => setCorrecting(d)} data-feature="attendance_basic.corrections">{labels && d.workMode && !(['missing_punch', 'absent', 'half_day'].includes(d.status) || d.flags.includes('missing_out')) ? 'Request correction' : 'Fix punches'}</Button>
                       )}
                       {pendingCorrection.has(d.workDate) && <Badge tone="warning">Correction pending</Badge>}

@@ -19,6 +19,7 @@ interface RegisterRow {
 const CODE: Record<string, { code: string; tone: string }> = {
   present: { code: 'P', tone: 'bg-success-subtle text-success' },
   in_progress: { code: 'P', tone: 'bg-success-subtle text-success' },
+  not_in_yet: { code: '·', tone: 'text-fg-subtle' },
   half_day: { code: 'H', tone: 'bg-warning-subtle text-warning' },
   half_day_leave: { code: 'HL', tone: 'bg-info-subtle text-info' },
   absent: { code: 'A', tone: 'bg-danger-subtle text-danger' },

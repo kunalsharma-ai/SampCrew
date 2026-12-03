@@ -88,7 +88,7 @@ function Attendance() {
           waiting={queue.pending.length}
         />
       ) : null}
-      {today && (today.holidayName || (today.day && today.day.status !== 'in_progress')) ? (
+      {today && (today.holidayName || (today.day && today.day.status !== 'in_progress' && today.day.status !== 'not_in_yet')) ? (
         <Card testID="today-card">
           <CardTitle right={today.day && <Badge>{dayStatus[today.day.status] ?? today.day.status}</Badge>} help="attendance.today">{fmt.date(today.date)}</CardTitle>
           {today.holidayName ? <Text muted size={14}>{today.holidayName}</Text> : null}

@@ -82,6 +82,8 @@ interface Props {
   canPay: boolean;
   canDocs: boolean;
   shifts: ShiftOption[] | null;
+  /** The weekdays the company gives off every week, and its weekly off in words (Add Employee's WO switches). */
+  companyWeeklyOff?: { days: number[]; description: string } | null;
   devices: DeviceOption[] | null;
   leavePolicies: LeavePolicyOption[] | null;
   availableAssets: AssetOption[] | null;

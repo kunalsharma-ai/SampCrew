@@ -385,6 +385,13 @@ export class LeaveController {
     return this.leave.compOffs(q);
   }
 
+  @Get('comp-off/eligible')
+  @RequireFeature('leave')
+  @Doc({ summary: 'Weekly offs and holidays I worked (checked in) in the comp-off window and have not asked comp-off for: the dashboard offers to apply' })
+  compOffEligible() {
+    return this.leave.compOffEligible();
+  }
+
   @Post('comp-off')
   @RequireFeature('leave')
   @Doc({ summary: 'Ask for comp-off for working on a weekly off or holiday; the manager or HR approves it', body: compOffRequestInput })
