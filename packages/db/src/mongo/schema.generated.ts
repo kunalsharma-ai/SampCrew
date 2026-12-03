@@ -6734,6 +6734,10 @@ export const TABLES: Record<string, TableSpec> = {
       reviewer_hr_workspace_id: {"type": "uuid"},
       // Applied on the day it starts, or after (see discipline_policies); true or absent.
       same_day: {"type": "bool"},
+      // Counts as unpaid leave in attendance and payroll (3 December 2026): applied for while the type is not given
+      // during probation, or with no quantity assigned. The days do not come off the type's balance.
+      unpaid: {"type": "bool"},
+      unpaid_reason: {"enum": ["probation", "not_assigned"], "type": "string"},
       start_date: {"required": true, "type": "date"},
       start_half: {"default": "full", "enum": ["full", "second_half"], "required": true, "type": "string"},
       status: {"default": "pending", "enum": ["pending", "approved", "rejected", "cancelled"], "required": true, "type": "string"},
@@ -6794,6 +6798,17 @@ export const TABLES: Record<string, TableSpec> = {
       monthly_credit: {"type": "string"},
       // The first month (YYYY-MM) credited: the month the credit was switched on. Earlier months are never credited.
       monthly_credit_from: {"type": "string"},
+      // Credit every month, quarter or year (3 December 2026): credit_days each period, from the period credit_from
+      // (2026-12, 2026-Q4 or 2026) on. Replaces monthly_credit, which is kept in step for monthly credits.
+      credit_frequency: {"enum": ["monthly", "quarterly", "yearly"], "type": "string"},
+      credit_days: {"type": "string"},
+      credit_from: {"type": "string"},
+      // A type an HR Workspace creates waits for the Super Workspace (3 December 2026): pending, approved or held.
+      // Absent on older types, which count as approved.
+      approval_state: {"enum": ["approved", "pending", "held"], "type": "string"},
+      approval_comment: {"type": "string"},
+      approval_decided_by_name: {"type": "string"},
+      approval_decided_at: {"type": "timestamp"},
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
       // standard: time off; wfh: counts as present; comp_off: credited by HR; optional_holiday: only on optional holidays.
       kind: {"default": "standard", "enum": ["standard", "wfh", "comp_off", "optional_holiday"], "required": true, "type": "string"},
@@ -10899,6 +10914,12 @@ export const TABLES: Record<string, TableSpec> = {
       probation: {"default": "allowed", "enum": ["no_leave", "allowed"], "required": true, "type": "string"},
       on_confirmation_days: {"scale": 2, "type": "decimal"},
       prorate: {"default": false, "required": true, "type": "bool"},
+      // Carry forward (3 December 2026): the share of last year's unused quantity moved to the new year, capped at
+      // carry_forward_max_days, for people on probation too or not. Automatic from carry_forward_from_year on.
+      carry_forward_percent: {"type": "int"},
+      carry_forward_max_days: {"scale": 2, "type": "decimal"},
+      carry_forward_probation: {"enum": ["include", "exclude"], "type": "string"},
+      carry_forward_from_year: {"type": "int"},
       updated_by_membership_id: {"type": "uuid"},
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},

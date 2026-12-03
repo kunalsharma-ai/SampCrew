@@ -112,6 +112,8 @@ describe('Requests: approvers and CC, workflows, changes, leave as a request', (
   it('Scenario 1: leave for tomorrow reaches the manager and HR, nothing is booked until both approve, then balance and attendance update', async () => {
     const cl = await leaveTypeId('CL');
     const y = Number(tomorrow.slice(0, 4));
+    // Days assigned, so the leave is paid and comes off the balance (with none it would count as unpaid, 3 Dec 2026).
+    ok(await as('owner').put('/leave/quantities').send({ employeeId: people.emp.employeeId, leaveTypeId: cl, year: y, quantity: '10' }));
     const before = await balanceOf('CL', y);
     const o = await options();
     const r = ok(await as('emp').post('/requests/leave').send({

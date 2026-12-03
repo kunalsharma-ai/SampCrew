@@ -94,7 +94,8 @@ export class AttendanceCalendarService {
     const leaves = await tx.collection('leave_requests').find({ employee_id: e.id, status: 'approved', start_date: { $lte: to }, end_date: { $gte: from } });
     const types = new Map((await tx.collection('leave_types').find({ id: { $in: [...new Set(leaves.map((l) => l.leave_type_id))] } }, { projection: { name: 1 } })).map((t) => [t.id as string, t.name as string]));
     const leaveOn = new Map<string, string>();
-    for (const l of leaves) for (let d = l.start_date as string; d <= l.end_date && d <= to; d = addDays(d, 1)) if (d >= from) leaveOn.set(d, types.get(l.leave_type_id) ?? 'Leave');
+    // Leave that counts as unpaid (on probation, or nothing assigned: 3 December 2026) says so on the calendar.
+    for (const l of leaves) for (let d = l.start_date as string; d <= l.end_date && d <= to; d = addDays(d, 1)) if (d >= from) leaveOn.set(d, `${types.get(l.leave_type_id) ?? 'Leave'}${l.unpaid ? ' (unpaid)' : ''}`);
 
     // The day's last known location (check-in, check-out or a location update).
     const locByDate = new Map<string, AttendanceCalendarCell['location']>();

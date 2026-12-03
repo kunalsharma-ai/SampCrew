@@ -42145,6 +42145,42 @@
                           }
                         ]
                       },
+                      "creditFrequency": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "monthly",
+                              "quarterly",
+                              "yearly"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string",
+                            "const": ""
+                          }
+                        ]
+                      },
+                      "creditDays": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "const": ""
+                          },
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string"
+                          }
+                        ]
+                      },
                       "hrWorkspaceId": {
                         "anyOf": [
                           {
@@ -42272,6 +42308,42 @@
                               "number",
                               "string"
                             ]
+                          }
+                        ]
+                      },
+                      "creditFrequency": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "monthly",
+                              "quarterly",
+                              "yearly"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string",
+                            "const": ""
+                          }
+                        ]
+                      },
+                      "creditDays": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "const": ""
+                          },
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string"
                           }
                         ]
                       },
@@ -42757,6 +42829,42 @@
                       }
                     ]
                   },
+                  "creditFrequency": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "monthly",
+                          "quarterly",
+                          "yearly"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string",
+                        "const": ""
+                      }
+                    ]
+                  },
+                  "creditDays": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": ""
+                      },
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
                   "eligibility": {
                     "type": "object",
                     "properties": {
@@ -43217,6 +43325,75 @@
                 "required": [
                   "active",
                   "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/leave/types/{id}/decision": {
+      "post": {
+        "tags": [
+          "Leave"
+        ],
+        "summary": "Super Workspace: approve a leave type an HR Workspace created (people can use it from now on), or put it on hold with a reason",
+        "description": "Requires permission `leave:configure`.\n\nRequires plan feature `leave`.",
+        "operationId": "Leave_decideType",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "approve",
+                      "hold"
+                    ]
+                  },
+                  "comment": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "decision"
                 ],
                 "additionalProperties": false
               }
@@ -45340,11 +45517,95 @@
                   "prorate": {
                     "default": false,
                     "type": "boolean"
+                  },
+                  "carryForwardPercent": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "carryForwardMaxDays": {
+                    "type": [
+                      "number",
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "carryForwardProbation": {
+                    "type": "string",
+                    "enum": [
+                      "include",
+                      "exclude"
+                    ]
                   }
                 },
                 "required": [
                   "probation"
                 ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/leave/carry-forward": {
+      "post": {
+        "tags": [
+          "Leave"
+        ],
+        "summary": "Carry forward now: move the share of last year's unused quantity into this year, as the leave rules say (dryRun: preview only)",
+        "description": "Requires permission `leave:assign`.\n\nRequires plan feature `leave`.",
+        "operationId": "Leave_carryForward",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "toYear": {
+                    "type": "integer",
+                    "minimum": 2000,
+                    "maximum": 2200
+                  },
+                  "leaveTypeId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "dryRun": {
+                    "default": false,
+                    "type": "boolean"
+                  }
+                },
                 "additionalProperties": false
               }
             }

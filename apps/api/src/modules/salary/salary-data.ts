@@ -160,7 +160,7 @@ export async function personMonth(tx: TenantTx, e: Doc, month: string, policy: {
   // Approved leave of the employed days, one entry per day (a day is counted once).
   const leaveRows = await tx.collection('leave_requests').find({ employee_id: e.id, status: 'approved', start_date: { $lte: to }, end_date: { $gte: from } }, { sort: { created_at: 1 } });
   const leaveTypes = new Map((await tx.collection('leave_types').find({ id: { $in: [...new Set(leaveRows.map((l) => l.leave_type_id))] } })).map((t) => [t.id as string, t]));
-  const leaveByDay = new Map<string, { typeId: string; part: 'full' | 'first_half' | 'second_half' }[]>();
+  const leaveByDay = new Map<string, { typeId: string; part: 'full' | 'first_half' | 'second_half'; unpaid: boolean }[]>();
   const halfApplications = new Set<string>();
   for (const l of leaveRows) {
     const t = leaveTypes.get(l.leave_type_id);
@@ -172,7 +172,8 @@ export async function personMonth(tx: TenantTx, e: Doc, month: string, policy: {
       const list = leaveByDay.get(d) ?? [];
       // Overlapping approved leave never counts twice: a full day already taken, or the same half twice, is skipped.
       if (list.some((x) => x.part === 'full' || x.part === part) || (part === 'full' && list.length)) continue;
-      list.push({ typeId: l.leave_type_id, part });
+      // Leave applied for on probation or with nothing assigned counts as unpaid (3 December 2026).
+      list.push({ typeId: l.leave_type_id, part, unpaid: l.unpaid === true });
       leaveByDay.set(d, list);
     }
   }
@@ -201,7 +202,7 @@ export async function personMonth(tx: TenantTx, e: Doc, month: string, policy: {
       const h = l.part === 'full' ? 100 : 50;
       leaveH += h;
       const t = leaveTypes.get(l.typeId)!;
-      if (t.paid === false) {
+      if (t.paid === false || l.unpaid) {
         if (h === 100) days.unpaidLeaveFull++;
         else days.unpaidLeaveHalf++;
       } else paid.set(l.typeId, (paid.get(l.typeId) ?? 0) + h);

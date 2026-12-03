@@ -189,6 +189,8 @@ export function entitlementsOf(book: LeaveBook, e: EmployeeLite, opts: { include
   const lv = levelOfPerson(book, e);
   for (const t of book.types) {
     if (t.archived_at && !opts.includeInactive) continue;
+    // A type an HR Workspace made is usable only once the Super Workspace approved it (3 December 2026).
+    if (t.approval_state === 'pending' || t.approval_state === 'held') continue;
     const cfg = configOf(t);
     if (!genderOk(t, e) || !leaveEligible(cfg.eligibility, p) || !typeVisibleTo(t, e, lv)) continue;
     const allocation = { by_level: (t.owner_level as string | undefined) ?? (t.created_by_level as string | undefined) ?? 'super', by_name: (t.created_by_name as string | null) ?? null, created_at: t.created_at, hr_workspace_id: ownerHrWorkspace(t) };

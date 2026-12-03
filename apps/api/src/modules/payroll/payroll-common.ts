@@ -114,7 +114,8 @@ export async function lossOfPay(
   const cal = await calendarFor(tx, e.legal_entity_id, e.location_id, e.hr_workspace_id ?? null);
   const unpaid = await tx.collection('leave_types').find({ paid: false }, { projection: { name: 1 } });
   const leaves = await tx.collection<{ start_date: string; end_date: string; start_half: 'full' | 'second_half'; end_half: 'full' | 'first_half' }>('leave_requests').find({
-    employee_id: e.id, status: 'approved', leave_type_id: { $in: unpaid.map((t) => t.id) }, start_date: { $lte: to }, end_date: { $gte: from },
+    // An unpaid type, or leave that counts as unpaid (applied for on probation or with nothing assigned, 3 Dec 2026).
+    employee_id: e.id, status: 'approved', $or: [{ leave_type_id: { $in: unpaid.map((t) => t.id) } }, { unpaid: true }], start_date: { $lte: to }, end_date: { $gte: from },
   });
   for (const l of leaves) {
     const start = l.start_date < from ? from : l.start_date;

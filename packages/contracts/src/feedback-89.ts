@@ -171,6 +171,13 @@ export const leaveStatusRuleInput = z.object({
   probation: z.enum(['no_leave', 'allowed']),
   onConfirmationDays: leaveDays.nullable().default(null),
   prorate: z.boolean().default(false),
+  /**
+   * Carry forward (3 December 2026): the share of last year's unused quantity moved to the new year (0 or null: off),
+   * at most carryForwardMaxDays (null: no cap), and whether people still on probation get it. Left out: unchanged.
+   */
+  carryForwardPercent: z.number().int().min(0).max(100).nullable().optional(),
+  carryForwardMaxDays: leaveDays.nullable().optional(),
+  carryForwardProbation: z.enum(['include', 'exclude']).optional(),
 }).strict();
 export type LeaveStatusRuleInput = z.infer<typeof leaveStatusRuleInput>;
 

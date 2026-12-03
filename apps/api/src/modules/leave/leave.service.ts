@@ -5,7 +5,8 @@ import type { z } from 'zod';
 import {
   LEAVE_AUTHORITY_LABELS, LEAVE_VISIBILITY_LABELS, leaveApprovalRules, leaveCodeFrom, leaveEligibility, leaveMath, leaveRef, leaveRoutesFor, leaveTypeInput, leaveTypePolicy,
   type LeaveAuthority, type LeaveModifyInput, type LeaveQuantityInput, type LeaveRequestInput, type LeaveTypeInput, type LeaveTypeSimpleInput, type LeaveTypeUpdate,
-  type LeaveVisibility, type WorkCalendar, COMP_OFF_WINDOW_DAYS, hoursBetween, confirmationCredit, type CompOffRequestInput, type LeaveStatusRuleInput, type compOffDecisionInput, LEGACY_ROLE_LEVEL,
+  type LeaveVisibility, type WorkCalendar, COMP_OFF_WINDOW_DAYS, carryForwardDays, creditFor, creditKey, creditLabel, creditPeriod, creditPeriodBounds, creditProblem,
+  LEAVE_TYPE_APPROVAL_LABELS, LEAVE_UNPAID_LABELS, type CarryForwardRunInput, type LeaveCreditFrequency, type LeaveTypeApprovalState, type LeaveTypeDecisionInput, type LeaveUnpaidReason, hoursBetween, confirmationCredit, type CompOffRequestInput, type LeaveStatusRuleInput, type compOffDecisionInput, LEGACY_ROLE_LEVEL,
 } from '@crew/contracts';
 import type {
   holidayCalendarInput, holidayInput, leaveAdjustmentInput, leaveAdjustmentsQuery, leaveBalanceOverviewQuery, leaveHistoryQuery, leaveReportQuery,
@@ -52,7 +53,12 @@ interface RequestRow {
   modifications?: Doc[];
   approval_route?: LeaveAuthority | null;
   document_ids?: string[];
+  /** Unpaid leave (3 December 2026): its days never come off the type's balance. */
+  unpaid?: boolean | null;
 }
+
+/** Days a request takes from its type's balance (unpaid leave posts no ledger line at all: it takes nothing). */
+const balanceDays = (r: { days: string }) => String(r.days);
 
 type Level = 'super' | 'hr';
 /** Where an HR person acts from: one of their HR Workspaces, or the company's HR team (null). */
@@ -61,9 +67,45 @@ interface Authority { authority: 'hr' | 'super'; label: string; hrWorkspaceId: s
 
 const TYPE_FIELDS = {
   code: 'code', name: 'name', visibility: 'visibility', description: 'description', category: 'category', paid: 'paid', allowHalfDay: 'allow_half_day', color: 'color', kind: 'kind',
-  eligibleGender: 'eligible_gender', countsCalendarDays: 'counts_calendar_days', effectiveFrom: 'effective_from', hrAllocatable: 'hr_allocatable', monthlyCredit: 'monthly_credit',
+  eligibleGender: 'eligible_gender', countsCalendarDays: 'counts_calendar_days', effectiveFrom: 'effective_from', hrAllocatable: 'hr_allocatable',
   eligibility: 'eligibility', policy: 'policy', approval: 'approval',
 } as const;
+
+/** A type's credit rule: every month, quarter or year (monthly_credit alone on types saved before 3 December 2026). */
+export function creditRuleOf(t: Doc): { frequency: LeaveCreditFrequency | null; days: string | null; from: string | null } {
+  if (t.credit_frequency && t.credit_days) return { frequency: t.credit_frequency as LeaveCreditFrequency, days: String(t.credit_days), from: (t.credit_from as string | null) ?? null };
+  if (t.monthly_credit) return { frequency: 'monthly', days: String(t.monthly_credit), from: (t.monthly_credit_from as string | null) ?? null };
+  return { frequency: null, days: null, from: null };
+}
+
+/**
+ * The credit rule an input asks for, or undefined when it does not touch it. creditFrequency/creditDays win; the
+ * older monthlyCredit field still works and means a monthly credit.
+ */
+function creditInputOf(input: { monthlyCredit?: string | null; creditFrequency?: LeaveCreditFrequency | null; creditDays?: string | null }): { frequency: LeaveCreditFrequency | null; days: string | null } | undefined {
+  if (input.creditDays) return { frequency: input.creditFrequency ?? null, days: input.creditDays };
+  if (input.monthlyCredit) return { frequency: 'monthly', days: input.monthlyCredit };
+  // Days without a frequency are refused by checkCredit; a frequency without days, or any field cleared, is no credit.
+  if (input.creditFrequency !== undefined || input.creditDays !== undefined || input.monthlyCredit !== undefined) return { frequency: null, days: null };
+  return undefined;
+}
+
+function checkCredit(c: { frequency: LeaveCreditFrequency | null; days: string | null }) {
+  const problem = creditProblem(c.frequency, c.days);
+  if (problem) throw Errors.badRequest('invalid_credit', problem);
+}
+
+/** The stored columns of a credit rule, starting with the period it is saved in (never back-dated). */
+function creditColumns(c: { frequency: LeaveCreditFrequency | null; days: string | null }, keepFrom: string | null = null) {
+  const from = c.frequency && c.days ? keepFrom ?? creditPeriod(c.frequency, today()) : null;
+  return {
+    credit_frequency: c.days ? c.frequency : null, credit_days: c.days, credit_from: from,
+    // Kept in step for screens and exports that still read the monthly credit.
+    monthly_credit: c.frequency === 'monthly' ? c.days : null, monthly_credit_from: c.frequency === 'monthly' ? from : null,
+  };
+}
+
+const approvalStateOf = (t: Doc): LeaveTypeApprovalState => ((t.approval_state as LeaveTypeApprovalState | undefined) ?? 'approved');
 
 const iso = (d: unknown) => (d ? new Date(d as string).toISOString() : null);
 const halfLabel = (h: unknown, end: boolean) => (h === 'full' || !h ? '' : end ? ' (first half)' : ' (second half)');
@@ -240,7 +282,17 @@ export class LeaveService implements OnModuleInit {
         paid: Boolean(t.paid), allowHalfDay: Boolean(t.allow_half_day), color: t.color as string, kind: (t.kind as string | undefined) ?? 'standard',
         eligibleGender: (t.eligible_gender as string | undefined) ?? 'any', countsCalendarDays: Boolean(t.counts_calendar_days),
         effectiveFrom: (t.effective_from as string | null) ?? null, hrAllocatable: t.hr_allocatable !== false,
-        monthlyCredit: (t.monthly_credit as string | null | undefined) ?? null, monthlyCreditFrom: (t.monthly_credit_from as string | null | undefined) ?? null,
+        ...(() => {
+          const c = creditRuleOf(t);
+          return {
+            monthlyCredit: c.frequency === 'monthly' ? c.days : null, monthlyCreditFrom: c.frequency === 'monthly' ? c.from : null,
+            creditFrequency: c.frequency, creditDays: c.days, creditFrom: c.from, creditLabel: creditLabel(c.frequency, c.days),
+          };
+        })(),
+        approvalState: approvalStateOf(t), approvalLabel: LEAVE_TYPE_APPROVAL_LABELS[approvalStateOf(t)], approvalComment: (t.approval_comment as string | null | undefined) ?? null,
+        approvalDecidedBy: (t.approval_decided_by_name as string | null | undefined) ?? null, approvalDecidedAt: iso(t.approval_decided_at),
+        /** The Super Workspace decides a type an HR Workspace created: approve it, or put it on hold. */
+        canDecide: superLevel && approvalStateOf(t) !== 'approved',
         active: !t.archived_at, archivedAt: t.archived_at ?? null, deactivatedReason: (t.deactivated_reason as string | null) ?? null,
         version: (t.version as number | undefined) ?? 1,
         eligibility: cfg.eligibility, policy: cfg.policy, approval: cfg.approval,
@@ -350,6 +402,7 @@ export class LeaveService implements OnModuleInit {
     return {
       code: t.code, name: t.name, description: t.description ?? null, category: t.category, paid: t.paid, allowHalfDay: t.allow_half_day, color: t.color, kind: t.kind,
       eligibleGender: t.eligible_gender, countsCalendarDays: t.counts_calendar_days, effectiveFrom: t.effective_from ?? null, hrAllocatable: t.hr_allocatable, monthlyCredit: t.monthly_credit ?? null,
+      creditFrequency: t.credit_frequency ?? null, creditDays: t.credit_days ?? null, approvalState: approvalStateOf(t),
       eligibility: t.eligibility, policy: t.policy, approval: t.approval, active: !t.archived_at,
     };
   }
@@ -372,10 +425,14 @@ export class LeaveService implements OnModuleInit {
   }
 
   private async insertType(tx: TenantTx, input: LeaveTypeInput, by: { level: 'super' | 'hr' | 'system'; membershipId: string | null; name: string | null; hrWorkspaceId?: string | null }, note?: string) {
+    const credit = creditInputOf(input) ?? { frequency: null, days: null };
+    checkCredit(credit);
     const row = await tx.collection('leave_types').insert({
       code: input.code, visibility: input.visibility, owner_level: by.level === 'hr' ? 'hr' : 'super', owner_hr_workspace_id: by.level === 'hr' ? by.hrWorkspaceId ?? null : null, name: input.name, description: input.description ?? null, category: input.category, paid: input.paid, allow_half_day: input.allowHalfDay,
       color: input.color, kind: input.kind, eligible_gender: input.eligibleGender, counts_calendar_days: input.countsCalendarDays, effective_from: input.effectiveFrom,
-      hr_allocatable: input.hrAllocatable, monthly_credit: input.monthlyCredit ?? null, monthly_credit_from: input.monthlyCredit ? today().slice(0, 7) : null,
+      hr_allocatable: input.hrAllocatable, ...creditColumns(credit),
+      // 3 December 2026 (item 9): a type an HR Workspace creates waits for the Super Workspace to approve it.
+      approval_state: by.level === 'hr' ? 'pending' : 'approved',
       eligibility: input.eligibility, policy: input.policy, approval: input.approval, version: 1,
       ...(input.active ? {} : { archived_at: new Date(), deactivated_reason: 'Created inactive' }),
       created_by_level: by.level, created_by_membership_id: by.membershipId, created_by_name: by.name,
@@ -405,6 +462,7 @@ export class LeaveService implements OnModuleInit {
           code: await this.codeFor(tx, input.name, (input as LeaveTypeSimpleInput).code || undefined), name: input.name, description: input.description,
           visibility: input.visibility, active: 'status' in input ? input.status !== 'inactive' : (input as LeaveTypeInput).active ?? true,
           paid: input.paid ?? true, monthlyCredit: input.monthlyCredit ?? null, category: input.paid === false ? 'unpaid' : 'general',
+          creditFrequency: (input as LeaveTypeSimpleInput).creditFrequency ?? null, creditDays: (input as LeaveTypeSimpleInput).creditDays ?? null,
         })
         : (input as LeaveTypeInput);
       let hrWorkspaceId: string | null = null;
@@ -419,6 +477,7 @@ export class LeaveService implements OnModuleInit {
         await this.checkHrVisibility(tx, full.visibility);
       } else await this.checkRefs(tx, full);
       const row = await this.insertType(tx, full, { level: level === 'super' ? 'super' : 'hr', membershipId: actor.membershipId, name: await this.actorName(tx), hrWorkspaceId });
+      if (level !== 'super') await this.askSuperToApprove(tx, row, 'created');
       const [view] = await this.typeViews(tx, [row]);
       return view!;
     });
@@ -453,7 +512,7 @@ export class LeaveService implements OnModuleInit {
       const { t, level } = await this.manageable(tx, id);
       if (level !== 'super') {
         // An HR Workspace changes the name, description and code of its own types; visibility with its own permission.
-        const extra = Object.keys(input).filter((k) => !['name', 'description', 'code', 'visibility', 'paid', 'monthlyCredit', 'version', 'note'].includes(k));
+        const extra = Object.keys(input).filter((k) => !['name', 'description', 'code', 'visibility', 'paid', 'monthlyCredit', 'creditFrequency', 'creditDays', 'version', 'note'].includes(k));
         if (extra.length) throw Errors.forbidden('Only the Super Workspace sets leave policies');
         if (input.visibility !== undefined) {
           await this.authz.require('leavetypes:visibility', undefined, tx);
@@ -474,8 +533,19 @@ export class LeaveService implements OnModuleInit {
         set[col] = v;
         changes[k] = { from: before, to: v };
       }
-      // Monthly credits start with the month they are switched on (never back-dated).
-      if ('monthly_credit' in set) set.monthly_credit_from = set.monthly_credit ? (t.monthly_credit && t.monthly_credit_from ? t.monthly_credit_from : today().slice(0, 7)) : null;
+      // Credits (every month, quarter or year) start with the period they are switched on in (never back-dated).
+      const credit = creditInputOf(input);
+      if (credit) {
+        checkCredit(credit);
+        const before = creditRuleOf(t);
+        if (before.frequency !== credit.frequency || Number(before.days ?? 0) !== Number(credit.days ?? 0)) {
+          Object.assign(set, creditColumns(credit, before.frequency === credit.frequency ? before.from : null));
+          changes.credit = { from: creditLabel(before.frequency, before.days), to: creditLabel(credit.frequency, credit.days) };
+        }
+      }
+      // An HR Workspace changing a type the Super Workspace put on hold sends it back for approval.
+      const resubmit = level !== 'super' && approvalStateOf(t) === 'held' && Object.keys(set).length > 0;
+      if (resubmit) set.approval_state = 'pending';
       if (!Object.keys(set).length) {
         const [view] = await this.typeViews(tx, [t]);
         return view!;
@@ -488,6 +558,7 @@ export class LeaveService implements OnModuleInit {
         leave_type_id: id, version: version + 1, action: 'updated', by_level: level, by_membership_id: actor.membershipId, by_name: name, changes, snapshot: this.snapshot(saved), note: input.note ?? null,
       });
       await this.audit.record(tx, { action: 'leave_type.updated', resourceType: 'leave_type', resourceId: id, changes, metadata: { version: version + 1, byName: name, level } });
+      if (resubmit) await this.askSuperToApprove(tx, saved, 'resubmitted');
       const [view] = await this.typeViews(tx, [saved]);
       return view!;
     });
@@ -512,6 +583,70 @@ export class LeaveService implements OnModuleInit {
       await this.audit.record(tx, { action: active ? 'leave_type.activated' : 'leave_type.deactivated', resourceType: 'leave_type', resourceId: id, metadata: { reason, byName: name } });
       const [view] = await this.typeViews(tx, [saved]);
       return view!;
+    });
+  }
+
+  // ---------------------------------------------------------------------------------------------------------
+  // Super Workspace approval of leave types made by an HR Workspace (3 December 2026, item 9)
+  // ---------------------------------------------------------------------------------------------------------
+
+  /** Super Workspace administrators (membership ids), who decide leave types an HR Workspace made. */
+  private async superMembers(tx: TenantTx): Promise<string[]> {
+    const role = await tx.collection('roles').findOne({ key: 'super_workspace', is_system: true }, { projection: { id: 1 } });
+    if (!role) return [];
+    const ids = await tx.collection('role_assignments').distinct<string>('membership_id', { role_id: role.id });
+    return ids.length ? tx.collection('memberships').distinct<string>('id', { id: { $in: ids }, status: 'active' }) : [];
+  }
+
+  private async askSuperToApprove(tx: TenantTx, t: Doc, why: 'created' | 'resubmitted') {
+    const hr = ownerHrWorkspace(t);
+    const hrName = hr ? (await tx.collection('hr_workspaces').findOne({ id: hr }, { projection: { name: 1 } }))?.name as string | undefined : undefined;
+    await this.notifications.notify(tx, {
+      membershipIds: await this.superMembers(tx), kind: 'leave.type_approval',
+      title: `${why === 'created' ? 'New' : 'Changed'} leave type waiting for your approval: ${t.name as string}`,
+      body: `${hrName ? `HR Workspace ${hrName}` : 'The company HR team'} ${why === 'created' ? 'created' : 'changed'} ${t.name as string} (${t.code as string}). Nobody can apply for it or be given days of it until you approve it.`,
+      link: '/leave/manage?tab=types',
+    });
+  }
+
+  /**
+   * The Super Workspace approves a leave type an HR Workspace created (it can be used from now on), or puts it on
+   * hold with a reason (it stays unusable; HR sees why and can change it, which sends it back for approval).
+   */
+  decideType(id: string, input: LeaveTypeDecisionInput) {
+    const actor = requestContext.tenantActor();
+    return this.db.tenant(async (tx) => {
+      const s = await this.authz.subject(tx);
+      if (this.levelOf(s) !== 'super') throw Errors.forbidden('Only the Super Workspace approves leave types');
+      await tx.collection('leave_types').lock({ id });
+      const t = await tx.collection('leave_types').findOne({ id });
+      if (!t) throw Errors.notFound('Leave type');
+      const state = approvalStateOf(t);
+      if (state === 'approved') throw Errors.conflict('already_approved', `${t.name as string} is already approved`);
+      if (input.decision === 'hold' && state === 'held') throw Errors.conflict('already_held', `${t.name as string} is already on hold`);
+      const name = await this.actorName(tx);
+      const version = ((t.version as number | undefined) ?? 1) + 1;
+      const to: LeaveTypeApprovalState = input.decision === 'approve' ? 'approved' : 'held';
+      await tx.collection('leave_types').updateOne({ id }, { $set: {
+        approval_state: to, approval_comment: input.comment || null, approval_decided_by_name: name, approval_decided_at: new Date(), version,
+        updated_by_level: 'super', updated_by_membership_id: actor.membershipId, updated_by_name: name,
+      } });
+      const saved = (await tx.collection('leave_types').findOne({ id }))!;
+      await tx.collection('leave_type_versions').insert({
+        leave_type_id: id, version, action: 'updated', by_level: 'super', by_membership_id: actor.membershipId, by_name: name,
+        changes: { approval: { from: state, to } }, snapshot: this.snapshot(saved),
+        note: to === 'approved' ? `Approved by the Super Workspace${input.comment ? `: ${input.comment}` : ''}` : `Put on hold: ${input.comment}`,
+      });
+      await this.audit.record(tx, { action: to === 'approved' ? 'leave_type.approved' : 'leave_type.held', resourceType: 'leave_type', resourceId: id, changes: { approval: { from: state, to } }, metadata: { comment: input.comment || null, byName: name } });
+      if (t.created_by_membership_id) {
+        await this.notifications.notify(tx, {
+          membershipIds: [t.created_by_membership_id], kind: 'leave.type_decided',
+          title: to === 'approved' ? `${t.name as string} was approved: people can use it now` : `${t.name as string} is on hold`,
+          body: to === 'approved' ? (input.comment || 'The Super Workspace approved your leave type.') : `The Super Workspace put it on hold: ${input.comment}. Change it to send it for approval again.`,
+          link: '/leave/manage?tab=types',
+        });
+      }
+      return (await this.typeViews(tx, [saved]))[0]!;
     });
   }
 
@@ -739,7 +874,8 @@ export class LeaveService implements OnModuleInit {
     const b = book ?? (await loadBook(tx));
     const held = entitlementsOf(b, e);
     const manual = await tx.collection('leave_ledger').find({ employee_id: e.id, leave_year: year, kind: 'adjustment' }, { projection: { leave_type_id: 1, quantity: 1 } });
-    const reqs = await tx.collection('leave_requests').find({ employee_id: e.id, status: { $in: ['pending', 'approved'] }, start_date: { $gte: `${year}-01-01`, $lte: `${year}-12-31` } }, { projection: { leave_type_id: 1, days: 1, status: 1, start_date: 1 } });
+    // Unpaid leave (probation, nothing assigned) never comes off a balance (3 December 2026).
+    const reqs = await tx.collection('leave_requests').find({ employee_id: e.id, status: { $in: ['pending', 'approved'] }, unpaid: { $ne: true }, start_date: { $gte: `${year}-01-01`, $lte: `${year}-12-31` } }, { projection: { leave_type_id: 1, days: 1, status: 1, start_date: 1 } });
     const out = [];
     for (const [typeId, ent] of held) {
       const t = ent.type;
@@ -911,9 +1047,9 @@ export class LeaveService implements OnModuleInit {
     if (e.status === 'exited') throw Errors.badRequest('employee_exited', 'This person has left');
     if (input.startDate < e.date_of_joining) throw Errors.badRequest('before_joining', 'Leave cannot start before the joining date');
     if (e.last_working_day && input.endDate > e.last_working_day) throw Errors.badRequest('after_exit', 'Leave cannot end after the last working day');
-    if (e.status === 'probation' && !p.availableDuringProbation) throw Errors.badRequest('not_during_probation', `${type.name} is available after probation`);
-    // The employment-status rule (issue #89): no leave of this type while on probation.
-    if (e.status === 'probation' && (await tx.collection('leave_status_rules').exists({ leave_type_id: type.id, probation: 'no_leave' }))) throw Errors.badRequest('not_during_probation', `${type.name} is available once you are confirmed (not during probation)`);
+    // 3 December 2026 (item 17): a type not given during probation (its policy, or the employment-status rule of issue
+    // #89) can still be applied for, and then counts as unpaid leave in attendance and payroll.
+    const onProbationUnpaid = e.status === 'probation' && (!p.availableDuringProbation || (await tx.collection('leave_status_rules').exists({ leave_type_id: type.id, probation: 'no_leave' })));
 
     const cal = await this.calendarFor(tx, e);
     let daysH = countLeaveDays(input, type.counts_calendar_days ? { weeklyOffs: [], holidays: new Set() } : cal);
@@ -946,6 +1082,10 @@ export class LeaveService implements OnModuleInit {
     const approvedBack = replacing && replacing.status === 'approved' && replacing.leave_type_id === type.id && yearOf(replacing.start_date) === yearOf(input.startDate) ? toH(replacing.days) : 0;
     const availableH = (balance?.available ? toH(balance.available) : 0) + giveBack + approvedBack;
     const afterH = availableH - daysH;
+    // Unpaid leave (item 17): applied for on probation where the type is not given then, or with no quantity assigned.
+    // Work from home and optional holidays are not time off, and an unpaid type is unpaid anyway.
+    const countsAsTimeOff = type.kind !== 'wfh' && type.kind !== 'optional_holiday';
+    const unpaidReason: LeaveUnpaidReason | null = !type.paid || !countsAsTimeOff ? null : onProbationUnpaid ? 'probation' : !tracked ? 'not_assigned' : null;
 
     // Documents.
     const docs = p.documents;
@@ -970,13 +1110,15 @@ export class LeaveService implements OnModuleInit {
     } else route = allowed[0]!;
     const holidays = [...cal.holidays].filter((d) => d >= input.startDate && d <= input.endDate).sort();
     return {
-      type, ent, daysH, route, opts, docsRequired,
+      type, ent, daysH, route, opts, docsRequired, unpaidReason,
       view: {
         leaveTypeId: type.id as string, leaveTypeName: type.name as string,
-        days: fromH(daysH), tracked, available: tracked ? fromH(availableH) : null, balanceAfter: tracked ? fromH(afterH) : null,
+        days: fromH(daysH), tracked, available: tracked && !unpaidReason ? fromH(availableH) : null, balanceAfter: tracked && !unpaidReason ? fromH(afterH) : null,
+        unpaid: Boolean(unpaidReason) || !type.paid, unpaidReason, unpaidLabel: unpaidReason ? LEAVE_UNPAID_LABELS[unpaidReason] : null,
         holidaysInRange: holidays, calendarId: cal.id,
         warnings: [
-          ...(tracked && afterH < 0 ? [`This is more than the ${fromH(availableH)} days of ${type.name} you have left; HR Workspace sees this when it reviews.`] : []),
+          ...(unpaidReason ? [`${LEAVE_UNPAID_LABELS[unpaidReason]}. It is marked as unpaid leave (LWP) in attendance and payroll.`] : []),
+          ...(tracked && !unpaidReason && afterH < 0 ? [`This is more than the ${fromH(availableH)} days of ${type.name} you have left; HR Workspace sees this when it reviews.`] : []),
           ...(docsRequired && !documentIds.length ? [`Attach a supporting document${docs.note ? `: ${docs.note}` : ''}.`] : []),
         ],
         documents: { mode: docs.mode, required: docsRequired, note: docs.note },
@@ -1040,6 +1182,7 @@ export class LeaveService implements OnModuleInit {
         approval_route: looped ? null : ev.route, approval_order: !looped && ev.route === 'both' ? ev.opts.order : null, policy_version: (type.version as number | undefined) ?? 1,
         policy_snapshot: { code: type.code, name: type.name, policy: ev.ent.policy, approval: ev.ent.approval, annualEntitlement: ev.ent.annualEntitlement, reviewers: ev.view.reviewers },
         document_ids: input.documentIds ?? [], hr_workspace_id: e.hr_workspace_id,
+        ...(ev.unpaidReason ? { unpaid: true, unpaid_reason: ev.unpaidReason } : {}),
         reviewer_hr_workspace_id: !looped && ev.route !== 'super' ? ev.opts.authorities.hr?.hrWorkspaceId ?? null : null,
         reviewer_hr_company: !looped && ev.route !== 'super' ? Boolean(ev.opts.authorities.hr?.company) : false,
         ...(looped ? { staff_request_id: looped.staffRequestId, application_form: looped.form } : {}),
@@ -1052,8 +1195,8 @@ export class LeaveService implements OnModuleInit {
         const approvalId = await this.approvals.start(tx, {
           resourceType: 'leave_request', resourceId: row.id, subjectEmployeeId: e.id,
           steps: this.stepsFor(ev.route, ev),
-          summary: `${e.name}: ${type.name}, ${range(input.startDate, input.endDate)} (${fromH(ev.daysH)} days), to ${LEAVE_AUTHORITY_LABELS[ev.route]}${input.reason ? `. "${input.reason}"` : ''}${sameDay ? ` ${sameDay}` : ''}`,
-          meta: { leaveTypeCode: type.code, leaveTypeName: type.name, paid: Boolean(type.paid), halfDay: input.startHalf !== 'full' || input.endHalf !== 'full' },
+          summary: `${e.name}: ${type.name}${ev.unpaidReason ? ' (unpaid)' : ''}, ${range(input.startDate, input.endDate)} (${fromH(ev.daysH)} days), to ${LEAVE_AUTHORITY_LABELS[ev.route]}${input.reason ? `. "${input.reason}"` : ''}${sameDay ? ` ${sameDay}` : ''}`,
+          meta: { leaveTypeCode: type.code, leaveTypeName: type.name, paid: Boolean(type.paid) && !ev.unpaidReason, halfDay: input.startHalf !== 'full' || input.endHalf !== 'full' },
         });
         await tx.collection('leave_requests').updateOne({ id: row.id }, { $set: { approval_request_id: approvalId } });
       }
@@ -1073,8 +1216,8 @@ export class LeaveService implements OnModuleInit {
     const r = await tx.collection<RequestRow>('leave_requests').findOne({ id: req.resource_id });
     if (!r || !(await tx.collection('leave_requests').updateOne({ id: r.id, status: 'pending' }, { $set: { status: 'approved', decided_at: new Date() } }))) return;
     if (r.replaces_request_id) await this.retire(tx, r.replaces_request_id, r.id);
-    await tx.collection('leave_ledger').insert({
-      employee_id: r.employee_id, leave_type_id: r.leave_type_id, leave_year: yearOf(r.start_date), kind: 'taken', quantity: fromH(-toH(r.days)),
+    if (!r.unpaid) await tx.collection('leave_ledger').insert({
+      employee_id: r.employee_id, leave_type_id: r.leave_type_id, leave_year: yearOf(r.start_date), kind: 'taken', quantity: fromH(-toH(balanceDays(r))),
       effective_on: r.start_date, leave_request_id: r.id, created_by: requestContext.get()?.actor?.kind === 'user' ? requestContext.tenantActor().userId : null,
     });
     await this.audit.record(tx, { action: 'leave_request.approved', resourceType: 'leave_request', resourceId: r.id, metadata: { days: r.days, comment: req.comment ?? null } });
@@ -1112,8 +1255,8 @@ export class LeaveService implements OnModuleInit {
     if (!r || !(await tx.collection('leave_requests').updateOne({ id: leaveId, status: 'approved' }, { $set: { status: 'cancelled', cancelled_at: new Date(), cancel_reason: reason } }))) {
       throw Errors.conflict('invalid_state', 'This leave is no longer approved');
     }
-    await tx.collection('leave_ledger').insert({
-      employee_id: r.employee_id, leave_type_id: r.leave_type_id, leave_year: yearOf(r.start_date), kind: 'reversal', quantity: r.days,
+    if (!r.unpaid) await tx.collection('leave_ledger').insert({
+      employee_id: r.employee_id, leave_type_id: r.leave_type_id, leave_year: yearOf(r.start_date), kind: 'reversal', quantity: balanceDays(r),
       effective_on: r.start_date, leave_request_id: leaveId, note: reason, created_by: requestContext.tenantActor().userId,
     });
     await this.discipline.onLeaveClosed(tx, leaveId, 'cancelled');
@@ -1157,8 +1300,8 @@ export class LeaveService implements OnModuleInit {
         if (change.approval_request_id) await this.approvals.cancel(tx, change.approval_request_id);
       }
       if (r.status === 'approved') {
-        await tx.collection('leave_ledger').insert({
-          employee_id: r.employee_id, leave_type_id: r.leave_type_id, leave_year: yearOf(r.start_date), kind: 'reversal', quantity: r.days,
+        if (!r.unpaid) await tx.collection('leave_ledger').insert({
+          employee_id: r.employee_id, leave_type_id: r.leave_type_id, leave_year: yearOf(r.start_date), kind: 'reversal', quantity: balanceDays(r),
           effective_on: r.start_date, leave_request_id: id, note: reason ?? 'Cancelled', created_by: actor.userId,
         });
         await this.attendance.recomputeFor(tx, r.employee_id, r.start_date, r.end_date);
@@ -1233,7 +1376,7 @@ export class LeaveService implements OnModuleInit {
       })) throw Errors.conflict('overlapping_leave', 'There is already another pending or approved request on these dates');
       const type = ev.type;
       const oldType = (await tx.collection('leave_types').findOne({ id: r.leave_type_id }))!;
-      const meta = { leaveTypeCode: type.code, leaveTypeName: type.name, paid: Boolean(type.paid), halfDay: input.startHalf !== 'full' || input.endHalf !== 'full' };
+      const meta = { leaveTypeCode: type.code, leaveTypeName: type.name, paid: Boolean(type.paid) && !ev.unpaidReason, halfDay: input.startHalf !== 'full' || input.endHalf !== 'full' };
       const days = fromH(ev.daysH);
       const changes = { leaveTypeId: input.leaveTypeId, startDate: input.startDate, endDate: input.endDate, days, route: ev.route };
       const before = { leaveTypeId: r.leave_type_id, startDate: r.start_date, endDate: r.end_date, days: r.days, route: r.approval_route ?? null };
@@ -1242,6 +1385,7 @@ export class LeaveService implements OnModuleInit {
         policy_snapshot: { code: type.code, name: type.name, policy: ev.ent.policy, approval: ev.ent.approval, annualEntitlement: ev.ent.annualEntitlement, reviewers: ev.view.reviewers },
         reviewer_hr_workspace_id: ev.route !== 'super' ? ev.opts.authorities.hr?.hrWorkspaceId ?? null : null, reviewer_hr_company: ev.route !== 'super' ? Boolean(ev.opts.authorities.hr?.company) : false,
         document_ids: wanted.documentIds,
+        unpaid: ev.unpaidReason ? true : null, unpaid_reason: ev.unpaidReason,
       };
       if (r.status === 'pending') {
         if (r.approval_request_id) await this.approvals.cancel(tx, r.approval_request_id);
@@ -1302,8 +1446,8 @@ export class LeaveService implements OnModuleInit {
   private async retire(tx: TenantTx, id: string, by: string) {
     const o = await tx.collection<RequestRow>('leave_requests').findOne({ id });
     if (!o || !(await tx.collection('leave_requests').updateOne({ id, status: 'approved' }, { $set: { status: 'cancelled', cancelled_at: new Date(), cancel_reason: 'Replaced by an approved change' } }))) return;
-    await tx.collection('leave_ledger').insert({
-      employee_id: o.employee_id, leave_type_id: o.leave_type_id, leave_year: yearOf(o.start_date), kind: 'reversal', quantity: o.days,
+    if (!o.unpaid) await tx.collection('leave_ledger').insert({
+      employee_id: o.employee_id, leave_type_id: o.leave_type_id, leave_year: yearOf(o.start_date), kind: 'reversal', quantity: balanceDays(o),
       effective_on: o.start_date, leave_request_id: id, note: 'Replaced by an approved change', created_by: requestContext.tenantActor().userId,
     });
     await this.attendance.recomputeFor(tx, o.employee_id, o.start_date, o.end_date);
@@ -1411,6 +1555,7 @@ export class LeaveService implements OnModuleInit {
           hrWorkspaceId: (r.hr_workspace_id as string | null) ?? null, hrWorkspaceName: r.hr_workspace_id ? hrNames.get(r.hr_workspace_id) ?? null : null,
           leaveTypeId: r.leave_type_id as string, leaveTypeName: t.name as string, leaveTypeCode: t.code as string, leaveTypeKind: (t.kind as string | undefined) ?? 'standard',
           leaveTypeActive: !t.archived_at, color: t.color as string,
+          paid: t.paid !== false && !r.unpaid, unpaidReason: (r.unpaid_reason as LeaveUnpaidReason | null | undefined) ?? null,
           startDate: r.start_date as string, endDate: r.end_date as string, startHalf: r.start_half, endHalf: r.end_half, days: r.days as string, reason: r.reason ?? null,
           status: r.status as string, approvalId: (r.approval_request_id as string | null) ?? null,
           approvalRoute: (r.approval_route as LeaveAuthority | null) ?? null, approvalRouteLabel: r.approval_route ? LEAVE_AUTHORITY_LABELS[r.approval_route as LeaveAuthority] : r.staff_request_id ? 'The people looped into the request' : 'Earlier approval chain',
@@ -1692,7 +1837,7 @@ export class LeaveService implements OnModuleInit {
       const ids = people.map((p) => p.id);
       const book = await loadBook(tx);
       const ledger = await tx.collection('leave_ledger').find({ employee_id: { $in: ids }, leave_year: year }, { projection: { employee_id: 1, leave_type_id: 1, kind: 1, quantity: 1 } });
-      const open = await tx.collection('leave_requests').find({ employee_id: { $in: ids }, status: 'pending', start_date: { $gte: `${year}-01-01`, $lte: `${year}-12-31` } }, { projection: { employee_id: 1, leave_type_id: 1, days: 1 } });
+      const open = await tx.collection('leave_requests').find({ employee_id: { $in: ids }, status: 'pending', unpaid: { $ne: true }, start_date: { $gte: `${year}-01-01`, $lte: `${year}-12-31` } }, { projection: { employee_id: 1, leave_type_id: 1, days: 1 } });
       const departments = await fieldById(tx, 'departments', people.map((p) => p.department_id));
       const sums = new Map<string, number>();
       // Only typed quantities ('adjustment') and leave taken or given back count; old automatic lines are history.
@@ -1750,11 +1895,12 @@ export class LeaveService implements OnModuleInit {
   }
 
   /**
-   * The hourly leave job: escalation of applications waiting too long. It credits nothing: automatic accruals, carry
-   * forward and lapses were removed on 2026-11-23 (quantities are entered by hand).
+   * The hourly leave job: credits set on leave types (every month, quarter or year), carry forward into the new year
+   * where a leave rule asks for it, and escalation of applications waiting too long.
    */
   async runScheduled(tx: TenantTx, asOf: string): Promise<number> {
-    const posted = await this.creditMonthly(tx, asOf);
+    const posted = await this.creditPeriodic(tx, asOf);
+    await this.carryForwardIn(tx, { toYear: yearOf(asOf), automatic: true });
     const pending = await tx.collection('leave_requests').find({ status: 'pending', approval_request_id: { $ne: null }, 'policy_snapshot.approval.escalation.enabled': true });
     const now = Date.now();
     for (const r of pending) {
@@ -1766,30 +1912,40 @@ export class LeaveService implements OnModuleInit {
   }
 
   /**
-   * Monthly credit (issue #83, opt-in per leave type): on the first run of each month, everyone who can use the type
-   * and works here that month gets the type's monthly days as an adjustment line. Keyed per person, type and month
-   * (accrual_key MONTH<yyyy-mm>), so running again never credits twice; months before it was switched on are skipped.
+   * Leave credit every month, quarter or year (issue #83 monthly; quarterly and yearly from 3 December 2026), opt-in
+   * per leave type. On the first run of each period, everyone who can use the type and works here gets the type's days
+   * as an adjustment line. Someone who joins during a quarter or year gets the share of the months left (counting the
+   * month they join) once they are here. Keyed per person, type and period (MONTH2026-12, QTR2026-Q4, YEAR2026), so
+   * running again never credits twice; periods before the credit was switched on are skipped. People on probation
+   * get nothing of a type the leave rules keep from probation.
    */
-  async creditMonthly(tx: TenantTx, asOf: string): Promise<number> {
-    const types = await tx.collection('leave_types').find({ archived_at: null, monthly_credit: { $nin: [null, ''] } });
+  async creditPeriodic(tx: TenantTx, asOf: string): Promise<number> {
+    const types = (await tx.collection('leave_types').find({ archived_at: null, $or: [{ credit_days: { $nin: [null, ''] } }, { monthly_credit: { $nin: [null, ''] } }] }))
+      .filter((t) => approvalStateOf(t) === 'approved');
     if (!types.length) return 0;
-    const month = asOf.slice(0, 7);
-    const monthStart = `${month}-01`;
     const book = await loadBook(tx);
     const people = await loadPeople(tx, { status: { $ne: 'exited' }, date_of_joining: { $lte: asOf } });
     let posted = 0;
     const noProbation = new Set(await tx.collection('leave_status_rules').distinct<string>('leave_type_id', { probation: 'no_leave' }));
     for (const t of types) {
-      if (t.monthly_credit_from && month < (t.monthly_credit_from as string)) continue;
-      const key = `MONTH${month}`;
+      const rule = creditRuleOf(t);
+      if (!rule.frequency || !rule.days) continue;
+      const period = creditPeriod(rule.frequency, asOf);
+      if (rule.from && period < rule.from) continue;
+      const { start } = creditPeriodBounds(rule.frequency, asOf);
+      const key = creditKey(rule.frequency, period);
       const done = new Set(await tx.collection('leave_ledger').distinct<string>('employee_id', { leave_type_id: t.id, accrual_key: key }));
+      const every = rule.frequency === 'monthly' ? 'month' : rule.frequency === 'quarterly' ? 'quarter' : 'year';
       for (const e of people) {
         if (done.has(e.id) || !entitlementsOf(book, e).has(t.id as string)) continue;
         if (e.status === 'probation' && noProbation.has(t.id as string)) continue;
-        if (e.last_working_day && e.last_working_day < monthStart) continue;
+        if (e.last_working_day && e.last_working_day < start) continue;
+        const days = creditFor(rule.frequency, rule.days, e.date_of_joining, asOf);
+        if (Number(days) <= 0) continue;
         await tx.collection('leave_ledger').insert({
-          employee_id: e.id, leave_type_id: t.id, leave_year: yearOf(asOf), kind: 'adjustment', quantity: fromH(toH(String(t.monthly_credit))), effective_on: monthStart < e.date_of_joining ? e.date_of_joining : monthStart,
-          accrual_key: key, note: `Monthly credit: ${t.monthly_credit as string} days of ${t.name as string} for ${month}`, created_by: null,
+          employee_id: e.id, leave_type_id: t.id, leave_year: yearOf(asOf), kind: 'adjustment', quantity: fromH(toH(days)), effective_on: start < e.date_of_joining ? e.date_of_joining : start,
+          accrual_key: key, note: `${rule.frequency === 'monthly' ? 'Monthly' : rule.frequency === 'quarterly' ? 'Quarterly' : 'Yearly'} credit: ${days.replace(/\.00$/, '')} days of ${t.name as string} for the ${every} ${period}${Number(days) < Number(rule.days) ? ' (share of the months left after joining)' : ''}`,
+          created_by: null,
         });
         posted++;
       }
@@ -1830,7 +1986,7 @@ export class LeaveService implements OnModuleInit {
       const visibleTypes = new Set((await this.listTypesIn(tx, false)).map((t) => t.id as string));
       const ids = people.map((p) => p.id);
       const manual = await tx.collection('leave_ledger').find({ employee_id: { $in: ids }, leave_year: year, kind: 'adjustment' }, { projection: { employee_id: 1, leave_type_id: 1, quantity: 1 } });
-      const used = await tx.collection('leave_requests').find({ employee_id: { $in: ids }, status: 'approved', start_date: { $gte: `${year}-01-01`, $lte: `${year}-12-31` } }, { projection: { employee_id: 1, leave_type_id: 1, days: 1 } });
+      const used = await tx.collection('leave_requests').find({ employee_id: { $in: ids }, status: 'approved', unpaid: { $ne: true }, start_date: { $gte: `${year}-01-01`, $lte: `${year}-12-31` } }, { projection: { employee_id: 1, leave_type_id: 1, days: 1 } });
       const departments = await fieldById(tx, 'departments', people.map((p) => p.department_id));
       const hrNames = await fieldById(tx, 'hr_workspaces', people.map((p) => p.hr_workspace_id));
       const shown = new Set<string>();
@@ -1911,6 +2067,11 @@ export class LeaveService implements OnModuleInit {
           leaveTypeId: t.id as string, code: t.code as string, name: t.name as string, kind: (t.kind as string | undefined) ?? 'standard',
           probation: ((r?.probation as string | undefined) ?? (configOf(t).policy.availableDuringProbation ? 'allowed' : 'no_leave')) as 'allowed' | 'no_leave',
           onConfirmationDays: r?.on_confirmation_days != null ? String(r.on_confirmation_days) : null, prorate: !!r?.prorate, updatedAt: iso(r?.updated_at),
+          carryForwardPercent: r?.carry_forward_percent ? Number(r.carry_forward_percent) : null,
+          carryForwardMaxDays: r?.carry_forward_max_days != null ? String(Number(r.carry_forward_max_days)) : null,
+          carryForwardProbation: ((r?.carry_forward_probation as string | undefined) ?? 'exclude') as 'include' | 'exclude',
+          carryForwardFromYear: (r?.carry_forward_from_year as number | null | undefined) ?? null,
+          approvalState: approvalStateOf(t),
         };
       });
     });
@@ -1925,14 +2086,33 @@ export class LeaveService implements OnModuleInit {
       const t = await tx.collection('leave_types').findOne({ id: leaveTypeId, archived_at: null });
       if (!t || !visible.has(t.id)) throw Errors.notFound('Leave type');
       const before = await tx.collection('leave_status_rules').findOne({ leave_type_id: leaveTypeId });
-      const row = { probation: input.probation, on_confirmation_days: input.onConfirmationDays, prorate: input.prorate, updated_by_membership_id: s.membershipId };
+      const row: Doc = { probation: input.probation, on_confirmation_days: input.onConfirmationDays, prorate: input.prorate, updated_by_membership_id: s.membershipId };
+      // Carry forward (3 December 2026, item 11): left out of the body means unchanged.
+      const carryChanges: Record<string, { from: unknown; to: unknown }> = {};
+      if (input.carryForwardPercent !== undefined) {
+        const pct = input.carryForwardPercent || null;
+        row.carry_forward_percent = pct;
+        // Switched on now: the first automatic carry is into next year (last year's days can be carried now with
+        // "Carry forward now"). Kept while it stays on.
+        row.carry_forward_from_year = pct ? (before?.carry_forward_percent ? before.carry_forward_from_year ?? yearOf(today()) + 1 : yearOf(today()) + 1) : null;
+        if ((before?.carry_forward_percent ?? null) !== pct) carryChanges.carryForwardPercent = { from: before?.carry_forward_percent ?? null, to: pct };
+      }
+      if (input.carryForwardMaxDays !== undefined) {
+        row.carry_forward_max_days = input.carryForwardMaxDays;
+        const was = before?.carry_forward_max_days != null ? String(Number(before.carry_forward_max_days)) : null;
+        if (was !== (input.carryForwardMaxDays === null ? null : String(Number(input.carryForwardMaxDays)))) carryChanges.carryForwardMaxDays = { from: was, to: input.carryForwardMaxDays };
+      }
+      if (input.carryForwardProbation !== undefined) {
+        row.carry_forward_probation = input.carryForwardProbation;
+        if ((before?.carry_forward_probation ?? 'exclude') !== input.carryForwardProbation) carryChanges.carryForwardProbation = { from: before?.carry_forward_probation ?? 'exclude', to: input.carryForwardProbation };
+      }
       if (before) await tx.collection('leave_status_rules').updateOne({ id: before.id }, { $set: row });
       else await tx.collection('leave_status_rules').insert({ leave_type_id: leaveTypeId, ...row });
       await this.audit.record(tx, {
         action: 'leave_status_rule.changed', resourceType: 'leave_type', resourceId: leaveTypeId,
-        changes: { probation: { from: before?.probation ?? null, to: input.probation }, onConfirmationDays: { from: before?.on_confirmation_days != null ? String(before.on_confirmation_days) : null, to: input.onConfirmationDays }, prorate: { from: before?.prorate ?? null, to: input.prorate } },
+        changes: { probation: { from: before?.probation ?? null, to: input.probation }, onConfirmationDays: { from: before?.on_confirmation_days != null ? String(before.on_confirmation_days) : null, to: input.onConfirmationDays }, prorate: { from: before?.prorate ?? null, to: input.prorate }, ...carryChanges },
       });
-      return { leaveTypeId, ...input };
+      return { leaveTypeId, ...input, carryForwardFromYear: (row.carry_forward_from_year as number | null | undefined) ?? (before?.carry_forward_from_year as number | null | undefined) ?? null };
     });
   }
 
@@ -1966,6 +2146,89 @@ export class LeaveService implements OnModuleInit {
       await this.notifications.notify(tx, { membershipIds: [e.membership_id], kind: 'leave.quantity_assigned', title: 'Leave credited now that you are permanent', body: out.map((c) => `${names.get(c.leaveTypeId)}: ${c.days} days`).join(', '), link: '/leave' });
     }
     return out;
+  }
+
+  // ---------------------------------------------------------------------------------------------------------
+  // Carry forward (3 December 2026, item 11)
+  // ---------------------------------------------------------------------------------------------------------
+
+  /**
+   * "Carry forward now" (HR with leave assignment, Super Workspace): moves the share of last year's unused quantity
+   * into the year asked for (default this year), for the people the caller assigns leave for. dryRun shows what would
+   * be carried and saves nothing. Each person and type is carried once a year, also when the hourly job ran before.
+   */
+  runCarryForward(input: CarryForwardRunInput) {
+    return this.db.tenant(async (tx) => {
+      const s = await this.authz.subject(tx);
+      if (!hasPermission(s, 'leave:assign').allowed) throw Errors.forbidden('Only the Super Workspace and HR carry leave forward');
+      const scope = await this.authz.filter('leave:assign', EMPLOYEE_FIELDS, tx);
+      const visible = new Set((await this.listTypesIn(tx, false)).map((t) => t.id as string));
+      if (input.leaveTypeId && !visible.has(input.leaveTypeId)) throw Errors.notFound('Leave type');
+      const toYear = input.toYear ?? yearOf(today());
+      if (toYear > yearOf(today())) throw Errors.badRequest('future_year', `${toYear - 1} has not ended yet, so there is nothing to carry forward into ${toYear}`);
+      const out = await this.carryForwardIn(tx, { toYear, leaveTypeId: input.leaveTypeId, scope, typeIds: visible, dryRun: input.dryRun, self: s.employeeId ?? null });
+      if (!input.dryRun && out.rows.length) {
+        await this.audit.record(tx, { action: 'leave.carried_forward', resourceType: 'leave_type', resourceId: input.leaveTypeId ?? null, metadata: { toYear, people: out.rows.length, days: out.total } });
+      }
+      return out;
+    });
+  }
+
+  /**
+   * Carries forward into toYear from the year before, for every leave type with a carry forward rule: the share of
+   * what is left (assigned minus approved leave of that year) rounded down to a half day, at most the cap. People
+   * still on probation get it only when the rule includes them; people with no quantity assigned last year get
+   * nothing (there is nothing left to carry). Posted as an adjustment line keyed CF<year>, so it is never doubled.
+   * automatic: the hourly job, only from the year the rule says (switching it on never back-dates).
+   */
+  async carryForwardIn(tx: TenantTx, o: { toYear: number; automatic?: boolean; leaveTypeId?: string; scope?: Doc; typeIds?: Set<string>; dryRun?: boolean; self?: string | null }) {
+    type Row = { employeeId: string; name: string; code: string; leaveTypeId: string; leaveTypeName: string; left: string; percent: number; days: string; probation: boolean };
+    const rows: Row[] = [];
+    const skipped: { employeeId: string; name: string; leaveTypeName: string; reason: string }[] = [];
+    const rules = (await tx.collection('leave_status_rules').find({ carry_forward_percent: { $gt: 0 }, ...(o.leaveTypeId ? { leave_type_id: o.leaveTypeId } : {}) }))
+      .filter((r) => (!o.typeIds || o.typeIds.has(r.leave_type_id as string)) && (!o.automatic || (r.carry_forward_from_year ?? 0) <= o.toYear));
+    if (!rules.length) return { toYear: o.toYear, fromYear: o.toYear - 1, rows, skipped, total: '0', dryRun: Boolean(o.dryRun) };
+    const fromYear = o.toYear - 1;
+    const key = `CF${o.toYear}`;
+    const book = await loadBook(tx);
+    const people = await loadPeople(tx, { $and: [o.scope ?? {}, { status: { $ne: 'exited' } }, { date_of_joining: { $lte: `${fromYear}-12-31` } }] });
+    const ids = people.map((p) => p.id);
+    const typeIds = rules.map((r) => r.leave_type_id as string);
+    const ledger = await tx.collection('leave_ledger').find({ employee_id: { $in: ids }, leave_type_id: { $in: typeIds }, $or: [{ leave_year: fromYear, kind: 'adjustment' }, { leave_year: o.toYear, accrual_key: key }] }, { projection: { employee_id: 1, leave_type_id: 1, quantity: 1, leave_year: 1, accrual_key: 1 } });
+    const used = await tx.collection('leave_requests').find({ employee_id: { $in: ids }, leave_type_id: { $in: typeIds }, status: 'approved', unpaid: { $ne: true }, start_date: { $gte: `${fromYear}-01-01`, $lte: `${fromYear}-12-31` } }, { projection: { employee_id: 1, leave_type_id: 1, days: 1 } });
+    let total = 0;
+    for (const r of rules) {
+      const t = book.types.find((x) => x.id === r.leave_type_id);
+      if (!t || approvalStateOf(t) !== 'approved') continue;
+      const pct = Number(r.carry_forward_percent);
+      const cap = r.carry_forward_max_days != null ? Number(r.carry_forward_max_days) : null;
+      const withProbation = r.carry_forward_probation === 'include';
+      for (const e of people) {
+        if (!entitlementsOf(book, e).has(t.id as string)) continue;
+        const mine = ledger.filter((l) => l.employee_id === e.id && l.leave_type_id === t.id);
+        if (mine.some((l) => l.leave_year === o.toYear && l.accrual_key === key)) continue;
+        const assigned = mine.filter((l) => l.leave_year === fromYear);
+        if (!assigned.length) continue;
+        if (e.id === o.self) continue;
+        const left = sumBy(assigned, (l) => l.quantity) - sumBy(used.filter((u) => u.employee_id === e.id && u.leave_type_id === t.id), (u) => u.days);
+        if (e.status === 'probation' && !withProbation) {
+          if (left > 0) skipped.push({ employeeId: e.id, name: e.name, leaveTypeName: t.name as string, reason: 'On probation: the rule does not carry forward for people on probation' });
+          continue;
+        }
+        const days = carryForwardDays(left / 100, pct, cap);
+        if (days <= 0) continue;
+        const qty = fromH(Math.round(days * 100));
+        rows.push({ employeeId: e.id, name: e.name, code: e.code, leaveTypeId: t.id as string, leaveTypeName: t.name as string, left: fromH(left), percent: pct, days: qty, probation: e.status === 'probation' });
+        total += days;
+        if (o.dryRun) continue;
+        await tx.collection('leave_ledger').insert({
+          employee_id: e.id, leave_type_id: t.id, leave_year: o.toYear, kind: 'adjustment', quantity: qty, effective_on: `${o.toYear}-01-01`, accrual_key: key,
+          note: `Carried forward from ${fromYear}: ${qty} of ${fromH(left)} days left (${pct}%${cap !== null ? `, at most ${cap}` : ''})`, created_by: null,
+        });
+        await this.notifications.notify(tx, { membershipIds: [e.membership_id], kind: 'leave.quantity_assigned', title: `${t.name as string}: ${qty} days carried forward into ${o.toYear}`, body: `${pct}% of the ${fromH(left)} days you had left in ${fromYear}.`, link: '/leave' });
+      }
+    }
+    return { toYear: o.toYear, fromYear, rows, skipped, total: total.toFixed(2), dryRun: Boolean(o.dryRun) };
   }
 
   // ---------------------------------------------------------------------------------------------------------

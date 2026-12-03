@@ -38,7 +38,7 @@ export function ApprovalsPanel({ waiting, recent }: { waiting: LeaveRequest[]; r
                 <TR key={r.id} data-testid="leave-review-row">
                   <TD className="min-w-40"><span className="font-medium">{r.employeeName}<PersonTags employeeId={r.employeeId} name={r.employeeName} className="ml-1.5" /></span><span className="block text-xs text-fg-subtle">{r.employeeCode}{r.hrWorkspaceName ? ` · ${r.hrWorkspaceName}` : ''}</span></TD>
                   <TD className="min-w-48">
-                    <Link href={`/leave/requests/${r.id}`} className="font-medium hover:underline">{r.leaveTypeName}</Link> <Badge>{r.reference}</Badge>
+                    <Link href={`/leave/requests/${r.id}`} className="font-medium hover:underline">{r.leaveTypeName}</Link> <Badge>{r.reference}</Badge>{r.unpaidReason && <Badge tone="warning" className="ml-1">Unpaid: {r.unpaidReason === 'probation' ? 'on probation' : 'not assigned'}</Badge>}
                     <span className="block text-xs text-fg-muted">{dates(r)} · {r.days} days{r.documentCount ? ` · ${r.documentCount} document${r.documentCount === 1 ? '' : 's'}` : ''}</span>
                     {r.reason && <span className="block max-w-xs truncate text-xs text-fg-subtle">“{r.reason}”</span>}
                   </TD>

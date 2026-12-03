@@ -18,6 +18,8 @@ export const setLeaveTypeStatusAction = async (id: string, active: boolean, reas
 export const deleteLeaveTypeAction = async (id: string) => done(await act(() => api(`/leave/types/${id}`, { method: 'DELETE' }), 'Leave type removed'));
 export const setLeaveVisibilityAction = async (id: string, visibility: 'hr' | 'employee' | 'both') =>
   done(await act(() => api<LeaveType>(`/leave/types/${id}/visibility`, { method: 'PUT', body: { visibility } }), 'Visibility saved'));
+export const decideLeaveTypeAction = async (id: string, decision: 'approve' | 'hold', comment: string) =>
+  done(await act(() => api<LeaveType>(`/leave/types/${id}/decision`, { method: 'POST', body: { decision, comment } }), decision === 'approve' ? 'Leave type approved' : 'Leave type put on hold'));
 export const leaveTypeAction = async (id: string) => act(() => api<LeaveType>(`/leave/types/${id}`));
 
 export const assignQuantityAction = async (body: { employeeId: string; leaveTypeId: string; year: number; quantity: string; note?: string }) =>

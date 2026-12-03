@@ -107,13 +107,19 @@ async function hrApprove(p, day) {
 
     await sw.goto(BASE + '/leave/manage?tab=quantities&q=Neha');
     const qRow = sw.getByTestId('quantity-row').filter({ hasText: 'Neha Deshmukh' });
-    await qRow.getByLabel('Compensatory Off days for Neha Deshmukh').waitFor();
+    // Quantities are information until Edit is pressed (3 December 2026): no input boxes on the page.
+    await qRow.getByTestId('quantity-edit').waitFor();
+    if (await qRow.locator('input').count()) throw new Error('quantities must be read-only until Edit is pressed');
+    await qRow.getByLabel('Compensatory Off days for Neha Deshmukh').filter({ hasText: 'Not Assigned' }).waitFor();
+    await qRow.getByTestId('quantity-edit').click();
     if (await qRow.getByLabel('Compensatory Off days for Neha Deshmukh').inputValue()) throw new Error('comp-off must start Not Assigned');
     const plBox = qRow.getByLabel('Permanent Leave days for Neha Deshmukh');
     await plBox.fill('20');
-    await plBox.press('Enter');
+    await qRow.getByTestId('quantity-save').click();
     await sw.getByText(/Neha Deshmukh: 20 days of Permanent Leave/).waitFor();
-    ok('the Super Workspace typed 20 days of Permanent Leave for the operator; comp-off stays Not Assigned');
+    await qRow.getByLabel('Permanent Leave days for Neha Deshmukh').filter({ hasText: '20' }).waitFor();
+    if (await qRow.locator('input').count()) throw new Error('the row must go back to read-only after Save');
+    ok('quantities are read-only until Edit; the Super Workspace set 20 days of Permanent Leave for the operator; comp-off stays Not Assigned');
 
     const hr = current = await signIn(b, 'hr.admin@demo.crew.local');
     await hr.goto(BASE + '/leave/manage?tab=types');
@@ -136,8 +142,35 @@ async function hrApprove(p, day) {
     await togglePerm(true);
     current = hr;
     await hr.goto(BASE + '/leave/manage?tab=types');
-    await hr.getByTestId('new-leave-type').waitFor();
+    await hr.getByTestId('new-leave-type').click();
+    // An HR Workspace type, credited every quarter, waits for the Super Workspace (3 December 2026).
+    d = dialogOf(hr);
+    await d.getByTestId('leave-type-name').fill('Field Leave');
+    await d.getByLabel(/Leave code/).fill('FLD');
+    await d.getByTestId('leave-type-visibility').selectOption('hr');
+    await d.getByTestId('leave-type-credit-frequency').selectOption('quarterly');
+    await d.getByTestId('leave-type-credit-days').fill('2');
+    await d.getByTestId('save-leave-type').click();
+    await hr.getByTestId('leave-types-waiting').getByTestId('waiting-FLD').getByText('Waiting for Super Workspace').waitFor();
     current = sw;
+    await sw.goto(BASE + '/leave/manage?tab=types');
+    const waiting = sw.getByTestId('leave-types-waiting').getByTestId('waiting-FLD');
+    await waiting.getByText(/2 days every quarter/).waitFor();
+    await waiting.getByTestId('approve-type-FLD').click();
+    await dialogOf(sw).getByTestId('confirm-type-decision').click();
+    await sw.getByText('Field Leave approved').waitFor();
+    await sw.getByTestId('leave-type-FLD').getByText('Active').waitFor();
+    ok('HR created Field Leave (2 days every quarter); it waited for the Super Workspace, which approved it');
+    await sw.goto(BASE + '/leave/manage?tab=rules');
+    const clRule = sw.getByTestId('leave-rule-CL');
+    await clRule.getByTestId('carry-CL').check();
+    await clRule.getByTestId('carry-percent-CL').fill('50');
+    await clRule.getByTestId('carry-max-CL').fill('5');
+    await clRule.getByTestId('save-rule-CL').click();
+    await clRule.getByText('Saved.').waitFor();
+    await sw.getByTestId('carry-forward-now').getByTestId('carry-preview').click();
+    await sw.getByTestId('carry-forward-now').getByText(/Carried into|Nothing to carry forward/).first().waitFor();
+    ok('Casual Leave carries 50% (at most 5 days) into next year, with a preview of who gets what');
     await togglePerm(false);
     current = hr;
     await hr.goto(BASE + '/leave/manage?tab=types');
