@@ -258,12 +258,13 @@ describe('Data import, custom fields and master data', () => {
       expect(v.body.summary.errors).toBe(0);
     });
 
-    it('cannot add values to company-wide master data, so unknown values are errors with a suggestion', async () => {
+    it('cannot add values to company-wide master data, but skills are free text and kept as typed (issue #134)', async () => {
       const r = await upload(hrToken, 'employees', [['Employee ID', 'Full name', 'Date of joining', 'Skills'], ['PUNE-03', 'Pari Pune', '2023-03-01', 'Pythn']]);
       const v = await api(app, hrToken).put(`/imports/${r.body.id}/mapping`).send({ mapping: mapAll(r.body), options: { duplicates: 'skip', matchBy: ['employeeCode'], addMissingValues: true } });
-      expect(v.body.summary.errors).toBe(1);
-      const row = (await api(app, hrToken).get(`/imports/${r.body.id}/rows?status=error`)).body.rows[0];
-      expect(row.issues[0]).toMatchObject({ field: 'skills', suggestion: 'Did you mean Python?' });
+      // Since 3 December 2026 (issue #134) a skill that is not on the list is no error; the HR Workspace still adds
+      // nothing to the company-wide list.
+      expect(v.body.summary.errors).toBe(0);
+      expect((await api(app, hrToken).get(`/imports/${r.body.id}/rows?status=error`)).body.rows).toHaveLength(0);
     });
 
     it('loses import when the Super Workspace switches it off for that HR Workspace, enforced by the server', async () => {
