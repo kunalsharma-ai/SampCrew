@@ -1,4 +1,4 @@
-import { minutesLabel, type CheckInReminder, type CompOffEligibleDay } from '@crew/contracts';
+import { CHECK_IN_REMINDER_SNOOZE_MINUTES, minutesLabel, type CheckInReminder, type CompOffEligibleDay } from '@crew/contracts';
 import { useCallback, useEffect, useState } from 'react';
 import { Modal, Platform, View } from 'react-native';
 import { kv } from '../lib/storage';
@@ -7,7 +7,7 @@ import { usePunch } from '../lib/use-punch';
 import { alpha } from '../lib/theme';
 import { Button, Choice, errorText, Field, fmt, Notice, Text, useTheme } from './index';
 
-const SNOOZE_MS = 30 * 60_000;
+const SNOOZE_MS = CHECK_IN_REMINDER_SNOOZE_MINUTES * 60_000;
 const hm = (m: number) => `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`;
 
 /** Browser automation (the end-to-end suites on the web preview) gets no pop-ups unless a test asks for them. */
@@ -17,8 +17,8 @@ function automated() {
 }
 
 /**
- * The Home pop-ups on the phone (3 December 2026), the same as the web dashboard's: "You have not checked in yet" once
- * the shift has started without a check-in, then "Apply for comp-off" for a weekly off or holiday the person worked.
+ * The Home pop-ups on the phone (3 December 2026), the same as the web dashboard's: "You have not checked in yet" in
+ * the first 30 minutes of the shift without a check-in (issue #139), then "Apply for comp-off" for a weekly off or holiday the person worked.
  */
 export function DashboardReminders({ attendance, leave, timeZone, onChanged }: { attendance: boolean; leave: boolean; timeZone?: string; onChanged: () => unknown }) {
   const { api } = useSession();
@@ -38,7 +38,8 @@ export function DashboardReminders({ attendance, leave, timeZone, onChanged }: {
     const skipped = new Set(((await kv.get('crew.compoff-skip')) ?? '').split(',').filter(Boolean));
     const offered = (o?.available ? o.days : []).filter((d) => !skipped.has(d.workDate));
     const asked = (await kv.get('crew.compoff-asked')) === offered.map((d) => d.workDate).join(',');
-    const showCheck = r && Date.now() > snoozed ? r : null;
+    // Only inside the first 30 minutes of the shift (issue #139).
+    const showCheck = r && Date.now() > snoozed && (!r.until || Date.now() < Date.parse(r.until)) ? r : null;
     setCheckIn(showCheck);
     setDays(offered);
     setShowCompOff(!showCheck && offered.length > 0 && !asked);
@@ -94,7 +95,7 @@ function CheckInSheet({ reminder, style, timeZone, onDone, onLater }: { reminder
       <Text muted size={14}>{`Your ${reminder.shiftName} shift started at ${reminder.startsAt}, ${minutesLabel(reminder.minutesPast)} ago. ${reminder.late ? 'Checking in now still counts as late.' : 'Check in now so your day counts as present.'}`}</Text>
       {p.result ? <Notice tone={p.result.tone === 'danger' ? 'danger' : 'ok'}>{p.result.text}</Notice> : null}
       <Button testID="checkin-reminder-checkin" title="Check in now" busy={p.busy} onPress={() => { setSent(true); void p.run('work', 'in'); }} />
-      <Button testID="checkin-reminder-later" kind="secondary" title="Remind me in 30 minutes" onPress={onLater} />
+      <Button testID="checkin-reminder-later" kind="secondary" title={`Remind me in ${CHECK_IN_REMINDER_SNOOZE_MINUTES} minutes`} onPress={onLater} />
     </View>
   );
 }

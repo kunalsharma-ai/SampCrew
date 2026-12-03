@@ -127,14 +127,18 @@ const istToday = () => istNow().toISOString().slice(0, 10);
     const eligible = await must(nehaT, 'GET', '/leave/comp-off/eligible');
     expect(!sundayOff || eligible.days.some((d) => d.workDate === sunday), `last Sunday is not offered for comp-off: ${JSON.stringify(eligible)}`);
 
-    // Setup for item 16: an all-day timing for Neha with the day starting at midnight, so the reminder is due now.
-    const shift = await must(ownerT, 'POST', '/shifts/templates', { code: `AD${crypto.randomUUID().slice(0, 4).toUpperCase()}`, name: 'All day', startTime: '00:30', endTime: '23:59', graceLateMinutes: 0 });
+    // Setup for item 16 / issue #139: a timing for Neha that started 5 minutes ago, so the reminder is due now (it
+    // shows only in the first 30 minutes of the shift).
+    const minute = istNow().getUTCHours() * 60 + istNow().getUTCMinutes();
+    const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    const startAt = Math.max(0, minute - 5);
+    const shift = await must(ownerT, 'POST', '/shifts/templates', { code: `AD${crypto.randomUUID().slice(0, 4).toUpperCase()}`, name: 'Just started', startTime: hhmm(startAt), endTime: hhmm(Math.min(1439, startAt + 300)), graceLateMinutes: 0 });
     await db.collection('employees').updateOne({ _id: nehaId }, { $set: { default_shift_id: shift.id } });
     await db.collection('attendance_policies').updateMany({ tenant_id: tenant._id }, { $set: { early_window_minutes: 30 } });
     const reminder = (await must(nehaT, 'GET', '/attendance/check-in-reminder')).reminder;
     const today = await must(nehaT, 'GET', '/attendance/today');
-    const minute = istNow().getUTCHours() * 60 + istNow().getUTCMinutes();
-    const checkInDue = today.dayType === 'working' && today.state === 'not_started' && minute > 35 && minute < 1425;
+    // The flow takes a few minutes: only when the 30 minutes will not run out meanwhile, and not near midnight.
+    const checkInDue = today.dayType === 'working' && today.state === 'not_started' && minute > 40 && minute < 1130;
     expect(!checkInDue || reminder, 'the API has no check-in reminder although Neha has not checked in');
 
     // 3. Neha signs in: the check-in reminder first, then comp-off.
@@ -146,7 +150,7 @@ const istToday = () => istNow().toISOString().slice(0, 10);
       await shot(neha, '01-checkin-reminder');
       await neha.getByTestId('checkin-reminder-later').click();
       await dialog.waitFor({ state: 'hidden' });
-      ok('the dashboard reminds her to check in; "Remind me in 30 minutes" hides it');
+      ok('the dashboard reminds her to check in; "Remind me in 10 minutes" hides it');
     } else {
       ok(`check-in reminder skipped: ${today.dayType !== 'working' ? `today is a ${today.dayType}` : today.state !== 'not_started' ? 'she already punched today' : 'too close to midnight'}`);
     }

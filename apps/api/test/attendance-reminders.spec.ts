@@ -145,21 +145,25 @@ describe('attendance reminders, new hires, weekly off switches and comp-off', ()
     expect(ok(await api(app, owner).get('/leave/comp-off/eligible'))).toEqual({ available: false, days: [] });
   });
 
-  it('item 16: the check-in reminder shows once the shift has started without a check-in, and goes after checking in', async () => {
-    // A shift from 00:30 to 23:59 with the day starting at midnight, so the test means the same at any hour.
-    const shift = ok(await api(app, owner).post('/shifts/templates').send({ code: 'ALLDAY', name: 'All day', startTime: '00:30', endTime: '23:59', graceLateMinutes: 0 }), 201);
+  it('item 16 / issue #139: the check-in reminder shows in the first 30 minutes of the shift without a check-in, and goes after checking in', async () => {
+    // Timings that started 5 minutes ago and 2 hours ago, so the test means the same at (almost) any hour.
+    const minute = istMinute();
+    const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    if (minute < 130 || minute > 1180) return;
+    const shift = ok(await api(app, owner).post('/shifts/templates').send({ code: 'NOWISH', name: 'Just started', startTime: hhmm(minute - 5), endTime: hhmm(minute + 240), graceLateMinutes: 0 }), 201);
+    const earlier = ok(await api(app, owner).post('/shifts/templates').send({ code: 'EARLIER', name: 'Started earlier', startTime: hhmm(minute - 120), endTime: hhmm(minute + 240), graceLateMinutes: 0 }), 201);
     ok(await api(app, owner).put('/attendance/policies').send({ locationId: null, geofenceMode: 'off', earlyWindowMinutes: 30 }));
     await hire('late', 'Lalit', { defaultShiftId: shift.id });
-    const minute = istMinute();
     const first = ok(await api(app, tokens.late!).get('/attendance/check-in-reminder'));
     const today = ok(await api(app, tokens.late!).get('/attendance/today'));
-    if (today.dayType !== 'working' || minute < 35 || minute > 1430) {
-      // A weekly off, or too close to the shift's edges to be sure: no reminder on a day off.
-      if (today.dayType !== 'working') expect(first.reminder).toBeNull();
-      return;
-    }
-    expect(first.reminder).toMatchObject({ date: istToday(), shiftName: 'All day', startsAt: '00:30', late: true });
-    expect(first.reminder.minutesPast).toBeGreaterThan(0);
+    if (today.dayType !== 'working') { expect(first.reminder).toBeNull(); return; }
+    expect(first.reminder).toMatchObject({ date: istToday(), shiftName: 'Just started', startsAt: hhmm(minute - 5), late: true });
+    expect(first.reminder.minutesPast).toBeGreaterThanOrEqual(4);
+    // It stops 30 minutes after the start (10:00 to 10:30 for a 10:00 shift).
+    expect(Date.parse(first.reminder.until) - Date.parse(first.reminder.dueSince)).toBe(30 * 60_000);
+    // Someone whose shift started 2 hours ago is past the window: no pop-up any more.
+    await hire('earlier', 'Esha', { defaultShiftId: earlier.id });
+    expect(ok(await api(app, tokens.earlier!).get('/attendance/check-in-reminder')).reminder).toBeNull();
     ok(await api(app, tokens.late!).post('/attendance/punch').send({ direction: 'in', source: 'web', clientEventId: `test-${randomUUID()}` }), 201);
     expect(ok(await api(app, tokens.late!).get('/attendance/check-in-reminder')).reminder).toBeNull();
     // On approved leave for the day there is nothing to remind about either.

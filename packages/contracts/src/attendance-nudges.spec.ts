@@ -10,34 +10,45 @@ const base: CheckInReminderInput = {
 };
 
 describe('3 December 2026, item 16: the check-in reminder', () => {
-  it('shows once the shift has started and there is no check-in, saying whether checking in now is late', () => {
+  it('shows in the first 30 minutes of the shift when there is no check-in, saying whether checking in now is late (issue #139)', () => {
     expect(checkInReminder({ ...base, now: at('09:29') })).toBeNull();
-    expect(checkInReminder({ ...base, now: at('09:35') })).toMatchObject({ startsAt: '09:30', minutesPast: 5, late: false, shiftName: 'General' });
-    expect(checkInReminder(base)).toMatchObject({ minutesPast: 30, late: true, dueSince: new Date(at('09:30')).toISOString() });
-    // Not after the shift ended, and never with a check-in, on a day off, before joining or without a shift.
-    expect(checkInReminder({ ...base, now: at('18:31') })).toBeNull();
-    expect(checkInReminder({ ...base, hasPunch: true })).toBeNull();
-    expect(checkInReminder({ ...base, dayType: 'weekly_off' })).toBeNull();
-    expect(checkInReminder({ ...base, dayType: 'holiday' })).toBeNull();
-    expect(checkInReminder({ ...base, employed: false })).toBeNull();
-    expect(checkInReminder({ ...base, shift: null })).toBeNull();
+    expect(checkInReminder({ ...base, now: at('09:35') })).toMatchObject({ startsAt: '09:30', minutesPast: 5, late: false, shiftName: 'General', until: new Date(at('10:00')).toISOString() });
+    expect(checkInReminder({ ...base, now: at('09:59') })).toMatchObject({ minutesPast: 29, late: true, dueSince: new Date(at('09:30')).toISOString() });
+    // Not once the 30 minutes are over (10:00 for a 09:30 shift), nor later in the day.
+    expect(checkInReminder(base)).toBeNull();
+    expect(checkInReminder({ ...base, now: at('12:00') })).toBeNull();
+    // Never with a check-in, on a day off, before joining or without a shift.
+    expect(checkInReminder({ ...base, now: at('09:40'), hasPunch: true })).toBeNull();
+    expect(checkInReminder({ ...base, now: at('09:40'), dayType: 'weekly_off' })).toBeNull();
+    expect(checkInReminder({ ...base, now: at('09:40'), dayType: 'holiday' })).toBeNull();
+    expect(checkInReminder({ ...base, now: at('09:40'), employed: false })).toBeNull();
+    expect(checkInReminder({ ...base, now: at('09:40'), shift: null })).toBeNull();
+  });
+
+  it('a 10:00 to 19:00 shift reminds from 10:00 to 10:30 only (the issue\'s example)', () => {
+    const ten = { ...base, shift: { ...base.shift!, startMinutes: 600, endMinutes: 1140 } };
+    expect(checkInReminder({ ...ten, now: at('09:59') })).toBeNull();
+    expect(checkInReminder({ ...ten, now: at('10:00') })).not.toBeNull();
+    expect(checkInReminder({ ...ten, now: at('10:29') })).not.toBeNull();
+    expect(checkInReminder({ ...ten, now: at('10:30') })).toBeNull();
   });
 
   it('leave and work from home counted as present need no check-in; second-half leave still does', () => {
-    expect(checkInReminder({ ...base, leave: 'full' })).toBeNull();
-    expect(checkInReminder({ ...base, leave: 'first_half' })).toBeNull();
-    expect(checkInReminder({ ...base, leave: 'second_half' })).not.toBeNull();
-    expect(checkInReminder({ ...base, autoPresent: true })).toBeNull();
+    expect(checkInReminder({ ...base, now: at('09:40'), leave: 'full' })).toBeNull();
+    expect(checkInReminder({ ...base, now: at('09:40'), leave: 'first_half' })).toBeNull();
+    expect(checkInReminder({ ...base, now: at('09:40'), leave: 'second_half' })).not.toBeNull();
+    expect(checkInReminder({ ...base, now: at('09:40'), autoPresent: true })).toBeNull();
   });
 
-  it('a flexible timing is due when its start window closes; a night shift until it ends the next morning', () => {
+  it('a flexible timing is due when its start window closes; a night shift in its first 30 minutes', () => {
     const flex = { ...base, shift: { ...base.shift!, flexMinutes: 60 } };
     expect(checkInReminder({ ...flex, now: at('10:15') })).toBeNull();
     expect(checkInReminder({ ...flex, now: at('10:45') })).toMatchObject({ startsAt: '10:30', minutesPast: 15 });
+    expect(checkInReminder({ ...flex, now: at('11:00') })).toBeNull();
     const night = { ...base, shift: { name: 'Night', startMinutes: 22 * 60, endMinutes: 6 * 60, graceLateMinutes: 10 } };
-    expect(checkInReminder({ ...night, now: at('23:00') })).toMatchObject({ startsAt: '22:00', minutesPast: 60 });
-    expect(checkInReminder({ ...night, now: at('05:00', '2026-12-04') })).toMatchObject({ minutesPast: 420 });
-    expect(checkInReminder({ ...night, now: at('06:01', '2026-12-04') })).toBeNull();
+    expect(checkInReminder({ ...night, now: at('22:20') })).toMatchObject({ startsAt: '22:00', minutesPast: 20 });
+    expect(checkInReminder({ ...night, now: at('23:00') })).toBeNull();
+    expect(checkInReminder({ ...night, now: at('05:00', '2026-12-04') })).toBeNull();
     expect(minutesLabel(5)).toBe('5 minutes');
     expect(minutesLabel(60)).toBe('1 hour');
     expect(minutesLabel(81)).toBe('1 hour 21 minutes');

@@ -1,5 +1,5 @@
 'use client';
-import { COMP_OFF_WINDOW_DAYS, minutesLabel, type CheckInReminder, type CompOffEligibleDay } from '@crew/contracts';
+import { CHECK_IN_REMINDER_SNOOZE_MINUTES, COMP_OFF_WINDOW_DAYS, minutesLabel, type CheckInReminder, type CompOffEligibleDay } from '@crew/contracts';
 import { Alert, Button, Dialog, Field, Select, Textarea } from '@crew/ui';
 import { AlarmClock, CalendarCheck } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -8,7 +8,9 @@ import Link from '@/components/app-link';
 import { punch, refreshToday } from '@/lib/attendance-live';
 import { requestCompOffAction } from '@/app/(app)/leave/actions';
 
-const SNOOZE_MS = 30 * 60_000;
+const SNOOZE_MS = CHECK_IN_REMINDER_SNOOZE_MINUTES * 60_000;
+/** The reminder only applies until its window closes (issue #139: the first 30 minutes of the shift). */
+const stillDue = (r: CheckInReminder | null) => Boolean(r) && (!r!.until || Date.now() < Date.parse(r!.until));
 const read = (store: 'local' | 'session', key: string) => {
   try { return (store === 'local' ? localStorage : sessionStorage).getItem(key); } catch { return null; }
 };
@@ -21,8 +23,8 @@ const clock = (iso: string | null, tz: string) => (iso ? new Intl.DateTimeFormat
 
 /**
  * The pop-ups on the dashboard (3 December 2026, Kunal's list items 12 and 16):
- * - "You have not checked in yet" once the shift has started and there is no check-in. Check in from the pop-up, or
- *   be reminded again in 30 minutes.
+ * - "You have not checked in yet" in the first 30 minutes of the shift when there is no check-in (issue #139). Check in
+ *   from the pop-up, or be reminded again in 10 minutes; it closes by itself when the 30 minutes are over.
  * - "Apply for comp-off" for each weekly off or holiday the person worked (checked in) and has not asked for yet.
  * The check-in reminder comes first; the comp-off one follows once it is closed. Browser automation (the end-to-end
  * suites) does not get them unless a test asks (localStorage crew-reminders = on), as with the first-login tour.
@@ -37,7 +39,7 @@ export function DashboardReminders({ checkIn, compOff, timeZone }: { checkIn: Ch
     setReady(true);
     if (automated) return;
     const snoozed = Number(read('local', `crew-checkin-snooze:${checkIn?.date ?? ''}`) ?? 0);
-    const wantCheckIn = Boolean(checkIn) && Date.now() > snoozed;
+    const wantCheckIn = stillDue(checkIn) && Date.now() > snoozed;
     // A day stays offered until it is applied for or the person says not to ask about it again.
     const skipped = new Set((read('local', 'crew-compoff-skip') ?? '').split(',').filter(Boolean));
     const offered = compOff.filter((d) => !skipped.has(d.workDate));
@@ -46,6 +48,16 @@ export function DashboardReminders({ checkIn, compOff, timeZone }: { checkIn: Ch
     setShowCheckIn(wantCheckIn);
     setShowCompOff(!wantCheckIn && offered.length > 0 && !askedThisSession);
   }, [checkIn, compOff]);
+  // Left open on the screen, the reminder goes away when its window closes, and comes back after a snooze inside it.
+  useEffect(() => {
+    if (!checkIn?.until) return;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const left = Date.parse(checkIn.until) - Date.now();
+    if (left > 0) timers.push(setTimeout(() => setShowCheckIn(false), left));
+    const snoozed = Number(read('local', `crew-checkin-snooze:${checkIn.date}`) ?? 0);
+    if (!showCheckIn && snoozed > Date.now() && snoozed < Date.parse(checkIn.until)) timers.push(setTimeout(() => setShowCheckIn(stillDue(checkIn)), snoozed - Date.now()));
+    return () => timers.forEach(clearTimeout);
+  }, [checkIn, showCheckIn]);
   if (!ready) return null;
   const afterCheckIn = () => {
     setShowCheckIn(false);
@@ -88,7 +100,7 @@ function CheckInDialog({ open, reminder, onClose }: { open: boolean; reminder: C
       title={<span className="flex items-center gap-2"><AlarmClock className="size-5 text-warning" aria-hidden />You have not checked in yet</span>}
       description={`Your ${reminder.shiftName} shift started at ${reminder.startsAt}, ${minutesLabel(reminder.minutesPast)} ago.`}
       footer={done ? <Button onClick={onClose}>Close</Button> : <>
-        <Button variant="secondary" onClick={snooze} data-testid="checkin-reminder-later">Remind me in 30 minutes</Button>
+        <Button variant="secondary" onClick={snooze} data-testid="checkin-reminder-later">Remind me in {CHECK_IN_REMINDER_SNOOZE_MINUTES} minutes</Button>
         <Button loading={busy} onClick={() => void checkInNow()} data-testid="checkin-reminder-checkin">Check in now</Button>
       </>}>
       <div className="grid gap-3 text-sm" data-testid="checkin-reminder">
