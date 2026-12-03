@@ -184,7 +184,7 @@ function MemberCard({ m, tz, index }: { m: TeamMemberView; tz: string; index: nu
         <RoleTags tags={m.roleTags} size="xs" max={1} className="mt-0.5" />
         <p className="mt-1.5 flex flex-wrap items-center gap-1.5">
           <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold text-white shadow-sm" style={{ background: meta.color }} data-testid="team-member-status">{meta.label}</span>
-          {m.late && <span className="rounded-full bg-rose-500/12 px-1.5 py-0.5 text-[0.625rem] font-bold text-rose-600 dark:text-rose-300" data-testid="team-member-late">😟 Late{m.lateMinutes ? ` ${mins(m.lateMinutes)}` : ''}</span>}
+          {m.late && <span className="rounded-full bg-rose-500/12 px-1.5 py-0.5 text-[0.625rem] font-bold text-rose-800 dark:text-rose-300" data-testid="team-member-late">😟 Late{m.lateMinutes ? ` ${mins(m.lateMinutes)}` : ''}</span>}
           {m.earlyOutMinutes > 0 && <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[0.625rem] font-bold text-amber-700 dark:text-amber-300" data-testid="team-member-early">😕 Left {mins(m.earlyOutMinutes)} early</span>}
           {m.leave && <span className="rounded-full px-1.5 py-0.5 text-[0.625rem] font-bold text-white" style={{ background: m.leave.color ?? '#9333ea' }} data-testid="team-member-leave">🌴 {m.leave.code}{m.halfDay ? ' · half day' : ''}</span>}
           {m.status === 'wfh' && <span className="rounded-full bg-blue-500/12 px-1.5 py-0.5 text-[0.625rem] font-bold text-blue-700 dark:text-blue-300">🏡 WFH</span>}
