@@ -353,7 +353,7 @@ describe('delete anything: HR Workspace deletes only what the Super Workspace al
     await pool.end();
   });
 
-  it('nothing until the Super Workspace switches the area on for that HR Workspace; then with the password; never another HR Workspace\'s people', async () => {
+  it('nothing until the Super Workspace switches the area on for that HR Workspace; then with the password; for every employee', async () => {
     const inA = await task(await employeeIn(spaceA));
     const inB = await task(await employeeIn(spaceB));
     // (Refused deletes are sent without a password here, so no confirmation is left for the next one.)
@@ -370,9 +370,9 @@ describe('delete anything: HR Workspace deletes only what the Super Workspace al
     const done = await api(app, hrA).delete(`/records/employee-task/${inA}`);
     expect(done.status, JSON.stringify(done.body)).toBe(200);
     expect(await pool.count('employee_tasks', { id: inA })).toBe(0);
-    // Delhi's people are out of Mumbai's reach, even with the area on for both.
-    expect((await api(app, hrA).delete(`/records/employee-task/${inB}`)).status).toBe(404);
-    expect(await pool.count('employee_tasks', { id: inB })).toBe(1);
+    // 3 December 2026, Kunal chose "everyone everywhere": Delhi's people are in Mumbai's reach too, under Mumbai's switch.
+    expect((await api(app, hrA).delete(`/records/employee-task/${inB}`)).status).toBe(200);
+    expect(await pool.count('employee_tasks', { id: inB })).toBe(0);
   });
 
   it('the Super Workspace deletes in every HR Workspace with its password', async () => {

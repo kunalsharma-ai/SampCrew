@@ -290,15 +290,17 @@ describe('Document management, verification and approval', () => {
     expect((await decide(hrPuneToken, r.body[0].id, 'approve')).status).toBe(200);
   });
 
-  it('Test 7: one HR Workspace cannot reach another\'s documents, nor one employee another\'s', async () => {
-    // Every HR Workspace sees every employee (2 December 2026), but documents still follow the Super Workspace's
-    // document switches: without view_other_hr Delhi gets none of Pune's documents.
+  it('Test 7: every HR Workspace reaches every employee\'s documents; an HR Workspace\'s own documents and other employees\' stay out', async () => {
+    // 3 December 2026, Kunal chose "everyone everywhere": Delhi's HR reaches Kunal (placed in Pune) under Delhi's own
+    // document switches.
     const delhiView = await api(app, hrDelhiToken).get(`/employees/${kunal.employeeId}/documents`);
-    expect(delhiView.status === 404 || (Array.isArray(delhiView.body) ? delhiView.body : delhiView.body.items ?? []).length === 0, JSON.stringify(delhiView.body)).toBe(true);
-    expect((await api(app, hrDelhiToken).post(`/documents/${aadhaarDoc}/link`)).status).toBe(404);
-    expect((await api(app, hrDelhiToken).get(`/document-requests/${aadhaarRequest}`)).status).toBe(404);
-    expect((await api(app, hrDelhiToken).get('/documents/center/documents')).body.total).toBe(0);
-    expect((await ask(hrDelhiToken, { target: 'employee', employeeIds: [kunal.employeeId], typeKey: 'resume' })).status).toBe(404);
+    expect(delhiView.status, JSON.stringify(delhiView.body)).toBe(200);
+    expect((await api(app, hrDelhiToken).get(`/documents/center/documents/${aadhaarDoc}`)).status).toBe(200);
+    expect((await api(app, hrDelhiToken).get(`/document-requests/${aadhaarRequest}`)).status).toBe(200);
+    expect((await api(app, hrDelhiToken).get('/documents/center/documents')).body.total).toBeGreaterThan(0);
+    const delhiAsk = await ask(hrDelhiToken, { target: 'employee', employeeIds: [kunal.employeeId], typeKey: 'resume' });
+    expect(delhiAsk.status, JSON.stringify(delhiAsk.body)).toBeLessThan(300);
+    // Pune's own (HR Workspace) documents still need the Super Workspace to share them.
     expect((await ask(hrDelhiToken, { target: 'hr_workspace', hrWorkspaceId: pune, typeKey: 'gst_certificate' })).status).toBe(403);
     expect((await api(app, asha.token).post(`/documents/${aadhaarDoc}/link`)).status).toBe(404);
     expect((await api(app, asha.token).get(`/documents/center/documents/${aadhaarDoc}`)).status).toBe(404);
