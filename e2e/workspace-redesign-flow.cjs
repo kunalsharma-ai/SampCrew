@@ -165,6 +165,16 @@ function nextWeekday(after = 1) {
     await priya.goto(BASE + '/team-status');
     await priya.getByTestId('team-departments').waitFor();
     await shot(priya, '06-team-status-hr', true);
+    // 3 December 2026: no department card with nobody in it, and no tile or chip with nobody under it.
+    for (const card of await priya.getByTestId('team-department').all()) {
+      assert(!/ · 0 people$/.test((await card.locator('h3 + p').innerText()).trim()), 'a department card has nobody in it');
+      for (const tile of await card.locator('[data-testid=team-department-stats] > li').all()) {
+        assert(Number((await tile.locator('div').first().innerText()).replace(/\D/g, '')) > 0, 'a department card shows a tile with nobody under it');
+      }
+    }
+    for (const chip of await priya.locator('[data-testid=team-highlights] > li').all()) {
+      assert(Number((await chip.locator('.tabular').innerText()).trim()) > 0, 'Team Status shows a highlight chip with nobody under it');
+    }
     await priya.getByTestId('team-department').first().click();
     await priya.waitForURL(/department=/);
     await priya.getByTestId('team-members').waitFor();
