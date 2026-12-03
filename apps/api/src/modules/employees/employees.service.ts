@@ -122,6 +122,10 @@ function addMonths(date: string, n: number): string {
   return target.toISOString().slice(0, 10);
 }
 const digitsOf = (v: unknown) => String(v ?? '').replace(/\D/g, '');
+/** Issue #132: a person invited this recently is not emailed again by a bulk send. */
+export const BULK_INVITE_REPEAT_MINUTES = 10;
+/** Companies with a bulk invitation batch running right now (one at a time per company). */
+const bulkInvitesRunning = new Set<string>();
 
 /**
  * Employee records. The employee is the person record HR manages; a SampCrew login (membership) is optional and
@@ -1023,19 +1027,44 @@ export class EmployeesService {
     return { ...out, temporaryPassword: password, mailReady };
   }
 
-  /** Invitations for many people at once (after an import): each on its own, so one problem does not stop the rest. */
+  /**
+   * Invitations for many people at once (after an import): each on its own, so one problem does not stop the rest.
+   * Issue #132: a second click, a second tab or a retried request must not email the same people twice, so a batch
+   * already running for this company is refused, and anyone invited in the last BULK_INVITE_REPEAT_MINUTES is skipped
+   * (to send again on purpose, use "Send again" on their profile).
+   */
   async bulkInvite(input: BulkInviteInput) {
-    const results: { employeeId: string; name: string | null; ok: boolean; message: string | null; emails: string[] }[] = [];
-    for (const id of input.employeeIds) {
-      try {
-        const r = await this.invite(id, input.deliverTo, { documentItemIds: input.documentItemIds });
-        results.push({ employeeId: id, name: r.name, ok: true, message: null, emails: r.invitation.emails.map((x) => x.email) });
-      } catch (err) {
-        const name = await this.db.tenant(async (tx) => { const e = await tx.collection('employees').findOne({ id }, { projection: { first_name: 1, last_name: 1, preferred_name: 1 } }); return e ? displayName(e as never) : null; }).catch(() => null);
-        results.push({ employeeId: id, name, ok: false, message: (err as Error).message, emails: [] });
+    const tenantId = requestContext.tenantActor().tenantId;
+    if (bulkInvitesRunning.has(tenantId)) throw Errors.conflict('invitations_in_progress', 'Invitations are already being sent for your company. Wait for them to finish, then check who was invited.');
+    bulkInvitesRunning.add(tenantId);
+    try {
+      const results: { employeeId: string; name: string | null; ok: boolean; skipped: boolean; message: string | null; emails: string[] }[] = [];
+      const ids = [...new Set(input.employeeIds)];
+      const cutoff = new Date(Date.now() - BULK_INVITE_REPEAT_MINUTES * 60_000);
+      const recent = new Map((await this.db.tenant((tx) => tx.collection('employees').find({ id: { $in: ids }, invited_at: { $gte: cutoff } }, { projection: { id: 1, invited_at: 1, first_name: 1, last_name: 1, preferred_name: 1 } })))
+        .map((e) => [e.id as string, e]));
+      for (const id of ids) {
+        const already = recent.get(id);
+        if (already) {
+          const mins = Math.max(1, Math.round((Date.now() - new Date(already.invited_at as Date).getTime()) / 60_000));
+          results.push({ employeeId: id, name: displayName(already as never), ok: false, skipped: true, message: `Already invited ${mins} ${mins === 1 ? 'minute' : 'minutes'} ago, so not sent again`, emails: [] });
+          continue;
+        }
+        try {
+          const r = await this.invite(id, input.deliverTo, { documentItemIds: input.documentItemIds });
+          results.push({ employeeId: id, name: r.name, ok: true, skipped: false, message: null, emails: r.invitation.emails.map((x) => x.email) });
+        } catch (err) {
+          const name = await this.db.tenant(async (tx) => { const e = await tx.collection('employees').findOne({ id }, { projection: { first_name: 1, last_name: 1, preferred_name: 1 } }); return e ? displayName(e as never) : null; }).catch(() => null);
+          results.push({ employeeId: id, name, ok: false, skipped: false, message: (err as Error).message, emails: [] });
+        }
       }
+      return {
+        sent: results.filter((r) => r.ok).length, failed: results.filter((r) => !r.ok && !r.skipped).length, skipped: results.filter((r) => r.skipped).length,
+        results, mailReady: await this.mailReady(), finishedAt: new Date().toISOString(),
+      };
+    } finally {
+      bulkInvitesRunning.delete(tenantId);
     }
-    return { sent: results.filter((r) => r.ok).length, failed: results.filter((r) => !r.ok).length, results, mailReady: await this.mailReady() };
   }
 
   /** The invitations sent to one person, with their delivery status. */

@@ -69,7 +69,7 @@ export async function importedPeopleAction(jobId: string) {
 }
 
 export async function bulkInviteAction(body: { employeeIds: string[]; deliverTo: 'work' | 'personal' | 'both'; documentItemIds: string[] }) {
-  const r = await act(() => api<{ sent: number; failed: number; mailReady: boolean; results: { employeeId: string; name: string | null; ok: boolean; message: string | null; emails: string[] }[] }>('/employees/invitations', { method: 'POST', body }));
+  const r = await act(() => api<{ sent: number; failed: number; skipped: number; mailReady: boolean; finishedAt: string; results: { employeeId: string; name: string | null; ok: boolean; skipped: boolean; message: string | null; emails: string[] }[] }>('/employees/invitations', { method: 'POST', body }));
   revalidatePath('/employees');
   return r;
 }

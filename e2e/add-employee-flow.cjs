@@ -308,7 +308,10 @@ async function signIn(b, email) {
     await invite.getByTestId('invite-people').waitFor({ timeout: 15000 }).catch((err) => fail(owner, err));
     await invite.locator('input[name=deliverTo][value=both]').check();
     await save(owner, '12-invite-imported', { el: invite });
-    await invite.getByTestId('send-invitations').click();
+    // Issue #132: the button turns off on the first click and a second click sends nothing more.
+    const sendBtn = invite.getByTestId('send-invitations');
+    await sendBtn.click();
+    await sendBtn.click({ timeout: 1500, force: true }).catch(() => {});
     await invite.getByTestId('invite-result').waitFor({ timeout: 30000 }).catch((err) => fail(owner, err));
     const result = await invite.getByTestId('invite-result').textContent();
     // Meera has no work email, so she is not picked to sign in; Rahul has no personal email, so "both" cannot reach
@@ -316,6 +319,10 @@ async function signIn(b, email) {
     expect(/2 invitations sent, 1 not sent/.test(result) && /Rahul Iyer/.test(result), `invite result: ${result}`);
     const invited = await db.collection('employee_invitations').countDocuments({ ...t, employee_id: { $in: [kabir._id, zoya._id] } });
     expect(invited === 2, `expected 2 invitations, saw ${invited}`);
+    expect(/completed/i.test(result), `invite result says it is finished: ${result}`);
+    // The people just invited are unticked: only Rahul (not sent) remains, so the same batch cannot go out twice.
+    const label = (await sendBtn.textContent()) ?? '';
+    expect(/Send 1 invitation\b/.test(label), `send button after sending: ${label}`);
     await save(owner, '13-invitations-sent', { el: invite });
     ok('the imported people were invited together; the one without a personal email was named');
 

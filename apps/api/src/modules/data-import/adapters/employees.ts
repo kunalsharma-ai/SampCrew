@@ -48,7 +48,7 @@ import { placeOnHierarchy } from '../../org-hierarchy/hierarchy-sync';
 import { tagSetup } from '../../org-hierarchy/role-tags';
 import type { EmployeesService } from '../../employees/employees.service';
 import type { ProfileService } from '../../employees/profile.service';
-import { listValue } from './lists';
+import { freeListValue, listValue } from './lists';
 import { type Checked, type Doc, digits, type ImportAdapter, issue, lc, type ListNeed, type Lookups, type MappedRow, nameParts, phoneKey, sameInFile } from './types';
 
 interface Person { id: string; code: string; label: string; status: string; visible: boolean; workEmail: string | null; personalEmail: string | null; phone: string | null }
@@ -404,13 +404,12 @@ export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService
       }
       if (assetIds.length && updating) warn('assetCodes', 'Assets are handed over only to new people: assign them from Assets');
 
-      // Education and skills from master data.
-      const qual = listValue(r, 'highestQualification', 'education', lk, c, needs);
+      // Education and skills: any value is kept (issue #134); a value in master data takes its spelling there.
+      const qual = freeListValue(r, 'highestQualification', 'education', lk, c, needs);
       const skills: string[] = [];
       for (const s of sheetList(v.skills ?? '')) {
-        const hit = listValue(r, 'skills', 'skill', lk, c, needs, s);
-        if (hit === 'new') skills.push(s);
-        else if (hit) skills.push(hit.label);
+        const hit = freeListValue(r, 'skills', 'skill', lk, c, needs, s);
+        if (hit && !skills.some((x) => x.toLowerCase() === hit.toLowerCase())) skills.push(hit);
       }
 
       // Profile sections (merged with what the record already has).
@@ -423,7 +422,7 @@ export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService
         if (missing.length || drop.has('emergencyPhone')) warn(v.emergencyName ? (v.emergencyRelationship ? 'emergencyPhone' : 'emergencyRelationship') : 'emergencyName', `The emergency contact needs a ${missing.length ? missing.join(' and ') : 'valid phone'}: left out`);
         else profile.emergency = { contacts: [{ name: v.emergencyName, relationship: v.emergencyRelationship, phone: v.emergencyPhone, email: null }] };
       }
-      if (qual) profile.education = { highestQualification: qual === 'new' ? v.highestQualification : qual.label };
+      if (qual) profile.education = { highestQualification: qual.slice(0, 120) };
       if (skills.length) profile.skills = { skills };
       if (v.addressLine1 && v.addressLine1.length > 200) { warn('addressLine1', 'The address is longer than 200 characters: the first 200 are kept'); profile.address.current.line1 = v.addressLine1.slice(0, 200); }
       if (v.postalCode && v.postalCode.length > 12) { warn('postalCode', 'The postal code is longer than 12 characters: left out'); delete profile.address.current.postalCode; }

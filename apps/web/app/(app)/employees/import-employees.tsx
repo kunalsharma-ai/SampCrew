@@ -14,10 +14,10 @@ const STEPS = ['Attach your Excel or CSV', 'Match the columns', 'Check and previ
  * Import employees from the Employees page, beside Add employee (Kunal, 1 December 2026): attach an Excel or CSV file
  * here (drop it or choose it), download the template, then continue to matching the columns, the check and the import.
  */
-export function ImportEmployeesButton() {
+export function ImportEmployeesButton({ defaultOpen = false }: { defaultOpen?: boolean }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [file, setFile] = useState<File | null>(null);
   const [over, setOver] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -65,7 +65,7 @@ export function ImportEmployeesButton() {
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-bg-subtle px-4 py-3">
             <div className="text-[0.8125rem]">
               <p className="font-medium">Start from the template</p>
-              <p className="text-xs text-fg-muted">Every column SampCrew knows, with a format row (required or optional, and how to write the value) and a sample row under the headings. Fill in your people below them; the format and sample rows are skipped.</p>
+              <p className="text-xs text-fg-muted">The personal, contact, bank and identity columns (plus the date of joining), with a format row (required or optional, and how to write the value) and a sample row under the headings. Fill in your people below them; the format and sample rows are skipped. Job, salary, skills and education are added later on each profile.</p>
             </div>
             <a className={buttonClass('secondary', 'sm')} href="/import-template/employees" data-testid="import-employees-template"><Download className="size-3.5" aria-hidden /> Download the template</a>
           </div>

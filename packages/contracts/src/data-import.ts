@@ -122,6 +122,28 @@ export const EMPLOYEE_IMPORT_FIELDS: ImportField[] = [
 ];
 
 /**
+ * The columns of the employee import template (issue #134, 3 December 2026): personal and contact details, then bank
+ * and identification, in this order. Everything else (job, department, salary, leave, skills, education...) is added
+ * later on each profile; a file that still has those columns is imported as before, they are just not in the template.
+ */
+export const EMPLOYEE_TEMPLATE_KEYS = [
+  'employeeCode', 'firstName', 'lastName', 'preferredName', 'workEmail', 'personalEmail', 'phone', 'officePhone', 'dateOfBirth', 'gender', 'nationality',
+  'maritalStatus', 'bloodGroup', 'addressLine1', 'addressLine2', 'city', 'state', 'postalCode', 'country', 'emergencyName', 'emergencyRelationship', 'emergencyPhone',
+  'pan', 'aadhaar', 'bankAccountNumber', 'ifsc', 'bankName', 'accountHolderName', 'bankBranch',
+] as const;
+
+/**
+ * The fields the employee template has: EMPLOYEE_TEMPLATE_KEYS, then any field SampCrew cannot add a person without
+ * (the date of joining), so a filled-in template always imports.
+ */
+export function employeeTemplateFields(fields: readonly ImportField[]): ImportField[] {
+  const byKey = new Map(fields.map((f) => [f.key, f]));
+  const listed = EMPLOYEE_TEMPLATE_KEYS.map((k) => byKey.get(k)).filter((f): f is ImportField => Boolean(f));
+  const keys = new Set<string>(EMPLOYEE_TEMPLATE_KEYS);
+  return [...listed, ...fields.filter((f) => f.required && !keys.has(f.key))];
+}
+
+/**
  * Column headings an employee file may still carry that SampCrew leaves out by itself (2 December 2026, Kunal): HR
  * Workspaces are a level of access, not a place people belong to, so an "HR Workspace" column is not imported.
  */

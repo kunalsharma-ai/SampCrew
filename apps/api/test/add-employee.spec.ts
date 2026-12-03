@@ -166,6 +166,21 @@ describe('Add Employee redesign', () => {
     expect(inv.body).toMatchObject({ sent: 1, failed: 1 });
     expect(inv.body.results.find((x: { employeeId: string }) => x.employeeId === arjun!.id).message).toMatch(/personal email/);
     expect(await pool.count('document_requests', { tenant_id: t.id, employee_id: neha!.id, status: { $ne: 'cancelled' } })).toBe(2);
+    // Issue #132: clicking Send again (or a second tab) does not email the same person twice within 10 minutes.
+    const emailsBefore = await pool.count('employee_invitations', { tenant_id: t.id, employee_id: neha!.id });
+    const again = await api(app, owner).post('/employees/invitations').send({ employeeIds: [neha!.id, neha!.id], deliverTo: 'personal', documentItemIds: [] });
+    expect(again.status, JSON.stringify(again.body)).toBe(200);
+    expect(again.body).toMatchObject({ sent: 0, failed: 0, skipped: 1 });
+    expect(again.body.results[0].message).toMatch(/Already invited/);
+    expect(await pool.count('employee_invitations', { tenant_id: t.id, employee_id: neha!.id })).toBe(emailsBefore);
+    // Two batches at the same moment: one runs, the other is refused, and nobody gets two emails.
+    const both = await Promise.all([
+      api(app, owner).post('/employees/invitations').send({ employeeIds: [arjun!.id], deliverTo: 'work', documentItemIds: [] }),
+      api(app, owner).post('/employees/invitations').send({ employeeIds: [arjun!.id], deliverTo: 'work', documentItemIds: [] }),
+    ]);
+    for (const r of both) expect([200, 409]).toContain(r.status);
+    expect(both.reduce((n, r) => n + (r.status === 200 ? r.body.sent : 0), 0)).toBe(1);
+    expect(await pool.count('employee_invitations', { tenant_id: t.id, employee_id: arjun!.id })).toBe(1);
   });
 
   it('keeps the salary components and their rules, changed by the Super Workspace and the HR Workspace unless switched off', async () => {

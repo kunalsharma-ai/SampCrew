@@ -1,5 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
-import { EMPLOYEE_IMPORT_FIELDS, templateFormat, templateRowKind, templateSample } from '@crew/contracts';
+import { EMPLOYEE_IMPORT_FIELDS, EMPLOYEE_TEMPLATE_KEYS, templateFormat, templateRowKind, templateSample } from '@crew/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readXlsx, toXlsxBook } from '../src/platform/export/tabular';
 import { addMember, adminPool, api, createApp, createTenant, loginWithMfa, type TestDb, type TestTenant } from './helpers';
@@ -74,6 +74,12 @@ describe('Employee import: template guide rows, missing columns and corrections'
     expect(template[2]![col(/^Date of joining/)]).toBe('05/04/2021');
     // Every column has a sample value.
     expect(template[2]!.filter((c) => c === '').length).toBe(0);
+    // Issue #134: only the personal, contact, bank and identity columns, in that order, plus the date of joining
+    // SampCrew needs to add someone. Job, salary, skills and education are added later on the profile.
+    const label = (k: string) => EMPLOYEE_IMPORT_FIELDS.find((f) => f.key === k)!.label;
+    expect(template[0]).toEqual([...EMPLOYEE_TEMPLATE_KEYS.map(label), 'Date of joining *']);
+    expect(template[0]).not.toContain('Department');
+    expect(template[0]!.some((h) => /^Basic/.test(h))).toBe(false);
   });
 
   it('skips the format and sample rows when the template is uploaded back, and finds no column missing', async () => {
@@ -82,8 +88,8 @@ describe('Employee import: template guide rows, missing columns and corrections'
     row[col(/^First name$/)] = 'Meena';
     row[col(/^Last name$/)] = 'Shah';
     row[col(/^Date of joining/)] = '01/02/2023';
-    row[col(/^Basic/)] = '20000';
-    const file = toXlsxBook([{ name: 'Employees', rows: [template[0]!, template[1]!, template[2]!, row] }]);
+    // A column not in the template (the salary) is still imported when the file has it.
+    const file = toXlsxBook([{ name: 'Employees', rows: [[...template[0]!, 'Basic'], [...template[1]!, ''], [...template[2]!, ''], [...row, '20000']] }]);
     const up = await api(app, hr).post('/imports?type=employees').attach('file', file, { filename: 'people.xlsx', contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     expect(up.status, JSON.stringify(up.body)).toBe(201);
     expect(up.body.rowCount).toBe(1);
@@ -109,7 +115,9 @@ describe('Employee import: template guide rows, missing columns and corrections'
     const missing = up.body.missingColumns as { key: string; required: boolean }[];
     expect(missing[0]).toMatchObject({ key: 'dateOfJoining', required: true });
     const keys = missing.map((c) => c.key);
-    expect(keys).toEqual(expect.arrayContaining(['employeeCode', 'phone', 'department']));
+    expect(keys).toEqual(expect.arrayContaining(['employeeCode', 'phone', 'pan', 'bankAccountNumber']));
+    // Only template columns are asked about (issue #134): the department is not in the template.
+    expect(keys).not.toContain('department');
     // A Full name column stands for First name and Last name.
     expect(keys).not.toContain('firstName');
     expect(keys).not.toContain('lastName');
@@ -143,7 +151,7 @@ describe('Employee import: template guide rows, missing columns and corrections'
   });
 
   it('corrects the current salary when the person is imported again with new amounts', async () => {
-    const basic = template[0]![col(/^Basic/)]!;
+    const basic = 'Basic';
     const up = await api(app, hr).post('/imports?type=employees').attach('file', csv([['Employee ID', 'Full name', basic], ['COR-1', 'Meena Shah', '30000']]), { filename: 'fix.csv', contentType: 'text/csv' });
     expect(up.status, JSON.stringify(up.body)).toBe(201);
     const mapping = up.body.suggestions.map((s: { column: number; field: string | null }) => ({ column: s.column, field: s.field }));
@@ -172,5 +180,26 @@ describe('Employee import: template guide rows, missing columns and corrections'
     expect((await api(app, hr).put(url).send({ grade: 'G2', reason: 'Same again' })).status).toBe(400);
     // A probation end before the joining date is refused.
     expect((await api(app, hr).put(url).send({ probationEndDate: '2022-12-31', reason: 'Probation' })).status).toBe(422);
+  });
+
+  it('keeps any qualification or skill as written, even when it is not in master data (issue #134)', async () => {
+    const up = await api(app, hr).post('/imports?type=employees').attach('file', csv([
+      ['Employee ID', 'First name', 'Last name', 'Date of joining', 'Highest qualification', 'Skills'],
+      ['EDU-1', 'Ravi', 'Menon', '02/03/2024', 'M.Tech', 'Prompt Engineering; Kubernetes; prompt engineering'],
+    ]), { filename: 'edu.csv', contentType: 'text/csv' });
+    expect(up.status, JSON.stringify(up.body)).toBe(201);
+    const mapping = up.body.suggestions.map((s: { column: number; field: string | null }) => ({ column: s.column, field: s.field }));
+    expect(mapping.map((m: { field: string | null }) => m.field)).toEqual(expect.arrayContaining(['highestQualification', 'skills']));
+    // Not adding new values to master data used to make "M.Tech is not in education" an error.
+    const m = await api(app, hr).put(`/imports/${up.body.id}/mapping`).send({ mapping, options: { duplicates: 'skip', matchBy: ['employeeCode'], addMissingValues: false } });
+    expect(m.status, JSON.stringify(m.body)).toBe(200);
+    expect(m.body.summary, JSON.stringify(m.body.summary)).toMatchObject({ errors: 0, new: 1 });
+    expect((await api(app, hr).post(`/imports/${up.body.id}/run`)).status).toBeLessThan(300);
+    expect((await finish(up.body.id)).summary).toMatchObject({ imported: 1, failed: 0 });
+    const e = await pool.one('employees', { tenant_id: t.id, employee_code: 'EDU-1' });
+    const p = await api(app, hr).get(`/profile/${e!.id}`);
+    expect(p.status, JSON.stringify(p.body)).toBe(200);
+    expect(p.body.sections.education.highestQualification).toBe('M.Tech');
+    expect(p.body.sections.skills.skills).toEqual(['Prompt Engineering', 'Kubernetes']);
   });
 });

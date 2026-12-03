@@ -346,6 +346,8 @@ export function quickActions(me: Me): QuickAction[] {
   const has = (p: string, f?: string) => Boolean(me.permissions[p]) && (!f || me.features.includes(f));
   const out: QuickAction[] = [];
   if (has('employees:create')) out.push({ key: 'employee', label: 'Create employee', href: '/employees?create=employee', icon: 'user-plus', keywords: 'add hire new joiner' });
+  // Issue #134: HR (and the Super Workspace) start a bulk import straight from the dashboard.
+  if (has('employees:create') && has('imports:run', 'data_import')) out.push({ key: 'import-employees', label: 'Import employees in bulk', href: '/employees?import=1', icon: 'upload', keywords: 'bulk upload excel csv import many employees template' });
   if (has('users:invite')) out.push({ key: 'invite', label: 'Invite a colleague', href: '/people?create=invite', icon: 'users', keywords: 'login access' });
   if (has('requisitions:create', 'recruitment')) out.push({ key: 'requisition', label: 'Create job requisition', href: '/recruitment?create=requisition', icon: 'briefcase', keywords: 'job opening hiring position' });
   if (has('bids:manage', 'staffing_bids')) out.push({ key: 'bid', label: 'Create staffing bid', href: '/staffing/bids/new?mode=quick', icon: 'handshake', keywords: 'proposal quote client staffing rate margin' });

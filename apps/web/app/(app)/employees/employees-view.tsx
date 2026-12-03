@@ -104,6 +104,8 @@ interface Props {
   hireFields?: CustomFieldDefinition[];
   onboardingOptions?: AssignOptions | null;
   canImport?: boolean;
+  /** Opened from the dashboard's "Import employees in bulk" quick action (issue #134). */
+  openImport?: boolean;
   /** Bulk changes: dated job changes (employees:lifecycle) and custom fields (employees:update). */
   bulk: { canMove: boolean; canFields: boolean; fields: CustomFieldDefinition[] } | null;
   salary?: CompensationSettings | null;
@@ -266,7 +268,7 @@ export function EmployeesView(props: Props) {
                 <Download className="size-3.5" /> Export all details
               </a>
               {/* Issue #93: bulk import (Excel or CSV) sits beside Add employee. */}
-              {canHire && props.canImport && <ImportEmployeesButton />}
+              {canHire && props.canImport && <ImportEmployeesButton defaultOpen={props.openImport} />}
               {canHire && (props.setupPending && props.canManageOrg
                 ? <Link className={buttonClass('primary', 'sm')} href="/setup"><UserPlus className="size-4" /> Add employee</Link>
                 : <Button size="sm" onClick={() => { setDraft(null); setHireOpen(true); }}><UserPlus className="size-4" /> Add employee</Button>)}

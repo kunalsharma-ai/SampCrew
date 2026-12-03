@@ -34,6 +34,7 @@ import {
   sheetBool,
   sheetList,
   suggestMapping,
+  employeeTemplateFields,
   templateFormat,
   templateRowKind,
   templateSample,
@@ -253,7 +254,8 @@ export class DataImportService {
   private missingTemplateColumns(type: ImportType, fields: ImportField[], suggestions: { field: string | null }[]): MissingTemplateColumn[] {
     const present = new Set(suggestions.map((sg) => sg.field).filter(Boolean) as string[]);
     if (type === 'employees' && present.has('fullName')) { present.add('firstName'); present.add('lastName'); }
-    return fields
+    // Employees (issue #134): measured against the short template, not every field SampCrew can take.
+    return (type === 'employees' ? employeeTemplateFields(fields) : fields)
       .filter((f) => f.key !== 'fullName' && !present.has(f.key) && (f.required || !f.key.startsWith(CUSTOM_FIELD_PREFIX)))
       .map((f) => ({ key: f.key, label: f.label, required: !!f.required || (type === 'employees' && f.key === 'firstName'), group: f.group }))
       .sort((a, b) => Number(b.required) - Number(a.required));
@@ -879,7 +881,9 @@ export class DataImportService {
   async template(type: ImportType, list?: ValueList): Promise<{ fileName: string; content: Buffer }> {
     return this.db.tenant(async (tx) => {
       await this.mayRun(tx, type);
-      const fields = (await this.targetFields(tx, type)).filter((f) => f.key !== 'fullName');
+      const all = (await this.targetFields(tx, type)).filter((f) => f.key !== 'fullName');
+      // Employees (issue #134): only the personal, contact, bank and identity columns, plus the date of joining.
+      const fields = type === 'employees' ? employeeTemplateFields(all) : all;
       const header = fields.map((f) => (f.required ? `${f.label} *` : f.label));
       // Under the headings: a format row (required or optional, the kind of value and its format) and a sample row
       // with an example in every column (3 December 2026, Kunal). Both are left out by themselves when the file is
@@ -899,6 +903,7 @@ export class DataImportService {
       const instructions: Cell[][] = [['Column', 'Required', 'Group', 'What to enter', 'Allowed values or format']];
       for (const f of fields) instructions.push([f.label, f.required ? 'Yes' : '', f.group, f.help ?? '', await allowed(f)]);
       instructions.push([], ['How it works'], ['1. Row 2 shows the format of each column and row 3 a sample. Fill in one row per record under them. You may delete rows 2 and 3, or leave them: SampCrew skips them.'], ['2. Columns you do not need can be removed; extra columns of your own can stay and are offered as new fields.'],
+        ...(type === 'employees' ? [['Job, department, salary, leave, skills and education are added later on each person’s profile. A file that still has those columns imports them too; skills and qualifications are kept as you write them (M.Tech, Data Science...).']] : []),
         ['3. Upload the file in SampCrew > Data import. Every row is checked before anything is saved, and you decide what happens to records that already exist.']);
       const name = type === 'master_values' && list ? MASTER_LIST_INFO[list].label : IMPORT_TYPE_INFO[type].label;
       return { fileName: `sampcrew-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-template.xlsx`, content: toXlsxBook([{ name, rows: [header, format, example], muted: [1, 2] }, { name: 'Instructions', rows: instructions }]) };

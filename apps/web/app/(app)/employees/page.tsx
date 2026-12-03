@@ -26,7 +26,7 @@ export const metadata: Metadata = { title: 'Employees' };
 
 const BULK_TYPES: string[] = ['short_text', 'number', 'decimal', 'date', 'dropdown', 'radio', 'yes_no', 'email', 'phone', 'url', 'currency'];
 const STATUSES = ['pre_boarding', 'probation', 'active', 'notice', 'exited'];
-type Search = { create?: string; q?: string; status?: string; departmentId?: string; staff?: string; dept?: string; level?: string; importId?: string; cursor?: string; sort?: string; dir?: string; cols?: string; density?: string; view?: string };
+type Search = { create?: string; import?: string; q?: string; status?: string; departmentId?: string; staff?: string; dept?: string; level?: string; importId?: string; cursor?: string; sort?: string; dir?: string; cols?: string; density?: string; view?: string };
 
 /** The table state lives in the address bar, so a view can be bookmarked, shared and restored after a reload. */
 function stateFrom(sp: Search): ViewState {
@@ -185,6 +185,7 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
         offerTemplates={offerTemplates}
         companyName={me.tenant.name}
         canImport={can(me, 'imports:run') && me.features.includes('data_import')}
+        openImport={sp.import === '1'}
       />
     </>
   );
