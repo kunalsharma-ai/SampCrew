@@ -7,7 +7,7 @@ import {
   type LeaveAuthority, type LeaveModifyInput, type LeaveQuantityInput, type LeaveRequestInput, type LeaveTypeInput, type LeaveTypeSimpleInput, type LeaveTypeUpdate,
   type LeaveVisibility, type WorkCalendar, COMP_OFF_WINDOW_DAYS, carryForwardDays, creditFor, creditKey, creditLabel, creditPeriod, creditPeriodBounds, creditProblem,
   LEAVE_TYPE_APPROVAL_LABELS, LEAVE_UNPAID_LABELS, type CarryForwardRunInput, type LeaveCreditFrequency, type LeaveTypeApprovalState, type LeaveTypeDecisionInput, type LeaveUnpaidReason,
-  type CompOffEligibleDay, compOffSuggestion, WEEKDAY_NAMES, zonedTime, hoursBetween, confirmationCredit, type CompOffRequestInput, type LeaveStatusRuleInput, type compOffDecisionInput, LEGACY_ROLE_LEVEL,
+  type CompOffEligibleDay, compOffSuggestion, WEEKDAY_NAMES, CENTRAL_GROUP, LEAVE_HR_SWITCHES, type LeaveHrSwitch, type LeaveManageAccess, zonedTime, hoursBetween, confirmationCredit, type CompOffRequestInput, type LeaveStatusRuleInput, type compOffDecisionInput, LEGACY_ROLE_LEVEL,
 } from '@crew/contracts';
 import type {
   holidayCalendarInput, holidayInput, leaveAdjustmentInput, leaveAdjustmentsQuery, leaveBalanceOverviewQuery, leaveHistoryQuery, leaveReportQuery,
@@ -19,6 +19,7 @@ import { leaveDayOverride, loadScheduleRules, personSchedule } from '../attendan
 import { weeklyOffOverride } from '../attendance/weekly-off-rules';
 import { grantCovers, grantsFor, hasPermission, type ResourceAttributes, type Subject } from '../../platform/authz/policy';
 import { requestContext } from '../../platform/context/request-context';
+import { hrGroupsOf, hrSwitchOn } from '../workspace-control/hand-over';
 import { MongoService as DatabaseService, membershipUserNames, type TenantTx, usersTable } from '../../platform/database/mongo.service';
 import { OutboxService } from '../../platform/events/outbox.service';
 import { Errors } from '../../platform/http/errors';
@@ -231,6 +232,35 @@ export class LeaveService implements OnModuleInit {
     return hasPermission(s, 'leave:configure').allowed ? 'super' : 'hr';
   }
 
+  /**
+   * Issue #140: whether the Super Workspace handed this Leave Management operation to the person's HR Workspace
+   * (Settings > Workspace Permissions > Leave Management). The Super Workspace may always; so may HR people outside
+   * any HR Workspace role (older company-wide roles), which these switches do not cover.
+   */
+  private async leaveSwitch(tx: TenantTx, s: Subject, key: LeaveHrSwitch): Promise<boolean> {
+    if (this.levelOf(s) === 'super') return true;
+    const groups = await hrGroupsOf(tx, s.membershipId);
+    if (!groups.length) return true;
+    return hrSwitchOn(tx, groups, LEAVE_HR_SWITCHES[key]);
+  }
+
+  private async requireLeaveSwitch(tx: TenantTx, s: Subject, key: LeaveHrSwitch, what: string) {
+    if (!(await this.leaveSwitch(tx, s, key))) throw Errors.forbiddenCode('leave_switched_off', `The Super Workspace has not allowed your HR Workspace to ${what}. Ask it to switch this on in Settings > Workspace Permissions.`);
+  }
+
+  /** What the person may do in Leave Management, so the screens show the rest read-only (issue #140). */
+  manageAccess(): Promise<LeaveManageAccess> {
+    return this.db.tenant(async (tx) => {
+      const s = await this.authz.subject(tx);
+      const out = {} as LeaveManageAccess;
+      for (const k of Object.keys(LEAVE_HR_SWITCHES) as LeaveHrSwitch[]) out[k] = await this.leaveSwitch(tx, s, k);
+      out.quantities = out.quantities && hasPermission(s, 'leave:assign').allowed;
+      // Deciding leave types: the Super Workspace, or HR with the switch (never for its own types; checked per type).
+      out.typeApproval = this.levelOf(s) === 'super' || ((await hrGroupsOf(tx, s.membershipId)).length > 0 && out.typeApproval);
+      return out;
+    });
+  }
+
   /** Where an HR person allocates and reviews from: HR Workspaces named in their access, or the company's HR team. */
   private hrReach(s: Subject): HrReach {
     const grants = s.grants.filter((g) => ['leave:allocate', 'leave:approve', 'leave:read', 'leave:assign', 'leavetypes:create'].includes(g.permission) && g.roleKey === 'hr_workspace');
@@ -275,6 +305,10 @@ export class LeaveService implements OnModuleInit {
     const superLevel = this.levelOf(s) === 'super';
     const reach = this.hrReach(s);
     const mine = (t: Doc) => superLevel || (t.owner_level === 'hr' && (ownerHrWorkspace(t) ? reach.hrWorkspaceIds.includes(ownerHrWorkspace(t)!) || reach.company : reach.company));
+    // Issue #140: an HR Workspace the Super Workspace allowed decides other HR Workspaces' types, never its own.
+    const groups = superLevel || !types.some((t) => approvalStateOf(t) !== 'approved') ? [] : await hrGroupsOf(tx, s.membershipId);
+    const hrDecides = groups.length > 0 && (await hrSwitchOn(tx, groups, LEAVE_HR_SWITCHES.typeApproval));
+    const ownType = (t: Doc) => t.created_by_membership_id === s.membershipId || (t.owner_hr_workspace_id ? groups.includes(t.owner_hr_workspace_id as string) : groups.includes(CENTRAL_GROUP));
     return types.map((t) => {
       const cfg = configOf(t);
       const owner = ownerHrWorkspace(t);
@@ -294,7 +328,7 @@ export class LeaveService implements OnModuleInit {
         approvalState: approvalStateOf(t), approvalLabel: LEAVE_TYPE_APPROVAL_LABELS[approvalStateOf(t)], approvalComment: (t.approval_comment as string | null | undefined) ?? null,
         approvalDecidedBy: (t.approval_decided_by_name as string | null | undefined) ?? null, approvalDecidedAt: iso(t.approval_decided_at),
         /** The Super Workspace decides a type an HR Workspace created: approve it, or put it on hold. */
-        canDecide: superLevel && approvalStateOf(t) !== 'approved',
+        canDecide: approvalStateOf(t) !== 'approved' && (superLevel || (hrDecides && !ownType(t))),
         active: !t.archived_at, archivedAt: t.archived_at ?? null, deactivatedReason: (t.deactivated_reason as string | null) ?? null,
         version: (t.version as number | undefined) ?? 1,
         eligibility: cfg.eligibility, policy: cfg.policy, approval: cfg.approval,
@@ -478,6 +512,7 @@ export class LeaveService implements OnModuleInit {
         if (!reach.company && reach.hrWorkspaceIds.length > 1 && wanted === undefined) throw Errors.badRequest('choose_hr_workspace', 'Choose which of your HR Workspaces this leave type is for');
         await this.checkHrVisibility(tx, full.visibility);
       } else await this.checkRefs(tx, full);
+      if (level !== 'super' && full.creditDays) await this.requireLeaveSwitch(tx, s, 'credit', 'set automatic leave credits');
       const row = await this.insertType(tx, full, { level: level === 'super' ? 'super' : 'hr', membershipId: actor.membershipId, name: await this.actorName(tx), hrWorkspaceId });
       if (level !== 'super') await this.askSuperToApprove(tx, row, 'created');
       const [view] = await this.typeViews(tx, [row]);
@@ -541,6 +576,7 @@ export class LeaveService implements OnModuleInit {
         checkCredit(credit);
         const before = creditRuleOf(t);
         if (before.frequency !== credit.frequency || Number(before.days ?? 0) !== Number(credit.days ?? 0)) {
+          if (level !== 'super') await this.requireLeaveSwitch(tx, await this.authz.subject(tx), 'credit', 'set automatic leave credits');
           Object.assign(set, creditColumns(credit, before.frequency === credit.frequency ? before.from : null));
           changes.credit = { from: creditLabel(before.frequency, before.days), to: creditLabel(credit.frequency, credit.days) };
         }
@@ -619,10 +655,18 @@ export class LeaveService implements OnModuleInit {
     const actor = requestContext.tenantActor();
     return this.db.tenant(async (tx) => {
       const s = await this.authz.subject(tx);
-      if (this.levelOf(s) !== 'super') throw Errors.forbidden('Only the Super Workspace approves leave types');
+      const superLevel = this.levelOf(s) === 'super';
+      const groups = superLevel ? [] : await hrGroupsOf(tx, s.membershipId);
+      // Issue #140: an HR Workspace may decide when the Super Workspace handed it the switch, never for its own types.
+      if (!superLevel && (!groups.length || !(await hrSwitchOn(tx, groups, LEAVE_HR_SWITCHES.typeApproval)))) throw Errors.forbidden('Only the Super Workspace approves leave types');
       await tx.collection('leave_types').lock({ id });
       const t = await tx.collection('leave_types').findOne({ id });
       if (!t) throw Errors.notFound('Leave type');
+      if (!superLevel) {
+        const own = t.created_by_membership_id === s.membershipId || (t.owner_hr_workspace_id ? groups.includes(t.owner_hr_workspace_id as string) : groups.includes(CENTRAL_GROUP));
+        if (own) throw Errors.forbiddenCode('own_leave_type', 'A leave type your own HR Workspace created is approved by the Super Workspace.');
+      }
+      const decidedLevel = superLevel ? 'super' : 'hr';
       const state = approvalStateOf(t);
       if (state === 'approved') throw Errors.conflict('already_approved', `${t.name as string} is already approved`);
       if (input.decision === 'hold' && state === 'held') throw Errors.conflict('already_held', `${t.name as string} is already on hold`);
@@ -631,20 +675,20 @@ export class LeaveService implements OnModuleInit {
       const to: LeaveTypeApprovalState = input.decision === 'approve' ? 'approved' : 'held';
       await tx.collection('leave_types').updateOne({ id }, { $set: {
         approval_state: to, approval_comment: input.comment || null, approval_decided_by_name: name, approval_decided_at: new Date(), version,
-        updated_by_level: 'super', updated_by_membership_id: actor.membershipId, updated_by_name: name,
+        updated_by_level: decidedLevel, updated_by_membership_id: actor.membershipId, updated_by_name: name,
       } });
       const saved = (await tx.collection('leave_types').findOne({ id }))!;
       await tx.collection('leave_type_versions').insert({
-        leave_type_id: id, version, action: 'updated', by_level: 'super', by_membership_id: actor.membershipId, by_name: name,
+        leave_type_id: id, version, action: 'updated', by_level: decidedLevel, by_membership_id: actor.membershipId, by_name: name,
         changes: { approval: { from: state, to } }, snapshot: this.snapshot(saved),
-        note: to === 'approved' ? `Approved by the Super Workspace${input.comment ? `: ${input.comment}` : ''}` : `Put on hold: ${input.comment}`,
+        note: to === 'approved' ? `Approved by the ${superLevel ? 'Super Workspace' : 'HR Workspace'}${input.comment ? `: ${input.comment}` : ''}` : `Put on hold: ${input.comment}`,
       });
       await this.audit.record(tx, { action: to === 'approved' ? 'leave_type.approved' : 'leave_type.held', resourceType: 'leave_type', resourceId: id, changes: { approval: { from: state, to } }, metadata: { comment: input.comment || null, byName: name } });
       if (t.created_by_membership_id) {
         await this.notifications.notify(tx, {
           membershipIds: [t.created_by_membership_id], kind: 'leave.type_decided',
           title: to === 'approved' ? `${t.name as string} was approved: people can use it now` : `${t.name as string} is on hold`,
-          body: to === 'approved' ? (input.comment || 'The Super Workspace approved your leave type.') : `The Super Workspace put it on hold: ${input.comment}. Change it to send it for approval again.`,
+          body: to === 'approved' ? (input.comment || `The ${superLevel ? 'Super Workspace' : 'HR Workspace'} approved your leave type.`) : `The ${superLevel ? 'Super Workspace' : 'HR Workspace'} put it on hold: ${input.comment}. Change it to send it for approval again.`,
           link: '/leave/manage?tab=types',
         });
       }
@@ -2088,6 +2132,15 @@ export class LeaveService implements OnModuleInit {
       const t = await tx.collection('leave_types').findOne({ id: leaveTypeId, archived_at: null });
       if (!t || !visible.has(t.id)) throw Errors.notFound('Leave type');
       const before = await tx.collection('leave_status_rules').findOne({ leave_type_id: leaveTypeId });
+      // Issue #140: each part changed needs its Workspace Permissions switch (unchanged parts may be sent back as they are).
+      const wasProbation = (before?.probation as string | undefined) ?? (configOf(t).policy.availableDuringProbation ? 'allowed' : 'no_leave');
+      if (input.probation !== wasProbation) await this.requireLeaveSwitch(tx, s, 'unpaid', 'change unpaid leave rules');
+      const wasDays = before?.on_confirmation_days != null ? Number(before.on_confirmation_days) : null;
+      if ((input.onConfirmationDays === null ? null : Number(input.onConfirmationDays)) !== wasDays || input.prorate !== !!before?.prorate) await this.requireLeaveSwitch(tx, s, 'rules', 'change leave rules');
+      const carryTouched = (input.carryForwardPercent !== undefined && (input.carryForwardPercent || null) !== ((before?.carry_forward_percent as number | null | undefined) || null))
+        || (input.carryForwardMaxDays !== undefined && (input.carryForwardMaxDays === null ? null : Number(input.carryForwardMaxDays)) !== (before?.carry_forward_max_days != null ? Number(before.carry_forward_max_days) : null))
+        || (input.carryForwardProbation !== undefined && input.carryForwardProbation !== ((before?.carry_forward_probation as string | undefined) ?? 'exclude'));
+      if (carryTouched) await this.requireLeaveSwitch(tx, s, 'carryForward', 'configure carry forward');
       const row: Doc = { probation: input.probation, on_confirmation_days: input.onConfirmationDays, prorate: input.prorate, updated_by_membership_id: s.membershipId };
       // Carry forward (3 December 2026, item 11): left out of the body means unchanged.
       const carryChanges: Record<string, { from: unknown; to: unknown }> = {};
@@ -2163,6 +2216,7 @@ export class LeaveService implements OnModuleInit {
     return this.db.tenant(async (tx) => {
       const s = await this.authz.subject(tx);
       if (!hasPermission(s, 'leave:assign').allowed) throw Errors.forbidden('Only the Super Workspace and HR carry leave forward');
+      await this.requireLeaveSwitch(tx, s, 'carryForward', 'carry leave forward');
       const scope = await this.authz.filter('leave:assign', EMPLOYEE_FIELDS, tx);
       const visible = new Set((await this.listTypesIn(tx, false)).map((t) => t.id as string));
       if (input.leaveTypeId && !visible.has(input.leaveTypeId)) throw Errors.notFound('Leave type');

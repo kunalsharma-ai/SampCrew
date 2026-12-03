@@ -2,6 +2,7 @@
 import { Alert, Badge, Button, Card, CardHeader, Checkbox, Input, Select, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
+import type { LeaveManageAccess } from '@crew/contracts';
 import { carryForwardAction, saveStatusRuleAction, type CarryForwardResult, type StatusRule } from '../actions';
 
 /**
@@ -9,26 +10,28 @@ import { carryForwardAction, saveStatusRuleAction, type CarryForwardResult, type
  * (3 December 2026, item 11): the share of last year's unused days moved into the new year, capped if wanted, with or
  * without people still on probation. "Carry forward now" previews and runs it for last year.
  */
-export function RulesPanel({ rules }: { rules: StatusRule[] }) {
+export function RulesPanel({ rules, may }: { rules: StatusRule[]; may: LeaveManageAccess }) {
+  const off = [!may.unpaid && 'unpaid leave rules', !may.rules && 'days on confirmation', !may.carryForward && 'carry forward'].filter(Boolean) as string[];
   return (
     <div className="grid gap-4">
       <Card data-testid="leave-status-rules">
         <CardHeader title="Leave rules" description="For each type: whether people on probation may take it (if not, leave they apply for then counts as unpaid), the days credited when they are confirmed, and how much of last year's unused leave carries forward into the new year." />
+        {off.length > 0 && <div className="px-5 pb-3"><Alert tone="info" data-testid="leave-rules-readonly">Read-only for your HR Workspace: {off.join(', ')}. The Super Workspace can switch {off.length === 1 ? 'it' : 'them'} on in Settings, Workspace Permissions, Leave Management.</Alert></div>}
         {rules.length === 0 ? <p className="px-5 pb-5 text-sm text-fg-muted">No leave types yet.</p> : (
           <Table aria-label="Leave rules">
             <THead>
               <TR><TH>Leave type</TH><TH>On probation</TH><TH>Credited on confirmation</TH><TH>Carry forward</TH><TH /></TR>
             </THead>
-            <TBody>{rules.map((r) => <RuleRow key={r.leaveTypeId} r={r} />)}</TBody>
+            <TBody>{rules.map((r) => <RuleRow key={r.leaveTypeId} r={r} may={may} />)}</TBody>
           </Table>
         )}
       </Card>
-      {rules.some((r) => r.carryForwardPercent) && <CarryForwardNow rules={rules.filter((r) => r.carryForwardPercent)} />}
+      {may.carryForward && rules.some((r) => r.carryForwardPercent) && <CarryForwardNow rules={rules.filter((r) => r.carryForwardPercent)} />}
     </div>
   );
 }
 
-function RuleRow({ r }: { r: StatusRule }) {
+function RuleRow({ r, may }: { r: StatusRule; may: LeaveManageAccess }) {
   const router = useRouter();
   const [probation, setProbation] = useState(r.probation);
   const [days, setDays] = useState(r.onConfirmationDays ?? '');
@@ -52,27 +55,27 @@ function RuleRow({ r }: { r: StatusRule }) {
         {msg && <Alert tone={msg.ok ? 'success' : 'danger'} className="mt-2">{msg.text}</Alert>}
       </TD>
       <TD>
-        <Select aria-label={`${r.name} on probation`} value={probation} onChange={(e) => setProbation(e.target.value as StatusRule['probation'])} className="w-60">
+        <Select aria-label={`${r.name} on probation`} disabled={!may.unpaid} value={probation} onChange={(e) => setProbation(e.target.value as StatusRule['probation'])} className="w-60">
           <option value="no_leave">Not on probation (unpaid if taken)</option>
           <option value="allowed">Allowed on probation</option>
         </Select>
       </TD>
       <TD className="min-w-40">
-        <Input aria-label={`${r.name} days on confirmation`} inputMode="decimal" placeholder="None" className="w-24" value={days} onChange={(e) => setDays(e.target.value)} />
-        <div className="mt-2"><Checkbox label="Prorate" description="By the months left in the year" checked={prorate} onChange={(e) => setProrate(e.target.checked)} /></div>
+        <Input aria-label={`${r.name} days on confirmation`} disabled={!may.rules} inputMode="decimal" placeholder="None" className="w-24" value={days} onChange={(e) => setDays(e.target.value)} />
+        <div className="mt-2"><Checkbox label="Prorate" description="By the months left in the year" disabled={!may.rules} checked={prorate} onChange={(e) => setProrate(e.target.checked)} /></div>
       </TD>
       <TD className="min-w-64">
-        <Checkbox label="Carry forward to next year" checked={carry} onChange={(e) => setCarry(e.target.checked)} data-testid={`carry-${r.code}`} />
+        <Checkbox label="Carry forward to next year" disabled={!may.carryForward} checked={carry} onChange={(e) => setCarry(e.target.checked)} data-testid={`carry-${r.code}`} />
         {carry && (
           <div className="mt-2 grid gap-2">
             <label className="flex items-center gap-2 text-xs">
-              <Input aria-label={`${r.name} carry forward percent`} inputMode="numeric" className="h-8 w-20" placeholder="50" value={pct} onChange={(e) => setPct(e.target.value)} data-testid={`carry-percent-${r.code}`} />
+              <Input aria-label={`${r.name} carry forward percent`} disabled={!may.carryForward} inputMode="numeric" className="h-8 w-20" placeholder="50" value={pct} onChange={(e) => setPct(e.target.value)} data-testid={`carry-percent-${r.code}`} />
               % of the days left
             </label>
             <label className="flex items-center gap-2 text-xs">
-              At most <Input aria-label={`${r.name} carry forward at most`} inputMode="decimal" className="h-8 w-20" placeholder="No cap" value={max} onChange={(e) => setMax(e.target.value)} data-testid={`carry-max-${r.code}`} /> days
+              At most <Input aria-label={`${r.name} carry forward at most`} disabled={!may.carryForward} inputMode="decimal" className="h-8 w-20" placeholder="No cap" value={max} onChange={(e) => setMax(e.target.value)} data-testid={`carry-max-${r.code}`} /> days
             </label>
-            <Select aria-label={`${r.name} carry forward on probation`} value={cfProbation} onChange={(e) => setCfProbation(e.target.value as 'include' | 'exclude')} className="h-8 w-60 text-xs" data-testid={`carry-probation-${r.code}`}>
+            <Select aria-label={`${r.name} carry forward on probation`} disabled={!may.carryForward} value={cfProbation} onChange={(e) => setCfProbation(e.target.value as 'include' | 'exclude')} className="h-8 w-60 text-xs" data-testid={`carry-probation-${r.code}`}>
               <option value="exclude">Not for people on probation</option>
               <option value="include">Include people on probation</option>
             </Select>
@@ -83,7 +86,7 @@ function RuleRow({ r }: { r: StatusRule }) {
         )}
       </TD>
       <TD>
-        <Button size="sm" disabled={!changed || !pctOk || !maxOk} loading={pending} data-testid={`save-rule-${r.code}`} onClick={() => start(async () => {
+        <Button size="sm" disabled={!changed || !pctOk || !maxOk || (!may.rules && !may.unpaid && !may.carryForward)} loading={pending} data-testid={`save-rule-${r.code}`} onClick={() => start(async () => {
           const res = await saveStatusRuleAction(r.leaveTypeId, {
             probation, onConfirmationDays: days.trim() || null, prorate,
             carryForwardPercent: carry ? Number(pct) : null, carryForwardMaxDays: carry && max.trim() ? max.trim() : null, carryForwardProbation: cfProbation,

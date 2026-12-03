@@ -19,7 +19,7 @@ const VIS_TONE: Record<LeaveVisibility, 'info' | 'accent' | 'neutral'> = { hr: '
  * Quantities tab. The Super Workspace manages every type; an HR Workspace manages only its own, and only when the
  * Super Workspace allowed it in Workspace Permissions (the API checks every action again).
  */
-export function TypesPanel({ types, options, isSuper, canCreate, canVisibility }: { types: LeaveType[]; options: LeaveOptions; isSuper: boolean; canCreate: boolean; canVisibility: boolean }) {
+export function TypesPanel({ types, options, isSuper, canCreate, canVisibility, canCredit = true }: { types: LeaveType[]; options: LeaveOptions; isSuper: boolean; canCreate: boolean; canVisibility: boolean; canCredit?: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [notice, setNotice] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
@@ -42,7 +42,7 @@ export function TypesPanel({ types, options, isSuper, canCreate, canVisibility }
       {notice && <Alert tone={notice.tone}>{notice.text}</Alert>}
       {waiting.length > 0 && (
         <Card data-testid="leave-types-waiting">
-          <CardHeader title={isSuper ? 'Leave types waiting for your approval' : 'Your leave types waiting for the Super Workspace'}
+          <CardHeader title={isSuper || waiting.some((t) => t.canDecide) ? 'Leave types waiting for your approval' : 'Your leave types waiting for the Super Workspace'}
             description={isSuper
               ? 'An HR Workspace created these. Nobody can apply for them or be given days of them until you approve them. Put one on hold to say what to change.'
               : 'Nobody can apply for these or be given days of them until the Super Workspace approves them. Change one that is on hold to send it again.'} />
@@ -112,7 +112,7 @@ export function TypesPanel({ types, options, isSuper, canCreate, canVisibility }
           </Table>
         ) : <EmptyState title="No leave types yet" description={canCreate ? 'Create the first one: give it a name and choose who sees it.' : 'No leave type is visible to you yet.'} />}
       </Card>
-      {form && <TypeForm key={form === 'new' ? 'new' : form.id} type={form === 'new' ? undefined : form} isSuper={isSuper} canVisibility={isSuper || canVisibility} hrWorkspaces={isSuper ? [] : options.hrWorkspaces} onClose={() => setForm(null)} run={run} />}
+      {form && <TypeForm key={form === 'new' ? 'new' : form.id} type={form === 'new' ? undefined : form} isSuper={isSuper} canVisibility={isSuper || canVisibility} canCredit={isSuper || canCredit} hrWorkspaces={isSuper ? [] : options.hrWorkspaces} onClose={() => setForm(null)} run={run} />}
       {rules && <LeaveTypeEditor key={rules.id} open onClose={() => setRules(null)} type={rules} options={options} />}
       {status && <StatusDialog type={status} onClose={() => setStatus(null)} run={run} />}
       {history && <HistoryDialog type={history} onClose={() => setHistory(null)} />}
@@ -122,7 +122,7 @@ export function TypesPanel({ types, options, isSuper, canCreate, canVisibility }
 }
 
 /** + Create New Leave Type (and Edit): the five fields the spec asks for, nothing more. */
-function TypeForm({ type, isSuper, canVisibility, hrWorkspaces, onClose, run }: { type?: LeaveType; isSuper: boolean; canVisibility: boolean; hrWorkspaces: { id: string; name: string }[]; onClose: () => void; run: Run }) {
+function TypeForm({ type, isSuper, canVisibility, canCredit, hrWorkspaces, onClose, run }: { type?: LeaveType; isSuper: boolean; canVisibility: boolean; canCredit: boolean; hrWorkspaces: { id: string; name: string }[]; onClose: () => void; run: Run }) {
   const [f, setF] = useState({
     name: type?.name ?? '', description: type?.description ?? '', code: type?.code ?? '', visibility: (type?.visibility ?? 'both') as LeaveVisibility,
     status: type ? (type.active ? 'active' : 'inactive') : 'active', hrWorkspaceId: hrWorkspaces[0]?.id ?? '',
@@ -174,8 +174,8 @@ function TypeForm({ type, isSuper, canVisibility, hrWorkspaces, onClose, run }: 
           </Select>
         )}</Field>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Leave credit" hint="Optional. Days added automatically to everyone who can use this leave, from this period on.">{(p) => (
-            <Select {...p} value={f.creditFrequency} onChange={(e) => set('creditFrequency', e.target.value as LeaveCreditFrequency | '')} data-testid="leave-type-credit-frequency">
+          <Field label="Leave credit" hint={canCredit ? 'Optional. Days added automatically to everyone who can use this leave, from this period on.' : 'The Super Workspace has not allowed your HR Workspace to set leave credits.'}>{(p) => (
+            <Select {...p} value={f.creditFrequency} disabled={!canCredit} onChange={(e) => set('creditFrequency', e.target.value as LeaveCreditFrequency | '')} data-testid="leave-type-credit-frequency">
               <option value="">No automatic credit (by hand)</option>
               {LEAVE_CREDIT_FREQUENCIES.map((x) => <option key={x} value={x}>{LEAVE_CREDIT_FREQUENCY_LABELS[x]}</option>)}
             </Select>
@@ -183,7 +183,7 @@ function TypeForm({ type, isSuper, canVisibility, hrWorkspaces, onClose, run }: 
           {f.creditFrequency && (
             <Field label={`Days ${f.creditFrequency === 'monthly' ? 'each month' : f.creditFrequency === 'quarterly' ? 'each quarter' : 'each year'}`} required error={creditError ?? undefined}
               hint={f.creditFrequency === 'monthly' ? 'Credited on the 1st of each month.' : f.creditFrequency === 'quarterly' ? 'Credited on 1 January, April, July and October. Joiners get the share of the months left.' : 'Credited on 1 January. Joiners get the share of the months left.'}>{(p) => (
-              <Input {...p} value={f.creditDays} inputMode="decimal" maxLength={6} placeholder="e.g. 1.5" onChange={(e) => set('creditDays', e.target.value)} data-testid="leave-type-credit-days" />
+              <Input {...p} value={f.creditDays} disabled={!canCredit} inputMode="decimal" maxLength={6} placeholder="e.g. 1.5" onChange={(e) => set('creditDays', e.target.value)} data-testid="leave-type-credit-days" />
             )}</Field>
           )}
         </div>

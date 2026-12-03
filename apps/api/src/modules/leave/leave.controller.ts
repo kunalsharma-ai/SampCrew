@@ -113,11 +113,19 @@ export class LeaveController {
     return this.leave.setTypeStatus(id, body.active, body.reason);
   }
 
+  @Get('manage-access')
+  @RequireFeature('leave')
+  @RequirePermission('leave:read')
+  @Doc({ summary: 'What I may do in Leave Management (issue #140): leave rules, credits, approving leave types, carry forward, weekly off, unpaid rules, quantities' })
+  manageAccess() {
+    return this.leave.manageAccess();
+  }
+
   @Post('types/:id/decision')
   @HttpCode(200)
   @RequireFeature('leave')
-  @RequirePermission('leave:configure')
-  @Doc({ summary: 'Super Workspace: approve a leave type an HR Workspace created (people can use it from now on), or put it on hold with a reason', body: leaveTypeDecisionInput })
+  @RequirePermission('leave:read')
+  @Doc({ summary: 'Approve a leave type an HR Workspace created (people can use it from now on), or put it on hold with a reason: the Super Workspace, or another HR Workspace it allowed (issue #140)', body: leaveTypeDecisionInput })
   decideType(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(leaveTypeDecisionInput)) body: LeaveTypeDecisionInput) {
     return this.leave.decideType(id, body);
   }

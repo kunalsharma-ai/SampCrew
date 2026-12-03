@@ -100,8 +100,16 @@ const HR_CURATED: WorkspacePermissionCategory[] = [
       item('leave.visibility', 'Manage leave visibility', 'Choose where its own leave types appear (HR Workspace, Employee Workspace or both), never beyond its modules.', ['leavetypes:visibility'], { default: false }),
       item('leave.approve', 'Approve leave', 'Approve leave applications that come to this HR Workspace.', ['leave:approve']),
       item('leave.reject', 'Reject leave', 'Reject leave applications that come to this HR Workspace.', ['leave:reject']),
-      item('leave.assign', 'Assign manual leave quantities', 'Type in how many days of a leave type an employee has for a year. Nothing is ever calculated.', ['leave:assign']),
+      item('leave.assign', 'Edit employee leave quantities', 'Type in how many days of a leave type an employee has for a year (Quantities > Edit). Off: quantities are shown read-only.', ['leave:assign']),
       item('leave.calendars', 'Holiday calendars and leave reports', 'Manage holiday calendars and see leave reports.', ['leave:allocate']),
+      // Issue #140 (3 December 2026): each Leave Management operation is the Super Workspace's to hand over. Checked by
+      // the leave module itself (LEAVE_HR_SWITCHES); off, the option is read-only in the HR Workspace and the API refuses.
+      item('leave.rules', 'Create and configure leave rules', 'Set the days credited when someone is confirmed (Leave rules). Off: the rules are shown read-only.', []),
+      item('leave.credit', 'Set monthly, quarterly and yearly leave credits', 'Choose whether its leave types credit days every month, quarter or year, and how many.', []),
+      item('leave.type_approval', 'Approve or hold leave types', 'Approve, or put on hold, leave types other HR Workspaces created and sent for approval. Never its own: those always go to the Super Workspace.', [], { default: false }),
+      item('leave.carry_forward', 'Configure leave carry forward', 'Set the share of unused leave carried into the next year, the cap and probation, and run Carry forward now.', []),
+      item('leave.weekly_off', 'Manage weekly off settings', "Change the weekly off days of the people this HR Workspace looks after (Attendance calendar > Weekly off). The company's own setting for HR Workspaces must allow it too.", []),
+      item('leave.unpaid', 'Configure unpaid leave rules', 'Choose whether people on probation may take each leave type; if not, leave they take then counts as unpaid.', []),
     ],
   },
   {
@@ -389,3 +397,12 @@ function withRecords(area: string, description: string): string {
   const kinds = recordKindsOfArea(area as never);
   return kinds.length ? `${description} Also any single record: ${kinds.map((k) => k.label.toLowerCase()).join(', ')}.` : description;
 }
+
+/** Issue #140: the HR Workspace Leave Management switches the leave module checks itself. */
+export const LEAVE_HR_SWITCHES = {
+  rules: 'leave.rules', credit: 'leave.credit', typeApproval: 'leave.type_approval', carryForward: 'leave.carry_forward',
+  weeklyOff: 'leave.weekly_off', unpaid: 'leave.unpaid', quantities: 'leave.assign',
+} as const;
+export type LeaveHrSwitch = keyof typeof LEAVE_HR_SWITCHES;
+/** What the person may do in Leave Management (GET /leave/manage-access): the Super Workspace may do all of it. */
+export type LeaveManageAccess = Record<LeaveHrSwitch, boolean>;

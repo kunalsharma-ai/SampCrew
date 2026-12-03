@@ -1,3 +1,4 @@
+import type { LeaveManageAccess } from '@crew/contracts';
 import { Alert, PageHeader } from '@crew/ui';
 import type { Metadata } from 'next';
 import Link from '@/components/app-link';
@@ -41,10 +42,13 @@ export default async function LeaveManagePage({ searchParams }: { searchParams: 
   const tab: Tab = allowed.has(sp.tab as Tab) ? (sp.tab as Tab) : first;
   const year = /^\d{4}$/.test(sp.year ?? '') ? Number(sp.year) : new Date().getUTCFullYear();
   const q = new URLSearchParams({ year: String(year), ...(sp.hrWorkspaceId ? { hrWorkspaceId: sp.hrWorkspaceId } : {}) });
-  const [rules, compOffs] = await Promise.all([
+  const [rules, compOffs, access] = await Promise.all([
     tab === 'rules' ? load<StatusRule[]>('/leave/status-rules') : Promise.resolve([] as StatusRule[]),
     tab === 'compoff' ? load<CompOff[]>('/leave/comp-off?scope=team') : Promise.resolve([] as CompOff[]),
+    // Issue #140: what the Super Workspace handed this HR Workspace; the rest shows read-only.
+    loadOptional<LeaveManageAccess>('/leave/manage-access'),
   ]);
+  const may: LeaveManageAccess = access ?? { rules: isSuper, credit: isSuper, typeApproval: isSuper, carryForward: isSuper, weeklyOff: isSuper, unpaid: isSuper, quantities: can(me, 'leave:assign') };
   const [dashboard, types, options, quantities, waiting, recent, report, history] = await Promise.all([
     can(me, 'leave:allocate') ? loadOptional<LeaveDashboard>(`/leave/dashboard?${q}`) : Promise.resolve(null),
     tab === 'types' ? load<LeaveType[]>('/leave/types?includeArchived=true') : Promise.resolve([] as LeaveType[]),
@@ -89,9 +93,9 @@ export default async function LeaveManagePage({ searchParams }: { searchParams: 
         </nav>
       )}
       {tab === 'dashboard' && dashboard && <DashboardPanel d={dashboard} />}
-      {tab === 'types' && <TypesPanel types={types} options={options ?? noOptions} isSuper={isSuper} canCreate={can(me, 'leavetypes:create')} canVisibility={can(me, 'leavetypes:visibility')} />}
+      {tab === 'types' && <TypesPanel types={types} options={options ?? noOptions} isSuper={isSuper} canCreate={can(me, 'leavetypes:create')} canVisibility={can(me, 'leavetypes:visibility')} canCredit={may.credit} />}
       {tab === 'quantities' && quantities && <QuantitiesPanel data={quantities} q={sp.q ?? ''} />}
-      {tab === 'rules' && <RulesPanel rules={rules} />}
+      {tab === 'rules' && <RulesPanel rules={rules} may={may} />}
       {tab === 'approvals' && <ApprovalsPanel waiting={waiting} recent={recent} />}
       {tab === 'compoff' && <CompOffCard rows={compOffs} team />}
       {tab === 'reports' && report && <ReportsPanel r={report} />}
