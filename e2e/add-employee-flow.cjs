@@ -247,6 +247,8 @@ async function signIn(b, email) {
     await imp.getByText('employees.csv').waitFor();
     await save(owner, '00-import-attach', { el: owner.locator('dialog[open]') });
     await owner.getByTestId('import-employees-upload').click();
+    // The file has only some of the template's columns: the popup lists the missing ones; go on with what it has.
+    await owner.getByTestId('missing-columns-continue').click({ timeout: 20000 }).catch((err) => fail(owner, err));
     await owner.waitForURL(/\/imports\/[0-9a-f-]{36}$/, { timeout: 20000 }).catch((err) => fail(owner, err));
     await owner.getByText('Match your columns').first().waitFor({ timeout: 15000 });
     for (const btn of await owner.locator('[data-testid^="confirm-"]').all()) await btn.click().catch(() => {});

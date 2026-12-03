@@ -3664,8 +3664,9 @@ export const TABLES: Record<string, TableSpec> = {
   employee_compensations: {
     // The salary breakup of a person (Add Employee redesign, 1 December 2026): each component's monthly amount (Basic,
     // HRA, Special, Internet, KRA...), when it starts and the days of the month salary is credited. A change is a new
-    // row, so the history is kept. Seen by HR who add employees and by payroll.
-    access: "tenant", grants: ["insert", "select"], touch: true,
+    // row, so the history is kept. Seen by HR who add employees and by payroll. A salary entered wrongly is corrected
+    // in place (3 December 2026), with who corrected it and when; the audit trail keeps the totals before and after.
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
     columns: {
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
       tenant_id: {"required": true, "type": "uuid"},
@@ -3681,6 +3682,9 @@ export const TABLES: Record<string, TableSpec> = {
       gross_monthly_minor: {"required": true, "type": "int"},
       ctc_annual_minor: {"required": true, "type": "int"},
       created_by_membership_id: {"type": "uuid"},
+      corrected_at: {"type": "timestamp"},
+      corrected_by_membership_id: {"type": "uuid"},
+      corrections: {"default": 0, "type": "int"},
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
     },
@@ -5178,6 +5182,10 @@ export const TABLES: Record<string, TableSpec> = {
     access: "tenant", grants: ["insert", "select", "update"], touch: true,
     columns: {
       ignored_columns: {"default": {"json": []}, "type": "int[]"},
+      // Columns of the template the file lacks ([{key, label, required, group}]) and the template's format and sample
+      // rows it still had (row numbers), left out by themselves (3 December 2026).
+      missing_columns: {"default": {"json": []}, "type": "json"},
+      template_rows_skipped: {"default": {"json": []}, "type": "int[]"},
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       created_by_label: {"type": "string"},
       created_by_membership_id: {"required": true, "type": "uuid"},

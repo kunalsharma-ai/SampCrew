@@ -15,6 +15,7 @@ import {
   type PersonOption,
   SALARY_FIELD_PREFIX,
   salaryBreakupInput,
+  type SalaryBreakupInput,
   type CompensationComponent,
   type CompensationSettingsInput,
   parseSheetDate,
@@ -377,12 +378,14 @@ export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService
           if (!MONEY_TEXT.test(amount)) { warn(f, `${val} is not an amount: left out`, 'Use a monthly amount such as 25000 or 25000.50'); continue; }
           if (Number(amount) > 0) lines.push({ key: comp.key, label: comp.label, kind: comp.kind, monthly: amount });
         }
-        if (updating) warn(payCols[0]![0], 'Salaries are set only for new people: revise the salary on their profile');
-        else if (lines.length) {
+        // Updating someone already in SampCrew (3 December 2026): the salary in the file corrects the one starting on
+        // the same date (their current one when the file gives no date), or starts a new revision from its date.
+        if (lines.length) {
           const parsed = salaryBreakupInput.safeParse({ currency: lk.salary.currency, lines, effectiveFrom: salaryFrom ?? dateOfJoining ?? today(), payDayFrom: lk.salary.payDayFrom, payDayTo: lk.salary.payDayTo });
           if (!parsed.success) warn(payCols[0]![0], `${parsed.error.issues[0]?.message ?? 'The salary breakup is not complete'}: the salary is left out`, 'Set it on their profile');
           else if (dateOfJoining && parsed.data.effectiveFrom < dateOfJoining) compensation = { ...parsed.data, effectiveFrom: dateOfJoining };
           else compensation = parsed.data;
+          if (compensation && updating && !salaryFrom && !dateOfJoining) compensation = { ...compensation, fromCurrent: true };
           if (compensation) {
             const t = compensationTotals(compensation.lines as never);
             if (t.deductionsMonthly > t.grossMonthly) { warn(payCols[0]![0], 'Deductions are more than the gross salary: the salary is left out', 'Check the amounts, then set it on their profile'); compensation = undefined; }
@@ -576,6 +579,7 @@ export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService
           }
           await deps.profile.importSections(tx, id, profileParts);
           await w.saveCustom(tx, id, false);
+          if (d.compensation) await importSalary(tx, deps.employees, id, d.compensation as Doc, w.jobId);
           return { id, label: c.match!.label, action: 'updated' as const };
         });
       }
@@ -680,4 +684,23 @@ async function giveImportTags(tx: TenantTx, employeeId: string, tags: { label: s
   await tx.collection('employees').updateOne({ id: employeeId }, { $set: { role_tags: normaliseRoleTags(tags), role_tags_updated_at: new Date(), role_tags_updated_by: requestContext.tenantActor().membershipId } });
   if (newTags.length) await addTagsToCatalogue(tx, newTags, tags, lk);
   await placeOnHierarchy(tx, employeeId);
+}
+
+/**
+ * A salary in a file that updates someone (3 December 2026, Kunal: a salary entered wrongly must be correctable): the
+ * revision starting on the same date is corrected in place; with no date in the file, their current salary is; any
+ * other date starts a new revision.
+ */
+async function importSalary(tx: TenantTx, employees: EmployeesService, employeeId: string, comp: Doc, jobId: string) {
+  const { fromCurrent, ...input } = comp;
+  const pay = employees.compensation;
+  let on = input.effectiveFrom as string;
+  if (fromCurrent) {
+    const current = (await pay.historyIn(tx, employeeId)).current;
+    if (current) on = current.effectiveFrom;
+  }
+  const breakup = { ...input, effectiveFrom: on } as SalaryBreakupInput;
+  const existing = await pay.revisionOn(tx, employeeId, on);
+  if (existing) await pay.correctIn(tx, employeeId, existing.id as string, { ...breakup, note: `Corrected by data import #${jobId.slice(0, 8)}` });
+  else await pay.setIn(tx, employeeId, breakup);
 }

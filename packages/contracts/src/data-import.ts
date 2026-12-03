@@ -76,49 +76,49 @@ export const EMPLOYEE_IMPORT_FIELDS: ImportField[] = [
   { key: 'fullName', label: 'Full name', group: P, kind: 'text', synonyms: ['name', 'employee name', 'emp name', 'staff name'], example: 'Asha Verma', help: 'Used for the first and last name when those columns are not in the file.' },
   { key: 'firstName', label: 'First name', group: P, kind: 'text', synonyms: ['given name', 'employee first name', 'fname', 'first'], example: 'Asha' },
   { key: 'lastName', label: 'Last name', group: P, kind: 'text', synonyms: ['surname', 'family name', 'lname', 'last'], example: 'Verma' },
-  { key: 'preferredName', label: 'Preferred name', group: P, kind: 'text', synonyms: ['nickname', 'known as', 'display name'] },
+  { key: 'preferredName', label: 'Preferred name', group: P, kind: 'text', synonyms: ['nickname', 'known as', 'display name'], example: 'Ash' },
   { key: 'workEmail', label: 'Work email', group: E, kind: 'email', synonyms: ['email', 'email id', 'email address', 'official email', 'office email', 'company email', 'mail'], example: 'asha.verma@company.example' },
   { key: 'personalEmail', label: 'Personal email', group: P, kind: 'email', synonyms: ['private email', 'personal mail', 'home email', 'alternate email'], example: 'asha.verma@gmail.example' },
   { key: 'phone', label: 'Personal phone number', group: P, kind: 'phone', synonyms: ['phone', 'phone number', 'mobile', 'mobile number', 'mobile no', 'contact number', 'contact no', 'cell', 'cell phone', 'telephone', 'phone no', 'personal phone', 'personal mobile', 'personal phone number'], example: '+91 98201 23456' },
   { key: 'officePhone', label: 'Office phone number', group: E, kind: 'phone', synonyms: ['office phone', 'work phone', 'office number', 'office mobile', 'official phone', 'official mobile', 'landline', 'desk phone', 'extension'], example: '+91 124 456 7890', help: 'Optional. Must differ from the personal phone number.' },
-  { key: 'dateOfBirth', label: 'Date of birth', group: P, kind: 'date', synonyms: ['dob', 'birth date', 'birthday', 'birthdate'], example: '1994-07-21' },
+  { key: 'dateOfBirth', label: 'Date of birth', group: P, kind: 'date', synonyms: ['dob', 'birth date', 'birthday', 'birthdate'], example: '21/07/1994' },
   { key: 'gender', label: 'Gender', group: P, kind: 'choice', choices: GENDERS, synonyms: ['sex'], example: 'female' },
-  { key: 'nationality', label: 'Nationality', group: P, kind: 'text', synonyms: ['citizenship'] },
-  { key: 'maritalStatus', label: 'Marital status', group: P, kind: 'choice', choices: MARITAL_STATUSES, synonyms: ['marital'] },
-  { key: 'bloodGroup', label: 'Blood group', group: P, kind: 'choice', choices: BLOOD_GROUPS, synonyms: ['blood type'] },
-  { key: 'addressLine1', label: 'Address', group: A, kind: 'text', synonyms: ['address line 1', 'street', 'current address', 'residential address', 'address 1'] },
-  { key: 'addressLine2', label: 'Address line 2', group: A, kind: 'text', synonyms: ['address 2', 'locality', 'area'] },
-  { key: 'city', label: 'City', group: A, kind: 'text', synonyms: ['town'] },
-  { key: 'state', label: 'State', group: A, kind: 'text', synonyms: ['province', 'region', 'county'] },
-  { key: 'postalCode', label: 'Postal code', group: A, kind: 'text', synonyms: ['pin', 'pincode', 'pin code', 'zip', 'zip code', 'postcode'] },
-  { key: 'country', label: 'Country', group: A, kind: 'text' },
-  { key: 'emergencyName', label: 'Emergency contact name', group: C, kind: 'text', synonyms: ['emergency contact', 'emergency name', 'next of kin'] },
-  { key: 'emergencyRelationship', label: 'Emergency contact relationship', group: C, kind: 'text', synonyms: ['relationship', 'emergency relation'] },
-  { key: 'emergencyPhone', label: 'Emergency contact phone', group: C, kind: 'phone', synonyms: ['emergency phone', 'emergency number', 'emergency mobile'] },
+  { key: 'nationality', label: 'Nationality', group: P, kind: 'text', synonyms: ['citizenship'], example: 'Indian' },
+  { key: 'maritalStatus', label: 'Marital status', group: P, kind: 'choice', choices: MARITAL_STATUSES, synonyms: ['marital'], example: 'married' },
+  { key: 'bloodGroup', label: 'Blood group', group: P, kind: 'choice', choices: BLOOD_GROUPS, synonyms: ['blood type'], example: 'B+' },
+  { key: 'addressLine1', label: 'Address', group: A, kind: 'text', synonyms: ['address line 1', 'street', 'current address', 'residential address', 'address 1'], example: 'Flat 302, Palm Residency' },
+  { key: 'addressLine2', label: 'Address line 2', group: A, kind: 'text', synonyms: ['address 2', 'locality', 'area'], example: 'Sector 45' },
+  { key: 'city', label: 'City', group: A, kind: 'text', synonyms: ['town'], example: 'Gurugram' },
+  { key: 'state', label: 'State', group: A, kind: 'text', synonyms: ['province', 'region', 'county'], example: 'Haryana' },
+  { key: 'postalCode', label: 'Postal code', group: A, kind: 'text', synonyms: ['pin', 'pincode', 'pin code', 'zip', 'zip code', 'postcode'], example: '122003' },
+  { key: 'country', label: 'Country', group: A, kind: 'text', example: 'India' },
+  { key: 'emergencyName', label: 'Emergency contact name', group: C, kind: 'text', synonyms: ['emergency contact', 'emergency name', 'next of kin'], example: 'Rohit Verma' },
+  { key: 'emergencyRelationship', label: 'Emergency contact relationship', group: C, kind: 'text', synonyms: ['relationship', 'emergency relation'], example: 'Brother' },
+  { key: 'emergencyPhone', label: 'Emergency contact phone', group: C, kind: 'phone', synonyms: ['emergency phone', 'emergency number', 'emergency mobile'], example: '+91 98100 65432' },
   { key: 'department', label: 'Department', group: E, kind: 'text', masterList: 'department', synonyms: ['dept', 'division', 'function', 'team'], example: 'Human Resources', help: 'A department that is not in SampCrew yet is added.' },
   { key: 'designation', label: 'Job title', group: E, kind: 'text', masterList: 'job_title', synonyms: ['designation', 'title', 'position', 'role', 'job role', 'job title'], example: 'HR Executive', help: 'A title that does not exist yet is added to your job titles.' },
   { key: 'location', label: 'Work location', group: E, kind: 'text', masterList: 'location', synonyms: ['location', 'office', 'branch', 'work location', 'base location', 'site'], example: 'Gurugram', help: 'A location that is not in SampCrew yet is added (complete its address later in Organization > Locations).' },
   { key: 'legalEntity', label: 'Legal entity', group: E, kind: 'text', synonyms: ['company', 'entity', 'employer', 'company name'], help: 'Left empty, the legal entity of their work location, otherwise your main one.' },
-  { key: 'dateOfJoining', label: 'Date of joining', group: E, kind: 'date', required: true, synonyms: ['joining date', 'doj', 'date joined', 'start date', 'hire date', 'original date of joining', 'joined on'], example: '2021-04-05' },
-  { key: 'confirmationDate', label: 'Confirmation date', group: E, kind: 'date', synonyms: ['date of confirmation', 'confirmed on'] },
+  { key: 'dateOfJoining', label: 'Date of joining', group: E, kind: 'date', required: true, synonyms: ['joining date', 'doj', 'date joined', 'start date', 'hire date', 'original date of joining', 'joined on'], example: '05/04/2021' },
+  { key: 'confirmationDate', label: 'Confirmation date', group: E, kind: 'date', synonyms: ['date of confirmation', 'confirmed on'], example: '05/10/2021' },
   { key: 'managerCode', label: 'Reporting manager employee ID', group: E, kind: 'text', synonyms: ['manager id', 'manager code', 'manager employee id', 'supervisor id', 'reporting manager id', 'reporting manager code'], example: 'FR-0007', help: 'Their manager may be in SampCrew already or in the same file.' },
   { key: 'managerName', label: 'Reporting manager', group: E, kind: 'text', synonyms: ['reporting manager', 'reporting manager name', 'reports to', 'manager', 'manager name', 'line manager', 'supervisor', 'reporting to'], example: 'Priya Nair', help: 'Their name as you write it. Matched to someone in SampCrew or in this file when the name is theirs; otherwise kept as written.' },
   { key: 'hrManagerName', label: 'HR manager', group: E, kind: 'text', synonyms: ['hr manager', 'hr manager name', 'hr', 'hr spoc', 'hr poc', 'hr business partner', 'hrbp', 'hr contact'], example: 'Meera Iyer', help: 'Their name as you write it. Matched to someone in SampCrew when the name is theirs; otherwise kept as written.' },
   { key: 'roleTags', label: 'Special tag / designation', group: E, kind: 'list', synonyms: ['tag', 'tags', 'special tag', 'special tags', 'special designation', 'leadership tag', 'leadership tags', 'role tag', 'role tags', 'leadership designation', 'title tag', 'management tag', 'position tag'], example: 'Founder; Managing Director', help: 'Up to 3 tags such as Founder, CEO, Managing Director or Director, separated by ; or ,. They show next to the name everywhere and place the person in the Organization Hierarchy.' },
   { key: 'probationMonths', label: 'Probation (months)', group: E, kind: 'number', synonyms: ['probation', 'probation period', 'probation months'], example: '6', help: 'Whole months, 0 to 24. Left empty, 6 months.' },
   { key: 'employmentType', label: 'Employment type', group: E, kind: 'choice', choices: EMPLOYMENT_TYPES, synonyms: ['employee type', 'type of employment', 'contract type', 'worker type'], example: 'full_time' },
-  { key: 'grade', label: 'Grade', group: E, kind: 'text', synonyms: ['band', 'level', 'employee grade', 'job grade'] },
-  { key: 'salaryEffectiveFrom', label: 'Salary effective from', group: 'Compensation', kind: 'date', synonyms: ['salary effective date', 'salary start date', 'ctc effective from', 'effective from', 'salary from'], example: '2021-04-05', help: 'Left empty, the joining date. Used when the file has salary components.' },
-  { key: 'highestQualification', label: 'Highest qualification', group: 'Education and skills', kind: 'text', masterList: 'education', synonyms: ['qualification', 'education', 'highest education', 'degree'] },
-  { key: 'skills', label: 'Skills', group: 'Education and skills', kind: 'list', masterList: 'skill', synonyms: ['skill set', 'key skills', 'competencies'], help: 'Separate several with ; or ,' },
+  { key: 'grade', label: 'Grade', group: E, kind: 'text', synonyms: ['band', 'level', 'employee grade', 'job grade'], example: 'G4' },
+  { key: 'salaryEffectiveFrom', label: 'Salary effective from', group: 'Compensation', kind: 'date', synonyms: ['salary effective date', 'salary start date', 'ctc effective from', 'effective from', 'salary from'], example: '05/04/2021', help: 'Left empty, the joining date. Used when the file has salary components.' },
+  { key: 'highestQualification', label: 'Highest qualification', group: 'Education and skills', kind: 'text', masterList: 'education', synonyms: ['qualification', 'education', 'highest education', 'degree'], example: 'MBA' },
+  { key: 'skills', label: 'Skills', group: 'Education and skills', kind: 'list', masterList: 'skill', synonyms: ['skill set', 'key skills', 'competencies'], example: 'Recruitment; Payroll', help: 'Separate several with ; or ,' },
   { key: 'pan', label: 'PAN', group: 'Identity and bank', kind: 'text', synonyms: ['pan', 'pan number', 'pan no', 'pan card', 'pan card number', 'permanent account number', 'tax id'], example: 'ABCDE1234F', help: 'Stored encrypted. Ten characters such as ABCDE1234F.' },
   { key: 'aadhaar', label: 'Aadhaar number', group: 'Identity and bank', kind: 'text', synonyms: ['aadhaar', 'aadhar', 'aadhaar number', 'aadhar number', 'aadhaar no', 'aadhar no', 'aadhaar card', 'aadhar card', 'aadhaar card number', 'aadhar card number', 'uid', 'uidai'], example: '123412341234', help: 'Stored encrypted. 12 digits.' },
-  { key: 'bankAccountNumber', label: 'Bank account number', group: 'Identity and bank', kind: 'text', synonyms: ['bank account', 'account number', 'account no', 'bank account no', 'bank a/c', 'a/c no', 'a/c number', 'acc no', 'salary account', 'salary account number'], help: 'Stored encrypted.' },
+  { key: 'bankAccountNumber', label: 'Bank account number', group: 'Identity and bank', kind: 'text', synonyms: ['bank account', 'account number', 'account no', 'bank account no', 'bank a/c', 'a/c no', 'a/c number', 'acc no', 'salary account', 'salary account number'], example: '50100123456789', help: 'Stored encrypted.' },
   { key: 'ifsc', label: 'IFSC', group: 'Identity and bank', kind: 'text', synonyms: ['ifsc', 'ifsc code', 'ifsc no', 'bank ifsc', 'sort code', 'routing number', 'swift'], example: 'HDFC0000123' },
-  { key: 'bankName', label: 'Bank name', group: 'Identity and bank', kind: 'text', synonyms: ['bank', 'bank name', 'name of bank'], help: 'Left empty, the first four letters of the IFSC.' },
-  { key: 'accountHolderName', label: 'Account holder name', group: 'Identity and bank', kind: 'text', synonyms: ['account holder', 'account holder name', 'name as per bank', 'beneficiary name'], help: 'Left empty, the employee’s name.' },
-  { key: 'bankBranch', label: 'Bank branch', group: 'Identity and bank', kind: 'text', synonyms: ['branch', 'bank branch', 'branch name'] },
-  { key: 'assetCodes', label: 'Assets held', group: 'Assets', kind: 'list', synonyms: ['assets', 'asset codes', 'asset id', 'laptop'], help: 'Asset codes separated by ;' },
+  { key: 'bankName', label: 'Bank name', group: 'Identity and bank', kind: 'text', synonyms: ['bank', 'bank name', 'name of bank'], example: 'HDFC Bank', help: 'Left empty, the first four letters of the IFSC.' },
+  { key: 'accountHolderName', label: 'Account holder name', group: 'Identity and bank', kind: 'text', synonyms: ['account holder', 'account holder name', 'name as per bank', 'beneficiary name'], example: 'Asha Verma', help: 'Left empty, the employee’s name.' },
+  { key: 'bankBranch', label: 'Bank branch', group: 'Identity and bank', kind: 'text', synonyms: ['branch', 'bank branch', 'branch name'], example: 'Sector 14, Gurugram' },
+  { key: 'assetCodes', label: 'Assets held', group: 'Assets', kind: 'list', synonyms: ['assets', 'asset codes', 'asset id', 'laptop'], example: 'LAP-0042; ID-0142', help: 'Asset codes separated by ;' },
 ];
 
 /**
@@ -190,6 +190,56 @@ export const IMPORT_FIELDS: Record<ImportType, ImportField[]> = {
   employees: EMPLOYEE_IMPORT_FIELDS, candidates: CANDIDATE_IMPORT_FIELDS, clients: CLIENT_IMPORT_FIELDS, contacts: CONTACT_IMPORT_FIELDS,
   departments: DEPARTMENT_IMPORT_FIELDS, job_titles: JOB_TITLE_IMPORT_FIELDS, master_values: MASTER_VALUE_IMPORT_FIELDS,
 };
+
+// Template guide rows (3 December 2026, Kunal: "while downloading the template there should be a sample present for
+// demo, to show the data type and format") ------------------------------------------------------------------------------
+
+/** What a value of each kind looks like, as the template's format row shows it. */
+export const IMPORT_KIND_FORMAT: Record<ImportFieldKind, string> = {
+  text: 'Text', email: 'Email address (name@company.com)', phone: 'Phone number with country code (+91 98201 23456)', date: 'Date as DD/MM/YYYY (05/04/2021)',
+  number: 'Number only (6 or 7.5)', choice: 'One of the allowed values', list: 'One or more values separated by ;', bool: 'Yes or No', url: 'Web address (https://...)',
+};
+
+const FORMAT_START = /^(Required|Optional) · /;
+
+/** The format row's cell for a column: whether it is required, then the kind of value and its format. */
+export function templateFormat(f: ImportField): string {
+  let what = IMPORT_KIND_FORMAT[f.kind];
+  if (f.key.startsWith(LEAVE_FIELD_PREFIX)) what = 'Number of days available today (12 or 7.5)';
+  else if (f.key.startsWith(SALARY_FIELD_PREFIX)) what = 'Monthly amount, numbers only (25000)';
+  else if (f.choices?.length && f.choices.length <= 8) what = `One of: ${f.choices.join(', ')}`;
+  else if (f.masterList) what = 'Text (a new value is added to your list)';
+  return `${f.required ? 'Required' : 'Optional'} · ${what}`;
+}
+
+/** The sample row's cell for a column: an example value in the right format. */
+export function templateSample(f: ImportField): string {
+  if (f.example) return f.example;
+  if (f.key.startsWith(LEAVE_FIELD_PREFIX)) return '12';
+  if (f.key.startsWith(SALARY_FIELD_PREFIX)) return '25000';
+  if (f.choices?.length) return f.choices[0]!;
+  return ({ text: 'Sample text', email: 'name@company.example', phone: '+91 98201 23456', date: '05/04/2021', number: '10', list: 'First; Second', bool: 'Yes', url: 'https://company.example' } as Record<ImportFieldKind, string>)[f.kind] ?? '';
+}
+
+const same = (a: string, b: string) => a.trim().toLowerCase().replace(/\s+/g, ' ') === b.trim().toLowerCase().replace(/\s+/g, ' ');
+
+/**
+ * Whether a row of an uploaded file is the template's format row or its sample row, left in by the person: such
+ * rows are left out of the import by themselves. `fields` has the field of each column (null when none). A format
+ * row has its cells in the "Required · ..." / "Optional · ..." form; a sample row repeats the template's examples
+ * (at least three cells, and most of what is filled in). A sample row the person typed over is their own data.
+ */
+export function templateRowKind(cells: string[], fields: (ImportField | null)[]): 'format' | 'sample' | null {
+  const filled = cells.map((c, i) => ({ c: c ?? '', f: fields[i] ?? null })).filter((x) => x.c.trim() !== '');
+  if (!filled.length) return null;
+  if (filled.filter((x) => FORMAT_START.test(x.c.trim())).length * 2 >= filled.length) return 'format';
+  const samples = filled.filter((x) => x.f && same(x.c, templateSample(x.f))).length;
+  if (samples >= 3 && samples * 5 >= filled.length * 4) return 'sample';
+  return null;
+}
+
+/** A column of the template that the uploaded file does not have (shown before the columns are matched). */
+export interface MissingTemplateColumn { key: string; label: string; required: boolean; group: string }
 
 /** The prefix of a custom field's key in a mapping ("cf:uan_number"), and of a leave balance column ("leave:CL"). */
 export const CUSTOM_FIELD_PREFIX = 'cf:';
@@ -378,6 +428,13 @@ export interface ImportJobView {
   createdFields: { key: string; label: string; column: number }[];
   /** Columns SampCrew no longer uses and leaves out by itself (an HR Workspace column of an older template). */
   ignoredColumns?: number[];
+  /**
+   * Columns of the template the file does not have (3 December 2026, Kunal: "pop-up alert while uploading if any
+   * column seems missing"): shown right after the upload, with the choice to check the sheet and upload it again.
+   */
+  missingColumns?: MissingTemplateColumn[];
+  /** The template's format and sample rows the file still had, left out by themselves (row numbers in the file). */
+  templateRowsSkipped?: number[];
   createdBy: string | null;
   hrWorkspace: string | null;
   createdAt: string;

@@ -166,6 +166,8 @@ function MappingStep({ job, onSaved, onBack }: { job: ImportJobView; onSaved: (j
           {likely > 0 && <Badge tone="warning" dot>{likely} likely, worth a look</Badge>}
           {newCount > 0 && <Badge tone="accent" dot>{newCount} new {newCount === 1 ? 'field' : 'fields'}: {choices.flatMap((c) => (c.kind === 'new' ? [c.spec.label] : [])).slice(0, 6).join(', ')}{newCount > 6 ? '…' : ''}</Badge>}
           {ignoredCount > 0 && <Badge tone="neutral">{ignoredCount} left out</Badge>}
+          {(job.missingColumns?.length ?? 0) > 0 && <span data-testid="mapping-missing"><Badge tone="neutral">{job.missingColumns!.length} template {job.missingColumns!.length === 1 ? 'column' : 'columns'} not in the file{job.missingColumns!.some((c) => c.required) ? ` (required: ${job.missingColumns!.filter((c) => c.required).map((c) => c.label).join(', ')})` : ''}</Badge></span>}
+          {(job.templateRowsSkipped?.length ?? 0) > 0 && <span data-testid="mapping-guide-rows"><Badge tone="neutral">Template format and sample rows skipped</Badge></span>}
         </CardBody>
         <div className="overflow-x-auto">
         <Table aria-label="Columns">
@@ -485,6 +487,7 @@ function DoneStep({ job, setJob }: { job: ImportJobView; setJob: (j: ImportJobVi
         <CardHeader title="Import finished" description={FINISHED.includes(job.status) ? `Finished ${job.finishedAt ? new Date(job.finishedAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : ''}` : 'The import stopped before the end. Rows already imported are kept, each one complete.'}
           action={<Badge tone={tone} dot>{IMPORT_JOB_STATUS_LABEL[job.status]}</Badge>} />
         <CardBody className="grid gap-4">
+          <UploadStatus job={job} />
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" data-testid="import-result">
             <Stat label="Added" value={s.imported.toLocaleString('en-IN')} />
             <Stat label="Updated" value={s.updated.toLocaleString('en-IN')} />
@@ -506,3 +509,27 @@ function DoneStep({ job, setJob }: { job: ImportJobView; setJob: (j: ImportJobVi
 }
 
 
+
+/**
+ * The upload's outcome in one sentence at the top of the report (3 December 2026, Kunal: "after upload, define the
+ * upload status if complete successfully"): green when every row went in, amber when some did not, red when it
+ * failed or was cancelled, with what to do next.
+ */
+function UploadStatus({ job }: { job: ImportJobView }) {
+  const s = job.summary;
+  const done = s.imported + s.updated;
+  const notIn = Math.max(0, s.total - done - s.skipped);
+  const what = job.type === 'employees' ? (n: number) => `${n.toLocaleString('en-IN')} ${n === 1 ? 'employee' : 'employees'}` : (n: number) => `${n.toLocaleString('en-IN')} ${n === 1 ? 'row' : 'rows'}`;
+  const parts = [s.imported ? `${what(s.imported)} added` : null, s.updated ? `${what(s.updated)} updated` : null, s.skipped ? `${s.skipped.toLocaleString('en-IN')} skipped as you chose` : null].filter(Boolean).join(', ');
+  const guide = job.templateRowsSkipped?.length ? ` The template's format and sample rows (row ${job.templateRowsSkipped.join(' and ')}) were left out.` : '';
+  const fix = job.type === 'employees' && done > 0 ? ' To correct anyone\'s details or salary later, open them from See the records and choose Edit.' : '';
+  if (job.status === 'completed' && notIn === 0) {
+    return <Alert tone="success" title="Upload completed successfully" data-testid="upload-status">{`All ${s.total.toLocaleString('en-IN')} ${s.total === 1 ? 'row was' : 'rows were'} processed: ${parts || 'nothing to change'}.${guide}${fix}`}</Alert>;
+  }
+  if (job.status === 'completed' || job.status === 'completed_with_errors') {
+    return <Alert tone="warning" title="Upload completed with problems" data-testid="upload-status">{`${parts || 'Nothing was imported'}. ${what(notIn)} could not be imported: download the report, correct those rows in the "Rows to fix" sheet and upload it again.${guide}${fix}`}</Alert>;
+  }
+  if (job.status === 'cancelled') return <Alert tone="danger" title="Upload cancelled" data-testid="upload-status">{`${parts ? `${parts} before it was stopped; they are kept.` : 'Nothing was imported.'}`}</Alert>;
+  if (job.status === 'failed') return <Alert tone="danger" title="Upload failed" data-testid="upload-status">{`${parts ? `${parts} before it failed; they are kept. ` : 'Nothing was imported. '}Download the report or upload the file again.`}</Alert>;
+  return <Alert tone="warning" title="Upload stopped before the end" data-testid="upload-status">{`${parts || 'Nothing was imported yet'}. Choose Carry on to import the rest.`}</Alert>;
+}
