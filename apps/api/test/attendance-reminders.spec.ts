@@ -65,7 +65,8 @@ describe('attendance reminders, new hires, weekly off switches and comp-off', ()
     await hire('fresh', 'Navya', { dateOfJoining: istToday() });
     const today = ok(await api(app, tokens.fresh!).get('/attendance/today'));
     // Until the day closes (no shift: midnight), a day without a check-in is never "in progress" or present.
-    if (today.dayType === 'working') {
+    // Just after midnight the open work day can still be yesterday, before she joined: nothing to check then.
+    if (today.dayType === 'working' && today.date === istToday()) {
       expect(today.day.status).toBe('not_in_yet');
       const reg = ok(await api(app, owner).get(`/attendance/register?month=${istToday().slice(0, 7)}`));
       const row = reg.rows.find((r: Any) => r.employeeId === ids.fresh);

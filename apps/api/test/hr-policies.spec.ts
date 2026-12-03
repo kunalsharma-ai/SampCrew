@@ -279,12 +279,14 @@ describe('HR Policies & Compliance', () => {
   });
 
   it('reminds people before the deadline, once a day', async () => {
-    const p = ok(await api(app, owner).post('/hr-policies/admin').send(policy({ title: 'Information Security Policy', ackDeadline: '2026-12-03', clauses: [{ title: 'Passwords', body: 'Use two-step sign-in.' }] })), 201);
+    // Dates from today (India), so the test does not expire: the deadline is two days away.
+    const day = (n: number) => new Date(Date.now() + 330 * 60_000 + n * 86_400_000).toISOString().slice(0, 10);
+    const p = ok(await api(app, owner).post('/hr-policies/admin').send(policy({ title: 'Information Security Policy', ackDeadline: day(2), clauses: [{ title: 'Passwords', body: 'Use two-step sign-in.' }] })), 201);
     ok(await api(app, owner).post(`/hr-policies/admin/${p.id}/publish`).send({ notify: false }));
     const jobs = app.get(HrPolicyJobsService);
-    const sent = await jobs.runTenant(t.id, '2026-12-01');
+    const sent = await jobs.runTenant(t.id, day(0));
     expect(sent).toBeGreaterThanOrEqual(4);
-    expect(await jobs.runTenant(t.id, '2026-12-01')).toBe(0);
+    expect(await jobs.runTenant(t.id, day(0))).toBe(0);
     const n = await pool.one('notifications', { membership_id: people.emp!.membershipId, kind: 'hr_policy.deadline' });
     expect(n?.title).toContain('Information Security Policy');
   });
