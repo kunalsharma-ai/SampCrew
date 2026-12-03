@@ -680,6 +680,8 @@ export function homeActions(me: Me, level: 'super' | 'hr'): QuickAction[] {
   if (level === 'super' && me.levels?.super && has('hierarchy:read')) out.push({ key: 'hr-workspaces', label: 'Manage HR Workspaces', href: '/workspaces/hr', icon: 'network' });
   if (level === 'super' && me.levels?.super && has('hierarchy:read')) out.push({ key: 'employee-features', label: 'Manage Employee Workspaces', href: '/workspaces/employees', icon: 'toggle-right' });
   if (has('employees:create')) out.push({ key: 'employee', label: 'Add employee', href: '/employees?create=employee', icon: 'user-plus' });
+  // Issue #134: the HR and Super Workspace dashboards start a bulk employee import straight away.
+  if (has('employees:create') && has('imports:run', 'data_import')) out.push({ key: 'import-employees', label: 'Import employees in bulk', href: '/employees?import=1', icon: 'upload' });
   if (has('attendance:approve', 'attendance_basic')) out.push({ key: 'attendance', label: level === 'super' ? 'Manage attendance' : 'Mark attendance', href: '/attendance/team', icon: 'users-round' });
   if (has('leave:approve', 'leave')) out.push({ key: 'leave', label: 'Manage leave', href: '/leave/manage', icon: 'calendar' });
   if (has('leavetypes:create', 'leave')) out.push({ key: 'leave-type', label: 'Create leave type', href: '/leave/manage?tab=types', icon: 'calendar' });
