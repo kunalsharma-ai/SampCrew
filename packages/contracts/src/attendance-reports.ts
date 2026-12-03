@@ -145,7 +145,9 @@ export function dayCode(day: ReportDay | undefined, leave?: ReportLeave): string
   if (day.dayType === 'holiday' || day.status === 'holiday') return worked ? 'HP' : 'HO';
   if (day.status === 'on_leave') return leave?.typeCode ?? 'L';
   if (day.status === 'half_day_leave') return `${leave?.typeCode ?? 'L'}-H`;
-  if (day.status === 'present' || day.status === 'in_progress') return day.lateMinutes > 0 ? 'P-LT' : 'P';
+  // A day under way counts as present only once the person has checked in (3 December 2026: a new hire with no
+  // check-in showed "P" all day). "not_in_yet" prints nothing until the day is decided.
+  if (day.status === 'present' || (day.status === 'in_progress' && worked)) return day.lateMinutes > 0 ? 'P-LT' : 'P';
   if (day.status === 'half_day') return 'HD';
   if (day.status === 'missing_punch') return 'MP';
   if (day.status === 'absent') return 'A';

@@ -345,7 +345,7 @@ export class WorkModeService implements OnModuleInit {
       // Still at work: a working day in progress, or someone checked in on a weekly off or holiday and not out yet
       // (the day's status stays weekly off / holiday, so it never reads "in progress").
       timeZone: e.tz, punches, checkpoints, now: d.now,
-      dayOpen: d.result.status === 'in_progress' || (d.result.flags.includes('off_day_work') && d.result.firstIn !== null && d.result.lastOut === null && !d.result.flags.includes('missing_out')),
+      dayOpen: d.result.status === 'in_progress' || d.result.status === 'not_in_yet' || (d.result.flags.includes('off_day_work') && d.result.firstIn !== null && d.result.lastOut === null && !d.result.flags.includes('missing_out')),
       approvedRemote: d.remote,
       rules: {
         minOfficeMinutes: (a?.min_office_minutes as number | null) ?? s.minOfficeMinutes,

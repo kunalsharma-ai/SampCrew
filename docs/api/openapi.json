@@ -45737,6 +45737,36 @@
         }
       }
     },
+    "/api/v1/leave/comp-off/eligible": {
+      "get": {
+        "tags": [
+          "Leave"
+        ],
+        "summary": "Weekly offs and holidays I worked (checked in) in the comp-off window and have not asked comp-off for: the dashboard offers to apply",
+        "description": "Requires plan feature `leave`.",
+        "operationId": "Leave_compOffEligible",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/leave/comp-off/{id}/decide": {
       "post": {
         "tags": [
@@ -54090,6 +54120,36 @@
         }
       }
     },
+    "/api/v1/attendance/check-in-reminder": {
+      "get": {
+        "tags": [
+          "Attendance"
+        ],
+        "summary": "Whether to remind me to check in: a working day, my shift has started and there is no check-in from me yet (null otherwise)",
+        "description": "Requires permission `attendance:punch`.\n\nRequires plan feature `attendance_basic`.",
+        "operationId": "Attendance_checkInReminder",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/attendance/days": {
       "get": {
         "tags": [
@@ -54240,7 +54300,8 @@
                 "holiday",
                 "weekly_off",
                 "in_progress",
-                "not_joined"
+                "not_joined",
+                "not_in_yet"
               ]
             }
           },

@@ -6,12 +6,14 @@ import {
   LEAVE_AUTHORITY_LABELS, LEAVE_VISIBILITY_LABELS, leaveApprovalRules, leaveCodeFrom, leaveEligibility, leaveMath, leaveRef, leaveRoutesFor, leaveTypeInput, leaveTypePolicy,
   type LeaveAuthority, type LeaveModifyInput, type LeaveQuantityInput, type LeaveRequestInput, type LeaveTypeInput, type LeaveTypeSimpleInput, type LeaveTypeUpdate,
   type LeaveVisibility, type WorkCalendar, COMP_OFF_WINDOW_DAYS, carryForwardDays, creditFor, creditKey, creditLabel, creditPeriod, creditPeriodBounds, creditProblem,
-  LEAVE_TYPE_APPROVAL_LABELS, LEAVE_UNPAID_LABELS, type CarryForwardRunInput, type LeaveCreditFrequency, type LeaveTypeApprovalState, type LeaveTypeDecisionInput, type LeaveUnpaidReason, hoursBetween, confirmationCredit, type CompOffRequestInput, type LeaveStatusRuleInput, type compOffDecisionInput, LEGACY_ROLE_LEVEL,
+  LEAVE_TYPE_APPROVAL_LABELS, LEAVE_UNPAID_LABELS, type CarryForwardRunInput, type LeaveCreditFrequency, type LeaveTypeApprovalState, type LeaveTypeDecisionInput, type LeaveUnpaidReason,
+  type CompOffEligibleDay, compOffSuggestion, WEEKDAY_NAMES, zonedTime, hoursBetween, confirmationCredit, type CompOffRequestInput, type LeaveStatusRuleInput, type compOffDecisionInput, LEGACY_ROLE_LEVEL,
 } from '@crew/contracts';
 import type {
   holidayCalendarInput, holidayInput, leaveAdjustmentInput, leaveAdjustmentsQuery, leaveBalanceOverviewQuery, leaveHistoryQuery, leaveReportQuery,
 } from '@crew/contracts';
 import { AuditService } from '../../platform/audit/audit.service';
+import { loadEntitlements } from '../../platform/entitlements/entitlements.service';
 import { AuthzService } from '../../platform/authz/authz.service';
 import { leaveDayOverride, loadScheduleRules, personSchedule } from '../attendance/work-schedule-rules';
 import { weeklyOffOverride } from '../attendance/weekly-off-rules';
@@ -807,7 +809,7 @@ export class LeaveService implements OnModuleInit {
     // Work schedule entries (issue #93) decide first: a holiday or weekly off there is not a leave day, a special
     // working or WFH day is one, whatever the calendar says.
     const rules = await loadScheduleRules(tx);
-    const sched = rules.length ? leaveDayOverride(rules, { id: e.id, hrWorkspaceId: e.hr_workspace_id ?? null }) : null;
+    const sched = rules.length ? leaveDayOverride(rules, { id: e.id, hrWorkspaceId: e.hr_workspace_id ?? null }, base.holidays) : null;
     // Weekly off settings (1 December 2026) replace the calendar's weekdays when the company or HR Workspace has one.
     const offs = await weeklyOffOverride(tx, e.hr_workspace_id ?? null, base.weeklyOffs);
     if (!sched && !offs) return base;
@@ -2252,15 +2254,29 @@ export class LeaveService implements OnModuleInit {
       if (input.workDate < addDays(day, -COMP_OFF_WINDOW_DAYS)) throw Errors.badRequest('too_old', `Comp-off can be asked for within ${COMP_OFF_WINDOW_DAYS} days of the day worked`);
       if (input.workDate < e.date_of_joining) throw Errors.badRequest('before_joining', 'That day is before you joined');
       const cal = await this.baseCalendarFor(tx, e);
-      const weekday = new Date(`${input.workDate}T00:00:00Z`).getUTCDay();
+      // 3 December 2026: with attendance on, the day's attendance record decides (weekly off settings, the person's own
+      // WO days, schedule entries and holidays are all in it) and an actual check-in that day is needed.
+      const tracked = (await loadEntitlements(tx)).features.has('attendance_basic');
+      if (tracked) await this.attendance.recomputeFor(tx, e.id, input.workDate, input.workDate);
+      const att = await tx.collection('attendance_days').findOne({ employee_id: e.id, work_date: input.workDate }, { projection: { worked_minutes: 1, first_in: 1, day_type: 1 } }).catch(() => undefined);
+      let holiday: boolean;
+      let weeklyOff: boolean;
       // A work schedule entry for the day (issue #93) decides before the calendar.
       const entry = personSchedule(await loadScheduleRules(tx, input.workDate, input.workDate), { id: e.id, hrWorkspaceId: e.hr_workspace_id ?? null })(input.workDate);
-      const holiday = entry ? entry.day_type === 'holiday' : cal.holidays.has(input.workDate);
-      const weeklyOff = entry ? entry.day_type === 'weekly_off' : cal.weeklyOffs.includes(weekday);
+      if (tracked && att) {
+        holiday = att.day_type === 'holiday';
+        weeklyOff = att.day_type === 'weekly_off';
+      } else {
+        const weekday = new Date(`${input.workDate}T00:00:00Z`).getUTCDay();
+        holiday = entry ? entry.day_type === 'holiday' : cal.holidays.has(input.workDate);
+        weeklyOff = entry ? entry.day_type === 'weekly_off' : cal.weeklyOffs.includes(weekday);
+      }
       if (!holiday && !weeklyOff) throw Errors.badRequest('working_day', 'Comp-off is for working on a weekly off (such as Sunday) or a holiday; that day is a working day');
-      const holidayName = holiday && entry ? entry.reason : holiday && cal.id ? ((await tx.collection('holidays').findOne({ calendar_id: cal.id, holiday_date: input.workDate }))?.name as string | undefined) ?? null : null;
       const t = await this.compOffType(tx);
-      const att = await tx.collection('attendance_days').findOne({ employee_id: e.id, work_date: input.workDate }, { projection: { worked_minutes: 1 } }).catch(() => undefined);
+      if (tracked && !(att?.first_in || (att?.worked_minutes as number | undefined))) {
+        throw Errors.badRequest('not_worked', 'There is no check-in from you on that day. Comp-off is given for a weekly off or holiday you actually worked; ask HR to correct your attendance first if you worked.');
+      }
+      const holidayName = holiday && entry?.day_type === 'holiday' ? entry.reason : holiday && cal.id ? ((await tx.collection('holidays').findOne({ calendar_id: cal.id, holiday_date: input.workDate }))?.name as string | undefined) ?? null : null;
       const id = (await tx.collection('comp_off_requests').insert({
         employee_id: e.id, leave_type_id: t.id, work_date: input.workDate, day_kind: holiday ? 'holiday' : 'weekly_off', holiday_name: holidayName, days: input.days, reason: input.reason,
         worked_minutes: (att?.worked_minutes as number | undefined) ?? null, requested_by_membership_id: actor.membershipId,
@@ -2269,6 +2285,52 @@ export class LeaveService implements OnModuleInit {
       await tx.collection('comp_off_requests').updateOne({ id }, { $set: { approval_request_id: approvalId } });
       await this.audit.record(tx, { action: 'comp_off.requested', resourceType: 'employee', resourceId: e.id, metadata: { compOffId: id, workDate: input.workDate, days: input.days } });
       return this.compOffView(tx, (await tx.collection('comp_off_requests').findOne({ id }))!);
+    });
+  }
+
+  /**
+   * Weekly offs and holidays I worked in the comp-off window and have not asked comp-off for (3 December 2026): the
+   * dashboard offers to apply for each. Empty when comp-off is not set up or attendance is not used.
+   */
+  compOffEligible(): Promise<{ available: boolean; days: CompOffEligibleDay[] }> {
+    return this.db.tenant(async (tx) => {
+      const s = await this.authz.subject(tx);
+      if (!s.employeeId) return { available: false, days: [] };
+      const e = await this.employee(tx, s.employeeId);
+      if (e.status === 'exited' || !(await loadEntitlements(tx)).features.has('attendance_basic')) return { available: false, days: [] };
+      if (!(await tx.collection('leave_types').exists({ kind: 'comp_off', archived_at: null, status: { $ne: 'inactive' } }))) return { available: false, days: [] };
+      const tz = ((await tx.collection('tenants').findOne({}, { projection: { timezone: 1 } }))?.timezone as string | undefined) ?? 'UTC';
+      const day = zonedTime.localToday(tz);
+      const from = addDays(day, -COMP_OFF_WINDOW_DAYS) < e.date_of_joining ? e.date_of_joining : addDays(day, -COMP_OFF_WINDOW_DAYS);
+      if (from > day) return { available: true, days: [] };
+      // Yesterday and today are brought up to date first (an hourly job keeps the rest current).
+      await this.attendance.recomputeFor(tx, e.id, addDays(day, -1) < from ? from : addDays(day, -1), day);
+      const worked = await tx.collection('attendance_days').find(
+        { employee_id: e.id, work_date: { $gte: from, $lte: day }, day_type: { $in: ['weekly_off', 'holiday'] }, $or: [{ first_in: { $ne: null } }, { worked_minutes: { $gt: 0 } }] },
+        { sort: { work_date: -1 }, projection: { work_date: 1, day_type: 1, first_in: 1, last_out: 1, worked_minutes: 1, explanation: 1, shift_template_id: 1 } },
+      );
+      if (!worked.length) return { available: true, days: [] };
+      const dates = worked.map((w) => w.work_date as string);
+      // Asked already, here or as a comp-off request in the Requests section.
+      const asked = new Set([
+        ...(await tx.collection('comp_off_requests').distinct<string>('work_date', { employee_id: e.id, work_date: { $in: dates }, status: { $in: ['pending', 'approved'] } })),
+        ...(await tx.collection('staff_requests').distinct<string>('worked_on', { employee_id: e.id, kind: 'comp_off', worked_on: { $in: dates }, status: { $in: ['pending', 'changes_requested', 'approved'] } })),
+      ]);
+      const shifts = new Map((await tx.collection('shift_templates').find({ id: { $in: [...new Set(worked.map((w) => w.shift_template_id).filter(Boolean))] } }, { projection: { full_day_minutes: 1 } })).map((x) => [x.id as string, x.full_day_minutes as number]));
+      const days: CompOffEligibleDay[] = worked.filter((w) => !asked.has(w.work_date as string)).map((w) => {
+        const holidayLine = ((w.explanation as string[] | undefined) ?? []).find((x) => x.startsWith('Holiday: '));
+        const minutes = (w.worked_minutes as number | null) ?? 0;
+        return {
+          workDate: w.work_date as string,
+          dayKind: w.day_type as 'weekly_off' | 'holiday',
+          label: w.day_type === 'holiday' ? (holidayLine ? holidayLine.slice(9).replace(/\.$/, '') : 'Holiday') : WEEKDAY_NAMES[new Date(`${w.work_date as string}T00:00:00Z`).getUTCDay()]!,
+          firstIn: w.first_in ? new Date(w.first_in as Date).toISOString() : null,
+          lastOut: w.last_out ? new Date(w.last_out as Date).toISOString() : null,
+          workedMinutes: minutes,
+          suggestedDays: compOffSuggestion(minutes, w.shift_template_id ? shifts.get(w.shift_template_id as string) : undefined),
+        };
+      });
+      return { available: true, days };
     });
   }
 

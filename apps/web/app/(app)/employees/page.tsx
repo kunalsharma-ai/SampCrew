@@ -2,7 +2,7 @@ import { type CustomFieldDefinition, EMPLOYEE_COLUMNS_CATALOGUE, EMPLOYEE_SORTS,
 import { Alert, PageHeader } from '@crew/ui';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import type { CompensationSettings, EmployeeFormSettings, RoleTagSetup } from '@crew/contracts';
+import type { CompensationSettings, EmployeeFormSettings, RoleTagSetup, WeeklyOffDay } from '@crew/contracts';
 import { load, loadOptional } from '@/lib/api';
 import type { AssignOptions } from '../onboarding-documents/types';
 import type { AssetList } from '../assets/types';
@@ -93,11 +93,13 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
     canHire ? loadOptional<WorkspaceLimits>('/workspace-limits') : null,
   ]);
   // The Super Workspace's Add Employee form rules and the onboarding document library (issue #89).
-  const [employeeForm, onboardingOptions, salary] = canHire ? await Promise.all([
+  const [employeeForm, onboardingOptions, salary, weeklyOff] = canHire ? await Promise.all([
     loadOptional<EmployeeFormSettings>('/employee-form'),
     me.features.includes('documents') ? loadOptional<AssignOptions>('/onboarding-documents/assign-options') : null,
     loadOptional<CompensationSettings>('/compensation/settings'),
-  ]) : [null, null, null];
+    // The company's weekly off, for the Saturday / Sunday weekly off (WO) switches of Add Employee (3 December 2026).
+    loadOptional<{ company: { days: WeeklyOffDay[] | null; description: string } }>('/attendance/weekly-off'),
+  ]) : [null, null, null, null];
   // Bulk changes: for people who change others' records (not only their own).
   const beyondOwn = (perm: string) => !!me.permissions[perm] && me.permissions[perm] !== 'own';
   const canMove = beyondOwn('employees:lifecycle');
@@ -160,6 +162,7 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
         canPay={canPay}
         canDocs={canDocs}
         shifts={shifts}
+        companyWeeklyOff={weeklyOff ? { days: (weeklyOff.company.days ?? []).filter((d) => !d.weeks.length || d.weeks.length >= 5).map((d) => d.weekday), description: weeklyOff.company.description } : null}
         devices={devices}
         formPlace={formPlace}
         tagSetup={tagSetup}

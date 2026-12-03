@@ -24,7 +24,7 @@ function History() {
   const color: Record<string, string> = { present: t.ok, absent: t.danger, half_day: t.warn, on_leave: t.accent, missing_punch: t.danger, holiday: t.muted, weekly_off: t.muted, incomplete: t.warn, in_progress: t.accent };
   const marks = useMemo(() => {
     const m = new Map<string, DayMark[]>();
-    for (const d of data?.days ?? []) m.set(d.workDate, [{ color: color[d.status] ?? t.muted, pending: d.status === 'in_progress', label: dayStatus[d.status] ?? d.status }]);
+    for (const d of data?.days ?? []) m.set(d.workDate, [{ color: color[d.status] ?? t.muted, pending: d.status === 'in_progress' || d.status === 'not_in_yet', label: dayStatus[d.status] ?? d.status }]);
     return m;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, t]);

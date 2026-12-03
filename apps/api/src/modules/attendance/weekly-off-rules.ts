@@ -1,4 +1,4 @@
-import { weeklyOffResolver, type WeeklyOffRule } from '@crew/contracts';
+import { weeklyOffResolver, weeklyOffRuleFor, type WeeklyOffRule } from '@crew/contracts';
 import type { TenantTx } from '../../platform/database/mongo.service';
 
 /**
@@ -31,4 +31,21 @@ export async function weeklyOffOverride(tx: TenantTx, hrWorkspaceId: string | nu
   if (!rules.length) return null;
   const at = weeklyOffResolver(rules, hrWorkspaceId, calendarWeekdays);
   return (date: string): boolean | undefined => (at(date).off ? false : undefined);
+}
+
+/**
+ * The weekdays a person gets off every week on a date (3 December 2026, for the hire form's Saturday / Sunday weekly
+ * off switches): their HR Workspace's or the company's weekly off setting, else their holiday calendar's weekdays. A day
+ * off only in some weeks of the month (the 2nd and 4th Saturday) is not "every week".
+ */
+export async function everyWeekOffFor(tx: TenantTx, person: { hrWorkspaceId: string | null; locationId: string | null; legalEntityId: string | null }, date: string): Promise<number[]> {
+  const rule = weeklyOffRuleFor(await loadWeeklyOffRules(tx), person.hrWorkspaceId, date);
+  if (rule?.days) return [...new Set(rule.days.filter((d) => !d.weeks.length || d.weeks.length >= 5).map((d) => d.weekday))].sort();
+  const calendars = await tx.collection('holiday_calendars').find({
+    $or: [...(person.locationId ? [{ location_id: person.locationId }] : []), ...(person.legalEntityId ? [{ location_id: null, legal_entity_id: person.legalEntityId }] : []), { is_default: true }],
+  });
+  const cal = calendars.find((c) => person.locationId && c.location_id === person.locationId)
+    ?? calendars.find((c) => !c.location_id && person.legalEntityId && c.legal_entity_id === person.legalEntityId)
+    ?? calendars.find((c) => c.is_default);
+  return cal ? ((cal.weekly_offs as number[]) ?? []).map(Number).sort() : [0, 6];
 }

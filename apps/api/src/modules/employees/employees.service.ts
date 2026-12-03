@@ -45,13 +45,14 @@ import { decodeCursor, page } from '../../platform/http/pagination';
 import { NotificationService } from '../../platform/notify/notification.service';
 import { sniffMatches, StorageService } from '../../platform/storage/storage.service';
 import { DevicesService } from '../attendance/devices.service';
+import { everyWeekOffFor } from '../attendance/weekly-off-rules';
 import { definitionView, withListOptions } from '../custom-fields/custom-fields.service';
 import { OnboardingDocumentsService } from '../document-center/onboarding-documents.service';
 import { checkEmployeeForm } from './employee-form';
 import { CompensationService } from './compensation.service';
 import { InvitationsService } from './invitations.service';
 import { routeSwitchedOff } from '../../platform/authz/authz.service';
-import { addressSection, type BulkInviteInput, type InviteDelivery, type InviteResult, matchPersonByName, scheduleEntriesFor } from '@crew/contracts';
+import { addressSection, type BulkInviteInput, type InviteDelivery, type InviteResult, matchPersonByName, scheduleEntriesFor, weekdaysLabel } from '@crew/contracts';
 import { hasPermission } from '../../platform/authz/policy';
 import { isSuperWorkspace } from '../communication/identity';
 import { LeaveService } from '../leave/leave.service';
@@ -482,7 +483,7 @@ export class EmployeesService {
           missingPunch: days.filter((d) => d.status === 'missing_punch').length,
           onLeave: days.filter((d) => ['on_leave', 'half_day_leave'].includes(d.status)).length,
           late: days.filter((d) => d.late_minutes > 0).length,
-          workingDays: days.filter((d) => d.day_type === 'working' && !['in_progress', 'not_joined'].includes(d.status)).length,
+          workingDays: days.filter((d) => d.day_type === 'working' && !['in_progress', 'not_in_yet', 'not_joined'].includes(d.status)).length,
           avgWorkedMinutes: worked.length ? Math.round(worked.reduce((t, d) => t + (d.worked_minutes ?? 0), 0) / worked.length) : 0,
           overtimeMinutes: days.reduce((t, d) => t + (d.approved_overtime_minutes ?? 0), 0),
         };
@@ -964,10 +965,15 @@ export class EmployeesService {
   /** The working days of a new hire as their own weekly offs and work from home days, from the joining date. */
   private async scheduleForHire(tx: TenantTx, employeeId: string, schedule: NonNullable<CreateEmployeeInput['schedule']>, from: string, name: string) {
     const me = requestContext.tenantActor().membershipId;
-    for (const entry of scheduleEntriesFor(schedule)) {
+    const e = await tx.collection('employees').findOne({ id: employeeId }, { projection: { hr_workspace_id: 1, current_location_id: 1, current_legal_entity_id: 1 } });
+    // What the company (or their HR Workspace) gives off every week: a working day there becomes a special working day.
+    const companyOff = await everyWeekOffFor(tx, { hrWorkspaceId: e?.hr_workspace_id ?? null, locationId: e?.current_location_id ?? null, legalEntityId: e?.current_legal_entity_id ?? null }, from);
+    for (const entry of scheduleEntriesFor(schedule, companyOff)) {
       await tx.collection('work_schedule_rules').insert({
         day_type: entry.dayType, pattern: 'weekly', start_date: from, end_date: null, weekdays: entry.weekdays,
-        reason: entry.dayType === 'wfh' ? `${schedule.arrangement === 'remote' ? 'Remote' : 'Hybrid'} work set at hire for ${name}` : `Working days set at hire for ${name}`,
+        reason: entry.dayType === 'wfh' ? `${schedule.arrangement === 'remote' ? 'Remote' : 'Hybrid'} work set at hire for ${name}`
+          : entry.dayType === 'working' ? `Works on ${weekdaysLabel(entry.weekdays)} (weekly off switched off at hire) for ${name}`
+          : `Weekly off (WO) on ${weekdaysLabel(entry.weekdays)} set at hire for ${name}`,
         holiday_kind: null, wfh_attendance: entry.dayType === 'wfh' ? 'check_in' : null, applies_to: 'selected', employee_ids: [employeeId], hr_workspace_ids: null,
         created_by_membership_id: me, updated_by_membership_id: me,
       });

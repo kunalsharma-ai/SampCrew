@@ -15,6 +15,9 @@ export type LeavePart = 'full' | 'first_half' | 'second_half';
 
 export const DAY_STATUSES = [
   'present', 'half_day', 'absent', 'missing_punch', 'on_leave', 'half_day_leave', 'holiday', 'weekly_off', 'in_progress', 'not_joined',
+  // A working day still going on with no check-in yet (3 December 2026): never counted as present, only shown as "not
+  // checked in yet" until the person checks in or the day closes as absent.
+  'not_in_yet',
 ] as const;
 export type DayStatus = (typeof DAY_STATUSES)[number];
 
@@ -249,8 +252,8 @@ export function computeDay(input: DayInput): DayResult {
     status = 'in_progress';
   } else if (!intervals.length && !orphanOut && !incomplete) {
     if (stillGoing) {
-      status = 'in_progress';
-      explanation.push('No punches yet today.');
+      status = 'not_in_yet';
+      explanation.push('Not checked in yet today.');
     } else {
       status = 'absent';
       explanation.push(part ? 'No punches on the half of the day not covered by leave.' : 'No punches on a working day.');
@@ -281,7 +284,7 @@ export function computeDay(input: DayInput): DayResult {
   }
 
   // Working from home counts as worked time, so it never turns into leave or an absence.
-  if (remote === 'full' && !isOff && status !== 'in_progress' && status !== 'missing_punch') {
+  if (remote === 'full' && !isOff && status !== 'in_progress' && status !== 'not_in_yet' && status !== 'missing_punch') {
     status = 'present';
     explanation.push('Working from home (approved) for the full day.');
   } else if ((remote === 'first_half' || remote === 'second_half') && !isOff) {

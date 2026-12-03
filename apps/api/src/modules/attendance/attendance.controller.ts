@@ -73,6 +73,13 @@ export class AttendanceController {
     return this.attendance.today();
   }
 
+  @Get('check-in-reminder')
+  @RequirePermission('attendance:punch')
+  @Doc({ summary: 'Whether to remind me to check in: a working day, my shift has started and there is no check-in from me yet (null otherwise)' })
+  async checkInReminder() {
+    return { reminder: await this.attendance.checkInReminder() };
+  }
+
   @Get('days')
   @RequirePermission('attendance:read')
   @Doc({ summary: 'Attendance days for me or an employee in a date range, with a summary', query: range })

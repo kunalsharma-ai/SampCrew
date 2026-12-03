@@ -1,5 +1,6 @@
 import { workspaceLevelLabel, dashboardName, type HolidayGreetings } from '@crew/contracts';
 import { HolidayGreetingCard } from '../../src/ui/holiday-greeting';
+import { DashboardReminders } from '../../src/ui/dashboard-reminders';
 import { AttendanceMonthCard } from '../../src/ui/attendance-calendar';
 import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
@@ -131,7 +132,7 @@ export default function Home() {
               onPunch={(kind, direction) => void punchNow.run(kind, direction)}
               waiting={queue.pending.length}
             />
-            {(data.today.holidayName || (day && day.status !== 'in_progress')) ? (
+            {(data.today.holidayName || (day && day.status !== 'in_progress' && day.status !== 'not_in_yet')) ? (
               <Notice tone="info">{[data.today.holidayName, day ? `Today: ${dayStatus[day.status] ?? day.status}` : null].filter(Boolean).join(' · ')}</Notice>
             ) : null}
             {/* The same colour-coded month as the Attendance tab (1 December 2026). */}
@@ -253,6 +254,8 @@ export default function Home() {
   const tiles = widgets.map(tile).filter(Boolean);
   return (
     <Screen onRefresh={reload} refreshing={loading && !!data}>
+      {/* Check-in reminder and comp-off pop-ups (3 December 2026), for anyone with their own attendance. */}
+      {isEmployee && <DashboardReminders attendance={has('attendance')} leave={has('leave')} timeZone={tz} onChanged={reload} />}
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
         <View style={{ flex: 1 }}>
           <Hero

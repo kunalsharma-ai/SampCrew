@@ -15,10 +15,10 @@ const KIND_STYLE: Record<'holiday' | 'weekly_off' | 'wfh' | 'special', { color: 
 
 const STATUS_LABEL: Record<string, string> = {
   present: 'Present', half_day: 'Half day', absent: 'Absent', missing_punch: 'Missing punch', on_leave: 'On leave', half_day_leave: 'Half-day leave',
-  in_progress: 'In progress', holiday: '', weekly_off: '', not_joined: '',
+  in_progress: 'In progress', not_in_yet: 'Not in yet', holiday: '', weekly_off: '', not_joined: '',
 };
 const STATUS_TONE: Record<string, string> = {
-  present: 'text-success', half_day: 'text-warning', absent: 'text-danger', missing_punch: 'text-warning', on_leave: 'text-info', half_day_leave: 'text-info', in_progress: 'text-accent',
+  present: 'text-success', half_day: 'text-warning', absent: 'text-danger', missing_punch: 'text-warning', on_leave: 'text-info', half_day_leave: 'text-info', in_progress: 'text-accent', not_in_yet: 'text-fg-subtle',
 };
 
 const styleOf = (d: ScheduleCalendarDay) => (d.kind === 'working' ? (d.special ? KIND_STYLE.special : null) : KIND_STYLE[d.kind]);
