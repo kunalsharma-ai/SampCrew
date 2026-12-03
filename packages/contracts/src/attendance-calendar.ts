@@ -120,7 +120,7 @@ export const weekdaysToDays = (weekdays: readonly number[]): WeeklyOffDay[] => [
 // ---------------------------------------------------------------------------------------------------------------
 
 export const ATTENDANCE_TONES = [
-  'on_time', 'late', 'early_out', 'late_early', 'short_hours', 'excess_break', 'half_day', 'in_progress', 'absent', 'missing_punch',
+  'on_time', 'late', 'early_out', 'late_early', 'short_hours', 'excess_break', 'half_day', 'in_progress', 'not_in_yet', 'absent', 'missing_punch',
   'leave', 'wfh', 'festival', 'public', 'company', 'event', 'weekend', 'weekly_off', 'upcoming', 'not_joined',
 ] as const;
 export type AttendanceTone = (typeof ATTENDANCE_TONES)[number];
@@ -138,6 +138,7 @@ export const ATTENDANCE_TONE_INFO: Record<AttendanceTone, ToneInfo> = {
   excess_break: { label: 'Too much break', emoji: '☕', color: '#c026d3', description: 'Breaks took longer than allowed.' },
   half_day: { label: 'Half day', emoji: '🌓', color: '#f59e0b', description: 'Worked half a day.' },
   in_progress: { label: 'Working now', emoji: '🟢', color: '#2563eb', description: 'Checked in and still working today.' },
+  not_in_yet: { label: 'Not checked in yet', emoji: '🕘', color: '#64748b', description: 'A working day under way with no check-in yet.' },
   absent: { label: 'Absent', emoji: '❌', color: '#991b1b', description: 'No attendance on a working day.' },
   missing_punch: { label: 'Missing punch', emoji: '❗', color: '#e11d48', description: 'A check-in or check-out is missing.' },
   leave: { label: 'Leave', emoji: '🧳', color: '#4f46e5', description: 'On approved leave.' },
@@ -178,6 +179,8 @@ export function attendanceDayTone(d: DayToneInput): { tone: AttendanceTone; issu
   if (off && !worked) return { tone: off, issues: [] };
   if (d.future) return { tone: d.status === 'on_leave' ? 'leave' : d.wfh ? 'wfh' : 'upcoming', issues: [] };
   if (d.status === 'on_leave') return { tone: 'leave', issues: [] };
+  // Today, shift under way, no check-in yet (3 December 2026): its own colour, never "upcoming" or "working now".
+  if (d.status === 'not_in_yet') return { tone: 'not_in_yet', issues: [] };
   if (d.status === 'missing_punch') return { tone: 'missing_punch', issues: d.lateMinutes > 0 ? ['late'] : [] };
   const issues: DayIssue[] = [];
   if (d.lateMinutes > 0) issues.push('late');

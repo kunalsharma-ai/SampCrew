@@ -90,6 +90,7 @@ describe('day colour', () => {
     expect(attendanceDayTone({ ...base, status: 'absent', workedMinutes: 0 }).tone).toBe('absent');
     expect(attendanceDayTone({ ...base, status: 'on_leave', workedMinutes: 0 }).tone).toBe('leave');
     expect(attendanceDayTone({ ...base, status: 'in_progress', workedMinutes: 120, lateMinutes: 10 })).toEqual({ tone: 'in_progress', issues: ['late'] });
+    expect(attendanceDayTone({ ...base, status: 'not_in_yet', workedMinutes: 0 })).toEqual({ tone: 'not_in_yet', issues: [] });
   });
 });
 
