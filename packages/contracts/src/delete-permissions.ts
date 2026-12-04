@@ -349,6 +349,7 @@ export const NOT_DELETE_ACTIONS: readonly { method: 'DELETE'; path: string; reas
   { method: 'DELETE', path: 'employees/drafts/*', reason: 'Discards your own unfinished hire form (no record was saved yet); also done automatically once the hire is saved' },
   { method: 'DELETE', path: 'billing/scheduled-change', reason: 'Cancels a plan change that has not happened yet' },
   { method: 'DELETE', path: 'workspace-permissions/templates/*', reason: 'Resets a permission template to its defaults' },
+  { method: 'DELETE', path: 'offer-letters/templates/*/design/*', reason: 'Takes the letterhead, header or footer picture off an offer letter template (the template and letters already sent stay; a new picture can be uploaded)' },
   { method: 'DELETE', path: 'attendance/work-mode/saved-reports/*', reason: 'Removes one of your own saved report filters' },
   { method: 'DELETE', path: 'signatures/me/agents/*', reason: 'Disconnects your own Outlook signature add-in' },
   { method: 'DELETE', path: 'mail/*/drafts/*', reason: 'Discards your own email draft that was never sent' },
