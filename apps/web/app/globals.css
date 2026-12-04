@@ -189,17 +189,18 @@
 .hg-stage { perspective: 1000px; animation: hg-pop 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
 .hg-card {
   position: relative; overflow: hidden; border-radius: 1.5rem; color: #fff; isolation: isolate;
-  /* A dark veil over the holiday colours keeps the white text at 4.5:1 or more, whatever colours the day uses. */
-  background: linear-gradient(rgb(0 0 0 / 0.34), rgb(0 0 0 / 0.34)), linear-gradient(125deg, var(--hg-1) 0%, var(--hg-2) 55%, var(--hg-3) 100%);
+  /* A dark veil over the holiday colours keeps the white text at 4.5:1 or more, whatever colours the day uses. The
+     glow and the passing shine stay faint, so light palettes (the weekend's sky blue) pass too (4 December 2026). */
+  background: linear-gradient(rgb(0 0 0 / 0.44), rgb(0 0 0 / 0.44)), linear-gradient(125deg, var(--hg-1) 0%, var(--hg-2) 55%, var(--hg-3) 100%);
   box-shadow: 0 24px 48px -20px color-mix(in srgb, var(--hg-1) 70%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.25);
   transform: rotateX(var(--hg-rx, 0deg)) rotateY(var(--hg-ry, 0deg)); transform-style: preserve-3d; transition: transform 0.25s ease-out;
 }
 .hg-content { position: relative; z-index: 2; display: flex; align-items: center; gap: 1.25rem; padding: 1.5rem 3.25rem 1.5rem 1.5rem; transform: translateZ(30px); }
 @media (max-width: 640px) { .hg-content { flex-direction: column; align-items: flex-start; padding: 1.25rem 1.25rem 1.25rem; } }
 .hg-glow { position: absolute; z-index: 0; border-radius: 9999px; filter: blur(40px); opacity: 0.55; animation: hg-drift 9s ease-in-out infinite; }
-.hg-glow-a { width: 16rem; height: 16rem; left: -4rem; top: -6rem; background: rgb(255 255 255 / 0.2); }
+.hg-glow-a { width: 16rem; height: 16rem; left: -4rem; top: -6rem; background: rgb(255 255 255 / 0.08); }
 .hg-glow-b { width: 14rem; height: 14rem; right: -3rem; bottom: -7rem; background: color-mix(in srgb, #fde047 55%, transparent); animation-delay: -4s; }
-.hg-shine { position: absolute; inset: 0; z-index: 1; width: 35%; background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.22), transparent); animation: hg-shine 5.5s ease-in-out infinite; pointer-events: none; }
+.hg-shine { position: absolute; inset: 0; z-index: 1; width: 35%; background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.1), transparent); animation: hg-shine 5.5s ease-in-out infinite; pointer-events: none; }
 .hg-floaters span { position: absolute; z-index: 1; line-height: 1; filter: drop-shadow(0 4px 6px rgb(0 0 0 / 0.25)); animation: hg-float 8s ease-in-out infinite; will-change: transform; }
 .hg-confetti-layer i { position: absolute; top: -12px; z-index: 1; width: 7px; height: 12px; border-radius: 2px; opacity: 0; animation: hg-fall 4.5s linear infinite; will-change: transform; }
 .hg-orb { position: relative; display: grid; place-items: center; flex-shrink: 0; width: 6.5rem; height: 6.5rem; border-radius: 9999px; transform-style: preserve-3d;
