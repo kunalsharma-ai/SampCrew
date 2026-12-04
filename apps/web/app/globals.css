@@ -189,14 +189,15 @@
 .hg-stage { perspective: 1000px; animation: hg-pop 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
 .hg-card {
   position: relative; overflow: hidden; border-radius: 1.5rem; color: #fff; isolation: isolate;
-  background: linear-gradient(125deg, var(--hg-1) 0%, var(--hg-2) 55%, var(--hg-3) 100%);
+  /* A dark veil over the holiday colours keeps the white text at 4.5:1 or more, whatever colours the day uses. */
+  background: linear-gradient(rgb(0 0 0 / 0.34), rgb(0 0 0 / 0.34)), linear-gradient(125deg, var(--hg-1) 0%, var(--hg-2) 55%, var(--hg-3) 100%);
   box-shadow: 0 24px 48px -20px color-mix(in srgb, var(--hg-1) 70%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.25);
   transform: rotateX(var(--hg-rx, 0deg)) rotateY(var(--hg-ry, 0deg)); transform-style: preserve-3d; transition: transform 0.25s ease-out;
 }
 .hg-content { position: relative; z-index: 2; display: flex; align-items: center; gap: 1.25rem; padding: 1.5rem 3.25rem 1.5rem 1.5rem; transform: translateZ(30px); }
 @media (max-width: 640px) { .hg-content { flex-direction: column; align-items: flex-start; padding: 1.25rem 1.25rem 1.25rem; } }
 .hg-glow { position: absolute; z-index: 0; border-radius: 9999px; filter: blur(40px); opacity: 0.55; animation: hg-drift 9s ease-in-out infinite; }
-.hg-glow-a { width: 16rem; height: 16rem; left: -4rem; top: -6rem; background: rgb(255 255 255 / 0.35); }
+.hg-glow-a { width: 16rem; height: 16rem; left: -4rem; top: -6rem; background: rgb(255 255 255 / 0.2); }
 .hg-glow-b { width: 14rem; height: 14rem; right: -3rem; bottom: -7rem; background: color-mix(in srgb, #fde047 55%, transparent); animation-delay: -4s; }
 .hg-shine { position: absolute; inset: 0; z-index: 1; width: 35%; background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.22), transparent); animation: hg-shine 5.5s ease-in-out infinite; pointer-events: none; }
 .hg-floaters span { position: absolute; z-index: 1; line-height: 1; filter: drop-shadow(0 4px 6px rgb(0 0 0 / 0.25)); animation: hg-float 8s ease-in-out infinite; will-change: transform; }
@@ -207,12 +208,12 @@
 .hg-orb-emoji { font-size: 3.4rem; line-height: 1; filter: drop-shadow(0 8px 10px rgb(0 0 0 / 0.35)); animation: hg-bob 3.2s ease-in-out infinite; }
 .hg-ring { position: absolute; inset: -8px; border-radius: 9999px; border: 2px dashed rgb(255 255 255 / 0.5); animation: hg-spin 14s linear infinite; }
 .hg-ring-2 { inset: -16px; border: 1px solid rgb(255 255 255 / 0.25); border-top-color: rgb(255 255 255 / 0.8); animation-duration: 6s; animation-direction: reverse; }
-.hg-eyebrow { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: rgb(255 255 255 / 0.85); }
+.hg-eyebrow { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #fff; }
 .hg-headline { margin-top: 0.25rem; font-size: clamp(1.4rem, 2.6vw, 2rem); font-weight: 800; line-height: 1.15; text-shadow: 0 2px 12px rgb(0 0 0 / 0.25); }
-.hg-message { margin-top: 0.4rem; max-width: 46rem; font-size: 0.95rem; color: rgb(255 255 255 / 0.92); }
-.hg-chip { display: inline-flex; align-items: center; gap: 0.35rem; border-radius: 9999px; padding: 0.3rem 0.75rem; font-size: 0.75rem; font-weight: 600; background: rgb(255 255 255 / 0.18); border: 1px solid rgb(255 255 255 / 0.3); backdrop-filter: blur(6px); }
+.hg-message { margin-top: 0.4rem; max-width: 46rem; font-size: 0.95rem; color: #fff; }
+.hg-chip { display: inline-flex; align-items: center; gap: 0.35rem; border-radius: 9999px; padding: 0.3rem 0.75rem; font-size: 0.75rem; font-weight: 600; color: #fff; background: rgb(0 0 0 / 0.2); border: 1px solid rgb(255 255 255 / 0.35); backdrop-filter: blur(6px); }
 .hg-chip-strong { background: #fff; color: color-mix(in srgb, var(--hg-1) 80%, #000); border-color: #fff; }
-.hg-link:hover { background: rgb(255 255 255 / 0.3); }
+.hg-link:hover { background: rgb(0 0 0 / 0.32); }
 .hg-close { position: absolute; z-index: 3; right: 0.75rem; top: 0.75rem; border-radius: 9999px; padding: 0.35rem; background: rgb(0 0 0 / 0.15); color: #fff; }
 .hg-close:hover { background: rgb(0 0 0 / 0.3); }
 @media (prefers-reduced-motion: reduce) {
