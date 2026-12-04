@@ -345,7 +345,7 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
                   Workspaces also keep the full theme menu (palettes, Themes & Templates) on wider screens. */}
               {/* With the workspace switcher in the header, a phone shows only the chosen theme (tap for the next). */}
               <HeaderThemeSwitch compact={modes.length >= 2} />
-              {designLevel !== 'employee' && <span className="hidden @7xl:contents"><ThemeMenu /></span>}
+              {designLevel !== 'employee' && <span className="hidden @5xl:contents"><ThemeMenu /></span>}
               <HeaderUser me={me} />
             </div>
           </header>
