@@ -1,3 +1,4 @@
+import { useKeyboardInset } from '../../src/lib/keyboard';
 import { COMM_FILE_MAX_BYTES, COMM_FILE_TYPES } from '@crew/contracts';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -116,10 +117,14 @@ function Conversation() {
   };
   const open = (f: CommFile) => void openSigned(api, `/communication/files/${f.id}/link`).catch((e) => setError(errorText(e)));
   const myId = me?.membership.id;
+  const kbFrame = useRef<View>(null);
+  const kbInset = useKeyboardInset(kbFrame).inset;
 
   return (
     <SafeAreaView edges={['left', 'right', 'bottom']} style={{ flex: 1, backgroundColor: t.bg }}>
       <Stack.Screen options={{ title: data?.conversation.title ?? 'Conversation' }} />
+      {/* iPhone: the view moves up with the keyboard. Android (edge to edge): the room the keyboard covers is added below. */}
+      <View ref={kbFrame} collapsable={false} style={{ flex: 1, paddingBottom: Platform.OS === 'android' ? kbInset : 0 }}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
         {error && <View style={{ padding: 12 }}><Notice tone="danger" testID="chat-error">{error}</Notice></View>}
         {!data && !error ? (
@@ -179,6 +184,7 @@ function Conversation() {
           </Pressable>
         </View>
       </KeyboardAvoidingView>
+      </View>
     </SafeAreaView>
   );
 }

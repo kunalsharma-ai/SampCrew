@@ -106,6 +106,29 @@ describe('attendance', () => {
       expect(today.body.day.flags).toContain('outside_geofence');
     });
 
+    it('shows how each punch was made: phone browser or laptop, on the day, the one-day list and the register (4 December 2026)', async () => {
+      const m = await addMember(pool, t, { departmentId: qa, name: 'Cara Channel' });
+      const hired = await api(app, hrAdmin).post('/employees').send({ legalEntityId: t.legalEntityId, dateOfJoining: '2024-01-15', probationMonths: 0, locationId: pune, membershipId: m.membershipId, firstName: 'Cara', lastName: 'Channel', departmentId: qa });
+      expect(hired.status, JSON.stringify(hired.body)).toBe(201);
+      const employeeId = hired.body.employee.id as string;
+      const tk = (await login(app, m.email)).accessToken;
+      const where = { latitude: 18.5205, longitude: 73.8568, accuracyM: 20 };
+      const phone = 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36';
+      const laptop = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36';
+      const p1 = await api(app, tk).post('/attendance/punch').set('user-agent', phone).send({ clientEventId: 'web-channel-01', ...where });
+      expect(p1.status, JSON.stringify(p1.body)).toBe(201);
+      expect((await api(app, tk).post('/attendance/punch').set('user-agent', laptop).send({ clientEventId: 'web-channel-02', ...where })).status).toBe(201);
+      const today = await api(app, tk).get('/attendance/today');
+      expect(today.body.punches.map((p: { channel: string }) => p.channel)).toEqual(['phone_browser', 'computer']);
+      const date = today.body.date as string;
+      const team = await api(app, hrAdmin).get(`/attendance/team?date=${date}`);
+      const row = (team.body.rows as { employeeId: string; inChannel: string; outChannel: string; channels: string[] }[]).find((r) => r.employeeId === employeeId);
+      expect(row).toMatchObject({ inChannel: 'phone_browser', outChannel: 'computer', channels: ['phone_browser', 'computer'] });
+      const reg = await api(app, hrAdmin).get(`/attendance/register?month=${date.slice(0, 7)}`);
+      const regRow = (reg.body.rows as { employeeId: string; cells: ({ channel?: string } | null)[] }[]).find((r) => r.employeeId === employeeId)!;
+      expect(regRow.cells[(reg.body.dates as string[]).indexOf(date)]).toMatchObject({ channel: 'phone_browser' });
+    });
+
     it('dates a punch at the button press (at most 20 s back), marks web breaks for the phone, and reports its timing', async () => {
       const op = await token('operator2');
       const where = { latitude: 18.5205, longitude: 73.8568, accuracyM: 20 };

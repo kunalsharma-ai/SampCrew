@@ -109,3 +109,25 @@ export function dayChannelsText(d: Partial<DayChannels> | null | undefined): str
   const parts = [d.inChannel ? `In: ${PUNCH_CHANNEL_LABEL[d.inChannel]}` : null, d.outChannel ? `Out: ${PUNCH_CHANNEL_LABEL[d.outChannel]}` : null].filter(Boolean);
   return parts.join(' · ');
 }
+
+/**
+ * Push sound per phone (4 December 2026). App builds from 0.8.0 ship SampCrew's own notification sound in two new
+ * Android channels (a channel's sound cannot change once created); older builds keep the channels they have, because
+ * Android does not show a push sent to a channel the app never created.
+ */
+export const PUSH_SOUND_FROM_VERSION = '0.8.0';
+export const PUSH_SOUND_FILE = 'notify.wav';
+
+function versionAtLeast(v: string | null | undefined, min: string): boolean {
+  const a = String(v ?? '').split('.').map((x) => Number.parseInt(x, 10) || 0);
+  const b = min.split('.').map((x) => Number.parseInt(x, 10) || 0);
+  for (let i = 0; i < 3; i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
+  return true;
+}
+
+/** The Android channel and the sound a push to this phone uses. */
+export function pushSoundFor(appVersion: string | null | undefined, m: { silent: boolean; important: boolean }): { channelId: string; sound: string | null } {
+  if (m.silent) return { channelId: 'silent', sound: null };
+  if (versionAtLeast(appVersion, PUSH_SOUND_FROM_VERSION)) return { channelId: m.important ? 'crew_important' : 'crew_alerts', sound: PUSH_SOUND_FILE };
+  return { channelId: m.important ? 'important' : 'default', sound: 'default' };
+}

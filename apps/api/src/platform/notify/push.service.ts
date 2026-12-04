@@ -1,3 +1,4 @@
+import { pushSoundFor } from '@crew/contracts';
 import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import { MongoService as DatabaseService } from '../database/mongo.service';
@@ -18,6 +19,8 @@ interface Due {
   silent: boolean;
   category: string | null;
   priority: string | null;
+  /** The app version on the phone (which channels and sound it has). */
+  app_version: string | null;
 }
 
 interface ExpoTicket {
@@ -95,14 +98,16 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
             },
             body: JSON.stringify(sendable.map((m) => {
               const important = m.priority === 'high' || m.priority === 'urgent';
+              const sound = pushSoundFor(m.app_version, { silent: m.silent, important });
               return {
                 to: m.push_token,
                 title: 'SampCrew',
                 body: 'You have something new in SampCrew.',
-                // Silent pushes still show; they just make no sound (the phone's own settings apply on top).
-                ...(m.silent ? {} : { sound: 'default' }),
-                // Android: important notices use the "Important" channel the app creates (heads-up); others the default one.
-                channelId: m.silent ? 'silent' : important ? 'important' : 'default',
+                // Silent pushes still show; they just make no sound (the phone's own settings apply on top). Android:
+                // important notices use the "Important" channel the app creates (heads-up); others the default one.
+                // From app 0.8.0 the phone has SampCrew's own sound in its own channels (pushSoundFor).
+                ...(sound.sound ? { sound: sound.sound } : {}),
+                channelId: sound.channelId,
                 priority: important ? 'high' : 'default',
                 data: { notificationId: m.notification_id, link: m.link, category: m.category, priority: m.priority, silent: m.silent },
               };
@@ -166,7 +171,7 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
         const d = devices.get(p.mobile_device_id);
         return {
           id: p.id, notification_id: p.notification_id, link: links.get(p.notification_id) ?? null, push_token: d?.push_token ?? null, revoked: !d || !!d.revoked_at,
-          attempts: p.attempts, device_id: p.mobile_device_id, silent: p.silent === true, category: p.category ?? null, priority: p.priority ?? null,
+          attempts: p.attempts, device_id: p.mobile_device_id, silent: p.silent === true, category: p.category ?? null, priority: p.priority ?? null, app_version: (d?.app_version as string | undefined) ?? null,
         } as Due;
       });
     });

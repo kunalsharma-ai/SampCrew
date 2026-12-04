@@ -39,3 +39,14 @@ describe('punch channel', () => {
     expect(dayChannels([], null, null).channels).toEqual([]);
   });
 });
+
+describe('push sound', () => {
+  it('uses the SampCrew sound from app 0.8.0 and the old channels before', async () => {
+    const { pushSoundFor } = await import('./punch-channel');
+    expect(pushSoundFor('0.8.0', { silent: false, important: false })).toEqual({ channelId: 'crew_alerts', sound: 'notify.wav' });
+    expect(pushSoundFor('1.0', { silent: false, important: true })).toEqual({ channelId: 'crew_important', sound: 'notify.wav' });
+    expect(pushSoundFor('0.7.0', { silent: false, important: true })).toEqual({ channelId: 'important', sound: 'default' });
+    expect(pushSoundFor(null, { silent: false, important: false })).toEqual({ channelId: 'default', sound: 'default' });
+    expect(pushSoundFor('0.9.0', { silent: true, important: true })).toEqual({ channelId: 'silent', sound: null });
+  });
+});

@@ -294,6 +294,12 @@ export class AuthService {
             if (mm) return this.issueSession(tx, { userId: s.user_id, tenantId: s.tenant_id, membershipId: mm.membership_id, mfa: true, client: s.client, familyId: s.family_id, lastActiveAt: (s as { last_active_at?: Date | null }).last_active_at ?? null, remember: (s as { remember?: boolean }).remember, familyExpiresAt: famEnd });
           }
         }
+        // The phone app (Remember me) sent this token, the server rotated it, and the answer never reached the phone
+        // (the app was closed or lost signal mid-request). The phone still holds this token and its successor was never
+        // used: that is a lost reply, not theft, so the successor is replaced instead of signing the person out
+        // (Kunal, 4 December 2026: the app kept asking for the password).
+        const lost = await this.lostMobileReply(tx, s);
+        if (lost) return lost;
         await tx.collection('sessions').update({ family_id: s.family_id, revoked_at: null }, { $set: { revoked_at: new Date(), revoked_reason: 'refresh_token_reuse' } });
         await this.audit.record(tx, { tenantId: s.tenant_id, action: 'auth.refresh_reuse_detected', resourceType: 'session', resourceId: s.id });
         // Commit the revocation, then reject.
@@ -320,6 +326,27 @@ export class AuthService {
       if (!r) throw Errors.unauthorized('This session was revoked for your security. Sign in again.');
       return r;
     });
+  }
+
+  /**
+   * A rotated phone-app refresh token presented again, whose direct successor is the family's only live session and
+   * was never refreshed: the phone never got the successor. Replaces it with a fresh session in the same family (same
+   * sign-in end). Only for "Remember me" phone sessions, within the family's lifetime.
+   */
+  private async lostMobileReply(tx: PlatformTx, s: { id: string; user_id: string; tenant_id: string; family_id: string; client: Client; rotated_at: Date | null }): Promise<TokenPair | null> {
+    if (s.client !== 'mobile' || !s.rotated_at || (s as { remember?: boolean }).remember === false) return null;
+    const live = await tx.collection('sessions').find({ family_id: s.family_id, revoked_at: null }, { limit: 2 });
+    if (live.length !== 1) return null;
+    const head = live[0]!;
+    const famEnd = ((head.family_expires_at as Date | null | undefined) ?? (head.expires_at as Date)) as Date;
+    if (!(famEnd > new Date()) || head.rotated_at) return null;
+    // The successor was issued in the same refresh that rotated this token (a few seconds apart at most).
+    if (Math.abs(new Date(head.created_at as Date).getTime() - new Date(s.rotated_at).getTime()) > 10_000) return null;
+    const m = (await activeMembershipsOf(tx, s.user_id)).find((x) => x.tenant_id === s.tenant_id && x.user_active);
+    if (!m) return null;
+    await tx.collection('sessions').updateOne({ id: head.id }, { $set: { revoked_at: new Date(), revoked_reason: 'lost_reply' } });
+    await this.audit.record(tx, { tenantId: s.tenant_id, action: 'auth.refresh_lost_reply', resourceType: 'session', resourceId: s.id, metadata: { client: s.client } });
+    return this.issueSession(tx, { userId: s.user_id, tenantId: s.tenant_id, membershipId: m.membership_id, mfa: true, client: s.client, familyId: s.family_id, lastActiveAt: (head.last_active_at as Date | null | undefined) ?? null, remember: true, familyExpiresAt: famEnd });
   }
 
   /** The person used SampCrew (clicked, typed, opened a page): resets their automatic sign-out clock (issue #89). */
