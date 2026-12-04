@@ -136,7 +136,8 @@ export const createEmployeeInput = placementInput
     phone: phone.optional(),
     dateOfBirth: isoDate.optional(),
     gender: z.enum(GENDERS).optional(),
-    dateOfJoining: isoDate,
+    /** Issue #147: optional; a person added without one joins today (HR changes it on the profile later). */
+    dateOfJoining: isoDate.default(() => new Date().toISOString().slice(0, 10)),
     probationMonths: z.number().int().min(0).max(24).default(6),
     /** Instantiate this onboarding checklist (defaults to the workspace's default template). Null skips onboarding. */
     onboardingTemplateId: z.uuid().nullable().optional(),
@@ -209,7 +210,11 @@ export const createEmployeeInput = placementInput
     /** Working days and office, remote or hybrid work (Attendance & access). */
     schedule: hireScheduleInput.optional(),
     /** Send the welcome email with a temporary password now: to the work email, the personal email or both. */
-    invitation: z.object({ deliverTo: z.enum(INVITE_DELIVERY) }).strict().optional(),
+    invitation: z.object({
+      deliverTo: z.enum(INVITE_DELIVERY),
+      // An offer letter made on the Review step, sent as a PDF attachment in the same welcome email (4 December 2026).
+      offerLetterId: z.uuid().optional(),
+    }).strict().optional(),
   })
   // Leave is not assigned by hand at registration (issue #89): it comes from the leave rules for the employment
   // status. Only someone already working here brings the balance they have today.
@@ -269,6 +274,9 @@ export const correctEmploymentInput = z
     grade: z.string().trim().max(40).nullable(),
     probationEndDate: isoDate.nullable(),
     confirmationDate: isoDate.nullable(),
+    /** Issue #149: who they report to (a manager change from today, kept in the job history) and their HR manager. */
+    managerEmployeeId: z.uuid().nullable(),
+    hrManagerEmployeeId: z.uuid().nullable(),
     reason: z.string().trim().min(3, 'Say what was wrong').max(500),
   })
   .partial()

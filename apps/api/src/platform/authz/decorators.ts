@@ -9,6 +9,7 @@ export const ALLOW_WITHOUT_MFA_KEY = 'crew:allow-without-mfa';
 export const ROOT_PATH_KEY = 'crew:root-path';
 export const ALLOW_WHEN_LOCKED_KEY = 'crew:allow-when-locked';
 export const ALLOW_PENDING_PASSWORD_KEY = 'crew:allow-pending-password';
+export const COOKIE_AUTH_KEY = 'crew:cookie-auth';
 
 /** No authentication required (login, signup, health, public career pages). */
 export const Public = () => SetMetadata(PUBLIC_KEY, true);
@@ -42,3 +43,10 @@ export const ScimRealm = () => SetMetadata(REALM_KEY, { realm: 'scim' });
  * the person's own password and two-step verification). Everywhere else only reading is.
  */
 export const AllowWhenLocked = () => SetMetadata(ALLOW_WHEN_LOCKED_KEY, true);
+
+/**
+ * The route also signs in from cookies when no Authorization header is sent: a browser's EventSource cannot set
+ * headers but sends cookies by itself. Accepted: "authorization=Bearer <token>" and the Web Portal's crew_at cookie.
+ * Only for read-only GET streams.
+ */
+export const AllowCookieAuth = () => SetMetadata(COOKIE_AUTH_KEY, true);

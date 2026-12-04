@@ -68,16 +68,15 @@ describe('Employee import: template guide rows, missing columns and corrections'
     expect(r.status).toBe(200);
     template = readXlsx(r.body as Buffer);
     expect(template.length).toBe(3);
-    expect(template[1]![col(/^Date of joining/)]).toBe('Required · Date as DD/MM/YYYY (05/04/2021)');
     expect(template[1]![col(/^Work email$/)]).toMatch(/^Optional · Email address/);
     expect(template[2]![col(/^First name$/)]).toBe('Asha');
-    expect(template[2]![col(/^Date of joining/)]).toBe('05/04/2021');
     // Every column has a sample value.
     expect(template[2]!.filter((c) => c === '').length).toBe(0);
-    // Issue #134: only the personal, contact, bank and identity columns, in that order, plus the date of joining
-    // SampCrew needs to add someone. Job, salary, skills and education are added later on the profile.
+    // Issue #134: only the personal, contact, bank and identity columns, in that order. Issue #147: not the date of
+    // joining either (a person imported without one joins today). Job, salary, skills and education are added later.
     const label = (k: string) => EMPLOYEE_IMPORT_FIELDS.find((f) => f.key === k)!.label;
-    expect(template[0]).toEqual([...EMPLOYEE_TEMPLATE_KEYS.map(label), 'Date of joining *']);
+    expect(template[0]).toEqual(EMPLOYEE_TEMPLATE_KEYS.map(label));
+    expect(template[0]!.some((h) => /joining/i.test(h))).toBe(false);
     expect(template[0]).not.toContain('Department');
     expect(template[0]!.some((h) => /^Basic/.test(h))).toBe(false);
   });
@@ -87,7 +86,6 @@ describe('Employee import: template guide rows, missing columns and corrections'
     row[col(/^Employee ID$/)] = 'COR-1';
     row[col(/^First name$/)] = 'Meena';
     row[col(/^Last name$/)] = 'Shah';
-    row[col(/^Date of joining/)] = '01/02/2023';
     // A column not in the template (the salary) is still imported when the file has it.
     const file = toXlsxBook([{ name: 'Employees', rows: [[...template[0]!, 'Basic'], [...template[1]!, ''], [...template[2]!, ''], [...row, '20000']] }]);
     const up = await api(app, hr).post('/imports?type=employees').attach('file', file, { filename: 'people.xlsx', contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
@@ -104,7 +102,8 @@ describe('Employee import: template guide rows, missing columns and corrections'
     expect(done.status).toBe('completed');
     expect(done.summary).toMatchObject({ imported: 1, failed: 0 });
     const e = await pool.one('employees', { tenant_id: t.id, employee_code: 'COR-1' });
-    expect(e).toMatchObject({ first_name: 'Meena', date_of_joining: '2023-02-01' });
+    // Issue #147: imported without a joining date, she joins on the import day (HR changes it on the profile).
+    expect(e).toMatchObject({ first_name: 'Meena', date_of_joining: new Date().toISOString().slice(0, 10) });
     personId = e!.id as string;
     expect((await pool.one('employee_compensations', { tenant_id: t.id, employee_id: personId }))!.gross_monthly_minor).toBe(2000000);
   });
@@ -113,11 +112,13 @@ describe('Employee import: template guide rows, missing columns and corrections'
     const up = await api(app, hr).post('/imports?type=employees').attach('file', csv([['Full name', 'Work email'], ['Kavya Iyer', 'kavya@acme.test']]), { filename: 'few.csv', contentType: 'text/csv' });
     expect(up.status, JSON.stringify(up.body)).toBe(201);
     const missing = up.body.missingColumns as { key: string; required: boolean }[];
-    expect(missing[0]).toMatchObject({ key: 'dateOfJoining', required: true });
+    // Issue #147: nothing in the template is required any more, and the date of joining is not asked for.
+    expect(missing.every((c) => !c.required)).toBe(true);
     const keys = missing.map((c) => c.key);
     expect(keys).toEqual(expect.arrayContaining(['employeeCode', 'phone', 'pan', 'bankAccountNumber']));
     // Only template columns are asked about (issue #134): the department is not in the template.
     expect(keys).not.toContain('department');
+    expect(keys).not.toContain('dateOfJoining');
     // A Full name column stands for First name and Last name.
     expect(keys).not.toContain('firstName');
     expect(keys).not.toContain('lastName');

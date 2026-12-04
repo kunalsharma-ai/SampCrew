@@ -280,7 +280,8 @@ export class DataImportService {
     const custom = (defs ?? (await this.customDefs(tx, type))).map((d): ImportField => ({
       key: `${CUSTOM_FIELD_PREFIX}${d.key as string}`, label: d.label, group: 'Custom fields', customFieldId: d.id,
       kind: d.type === 'date' ? 'date' : ['number', 'decimal', 'currency'].includes(d.type) ? 'number' : d.type === 'email' ? 'email' : d.type === 'phone' ? 'phone' : d.type === 'url' ? 'url' : ['checkbox', 'yes_no'].includes(d.type) ? 'bool' : OPTION_TYPES.includes(d.type) ? (d.type === 'multi_select' ? 'list' : 'choice') : 'text',
-      required: !!d.required, ...(OPTION_TYPES.includes(d.type) ? { choices: (d.options as Doc[]).filter((o) => !o.archived).map((o) => o.label as string) } : {}),
+      // Issue #147: an employee field kept off Add Employee is not asked for in the template and never required here.
+      required: !!d.required && !(type === 'employees' && d.show_on_add === false), ...(OPTION_TYPES.includes(d.type) ? { choices: (d.options as Doc[]).filter((o) => !o.archived).map((o) => o.label as string) } : {}),
       synonyms: [d.key], help: `${CUSTOM_FIELD_TYPE_LABEL[d.type as keyof typeof CUSTOM_FIELD_TYPE_LABEL] ?? d.type}${d.help_text ? `. ${d.help_text as string}` : ''}`,
       ...(d.config?.masterList ? { masterList: d.config.masterList } : {}),
     }));
@@ -333,7 +334,8 @@ export class DataImportService {
       const has = (k: string) => used.has(k);
       const missing: string[] = [];
       const need = (ok: boolean, label: string) => { if (!ok) missing.push(label); };
-      if (type === 'employees') { need(has('firstName') || has('fullName'), 'First name or Full name'); need(has('dateOfJoining') || input.options.duplicates === 'update', 'Date of joining'); }
+      // Issue #147: the date of joining is not needed (a person imported without one joins on the import day).
+      if (type === 'employees') need(has('firstName') || has('fullName'), 'First name or Full name');
       if (type === 'candidates') { need(has('firstName') || has('fullName'), 'First name or Full name'); need(has('email'), 'Email'); }
       if (type === 'contacts') { need(has('client'), 'Client name'); need(has('firstName') || has('fullName'), 'First name or Full name'); }
       if (['clients', 'departments', 'job_titles'].includes(type)) need(has('name'), fields.find((f) => f.key === 'name')!.label);
@@ -467,6 +469,8 @@ export class DataImportService {
     if (!c.match) {
       for (const d of p.defs.values()) {
         if (!d.required || custom[d.key] !== undefined || (d.default_value !== null && d.default_value !== undefined)) continue;
+        // Issue #147: kept off Add Employee, so filled in on the profile later, not missing here.
+        if (p.type === 'employees' && d.show_on_add === false) continue;
         // Employees are imported without it and the field shows as missing (2 December 2026, Kunal: never stop me).
         c.issues.push(issue(r, `${CUSTOM_FIELD_PREFIX}${d.key}`, p.type === 'employees' ? 'warning' : 'error', p.type === 'employees' ? `Missing mandatory field: ${d.label as string}` : `${d.label} is required`, r.values[`${CUSTOM_FIELD_PREFIX}${d.key}`] === undefined ? `Add a ${d.label} column` : `Fill in ${d.label}`));
       }

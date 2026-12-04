@@ -238,7 +238,7 @@ export class EmployeesController {
 
   @Put(':id/employment')
   @RequirePermission('employees:update')
-  @Doc({ summary: 'Correct employment details entered wrongly (employee ID, joining date, employment type, grade, probation end, confirmation date), in place, with a reason', body: correctEmploymentInput })
+  @Doc({ summary: 'Correct employment details entered wrongly (employee ID, joining date, employment type, grade, probation end, confirmation date) in place, and set who they report to (a manager change from today) and their HR manager, with a reason', body: correctEmploymentInput })
   correctEmployment(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(correctEmploymentInput)) body: z.infer<typeof correctEmploymentInput>) {
     return this.employees.correctEmployment(id, body);
   }

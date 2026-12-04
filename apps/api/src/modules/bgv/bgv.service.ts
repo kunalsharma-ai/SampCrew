@@ -109,11 +109,11 @@ export class BgvService {
     return this.db.tenant(async (tx) => {
       await this.authz.require('bgv:view', undefined, tx);
       const rows = await tx.collection('bgv_agencies').find({}, { sort: { active: -1, name: 1 } });
-      const open = await tx.collection('bgv_cases').aggregate<{ _id: string; n: number }>([
+      const open = await tx.collection('bgv_cases').aggregate<{ id: string; n: number }>([
         { $match: { agency_id: { $in: rows.map((r) => r.id) }, status: { $nin: ['verified', 'failed', 'cancelled'] } } },
         { $group: { _id: '$agency_id', n: { $sum: 1 } } },
       ]);
-      const counts = new Map(open.map((o) => [o._id, o.n]));
+      const counts = new Map(open.map((o) => [o.id, o.n]));
       return rows.map((r) => ({ ...this.agencyView(r), openCases: counts.get(r.id) ?? 0 }));
     });
   }

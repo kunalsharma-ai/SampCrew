@@ -9,6 +9,7 @@ import { DeletePasswordProvider } from '@/components/delete-guard';
 import { MfaStepUpProvider } from '@/components/mfa-step-up';
 import { LiveProvider } from '@/components/live';
 import { IdleWatch } from '@/components/idle-watch';
+import { ServerClockStream } from '@/lib/server-clock';
 import { appearanceFromCookie } from '@/lib/appearance-cookie';
 import { HOME_VIEW_COOKIE, WORKSPACE_CONTEXT_COOKIE, canSwitchWorkView, homeViews, quickActions, visibleNav, workflowActions, workspaceContextOf, workspaceModes } from '@/lib/nav';
 import type { Me, TaskCounts } from '@/lib/types';
@@ -86,6 +87,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <DeletePasswordProvider>
         <LiveProvider initial={notifications ? { unread: notifications.unread, items: notifications.items } : null} byCategory={byCategory} actionNeeded={noticeSummary?.actionNeeded ?? 0} prefs={notificationPrefs}>
         <RoleTagsProvider directory={roleTags}>
+        <ServerClockStream />
         <Shell me={me} nav={nav} workView={switchable ? workView : null} views={views.length > 1 ? views : []} homeView={homeView === 'organization' || homeView === 'workforce' ? homeView : null} context={context} modes={modes} notifications={notifications} prefs={prefs} cookieAppearance={cookieAppearance} counts={counts} quick={quickActions(me)} workflows={workflowActions(me)}>
           {children}
         </Shell>

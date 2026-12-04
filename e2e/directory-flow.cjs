@@ -9,11 +9,11 @@
  * 4. They start a hire, get a duplicate warning for an existing person, correct the name, save the hire as a draft
  *    and close it. The draft survives a reload, resumes at the right step and is completed with a document.
  *    On the way the form refuses a phone number that is too short and a work email that is the personal one, the date
- *    of birth is picked from the calendar (years and months listed, limited by the joining date), and a designation
+ *    of birth is picked from the calendar (years and months listed; no joining date is asked, issue #147), and a designation
  *    that is not on the list is typed in and added with the hire.
  * 5. The new profile has the document and the new designation; the draft is gone.
- * 5b. HR adds someone already working here: a joining date years back, their own employee code, confirmed status
- *    worked out from probation, no joining checklist, and an opening leave balance that the leave tab then shows.
+ * 5b. HR adds someone already working here: their own employee code and confirmed status (no joining date: issue
+ *    #147, it is set on the profile), no joining checklist, and an opening leave balance that the leave tab then shows.
  * 6. Employee 360: the at-a-glance strip on a profile shows only the areas HR may see (no pay for an HR admin), and
  *    the Activity tab lists the person's transfer.
  */
@@ -149,8 +149,8 @@ let current;
     expect((await dialog.locator('input[name=dateOfBirth]').inputValue()) === '1996-03-15', 'date of birth not taken from the calendar');
     await dialog.getByRole('button', { name: 'Next: Employment' }).click();
     await dialog.locator('h3', { hasText: 'Employment' }).waitFor();
-    // Joining before their 14th birthday is not possible: the joining calendar starts there.
-    expect((await dialog.locator('input[name=dateOfJoining]').getAttribute('min')) === '2010-03-15', 'joining date not limited by the date of birth');
+    // Issue #147: the joining date is not asked on Add Employee (they join today; HR changes it on the profile).
+    expect((await dialog.locator('input[name=dateOfJoining]').count()) === 0, 'Add Employee still asks for the joining date');
     // A designation that is not on the list is typed in; the suggestions hold far more than the workspace's own.
     expect((await dialog.locator('#hire-designations option').count()) > 150, 'designation suggestions are short');
     await dialog.locator('input[name=designation]').fill('Line Quality Coach');
@@ -208,11 +208,10 @@ let current;
     await dialog.locator('input[name=personalEmail]').fill(`kavita.${stamp}@gmail.example`);
     await dialog.getByRole('button', { name: 'Next: Employment' }).click();
     await dialog.locator('h3', { hasText: 'Employment' }).waitFor();
-    expect((await dialog.locator('input[name=dateOfJoining]').getAttribute('max')) === new Date().toISOString().slice(0, 10), 'an existing employee could join in the future');
-    await dialog.locator('input[name=dateOfJoining]').fill('2019-04-01');
-    await dialog.locator('input[name=probationMonths]').fill('6');
+    // Issue #147: no joining date here; they are added from today and HR sets the real date on the profile.
+    await dialog.locator('input[name=probationMonths]').fill('0');
     await dialog.locator('input[name=employeeCode]').fill(`KR-${stamp}`);
-    await dialog.getByText('Added as a confirmed employee (confirmed 2019-10-01).').waitFor();
+    await dialog.getByText(/^Added as a confirmed employee \(confirmed \d{4}-\d{2}-\d{2}\)\./).waitFor();
     await dialog.locator('input[name=designation]').fill('machine operator');
     // Leave is never typed in at registration (27 Nov feedback): quantities are set in Leave management afterwards.
     expect((await dialog.getByTestId('hire-leave').count()) === 0, 'the registration form still asks for leave days');
@@ -222,7 +221,7 @@ let current;
     }
     await dialog.getByText('Add without inviting').click();
     await dialog.getByRole('button', { name: 'Next: Review' }).click();
-    await dialog.getByText('2019-04-01 (already working here)').waitFor();
+    await dialog.getByText(/^\d{4}-\d{2}-\d{2} \(already working here\)$/).waitFor();
     await dialog.getByTestId('hire-review').getByText(`KR-${stamp}`, { exact: true }).waitFor();
     await dialog.locator('button[type=submit]').click();
     await hr.waitForURL(/\/employees\/[0-9a-f-]{36}$/, { timeout: 15000 });
@@ -232,7 +231,7 @@ let current;
     const existingUrl = hr.url();
     await hr.goto(existingUrl + '?tab=onboarding');
     await hr.getByText(/No onboarding checklist|no checklist/i).first().waitFor();
-    ok('added someone already working here: own code, joined 2019, confirmed from probation, no joining checklist, no leave typed in at registration');
+    ok('added someone already working here: own code, confirmed, no joining date asked (issue #147), no joining checklist, no leave typed in at registration');
 
     // 6. Employee 360: HR opens Rekha Jadhav. The figures come from her records; pay is not shown to HR admins, who
     //    have no payroll access; the Activity tab has her transfer.
@@ -250,6 +249,31 @@ let current;
     await timeline.getByText('Transferred').waitFor();
     await timeline.getByText('effective 2024-04-01').waitFor();
     ok('Employee 360: the at-a-glance strip shows her areas, hides pay from HR, and the activity timeline has her transfer');
+
+    // 7. Issue #149: HR edits the Employment section from the profile and sets Reports To and HR manager.
+    await hr.goto(hr.url().replace(/\?.*$/, ''));
+    await hr.getByTestId('overview-employment-edit').click();
+    const managerSel = hr.getByTestId('employment-manager');
+    await managerSel.waitFor();
+    const pickOther = async (sel) => {
+      const current = await sel.inputValue();
+      const values = await sel.locator('option').evaluateAll((os) => os.map((o) => o.value).filter(Boolean));
+      const next = values.find((v) => v !== current);
+      await sel.selectOption(next);
+      return (await sel.locator(`option[value="${next}"]`).innerText()).replace(/ \(.*\)$/, '');
+    };
+    const managerName = await pickOther(managerSel);
+    const hrName = await pickOther(hr.getByTestId('employment-hr-manager'));
+    await hr.getByTestId('employment-reason').fill('Moved to a new team');
+    await hr.getByTestId('employment-save').click();
+    await hr.getByTestId('employment-manager').waitFor({ state: 'hidden' });
+    const card = hr.getByTestId('employment-card');
+    await card.getByText(managerName, { exact: true }).first().waitFor();
+    await card.getByText(hrName, { exact: true }).first().waitFor();
+    // The Job tab keeps it as a manager change.
+    await hr.goto(hr.url().replace(/\?.*$/, '') + '?tab=job');
+    await hr.getByText('Manager changed').first().waitFor();
+    ok(`HR set Reports To (${managerName}) and HR manager (${hrName}) from the profile's Employment section (issue #149)`);
 
     if (errs.length) throw new Error('browser errors:\n' + errs.join('\n'));
     console.log('directory flow: all checks passed');

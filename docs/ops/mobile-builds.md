@@ -67,6 +67,13 @@ npx eas-cli@27.7.2 build --platform all --profile production   # store builds
 npx eas-cli@27.7.2 submit --platform all --profile production  # upload the latest store builds
 ```
 
+## If the Android build stops with "Unrecognised filter type"
+
+That message means one of the app images in `apps/mobile/assets` is damaged in the copy that was uploaded (the copies
+on GitHub are fine). Before `expo prebuild`, EAS now runs `node scripts/check-images.mjs`, which names the damaged file.
+Restore the images with `git checkout -- apps/mobile/assets` (or download a fresh copy of the repository) and build
+again, or start the build from GitHub Actions, which always uses the files on GitHub.
+
 ## Checking a change before building
 
 EAS uploads the repository without any `dist/` folders. The phone app reads `@crew/contracts` straight from its

@@ -76,8 +76,8 @@ describe('Issue #93', () => {
   it('1. deletes a custom field (and an asset) instead of failing with a server error', async () => {
     const f = ok(await api(app, owner).post('/custom-fields').send({ entity: 'employee', label: 'Blood Group', type: 'short_text', required: true }), 201);
     const g = ok(await api(app, owner).post('/custom-fields').send({ entity: 'employee', label: 'Shirt', type: 'dropdown', options: [{ value: 's', label: 'S' }, { value: 'm', label: 'M' }], viewRoles: ['hr_workspace'], editRoles: ['hr_workspace'] }), 201);
-    expect((await api(app, owner).delete(`/custom-fields/${f.id}`)).status).toBe(204);
-    expect((await api(app, owner).delete(`/custom-fields/${g.id}`)).status).toBe(204);
+    expect(ok(await api(app, owner).delete(`/custom-fields/${f.id}`))).toEqual({ archived: false, valuesKept: 0 });
+    expect(ok(await api(app, owner).delete(`/custom-fields/${g.id}`))).toEqual({ archived: false, valuesKept: 0 });
     const left = ok(await api(app, owner).get('/custom-fields?entity=employee')) as unknown as Any[];
     expect(left.map((x) => x.id)).not.toContain(f.id);
     expect(await pool.one('custom_fields', { id: f.id })).toBeFalsy();

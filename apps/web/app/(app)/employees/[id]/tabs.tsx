@@ -1,5 +1,6 @@
 'use client';
 import { useFormRules } from '@/lib/form-rules';
+import { EmploymentEditButton, type PersonOption } from './employment-card';
 import { dateOfBirthError, dateOfBirthRange, phoneError } from '@crew/contracts';
 import { Alert, Badge, Button, Card, CardBody, CardHeader, DatePicker, Dialog, EmptyState, Field, Input, Select, StatusPill, Table, TBody, TD, TH, THead, TR, Textarea } from '@crew/ui';
 import { CheckCircle2, Circle, Download, Eye, FileText, Lock, Pencil, Upload } from 'lucide-react';
@@ -92,7 +93,7 @@ const pick = (f: FormData, keys: string[], nullable = false) => {
 // Overview
 // -------------------------------------------------------------------------------------------------------------
 
-export function OverviewTab({ e }: { e: EmployeeProfile }) {
+export function OverviewTab({ e, people = [] }: { e: EmployeeProfile; people?: PersonOption[] }) {
   const [edit, setEdit] = useState(false);
   const editable = e.can.update || e.can.updateOwn;
   // The Employee profile form as the Super Workspace set it up (Form management, issue #91).
@@ -116,7 +117,7 @@ export function OverviewTab({ e }: { e: EmployeeProfile }) {
         </CardBody>
       </Card>
       <Card>
-        <CardHeader title="Employment" />
+        <CardHeader title="Employment" action={<EmploymentEditButton e={e} people={people} testId="overview-employment-edit" />} />
         <CardBody>
           <dl className="grid gap-4">
             <Detail label="Designation">{e.designationName}</Detail>

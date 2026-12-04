@@ -102,6 +102,35 @@
         }
       }
     },
+    "/api/v1/events": {
+      "get": {
+        "tags": [
+          "Events"
+        ],
+        "summary": "Server clock (text/event-stream): a \"time\" event every second, data YYYY-MM-DDTHH:MM:SS.sssZ, id Unix ms. Signs in from the authorization cookie.",
+        "operationId": "Events_stream",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/password-reset/request": {
       "post": {
         "tags": [
@@ -8047,6 +8076,7 @@
                     ]
                   },
                   "dateOfJoining": {
+                    "default": "2026-12-04",
                     "type": "string",
                     "format": "date",
                     "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
@@ -8567,6 +8597,11 @@
                           "personal",
                           "both"
                         ]
+                      },
+                      "offerLetterId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                       }
                     },
                     "required": [
@@ -8577,8 +8612,7 @@
                 },
                 "required": [
                   "legalEntityId",
-                  "firstName",
-                  "dateOfJoining"
+                  "firstName"
                 ]
               }
             }
@@ -10397,7 +10431,7 @@
         "tags": [
           "Employees"
         ],
-        "summary": "Correct employment details entered wrongly (employee ID, joining date, employment type, grade, probation end, confirmation date), in place, with a reason",
+        "summary": "Correct employment details entered wrongly (employee ID, joining date, employment type, grade, probation end, confirmation date) in place, and set who they report to (a manager change from today) and their HR manager, with a reason",
         "description": "Requires permission `employees:update`.",
         "operationId": "Employees_correctEmployment",
         "security": [
@@ -10473,6 +10507,30 @@
                         "type": "string",
                         "format": "date",
                         "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "managerEmployeeId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "hrManagerEmployeeId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                       },
                       {
                         "type": "null"
@@ -15623,6 +15681,9 @@
                     "default": true,
                     "type": "boolean"
                   },
+                  "showOnAdd": {
+                    "type": "boolean"
+                  },
                   "config": {
                     "default": {},
                     "type": "object",
@@ -15904,12 +15965,10 @@
                     ]
                   },
                   "required": {
-                    "default": false,
                     "type": "boolean"
                   },
                   "defaultValue": {},
                   "options": {
-                    "default": [],
                     "maxItems": 200,
                     "type": "array",
                     "items": {
@@ -15948,7 +16007,6 @@
                     ]
                   },
                   "enabled": {
-                    "default": true,
                     "type": "boolean"
                   },
                   "viewRoles": {
@@ -15968,19 +16026,18 @@
                     }
                   },
                   "employeeEditable": {
-                    "default": false,
                     "type": "boolean"
                   },
                   "searchable": {
-                    "default": false,
                     "type": "boolean"
                   },
                   "importable": {
-                    "default": true,
+                    "type": "boolean"
+                  },
+                  "showOnAdd": {
                     "type": "boolean"
                   },
                   "config": {
-                    "default": {},
                     "type": "object",
                     "properties": {
                       "min": {
@@ -16074,7 +16131,7 @@
         "tags": [
           "CustomFields"
         ],
-        "summary": "Delete a field that never held a value (others are archived instead)",
+        "summary": "Delete a field: removed when it never held a value, archived (answers kept, can be brought back) when it did",
         "description": "Requires permission `fields:manage`.",
         "operationId": "CustomFields_remove",
         "security": [
@@ -28166,7 +28223,7 @@
                   "body": {
                     "type": "string",
                     "minLength": 20,
-                    "maxLength": 20000
+                    "maxLength": 30000
                   },
                   "signatoryName": {
                     "anyOf": [
@@ -28192,6 +28249,34 @@
                   },
                   "isDefault": {
                     "type": "boolean"
+                  },
+                  "clauses": {
+                    "maxItems": 30,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "body": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 4000
+                        },
+                        "on": {
+                          "default": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "body"
+                      ],
+                      "additionalProperties": false
+                    }
                   }
                 },
                 "required": [
@@ -28264,7 +28349,7 @@
                   "body": {
                     "type": "string",
                     "minLength": 20,
-                    "maxLength": 20000
+                    "maxLength": 30000
                   },
                   "signatoryName": {
                     "anyOf": [
@@ -28291,6 +28376,34 @@
                   "isDefault": {
                     "type": "boolean"
                   },
+                  "clauses": {
+                    "maxItems": 30,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "body": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 4000
+                        },
+                        "on": {
+                          "default": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "body"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
                   "archived": {
                     "type": "boolean"
                   }
@@ -28300,6 +28413,271 @@
             }
           }
         },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/offer-letters/templates/import": {
+      "post": {
+        "tags": [
+          "OfferLetters"
+        ],
+        "summary": "A new template from the company's Word (.docx) offer letter: text, header and footer pictures, footer line; blank spaces linked to employee details (multipart: file, name)",
+        "operationId": "OfferLetters_importDocx",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/offer-letters/templates/{id}/design": {
+      "patch": {
+        "tags": [
+          "OfferLetters"
+        ],
+        "summary": "Footer line, page margins, company name, and the size and place of the header and footer pictures",
+        "operationId": "OfferLetters_updateDesign",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "footerText": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 400
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "marginTopMm": {
+                    "type": "integer",
+                    "minimum": 10,
+                    "maximum": 100
+                  },
+                  "marginBottomMm": {
+                    "type": "integer",
+                    "minimum": 10,
+                    "maximum": 90
+                  },
+                  "showCompanyName": {
+                    "type": "boolean"
+                  },
+                  "headerHeightMm": {
+                    "type": "number",
+                    "minimum": 5,
+                    "maximum": 80
+                  },
+                  "headerAlign": {
+                    "type": "string",
+                    "enum": [
+                      "full",
+                      "left",
+                      "center",
+                      "right"
+                    ]
+                  },
+                  "footerHeightMm": {
+                    "type": "number",
+                    "minimum": 4,
+                    "maximum": 60
+                  },
+                  "footerAlign": {
+                    "type": "string",
+                    "enum": [
+                      "full",
+                      "left",
+                      "center",
+                      "right"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/offer-letters/templates/{id}/design/{part}": {
+      "post": {
+        "tags": [
+          "OfferLetters"
+        ],
+        "summary": "Upload the letterhead (PDF, its first page under every page) or the header or footer picture (PNG/JPEG) (multipart: file)",
+        "operationId": "OfferLetters_uploadDesign",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "part",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "OfferLetters"
+        ],
+        "summary": "Take the letterhead, header or footer picture off the template",
+        "operationId": "OfferLetters_removeDesign",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "part",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/offer-letters/templates/{id}/preview": {
+      "get": {
+        "tags": [
+          "OfferLetters"
+        ],
+        "summary": "The template as a PDF on its letterhead, filled with sample details and marked SAMPLE",
+        "operationId": "OfferLetters_templatePreview",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success"
@@ -28439,6 +28817,67 @@
                     "additionalProperties": {
                       "type": "string",
                       "maxLength": 2000
+                    }
+                  },
+                  "salary": {
+                    "maxItems": 30,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "earning",
+                            "variable",
+                            "benefit",
+                            "deduction"
+                          ]
+                        },
+                        "monthly": {
+                          "type": "string",
+                          "maxLength": 20
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "kind",
+                        "monthly"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "clauses": {
+                    "maxItems": 30,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "body": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 4000
+                        },
+                        "on": {
+                          "default": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "body"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "employeeId": {
@@ -28594,11 +29033,72 @@
                   "body": {
                     "type": "string",
                     "minLength": 20,
-                    "maxLength": 20000
+                    "maxLength": 30000
                   },
                   "resetBody": {
                     "type": "boolean",
                     "const": true
+                  },
+                  "salary": {
+                    "maxItems": 30,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "earning",
+                            "variable",
+                            "benefit",
+                            "deduction"
+                          ]
+                        },
+                        "monthly": {
+                          "type": "string",
+                          "maxLength": 20
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "kind",
+                        "monthly"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "clauses": {
+                    "maxItems": 30,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "body": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 4000
+                        },
+                        "on": {
+                          "default": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "body"
+                      ],
+                      "additionalProperties": false
+                    }
                   },
                   "employeeId": {
                     "anyOf": [
@@ -28642,12 +29142,82 @@
         }
       }
     },
+    "/api/v1/offer-letters/{id}/send": {
+      "post": {
+        "tags": [
+          "OfferLetters"
+        ],
+        "summary": "Email the letter to its employee as a PDF: in the welcome email with a temporary password (withLogin), or with the sign-in name only; a draft is made final first",
+        "operationId": "OfferLetters_send",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "deliverTo": {
+                    "default": "work",
+                    "type": "string",
+                    "enum": [
+                      "work",
+                      "personal",
+                      "both"
+                    ]
+                  },
+                  "withLogin": {
+                    "default": true,
+                    "type": "boolean"
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 1000
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/offer-letters/{id}/file/{format}": {
       "get": {
         "tags": [
           "OfferLetters"
         ],
-        "summary": "Download the letter as PDF or Word (a draft is marked DRAFT); audited",
+        "summary": "The letter as PDF or Word on its letterhead (a draft is marked DRAFT); ?inline=1 to show it in the page; audited",
         "operationId": "OfferLetters_file",
         "security": [
           {
@@ -28669,6 +29239,18 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "inline",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1",
+                "true"
+              ]
             }
           }
         ],
@@ -59947,7 +60529,7 @@
         "tags": [
           "AttendanceCalendar"
         ],
-        "summary": "The company weekly off and each HR Workspace's, with history and what you may change",
+        "summary": "The company weekly off and each HR Workspace's, with history and what you may change (people=1: also the people with their own weekly off)",
         "operationId": "AttendanceCalendar_weeklyOffView",
         "security": [
           {
@@ -60048,6 +60630,153 @@
                 "required": [
                   "scope",
                   "days",
+                  "effectiveFrom"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/attendance/weekly-off/mine": {
+      "get": {
+        "tags": [
+          "AttendanceCalendar"
+        ],
+        "summary": "Your own weekly off (view only): the default you follow and your own exception, if HR gave you one",
+        "operationId": "AttendanceCalendar_myWeeklyOff",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/attendance/weekly-off/people/{employeeId}": {
+      "get": {
+        "tags": [
+          "AttendanceCalendar"
+        ],
+        "summary": "One person's weekly off: the default they follow, their own exception and whether you may change it",
+        "operationId": "AttendanceCalendar_personWeeklyOff",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "employeeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "AttendanceCalendar"
+        ],
+        "summary": "Give one person their own weekly off from a date, or (offDays null) make them follow the default again",
+        "operationId": "AttendanceCalendar_savePersonWeeklyOff",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "employeeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "offDays": {
+                    "anyOf": [
+                      {
+                        "maxItems": 6,
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 6
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "effectiveFrom": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "offDays",
                   "effectiveFrom"
                 ],
                 "additionalProperties": false

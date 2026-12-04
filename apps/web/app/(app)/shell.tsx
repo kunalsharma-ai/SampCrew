@@ -315,21 +315,24 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
           </div>
         )}
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="crew-glass crew-topbar sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border px-3 sm:gap-3 sm:px-6">
+          {/* The top bar is a size container (4 December 2026, Kunal's overlap screenshots): its labels show by the width the bar
+              really has (the sidebar takes part of the screen), so the search, the workspace switcher, the check-in timer
+              and the greeting never run into each other at any width. */}
+          <header className="crew-glass crew-topbar @container sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border px-3 sm:gap-3 sm:px-6" data-testid="topbar">
             <button className="rounded-md p-1.5 text-fg-muted hover:bg-bg-subtle lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open navigation"><Menu className="size-5" /></button>
             {/* A compact search (30 November 2026): the switcher beside it has room; Ctrl K opens the full search. */}
             <button
               onClick={() => setPaletteOpen(true)}
               data-tour="search"
               data-testid="header-search"
-              className="crew-search flex h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-full border border-border bg-surface/70 text-[0.8125rem] text-fg-subtle shadow-card transition-[width,border-color] duration-300 hover:border-border-strong sm:w-44 sm:justify-start sm:px-3 lg:w-52"
+              className="crew-search flex h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-full border border-border bg-surface/70 text-[0.8125rem] text-fg-subtle shadow-card transition-[width,border-color] duration-300 hover:border-border-strong @5xl:w-44 @5xl:justify-start @5xl:px-3 @7xl:w-52"
             >
               <Search className="size-4 shrink-0" aria-hidden />
-              <span className="sr-only sm:hidden">Search</span>
-              <span className="hidden flex-1 truncate text-left sm:inline">Search…</span>
-              <span className="hidden lg:inline"><Kbd>Ctrl</Kbd> <Kbd>K</Kbd></span>
+              <span className="sr-only @5xl:hidden">Search</span>
+              <span className="hidden flex-1 truncate text-left @5xl:inline">Search…</span>
+              <span className="hidden @7xl:inline"><Kbd>Ctrl</Kbd> <Kbd>K</Kbd></span>
             </button>
-            <div className="flex min-w-0 flex-1 justify-center">
+            <div className="flex min-w-0 flex-1 justify-center-safe">
               <WorkspaceSwitcher modes={modes} current={ws.current} pending={ws.pending} onSwitch={ws.switchTo} name={dashboardName(me)} photo={me.employee ? photoUrl(me.employee) : null} />
             </div>
             <div className="ml-auto flex shrink-0 items-center gap-1">
@@ -342,7 +345,7 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
                   Workspaces also keep the full theme menu (palettes, Themes & Templates) on wider screens. */}
               {/* With the workspace switcher in the header, a phone shows only the chosen theme (tap for the next). */}
               <HeaderThemeSwitch compact={modes.length >= 2} />
-              {designLevel !== 'employee' && <span className="hidden md:contents"><ThemeMenu /></span>}
+              {designLevel !== 'employee' && <span className="hidden @5xl:contents"><ThemeMenu /></span>}
               <HeaderUser me={me} />
             </div>
           </header>
@@ -546,8 +549,8 @@ function HeaderUser({ me }: { me: Me }) {
     <div className="ml-1 flex shrink-0 flex-col items-end gap-0.5" data-tour="account">
       <AccountMenu me={me} wrapperClassName="shrink-0" buttonClassName="flex items-center whitespace-nowrap gap-2.5 rounded-full py-1 pl-1 pr-3 hover:bg-bg-subtle" testId="account-menu-header">
         <Avatar name={dashboardName(me)} size={32} src={me.employee ? photoUrl(me.employee) : null} />
-        <span className="hidden flex-col text-left leading-tight sm:flex">
-          <span className="text-[0.8125rem] font-semibold">Hi, {dashboardName(me)}</span>
+        <span className="hidden max-w-[13rem] flex-col text-left leading-tight @5xl:flex" data-testid="header-greeting">
+          <span className="truncate text-[0.8125rem] font-semibold">Hi, {dashboardName(me)}</span>
           <span className="flex items-center gap-1 text-[0.6875rem] text-fg-subtle" data-testid="header-level">{level}<PersonTags employeeId={me.employee?.id} membershipId={me.membership.id} max={1} /></span>
         </span>
       </AccountMenu>

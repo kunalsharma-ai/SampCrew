@@ -1,5 +1,5 @@
 'use client';
-import { OFFER_LETTER_STATUS_LABEL, type OfferLetterView, type OfferTemplateView } from '@crew/contracts';
+import { OFFER_LETTER_STATUS_LABEL, type OfferLetterView, type OfferSalaryLine, type OfferTemplateView } from '@crew/contracts';
 import { Badge, Button } from '@crew/ui';
 import { ChevronDown, ChevronUp, FileSignature } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -11,12 +11,14 @@ import { OfferLetterEditor } from './offer-letter-editor';
  * the form, edited, saved as a draft with the hire draft (so a hire finished later finds it again) and downloaded.
  * The wizard links it to the employee when the hire completes.
  */
-export function HireOfferLetter({ templates, hireDraftId, prefill, currency, onLetter }: {
+export function HireOfferLetter({ templates, hireDraftId, prefill, prefillSalary, currency, onLetter }: {
   templates: OfferTemplateView[];
   hireDraftId: string | null;
   prefill: Record<string, string>;
+  /** The salary breakdown of the Compensation step, for the letter's salary table. */
+  prefillSalary: OfferSalaryLine[];
   currency: string;
-  onLetter: (id: string | null) => void;
+  onLetter: (letter: OfferLetterView | null) => void;
 }) {
   const [letter, setLetter] = useState<OfferLetterView | null>(null);
   const [open, setOpen] = useState(false);
@@ -30,7 +32,7 @@ export function HireOfferLetter({ templates, hireDraftId, prefill, currency, onL
       if (!live) return;
       const found = r.ok && r.data?.length ? r.data.find((l) => !l.employee) ?? null : null;
       setLetter(found);
-      onLetter(found?.id ?? null);
+      onLetter(found);
       setLoaded(true);
     });
     return () => { live = false; };
@@ -48,11 +50,11 @@ export function HireOfferLetter({ templates, hireDraftId, prefill, currency, onL
           {open ? <><ChevronUp className="size-3.5" aria-hidden /> Hide</> : letter ? <><ChevronDown className="size-3.5" aria-hidden /> Open letter</> : <><ChevronDown className="size-3.5" aria-hidden /> Create offer letter</>}
         </Button>
       </div>
-      {!open && <p className="mt-1 text-xs text-fg-muted">{letter ? 'Saved with this hire. Open it to change details, download it as PDF or Word, or make it final.' : 'Make the company offer letter from a template, filled in with the details above: name, joining date, CTC and today\'s date. Change anything, save a draft or download it.'}</p>}
+      {!open && <p className="mt-1 text-xs text-fg-muted">{letter ? 'Saved with this hire. Open it to change details, salary or clauses, or preview the PDF. It is attached to the welcome email when you send the invitation.' : 'Make your company offer letter, filled in with the details above: name, designation, reporting manager, joining date and the salary breakdown. Change anything, add clauses, preview the PDF, and send it with the welcome email.'}</p>}
       {open && (
         <div className="mt-3">
-          <OfferLetterEditor templates={templates} letter={letter} prefill={prefill} hireDraftId={hireDraftId} currency={currency}
-            onSaved={(l) => { setLetter(l); onLetter(l.id); }} />
+          <OfferLetterEditor templates={templates} letter={letter} prefill={prefill} prefillSalary={prefillSalary} hireDraftId={hireDraftId} currency={currency} hideSend
+            onSaved={(l) => { setLetter(l); onLetter(l); }} />
         </div>
       )}
     </section>

@@ -57,6 +57,44 @@ export const weeklyOffInput = z.object({
 });
 export type WeeklyOffInput = z.input<typeof weeklyOffInput>;
 
+/**
+ * Issue #145: one person's own weekly off (an exception to their HR Workspace's or the company's), set from their
+ * profile by the Super Workspace or their HR Workspace. `offDays` are the weekdays off every week (0 = Sunday); null
+ * makes the person follow the default weekly off again. Employees only see theirs.
+ */
+export const personWeeklyOffInput = z.object({
+  offDays: z.array(z.number().int().min(0).max(6)).max(6, 'At least one day of the week must be a working day').nullable(),
+  effectiveFrom: isoDate,
+  note: z.string().trim().max(200).optional(),
+}).strict().superRefine((v, ctx) => {
+  if (v.offDays && new Set(v.offDays).size !== v.offDays.length) ctx.addIssue({ code: 'custom', path: ['offDays'], message: 'A day is listed twice' });
+});
+export type PersonWeeklyOffInput = z.input<typeof personWeeklyOffInput>;
+
+/** One person's weekly off as their profile, the holiday calendar and their own Employee Workspace show it. */
+export interface PersonWeeklyOffView {
+  employeeId: string;
+  name: string;
+  /** The weekdays off every week now (0 = Sunday), after their own exception if they have one. */
+  offDays: number[];
+  description: string;
+  /** What they follow without an exception: their HR Workspace's or the company's weekly off. */
+  defaultOffDays: number[];
+  defaultDescription: string;
+  defaultSource: 'company' | 'hr_workspace' | 'holiday_calendar';
+  /** Their own exception in force today, or null when they follow the default. */
+  own: { offDays: number[]; description: string; effectiveFrom: string; setBy: string | null } | null;
+  upcoming: { offDays: number[] | null; description: string; effectiveFrom: string }[];
+  canEdit: boolean;
+  /** Why the viewer cannot change it (null when they can). */
+  blockedReason: string | null;
+  today: string;
+  earliestStart: string;
+}
+
+/** The weekdays as a weekly off description ("Saturday and Sunday"). */
+export const describeOffDays = (offDays: readonly number[]) => describeWeeklyOff(weekdaysToDays(offDays));
+
 export const weeklyOffQuery = z.object({ hrWorkspaceId: z.string().uuid().optional() }).strict();
 
 /** The week of the month a date falls in: days 1-7 are week 1, 8-14 week 2 and so on. */

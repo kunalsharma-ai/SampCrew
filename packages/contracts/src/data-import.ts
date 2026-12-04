@@ -99,7 +99,7 @@ export const EMPLOYEE_IMPORT_FIELDS: ImportField[] = [
   { key: 'designation', label: 'Job title', group: E, kind: 'text', masterList: 'job_title', synonyms: ['designation', 'title', 'position', 'role', 'job role', 'job title'], example: 'HR Executive', help: 'A title that does not exist yet is added to your job titles.' },
   { key: 'location', label: 'Work location', group: E, kind: 'text', masterList: 'location', synonyms: ['location', 'office', 'branch', 'work location', 'base location', 'site'], example: 'Gurugram', help: 'A location that is not in SampCrew yet is added (complete its address later in Organization > Locations).' },
   { key: 'legalEntity', label: 'Legal entity', group: E, kind: 'text', synonyms: ['company', 'entity', 'employer', 'company name'], help: 'Left empty, the legal entity of their work location, otherwise your main one.' },
-  { key: 'dateOfJoining', label: 'Date of joining', group: E, kind: 'date', required: true, synonyms: ['joining date', 'doj', 'date joined', 'start date', 'hire date', 'original date of joining', 'joined on'], example: '05/04/2021' },
+  { key: 'dateOfJoining', label: 'Date of joining', group: E, kind: 'date', synonyms: ['joining date', 'doj', 'date joined', 'start date', 'hire date', 'original date of joining', 'joined on'], example: '05/04/2021' },
   { key: 'confirmationDate', label: 'Confirmation date', group: E, kind: 'date', synonyms: ['date of confirmation', 'confirmed on'], example: '05/10/2021' },
   { key: 'managerCode', label: 'Reporting manager employee ID', group: E, kind: 'text', synonyms: ['manager id', 'manager code', 'manager employee id', 'supervisor id', 'reporting manager id', 'reporting manager code'], example: 'FR-0007', help: 'Their manager may be in SampCrew already or in the same file.' },
   { key: 'managerName', label: 'Reporting manager', group: E, kind: 'text', synonyms: ['reporting manager', 'reporting manager name', 'reports to', 'manager', 'manager name', 'line manager', 'supervisor', 'reporting to'], example: 'Priya Nair', help: 'Their name as you write it. Matched to someone in SampCrew or in this file when the name is theirs; otherwise kept as written.' },
@@ -133,8 +133,9 @@ export const EMPLOYEE_TEMPLATE_KEYS = [
 ] as const;
 
 /**
- * The fields the employee template has: EMPLOYEE_TEMPLATE_KEYS, then any field SampCrew cannot add a person without
- * (the date of joining), so a filled-in template always imports.
+ * The fields the employee template has: EMPLOYEE_TEMPLATE_KEYS, then any field SampCrew cannot add a person without,
+ * so a filled-in template always imports. Since issue #147 the date of joining is not one: a person imported without it
+ * joins on the import day, and HR changes it on the profile (a Date of joining column is still read when a file has one).
  */
 export function employeeTemplateFields(fields: readonly ImportField[]): ImportField[] {
   const byKey = new Map(fields.map((f) => [f.key, f]));

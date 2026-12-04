@@ -35,7 +35,11 @@ export function FieldsView({ fields, roles, history, entity, formKey, readOnly =
   const mine = fields.filter((f) => f.entity === entity);
   const active = mine.filter((f) => !f.archivedAt);
   const archived = mine.filter((f) => f.archivedAt);
-  const say = (r: { ok: boolean; message?: string }) => setFlash({ tone: r.ok ? 'success' : 'danger', text: r.message ?? '' });
+  // A refusal names what is wrong (the API's field messages), not only "Some fields need attention".
+  const say = (r: { ok: boolean; message?: string; fieldErrors?: Record<string, string> }) => {
+    const why = r.ok ? [] : [...new Set(Object.values(r.fieldErrors ?? {}))];
+    setFlash({ tone: r.ok ? 'success' : 'danger', text: why.length ? `${r.message ?? 'This change was not saved'}: ${why.join('; ')}` : r.message ?? '' });
+  };
   const move = (i: number, d: -1 | 1) => {
     const ids = active.map((f) => f.id);
     [ids[i], ids[i + d]] = [ids[i + d]!, ids[i]!];
@@ -84,7 +88,7 @@ export function FieldsView({ fields, roles, history, entity, formKey, readOnly =
                     </span>
                     {!readOnly && <div className="ml-auto flex items-center gap-1">
                       <Button size="sm" variant="ghost" onClick={() => setEditing(f)} aria-label={`Edit ${f.label}`}>{f.info ? <Info className="size-4 text-accent" aria-hidden /> : <Pencil className="size-3.5" aria-hidden />}<span className="hidden sm:inline">Edit</span></Button>
-                      <Button data-delete-area="people" data-delete={`custom field ${f.label}`} size="sm" variant="ghost" className="text-danger hover:text-danger" loading={pending} aria-label={`Delete ${f.label}`} onClick={() => start(async () => say(f.valueCount ? await archiveFieldAction(f.id, true) : await deleteFieldAction(f.id)))}><Trash2 className="size-3.5" aria-hidden /></Button>
+                      <Button data-delete-area="people" data-delete={`custom field ${f.label}`} size="sm" variant="ghost" className="text-danger hover:text-danger" loading={pending} aria-label={`Delete ${f.label}`} onClick={() => start(async () => say(await deleteFieldAction(f.id)))}><Trash2 className="size-3.5" aria-hidden /></Button>
                     </div>}
                   </div>
                 </div>
@@ -95,14 +99,14 @@ export function FieldsView({ fields, roles, history, entity, formKey, readOnly =
       </Card>
 
       {archived.length > 0 && (
-        <Card>
+        <Card data-testid="custom-fields-deleted">
           <CardHeader title={`Deleted added fields (${archived.length})`} description="Off every form. Their answers are kept and shown on records that have one. Bring a field back any time." />
           <ul className="grid gap-2 px-3 pb-4 sm:px-5">
             {archived.map((f) => (
               <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-border px-4 py-2.5">
                 <div className="min-w-0">
                   <div className="text-sm font-medium text-fg-muted line-through decoration-fg-subtle/60">{f.label}</div>
-                  <div className="text-xs text-fg-subtle">{CUSTOM_FIELD_TYPE_LABEL[f.type]} · {f.valueCount ?? 0} answers kept</div>
+                  <div className="text-xs text-fg-subtle">{CUSTOM_FIELD_TYPE_LABEL[f.type]} · {f.valueCount === 1 ? '1 answer kept' : `${f.valueCount ?? 0} answers kept`}</div>
                 </div>
                 {!readOnly && <Button size="sm" variant="secondary" loading={pending} onClick={() => start(async () => say(await archiveFieldAction(f.id, false)))} aria-label={`Bring back ${f.label}`}><RotateCcw className="size-3.5" aria-hidden /> Bring back</Button>}
               </li>
@@ -137,6 +141,7 @@ function FieldDialog({ field, entity, formKey, roles, onClose, onSaved }: { fiel
   const [employeeEditable, setEmployeeEditable] = useState(field?.employeeEditable ?? false);
   const [searchable, setSearchable] = useState(field?.searchable ?? false);
   const [importable, setImportable] = useState(field?.importable ?? true);
+  const [showOnAdd, setShowOnAdd] = useState(field?.showOnAdd ?? true);
   const [masterList, setMasterList] = useState<string>(field?.config.masterList ?? '');
   const [error, setError] = useState<string | null>(null);
   const [fe, setFe] = useState<Record<string, string>>({});
@@ -159,7 +164,7 @@ function FieldDialog({ field, entity, formKey, roles, onClose, onSaved }: { fiel
         const config = Object.fromEntries(Object.entries({ min: numeric ? num('min') : undefined, max: numeric ? num('max') : undefined, maxLength: type === 'short_text' || type === 'long_text' ? num('maxLength') : undefined, currency: type === 'currency' && v('currency') ? v('currency').toUpperCase() : undefined, decimals: type === 'decimal' ? num('decimals') : undefined, masterList: hasOptions && masterList ? masterList : undefined, placeholder: v('placeholder') || undefined }).filter(([, x]) => x !== undefined));
         const rawDefault = v('defaultValue');
         const body: Record<string, unknown> = {
-          label: v('label'), type, helpText: v('helpText') || null, required, enabled, section: v('section') || null, viewRoles, editRoles, employeeEditable: entity === 'employee' && employeeEditable, searchable, importable, config,
+          label: v('label'), type, helpText: v('helpText') || null, required, enabled, section: v('section') || null, viewRoles, editRoles, employeeEditable: entity === 'employee' && employeeEditable, searchable, importable, ...(entity === 'employee' ? { showOnAdd } : {}), config,
           options: ownOptions ? options.filter((o) => o.label.trim()).map((o) => ({ ...o, value: o.value || o.label.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') })) : [],
           ...(rawDefault ? { defaultValue: numeric ? Number(rawDefault) : type === 'checkbox' ? rawDefault === 'true' : rawDefault } : { defaultValue: null }),
           ...(field ? {} : { entity, ...(v('key') ? { key: v('key') } : {}) }),
@@ -234,6 +239,7 @@ function FieldDialog({ field, entity, formKey, roles, onClose, onSaved }: { fiel
           <Checkbox label="Switched on" description="A switched-off field is hidden from forms; its values are kept." checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
           <Checkbox label="Searchable" description="Typing a value in the list's search box finds the record." checked={searchable} onChange={(e) => setSearchable(e.target.checked)} />
           <Checkbox label="Available during import" description="Offered as a column to fill in Data import and in its templates." checked={importable} onChange={(e) => setImportable(e.target.checked)} />
+          {entity === 'employee' && <Checkbox label="Ask on Add Employee" description="Shown when a person is added and in the employee import template. Off: filled in later on the profile, and never needed to add someone." checked={showOnAdd} onChange={(e) => setShowOnAdd(e.target.checked)} />}
           {entity === 'employee' && <Checkbox label="Employees fill it in themselves" description="They can change it on their own profile." checked={employeeEditable} onChange={(e) => setEmployeeEditable(e.target.checked)} />}
         </div>
         <RolePicker label="Who can see it" hint="Workspace access. None ticked: everyone who can see the record." roles={roles.filter((r) => r.key !== 'super_workspace')} picked={viewRoles} onToggle={(k) => toggle(viewRoles, setViewRoles, k)} />

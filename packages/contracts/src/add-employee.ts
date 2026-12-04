@@ -510,6 +510,27 @@ export interface WelcomeEmailData {
   accent?: string | null;
   /** This copy goes to the personal email (the sign-in name is still the work email). */
   toPersonal?: boolean;
+  /**
+   * How they sign in (4 December 2026): with the temporary password in this email (the welcome email), or with the
+   * password they already have (an offer letter sent to someone who already uses SampCrew).
+   */
+  signIn?: 'temporary' | 'existing';
+  /** The offer letter attached to this email as a PDF (4 December 2026, Kunal). */
+  offer?: WelcomeOffer | null;
+  /** The company logo, attached to the email as an inline picture with this content id. */
+  logoCid?: string | null;
+}
+
+export interface WelcomeOffer {
+  code: string;
+  title: string;
+  fileName: string;
+  designation: string | null;
+  joiningDate: string | null;
+  /** The last day to return the signed letter (YYYY-MM-DD). */
+  acceptBy: string | null;
+  /** A few words from HR. */
+  note: string | null;
 }
 
 const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -518,17 +539,29 @@ const longDate = (d: string | null) => {
   const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   return `${Number(d.slice(8, 10))} ${months[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
 };
+const nl2br = (v: string) => esc(v).replace(/\n/g, '<br>');
 const safeColor = (c: string | null | undefined) => (c && /^#[0-9a-fA-F]{6}$/.test(c) ? c : '#0f766e');
 
-export function welcomeEmailSubject(d: Pick<WelcomeEmailData, 'company' | 'firstName'>): string {
+export function welcomeEmailSubject(d: Pick<WelcomeEmailData, 'company' | 'firstName' | 'offer' | 'signIn'>): string {
+  if (d.offer && d.signIn === 'existing') return `${d.firstName}, your offer letter from ${d.company}`;
+  if (d.offer) return `Welcome to ${d.company}, ${d.firstName}! Your offer letter and portal sign-in`;
   return `Welcome to ${d.company}, ${d.firstName}! Your employee portal is ready`;
 }
 
 /** The steps from this email to a finished onboarding, as the email and the form show them. */
-export function welcomeSteps(d: Pick<WelcomeEmailData, 'documents' | 'username'>): { title: string; body: string }[] {
+export function welcomeSteps(d: Pick<WelcomeEmailData, 'documents' | 'username' | 'offer' | 'signIn'>): { title: string; body: string }[] {
+  const offer = d.offer
+    ? [{ title: 'Read and accept your offer letter', body: `Open the attached PDF (${d.offer.fileName}), sign the acceptance${d.offer.acceptBy ? ` and return a signed copy by ${longDate(d.offer.acceptBy)}` : ' and return a signed copy'}: upload it in My onboarding documents or reply to this email.` }]
+    : [];
+  const signIn = d.signIn === 'existing'
+    ? [{ title: 'Sign in to the employee portal', body: `Sign in with your username ${d.username} and your own password. Forgot it? Use Forgot password on the sign-in page.` }]
+    : [
+      { title: 'Sign in to the employee portal', body: `Open the portal and sign in with your username ${d.username} and the temporary password in this email.` },
+      { title: 'Create your own password', body: 'You are asked to choose a new password straight away. Use at least 12 characters with a mix of letters, numbers and symbols. The temporary password stops working once you do.' },
+    ];
   return [
-    { title: 'Sign in to the employee portal', body: `Open the portal and sign in with your username ${d.username} and the temporary password in this email.` },
-    { title: 'Create your own password', body: 'You are asked to choose a new password straight away. Use at least 12 characters with a mix of letters, numbers and symbols. The temporary password stops working once you do.' },
+    ...offer,
+    ...signIn,
     { title: 'Complete your profile', body: 'Check your personal details, address and emergency contact, and add anything missing.' },
     d.documents.length
       ? { title: 'Upload your documents', body: `Open My onboarding documents and upload the ${d.documents.length} document${d.documents.length === 1 ? '' : 's'} listed below: clear, complete and readable copies.` }
@@ -547,6 +580,20 @@ export function welcomeEmailHtml(d: WelcomeEmailData): string {
     ['Reporting manager', d.reportingManager], ['HR manager', d.hrManager ? `${d.hrManager.name}${d.hrManager.email ? ` (${d.hrManager.email})` : ''}` : null],
   ].filter(([, v]) => v) as [string, string][];
   const font = "font-family:'Segoe UI',Arial,Helvetica,sans-serif";
+  const existing = d.signIn === 'existing';
+  const o = d.offer;
+  const offerCard = o
+    ? `<tr><td style="padding:24px 32px 0">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border:1px solid ${accent}40;border-left:5px solid ${accent};border-radius:12px;background:${accent}0a"><tr>
+      <td valign="top" style="width:56px;padding:18px 0 18px 18px"><div style="width:42px;height:42px;line-height:42px;border-radius:10px;background:${accent};color:#ffffff;text-align:center;font-size:20px">&#128196;</div></td>
+      <td style="padding:16px 18px">
+        <div style="${font};font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:${accent}">Your offer letter is attached</div>
+        <div style="${font};font-size:16px;font-weight:700;color:#0f172a;margin-top:4px">${esc(o.title)} &middot; ${esc(o.code)}</div>
+        <div style="${font};font-size:14px;line-height:1.6;color:#334155;margin-top:6px">Please find your offer letter attached as a PDF (<b>${esc(o.fileName)}</b>).${o.joiningDate ? ` Your joining date is <b>${esc(longDate(o.joiningDate))}</b>.` : ''} Read it carefully, sign the acceptance page and return a signed copy${o.acceptBy ? ` by <b>${esc(longDate(o.acceptBy))}</b>` : ''}: upload it in <b>My onboarding documents</b>${existing ? '' : ' once you have signed in'}, or reply to this email.</div>
+        ${o.note ? `<div style="${font};font-size:14px;line-height:1.6;color:#0f172a;background:#ffffff;border-radius:10px;padding:12px 14px;margin-top:12px;border:1px solid #e2e8f0">&ldquo;${nl2br(o.note)}&rdquo;</div>` : ''}
+      </td></tr></table>
+  </td></tr>`
+    : '';
   const docs = d.documents.length
     ? `<tr><td style="padding:8px 32px 4px">
         <div style="${font};font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:${accent}">Documents to upload</div>
@@ -564,10 +611,15 @@ export function welcomeEmailHtml(d: WelcomeEmailData): string {
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#eef2f6;padding:28px 12px"><tr><td align="center">
 <table role="presentation" width="640" cellspacing="0" cellpadding="0" style="max-width:640px;width:100%;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 8px 30px rgba(15,23,42,.08)">
   <tr><td style="background:${accent};background-image:linear-gradient(135deg,${accent} 0%,#0b3b5c 100%);padding:36px 32px 30px;color:#ffffff">
+    ${d.logoCid ? `<div style="margin-bottom:14px"><span style="display:inline-block;background:#ffffff;border-radius:10px;padding:8px 12px"><img src="cid:${esc(d.logoCid)}" alt="${esc(d.company)}" height="36" style="display:block;height:36px;max-width:200px;border:0"></span></div>` : ''}
     <div style="${font};font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;opacity:.85">${esc(d.company)}</div>
-    <div style="${font};font-size:28px;line-height:1.25;font-weight:700;margin-top:10px">Welcome aboard, ${esc(d.firstName)}! &#127881;</div>
-    <div style="${font};font-size:15px;line-height:1.6;margin-top:10px;opacity:.95">We are delighted to have you join the ${esc(d.company)} family. Your employee portal is ready, and this email has everything you need to get started.</div>
+    <div style="${font};font-size:28px;line-height:1.25;font-weight:700;margin-top:10px">${d.offer && existing ? `Your offer letter is here, ${esc(d.firstName)}! &#127881;` : `Welcome aboard, ${esc(d.firstName)}! &#127881;`}</div>
+    <div style="${font};font-size:15px;line-height:1.6;margin-top:10px;opacity:.95">${d.offer
+      ? `We are delighted to offer you the position of <b>${esc(d.offer.designation ?? d.designation ?? 'our new team member')}</b> at ${esc(d.company)}. Your offer letter is attached to this email${existing ? '' : ', and your employee portal is ready'}: everything you need to get started is below.`
+      : `We are delighted to have you join the ${esc(d.company)} family. Your employee portal is ready, and this email has everything you need to get started.`}</div>
+    ${d.offer ? `<table role="presentation" cellspacing="0" cellpadding="0" style="margin-top:16px"><tr>${[['&#128196;', 'Offer letter (PDF attached)'], ...(existing ? [] : [['&#128273;', 'Sign-in and password setup']]), ...(d.documents.length ? [['&#128206;', `${d.documents.length} document${d.documents.length === 1 ? '' : 's'} to share`]] : [])].map(([i, t]) => `<td style="padding:0 8px 0 0"><span style="display:inline-block;${font};font-size:12px;font-weight:600;color:#ffffff;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:5px 11px;white-space:nowrap">${i} ${t}</span></td>`).join('')}</tr></table>` : ''}
   </td></tr>
+  ${offerCard}
   ${facts.length ? `<tr><td style="padding:24px 32px 4px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f8fafc;border-radius:12px">
     ${facts.map(([k, v]) => `<tr><td style="padding:9px 16px;width:42%;${font};font-size:13px;color:#64748b">${esc(k)}</td><td style="padding:9px 16px;${font};font-size:14px;font-weight:600;color:#0f172a">${esc(v)}</td></tr>`).join('')}
   </table></td></tr>` : ''}
@@ -575,10 +627,12 @@ export function welcomeEmailHtml(d: WelcomeEmailData): string {
     <div style="${font};font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:${accent}">Your sign-in details</div>
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:10px;border:2px dashed ${accent}55;border-radius:12px">
       <tr><td style="padding:14px 18px 6px;${font};font-size:13px;color:#64748b">Portal</td><td style="padding:14px 18px 6px;${font};font-size:14px;font-weight:600"><a href="${esc(d.loginUrl)}" style="color:${accent};text-decoration:none">${esc(d.loginUrl)}</a></td></tr>
-      <tr><td style="padding:6px 18px;${font};font-size:13px;color:#64748b">Username</td><td style="padding:6px 18px;${font};font-size:15px;font-weight:700;color:#0f172a">${esc(d.username)}</td></tr>
-      <tr><td style="padding:6px 18px 14px;${font};font-size:13px;color:#64748b">Temporary password</td><td style="padding:6px 18px 14px"><span style="font-family:Consolas,'Courier New',monospace;font-size:16px;font-weight:700;letter-spacing:.06em;color:#0f172a;background:#f1f5f9;border-radius:8px;padding:6px 10px">${esc(d.temporaryPassword)}</span></td></tr>
+      <tr><td style="padding:6px 18px ${existing ? '14px' : '6px'};${font};font-size:13px;color:#64748b">Username</td><td style="padding:6px 18px ${existing ? '14px' : '6px'};${font};font-size:15px;font-weight:700;color:#0f172a">${esc(d.username)}</td></tr>
+      ${existing ? '' : `<tr><td style="padding:6px 18px 14px;${font};font-size:13px;color:#64748b">Temporary password</td><td style="padding:6px 18px 14px"><span style="font-family:Consolas,'Courier New',monospace;font-size:16px;font-weight:700;letter-spacing:.06em;color:#0f172a;background:#f1f5f9;border-radius:8px;padding:6px 10px">${esc(d.temporaryPassword)}</span></td></tr>`}
     </table>
-    <div style="${font};font-size:12px;line-height:1.6;color:#64748b;margin-top:8px">Your username is your work email address${d.toPersonal ? ', even though this copy was sent to your personal email' : ''}. The temporary password works once: you will create your own password when you first sign in. Never share it with anyone.</div>
+    <div style="${font};font-size:12px;line-height:1.6;color:#64748b;margin-top:8px">${existing
+      ? `Your username is your work email address. Sign in with your own password; if you forgot it, choose <b>Forgot password</b> on the sign-in page.`
+      : `Your username is your work email address${d.toPersonal ? ', even though this copy was sent to your personal email' : ''}. The temporary password works once: you will create your own password when you first sign in. Never share it with anyone.`}</div>
   </td></tr>
   <tr><td align="center" style="padding:18px 32px 8px">
     <a href="${esc(d.loginUrl)}" style="display:inline-block;background:${accent};color:#ffffff;${font};font-size:15px;font-weight:700;text-decoration:none;border-radius:10px;padding:14px 34px">Sign in to your portal &rarr;</a>
@@ -593,11 +647,11 @@ export function welcomeEmailHtml(d: WelcomeEmailData): string {
   ${docs}
   <tr><td style="padding:18px 32px 8px">
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:${accent}0f;border-radius:12px"><tr><td style="padding:16px 18px;${font};font-size:14px;line-height:1.6;color:#0f172a">
-      <b>Need help?</b> ${d.hrManager ? `Your HR manager ${esc(d.hrManager.name)} is here for you${d.hrManager.email ? ` at <a href="mailto:${esc(d.hrManager.email)}" style="color:${accent}">${esc(d.hrManager.email)}</a>` : ''}.` : d.supportEmail ? `Write to HR at <a href="mailto:${esc(d.supportEmail)}" style="color:${accent}">${esc(d.supportEmail)}</a>.` : 'Reply to your HR team and they will help you.'} Once you are signed in, you can also ask questions from Help &amp; Support in the portal.
+      <b>Need help?</b> ${o ? 'Questions about your offer, or anything else? ' : ''}${d.hrManager ? `Your HR manager ${esc(d.hrManager.name)} is here for you${d.hrManager.email ? ` at <a href="mailto:${esc(d.hrManager.email)}" style="color:${accent}">${esc(d.hrManager.email)}</a>` : ''}.` : d.supportEmail ? `Write to HR at <a href="mailto:${esc(d.supportEmail)}" style="color:${accent}">${esc(d.supportEmail)}</a>.` : 'Reply to your HR team and they will help you.'} Once you are signed in, you can also ask questions from Help &amp; Support in the portal.
     </td></tr></table>
   </td></tr>
   <tr><td style="padding:22px 32px 30px;${font};font-size:14px;line-height:1.6;color:#0f172a">We look forward to working with you.<br><br>Warm regards,<br><b>The ${esc(d.company)} HR team</b></td></tr>
-  <tr><td style="background:#f8fafc;padding:16px 32px;${font};font-size:11px;line-height:1.6;color:#94a3b8">This email was sent to ${esc(d.fullName)} by ${esc(d.company)} through SampCrew. If you were not expecting it, please tell HR and do not sign in.</td></tr>
+  <tr><td style="background:#f8fafc;padding:16px 32px;${font};font-size:11px;line-height:1.6;color:#94a3b8">This email was sent to ${esc(d.fullName)} by ${esc(d.company)} through SampCrew.${o ? ' The attached offer letter is confidential and meant for you only.' : ''} If you were not expecting it, please tell HR and do not sign in.</td></tr>
 </table></td></tr></table></body></html>`;
 }
 
@@ -605,9 +659,9 @@ export function welcomeEmailHtml(d: WelcomeEmailData): string {
 export function welcomeEmailText(d: WelcomeEmailData): string {
   const steps = welcomeSteps(d);
   return [
-    `Welcome aboard, ${d.firstName}!`,
+    d.offer && d.signIn === 'existing' ? `Your offer letter is here, ${d.firstName}!` : `Welcome aboard, ${d.firstName}!`,
     '',
-    `We are delighted to have you join ${d.company}. Your employee portal is ready.`,
+    d.offer ? `We are delighted to offer you the position of ${d.offer.designation ?? d.designation ?? 'our new team member'} at ${d.company}. Your offer letter is attached.` : `We are delighted to have you join ${d.company}. Your employee portal is ready.`,
     '',
     ...(d.joiningDate ? [`Joining date: ${longDate(d.joiningDate)}`] : []),
     ...(d.designation ? [`Designation: ${d.designation}`] : []),
@@ -615,11 +669,19 @@ export function welcomeEmailText(d: WelcomeEmailData): string {
     ...(d.reportingManager ? [`Reporting manager: ${d.reportingManager}`] : []),
     ...(d.hrManager ? [`HR manager: ${d.hrManager.name}${d.hrManager.email ? ` (${d.hrManager.email})` : ''}`] : []),
     '',
+    ...(d.offer ? [
+      'YOUR OFFER LETTER IS ATTACHED',
+      `${d.offer.title} (${d.offer.code}), attached as ${d.offer.fileName}.`,
+      `Please sign the acceptance and return a signed copy${d.offer.acceptBy ? ` by ${longDate(d.offer.acceptBy)}` : ''}: upload it in My onboarding documents or reply to this email.`,
+      ...(d.offer.note ? ['', d.offer.note] : []),
+      '',
+    ] : []),
     'YOUR SIGN-IN DETAILS',
     `Portal: ${d.loginUrl}`,
     `Username: ${d.username} (your work email)`,
-    `Temporary password: ${d.temporaryPassword}`,
-    'You will create your own password when you first sign in.',
+    ...(d.signIn === 'existing'
+      ? ['Sign in with your own password (Forgot password on the sign-in page if you need a new one).']
+      : [`Temporary password: ${d.temporaryPassword}`, 'You will create your own password when you first sign in.']),
     '',
     'YOUR ONBOARDING',
     ...steps.map((s, i) => `${i + 1}. ${s.title}: ${s.body}`),

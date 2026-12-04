@@ -138,7 +138,7 @@ export class AssetsService {
       await this.authz.require('assets:view', undefined, tx);
       await this.ensureCategories(tx);
       const rows = await tx.collection('asset_categories').find({}, { sort: { archived_at: 1, name: 1 } });
-      const counts = new Map((await tx.collection('assets').aggregate<{ _id: string; n: number }>([{ $group: { _id: '$category_id', n: { $sum: 1 } } }])).map((x) => [x._id, x.n]));
+      const counts = new Map((await tx.collection('assets').aggregate<{ id: string; n: number }>([{ $group: { _id: '$category_id', n: { $sum: 1 } } }])).map((x) => [x.id, x.n]));
       return rows.map((c) => ({ id: c.id as string, name: c.name as string, code: c.code as string, description: c.description ?? null, isDefault: !!c.is_default, archived: !!c.archived_at, assetCount: counts.get(c.id) ?? 0 }));
     });
   }
@@ -269,7 +269,7 @@ export class AssetsService {
       const assignments = new Map((await tx.collection('asset_assignments').find({ id: { $in: rows.map((r) => r.current_assignment_id).filter(Boolean) } })).map((x) => [x.id as string, x]));
       const employees = new Map((await tx.collection('employees').find({ id: { $in: [...assignments.values()].map((x) => x.employee_id) } })).map((e) => [e.id as string, e]));
       const cats = new Map((await tx.collection('asset_categories').find({})).map((c) => [c.id as string, c.name as string]));
-      const counts = await tx.collection('assets').aggregate<{ _id: string; n: number }>([{ $match: filter.id ? { id: filter.id } : {} }, { $group: { _id: '$status', n: { $sum: 1 } } }]);
+      const counts = await tx.collection('assets').aggregate<{ id: string; n: number }>([{ $match: filter.id ? { id: filter.id } : {} }, { $group: { _id: '$status', n: { $sum: 1 } } }]);
       return {
         items: rows.map((r) => {
           const as = r.current_assignment_id ? assignments.get(r.current_assignment_id) : undefined;
@@ -281,7 +281,7 @@ export class AssetsService {
             holder: as && e ? { employeeId: e.id as string, name: displayName(e as never), code: e.employee_code ?? null, since: as.assigned_on, acknowledged: !!as.acknowledged_at, expectedReturnOn: as.expected_return_on ?? null } : null,
           };
         }),
-        counts: Object.fromEntries(counts.map((c) => [c._id, c.n])),
+        counts: Object.fromEntries(counts.map((c) => [c.id, c.n])),
         canCreate: await this.wide(tx, 'assets:create'),
         canExport: (await this.authz.subject(tx)).grants.some((g) => g.permission === 'assets:export'),
       };

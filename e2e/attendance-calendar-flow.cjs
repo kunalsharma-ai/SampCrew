@@ -10,6 +10,8 @@
  *    off (Thursdays are working days).
  * 2. The HR Workspace admin gives their own HR Workspace a Friday weekly off; its card shows it, and the employee's
  *    calendar follows the HR Workspace rule over the company one. Back to "Follow the company" restores the company days.
+ *    (Issue #145) One person gets their own Monday weekly off from their profile; the Holiday calendar's Weekly off tab
+ *    lists the exception, and an employee sees theirs there, view only.
  * 3. Employee Workspace (Neha) checks in without a usable location, so the day waits for verification. "Update my
  *    location" captures latitude and longitude, settles the day, and shows the coordinates with a map link. The
  *    reading is stored with the punch places that Super and HR Workspaces see and export.
@@ -110,7 +112,9 @@ async function pickDays(p, want) {
 
     // 1. The Super Workspace sets the company weekly off.
     const owner = await signIn(b, 'owner@demo.crew.local');
+    // Issue #145: weekly offs live on the Holiday calendar's Weekly off tab (the old address still leads there).
     await owner.goto(BASE + '/attendance/weekly-off');
+    await owner.waitForURL((u) => u.pathname === '/holidays' && u.searchParams.get('tab') === 'weekly-off');
     await owner.getByTestId('weekly-off-company').waitFor();
     await shot(owner, '01-weekly-off-before');
     await owner.getByTestId('edit-company-weekly-off').click();
@@ -168,8 +172,42 @@ async function pickDays(p, want) {
     await owner.waitForFunction((id) => /Wednesday/.test(document.querySelector(`[data-testid=weekly-off-hr-${id}]`)?.textContent ?? ''), hrWs.id, { timeout: 15000 });
     ok('back to following the company weekly off');
 
+    // 2b. Issue #145: one person's own weekly off, from their profile; the Weekly off tab lists them as an exception.
+    await owner.goto(`${BASE}/employees/${member.id}`);
+    await owner.getByTestId('person-weekly-off').waitFor();
+    await owner.getByTestId('edit-person-weekly-off').click();
+    await owner.getByTestId('person-weekly-off-editor').waitFor();
+    await owner.getByTestId('person-weekly-off-follow').uncheck();
+    for (let wd = 0; wd < 7; wd++) {
+      const btn = owner.getByTestId(`person-weekly-off-day-${wd}`);
+      if (((await btn.getAttribute('aria-pressed')) === 'true') !== (wd === 1)) await btn.click();
+    }
+    expect((await owner.getByTestId('person-weekly-off-preview').innerText()).includes('Monday'), 'the preview names Monday');
+    await shot(owner, '03b-person-weekly-off-editor');
+    await owner.getByTestId('person-weekly-off-save').click();
+    await owner.waitForFunction(() => document.querySelector('[data-testid=person-weekly-off-days]')?.textContent === 'Monday', null, { timeout: 15000 });
+    cal = await must(ownerT, 'GET', `/attendance/calendar?month=${nm}&employeeId=${member.id}`);
+    for (const c of cal.days.filter(working)) {
+      // A person's own weekly off shows in the weekend colour (a schedule entry), the company's as weekly off.
+      if (weekday(c.date) === 1) expect(['weekly_off', 'weekend'].includes(c.tone), `${c.date} (Monday) is ${member.firstName}'s own weekly off, got ${c.tone}`);
+      if (weekday(c.date) === 3) expect(!['weekly_off', 'weekend'].includes(c.tone), `${c.date} (Wednesday) is a working day for ${member.firstName}`);
+    }
+    await owner.goto(BASE + '/holidays?tab=weekly-off');
+    await owner.getByTestId(`weekly-off-person-${member.id}`).waitFor();
+    await shot(owner, '03c-weekly-off-exceptions');
+    ok(`${member.firstName} has their own Monday weekly off from the profile; the Weekly off tab lists the exception`);
+    await must(ownerT, 'PUT', `/attendance/weekly-off/people/${member.id}`, { offDays: null, effectiveFrom: today });
+
     // 3. Check in without a location, then Update my location settles the day.
     const nehaWeb = await signIn(b, 'operator2@demo.crew.local', { permissions: [] });
+    // Issue #145: the employee sees their weekly off on the Holiday calendar and cannot change it.
+    await nehaWeb.goto(BASE + '/holidays?tab=weekly-off');
+    await nehaWeb.getByTestId('person-weekly-off').waitFor();
+    expect(/Wednesday/.test(await nehaWeb.getByTestId('person-weekly-off-days').innerText()), 'Neha sees the company Wednesday weekly off');
+    expect((await nehaWeb.getByTestId('edit-person-weekly-off').count()) === 0 && (await nehaWeb.getByTestId('edit-company-weekly-off').count()) === 0, 'an employee can change a weekly off');
+    await nehaWeb.getByTestId('person-weekly-off-readonly').waitFor();
+    await shot(nehaWeb, '03d-employee-weekly-off');
+    ok('Employee Workspace: Neha sees her weekly off, view only');
     await nehaWeb.goto(BASE + '/attendance');
     const status = nehaWeb.getByTestId('work-mode-status');
     await status.waitFor();

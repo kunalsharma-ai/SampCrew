@@ -46,7 +46,9 @@ export const EMPLOYEE_FORM_FIELDS = [
   { key: 'state', label: 'State', step: 'Personal details' },
   { key: 'city', label: 'City', step: 'Personal details' },
   { key: 'address', label: 'Full address', step: 'Personal details' },
-  { key: 'dateOfJoining', label: 'Joining date', step: 'Employment', fallback: 'Today' },
+  // Issue #147 (4 December 2026, Kunal): off Add Employee unless Form management shows it; a person joins today and HR
+  // changes the date on the profile.
+  { key: 'dateOfJoining', label: 'Joining date', step: 'Employment', fallback: 'Today', defaultHidden: true },
   { key: 'legalEntityId', label: 'Legal entity', step: 'Employment', fallback: 'The first legal entity' },
   { key: 'designationId', label: 'Designation', step: 'Employment' },
   { key: 'employmentType', label: 'Employment type', step: 'Employment', fallback: 'Full time' },
@@ -58,7 +60,7 @@ export const EMPLOYEE_FORM_FIELDS = [
   { key: 'managerEmployeeId', label: 'Reporting manager', step: 'Department & reporting' },
   { key: 'hrManager', label: 'HR manager', step: 'Department & reporting' },
   { key: 'compensation', label: 'Salary breakup', step: 'Compensation' },
-] as const satisfies readonly { key: string; label: string; step: string; locked?: boolean; noHide?: boolean; fallback?: string; defaultRequired?: boolean }[];
+] as const satisfies readonly { key: string; label: string; step: string; locked?: boolean; noHide?: boolean; fallback?: string; defaultRequired?: boolean; defaultHidden?: boolean }[];
 export type EmployeeFormFieldKey = (typeof EMPLOYEE_FORM_FIELDS)[number]['key'];
 export const EMPLOYEE_FORM_FIELD_KEYS = EMPLOYEE_FORM_FIELDS.map((f) => f.key) as [EmployeeFormFieldKey, ...EmployeeFormFieldKey[]];
 
@@ -122,7 +124,8 @@ export function resolveEmployeeForm(s: Pick<EmployeeFormSettingsInput, 'fields'>
     const noHide = 'noHide' in f && f.noHide === true;
     const r = s.fields[f.key];
     const deleted = !locked && !noHide && r?.deleted === true;
-    const visible = locked || noHide || (!deleted && (r?.visible ?? true));
+    const hiddenByDefault = 'defaultHidden' in f && f.defaultHidden === true;
+    const visible = locked || noHide || (!deleted && (r?.visible ?? !hiddenByDefault));
     const fallback = 'fallback' in f ? f.fallback : null;
     // Since 1 December 2026 the Add Employee form asks for the last name, personal phone and both emails by default
     // (Kunal's spec); the Super Workspace can still make them optional. Imports and recruitment hires do not apply

@@ -12,7 +12,9 @@
     "export:web": "expo export --platform web --output-dir dist-web",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check:images": "node scripts/check-images.mjs",
+    "eas-build-post-install": "node scripts/check-images.mjs"
   },
   "dependencies": {
     "@crew/contracts": "workspace:*",

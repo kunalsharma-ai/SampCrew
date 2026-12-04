@@ -83,6 +83,8 @@ describe('HR workspace: verification, assets, custom fields, admin and import', 
       expect(agency.status, JSON.stringify(agency.body)).toBe(201);
       const created = await api(app, hr).post('/bgv/cases').send({ employeeId: colleague, method: 'external', agencyId: agency.body.id, checks: [{ type: 'employment' }] });
       expect(created.status, JSON.stringify(created.body)).toBe(201);
+      // The agency list counts its open cases (an aggregation's group key comes back as id).
+      expect((await api(app, hr).get('/bgv/agencies')).body.find((x: { id: string }) => x.id === agency.body.id)?.openCases).toBe(1);
       const id = created.body.id as string;
       const shared = await api(app, hr).post(`/bgv/cases/${id}/files`).field('title', 'Relieving letter').field('shared', 'true').attach('file', Buffer.from('%PDF-1.4 relieving letter'), { filename: 'relieving.pdf', contentType: 'application/pdf' });
       expect(shared.status, JSON.stringify(shared.body)).toBe(201);
@@ -132,6 +134,8 @@ describe('HR workspace: verification, assets, custom fields, admin and import', 
       expect(first.body.assetCode).toBe('LAB-0001');
       const second = await api(app, hr).post('/assets').send({ name: 'Multimeter', categoryId: custom.body.id });
       expect(second.body.assetCode).toBe('LAB-0002');
+      expect((await api(app, hr).get('/assets/categories')).body.find((c: { id: string }) => c.id === custom.body.id)?.assetCount).toBe(2);
+      expect((await api(app, hr).get('/assets')).body.counts.available).toBeGreaterThanOrEqual(2);
       assetId = first.body.id;
     });
 

@@ -9,8 +9,6 @@ import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import type { Department, Designation, Employee, LegalEntity, Location, OnboardingTemplate } from '@/lib/types';
-import type { SetAccessRequest } from '@crew/contracts';
-import { AccessEditor, accessBody, LEVEL_OPTIONS } from '@/components/access-editor';
 import { FieldInput } from '@/components/custom-fields-card';
 import { DocumentPicker, type PickedDocuments } from '../onboarding-documents/document-picker';
 import type { AssignOptions } from '../onboarding-documents/types';
@@ -19,7 +17,7 @@ import { type DeviceOption, EnrolmentRows, type ShiftOption } from './[id]/profi
 import { breakupError, DeliveryChoice, ReviewCard, SalaryBreakupEditor, WorkWeekPicker } from './hire-parts';
 import { completeHireAction, createDepartmentAction, createLocationAction, createShiftAction, type DraftData, duplicateCheckAction, nextEmployeeCodeAction, saveHireDraftAction } from './actions';
 import type { HireDone } from './employees-view';
-import type { OfferTemplateView } from '@crew/contracts';
+import type { OfferLetterView, OfferTemplateView } from '@crew/contracts';
 import { updateOfferLetterAction } from './offer-letters/actions';
 import { HireOfferLetter } from './offer-letters/hire-offer-letter';
 
@@ -142,7 +140,6 @@ export function HireWizard(p: Props) {
     payDayFrom: (p.salary ?? DEFAULT_COMPENSATION_SETTINGS).payDayFrom, payDayTo: (p.salary ?? DEFAULT_COMPENSATION_SETTINGS).payDayTo, arrangement: 'office',
   });
   const [v, setV] = useState<DraftData>(blank);
-  const [access, setAccess] = useState<SetAccessRequest>({ level: 'employee' });
   const [step, setStep] = useState(0);
   const [reached, setReached] = useState(0);
   const [draftId, setDraftId] = useState<string | null>(null);
@@ -170,6 +167,9 @@ export function HireWizard(p: Props) {
   const idem = useRef(crypto.randomUUID());
   // The offer letter made on the Review step, linked to the employee once the hire completes.
   const offerLetterId = useRef<string | null>(null);
+  // Attached as a PDF to the welcome email of the hire (4 December 2026), unless HR unticks it.
+  const [offerLetter, setOfferLetter] = useState<OfferLetterView | null>(null);
+  const [attachOffer, setAttachOffer] = useState(true);
 
   // Each time the wizard opens: a fresh hire, or the chosen draft.
   useEffect(() => {
@@ -202,6 +202,7 @@ export function HireWizard(p: Props) {
     setCheckedKey(null);
     setNextCode(null);
     offerLetterId.current = null;
+    setOfferLetter(null);
     void nextEmployeeCodeAction().then((r) => { if (r.ok && r.data) setNextCode(r.data.code); });
     idem.current = crypto.randomUUID();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -225,7 +226,7 @@ export function HireWizard(p: Props) {
   const info = (k: EmployeeFormFieldKey) => { const r = rules.get(k); return r?.info ? { title: r.label, what: r.info } : undefined; };
   const ord = (k: EmployeeFormFieldKey) => ({ order: (rules.get(k) as { order?: number | null } | undefined)?.order ?? 0 });
   // Custom employee fields (Form management): their values go with the hire and are checked like on the profile.
-  const extraFields = useMemo(() => (p.hireFields ?? []).filter((f) => f.enabled && !f.archivedAt && f.type !== 'file'), [p.hireFields]);
+  const extraFields = useMemo(() => (p.hireFields ?? []).filter((f) => f.enabled && !f.archivedAt && f.type !== 'file' && f.showOnAdd !== false), [p.hireFields]);
   const extraValues: Record<string, unknown> = (() => { try { return JSON.parse(str(v.customFields) || '{}') as Record<string, unknown>; } catch { return {}; } })();
   const setExtra = (key: string, val: unknown) => { set('customFields', JSON.stringify({ ...extraValues, [key]: val })); setErrors((e) => (e[`customFields.${key}`] ? { ...e, [`customFields.${key}`]: '' } : e)); };
   const set = (k: string, val: DraftData[string]) => {
@@ -444,8 +445,7 @@ export function HireWizard(p: Props) {
       if (Object.keys(e).length) { setErrors(e); setStep(Math.min(...Object.keys(e).map((k) => FIELD_STEP[k] ?? s))); return; }
     }
     const employee: Record<string, unknown> = { form: 'add_employee', loginMode: 'none', probationMonths: Number(v.probationMonths ?? 6) };
-    if (loginMode === 'welcome') employee.invitation = { deliverTo };
-    if (loginMode !== 'none' && access.level !== 'employee') employee.access = accessBody(access);
+    if (loginMode === 'welcome') employee.invitation = { deliverTo, ...(attachOffer && offerLetter ? { offerLetterId: offerLetter.id } : {}) };
     const addr = { country: str(v.country).trim(), state: str(v.state).trim(), city: str(v.city).trim(), line1: str(v.address).trim() };
     if (Object.values(addr).some(Boolean)) employee.address = Object.fromEntries(Object.entries(addr).filter(([, x]) => x));
     // Department, reporting manager and HR manager: the one on the list when the name is theirs, otherwise as typed.
@@ -1032,16 +1032,9 @@ export function HireWizard(p: Props) {
               })}
               {errors.workEmail && <p className="text-xs text-danger sm:col-span-2">{errors.workEmail} <button type="button" className="text-accent hover:underline" onClick={() => setStep(0)}>Add it</button></p>}
             </fieldset>
-            {p.accessChoice && loginMode !== 'none' ? (
-              <div className="rounded-lg border border-border p-4 sm:col-span-2" data-testid="hire-access">
-                <AccessEditor value={access} onChange={setAccess} canGiveSuper={p.accessChoice.canGiveSuper} hrWorkspaces={p.accessChoice.hrWorkspaces} entities={p.entities} departments={p.departments} />
-              </div>
-            ) : (
-              <p className="text-xs text-fg-muted sm:col-span-2">{loginMode === 'none' ? 'Workspace access comes with a login. Without one, they are an employee record only.' : 'Their login gets Employee Workspace access. A Super Workspace person can give more under Logins & access.'}</p>
-            )}
-            {loginMode !== 'none' && access.level === 'employee' && (
-              <p className="text-xs text-fg-muted sm:col-span-2" data-testid="hire-basics-note">Their login gets the Employee Workspace basics (attendance, leave, requests, payslips and the rest). Only the Super Workspace can give more, under Workspaces.</p>
-            )}
+            {/* Issue #147 (4 December 2026, Kunal): workspace access is not asked here. The login gets Employee Workspace
+                access; more is given later from the profile (Logins & access). */}
+            <p className="text-xs text-fg-muted sm:col-span-2" data-testid="hire-access-later">{loginMode === 'none' ? 'Workspace access comes with a login. Without one, they are an employee record only.' : 'Their login gets Employee Workspace access (attendance, leave, requests, payslips and the rest). Give more later from their profile, under Logins & access.'}</p>
             {extraBlock('Attendance & access')}
           </>
         )}
@@ -1081,11 +1074,11 @@ export function HireWizard(p: Props) {
               ['Timing', p.canAttendance ? (shift ? `${shift.name}: ${timingLabel(shift)}` : 'Location default') : null],
               ['Works', `${WORK_ARRANGEMENT_LABEL[arrangement]}${workingDays.length ? `, ${weekdaysLabel(workingDays)}` : ''}${arrangement === 'hybrid' && homeDays.length ? ` (home on ${weekdaysLabel(homeDays)})` : ''}`],
               ['Machine enrolment', enrolments.filter((x) => x.deviceUserId.trim()).map((x) => x.deviceUserId.trim()).join(', ') || null],
-              ['Workspace access', loginMode !== 'none' ? (LEVEL_OPTIONS.find((l) => l.value === access.level)?.label ?? 'Employee Workspace') : null],
               ['SampCrew login', loginMode === 'welcome' ? `Invitation with a temporary password, sign-in ${str(v.workEmail) || '(work email)'}` : 'Not invited yet'],
             ]} />
             {p.offerTemplates && p.offerTemplates.length > 0 && (
-              <HireOfferLetter templates={p.offerTemplates} hireDraftId={draftId} currency={salary.currency} onLetter={(id) => { offerLetterId.current = id; }} prefill={{
+              <HireOfferLetter templates={p.offerTemplates} hireDraftId={draftId} currency={salary.currency} onLetter={(l) => { offerLetterId.current = l?.id ?? null; setOfferLetter(l); }}
+                prefillSalary={hasSalary ? salaryLines.filter((l) => toMinor(l.monthly) > 0).map((l) => ({ label: l.label, kind: l.kind, monthly: String(toMinor(l.monthly) / 100) })) : []} prefill={{
                 letter_date: today, employee_name: name, first_name: str(v.firstName).trim(),
                 address: [str(v.address), str(v.city), str(v.state), str(v.country)].map((x) => x.trim()).filter(Boolean).join(', '),
                 designation: designationMatch?.name ?? designationText, department: departmentText,
@@ -1102,7 +1095,16 @@ export function HireWizard(p: Props) {
             {loginMode === 'welcome' && (
               <div className="rounded-xl border border-accent/30 bg-accent/5 p-4">
                 <DeliveryChoice value={deliverTo} onChange={(d) => { set('deliverTo', d); setErrors((e) => ({ ...e, deliverTo: '' })); }} workEmail={str(v.workEmail)} personalEmail={str(v.personalEmail)} error={errors.deliverTo} />
-                <p className="mt-2 text-xs text-fg-muted">The email welcomes {str(v.firstName).trim() || 'them'} to the company and gives their sign-in name ({str(v.workEmail) || 'the work email'}), a temporary password, how to sign in and set a new password, {docsPicked.itemIds.length ? `the ${docsPicked.itemIds.length} documents to upload` : 'what happens next'} and who to contact. {deliverTo === 'both' ? 'Each address gets its own copy.' : ''}</p>
+                {offerLetter && (
+                  <label className="mt-3 flex items-start gap-2.5 rounded-lg border border-border bg-surface p-3 text-[0.8125rem]" data-testid="hire-attach-offer">
+                    <input type="checkbox" checked={attachOffer} onChange={(e) => setAttachOffer(e.target.checked)} className="mt-0.5 size-4 accent-[var(--accent)]" />
+                    <span>
+                      <span className="block font-medium">Attach offer letter {offerLetter.code} as a PDF</span>
+                      <span className="block text-xs text-fg-muted">{offerLetter.missing.length ? `Fill in ${offerLetter.missing.map((m) => m.label).join(', ')} in the letter first, or untick this.` : `On your letterhead, exactly as previewed. ${offerLetter.status === 'draft' ? 'It is made final as it is sent.' : ''}`}</span>
+                    </span>
+                  </label>
+                )}
+                <p className="mt-2 text-xs text-fg-muted">{attachOffer && offerLetter ? 'One email with the offer letter attached. ' : ''}The email welcomes {str(v.firstName).trim() || 'them'} to the company and gives their sign-in name ({str(v.workEmail) || 'the work email'}), a temporary password, how to sign in and set a new password, {docsPicked.itemIds.length ? `the ${docsPicked.itemIds.length} documents to upload` : 'what happens next'} and who to contact. {deliverTo === 'both' ? 'Each address gets its own copy.' : ''}</p>
               </div>
             )}
             {checkedKey === dupKey && matches === null && <p className="flex items-center gap-1.5 text-[0.8125rem] text-success"><Check className="size-3.5" /> No existing record matches this person.</p>}
