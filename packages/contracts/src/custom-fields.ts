@@ -75,6 +75,22 @@ const option = z.object({
 
 const roleKeys = z.array(z.string().regex(/^[a-z][a-z0-9_]{2,40}$/)).max(50).transform((a) => [...new Set(a)]);
 
+const fieldConfig = z.object({
+  min: z.number().finite().optional(),
+  max: z.number().finite().optional(),
+  maxLength: z.number().int().min(1).max(10000).optional(),
+  currency: z.string().regex(/^[A-Z]{3}$/).optional(),
+  decimals: z.number().int().min(1).max(6).optional(),
+  /** Dropdown, radio and multi-select only: the options are a Master data list, kept up to date there. */
+  masterList: z.enum(['industry', 'job_role', 'skill', 'education', 'candidate_source', 'seniority_level', 'department', 'job_title']).optional(),
+  minLength: z.number().int().min(0).max(10000).optional(),
+  pattern: z.string().max(200).optional(),
+  patternMessage: z.string().max(120).optional(),
+  placeholder: z.string().max(120).optional(),
+  flags: z.array(z.string().max(20)).max(10).optional(),
+  description: z.string().max(300).optional(),
+}).strict();
+
 const definitionBase = z.object({
   label: z.string().trim().min(1).max(120),
   type: z.enum(CUSTOM_FIELD_TYPES),
@@ -89,21 +105,7 @@ const definitionBase = z.object({
   employeeEditable: z.boolean().default(false),
   searchable: z.boolean().default(false),
   importable: z.boolean().default(true),
-  config: z.object({
-    min: z.number().finite().optional(),
-    max: z.number().finite().optional(),
-    maxLength: z.number().int().min(1).max(10000).optional(),
-    currency: z.string().regex(/^[A-Z]{3}$/).optional(),
-    decimals: z.number().int().min(1).max(6).optional(),
-    /** Dropdown, radio and multi-select only: the options are a Master data list, kept up to date there. */
-    masterList: z.enum(['industry', 'job_role', 'skill', 'education', 'candidate_source', 'seniority_level', 'department', 'job_title']).optional(),
-    minLength: z.number().int().min(0).max(10000).optional(),
-    pattern: z.string().max(200).optional(),
-    patternMessage: z.string().max(120).optional(),
-    placeholder: z.string().max(120).optional(),
-    flags: z.array(z.string().max(20)).max(10).optional(),
-    description: z.string().max(300).optional(),
-  }).strict().default({}),
+  config: fieldConfig.default({}),
 });
 
 const optionsRule = (v: { type: CustomFieldType; options: { value: string }[]; config?: { masterList?: string } }) =>
@@ -118,7 +120,23 @@ export const customFieldInput = definitionBase.extend({
   .refine(optionsRule, { message: 'Add at least one option', path: ['options'] })
   .refine(uniqueOptions, { message: 'Two options have the same value', path: ['options'] });
 
-export const customFieldUpdate = definitionBase.partial().strict()
+/**
+ * A change to a field: only the keys sent are changed. Built without the defaults of a new field, because zod keeps a
+ * default inside .partial(): a quick switch such as { enabled: false } would otherwise also send options: [],
+ * viewRoles: [], config: {} and the rest, wiping them (a dropdown then failed with "Add at least one option").
+ */
+export const customFieldUpdate = z.object({
+  ...definitionBase.shape,
+  required: z.boolean(),
+  options: z.array(option).max(200),
+  enabled: z.boolean(),
+  viewRoles: roleKeys,
+  editRoles: roleKeys,
+  employeeEditable: z.boolean(),
+  searchable: z.boolean(),
+  importable: z.boolean(),
+  config: fieldConfig,
+}).partial().strict()
   .refine((v) => !v.type || !v.options || optionsRule({ type: v.type, options: v.options, config: v.config }), { message: 'Add at least one option', path: ['options'] })
   .refine((v) => !v.options || uniqueOptions({ options: v.options }), { message: 'Two options have the same value', path: ['options'] });
 

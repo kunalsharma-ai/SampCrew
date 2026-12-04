@@ -35,7 +35,11 @@ export function FieldsView({ fields, roles, history, entity, formKey, readOnly =
   const mine = fields.filter((f) => f.entity === entity);
   const active = mine.filter((f) => !f.archivedAt);
   const archived = mine.filter((f) => f.archivedAt);
-  const say = (r: { ok: boolean; message?: string }) => setFlash({ tone: r.ok ? 'success' : 'danger', text: r.message ?? '' });
+  // A refusal names what is wrong (the API's field messages), not only "Some fields need attention".
+  const say = (r: { ok: boolean; message?: string; fieldErrors?: Record<string, string> }) => {
+    const why = r.ok ? [] : [...new Set(Object.values(r.fieldErrors ?? {}))];
+    setFlash({ tone: r.ok ? 'success' : 'danger', text: why.length ? `${r.message ?? 'This change was not saved'}: ${why.join('; ')}` : r.message ?? '' });
+  };
   const move = (i: number, d: -1 | 1) => {
     const ids = active.map((f) => f.id);
     [ids[i], ids[i + d]] = [ids[i + d]!, ids[i]!];
@@ -84,7 +88,7 @@ export function FieldsView({ fields, roles, history, entity, formKey, readOnly =
                     </span>
                     {!readOnly && <div className="ml-auto flex items-center gap-1">
                       <Button size="sm" variant="ghost" onClick={() => setEditing(f)} aria-label={`Edit ${f.label}`}>{f.info ? <Info className="size-4 text-accent" aria-hidden /> : <Pencil className="size-3.5" aria-hidden />}<span className="hidden sm:inline">Edit</span></Button>
-                      <Button data-delete-area="people" data-delete={`custom field ${f.label}`} size="sm" variant="ghost" className="text-danger hover:text-danger" loading={pending} aria-label={`Delete ${f.label}`} onClick={() => start(async () => say(f.valueCount ? await archiveFieldAction(f.id, true) : await deleteFieldAction(f.id)))}><Trash2 className="size-3.5" aria-hidden /></Button>
+                      <Button data-delete-area="people" data-delete={`custom field ${f.label}`} size="sm" variant="ghost" className="text-danger hover:text-danger" loading={pending} aria-label={`Delete ${f.label}`} onClick={() => start(async () => say(await deleteFieldAction(f.id)))}><Trash2 className="size-3.5" aria-hidden /></Button>
                     </div>}
                   </div>
                 </div>
@@ -95,14 +99,14 @@ export function FieldsView({ fields, roles, history, entity, formKey, readOnly =
       </Card>
 
       {archived.length > 0 && (
-        <Card>
+        <Card data-testid="custom-fields-deleted">
           <CardHeader title={`Deleted added fields (${archived.length})`} description="Off every form. Their answers are kept and shown on records that have one. Bring a field back any time." />
           <ul className="grid gap-2 px-3 pb-4 sm:px-5">
             {archived.map((f) => (
               <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-border px-4 py-2.5">
                 <div className="min-w-0">
                   <div className="text-sm font-medium text-fg-muted line-through decoration-fg-subtle/60">{f.label}</div>
-                  <div className="text-xs text-fg-subtle">{CUSTOM_FIELD_TYPE_LABEL[f.type]} · {f.valueCount ?? 0} answers kept</div>
+                  <div className="text-xs text-fg-subtle">{CUSTOM_FIELD_TYPE_LABEL[f.type]} · {f.valueCount === 1 ? '1 answer kept' : `${f.valueCount ?? 0} answers kept`}</div>
                 </div>
                 {!readOnly && <Button size="sm" variant="secondary" loading={pending} onClick={() => start(async () => say(await archiveFieldAction(f.id, false)))} aria-label={`Bring back ${f.label}`}><RotateCcw className="size-3.5" aria-hidden /> Bring back</Button>}
               </li>

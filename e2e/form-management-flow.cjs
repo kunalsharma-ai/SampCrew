@@ -12,6 +12,8 @@
  *    deleted, the work location renamed and moved, and a required "Laptop tag" field is added with its "i" text.
  * 2. Super Workspace hands Form management to the central HR Workspace; HR then edits a form; the old links open
  *    Form management. Taken back at the end.
+ *    HR then hides an added dropdown field that holds an answer (its options and access stay), deletes it (it moves
+ *    to Deleted added fields with the answer kept) and brings it back (Kunal, 4 December 2026).
  * 3. HR Workspace, Add Employee: the custom employee field is on the form, Grade is not, and no leave days are asked.
  * 4. Employee Workspace, Leave: counts, My requests, calendar, My leave types; applying follows the form.
  * 5. Employee Workspace, Work from home request: the renamed field, no reason, the added field required and saved.
@@ -21,6 +23,7 @@
  */
 const path = require('node:path');
 const { chromium } = require('playwright');
+require('./delete-password.cjs');
 const { MongoClient } = require(require.resolve('mongodb', { paths: [path.join(__dirname, '../apps/api')] }));
 
 const MONGODB_URL = process.env.MONGODB_URL ?? 'mongodb://localhost:27017/crew?replicaSet=rs0';
@@ -128,6 +131,8 @@ async function rename(p, builtIn, name) {
   const reason = `Why are you away ${stamp}`;
   const cover = `Cover person ${stamp}`;
   const blood = `Blood group ${stamp}`;
+  const workplace = `HR Workplace ${stamp}`;
+  const ok2 = (x) => { expect(x && x.id, `no field made: ${JSON.stringify(x)}`); return x; };
   try {
     // 1. Super Workspace: Form management.
     const owner = await signIn(b, 'owner@demo.crew.local');
@@ -214,6 +219,30 @@ async function rename(p, builtIn, name) {
     await hr.waitForURL(/\/settings\/forms\?form=leave_request/, { timeout: 15000 }).catch((e) => fail(hr, e));
     await hr.getByRole('list', { name: 'Custom fields' }).getByText(cover).waitFor();
     ok('Super Workspace hands Form management to an HR Workspace, which then changes a form; old links open Form management');
+
+    // 2b. HR hides, deletes and brings back an added dropdown field that holds an answer (4 December 2026).
+    const wp = ok2(await asOwner('POST', '/custom-fields', { entity: 'employee', label: workplace, type: 'dropdown', viewRoles: ['hr_workspace'], options: [{ value: 'qwerty', label: 'qwerty' }, { value: 'asd', label: 'asd' }] }));
+    const someone = await db.collection('employees').findOne({ first_name: 'Sunita', last_name: 'Patil' });
+    await asOwner('PUT', `/custom-fields/values/employee/${someone._id}`, { values: { [wp.key]: 'qwerty' } });
+    await hr.goto(BASE + '/settings/forms?form=add_employee');
+    const wpRow = hr.getByTestId(`custom-field-${wp.key}`);
+    await wpRow.getByText('1 in use').waitFor({ timeout: 15000 }).catch((e) => fail(hr, e));
+    await hr.getByTestId(`custom-show-${wp.key}`).click();
+    await wpRow.getByText('Hidden', { exact: true }).waitFor({ timeout: 15000 }).catch((e) => fail(hr, e));
+    expect(await hr.getByText('Some fields need attention').count() === 0, 'hiding the added field was refused');
+    const hiddenWp = (await asOwner('GET', '/custom-fields?entity=employee')).find((f) => f.id === wp.id);
+    expect(!hiddenWp.enabled && hiddenWp.options.length === 2 && hiddenWp.viewRoles.includes('hr_workspace'), `hiding changed more than the switch: ${JSON.stringify(hiddenWp)}`);
+    await save(hr, '04b-added-field-hidden');
+    await hr.getByLabel(`Delete ${workplace}`, { exact: true }).click();
+    await hr.getByText('The answers on 1 record are kept').waitFor({ timeout: 15000 }).catch((e) => fail(hr, e));
+    const deletedCard = hr.getByTestId('custom-fields-deleted');
+    await deletedCard.getByText(workplace).waitFor();
+    await deletedCard.getByText('1 answer kept').waitFor();
+    expect(await wpRow.count() === 0, 'the deleted field is still on the form');
+    await save(hr, '04c-added-field-deleted');
+    await hr.getByLabel(`Bring back ${workplace}`, { exact: true }).click();
+    await wpRow.getByText('1 in use').waitFor({ timeout: 15000 }).catch((e) => fail(hr, e));
+    ok('HR Workspace: an added field with an answer is hidden (options kept), deleted (answer kept) and brought back');
 
     // 3. HR Workspace: Add Employee follows the form.
     await hr.goto(BASE + '/employees');
@@ -333,7 +362,7 @@ async function rename(p, builtIn, name) {
     await asOwner('PUT', '/forms/managers', { groupId: 'central', on: false }).catch((e) => console.log(`cleanup: ${e.message}`));
     for (const key of ['leave_request', 'request_wfh']) await asOwner('PUT', `/forms/${key}`, { fields: {}, extras: [] }).catch((e) => console.log(`cleanup: ${e.message}`));
     await asOwner('PUT', '/forms/add_employee', { workEmailDomains: [], enforceWorkEmailDomain: false, fields: {} }).catch(() => {});
-    for (const label of [cover, blood]) {
+    for (const label of [cover, blood, workplace]) {
       const f = await db.collection('custom_fields').findOne({ label });
       // Archiving counts as a delete: confirmed with the password first, like the person would.
       if (f) await asOwner('POST', '/me/delete-confirmation', { password: PASSWORD }).then(() => asOwner('POST', `/custom-fields/${f._id}/archive`, { archived: true })).catch((e) => console.log(`cleanup: ${e.message}`));

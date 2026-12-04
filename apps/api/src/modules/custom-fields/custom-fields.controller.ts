@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, Res, UploadedFile as File, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, Res, UploadedFile as File, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { CUSTOM_FIELD_ENTITIES, customFieldInput, customFieldReorder, customFieldUpdate, customFieldValuesInput, DOCUMENT_MAX_BYTES } from '@crew/contracts';
 import type { Response } from 'express';
@@ -70,10 +70,9 @@ export class CustomFieldsController {
 
   @Delete(':id')
   @RequirePermission('fields:manage')
-  @HttpCode(204)
-  @Doc({ summary: 'Delete a field that never held a value (others are archived instead)' })
-  async remove(@Param('id', UuidPipe) id: string) {
-    await this.fields.remove(id);
+  @Doc({ summary: 'Delete a field: removed when it never held a value, archived (answers kept, can be brought back) when it did' })
+  remove(@Param('id', UuidPipe) id: string) {
+    return this.fields.remove(id);
   }
 
   @Get('values/:entity/:recordId')
