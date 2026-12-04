@@ -187,7 +187,8 @@ async function download(p, click) {
     await hr.getByTestId('offer-send-done').waitFor({ timeout: 20000 }).catch((er) => fail(hr, er));
     const mail = await db.collection('email_messages').findOne({ ...t, template: 'employee.welcome', to_email: work });
     expect(mail && (mail.attachments ?? []).some((a) => a.contentType === 'application/pdf' && a.filename.startsWith('offer-letter-Riya-Kapoor-')), `the welcome email has no offer letter: ${JSON.stringify(mail && mail.attachments)}`);
-    expect(/Your offer letter is attached/.test(mail.html_body ?? mail.text_body) || /YOUR OFFER LETTER IS ATTACHED/.test(mail.text_body), 'the email does not mention the offer letter');
+    // The body is removed once the queue is done with it (it carries a temporary password); the subject stays.
+    expect(/Your offer letter and portal sign-in$/.test(mail.subject), `the subject does not mention the offer letter: ${mail.subject}`);
     const sentLetter = await db.collection('offer_letters').findOne({ _id: draft._id });
     expect((sentLetter.sends ?? []).length === 1, `the send is not kept on the letter: ${JSON.stringify(sentLetter.sends)}`);
     await hr.keyboard.press('Escape');
@@ -226,7 +227,7 @@ async function download(p, click) {
     await imp.getByTestId('offer-import-submit').click();
     const report = hr.locator('dialog[open]').getByTestId('offer-detect-report');
     await report.waitFor({ timeout: 15000 }).catch((er) => fail(hr, er));
-    for (const s2 of ['Employee name', 'Designation', 'Date of joining', 'Reporting manager']) await report.getByText(s2, { exact: false }).first().waitFor({ timeout: 5000 }).catch((er) => fail(hr, er));
+    for (const s2 of ['First name', 'Designation', 'Date of joining', 'Reporting manager']) await report.getByText(s2, { exact: false }).first().waitFor({ timeout: 5000 }).catch((er) => fail(hr, er));
     const imported = await db.collection('offer_letter_templates').findOne({ ...t, name: `Acme letter ${stamp}` });
     expect(imported && imported.body.includes('{{designation}}') && imported.body.includes('{{reporting_manager}}'), `the imported template: ${JSON.stringify(imported && imported.body)}`);
     await save(hr, '05-offer-word-import', { el: hr.locator('dialog[open]') });

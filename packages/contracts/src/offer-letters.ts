@@ -512,7 +512,7 @@ export function detectOfferPlaceholders(text: string): OfferDetectionResult {
       return `{{${key}}}`;
     };
     // 1. Bracketed names.
-    let out = line.replace(BRACKETED, (whole, a, b, c, d, e, f) => {
+    let out = line.replace(BRACKETED, (whole, a, b, c, d, e, f, at: number, all: string) => {
       const inner = String(a ?? b ?? c ?? d ?? e ?? f ?? '');
       if (d !== undefined && OFFER_LETTER_PLACEHOLDERS.includes(inner.trim())) return whole;
       // "<b>" and other markup-like or long sentences are left alone.
@@ -521,7 +521,9 @@ export function detectOfferPlaceholders(text: string): OfferDetectionResult {
         if (d !== undefined || /^(name|date|insert|enter|fill|add)\b/i.test(inner)) unlinked.push(whole);
         return whole;
       }
-      return take(whole, key) ?? whole;
+      // "Dear [Candidate Name]," greets by first name.
+      const greeting = key === 'employee_name' && /\bDear\s+(?:(?:Mr|Ms|Mrs|Miss|Mx)\.?\s+)?$/i.test(all.slice(0, at));
+      return take(whole, greeting ? 'first_name' : key) ?? whole;
     });
     // 2. "Dear ____," / "Dear Mr./Ms. XXXX".
     out = out.replace(new RegExp(`^(\\s*Dear\\s+(?:(?:Mr|Ms|Mrs|Miss|Mx)\\.?(?:\\s*\\/\\s*(?:Mr|Ms|Mrs|Miss)\\.?)?\\s+)?)${BLANK.source}`, 'i'), (whole, lead: string) => `${lead}${take(whole, 'first_name') ?? whole.slice(lead.length)}`);

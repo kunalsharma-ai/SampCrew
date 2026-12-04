@@ -52,6 +52,7 @@ describe('offer letters: finding the blank spaces of the company letter', () => 
     expect(offerPlaceholderFor('Reports To')).toBe('reporting_manager');
     expect(offerPlaceholderFor('Salary Breakup')).toBe('salary_table');
     expect(offerPlaceholderFor('favourite colour')).toBeNull();
+    expect(detectOfferPlaceholders('Dear [Candidate Name],').body).toBe('Dear {{first_name}},');
   });
 });
 

@@ -31,7 +31,7 @@ const decode = (s: string) => s
 const isBold = (rPr: string) => /<w:b(?:\s+w:val="(?:1|true|on)")?\s*\/>/.test(rPr);
 
 /** One paragraph's text: runs with bold marked as **...**, tabs as spaces, merge fields as «Name». */
-function paragraphText(p: string): { text: string; heading: boolean; pageBreakBefore: boolean } {
+function paragraphText(p: string): { text: string; heading: boolean; pageBreakBefore: boolean; spaceAfter: number | null } {
   // Simple merge fields first: <w:fldSimple w:instr=" MERGEFIELD Candidate_Name "> ... </w:fldSimple>.
   let xml = p.replace(/<w:fldSimple\b[^>]*w:instr="([^"]*)"[^>]*>([\s\S]*?)<\/w:fldSimple>/g, (whole, instr: string) => {
     const m = /MERGEFIELD\s+"?([^"\\]+?)"?(\s|\\|$)/i.exec(decode(instr));
@@ -41,6 +41,8 @@ function paragraphText(p: string): { text: string; heading: boolean; pageBreakBe
   const style = /<w:pStyle\s+w:val="([^"]+)"/.exec(xml)?.[1] ?? '';
   const heading = /^(heading\s?\d|title|subtitle)$/i.test(style) || /^Heading\d$/i.test(style);
   const pageBreakBefore = /<w:pageBreakBefore(?:\s+w:val="(?:1|true|on)")?\s*\/>/.test(xml);
+  const after = /<w:pPr>[\s\S]*?<w:spacing\b[^>]*w:after="(\d+)"/.exec(xml)?.[1];
+  const spaceAfter = after === undefined ? null : Number(after);
   const runs: { text: string; bold: boolean }[] = [];
   let field: 'none' | 'instr' | 'result' = 'none';
   let instr = '';
@@ -79,7 +81,7 @@ function paragraphText(p: string): { text: string; heading: boolean; pageBreakBe
     }
     text = merged.map((r) => (r.bold && r.text.trim() && !r.text.includes('\n') ? r.text.replace(/^(\s*)(.*?)(\s*)$/, '$1**$2**$3') : r.text)).join('');
   }
-  return { text: text.replace(/[ \t]+$/gm, ''), heading, pageBreakBefore };
+  return { text: text.replace(/[ \t]+$/gm, ''), heading, pageBreakBefore, spaceAfter };
 }
 
 const SALARY_WORDS = /\b(basic|hra|house rent|ctc|cost to company|gross|allowance|provident|pf|esi|take[- ]home|special allowance|per annum|monthly)\b/gi;
@@ -143,7 +145,7 @@ export function readDocxLetter(data: Buffer): DocxLetter {
   let files: Record<string, Uint8Array>;
   try {
     files = unzipSync(new Uint8Array(data), {
-      filter: (f) => f.originalSize <= MAX_PART && (/^word\/(document|header\d*|footer\d*)\.xml$/.test(f.name) || /^word\/_rels\/[^/]+\.rels$/.test(f.name) || /^word\/media\//.test(f.name) || f.name === 'docProps/core.xml'),
+      filter: (f) => f.originalSize <= MAX_PART && (/^word\/(document|styles|header\d*|footer\d*)\.xml$/.test(f.name) || /^word\/_rels\/[^/]+\.rels$/.test(f.name) || /^word\/media\//.test(f.name) || f.name === 'docProps/core.xml'),
     });
   } catch {
     throw new DocxImportError('The Word file could not be opened. Save it again in Word as .docx and upload it.');
@@ -152,6 +154,8 @@ export function readDocxLetter(data: Buffer): DocxLetter {
   if (!doc) throw new DocxImportError('This file has no Word document inside. Upload the offer letter saved as .docx.');
   const xml = strFromU8(doc);
   const body = /<w:body>([\s\S]*)<\/w:body>/.exec(xml)?.[1] ?? '';
+  const styles = files['word/styles.xml'] ? strFromU8(files['word/styles.xml']) : '';
+  const defaultAfter = Number(/<w:pPrDefault>[\s\S]*?<w:spacing\b[^>]*w:after="(\d+)"/.exec(styles)?.[1] ?? /<w:style\b[^>]*w:styleId="Normal"[\s\S]*?<w:spacing\b[^>]*w:after="(\d+)"/.exec(styles)?.[1] ?? 0);
   const lines: string[] = [];
   let salaryTable = false;
   for (const m of body.matchAll(/<w:tbl>[\s\S]*?<\/w:tbl>|<w:p\b[^>]*>[\s\S]*?<\/w:p>|<w:p\b[^>]*\/>/g)) {
@@ -164,6 +168,8 @@ export function readDocxLetter(data: Buffer): DocxLetter {
     const p = paragraphText(m[0]);
     if (p.pageBreakBefore && lines.length) lines.push('[page break]');
     lines.push(p.heading && p.text.trim() ? `# ${p.text.trim()}` : p.text);
+    // Word spaces paragraphs apart (its Normal style, or the paragraph's own spacing) instead of empty lines: keep it.
+    if (p.text.trim() && (p.spaceAfter ?? defaultAfter) >= 100) lines.push('');
   }
   const text = lines.join('\n').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '');
   if (text.replace(/\s/g, '').length < 20) throw new DocxImportError('The Word file has almost no text. Upload the offer letter itself.');

@@ -61,6 +61,7 @@ function wordLetter(): Buffer {
     'word/header1.xml': strToU8(header),
     'word/_rels/header1.xml.rels': strToU8('<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdImg" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/></Relationships>'),
     'word/footer1.xml': strToU8(footer),
+    'word/styles.xml': strToU8(`<?xml version="1.0"?><w:styles ${W}><w:docDefaults><w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="259"/></w:pPr></w:pPrDefault></w:docDefaults></w:styles>`),
     'word/media/image1.png': new Uint8Array(png(60, 18)),
   }));
 }
@@ -136,8 +137,8 @@ describe('offer letters on the company letterhead, sent with the welcome email',
   it('turns the company Word letter into a template: header and footer kept, blank spaces linked to employee details', async () => {
     const r = ok(await api(app, hr).post('/offer-letters/templates/import').field('name', 'Northwind appointment').attach('file', wordLetter(), { filename: 'Appointment letter.docx', contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }), 201);
     const body = r.template.body as string;
-    expect(body).toContain('Date: {{letter_date}}');
-    expect(body).toContain('{{employee_name}}');
+    // Word's paragraph spacing comes across as empty lines between paragraphs.
+    expect(body).toContain('Date: {{letter_date}}\n\n{{employee_name}}');
     expect(body).toContain('Dear {{first_name}},');
     expect(body).toContain('**Letter of Appointment**');
     expect(body).toContain('as {{designation}} reporting to {{reporting_manager}}');
