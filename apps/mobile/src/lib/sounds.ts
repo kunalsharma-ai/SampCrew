@@ -115,3 +115,15 @@ export function playSound(key: SoundKey) {
     /* a sound that cannot play is skipped */
   }
 }
+
+/**
+ * The notification sound, once per notice: the same notice can reach the open app twice (the live stream and a push),
+ * and both ask for the sound.
+ */
+const heard = new Set<string>();
+export function notifySound(id: string) {
+  if (heard.has(id)) return;
+  heard.add(id);
+  if (heard.size > 200) heard.delete(heard.values().next().value!);
+  playSound('notify');
+}

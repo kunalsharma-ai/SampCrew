@@ -8,10 +8,12 @@ import { ScaledText as Text } from '../src/ui/scaled';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { appRoute } from '../src/lib/format';
 import { configureForeground } from '../src/lib/push';
-import { AppearanceProvider, useAppearanceTheme } from '../src/lib/appearance';
+import { AppearanceProvider, useAppearance, useAppearanceTheme } from '../src/lib/appearance';
+import { LiveProvider } from '../src/lib/live';
+import { loadSoundSetting, preloadSounds } from '../src/lib/sounds';
 import { BadgesProvider } from '../src/lib/badges';
 import { DeletePasswordHost } from '../src/ui/delete-password';
-import { MobileAppProvider } from '../src/lib/mobile-app';
+import { MobileAppProvider, useMobileApp } from '../src/lib/mobile-app';
 import { RoleTagsProvider } from '../src/lib/role-tags';
 import { API_URL, SessionProvider, useSession } from '../src/lib/session';
 import { hostOf } from '../src/lib/startup';
@@ -75,29 +77,41 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
 /** Sends the person to sign-in, the lock screen or the app, depending on the session. */
 function Gate() {
   const { status, me } = useSession();
+  // Nothing is drawn until the person's own theme, menu and Home cards have been read from the phone, so the app
+  // never opens in a default look and changes a moment later (4 December 2026: "old application preview").
+  const { ready: themeReady } = useAppearance();
+  const { ready: appReady } = useMobileApp();
+  const holding = status === 'loading' || !themeReady || (status === 'ready' && !appReady);
   const segments = useSegments();
   const router = useRouter();
   const t = useTheme();
   // The welcome plays after a real sign-in (signed out, then ready), not when the app opens with a saved session.
+  // Every time the app opens signed in, a short "welcome back" with the person's name greets them (phones; the
+  // browser preview opens pages directly). After a real sign-in the full welcome plays.
   const prevStatus = useRef(status);
-  const [intro, setIntro] = useState(false);
+  const [intro, setIntro] = useState<false | 'full' | 'quick'>(false);
   useEffect(() => {
-    if (prevStatus.current === 'signedOut' && status === 'ready') setIntro(true);
+    if (prevStatus.current === 'signedOut' && status === 'ready') setIntro('full');
+    else if (prevStatus.current === 'loading' && status === 'ready' && Platform.OS !== 'web') setIntro('quick');
     prevStatus.current = status;
   }, [status]);
+  useEffect(() => {
+    // Punch sounds load ahead of time, so the first tap plays at once; the saved on/off choice is read once.
+    void loadSoundSetting().then(() => preloadSounds()).catch(() => undefined);
+  }, []);
 
   useEffect(() => {
-    if (status === 'loading') return;
+    if (holding) return;
     const at = segments[0];
     // /sso is where single sign-on comes back to in the browser preview; it signs the person in itself.
     if (status === 'signedOut' && at !== 'login' && at !== 'sso') router.replace('/login');
     else if (status === 'locked' && at !== 'unlock') router.replace('/unlock');
     else if (status === 'ready' && (at === 'login' || at === 'unlock' || at === 'sso')) router.replace('/');
-  }, [status, segments, router]);
+  }, [status, segments, router, holding]);
 
   // Tapping a push notification opens the screen it is about (after sign-in and unlock).
   useEffect(() => {
-    if (Platform.OS === 'web' || status !== 'ready') return;
+    if (Platform.OS === 'web' || status !== 'ready' || holding) return;
     const open = (n: Notifications.NotificationResponse | null) => {
       const route = appRoute(n?.notification.request.content.data?.link as string | undefined);
       if (route) router.push(route as never);
@@ -105,12 +119,12 @@ function Gate() {
     void Notifications.getLastNotificationResponseAsync().then(open);
     const sub = Notifications.addNotificationResponseReceivedListener(open);
     return () => sub.remove();
-  }, [status, router]);
+  }, [status, router, holding]);
 
-  if (status === 'loading') return <Starting />;
+  if (holding) return <Starting />;
   return (
     <>
-    {intro && me && <WelcomeIntro scene={welcomeSceneFor(me.levels)} name={me.user.fullName} workspace={me.tenant.name} onDone={() => setIntro(false)} />}
+    {intro && me && <WelcomeIntro scene={welcomeSceneFor(me.levels)} name={me.user.fullName} workspace={me.tenant.name} quick={intro === 'quick'} onDone={() => setIntro(false)} />}
     <Stack screenOptions={{ headerStyle: { backgroundColor: t.neon ? t.bg : t.card }, headerShadowVisible: !t.neon, headerTitleStyle: { fontWeight: t.neon ? '700' : '600' }, headerTintColor: t.fg, contentStyle: { backgroundColor: t.bg } }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="login" options={{ headerShown: false }} />
@@ -168,6 +182,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <SessionProvider>
         <AppearanceProvider>
+          <LiveProvider>
           <MobileAppProvider>
             <BadgesProvider>
             <RoleTagsProvider>
@@ -177,6 +192,7 @@ export default function RootLayout() {
             </RoleTagsProvider>
             </BadgesProvider>
           </MobileAppProvider>
+          </LiveProvider>
         </AppearanceProvider>
       </SessionProvider>
     </SafeAreaProvider>

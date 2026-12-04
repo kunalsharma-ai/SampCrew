@@ -12,6 +12,8 @@ interface AppearanceValue {
   theme: MobileTheme;
   /** Saves a change to the member's appearance. The app changes at once and goes back if the save fails. */
   update(patch: AppearancePatch): Promise<void>;
+  /** The saved theme has been read from the phone: until then the app shows its starting screen, never the default look. */
+  ready: boolean;
 }
 
 const Ctx = createContext<AppearanceValue | null>(null);
@@ -27,8 +29,20 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   const current = useRef(appearance);
   current.current = appearance;
 
+  // The last theme is read before anything is drawn (the app waits on its starting screen), so the app never opens in
+  // the default look and then switches to the person's own (4 December 2026: "old application preview" on open).
+  const [ready, setReady] = useState(false);
   useEffect(() => {
-    void kv.get(CACHE).then((raw) => raw && setAppearance(cachedAppearance(raw)));
+    const giveUp = setTimeout(() => setReady(true), 1500);
+    void kv
+      .get(CACHE)
+      .then((raw) => raw && setAppearance(cachedAppearance(raw)))
+      .catch(() => undefined)
+      .finally(() => {
+        clearTimeout(giveUp);
+        setReady(true);
+      });
+    return () => clearTimeout(giveUp);
   }, []);
 
   const membership = me?.membership.id ?? null;
@@ -65,7 +79,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
 
   // Each level has its own design (Executive, People Studio, Everyday) while the workspace design is chosen.
   const level = designLevelOf(me?.levels);
-  const value = useMemo(() => ({ appearance, theme: mobileTheme(appearance, scheme, level), update }), [appearance, scheme, level, update]);
+  const value = useMemo(() => ({ appearance, theme: mobileTheme(appearance, scheme, level), update, ready }), [appearance, scheme, level, update, ready]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

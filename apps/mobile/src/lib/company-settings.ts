@@ -5,6 +5,7 @@ export { dashboardLevelOf, phoneRules, WIDGET_CARD, widgetDesign, type PhoneForm
 import { useEffect, useMemo, useState } from 'react';
 import { useSyncVersion } from './mobile-app';
 import { useSession } from './session';
+import { kv } from './storage';
 
 /**
  * Settings the Super Workspace makes for the whole company that the phone follows (1 December 2026, Kunal: "the
@@ -20,18 +21,47 @@ import { useSession } from './session';
 
 /** The company dashboard design (null until it arrives or when it cannot be read: the app's own design is used). */
 export function useDashboardDesign(): DashboardDesign | null {
-  const { api, status } = useSession();
+  const { api, status, me } = useSession();
   const sync = useSyncVersion();
-  const [design, setDesign] = useState<DashboardDesign | null>(null);
+  const key = me ? `${DESIGN_CACHE}.${me.membership.id}` : null;
+  // The last design this person had on this phone (read at start, before Home is drawn), so Home opens with the
+  // company's cards at once instead of the app's own and then changing a moment later.
+  const [design, setDesign] = useState<DashboardDesign | null>(() => (key ? designCache.get(key) ?? null : null));
   useEffect(() => {
     if (status !== 'ready') return;
     let live = true;
-    void api.get<{ design: DashboardDesign }>('/admin-centre/dashboard-design').then((r) => live && setDesign(r.design)).catch(() => undefined);
+    void api
+      .get<{ design: DashboardDesign }>('/admin-centre/dashboard-design')
+      .then((r) => {
+        if (!live) return;
+        setDesign(r.design);
+        if (key) {
+          designCache.set(key, r.design);
+          void kv.set(key, JSON.stringify(r.design)).catch(() => undefined);
+        }
+      })
+      .catch(() => undefined);
     return () => {
       live = false;
     };
-  }, [api, status, sync]);
+  }, [api, status, sync, key]);
   return design;
+}
+
+const DESIGN_CACHE = 'crew.dashboardDesign';
+const designCache = new Map<string, DashboardDesign>();
+
+/** Reads the saved dashboard design into memory (the app calls this while it starts). */
+export async function primeDashboardDesign(membershipId: string): Promise<void> {
+  const key = `${DESIGN_CACHE}.${membershipId}`;
+  if (designCache.has(key)) return;
+  const raw = await kv.get(key).catch(() => null);
+  if (!raw) return;
+  try {
+    designCache.set(key, JSON.parse(raw) as DashboardDesign);
+  } catch {
+    /* an unreadable copy is ignored */
+  }
 }
 
 /** A form's rules from Form management, loaded when the form opens and again whenever the company changes them. */

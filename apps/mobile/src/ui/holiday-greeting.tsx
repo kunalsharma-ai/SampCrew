@@ -120,3 +120,46 @@ export function HolidayGreetingCard({ greetings, onOpenCalendar }: { greetings: 
     </Animated.View>
   );
 }
+
+/** Greetings already shown since the app opened (one flash per greeting per app open). */
+const flashed = new Set<string>();
+/** How long the greeting stays before it fades away, and the fade: together well under 5 seconds (Kunal, 4 December 2026). */
+export const FLASH_SHOW_MS = 3000;
+export const FLASH_FADE_MS = 450;
+
+/**
+ * The holiday, festival or weekend greeting as a quick picture when the app opens (Kunal, 4 December 2026: "should
+ * vanish within 5 seconds ... a quick type of image"): it pops up over Home, stays 3 seconds and fades away; a tap
+ * closes it at once. It never stays on Home, so check in and the rest are in sight right away. Shown once per app open.
+ */
+export function HolidayFlash({ greetings, onOpenCalendar }: { greetings: HolidayGreetings | null | undefined; onOpenCalendar: () => void }) {
+  const g = greetings?.today ?? greetings?.tomorrow ?? null;
+  const key = g ? `${g.date}|${g.when}` : null;
+  const [open, setOpen] = useState(false);
+  const fade = useRef(new Animated.Value(0)).current;
+  const closing = useRef(false);
+  const close = () => {
+    if (closing.current) return;
+    closing.current = true;
+    Animated.timing(fade, { toValue: 0, duration: FLASH_FADE_MS, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() => setOpen(false));
+  };
+  useEffect(() => {
+    if (!key || flashed.has(key)) return;
+    flashed.add(key);
+    closing.current = false;
+    setOpen(true);
+    fade.setValue(0);
+    Animated.spring(fade, { toValue: 1, friction: 7, tension: 70, useNativeDriver: true }).start();
+    const timer = setTimeout(close, FLASH_SHOW_MS);
+    return () => clearTimeout(timer);
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!open || !g) return null;
+  return (
+    <Animated.View testID="holiday-flash" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 50, justifyContent: 'center', padding: 20, backgroundColor: 'rgba(8,10,25,0.45)', opacity: fade } as never}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Close the greeting" onPress={close} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} />
+      <Animated.View style={{ transform: [{ scale: fade.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] }) }] } as never}>
+        <HolidayGreetingCard greetings={greetings} onOpenCalendar={() => { close(); onOpenCalendar(); }} />
+      </Animated.View>
+    </Animated.View>
+  );
+}
