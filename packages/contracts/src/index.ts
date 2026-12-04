@@ -135,3 +135,5 @@ export * from './announcement-posts';
 export * from './email-connections';
 export * from './communication-settings';
 export * from './offer-letters';
+export * from './punch-channel';
+export * from './mobile-users';

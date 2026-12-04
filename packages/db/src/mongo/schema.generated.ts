@@ -1384,6 +1384,8 @@ export const TABLES: Record<string, TableSpec> = {
       accuracy_m: {"scale": 1, "type": "decimal"},
       arrived_after_lock: {"default": false, "required": true, "type": "bool"},
       captured_at: {"required": true, "type": "timestamp"},
+      // Web Portal punches: the kind of device the browser ran on, so attendance lists show phone or laptop. Added by 0600.
+      client_device: {"enum": ["phone", "tablet", "computer"], "type": "string"},
       correction_id: {"type": "uuid"},
       device_id: {"type": "uuid"},
       device_local_time: {"type": "string"},

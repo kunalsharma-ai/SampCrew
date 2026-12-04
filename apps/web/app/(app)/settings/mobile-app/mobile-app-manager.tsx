@@ -9,6 +9,7 @@ import {
   Megaphone, MessagesSquare, MoreHorizontal, PieChart, Plane, Search, ShieldCheck, Smartphone, Sun, UserCircle, Users, Wallet, Award, Hourglass, BarChart3,
 } from 'lucide-react';
 import { useMemo, useState, useTransition } from 'react';
+import { PublishGate } from './publish-gate';
 import { type MobileAppVersion, discardMobileDraftAction, mobileVersionsAction, publishMobileAction, restoreMobileVersionAction, saveMobileDraftAction } from './actions';
 import type { MobileAppOverview } from './types';
 
@@ -36,6 +37,7 @@ export function MobileAppManager({ initial, initialVersions }: { initial: Mobile
   const [level, setLevel] = useState<MobileLevel>('employee');
   const [msg, setMsg] = useState<Msg>(null);
   const [publishing, setPublishing] = useState(false);
+  const [restorePassword, setRestorePassword] = useState('');
   const [restoring, setRestoring] = useState<MobileAppVersion | null>(null);
   const [pending, start] = useTransition();
 
@@ -175,16 +177,19 @@ export function MobileAppManager({ initial, initialVersions }: { initial: Mobile
       {restoring && (
         <Dialog
           open
-          onClose={() => setRestoring(null)}
+          onClose={() => { setRestoring(null); setRestorePassword(''); }}
           title={`Restore version ${restoring.version}?`}
           description="It is published again as a new version, so phones follow it within a minute. The history keeps every version."
           footer={
             <>
-              <Button variant="secondary" onClick={() => setRestoring(null)}>Cancel</Button>
+              <Button variant="secondary" onClick={() => { setRestoring(null); setRestorePassword(''); }}>Cancel</Button>
               <Button
                 loading={pending}
+                disabled={!restorePassword}
+                data-testid="confirm-restore"
                 onClick={() => start(async () => {
-                  const r = await restoreMobileVersionAction(restoring.version);
+                  const r = await restoreMobileVersionAction(restoring.version, restorePassword);
+                  setRestorePassword('');
                   setRestoring(null);
                   if (!r.ok) return setMsg({ tone: 'danger', text: r.message });
                   refresh(r.data!);
@@ -198,6 +203,7 @@ export function MobileAppManager({ initial, initialVersions }: { initial: Mobile
           }
         >
           <ChangeList items={restoring.changes} empty="This version made no changes to the one before it." />
+          <div className="mt-4"><PublishGate version={overview.published.version + 1} changes={restoring.changes.length} password={restorePassword} onPassword={setRestorePassword} /></div>
         </Dialog>
       )}
     </div>
@@ -388,6 +394,7 @@ function PublishDialog({ overview, config, unsaved, changes, errors, onClose, on
   overview: MobileAppOverview; config: MobileAppConfig; unsaved: boolean; changes: string[]; errors: string[]; onClose: () => void; onDone: (o: MobileAppOverview, text: string) => Promise<void>;
 }) {
   const [note, setNote] = useState('');
+  const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -401,7 +408,7 @@ function PublishDialog({ overview, config, unsaved, changes, errors, onClose, on
       if (!saved.ok) return setError(saved.message);
       revision = saved.data!.draft.revision;
     }
-    const r = await publishMobileAction({ draftRevision: revision, note, confirmHidingInUse: confirm });
+    const r = await publishMobileAction({ draftRevision: revision, note, confirmHidingInUse: confirm, password });
     if (!r.ok) return setError(r.message);
     await onDone(r.data!, `Version ${r.data!.published.version} published. Phones pick it up within a minute, or at once when the app is opened.`);
   });
@@ -415,7 +422,7 @@ function PublishDialog({ overview, config, unsaved, changes, errors, onClose, on
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button onClick={go} loading={pending} disabled={errors.length > 0 || (hiding.length > 0 && !confirm)} data-testid="confirm-publish">Publish version {overview.published.version + 1}</Button>
+          <Button onClick={go} loading={pending} disabled={errors.length > 0 || (hiding.length > 0 && !confirm) || !password} data-testid="confirm-publish">Publish version {overview.published.version + 1}</Button>
         </>
       }
     >
@@ -437,6 +444,7 @@ function PublishDialog({ overview, config, unsaved, changes, errors, onClose, on
           <span className="font-medium">Note for the history (optional)</span>
           <Textarea rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why this change" />
         </label>
+        <PublishGate version={overview.published.version + 1} changes={changes.length} password={password} onPassword={setPassword} onSubmit={() => { if (password && !errors.length && !(hiding.length > 0 && !confirm)) go(); }} />
         {error && <Alert tone="danger">{error}</Alert>}
       </div>
     </Dialog>

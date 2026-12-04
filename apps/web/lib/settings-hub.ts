@@ -33,6 +33,7 @@ const PAGES: Record<string, { category: string; description: string; keywords?: 
   '/settings/billing': { category: 'organization', description: 'Your plan, invoices and add-ons.', keywords: 'plan invoice subscription upgrade' },
   '/settings/support': { category: 'access', description: 'Let SampCrew support look at your workspace, for a while.', keywords: 'help access' },
   '/settings/mobile-app': { category: 'organization', description: 'What the mobile app shows to your people.', keywords: 'phone android ios' },
+  '/settings/mobile-users': { category: 'organization', description: 'Who uses the phone app now, last seen and sign-in, devices and versions.', keywords: 'phone users online active last login' },
   '/settings/notifications/organisation': { category: 'communication', description: 'Which notifications the whole company gets, and which ones people may turn off.', keywords: 'notification policy company alerts' },
   '/settings/master-data': { category: 'organization', description: 'Departments, designations, locations and other lists.', keywords: 'department designation location lists' },
   '/settings/forms': { category: 'employee', description: 'Every form in one place: built-in fields shown, required, renamed; custom fields added, hidden or removed.', keywords: 'fields form custom extra add employee profile leave request work email domain' },

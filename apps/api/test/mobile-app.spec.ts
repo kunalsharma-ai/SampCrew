@@ -38,7 +38,7 @@ describe('mobile app configuration', () => {
     const d = await draft();
     change(d.config);
     const saved = ok(await as(owner).put('/mobile-app/draft').send({ config: d.config }));
-    return as(owner).post('/mobile-app/publish').send({ draftRevision: saved.draft.revision, note: 'test', ...extra });
+    return as(owner).post('/mobile-app/publish').send({ draftRevision: saved.draft.revision, note: 'test', password: PASSWORD, ...extra });
   };
 
   beforeAll(async () => {
@@ -108,11 +108,11 @@ describe('mobile app configuration', () => {
   it('publishing hides Email on phones and closes its API to phones only', async () => {
     expect(ok(await as(empPhone).get('/communication/emails/inbox'))).toBeDefined();
     const o = ok(await as(owner).get('/mobile-app'));
-    const pub = await as(owner).post('/mobile-app/publish').send({ draftRevision: o.draft.revision, note: 'No email on phones' });
+    const pub = await as(owner).post('/mobile-app/publish').send({ draftRevision: o.draft.revision, note: 'No email on phones', password: PASSWORD });
     // Eli just read the inbox on the phone, so hiding Email asks for confirmation first.
     expect(pub.status, JSON.stringify(pub.body)).toBe(409);
     expect(pub.body.code ?? pub.body.error?.code).toBe('modules_in_use');
-    const done = ok(await as(owner).post('/mobile-app/publish').send({ draftRevision: o.draft.revision, note: 'No email on phones', confirmHidingInUse: true }));
+    const done = ok(await as(owner).post('/mobile-app/publish').send({ draftRevision: o.draft.revision, note: 'No email on phones', confirmHidingInUse: true, password: PASSWORD }));
     expect(done.published.version).toBe(1);
     const mine = ok(await as(empPhone).get('/mobile/app?since=0'));
     expect(mine.unchanged).toBe(false);
@@ -152,9 +152,9 @@ describe('mobile app configuration', () => {
     d.config.modules.attendance!.features.punch!.enabled = false;
     const saved = ok(await as(owner).put('/mobile-app/draft').send({ config: d.config }));
     expect(saved.draft.issues.filter((i: { severity: string }) => i.severity === 'error').length).toBeGreaterThanOrEqual(2);
-    const res = await as(owner).post('/mobile-app/publish').send({ draftRevision: saved.draft.revision });
+    const res = await as(owner).post('/mobile-app/publish').send({ draftRevision: saved.draft.revision, password: PASSWORD });
     expect(res.status).toBe(400);
-    expect((await as(owner).post('/mobile-app/publish').send({ draftRevision: saved.draft.revision - 1 })).status).toBe(409);
+    expect((await as(owner).post('/mobile-app/publish').send({ draftRevision: saved.draft.revision - 1, password: PASSWORD })).status).toBe(409);
     ok(await as(owner).post('/mobile-app/draft/discard'));
     expect((await draft()).changes).toEqual([]);
   });
@@ -164,7 +164,7 @@ describe('mobile app configuration', () => {
     expect(versions.map((v) => v.version)).toEqual([2, 1]);
     expect(versions[1]!.changes).toEqual(['Email hidden']);
     expect(versions[1]!.publishedBy).toBe('Owner Person');
-    const restored = ok(await as(owner).post('/mobile-app/versions/1/restore').send({}));
+    const restored = ok(await as(owner).post('/mobile-app/versions/1/restore').send({ password: PASSWORD }));
     expect(restored.published.version).toBe(3);
     expect(restored.published.changes).toEqual(expect.arrayContaining(['Leave: Cancel a request on']));
     const mine = ok(await as(empPhone).get('/mobile/app'));
@@ -210,5 +210,39 @@ describe('mobile app configuration', () => {
     expect(ok(await as(empPhone).post('/me/sessions/sign-out-others')).signedOut).toBeGreaterThanOrEqual(1);
     expect((await as(empWeb).get('/me')).status).toBe(401);
     expect((await as(empPhone).get('/me')).status).toBe(200);
+  });
+
+  it('asks for the password before publishing the phone app, and says who uses the app now', async () => {
+    const d = await draft();
+    d.config.welcome = 'Password check';
+    const saved = ok(await as(owner).put('/mobile-app/draft').send({ config: d.config }));
+    const none = await as(owner).post('/mobile-app/publish').send({ draftRevision: saved.draft.revision });
+    expect(none.status).toBe(422);
+    const wrong = await as(owner).post('/mobile-app/publish').send({ draftRevision: saved.draft.revision, password: 'not-the-password-1!' });
+    expect(wrong.status, JSON.stringify(wrong.body)).toBe(400);
+    expect(wrong.body.error?.code ?? wrong.body.code).toBe('wrong_password');
+    expect((await as(owner).post('/mobile-app/versions/1/restore').send({ password: 'nope' })).status).toBe(400);
+    expect((await pool.find('audit_events', { tenant_id: t.id, action: 'mobile_app.publish_password_failed' })).length).toBe(2);
+    ok(await as(owner).post('/mobile-app/publish').send({ draftRevision: saved.draft.revision, password: PASSWORD }));
+
+    // Mobile app users: the employee's phone (registered above) and a fresh iPhone for the owner.
+    ok(await as(ownerPhone).post('/mobile/devices').send({ installationId: 'install-mobile-users-owner', platform: 'ios', appVersion: '2.1.0', model: 'iPhone 16', osVersion: '19.1' }));
+    const view = ok(await as(owner).get('/mobile-app/users'));
+    expect(view.summary.people).toBeGreaterThanOrEqual(2);
+    expect(view.summary.usingNow).toBeGreaterThanOrEqual(1);
+    expect(view.summary.ios).toBeGreaterThanOrEqual(1);
+    expect(view.summary.latestVersion).toBe('2.1.0');
+    const iphone = view.rows.find((r: { model: string | null }) => r.model === 'iPhone 16');
+    expect(iphone).toMatchObject({ platform: 'ios', osVersion: '19.1', appVersion: '2.1.0', outdated: false, state: 'now', pushEnabled: false });
+    expect(iphone.signedInAt).toBeTruthy();
+    expect(iphone.name).toBeTruthy();
+    const empRow = view.rows.find((r: { membershipId: string }) => r.membershipId === emp.membershipId);
+    expect(empRow?.outdated).toBe(true);
+    expect(empRow?.lastPhonePunchAt).toBeTruthy();
+    expect(view.versions[0].version).toBe('2.1.0');
+    expect(view.summary.employees).toBeGreaterThanOrEqual(view.summary.people);
+    expect(view.notOnApp.length).toBe(view.summary.notOnApp);
+    // An Employee Workspace member cannot see it.
+    expect((await as((await login(app, emp.email)).accessToken).get('/mobile-app/users')).status).toBe(403);
   });
 });

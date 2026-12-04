@@ -66,6 +66,22 @@ describe('authentication', () => {
     expect((await api(app, second.body.accessToken).get('/me')).status).toBe(401);
   });
 
+  it('phone app: a refresh whose reply never reached the phone does not sign the person out (4 December 2026)', async () => {
+    const res = await api(app).post('/auth/login').set('x-crew-client', 'mobile').send({ email: t.ownerEmail, password: PASSWORD, remember: true });
+    expect(res.body.status).toBe('ok');
+    const first = res.body as { refreshToken: string };
+    // The server rotates the token, but the phone never gets the answer (closed mid-request): it still holds `first`.
+    const lostReply = await api(app).post('/auth/refresh').set('x-crew-client', 'mobile').send({ refreshToken: first.refreshToken });
+    expect(lostReply.status).toBe(200);
+    await pool.update('sessions', { refresh_token_hash: sha256(first.refreshToken) }, { $set: { rotated_at: new Date(Date.now() - 5 * 60_000) } });
+    await pool.update('sessions', { refresh_token_hash: sha256(lostReply.body.refreshToken) }, { $set: { created_at: new Date(Date.now() - 5 * 60_000) } });
+    const again = await api(app).post('/auth/refresh').set('x-crew-client', 'mobile').send({ refreshToken: first.refreshToken });
+    expect(again.status).toBe(200);
+    expect((await api(app, again.body.accessToken).get('/me')).status).toBe(200);
+    // The successor the phone never received is gone; the new one carries on.
+    expect((await api(app).post('/auth/refresh').send({ refreshToken: lostReply.body.refreshToken })).status).toBe(401);
+  });
+
   it('logout invalidates the access token immediately', async () => {
     const s = await login(app, t.ownerEmail);
     expect((await api(app, s.accessToken).post('/auth/logout')).status).toBe(204);

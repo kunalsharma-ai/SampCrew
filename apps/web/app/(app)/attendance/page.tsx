@@ -1,3 +1,4 @@
+import { ChannelBadge, PunchTime } from '@/components/attendance/channel-badge';
 import type { AttendanceCalendarMonth, AttendanceOverview, AttendanceRecordRow, Paged } from '@crew/contracts';
 import { AttendanceCalendar } from '@/components/attendance-calendar/attendance-calendar';
 import { TeamAttendanceCalendar, type TeamCalendarMonth } from '@/components/attendance-calendar/team-calendar';
@@ -145,8 +146,8 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
                     <TR key={r.date}>
                       <TD><Link className="font-medium hover:underline" href={`/attendance/day/${r.employeeId}/${r.date}`}>{dateLabel(r.date)}</Link></TD>
                       <TD><BucketBadge bucket={r.status} /> <span className="ml-1 text-xs text-fg-subtle">{r.detail}</span></TD>
-                      <TD className="tabular">{r.firstIn ?? '-'}</TD>
-                      <TD className="tabular">{r.lastOut ?? '-'}</TD>
+                      <TD><PunchTime time={r.firstIn ?? '-'} channel={r.inChannel} /></TD>
+                      <TD><PunchTime time={r.lastOut ?? '-'} channel={r.outChannel} /></TD>
                       <TD className="tabular text-right">{hm(r.workedMinutes)}</TD>
                       <TD className="tabular text-right">{r.lateMinutes ? `${r.lateMinutes} min` : '-'}</TD>
                     </TR>

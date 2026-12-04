@@ -5,9 +5,10 @@ import { AllowWithoutMfa, RequirePermission } from '../../platform/authz/decorat
 import { ZodPipe } from '../../platform/http/zod';
 import { Doc } from '../../platform/openapi/openapi';
 import { MobileAppService } from './mobile-app.service';
+import { MobileService } from './mobile.service';
 
 const mineQuery = z.object({ since: z.coerce.number().int().min(0).optional() });
-const restoreInput = z.object({ note: z.string().trim().max(300).default('') });
+const restoreInput = z.object({ note: z.string().trim().max(300).default(''), password: z.string().min(1, 'Enter your password to publish').max(200) });
 
 /** The app each phone shows: modules, menu, quick actions and widgets for the signed-in person. */
 @Controller('mobile/app')
@@ -29,7 +30,14 @@ export class MobileAppController {
 /** Super Workspace > Settings > Mobile app: draft, preview, publish, history and restore. */
 @Controller('mobile-app')
 export class MobileAppAdminController {
-  constructor(private readonly app: MobileAppService) {}
+  constructor(private readonly app: MobileAppService, private readonly mobile: MobileService) {}
+
+  @Get('users')
+  @RequirePermission('mobileapp:manage')
+  @Doc({ summary: 'Mobile app users: who is using the app now, last seen and sign-in per device, device, OS, app version, push on or off, and active people without the app' })
+  users() {
+    return this.mobile.users();
+  }
 
   @Get()
   @RequirePermission('mobileapp:manage')
@@ -80,7 +88,7 @@ export class MobileAppAdminController {
   @RequirePermission('mobileapp:manage')
   @Doc({ summary: 'Publish an old version again (as a new version; the history keeps both)', body: restoreInput })
   restore(@Param('version', ParseIntPipe) version: number, @Body(new ZodPipe(restoreInput)) body: z.infer<typeof restoreInput>) {
-    return this.app.restore(version, body.note);
+    return this.app.restore(version, body.note, body.password);
   }
 
   @Get('preview')

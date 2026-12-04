@@ -1,3 +1,5 @@
+import type { PunchChannel } from '@crew/contracts';
+import { PunchTime } from '@/components/attendance/channel-badge';
 import { Card, EmptyState, PageHeader, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { ClipboardList } from 'lucide-react';
 import type { Metadata } from 'next';
@@ -18,7 +20,7 @@ export const metadata: Metadata = { title: 'Work-mode register' };
 export interface RegisterRow {
   employeeId: string; name: string; code: string; level: string; department: string | null; designation: string | null; location: string | null; hrWorkspace: string;
   date: string; status: string; statusLabel: string; mode: string | null; modeLabel: string | null; provisional: boolean; corrected: { by: string | null; reason: string; source: string } | null;
-  checkIn: string | null; checkOut: string | null; checkInPlace: string | null; checkOutPlace: string | null; checkInZone: string | null; checkOutZone: string | null;
+  checkIn: string | null; checkOut: string | null; checkInPlace: string | null; checkOutPlace: string | null; checkInZone: string | null; checkOutZone: string | null; inChannel?: PunchChannel | null; outChannel?: PunchChannel | null;
   verified: boolean | null; workedMinutes: number; officeMinutes: number; remoteMinutes: number; unverifiedMinutes: number; lateMinutes: number; earlyLeaveMinutes: number; places: string[]; issues: string[];
 }
 const ISSUE: Record<string, string> = {
@@ -86,8 +88,8 @@ export default async function WorkRegisterPage({ searchParams }: { searchParams:
                     <TD className="whitespace-nowrap"><Link className="font-medium hover:underline" href={`/attendance/day/${r.employeeId}/${r.date}`}>{dateLabel(r.date)}</Link><div className="text-xs text-fg-subtle">{r.statusLabel}</div></TD>
                     <TD><span className="font-medium text-fg">{r.name}</span><div className="text-xs text-fg-subtle">{[r.code, r.department].filter(Boolean).join(' · ')}</div></TD>
                     <TD><ModeBadge mode={r.mode} labels={L} provisional={r.provisional} corrected={Boolean(r.corrected)} />{r.corrected && <div className="mt-0.5 max-w-[14rem] truncate text-xs text-fg-subtle" title={r.corrected.reason}>{r.corrected.by ? `${r.corrected.by}: ` : ''}{r.corrected.reason}</div>}</TD>
-                    <TD className="tabular">{r.checkIn ?? '-'}<div className="text-xs text-fg-subtle">{r.checkInPlace ?? (r.checkInZone ? ZONE[r.checkInZone] : '')}</div></TD>
-                    <TD className="tabular">{r.checkOut ?? '-'}<div className="text-xs text-fg-subtle">{r.checkOutPlace ?? (r.checkOutZone ? ZONE[r.checkOutZone] : '')}</div></TD>
+                    <TD><PunchTime time={r.checkIn ?? '-'} channel={r.inChannel} /><div className="text-xs text-fg-subtle">{r.checkInPlace ?? (r.checkInZone ? ZONE[r.checkInZone] : '')}</div></TD>
+                    <TD><PunchTime time={r.checkOut ?? '-'} channel={r.outChannel} /><div className="text-xs text-fg-subtle">{r.checkOutPlace ?? (r.checkOutZone ? ZONE[r.checkOutZone] : '')}</div></TD>
                     <TD className="tabular text-right">{hoursLabel(r.officeMinutes)}</TD>
                     <TD className="tabular text-right">{hoursLabel(r.remoteMinutes)}</TD>
                     <TD className="text-xs text-fg-muted">{[...r.issues.map((i) => ISSUE[i] ?? i), r.lateMinutes ? `${r.lateMinutes} min late` : null].filter(Boolean).join(', ') || '-'}</TD>

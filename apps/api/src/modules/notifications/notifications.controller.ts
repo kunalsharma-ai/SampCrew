@@ -14,6 +14,7 @@ import { UuidPipe, ZodPipe } from '../../platform/http/zod';
 import { LiveService } from '../../platform/notify/live.service';
 import { NotificationService, notificationView } from '../../platform/notify/notification.service';
 import { touchPresence } from '../../platform/notify/presence';
+import { MobileService } from '../mobile/mobile.service';
 import { Doc } from '../../platform/openapi/openapi';
 import { isSuperWorkspace } from '../communication/identity';
 
@@ -52,6 +53,7 @@ export class NotificationsController {
     private readonly live: LiveService,
     private readonly notifications: NotificationService,
     private readonly audit: AuditService,
+    private readonly mobile: MobileService,
   ) {}
 
   @Get()
@@ -245,11 +247,17 @@ export class NotificationsController {
       });
     });
     send('ready', { at: new Date().toISOString() });
-    // The open stream is what "online" means in the chat: stamp it now and on every heartbeat.
-    void touchPresence(this.db, scope, actor.membershipId);
+    // The open stream is what "online" means in the chat: stamp it now and on every heartbeat. From the phone app it
+    // also stamps the device, which is how the Super Workspace sees who is using the app now (4 December 2026).
+    const phone = this.db.platform((tx) => tx.collection('sessions').findOne({ id: actor.sessionId, client: 'mobile' }, { projection: { family_id: 1 } })).catch(() => null);
+    const stamp = () => {
+      void touchPresence(this.db, scope, actor.membershipId);
+      void phone.then((s) => s && this.mobile.touchDevice(scope, actor.membershipId, s.family_id as string));
+    };
+    stamp();
     const beat = setInterval(() => {
       res.write(`: ping\n\n`);
-      void touchPresence(this.db, scope, actor.membershipId);
+      stamp();
     }, HEARTBEAT_MS);
     const end = setTimeout(() => res.end(), STREAM_MAX_MS);
     const close = () => {

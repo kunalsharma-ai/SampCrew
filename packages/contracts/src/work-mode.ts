@@ -695,4 +695,8 @@ export interface WorkforcePersonRow {
   remoteMinutes: number;
   workedMinutes: number;
   issues: string[];
+  /** How the check-in and check-out were made (phone app, phone browser, laptop...), 4 December 2026. */
+  inChannel?: import('./punch-channel').PunchChannel | null;
+  outChannel?: import('./punch-channel').PunchChannel | null;
+  channels?: import('./punch-channel').PunchChannel[];
 }

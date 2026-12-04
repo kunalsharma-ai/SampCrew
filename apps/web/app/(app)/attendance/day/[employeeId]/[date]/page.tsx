@@ -1,3 +1,4 @@
+import { ChannelBadge, PunchTime } from '@/components/attendance/channel-badge';
 import { Alert, Badge, Card, CardBody, CardHeader, EmptyState, PageHeader, StatusPill, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import type { Metadata } from 'next';
 import Link from '@/components/app-link';
@@ -40,10 +41,10 @@ export default async function DayPage({ params }: { params: Promise<{ employeeId
               <ol className="list-decimal space-y-1 pl-5 text-sm">{d.day.explanation.map((e, i) => <li key={i}>{e}</li>)}</ol>
               <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
                 {[
-                  ['First in', clock(d.day.firstIn, tz)], ['Last out', clock(d.day.lastOut, tz)], ['Worked', hm(d.day.workedMinutes)], ['Breaks', hm(d.day.breakMinutes)],
+                  ['First in', <PunchTime key="in" time={clock(d.day.firstIn, tz)} channel={d.day.inChannel} />], ['Last out', <PunchTime key="out" time={clock(d.day.lastOut, tz)} channel={d.day.outChannel} />], ['Worked', hm(d.day.workedMinutes)], ['Breaks', hm(d.day.breakMinutes)],
                   ['Late', d.day.lateMinutes ? `${d.day.lateMinutes} min` : '—'], ['Left early', d.day.earlyLeaveMinutes ? `${d.day.earlyLeaveMinutes} min` : '—'],
                   ['Overtime', hm(d.day.overtimeMinutes)], ['Overtime approved', hm(d.day.approvedOvertimeMinutes)],
-                ].map(([k, v]) => <div key={k}><dt className="text-fg-subtle">{k}</dt><dd className="font-medium tabular">{v}</dd></div>)}
+                ].map(([k, v]) => <div key={String(k)}><dt className="text-fg-subtle">{k}</dt><dd className="font-medium tabular">{v}</dd></div>)}
               </dl>
               {d.day.flags.length > 0 && <div className="flex flex-wrap gap-1.5">{d.day.flags.map((f) => <Badge key={f} tone="warning">{f.replace(/_/g, ' ')}</Badge>)}</div>}
             </CardBody>
@@ -64,7 +65,7 @@ export default async function DayPage({ params }: { params: Promise<{ employeeId
                   <TR key={p.id}>
                     <TD className="tabular">{clock(p.at, tz)}{p.at.slice(0, 10) !== date ? ' (next day)' : ''}</TD>
                     <TD>{p.direction === 'unknown' ? 'Not given' : p.direction === 'in' ? 'In' : 'Out'}</TD>
-                    <TD>{p.device ? `Device: ${p.device}` : SOURCE_LABEL[p.source] ?? p.source}</TD>
+                    <TD><span className="inline-flex flex-wrap items-center gap-1.5"><ChannelBadge channel={p.channel} />{p.device ? `Device: ${p.device}` : SOURCE_LABEL[p.source] ?? p.source}</span></TD>
                     <TD className="text-fg-muted">{p.verifyMethod ?? '—'}</TD>
                     <TD>{p.geofence ? <Badge tone={p.geofence === 'outside' ? 'warning' : p.geofence === 'inside' || p.geofence === 'kiosk' ? 'success' : 'neutral'}>{p.geofence.replace(/_/g, ' ')}</Badge> : '—'}</TD>
                     <TD className="text-fg-muted">

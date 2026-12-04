@@ -1,3 +1,4 @@
+import { channelsOf, loadDayChannels } from './punch-channels';
 import { Injectable } from '@nestjs/common';
 import {
   ACCESS_LEVEL_LABEL,
@@ -270,7 +271,10 @@ export class WorkforceService {
       const locations = await fieldById(tx, 'locations', active.map((p) => p.locationId));
       const matched = active.filter((p) => inCategory(categorise(byId.get(p.id)), q.category));
       const start = (q.page - 1) * q.pageSize;
-      const rows: WorkforcePersonRow[] = matched.slice(start, start + q.pageSize).map((p) => {
+      const page = matched.slice(start, start + q.pageSize);
+      // Phone or laptop for each check-in and check-out (4 December 2026).
+      const channels = await loadDayChannels(tx, page.map((p) => ({ employeeId: p.id, date, firstIn: byId.get(p.id)?.first_in, lastOut: byId.get(p.id)?.last_out })));
+      const rows: WorkforcePersonRow[] = page.map((p) => {
         const d = byId.get(p.id);
         const detail = (d?.work_mode_detail as Doc | null) ?? null;
         return {
@@ -289,6 +293,7 @@ export class WorkforceService {
           remoteMinutes: (d?.remote_minutes as number) ?? 0,
           workedMinutes: (d?.worked_minutes as number) ?? 0,
           issues: (d?.work_mode_issues as string[]) ?? [],
+          ...channelsOf(channels, p.id, date),
         };
       });
       return { date, category: q.category, rows, total: matched.length, page: q.page, pageSize: q.pageSize };
@@ -377,7 +382,8 @@ export class WorkforceService {
       const days = await tx.collection('attendance_days').find(filter, { sort: { work_date: -1, employee_id: 1 }, skip: (q.page - 1) * q.pageSize, limit: q.pageSize });
       const n = await this.names(tx, people);
       const canVerify = v.level !== 'employee' && (await this.authz.require('attendance:approve', undefined, tx).then(() => true, () => false));
-      return { rows: days.map((d) => this.registerRow(byId.get(d.employee_id)!, d, n, labels)), total, page: q.page, pageSize: q.pageSize, labels, canVerify };
+      const channels = await loadDayChannels(tx, days.map((d) => ({ employeeId: d.employee_id as string, date: d.work_date as string, firstIn: d.first_in, lastOut: d.last_out })));
+      return { rows: days.map((d) => ({ ...this.registerRow(byId.get(d.employee_id)!, d, n, labels), ...channelsOf(channels, d.employee_id as string, d.work_date as string) })), total, page: q.page, pageSize: q.pageSize, labels, canVerify };
     });
   }
 

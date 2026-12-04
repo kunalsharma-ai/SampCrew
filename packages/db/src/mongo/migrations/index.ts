@@ -48,6 +48,7 @@ import { m0540LeaveCreditCarry } from './0540_leave_credit_carry';
 import { m0560OfferLetters } from './0560_offer_letters';
 import { m0580AddEmployeeFields } from './0580_add_employee_fields';
 import { m0600OfferLetterSend } from './0600_offer_letter_send';
+import { m0610PunchChannel } from './0610_punch_channel';
 
 /** Every MongoDB migration, in order. Append new ones; never edit or reorder one that has shipped. */
 export const MONGO_MIGRATIONS: MongoMigration[] = [
@@ -100,4 +101,5 @@ export const MONGO_MIGRATIONS: MongoMigration[] = [
   m0560OfferLetters,
   m0580AddEmployeeFields,
   m0600OfferLetterSend,
+  m0610PunchChannel,
 ];

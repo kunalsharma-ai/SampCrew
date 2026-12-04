@@ -35,6 +35,23 @@ describe('mobile theme', () => {
     }
   });
 
+  it('keeps every colour theme readable for every level: text, status messages, buttons and the tab bar', () => {
+    for (const p of [{ key: 'workspace' as const }, ...THEME_PRESETS]) {
+      for (const mode of ['light', 'dark'] as const) {
+        for (const lvl of ['super', 'hr', 'employee'] as const) {
+          const t = mobileTheme({ ...DEFAULT_APPEARANCE, preset: p.key, mode }, null, lvl);
+          const where = `${p.key} ${mode} ${lvl}`;
+          for (const [name, fg, bg] of [
+            ['text', t.fg, t.bg], ['text on cards', t.fg, t.card], ['muted on cards', t.muted, t.card], ['muted on page', t.muted, t.bg],
+            ['buttons', t.accentFg, t.accent], ['button gradient', t.accentFg, t.gradient[1]], ['links on page', t.accent, t.bg],
+            ['danger text', t.danger, t.dangerBg], ['warning text', t.warn, t.warnBg], ['ok text', t.ok, t.okBg], ['info text', t.fg, t.infoBg],
+            ['danger on cards', t.danger, t.card], ['ok on cards', t.ok, t.card], ['tab bar', t.night.fg, t.night.bg], ['tab bar muted', t.night.muted, t.night.bg],
+          ] as const) expect(contrast(fg, bg), `${where} ${name}`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
+  });
+
   it('applies custom colours and falls back to the default for a bad cache', () => {
     const t = mobileTheme({ ...DEFAULT_APPEARANCE, mode: 'light', primary: '#0f766e' }, null);
     expect(t.accent).not.toBe(mobileTheme({ ...DEFAULT_APPEARANCE, mode: 'light' }, null).accent);

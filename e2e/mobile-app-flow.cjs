@@ -178,6 +178,14 @@ async function moreNames(p) {
     assert(await w.getByTestId('confirm-publish').isDisabled(), 'publishing waits for the confirmation');
     await w.getByLabel('Hide it anyway').check();
     await w.getByPlaceholder('Why this change').fill('Email moves to the Web Portal only');
+    // Are you sure, with the password (4 December 2026): nothing publishes without it, and a wrong one is refused.
+    await w.getByTestId('publish-gate').getByText(/Are you sure you want to publish version/).waitFor();
+    assert(await w.getByTestId('confirm-publish').isDisabled(), 'publishing waits for the password');
+    await w.getByTestId('publish-password').fill('not-my-password-1!');
+    await w.getByTestId('confirm-publish').click();
+    await w.getByText(/That password is not correct\. Nothing was published\./).waitFor({ timeout: 15000 });
+    assert((await api(ownerApi, 'GET', '/mobile-app')).published.version === firstVersion, 'a wrong password publishes nothing');
+    await w.getByTestId('publish-password').fill(PASSWORD);
     await save(w, 'web-publish-dialog');
     await w.getByTestId('confirm-publish').click();
     await w.getByText(/Version \d+ published/).waitFor({ timeout: 20000 });
@@ -311,7 +319,8 @@ async function moreNames(p) {
     await w.reload();
     await w.getByTestId('switch-email').click();
     await w.getByRole('button', { name: 'Review and publish' }).click();
-    await w.getByTestId('confirm-publish').click();
+    await w.getByTestId('publish-password').fill(PASSWORD);
+    await w.getByTestId('publish-password').press('Enter');
     await w.getByText(/Version \d+ published/).waitFor({ timeout: 20000 });
     await w.getByRole('tab', { name: 'History' }).click();
     await w.getByTestId('versions').getByText('Email moves to the Web Portal only').waitFor();
@@ -326,6 +335,17 @@ async function moreNames(p) {
     assert(names.includes('Email'), 'Email is back in More');
     assert((await call(phoneToken, 'GET', '/communication/emails/inbox')).status === 200, 'the phone may read Email again');
     ok('Email shown again: it is back on the phone, and History lists every version');
+
+    // 9. Mobile app users (4 December 2026): the open phone counts as using the app now, with its device and version.
+    await w.goto(WEB + '/settings/mobile-app');
+    await w.getByTestId('open-mobile-users').click();
+    await w.getByTestId('mobile-users').waitFor();
+    const nowCount = Number((await w.getByTestId('mu-now').innerText()).match(/\d+/)?.[0] ?? 0);
+    assert(nowCount >= 1, `someone is using the app now (${nowCount})`);
+    assert((await w.locator('[data-testid^="mu-row-"]').count()) >= 1, 'every device is listed');
+    await w.getByText('Using now').first().waitFor();
+    await save(w, 'web-mobile-users');
+    ok('Mobile app users shows who is using the app now, with last seen, sign-in, device and version');
 
     assert(errs.length === 0, `no browser errors:\n${errs.join('\n')}`);
     ok('no browser errors');

@@ -14,7 +14,9 @@ const config: ExpoConfig = {
   name: 'SampCrew',
   slug: 'crew',
   scheme: 'crew',
-  version: '0.7.0',
+  // 0.8.0 (4 December 2026): own sounds, Remember me, live updates. The server sends pushes with SampCrew's sound to
+  // phones on 0.8.0 or later (contracts pushSoundFor), so keep this in step with PUSH_SOUND_FROM_VERSION.
+  version: '0.8.0',
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
   // SampCrew mark: icon.png (1024 x 1024, white behind the mark for iOS) and a transparent copy for Android's adaptive icon.
@@ -43,7 +45,9 @@ const config: ExpoConfig = {
     ['expo-local-authentication', { faceIDPermission: 'SampCrew uses Face ID to unlock the app.' }],
     // Location only while the app is open, so the "always" and motion purpose strings are left out (App Review asks about unused ones).
     ['expo-location', { locationWhenInUsePermission: 'SampCrew checks your location when you punch in or out, if your workplace requires it.', locationAlwaysAndWhenInUsePermission: false, locationAlwaysPermission: false, motionUsagePermission: false }],
-    'expo-notifications',
+    // The notification sound is bundled into the app (Android res/raw, iOS bundle) so pushes can play it.
+    ['expo-notifications', { sounds: ['./assets/sounds/notify.wav'] }],
+    'expo-audio',
     ['expo-image-picker', { photosPermission: 'SampCrew lets you choose a profile photo from your photos.', cameraPermission: 'SampCrew lets you take a profile photo with your camera.', microphonePermission: false }],
   ],
   extra: {

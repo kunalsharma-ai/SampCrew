@@ -269,7 +269,7 @@ function Stage({ scene, w, h, run }: { scene: WelcomeScene; w: number; h: number
  * time greeting, the person's first name in big letters, the workspace in bold, pulsing rings and a progress line, then
  * it fades and grows away to show Home, which loads underneath. A tap skips it; with reduced motion it is a short card.
  */
-export function WelcomeIntro({ scene, name, workspace, onDone }: { scene: WelcomeScene; name: string; workspace?: string | null; onDone: () => void }) {
+export function WelcomeIntro({ scene, name, workspace, onDone, quick }: { scene: WelcomeScene; name: string; workspace?: string | null; onDone: () => void; /** Each time the app opens: a shorter welcome back (1.8 s). */ quick?: boolean }) {
   const w = WORLDS[scene];
   const reduced = useReducedMotion();
   const { width } = useWindowDimensions();
@@ -286,8 +286,8 @@ export function WelcomeIntro({ scene, name, workspace, onDone }: { scene: Welcom
   };
   useEffect(() => {
     Animated.timing(show, { toValue: 1, duration: reduced ? 1 : 900, easing: Easing.out(Easing.back(1.4)), useNativeDriver: native }).start();
-    Animated.timing(bar, { toValue: 1, duration: reduced ? 600 : 2400, easing: Easing.inOut(Easing.cubic), useNativeDriver: false }).start();
-    const t = setTimeout(finish, reduced ? 900 : 2900);
+    Animated.timing(bar, { toValue: 1, duration: reduced ? 600 : quick ? 1400 : 2400, easing: Easing.inOut(Easing.cubic), useNativeDriver: false }).start();
+    const t = setTimeout(finish, reduced ? 900 : quick ? 1800 : 2900);
     return () => clearTimeout(t);
   }, []);
   const first = name.trim().split(/\s+/)[0] || name;
@@ -317,7 +317,7 @@ export function WelcomeIntro({ scene, name, workspace, onDone }: { scene: Welcom
       {!reduced && [0, 1, 2].map(ring)}
       <View pointerEvents="none" style={{ alignItems: 'center', paddingHorizontal: 28, gap: 8 }}>
         <Animated.Image source={w.light ? LOGO_LIGHT : LOGO_DARK} style={[{ width: 150, height: 40, marginBottom: 10 }, rise(10)]} resizeMode="contain" />
-        <Animated.Text style={[{ color: w.ink2, fontSize: 16, fontWeight: '600' }, rise(14)]}>{hello}</Animated.Text>
+        <Animated.Text style={[{ color: w.ink2, fontSize: 16, fontWeight: '600' }, rise(14)]}>{quick ? `${hello}, welcome back 👋` : hello}</Animated.Text>
         <Animated.Text testID="welcome-intro-name" numberOfLines={1} adjustsFontSizeToFit style={[{ color: w.name[0], fontSize: 64, fontWeight: '900', letterSpacing: -2, textAlign: 'center' }, gradientText(w.name), {
           opacity: show, transform: [{ scale: show.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }],
         }]}>{first}</Animated.Text>

@@ -98337,6 +98337,36 @@
         }
       }
     },
+    "/api/v1/mobile-app/users": {
+      "get": {
+        "tags": [
+          "MobileAppAdmin"
+        ],
+        "summary": "Mobile app users: who is using the app now, last seen and sign-in per device, device, OS, app version, push on or off, and active people without the app",
+        "description": "Requires permission `mobileapp:manage`.",
+        "operationId": "MobileAppAdmin_users",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/mobile-app": {
       "get": {
         "tags": [
@@ -98663,10 +98693,16 @@
                   "confirmHidingInUse": {
                     "default": false,
                     "type": "boolean"
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
                   }
                 },
                 "required": [
-                  "draftRevision"
+                  "draftRevision",
+                  "password"
                 ]
               }
             }
@@ -98794,8 +98830,16 @@
                     "default": "",
                     "type": "string",
                     "maxLength": 300
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
                   }
-                }
+                },
+                "required": [
+                  "password"
+                ]
               }
             }
           }

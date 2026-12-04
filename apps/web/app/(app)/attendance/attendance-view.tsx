@@ -1,4 +1,5 @@
 'use client';
+import { ChannelBadge, PunchTime } from '@/components/attendance/channel-badge';
 import { Alert, Badge, Button, Card, CardBody, CardHeader, Dialog, EmptyState, Field, Input, Select, StatusPill, Table, TBody, TD, TH, THead, TR, Textarea } from '@crew/ui';
 import { CalendarCheck, ChevronLeft, ChevronRight, LogIn, LogOut, MapPin, Plus, Trash2 } from 'lucide-react';
 import Link from '@/components/app-link';
@@ -28,7 +29,7 @@ function WorkModeToday({ today: rendered }: { today: AttendanceToday }) {
           {today.punches.map((p) => (
             <li key={p.id}>
               <Badge tone={p.direction === 'in' ? 'success' : p.direction === 'out' ? 'neutral' : 'info'}>
-                {p.direction === 'unknown' ? 'Punch' : p.direction === 'in' ? 'In' : 'Out'} {clock(p.at, tz)} · {p.device ?? SOURCE_LABEL[p.source] ?? p.source}
+                {p.direction === 'unknown' ? 'Punch' : p.direction === 'in' ? 'In' : 'Out'} {clock(p.at, tz)} · {p.device ?? SOURCE_LABEL[p.source] ?? p.source} <ChannelBadge channel={p.channel} iconOnly />
                 {p.workZone === 'office' ? ` · ${p.workPlace ?? 'office'}` : p.workZone === 'remote' ? ' · away' : p.workZone === 'unverified' ? ' · not verified' : ''}
               </Badge>
             </li>
@@ -98,7 +99,7 @@ function ClassicTodayCard({ today: rendered }: { today: AttendanceToday }) {
             {today.punches.map((p) => (
               <li key={p.id}>
                 <Badge tone={p.direction === 'in' ? 'success' : p.direction === 'out' ? 'neutral' : 'info'}>
-                  {p.direction === 'unknown' ? 'Punch' : p.direction === 'in' ? 'In' : 'Out'} {clock(p.at, tz)} · {p.device ?? SOURCE_LABEL[p.source] ?? p.source}
+                  {p.direction === 'unknown' ? 'Punch' : p.direction === 'in' ? 'In' : 'Out'} {clock(p.at, tz)} · {p.device ?? SOURCE_LABEL[p.source] ?? p.source} <ChannelBadge channel={p.channel} iconOnly />
                   {p.geofence === 'outside' ? ' · outside area' : ''}
                   {p.flags?.length ? ` · ${p.flags.map((f) => RISK_FLAG_LABEL[f] ?? f).join(', ')}` : ''}
                 </Badge>
@@ -177,8 +178,8 @@ export function MonthView({ data, month, own, canClaimFor }: { data: AttendanceM
                     <TD className="text-fg-muted">{d.shiftCode ? `${d.shiftCode} ${d.shiftStart}-${d.shiftEnd}` : '—'}</TD>
                     <TD><StatusPill status={d.status} />{d.flags.includes('outside_geofence') && <Badge tone="warning" className="ml-1">Outside area</Badge>}</TD>
                     {labels && <TD><ModeBadge mode={d.workMode} labels={labels} provisional={d.workModeProvisional} corrected={d.workModeCorrected} /></TD>}
-                    <TD className="tabular">{clock(d.firstIn, tz)}</TD>
-                    <TD className="tabular">{clock(d.lastOut, tz)}</TD>
+                    <TD><PunchTime time={clock(d.firstIn, tz)} channel={d.inChannel} /></TD>
+                    <TD><PunchTime time={clock(d.lastOut, tz)} channel={d.outChannel} /></TD>
                     <TD className="tabular">{hm(d.workedMinutes)}</TD>
                     <TD className="tabular">{d.lateMinutes ? `${d.lateMinutes}m` : '—'}</TD>
                     <TD className="tabular">

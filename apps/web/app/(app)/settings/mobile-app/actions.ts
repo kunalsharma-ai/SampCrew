@@ -15,8 +15,8 @@ export async function publishMobileAction(input: MobileAppPublishInput) {
   return act(() => api<MobileAppOverview & { published: { version: number } }>('/mobile-app/publish', { method: 'POST', body: input }));
 }
 
-export async function restoreMobileVersionAction(version: number) {
-  return act(() => api<MobileAppOverview & { published: { version: number } }>(`/mobile-app/versions/${version}/restore`, { method: 'POST', body: {} }));
+export async function restoreMobileVersionAction(version: number, password: string) {
+  return act(() => api<MobileAppOverview & { published: { version: number } }>(`/mobile-app/versions/${version}/restore`, { method: 'POST', body: { password } }));
 }
 
 export async function mobileVersionsAction() {

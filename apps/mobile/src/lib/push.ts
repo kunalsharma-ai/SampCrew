@@ -38,6 +38,11 @@ export async function getPushToken(): Promise<PushTokenResult> {
  * in the phone's own settings, which always win.
  */
 export async function createChannels() {
+  // From app 0.8.0: SampCrew's own notification sound (assets/sounds/notify.wav, bundled by the expo-notifications
+  // plugin). Android fixes a channel's sound when it is created, so these are new channels; the server sends to them
+  // only for phones on 0.8.0 or later (contracts pushSoundFor).
+  await Notifications.setNotificationChannelAsync('crew_alerts', { name: 'SampCrew', importance: Notifications.AndroidImportance.DEFAULT, sound: 'notify.wav', vibrationPattern: [0, 120] });
+  await Notifications.setNotificationChannelAsync('crew_important', { name: 'Important', description: 'Urgent and important notices, such as approvals waiting for you', importance: Notifications.AndroidImportance.HIGH, sound: 'notify.wav', vibrationPattern: [0, 180, 120, 180] });
   await Notifications.setNotificationChannelAsync('default', { name: 'SampCrew', importance: Notifications.AndroidImportance.DEFAULT, sound: 'default' });
   await Notifications.setNotificationChannelAsync('important', { name: 'Important', description: 'Urgent and important notices, such as approvals waiting for you', importance: Notifications.AndroidImportance.HIGH, sound: 'default', vibrationPattern: [0, 180, 120, 180] });
   await Notifications.setNotificationChannelAsync('silent', { name: 'Silent', description: 'Notices you or your organisation keep quiet', importance: Notifications.AndroidImportance.LOW, sound: null });
@@ -54,16 +59,9 @@ export function shouldSoundInApp(data: Record<string, unknown> | undefined): boo
 
 export function configureForeground() {
   if (Platform.OS === 'web') return;
-  const recent = new Set<string>();
   Notifications.setNotificationHandler({
-    handleNotification: async (n) => {
-      const data = n.request.content.data as Record<string, unknown> | undefined;
-      // One sound per notice, even if the same notice reaches the phone twice.
-      const id = String(data?.notificationId ?? n.request.identifier);
-      const again = recent.has(id);
-      recent.add(id);
-      if (recent.size > 100) recent.delete(recent.values().next().value!);
-      return { shouldPlaySound: !again && shouldSoundInApp(data), shouldSetBadge: true, shouldShowBanner: true, shouldShowList: true };
-    },
+    // While the app is open SampCrew plays its own sound for the notice, once per notice (lib/badges, lib/sounds,
+    // skipped for silent ones: shouldSoundInApp), so the phone's system sound is not added on top.
+    handleNotification: async () => ({ shouldPlaySound: false, shouldSetBadge: true, shouldShowBanner: true, shouldShowList: true }),
   });
 }

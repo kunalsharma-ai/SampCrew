@@ -1,10 +1,13 @@
 import { pickWelcomeScene, WELCOME_SCENE_COOKIE, type SignInMode, type WelcomeScene } from '@crew/contracts';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform } from 'react-native';
+import { Pressable, Switch, View } from 'react-native';
 import { ApiError } from '../src/lib/api';
 import { type SignInStep, useSession } from '../src/lib/session';
-import { kv, secureStorageAvailable } from '../src/lib/storage';
+import { kv, REMEMBER_KEY, REMEMBERED_EMAIL_KEY, secureStorageAvailable } from '../src/lib/storage';
+import { useKeyboardTop } from '../src/lib/keyboard';
+import { useTheme } from '../src/ui';
+import { alpha } from '../src/lib/theme';
 import { Button, Card, Field, ListItem, Notice, Screen, Text } from '../src/ui';
 import { parseSignInTheme, SIGN_IN_THEME_KEY, signInWorld } from '../src/lib/signin-theme';
 import { SignInGreeting, SignInThemeBar, WelcomeHero } from '../src/ui/welcome';
@@ -27,6 +30,19 @@ export default function Login() {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [step, setStep] = useState<SignInStep | null>(null);
+  /** Remember me (Kunal, 4 December 2026): on by default, keeps the person signed in on this phone. */
+  const [remember, setRemember] = useState(true);
+  useEffect(() => {
+    void Promise.all([kv.get(REMEMBER_KEY), kv.get(REMEMBERED_EMAIL_KEY)])
+      .then(([r, e]) => {
+        if (r === 'off') setRemember(false);
+        if (e) setEmail((cur) => cur || e);
+      })
+      .catch(() => undefined);
+  }, []);
+  // While the keyboard is open the big welcome folds away, so the form (and the password) stay in sight.
+  const keyboardOpen = useKeyboardTop() !== null;
+  const t = useTheme();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -81,7 +97,7 @@ export default function Login() {
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) errs.email = 'Enter your work email';
     if (!password) errs.password = 'Enter your password';
     if (Object.keys(errs).length) return setFieldErrors(errs);
-    void run(() => signIn(email.trim().toLowerCase(), password, workspace.trim() || undefined));
+    void run(() => signIn(email.trim().toLowerCase(), password, workspace.trim() || undefined, remember));
   };
 
   /** Any of the forgot-password calls: shows the API's own message, or a plain one when offline. */
@@ -133,10 +149,13 @@ export default function Login() {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Screen>
-        <WelcomeHero scene={scene} onChoose={step ? undefined : setScene} world={signInWorld(scene, look.mode, look.palette)} />
-        <SignInThemeBar scene={scene} mode={look.mode} palette={look.palette} onMode={(mode) => changeLook({ mode })} onPalette={(palette) => changeLook({ palette })} />
+      <Screen testID="login-screen">
+        {!keyboardOpen && (
+          <>
+            <WelcomeHero scene={scene} onChoose={step ? undefined : setScene} world={signInWorld(scene, look.mode, look.palette)} />
+            <SignInThemeBar scene={scene} mode={look.mode} palette={look.palette} onMode={(mode) => changeLook({ mode })} onPalette={(palette) => changeLook({ palette })} />
+          </>
+        )}
         <SignInGreeting scene={scene} />
         {notice && <Notice tone="warn">{notice}</Notice>}
         {!secureStorageAvailable && (
@@ -182,6 +201,21 @@ export default function Login() {
               <Field label="Work email" value={email} onChangeText={setEmail} autoCapitalize="none" autoComplete="email" keyboardType="email-address" textContentType="username" error={fieldErrors.email} check={emailCheck} testID="login-email" />
               <Field label="Password" value={password} onChangeText={(v) => { setPassword(v); if (verdict === 'bad') setVerdict(null); }} secureTextEntry autoComplete="current-password" textContentType="password" error={fieldErrors.password} onSubmitEditing={submitPassword} check={verdict} testID="login-password" />
               <Field label="Workspace (optional)" help="field.workspace" value={workspace} onChangeText={setWorkspace} autoCapitalize="none" hint="Only needed if your account is in more than one workspace." error={fieldErrors.tenantSlug} />
+              <Pressable
+                testID="remember-me"
+                accessibilityRole="switch"
+                accessibilityLabel="Remember me"
+                accessibilityState={{ checked: remember }}
+                aria-checked={remember}
+                onPress={() => setRemember((v) => !v)}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 14, backgroundColor: alpha(t.accent, remember ? 0.1 : 0.04), borderWidth: 1, borderColor: alpha(t.accent, remember ? 0.35 : 0.15) }}
+              >
+                <Switch value={remember} onValueChange={setRemember} trackColor={{ true: t.accent, false: t.border }} thumbColor="#ffffff" accessibilityElementsHidden importantForAccessibility="no" testID="remember-me-switch" />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text weight="700">Remember me</Text>
+                  <Text muted size={13}>{remember ? 'Stay signed in on this phone. No password next time.' : 'Sign out when the app is closed.'}</Text>
+                </View>
+              </Pressable>
               <Button title="Sign in" onPress={submitPassword} busy={busy} />
               <Button title="Forgot password?" kind="secondary" onPress={() => { setForgot('email'); setError(null); setInfo(null); setFieldErrors({}); }} testID="forgot-start" />
               <Button title="Sign in with single sign-on" kind="secondary" onPress={() => { setSso(true); setError(null); }} testID="sso-start" />
@@ -222,6 +256,5 @@ export default function Login() {
           )}
         </Card>
       </Screen>
-    </KeyboardAvoidingView>
   );
 }

@@ -1,10 +1,10 @@
+import { HeaderActions } from './header-actions';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { ScaledText as RNText } from './scaled';
 import { type HelpKey, MOBILE_HELP } from '../lib/help';
 import { useAppearanceTheme } from '../lib/appearance';
 import { alpha } from '../lib/theme';
-import { ThemeSwitch } from './theme-switch';
 
 export type HelpKind = 'screen' | 'section' | 'field';
 
@@ -89,11 +89,13 @@ export function HelpTip({ help, custom, kind = 'section', testID }: { help?: Hel
  * Screen options that put the screen's "i" icon in the header, for Stack and Tabs screens. The main tabs also carry
  * the Light / Dark / Multicolor switch (1 December 2026).
  */
-export function screenHelp(help: HelpKey, opts: { theme?: boolean } = {}) {
+export function screenHelp(help: HelpKey, opts: { theme?: boolean; /** Search and the bell (main screens). */ actions?: boolean } = {}) {
   return {
     headerRight: () => (
-      <View style={{ marginRight: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        {opts.theme && <ThemeSwitch />}
+      <View style={{ marginRight: 10, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        {/* Light / Dark / Multicolor and every colour theme sit behind one palette button (4 December 2026), so the
+            header has room for the screen's name on the narrowest phones. */}
+        {(opts.actions || opts.theme) && <HeaderActions colours={!!opts.theme} search={!!opts.actions} />}
         <HelpTip help={help} kind="screen" />
       </View>
     ),
