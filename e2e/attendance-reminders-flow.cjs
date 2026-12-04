@@ -115,7 +115,13 @@ const istToday = () => istNow().toISOString().slice(0, 10);
     if (!types.some((x) => x.kind === 'comp_off')) await must(ownerT, 'POST', '/leave/types', { code: 'CO', name: 'Compensatory Off', kind: 'comp_off' });
     let sunday = plus(istToday(), -1);
     while (new Date(`${sunday}T00:00:00Z`).getUTCDay() !== 0) sunday = plus(sunday, -1);
-    for (const [time, direction] of [['10:00', 'in'], ['17:30', 'out']]) {
+    // Neha's timing (set up below) starts 5 minutes before now and her day's punches count from 30 minutes before
+    // it, so the Sunday check-in is put after the start: a fixed 10:00 fell into Saturday when the run was after 10:30.
+    const minute = istNow().getUTCHours() * 60 + istNow().getUTCMinutes();
+    const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    const startAt = Math.max(0, minute - 5);
+    const sundayIn = Math.min(startAt + 5, 1430);
+    for (const [time, direction] of [[hhmm(sundayIn), 'in'], [hhmm(Math.min(sundayIn + 300, 1438)), 'out']]) {
       await db.collection('attendance_events').insertOne({
         _id: crypto.randomUUID(), tenant_id: tenant._id, employee_id: nehaId, source: 'import', source_event_id: `e2e-${crypto.randomUUID()}`, captured_at: new Date(`${sunday}T${time}:00+05:30`),
         direction, arrived_after_lock: false, received_at: new Date(), risk_flags: [],
@@ -129,9 +135,6 @@ const istToday = () => istNow().toISOString().slice(0, 10);
 
     // Setup for item 16 / issue #139: a timing for Neha that started 5 minutes ago, so the reminder is due now (it
     // shows only in the first 30 minutes of the shift).
-    const minute = istNow().getUTCHours() * 60 + istNow().getUTCMinutes();
-    const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-    const startAt = Math.max(0, minute - 5);
     const shift = await must(ownerT, 'POST', '/shifts/templates', { code: `AD${crypto.randomUUID().slice(0, 4).toUpperCase()}`, name: 'Just started', startTime: hhmm(startAt), endTime: hhmm(Math.min(1439, startAt + 300)), graceLateMinutes: 0 });
     await db.collection('employees').updateOne({ _id: nehaId }, { $set: { default_shift_id: shift.id } });
     await db.collection('attendance_policies').updateMany({ tenant_id: tenant._id }, { $set: { early_window_minutes: 30 } });
