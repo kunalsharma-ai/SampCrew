@@ -110,12 +110,23 @@ const istToday = () => istNow().toISOString().slice(0, 10);
     expect(row && row.totals.present === 0, `the register counts the new hire present: ${JSON.stringify(row?.totals)}`);
     ok(`a person added today without a check-in is ${freshDay?.status ?? 'not counted'}, with 0 present days in the register`);
 
+    // Setup for item 16 / issue #139: a timing for Neha that started 5 minutes ago, so the reminder is due now (it
+    // shows only in the first 30 minutes of the shift). Made before the Sunday check-in below, which is placed inside
+    // this timing: a comp-off request recomputes that day with her current timing, and a punch outside its window
+    // (10:00 against a timing from 15:08, for example) is not counted, so the flow failed in the afternoon.
+    const minute = istNow().getUTCHours() * 60 + istNow().getUTCMinutes();
+    const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    const startAt = Math.max(0, minute - 5);
+    const shift = await must(ownerT, 'POST', '/shifts/templates', { code: `AD${crypto.randomUUID().slice(0, 4).toUpperCase()}`, name: 'Just started', startTime: hhmm(startAt), endTime: hhmm(Math.min(1439, startAt + 300)), graceLateMinutes: 0 });
+    await db.collection('employees').updateOne({ _id: nehaId }, { $set: { default_shift_id: shift.id } });
+    await db.collection('attendance_policies').updateMany({ tenant_id: tenant._id }, { $set: { early_window_minutes: 30 } });
+
     // 2. Setup for item 12: a Compensatory Off leave type, and a check-in by Neha last Sunday (her weekly off).
     const types = await must(ownerT, 'GET', '/leave/types');
     if (!types.some((x) => x.kind === 'comp_off')) await must(ownerT, 'POST', '/leave/types', { code: 'CO', name: 'Compensatory Off', kind: 'comp_off' });
     let sunday = plus(istToday(), -1);
     while (new Date(`${sunday}T00:00:00Z`).getUTCDay() !== 0) sunday = plus(sunday, -1);
-    for (const [time, direction] of [['10:00', 'in'], ['17:30', 'out']]) {
+    for (const [time, direction] of [[hhmm(Math.min(1380, startAt + 30)), 'in'], [hhmm(Math.min(1439, startAt + 270)), 'out']]) {
       await db.collection('attendance_events').insertOne({
         _id: crypto.randomUUID(), tenant_id: tenant._id, employee_id: nehaId, source: 'import', source_event_id: `e2e-${crypto.randomUUID()}`, captured_at: new Date(`${sunday}T${time}:00+05:30`),
         direction, arrived_after_lock: false, received_at: new Date(), risk_flags: [],
@@ -127,14 +138,6 @@ const istToday = () => istNow().toISOString().slice(0, 10);
     const eligible = await must(nehaT, 'GET', '/leave/comp-off/eligible');
     expect(!sundayOff || eligible.days.some((d) => d.workDate === sunday), `last Sunday is not offered for comp-off: ${JSON.stringify(eligible)}`);
 
-    // Setup for item 16 / issue #139: a timing for Neha that started 5 minutes ago, so the reminder is due now (it
-    // shows only in the first 30 minutes of the shift).
-    const minute = istNow().getUTCHours() * 60 + istNow().getUTCMinutes();
-    const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-    const startAt = Math.max(0, minute - 5);
-    const shift = await must(ownerT, 'POST', '/shifts/templates', { code: `AD${crypto.randomUUID().slice(0, 4).toUpperCase()}`, name: 'Just started', startTime: hhmm(startAt), endTime: hhmm(Math.min(1439, startAt + 300)), graceLateMinutes: 0 });
-    await db.collection('employees').updateOne({ _id: nehaId }, { $set: { default_shift_id: shift.id } });
-    await db.collection('attendance_policies').updateMany({ tenant_id: tenant._id }, { $set: { early_window_minutes: 30 } });
     const reminder = (await must(nehaT, 'GET', '/attendance/check-in-reminder')).reminder;
     const today = await must(nehaT, 'GET', '/attendance/today');
     // The flow takes a few minutes: only when the 30 minutes will not run out meanwhile, and not near midnight.
