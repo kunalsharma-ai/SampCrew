@@ -7,7 +7,7 @@ import { recordMobileUsage, requireMobileRoute } from '../entitlements/mobile-ac
 import type { Request } from 'express';
 import { AuditService } from '../audit/audit.service';
 import { AuthzService, routeSwitchedOff } from '../authz/authz.service';
-import { ALLOW_PENDING_PASSWORD_KEY, ALLOW_WHEN_LOCKED_KEY, ALLOW_WITHOUT_MFA_KEY, FEATURE_KEY, PERMISSION_KEY, PUBLIC_KEY, REALM_KEY } from '../authz/decorators';
+import { ALLOW_PENDING_PASSWORD_KEY, ALLOW_WHEN_LOCKED_KEY, ALLOW_WITHOUT_MFA_KEY, COOKIE_AUTH_KEY, FEATURE_KEY, PERMISSION_KEY, PUBLIC_KEY, REALM_KEY } from '../authz/decorators';
 import { requestContext } from '../context/request-context';
 import { MongoService as DatabaseService } from '../database/mongo.service';
 import { EntitlementsService } from '../entitlements/entitlements.service';
@@ -73,7 +73,9 @@ export class AuthGuard implements CanActivate {
     if (this.meta<boolean>(PUBLIC_KEY, ctx)) return true;
     const req = ctx.switchToHttp().getRequest<Request>();
     const header = req.headers.authorization;
-    const token = header?.startsWith('Bearer ') ? header.slice(7) : undefined;
+    const bearer = header?.startsWith('Bearer ') ? header.slice(7) : undefined;
+    // Read-only streams may sign in from cookies instead (an EventSource sends no headers, only cookies).
+    const token = bearer ?? (req.method === 'GET' && this.meta<boolean>(COOKIE_AUTH_KEY, ctx) ? cookieToken(req.headers.cookie) : undefined);
     if (!token) throw Errors.unauthorized();
     const allowWithoutMfa = this.meta<boolean>(ALLOW_WITHOUT_MFA_KEY, ctx) ?? false;
 
@@ -303,4 +305,27 @@ export class AuthGuard implements CanActivate {
 /** The request path after /api/v1/. */
 function apiPath(req: Request) {
   return (req.path ?? '').replace(/^.*?\/api\/v\d+\//, '');
+}
+
+/**
+ * The access token in a Cookie header: "authorization=Bearer <token>" (the Bearer word optional), else the Web
+ * Portal's own crew_at cookie.
+ */
+export function cookieToken(header: string | undefined): string | undefined {
+  if (!header) return undefined;
+  const jar = new Map<string, string>();
+  for (const part of header.split(';')) {
+    const i = part.indexOf('=');
+    if (i < 0) continue;
+    const name = part.slice(0, i).trim().toLowerCase();
+    let value = part.slice(i + 1).trim().replace(/^"(.*)"$/, '$1');
+    try {
+      value = decodeURIComponent(value);
+    } catch {
+      // Not encoded: used as it is.
+    }
+    if (value && !jar.has(name)) jar.set(name, value);
+  }
+  const auth = jar.get('authorization')?.replace(/^Bearer\s+/i, '').trim();
+  return auth || jar.get('crew_at') || undefined;
 }

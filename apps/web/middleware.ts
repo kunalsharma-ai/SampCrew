@@ -58,6 +58,9 @@ async function gate(req: NextRequest) {
 
   const access = req.cookies.get(ACCESS)?.value;
   const refresh = req.cookies.get(REFRESH)?.value;
+  // The server clock stream answers 401 itself (an EventSource cannot follow a sign-in page), and may also be opened
+  // with an "authorization=Bearer <token>" cookie instead of the portal's session.
+  if (pathname === '/api/v1/events' && !refresh && !access) return NextResponse.next({ request: { headers: req.headers } });
   if (!refresh && !access) return NextResponse.redirect(new URL(`/login?next=${encodeURIComponent(pathname)}`, req.url));
   if (!expiresSoon(access) || !refresh) return NextResponse.next({ request: { headers: req.headers } });
 
