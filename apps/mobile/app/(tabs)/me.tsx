@@ -1,7 +1,8 @@
 import { buildTheme, DEFAULT_APPEARANCE, designLevelOf, presetChoices, THEME_TEMPLATES, workspaceLevelLabel } from '@crew/contracts';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, View } from 'react-native';
+import { Platform, Pressable, Switch, View } from 'react-native';
+import { loadSoundSetting, playSound, setSoundsEnabled, soundsEnabled } from '../../src/lib/sounds';
 import { ApiError } from '../../src/lib/api';
 import { useAppearance } from '../../src/lib/appearance';
 import { biometricEnabled, biometricSupport, type BiometricSupport, setBiometric } from '../../src/lib/biometric';
@@ -183,6 +184,7 @@ export default function Me() {
       </Card>
 
       <AppearanceCard onMessage={setMsg} />
+      <SoundsCard />
 
       <Button title="Sign out" kind="danger" onPress={signOut} testID="sign-out" />
     </Screen>
@@ -286,6 +288,36 @@ function AppearanceCard({ onMessage }: { onMessage: (m: { tone: 'ok' | 'warn' | 
           );
         })}
       </View>
+    </Card>
+  );
+}
+
+/** Sound effects for check in, check out, breaks and notifications (4 December 2026), on unless turned off here. */
+function SoundsCard() {
+  const [on, setOn] = useState(soundsEnabled());
+  useEffect(() => {
+    void loadSoundSetting().then(setOn);
+  }, []);
+  const change = async (v: boolean) => {
+    setOn(v);
+    await setSoundsEnabled(v);
+    if (v) playSound('check_in');
+  };
+  return (
+    <Card testID="sounds">
+      <CardTitle>Sounds</CardTitle>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text weight="600">Sound effects</Text>
+          <Text size={13} muted>A short sound when you check in, check out, start or end a break, and for each new notification. Your phone&apos;s silent switch still applies.</Text>
+        </View>
+        <Switch testID="sounds-switch" value={on} onValueChange={(v) => void change(v)} accessibilityLabel="Sound effects" />
+      </Row>
+      <Row style={{ flexWrap: 'wrap' }}>
+        {([['check_in', 'Check in'], ['check_out', 'Check out'], ['break_start', 'Break'], ['notify', 'Notification']] as const).map(([k, label]) => (
+          <Button key={k} title={`▶ ${label}`} kind="secondary" onPress={() => playSound(k)} disabled={!on} testID={`sound-try-${k}`} />
+        ))}
+      </Row>
     </Card>
   );
 }

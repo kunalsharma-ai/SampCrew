@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect } from 'expo-router';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Image, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, type TextInputProps, type TextStyle, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Image, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, type TextInputProps, type TextStyle, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { ScaledText as RNText, ScaledTextInput as TextInput } from './scaled';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError, lastChange } from '../lib/api';
@@ -161,10 +161,16 @@ export function Screen({ children, onRefresh, refreshing = false, testID, header
 
 export function Card({ children, style, testID }: { children: ReactNode; style?: ViewStyle; testID?: string }) {
   const t = useTheme();
+  // Every card fades up softly when it first appears (only opacity and a small slide: the layout never waits).
+  const enter = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(enter, { toValue: 1, duration: 380, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }).start();
+  }, [enter]);
   return (
-    <View
+    <Animated.View
       testID={testID}
       style={[
+        { opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] },
         t.neon
           ? [{ backgroundColor: t.glass, borderRadius: t.radius, borderWidth: 1, borderColor: alpha(t.accent, 0.14), padding: 16, gap: 10 }, glow(t.glow[0], t.mode === 'dark' ? 0.5 : 0.28, 16, 36)]
           : { backgroundColor: t.card, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: t.border, padding: 14, gap: 8 },
@@ -172,7 +178,7 @@ export function Card({ children, style, testID }: { children: ReactNode; style?:
       ]}
     >
       {children}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -251,7 +257,7 @@ export function Tile({ value, label, hint, tone, color, icon, onPress, testID }:
   ];
   if (!onPress) return <View testID={testID} style={style}>{body}</View>;
   return (
-    <Pressable testID={testID} accessibilityRole="link" onPress={onPress} style={({ pressed }) => [...style, { opacity: pressed ? 0.85 : 1 }]}>
+    <Pressable testID={testID} accessibilityRole="link" onPress={onPress} style={({ pressed }) => [...style, { opacity: pressed ? 0.9 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
       {body}
     </Pressable>
   );
@@ -368,7 +374,8 @@ export function Button({ title, onPress, kind = 'primary', disabled, busy, testI
           minHeight: 46,
           alignItems: 'center' as const,
           justifyContent: 'center' as const,
-          opacity: off ? 0.5 : pressed ? 0.8 : 1,
+          opacity: off ? 0.5 : pressed ? 0.85 : 1,
+          transform: [{ scale: pressed && !off ? 0.97 : 1 }],
         },
         t.neon && kind === 'primary' ? { ...gradient(`linear-gradient(120deg, ${t.gradient[0]}, ${t.gradient[1]})`, t.accent), ...(off ? {} : glow(t.accent, 0.6, 8, 22)) } : null,
         t.neon && kind === 'danger' && !off ? glow(t.danger, 0.45, 8, 20) : null,

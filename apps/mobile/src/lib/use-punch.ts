@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { fmt } from '../ui';
 import type { PunchResult } from '../ui/punch-card';
 import { useSession } from './session';
+import { playSound, punchSound } from './sounds';
 
 type Fix = { latitude: number; longitude: number; accuracyM?: number; mockLocation: boolean } | null;
 export type LocationStatus = 'ok' | 'denied' | 'unavailable' | 'timeout';
@@ -42,6 +43,8 @@ export function usePunch({ timeZone, reload }: { timeZone?: string; reload: () =
   const [busy, setBusy] = useState(false);
   const [pressed, setPressed] = useState<{ kind: 'work' | 'break'; direction: 'in' | 'out' } | null>(null);
   const [result, setResult] = useState<PunchResult>(null);
+  /** Goes up with each recorded punch (and says which), so the card can celebrate it. */
+  const [done, setDone] = useState<{ n: number; kind: 'work' | 'break'; direction: 'in' | 'out' } | null>(null);
 
   const run = useCallback(async (kind: 'work' | 'break', direction: 'in' | 'out') => {
     if (busy) return;
@@ -58,22 +61,29 @@ export function usePunch({ timeZone, reload }: { timeZone?: string; reload: () =
       if (out.refused.length) {
         const r = out.refused[out.refused.length - 1]!;
         setResult({ tone: 'danger', text: `Not recorded: ${r.message}` });
+        playSound('error');
       } else if (out.accepted || out.duplicates) {
         const what = kind === 'break' ? (direction === 'out' ? 'Break started' : 'Break ended') : direction === 'in' ? 'Checked in' : 'Checked out';
         setResult({ tone: 'ok', text: `${what} at ${at}.${note ? ` ${note}` : ''}` });
+        // Each punch has its own sound (4 December 2026): a rising chime in, a falling one out, soft ones for breaks.
+        playSound(punchSound(kind, direction));
+        setDone((d) => ({ n: (d?.n ?? 0) + 1, kind, direction }));
       } else {
         setResult({ tone: 'warn', text: `Saved on this phone at ${at}. It will be sent when you are back online.` });
+        playSound(punchSound(kind, direction));
+        setDone((d) => ({ n: (d?.n ?? 0) + 1, kind, direction }));
       }
       setPressed(null);
       setBusy(false);
       await reload();
     } catch (e) {
       setResult({ tone: 'danger', text: e instanceof Error ? e.message : 'Could not record the punch. Please try again.' });
+      playSound('error');
     } finally {
       setPressed(null);
       setBusy(false);
     }
   }, [busy, punch, reload, timeZone]);
 
-  return { busy, pressed, result, run, setResult };
+  return { busy, pressed, result, run, setResult, done };
 }
