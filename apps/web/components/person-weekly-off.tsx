@@ -22,7 +22,7 @@ export function PersonWeeklyOffCard({ view, self = false }: { view: PersonWeekly
       <CardHeader
         title={self ? 'Your weekly off' : 'Weekly off'}
         description={view.own ? `Own weekly off since ${dateText(view.own.effectiveFrom)}${view.own.setBy ? `, set by ${view.own.setBy}` : ''}. Without it: ${view.defaultDescription}.` : `Follows ${SOURCE[view.defaultSource]}.`}
-        action={view.canEdit ? <Button size="sm" variant="secondary" onClick={() => setEditing(true)} data-testid="edit-person-weekly-off"><Pencil className="size-3.5" /> Change</Button> : <Badge tone={view.own ? 'info' : 'neutral'}>{view.own ? 'Own weekly off' : 'Default'}</Badge>}
+        action={view.canEdit ? <Button size="sm" variant="secondary" onClick={() => setEditing(true)} data-testid="edit-person-weekly-off"><Pencil className="size-3.5" /> Change weekly off</Button> : <Badge tone={view.own ? 'info' : 'neutral'}>{view.own ? 'Own weekly off' : 'Default'}</Badge>}
       />
       <CardBody>
         <p className="text-lg font-bold text-fg" data-testid="person-weekly-off-days">{view.description}</p>
