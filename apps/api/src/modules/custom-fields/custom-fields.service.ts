@@ -146,7 +146,7 @@ export class CustomFieldsService {
       if (!includeArchived || !manage) filter.archived_at = null;
       const reach = fieldReach(await this.authz.subject(tx));
       const rows = (await withListOptions(tx, await tx.collection('custom_fields').find(filter, { sort: { entity: 1, position: 1, created_at: 1 } }))).filter((r) => !r.hr_workspace_id || !reach || reach.has(r.hr_workspace_id));
-      const usage = manage ? new Map((await tx.collection('custom_field_values').aggregate<{ _id: string; n: number }>([{ $match: { field_id: { $in: rows.map((r) => r.id) }, value: { $ne: null } } }, { $group: { _id: '$field_id', n: { $sum: 1 } } }])).map((x) => [x._id, x.n])) : new Map();
+      const usage = manage ? new Map((await tx.collection('custom_field_values').aggregate<{ id: string; n: number }>([{ $match: { field_id: { $in: rows.map((r) => r.id) }, value: { $ne: null } } }, { $group: { _id: '$field_id', n: { $sum: 1 } } }])).map((x) => [x.id, x.n])) : new Map();
       const info = await fieldInfoOf(tx, rows);
       return rows.map((r) => ({ ...definitionView(r), info: info(r), ...(manage ? { valueCount: usage.get(r.id) ?? 0 } : {}) }));
     });
@@ -298,18 +298,29 @@ export class CustomFieldsService {
     });
   }
 
-  /** Deletes a field that never held a value. Fields with values must be archived, so no history is lost. */
-  async remove(id: string) {
+  /**
+   * Deletes a field. A field that never held a value is removed outright; one that holds answers on records is
+   * archived instead (off every form, answers kept, can be brought back), so Delete always goes through and no history
+   * is lost (Kunal, 4 December 2026: the old "Archive it instead" refusal left HR with nothing to press).
+   */
+  async remove(id: string): Promise<{ archived: boolean; valuesKept: number }> {
     return this.db.tenant(async (tx) => {
       await this.requireSuper(tx, this.entityOf(id));
       const f = await tx.collection('custom_fields').findOne({ id });
       if (!f) throw Errors.notFound('Field');
       await this.ownField(tx, f);
       const used = await tx.collection('custom_field_values').count({ field_id: id, value: { $ne: null } });
-      if (used || (await tx.collection('custom_field_files').exists({ field_id: id }))) throw Errors.conflict('field_in_use', `${used} record${used === 1 ? ' holds' : 's hold'} a value in this field. Archive it instead: it disappears from forms and the values are kept.`);
+      if (used || (await tx.collection('custom_field_files').exists({ field_id: id }))) {
+        if (!f.archived_at) {
+          await tx.collection('custom_fields').updateOne({ id }, { $set: { archived_at: new Date(), required: false, updated_by_membership_id: actorMembership() } });
+          await this.audit.record(tx, { action: 'custom_field.archived', resourceType: 'custom_field', resourceId: id, changes: { key: f.key, label: f.label, entity: f.entity }, metadata: { via: 'delete', valuesKept: used } });
+        }
+        return { archived: true, valuesKept: used };
+      }
       await tx.collection('custom_field_values').delete({ field_id: id });
       await tx.collection('custom_fields').deleteOne({ id });
       await this.audit.record(tx, { action: 'custom_field.deleted', resourceType: 'custom_field', resourceId: id, changes: { before: definitionView(f) } });
+      return { archived: false, valuesKept: 0 };
     });
   }
 

@@ -15907,12 +15907,10 @@
                     ]
                   },
                   "required": {
-                    "default": false,
                     "type": "boolean"
                   },
                   "defaultValue": {},
                   "options": {
-                    "default": [],
                     "maxItems": 200,
                     "type": "array",
                     "items": {
@@ -15951,7 +15949,6 @@
                     ]
                   },
                   "enabled": {
-                    "default": true,
                     "type": "boolean"
                   },
                   "viewRoles": {
@@ -15971,22 +15968,18 @@
                     }
                   },
                   "employeeEditable": {
-                    "default": false,
                     "type": "boolean"
                   },
                   "searchable": {
-                    "default": false,
                     "type": "boolean"
                   },
                   "importable": {
-                    "default": true,
                     "type": "boolean"
                   },
                   "showOnAdd": {
                     "type": "boolean"
                   },
                   "config": {
-                    "default": {},
                     "type": "object",
                     "properties": {
                       "min": {
@@ -16080,7 +16073,7 @@
         "tags": [
           "CustomFields"
         ],
-        "summary": "Delete a field that never held a value (others are archived instead)",
+        "summary": "Delete a field: removed when it never held a value, archived (answers kept, can be brought back) when it did",
         "description": "Requires permission `fields:manage`.",
         "operationId": "CustomFields_remove",
         "security": [
