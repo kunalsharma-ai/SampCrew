@@ -19,6 +19,9 @@ import { type DeviceOption, EnrolmentRows, type ShiftOption } from './[id]/profi
 import { breakupError, DeliveryChoice, ReviewCard, SalaryBreakupEditor, WorkWeekPicker } from './hire-parts';
 import { completeHireAction, createDepartmentAction, createLocationAction, createShiftAction, type DraftData, duplicateCheckAction, nextEmployeeCodeAction, saveHireDraftAction } from './actions';
 import type { HireDone } from './employees-view';
+import type { OfferTemplateView } from '@crew/contracts';
+import { updateOfferLetterAction } from './offer-letters/actions';
+import { HireOfferLetter } from './offer-letters/hire-offer-letter';
 
 export interface EmployeeDraft { id: string; step: number; data: DraftData; updatedAt: string }
 /** A leave policy that keeps a balance, for an existing employee's opening balances. */
@@ -85,6 +88,8 @@ interface Props {
   canPay: boolean;
   canDocs: boolean;
   shifts: ShiftOption[] | null;
+  /** The weekdays the company gives off every week, and its weekly off in words (the Saturday / Sunday WO switches). */
+  companyWeeklyOff?: { days: number[]; description: string } | null;
   devices: DeviceOption[] | null;
   canManageOrg: boolean;
   canAttendance: boolean;
@@ -115,6 +120,10 @@ interface Props {
   canImport?: boolean;
   /** The company's salary components and pay days (Compensation); null hides the breakup. */
   salary?: CompensationSettings | null;
+  /** Offer letter templates (3 December 2026), when this person may make offer letters; null hides the offer letter. */
+  offerTemplates?: OfferTemplateView[] | null;
+  /** The company's name, for the offer letter when the legal entity has no legal name. */
+  companyName?: string;
 }
 
 const str = (v: unknown) => (v === null || v === undefined ? '' : String(v));
@@ -159,6 +168,8 @@ export function HireWizard(p: Props) {
   const [nextCode, setNextCode] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const idem = useRef(crypto.randomUUID());
+  // The offer letter made on the Review step, linked to the employee once the hire completes.
+  const offerLetterId = useRef<string | null>(null);
 
   // Each time the wizard opens: a fresh hire, or the chosen draft.
   useEffect(() => {
@@ -190,6 +201,7 @@ export function HireWizard(p: Props) {
     setMatches(null);
     setCheckedKey(null);
     setNextCode(null);
+    offerLetterId.current = null;
     void nextEmployeeCodeAction().then((r) => { if (r.ok && r.data) setNextCode(r.data.code); });
     idem.current = crypto.randomUUID();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -496,6 +508,8 @@ export function HireWizard(p: Props) {
         return;
       }
       const { employeeId, inviteUrl, warnings, login, invitation } = r.data;
+      // The offer letter made while adding them now belongs to the new employee.
+      if (offerLetterId.current) await updateOfferLetterAction(offerLetterId.current, { employeeId }, 'Offer letter linked to the employee.');
       p.onClose();
       // With an invitation sent, a temporary password to hand over, or something left to finish, stay here; otherwise open the new profile.
       if (inviteUrl || login || invitation || warnings.length) { p.onDone({ inviteUrl, warnings, name, login, invitation, employeeId }); router.refresh(); }
@@ -992,7 +1006,7 @@ export function HireWizard(p: Props) {
                 {shifts && addInline('shift')}
               </>
             )}
-            <WorkWeekPicker arrangement={arrangement} workingDays={workingDays} homeDays={homeDays} error={errors.schedule}
+            <WorkWeekPicker arrangement={arrangement} workingDays={workingDays} homeDays={homeDays} error={errors.schedule} companyOff={p.companyWeeklyOff?.days ?? null} companyLabel={p.companyWeeklyOff?.description ?? null}
               onChange={(x) => { set('arrangement', x.arrangement); set('workingDays', JSON.stringify(x.workingDays)); set('homeDays', JSON.stringify(x.homeDays)); setErrors((e) => ({ ...e, schedule: '' })); }} />
             {p.canAttendance && (p.devices ? (
               <>
@@ -1070,6 +1084,20 @@ export function HireWizard(p: Props) {
               ['Workspace access', loginMode !== 'none' ? (LEVEL_OPTIONS.find((l) => l.value === access.level)?.label ?? 'Employee Workspace') : null],
               ['SampCrew login', loginMode === 'welcome' ? `Invitation with a temporary password, sign-in ${str(v.workEmail) || '(work email)'}` : 'Not invited yet'],
             ]} />
+            {p.offerTemplates && p.offerTemplates.length > 0 && (
+              <HireOfferLetter templates={p.offerTemplates} hireDraftId={draftId} currency={salary.currency} onLetter={(id) => { offerLetterId.current = id; }} prefill={{
+                letter_date: today, employee_name: name, first_name: str(v.firstName).trim(),
+                address: [str(v.address), str(v.city), str(v.state), str(v.country)].map((x) => x.trim()).filter(Boolean).join(', '),
+                designation: designationMatch?.name ?? designationText, department: departmentText,
+                location: locations.find((l) => l.id === v.locationId)?.name ?? '', employment_type: TYPE_LABEL[str(v.employmentType)] ?? '',
+                date_of_joining: joining || today,
+                annual_ctc: hasSalary ? String(Math.round(salaryTotals.ctcAnnual / 100)) : str(v.annualCtc).replace(/[,\s]/g, ''),
+                probation_months: String(Number(v.probationMonths ?? 0)),
+                reporting_manager: managerPick.person ? legalOf(managerPick.person.id) : str(v.manager).trim(),
+                acceptance_by: addDays(today, 7),
+                company_name: p.entities.find((x) => x.id === entity)?.legalName || p.entities.find((x) => x.id === entity)?.name || p.companyName || '',
+              }} />
+            )}
             {extraFields.length > 0 && <ReviewCard title="More details" onEdit={() => setStep(0)} rows={extraFields.map((f) => [f.label, extraValues[f.key] === undefined || extraValues[f.key] === null || extraValues[f.key] === '' ? null : Array.isArray(extraValues[f.key]) ? (extraValues[f.key] as unknown[]).join(', ') : String(extraValues[f.key])])} />}
             {loginMode === 'welcome' && (
               <div className="rounded-xl border border-accent/30 bg-accent/5 p-4">

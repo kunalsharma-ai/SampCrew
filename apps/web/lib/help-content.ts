@@ -696,6 +696,12 @@ export const WEB_HELP: HelpContent = {
       how: 'Search or filter the list and open a person. Use Create employee to hire someone; it walks you through every step.',
       where: 'For HR and managers. What you see depends on your role’s scope.',
     },
+    '/employees/offer-letters': {
+      title: 'Offer letters',
+      what: 'Offer letters made from your templates while adding employees: drafts to finish, final letters, and the templates they start from.',
+      how: 'Open a letter to change its details or wording, save a draft, make it final, or download it as PDF or Word. Add or edit templates on Templates.',
+      where: 'For people who may add employees. Letters are also made on Add employee, Review step.',
+    },
     '/employees/[id]': {
       title: 'Employee profile',
       what: 'Everything about one employee: details, employment, job history, timeline, requests, documents, onboarding and their SampCrew login.',
@@ -1284,17 +1290,28 @@ export const WEB_HELP: HelpContent = {
       how: 'Change a default here; legal entities and locations can override time zone and currency.',
       where: 'For workspace owners.',
     },
-    '/settings/email': {
-      title: 'Email setup',
-      what: "Your company's own email server, so invitations, verification and password reset emails and notices reach people from your address.",
-      how: 'Fill in the SMTP server, port, user name, password and From address, save, then send a test email.',
-      where: 'Super Workspace. Without it, the server SAMPLEDGE set up is used; with neither, no email is sent.',
+    '/communication-settings': {
+      title: 'Communication Settings',
+      what: 'Every email connection in one place: SMTP for sending, IMAP for receiving, the accounts they make, which HR Workspace owns each, who may use it and how, health and activity.',
+      how: 'Press Connect an email account for the 8-step setup. Use the tabs to test, switch off, share, change permissions or read the activity log.',
+      where: 'Super Workspace. An HR Workspace sees only its own accounts, and only the parts the Super Workspace handed to it.',
     },
-    '/email-connections': {
-      title: 'Email connections',
-      what: "Every employee's work email from Add Employee, in one list, so their emails to HR and their reporting manager (such as approved-request emails) go out from their own mailbox.",
-      how: 'Find the person, type their email password (or app password) and press Connect. Green means connected; red says what is wrong and how to fix it. Test send proves it works.',
-      where: 'Super Workspace for everyone. An HR Workspace for its own people, once the Super Workspace switches it on here.',
+    '/communication-settings/connect': {
+      title: 'Connect an email account',
+      what: 'Eight short steps: provider, sign-in, sending (SMTP), receiving (IMAP), a live test, the HR Workspace that owns it, the people who may use it, and activate.',
+      how: 'Pick your provider and the server settings are filled in. Sign in with Google or Microsoft, or type the password or app password. Nothing is saved until both tests pass.',
+      where: 'Super Workspace, and HR Workspaces the Super Workspace allowed to connect accounts. Passwords are stored encrypted and never shown again.',
+    },
+    '/communication-settings/oauth': {
+      title: 'Finishing sign-in',
+      what: 'Google or Microsoft sent you back here after you signed in. SampCrew finishes the sign-in and returns you to the setup steps.',
+      how: 'Wait a moment. If it says sign-in failed, go back and try again, or check the sign-in app under Communication Settings.',
+    },
+    '/mail': {
+      title: 'Email',
+      what: 'The email accounts shared with you: inbox, sent, drafts and folders, with replies kept together as conversations.',
+      how: 'Pick the account at the top. Only the buttons you are allowed to use are shown; Read-Only accounts can be read but never changed.',
+      where: 'Everyone with an account shared with them in Communication Settings. New email arrives every few minutes, or press Sync now.',
     },
     '/settings/support': {
       title: 'Support access',
@@ -2147,6 +2164,23 @@ export const WEB_HELP: HelpContent = {
   },
 
   routes: {
+    '/communication-settings': {
+      sections: {
+        'Company sending account': { what: 'The SMTP connection that invitations, password resets and notices go out from when no personal account applies.', how: 'Make another SMTP connection the default on the SMTP tab to change it.' },
+        'Email traffic': { what: 'Emails sent and failed, and emails received, over the last 14 days across the accounts you can see.', how: 'A red day means some emails failed; the Activity tab says why.' },
+        'By provider': { what: 'How many accounts use each email provider, such as Gmail, Microsoft 365 or your own server.' },
+        'By workspace': { what: 'How many accounts each HR Workspace owns, and how many the Super Workspace keeps for itself.', how: 'Move an account on the Allocation tab.' },
+        'Needs attention': { what: 'Connections whose last test or sync failed, with the reason and when the next try is.', how: 'Fix the password or settings, then press Test again.' },
+        'SMTP connections': { what: 'The servers that send email. Each one is tested before it is saved; the default one sends company emails.', how: 'Add, edit, test, send a test email, switch on or off, make default or delete each one.' },
+        'IMAP connections': { what: 'The servers that receive email. Inbox and Sent are fetched every few minutes, and failures wait longer before the next try.', how: 'Press Sync now to fetch at once. Instant push (IMAP IDLE) is not available.' },
+        'Workspace allocation': { what: 'Which HR Workspace owns each email account. An HR Workspace sees only its own accounts, never another one.', how: 'Pick a new owner to move an account; its credentials stay where they are.' },
+        'What each HR Workspace may do': { what: 'What the Super Workspace hands each HR Workspace: SMTP, IMAP, connecting accounts, assigning people, changing permissions and viewing activity.', how: 'Switch each part on or off; it applies at once.' },
+        'Who may use each account': { what: 'Everyone an account is shared with and exactly what they may do. Read-Only blocks every change on the server too.', how: 'Pick a preset or tick single permissions, then Save. Remove takes access away at once.' },
+        'Connection health': { what: 'The state of every connection: last test, last sync, failures in a row and when the next try is.', how: 'Press Test to check one now.' },
+        'Activity log': { what: 'Every connection, test, sync, send, failure and permission change on the accounts you can see, newest first.' },
+        'Outgoing email queue': { what: 'Emails waiting to go out or that failed, with the account they use and the reason for a failure.' },
+      },
+    },
     '/salary': {
       sections: {
         'Salary structure': { what: 'The salary breakup from Add Employee in force now: each component a month, the gross and the CTC.', how: 'A revision from a date changes it for later months only.' },
@@ -2231,6 +2265,10 @@ export const WEB_HELP: HelpContent = {
     '/leave/manage': {
       sections: {
         'Leave rules by employment status': { what: 'For each leave type: whether people on probation may take it, and the days credited automatically on the day they are confirmed.', how: 'Prorate gives only the months left in the year. New joiners get no leave typed in at hire.' },
+        'Leave rules': { what: 'For each leave type: whether people on probation may take it (if not, leave they apply for then counts as unpaid), the days credited when they are confirmed, and how much of last year’s unused leave carries forward.', how: 'Carry forward: the percent of the days left, an optional most days, and whether people on probation get it. It runs on its own on 1 January from next year.' },
+        'Carry forward now': { what: 'Moves the share of last year’s unused days into the year you choose, as the leave rules say.', how: 'Press Preview to see who gets how many days, then Carry forward. Nobody is carried twice.' },
+        'Leave types waiting for your approval': { what: 'Leave types an HR Workspace created. Nobody can use them until you approve them.', how: 'Approve makes the type usable at once. Hold keeps it unusable and tells HR your reason.' },
+        'Your leave types waiting for the Super Workspace': { what: 'Leave types your HR Workspace created that the Super Workspace has not approved yet.', how: 'Change a type that is on hold to send it for approval again.' },
     'Your HR Workspaces': { what: 'The HR Workspaces you look after, with their people, leave types and applications.' },
     'By department': { what: 'Days credited and taken per department in the year.' },
       },
@@ -2542,10 +2580,17 @@ export const WEB_HELP: HelpContent = {
         Agency: { what: 'The agency doing this case and its private link.', how: 'Send the link to the agency. Switch it off if it should no longer have access.' },
       },
     },
+    '/employees/offer-letters': {
+      sections: {
+        Letters: { what: 'Every offer letter, newest change first, with the employee once they are added.', how: 'Open a letter by its number. Search by name or OL number.' },
+        Templates: { what: 'The wording new letters start from, with {{placeholders}} for the details.', how: 'Edit a template or add one; mark one as the default. Letters already made keep their own wording.' },
+      },
+    },
     '/employees/[id]': {
       sections: {
         'Page access': { what: 'The everyday pages this person\'s login opens, first chosen when they were registered.', how: 'Tick or untick and save; it applies at their next page load.' },
-        Compensation: { what: 'Their salary breakup: each component a month, the gross, CTC and take-home, when it started and the pay days. Seen by HR who add employees and by payroll.', how: 'Revise starts a new breakup from a date; earlier ones stay under Earlier revisions.' },
+        Compensation: { what: 'Their salary breakup: each component a month, the gross, CTC and take-home, when it started and the pay days. Seen by HR who add employees and by payroll.', how: 'Revise starts a new breakup from a date; earlier ones stay under Earlier revisions. Correct fixes amounts entered wrongly in place, with what was wrong.' },
+        'Employment details': { what: 'Their employee ID, joining date, employment type, grade, probation end and confirmation date, as recorded at hire or by an import.', how: 'HR chooses Edit to correct a value entered wrongly and says what was wrong; the change is kept in the audit trail.' },
         'Welcome email': { what: 'Each welcome email sent to this person, where it went and whether the mail server accepted it.', how: 'Send again sets a new temporary password, as long as they have not signed in with their own.' },
         'Record details': { what: 'The details kept only with the employee record: family, gate pass, work status, CTC figures and notes.', how: 'Fill them in and save; the completion score goes up as items are filled.' },
       },

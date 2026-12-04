@@ -15,6 +15,7 @@ import {
   type PersonOption,
   SALARY_FIELD_PREFIX,
   salaryBreakupInput,
+  type SalaryBreakupInput,
   type CompensationComponent,
   type CompensationSettingsInput,
   parseSheetDate,
@@ -47,7 +48,7 @@ import { placeOnHierarchy } from '../../org-hierarchy/hierarchy-sync';
 import { tagSetup } from '../../org-hierarchy/role-tags';
 import type { EmployeesService } from '../../employees/employees.service';
 import type { ProfileService } from '../../employees/profile.service';
-import { listValue } from './lists';
+import { freeListValue, listValue } from './lists';
 import { type Checked, type Doc, digits, type ImportAdapter, issue, lc, type ListNeed, type Lookups, type MappedRow, nameParts, phoneKey, sameInFile } from './types';
 
 interface Person { id: string; code: string; label: string; status: string; visible: boolean; workEmail: string | null; personalEmail: string | null; phone: string | null }
@@ -85,7 +86,7 @@ interface EmployeeLookups extends Lookups {
 
 /**
  * The Add Employee form's fields as an import row has them: a new person imported without a field the form asks for
- * (by default, or because the Super Workspace made it required) is flagged, and still imported.
+ * (because the Super Workspace made it required; the form's own defaults are not applied to imports) is flagged, and still imported.
  */
 const FORM_TO_ROW: Record<string, readonly string[]> = {
   lastName: ['lastName'], preferredName: ['preferredName'], dateOfBirth: ['dateOfBirth'], gender: ['gender'], phone: ['phone'], officePhone: ['officePhone'],
@@ -125,7 +126,7 @@ export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService
         ...(await (async () => { const t = await tagSetup(tx); return { tagCatalogue: t.catalogue, tagCatalogueOnly: t.settings.hrCatalogueOnly }; })()),
         isSuper: await isSuperWorkspace(tx, s.membershipId),
         emailDomains: await (async () => { const f = await employeeFormOf(tx); return f.enforceWorkEmailDomain && f.workEmailDomains.length ? f.workEmailDomains.map((d) => d.toLowerCase()) : null; })(),
-        requiredFields: resolveEmployeeForm(await employeeFormOf(tx)).filter((f) => f.required && f.visible && FORM_TO_ROW[f.key]).map((f) => ({ key: f.key, label: f.label })),
+        requiredFields: resolveEmployeeForm(await employeeFormOf(tx), { defaults: false }).filter((f) => f.required && f.visible && FORM_TO_ROW[f.key]).map((f) => ({ key: f.key, label: f.label })),
       };
       // Entities oldest first: the first one is the company's main legal entity.
       lk.entities.sort((a, b) => +new Date(a.created_at ?? 0) - +new Date(b.created_at ?? 0));
@@ -377,12 +378,14 @@ export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService
           if (!MONEY_TEXT.test(amount)) { warn(f, `${val} is not an amount: left out`, 'Use a monthly amount such as 25000 or 25000.50'); continue; }
           if (Number(amount) > 0) lines.push({ key: comp.key, label: comp.label, kind: comp.kind, monthly: amount });
         }
-        if (updating) warn(payCols[0]![0], 'Salaries are set only for new people: revise the salary on their profile');
-        else if (lines.length) {
+        // Updating someone already in SampCrew (3 December 2026): the salary in the file corrects the one starting on
+        // the same date (their current one when the file gives no date), or starts a new revision from its date.
+        if (lines.length) {
           const parsed = salaryBreakupInput.safeParse({ currency: lk.salary.currency, lines, effectiveFrom: salaryFrom ?? dateOfJoining ?? today(), payDayFrom: lk.salary.payDayFrom, payDayTo: lk.salary.payDayTo });
           if (!parsed.success) warn(payCols[0]![0], `${parsed.error.issues[0]?.message ?? 'The salary breakup is not complete'}: the salary is left out`, 'Set it on their profile');
           else if (dateOfJoining && parsed.data.effectiveFrom < dateOfJoining) compensation = { ...parsed.data, effectiveFrom: dateOfJoining };
           else compensation = parsed.data;
+          if (compensation && updating && !salaryFrom && !dateOfJoining) compensation = { ...compensation, fromCurrent: true };
           if (compensation) {
             const t = compensationTotals(compensation.lines as never);
             if (t.deductionsMonthly > t.grossMonthly) { warn(payCols[0]![0], 'Deductions are more than the gross salary: the salary is left out', 'Check the amounts, then set it on their profile'); compensation = undefined; }
@@ -401,13 +404,12 @@ export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService
       }
       if (assetIds.length && updating) warn('assetCodes', 'Assets are handed over only to new people: assign them from Assets');
 
-      // Education and skills from master data.
-      const qual = listValue(r, 'highestQualification', 'education', lk, c, needs);
+      // Education and skills: any value is kept (issue #134); a value in master data takes its spelling there.
+      const qual = freeListValue(r, 'highestQualification', 'education', lk, c, needs);
       const skills: string[] = [];
       for (const s of sheetList(v.skills ?? '')) {
-        const hit = listValue(r, 'skills', 'skill', lk, c, needs, s);
-        if (hit === 'new') skills.push(s);
-        else if (hit) skills.push(hit.label);
+        const hit = freeListValue(r, 'skills', 'skill', lk, c, needs, s);
+        if (hit && !skills.some((x) => x.toLowerCase() === hit.toLowerCase())) skills.push(hit);
       }
 
       // Profile sections (merged with what the record already has).
@@ -420,7 +422,7 @@ export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService
         if (missing.length || drop.has('emergencyPhone')) warn(v.emergencyName ? (v.emergencyRelationship ? 'emergencyPhone' : 'emergencyRelationship') : 'emergencyName', `The emergency contact needs a ${missing.length ? missing.join(' and ') : 'valid phone'}: left out`);
         else profile.emergency = { contacts: [{ name: v.emergencyName, relationship: v.emergencyRelationship, phone: v.emergencyPhone, email: null }] };
       }
-      if (qual) profile.education = { highestQualification: qual === 'new' ? v.highestQualification : qual.label };
+      if (qual) profile.education = { highestQualification: qual.slice(0, 120) };
       if (skills.length) profile.skills = { skills };
       if (v.addressLine1 && v.addressLine1.length > 200) { warn('addressLine1', 'The address is longer than 200 characters: the first 200 are kept'); profile.address.current.line1 = v.addressLine1.slice(0, 200); }
       if (v.postalCode && v.postalCode.length > 12) { warn('postalCode', 'The postal code is longer than 12 characters: left out'); delete profile.address.current.postalCode; }
@@ -576,6 +578,7 @@ export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService
           }
           await deps.profile.importSections(tx, id, profileParts);
           await w.saveCustom(tx, id, false);
+          if (d.compensation) await importSalary(tx, deps.employees, id, d.compensation as Doc, w.jobId);
           return { id, label: c.match!.label, action: 'updated' as const };
         });
       }
@@ -680,4 +683,23 @@ async function giveImportTags(tx: TenantTx, employeeId: string, tags: { label: s
   await tx.collection('employees').updateOne({ id: employeeId }, { $set: { role_tags: normaliseRoleTags(tags), role_tags_updated_at: new Date(), role_tags_updated_by: requestContext.tenantActor().membershipId } });
   if (newTags.length) await addTagsToCatalogue(tx, newTags, tags, lk);
   await placeOnHierarchy(tx, employeeId);
+}
+
+/**
+ * A salary in a file that updates someone (3 December 2026, Kunal: a salary entered wrongly must be correctable): the
+ * revision starting on the same date is corrected in place; with no date in the file, their current salary is; any
+ * other date starts a new revision.
+ */
+async function importSalary(tx: TenantTx, employees: EmployeesService, employeeId: string, comp: Doc, jobId: string) {
+  const { fromCurrent, ...input } = comp;
+  const pay = employees.compensation;
+  let on = input.effectiveFrom as string;
+  if (fromCurrent) {
+    const current = (await pay.historyIn(tx, employeeId)).current;
+    if (current) on = current.effectiveFrom;
+  }
+  const breakup = { ...input, effectiveFrom: on } as SalaryBreakupInput;
+  const existing = await pay.revisionOn(tx, employeeId, on);
+  if (existing) await pay.correctIn(tx, employeeId, existing.id as string, { ...breakup, note: `Corrected by data import #${jobId.slice(0, 8)}` });
+  else await pay.setIn(tx, employeeId, breakup);
 }

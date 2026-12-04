@@ -1,8 +1,9 @@
 import { type CustomFieldDefinition, EMPLOYEE_COLUMNS_CATALOGUE, EMPLOYEE_SORTS, type EmployeeFilterCounts, type EmployeeFilterDropdown, type EmployeeFiltersView, FILTER_OPTION_ID, pickedOption, type SavedView, type ViewState, type WorkspaceLimits, workspaceLimitMessage } from '@crew/contracts';
+import type { OfferTemplateView } from '@crew/contracts';
 import { Alert, PageHeader } from '@crew/ui';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import type { CompensationSettings, EmployeeFormSettings, RoleTagSetup } from '@crew/contracts';
+import type { CompensationSettings, EmployeeFormSettings, RoleTagSetup, WeeklyOffDay } from '@crew/contracts';
 import { load, loadOptional } from '@/lib/api';
 import type { AssignOptions } from '../onboarding-documents/types';
 import type { AssetList } from '../assets/types';
@@ -25,7 +26,7 @@ export const metadata: Metadata = { title: 'Employees' };
 
 const BULK_TYPES: string[] = ['short_text', 'number', 'decimal', 'date', 'dropdown', 'radio', 'yes_no', 'email', 'phone', 'url', 'currency'];
 const STATUSES = ['pre_boarding', 'probation', 'active', 'notice', 'exited'];
-type Search = { create?: string; q?: string; status?: string; departmentId?: string; staff?: string; dept?: string; level?: string; importId?: string; cursor?: string; sort?: string; dir?: string; cols?: string; density?: string; view?: string };
+type Search = { create?: string; import?: string; q?: string; status?: string; departmentId?: string; staff?: string; dept?: string; level?: string; importId?: string; cursor?: string; sort?: string; dir?: string; cols?: string; density?: string; view?: string };
 
 /** The table state lives in the address bar, so a view can be bookmarked, shared and restored after a reload. */
 function stateFrom(sp: Search): ViewState {
@@ -92,12 +93,16 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
     canHire && can(me, 'hierarchy:read') ? loadOptional<{ items: { id: string; name: string }[] }>('/hr-workspaces?status=active') : null,
     canHire ? loadOptional<WorkspaceLimits>('/workspace-limits') : null,
   ]);
+  // Offer letters on Add employee (3 December 2026): for whoever may add employees.
+  const offerTemplates = canHire ? await loadOptional<OfferTemplateView[]>('/offer-letters/templates') : null;
   // The Super Workspace's Add Employee form rules and the onboarding document library (issue #89).
-  const [employeeForm, onboardingOptions, salary] = canHire ? await Promise.all([
+  const [employeeForm, onboardingOptions, salary, weeklyOff] = canHire ? await Promise.all([
     loadOptional<EmployeeFormSettings>('/employee-form'),
     me.features.includes('documents') ? loadOptional<AssignOptions>('/onboarding-documents/assign-options') : null,
     loadOptional<CompensationSettings>('/compensation/settings'),
-  ]) : [null, null, null];
+    // The company's weekly off, for the Saturday / Sunday weekly off (WO) switches of Add Employee (3 December 2026).
+    loadOptional<{ company: { days: WeeklyOffDay[] | null; description: string } }>('/attendance/weekly-off'),
+  ]) : [null, null, null, null];
   // Bulk changes: for people who change others' records (not only their own).
   const beyondOwn = (perm: string) => !!me.permissions[perm] && me.permissions[perm] !== 'own';
   const canMove = beyondOwn('employees:lifecycle');
@@ -137,6 +142,7 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
         { label: 'Structure', href: '/organization', icon: 'building', permission: 'org:read' },
         { label: 'Import existing employees', href: '/imports/new?type=employees', icon: 'upload', permission: 'imports:run', feature: 'data_import' },
         { label: 'Onboarding checklists', href: '/settings/onboarding', icon: 'list-checks', permission: 'employees:create' },
+        { label: 'Offer letters', href: '/employees/offer-letters', icon: 'file-text', permission: 'employees:create' },
         { label: 'Logins & access', href: '/people', icon: 'users', permission: 'users:read' },
         { label: 'Workforce Universe', href: '/insights/universe', icon: 'orbit', permission: 'employees:read', feature: 'workforce_universe' },
       ])} />
@@ -160,6 +166,7 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
         canPay={canPay}
         canDocs={canDocs}
         shifts={shifts}
+        companyWeeklyOff={weeklyOff ? { days: (weeklyOff.company.days ?? []).filter((d) => !d.weeks.length || d.weeks.length >= 5).map((d) => d.weekday), description: weeklyOff.company.description } : null}
         devices={devices}
         formPlace={formPlace}
         tagSetup={tagSetup}
@@ -175,7 +182,10 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
         hireFields={hireFields}
         onboardingOptions={onboardingOptions}
         salary={salary}
+        offerTemplates={offerTemplates}
+        companyName={me.tenant.name}
         canImport={can(me, 'imports:run') && me.features.includes('data_import')}
+        openImport={sp.import === '1'}
       />
     </>
   );

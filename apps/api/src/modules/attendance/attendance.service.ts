@@ -15,6 +15,8 @@ import {
   type PunchSyncInput,
   mobileSync,
   type AttendanceViewFilter,
+  type CheckInReminder,
+  checkInReminder,
 } from '@crew/contracts';
 import { AuditService } from '../../platform/audit/audit.service';
 import { AuthzService } from '../../platform/authz/authz.service';
@@ -648,6 +650,36 @@ export class AttendanceService implements OnModuleInit {
     });
   }
 
+  /**
+   * The "you have not checked in yet" reminder (3 December 2026): on a working day, once the shift has started, when
+   * SampCrew has no punch from the person. Null otherwise (day off, leave, WFH counted as present, no shift, done).
+   */
+  async checkInReminder(now = Date.now()): Promise<CheckInReminder | null> {
+    return this.db.tenant(async (tx) => {
+      const s = await this.authz.subject(tx);
+      if (!s.employeeId) return null;
+      const e = await this.days.employee(tx, s.employeeId);
+      if (!e || e.status === 'exited' || e.status === 'pre_boarding') return null;
+      const date = await this.days.workDateAt(tx, e, now);
+      const plan = (await this.days.plan(tx, e, date, addDays(date, 1))).get(date)!;
+      const win = await this.days.window(tx, e, date);
+      const punches = await this.days.punches(tx, e.id, win.from, win.to);
+      const leave = await tx.collection('leave_requests').find({ employee_id: e.id, status: 'approved', start_date: { $lte: date }, end_date: { $gte: date } }, { projection: { start_date: 1, end_date: 1, start_half: 1, end_half: 1, leave_type_id: 1 } });
+      const wfhTypes = new Set(leave.length ? await tx.collection('leave_types').distinct<string>('id', { kind: 'wfh' }) : []);
+      const real = leave.filter((r) => !wfhTypes.has(r.leave_type_id));
+      const part = real.length ? (real.some((r) => !(r.start_date === date && r.start_half === 'second_half') && !(r.end_date === date && r.end_half === 'first_half')) ? 'full'
+        : real.some((r) => r.end_date === date && r.end_half === 'first_half') ? 'first_half' : 'second_half') : null;
+      return checkInReminder({
+        date, timeZone: e.tz, now, dayType: plan.dayType,
+        shift: plan.shift ? { name: plan.shift.name, startMinutes: hhmm(plan.shift.start_time), endMinutes: hhmm(plan.shift.end_time), graceLateMinutes: plan.shift.grace_late_minutes, flexMinutes: plan.shift.flex_minutes ?? 0 } : null,
+        employed: date >= e.date_of_joining && (!e.last_working_day || date <= e.last_working_day),
+        hasPunch: punches.length > 0, leave: part,
+        // Approved work from home (or on duty) counts as present without a check-in, like a WFH day set to count itself.
+        autoPresent: plan.wfh === 'auto_present' || (await remoteOn(tx, [e.id], date)).has(e.id),
+      });
+    });
+  }
+
   /** Days for one employee in a range, computing any that are missing. */
   async employeeDays(employeeId: string | undefined, from: string, to: string) {
     return this.db.tenant(async (tx) => {
@@ -801,7 +833,7 @@ export class AttendanceService implements OnModuleInit {
           case 'late': return d.late_minutes > 0;
           case 'early_leave': return d.early_leave_minutes > 0;
           case 'working_now': return d.status === 'in_progress' && !!d.first_in && !d.last_out;
-          case 'not_in_yet': return d.status === 'in_progress' && !d.first_in;
+          case 'not_in_yet': return d.status === 'not_in_yet' || (d.status === 'in_progress' && !d.first_in);
           case 'wfh': return wfh!.has(d.employee_id) || (Array.isArray(d.explanation) && d.explanation.some((x: unknown) => /from home/i.test(String(x))));
           default: return true;
         }
@@ -856,7 +888,9 @@ export class AttendanceService implements OnModuleInit {
       const byEmployee = new Map<string, Map<string, { status: string; late: number }>>();
       for (const d of days) {
         const row = byEmployee.get(d.employee_id as string) ?? new Map();
-        row.set(d.work_date as string, { status: d.status as string, late: (d.late_minutes as number) ?? 0 });
+        // A day under way without a check-in is "not in yet", never present (an older stored day may still say in progress).
+        const status = d.status === 'in_progress' && !d.first_in ? 'not_in_yet' : (d.status as string);
+        row.set(d.work_date as string, { status, late: (d.late_minutes as number) ?? 0 });
         byEmployee.set(d.employee_id as string, row);
       }
       const departments = await fieldById(tx, 'departments', employees.map((e) => e.current_department_id));

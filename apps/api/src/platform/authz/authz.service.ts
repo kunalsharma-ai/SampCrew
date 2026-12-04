@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { ACCESS_LEVEL_ROLES, CENTRAL_GROUP, DELETE_AREA_LIST, deleteSwitchKey, EMPLOYEE_SELF_GRANTS, levelGrantAllowed, levelGrantScope, routeMatches, type Scope, workspacePermissionsOff, type WorkspacePermissionRoute } from '@crew/contracts';
+import { ACCESS_LEVEL_ROLES, CENTRAL_GROUP, DELETE_AREA_LIST, deleteSwitchKey, EMPLOYEE_SELF_GRANTS, getPermission, levelGrantAllowed, permissionAction, levelGrantScope, routeMatches, SCOPE_RANK, type Scope, workspacePermissionGivers, workspacePermissionOn, workspacePermissionsOff, type WorkspacePermissionRoute } from '@crew/contracts';
 import { requestContext } from '../context/request-context';
 import { MongoService as DatabaseService, type TenantTx } from '../database/mongo.service';
 import { Errors } from '../http/errors';
@@ -83,7 +83,11 @@ export async function loadSubject(tx: TenantTx, membershipId: string, userId: st
   // Settings > Workspace Permissions: what the Super Workspace switched off for HR Workspace (per HR Workspace, or
   // "central" for company-wide HR people) and for Employee Workspace. Switches only take away: an HR Workspace person
   // keeps a permission while at least one of their HR Workspaces has it on; the Super Workspace is never limited.
-  const { routes: offRoutes, deleteAreas } = await applyWorkspacePermissions(tx, grants, consoleDeleteOff);
+  // Some HR Workspace switches also give (Asset Management > Add new assets): they need the HR level's own scopes.
+  const hrRoleId = [...roles.entries()].find(([, k]) => k === 'hr_workspace')?.[0];
+  const hrScopes = new Map(permissions.filter((rp) => rp.role_id === hrRoleId && !disabled.has(rp.permission)).map((rp) => [rp.permission as string, rp.scope as Scope]));
+  const hrAssignments = assignments.filter((a) => a.role_id === hrRoleId).map((a) => (a.constraints ?? {}) as Grant['constraints']);
+  const { routes: offRoutes, deleteAreas } = await applyWorkspacePermissions(tx, grants, consoleDeleteOff, { hrAssignments, hrScopes });
 
   // HR Workspaces no longer limit which people an HR Workspace admin works with (2 December 2026, Kunal), so the
   // people of each HR Workspace are not loaded on every request any more.
@@ -141,11 +145,17 @@ export async function loadSubject(tx: TenantTx, membershipId: string, userId: st
  * are switched off for the person's level. HR Workspace grants follow the switches of the person's HR Workspaces
  * ("central" when not limited to any), Employee Workspace grants the switches for all Employee Workspaces.
  */
-async function applyWorkspacePermissions(tx: TenantTx, grants: Grant[], consoleDeleteOff: ReadonlySet<string>): Promise<{ routes: WorkspacePermissionRoute[]; deleteAreas: Set<string> }> {
+async function applyWorkspacePermissions(
+  tx: TenantTx,
+  grants: Grant[],
+  consoleDeleteOff: ReadonlySet<string>,
+  give: { hrAssignments: Grant['constraints'][]; hrScopes: ReadonlyMap<string, Scope> } = { hrAssignments: [], hrScopes: new Map() },
+): Promise<{ routes: WorkspacePermissionRoute[]; deleteAreas: Set<string> }> {
   const hasSuper = grants.some((g) => g.roleKey === 'super_workspace');
   const hrGrants = grants.filter((g) => g.roleKey === 'hr_workspace');
-  const groupsOf = (g: Grant) => ((g.constraints.hrWorkspaceIds ?? []) as string[]).length ? (g.constraints.hrWorkspaceIds as string[]) : [CENTRAL_GROUP];
-  const hrGroups = [...new Set(hrGrants.flatMap(groupsOf))];
+  const groupsOfConstraints = (c: Grant['constraints']) => ((c.hrWorkspaceIds ?? []) as string[]).length ? (c.hrWorkspaceIds as string[]) : [CENTRAL_GROUP];
+  const groupsOf = (g: Grant) => groupsOfConstraints(g.constraints);
+  const hrGroups = [...new Set([...hrGrants.flatMap(groupsOf), ...give.hrAssignments.flatMap(groupsOfConstraints)])];
   const rows = await tx.collection('level_permissions').find({
     $or: [{ subject_type: 'employee_workspace', subject_id: 'all' }, ...(hrGroups.length ? [{ subject_type: 'hr_workspace', subject_id: { $in: hrGroups } }] : [])],
   }, { projection: { subject_type: 1, subject_id: 1, permissions: 1 } });
@@ -165,6 +175,26 @@ async function applyWorkspacePermissions(tx: TenantTx, grants: Grant[], consoleD
     const g = grants[i]!;
     if (g.roleKey === 'hr_workspace' && hrOffFor(groupsOf(g)).permissions.has(g.permission)) grants.splice(i, 1);
     else if (g.roleKey === 'employee_workspace' && employeeOff.permissions.has(g.permission)) grants.splice(i, 1);
+  }
+  // Switches that give (3 December 2026, Kunal: "need HR side permission to add new asset"): while one is on for an HR
+  // Workspace, each of its people gets the permissions at the HR level's scope, even when their own access covers other
+  // areas only. The company-wide switch-offs (Console) still apply: hrScopes leaves those out.
+  // A view-only HR person (an auditor: every HR permission they hold only views) is never given a change this way.
+  const viewOnly = hrGrants.length > 0 && hrGrants.every((g) => { const p = getPermission(g.permission); return !p || permissionAction(p) === 'view'; });
+  if (!hasSuper && !viewOnly) {
+    for (const c of give.hrAssignments) {
+      const groups = groupsOfConstraints(c);
+      const limits = Object.fromEntries((['hrWorkspaceIds', 'legalEntityIds', 'departmentIds', 'locationIds'] as const).filter((k) => c[k]?.length).map((k) => [k, c[k]]));
+      for (const it of workspacePermissionGivers()) {
+        if (!groups.some((id) => workspacePermissionOn(it, saved.get(`hr_workspace:${id}`)))) continue;
+        for (const permission of it.gives ?? []) {
+          const scope = give.hrScopes.get(permission);
+          if (!scope) continue;
+          if (grants.some((g) => g.permission === permission && g.roleKey === 'hr_workspace' && SCOPE_RANK[g.scope] >= SCOPE_RANK[scope])) continue;
+          grants.push({ permission, scope, roleKey: 'hr_workspace', constraints: limits });
+        }
+      }
+    }
   }
   // Delete permissions: the Super Workspace may delete wherever the Console allowed it; HR Workspace people where at
   // least one of their HR Workspaces has the area switched on; Employee Workspace people where Employee Workspace has.

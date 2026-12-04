@@ -46,12 +46,13 @@ describe('Employees list filters', () => {
     expect(matchesFilterRule(person({ accessLevel: null }), { levels: ['none'] })).toBe(true);
     expect(matchesFilterRule(person({ accessLevel: 'hr' }), { levels: ['super', 'hr'] })).toBe(true);
     expect(matchesFilterRule(person({ hrWorkspaceId: null }), { hrWorkspaceIds: ['central'] })).toBe(true);
-    expect(matchesFilterRule(person({ hrWorkspaceId: W1 }), { hrWorkspaceIds: ['central'] })).toBe(false);
+    // HR Workspaces are access, not groups (2 December 2026): an old "belongs to" condition filters nobody out.
+    expect(matchesFilterRule(person({ hrWorkspaceId: W1 }), { hrWorkspaceIds: ['central'] })).toBe(true);
     expect(matchesFilterRule(person({ status: 'active' }), { exitTypes: ['termination'] })).toBe(false);
     expect(matchesFilterRule(person({ status: 'exited', exitType: 'termination' }), { exitTypes: ['termination'] })).toBe(true);
   });
 
-  it('departments and HR Workspaces become options by themselves, saved words and order win', () => {
+  it('departments become options by themselves, saved words and order win', () => {
     const sources = { departments: [{ id: D2, name: 'Sales' }, { id: D1, name: 'Marketing' }], hrWorkspaces: [{ id: W1, name: 'Noida' }] };
     const dept = effectiveOptions('department', DEFAULT_EMPLOYEE_FILTERS.department, sources);
     expect(dept.map((o) => o.label)).toEqual(['No department', 'Marketing', 'Sales']);
@@ -66,7 +67,9 @@ describe('Employees list filters', () => {
     expect(effectiveOptions('department', DEFAULT_EMPLOYEE_FILTERS.department, arch).some((o) => o.id === `dept:${W1}`)).toBe(false);
     expect(effectiveOptions('department', DEFAULT_EMPLOYEE_FILTERS.department, arch, true).find((o) => o.id === `dept:${W1}`)?.archived).toBe(true);
     const ws = effectiveOptions('workspace', DEFAULT_EMPLOYEE_FILTERS.workspace, sources);
-    expect(ws.map((o) => o.id)).toEqual(['super', 'hr', 'employee', 'no_login', 'hrw:central', `hrw:${W1}`]);
+    expect(ws.map((o) => o.id)).toEqual(['super', 'hr', 'employee', 'no_login']);
+    // An HR Workspace option saved before is dropped.
+    expect(effectiveOptions('workspace', { ...DEFAULT_EMPLOYEE_FILTERS.workspace, options: [...DEFAULT_EMPLOYEE_FILTERS.workspace.options, { id: `hrw:${W1}`, label: 'Noida', hidden: false, rule: {} }] }, sources).some((o) => o.id === `hrw:${W1}`)).toBe(false);
     expect(effectiveOptions('workspace', { ...DEFAULT_EMPLOYEE_FILTERS.workspace, autoOptions: false }, sources)).toHaveLength(4);
   });
 

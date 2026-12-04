@@ -27,6 +27,7 @@ import {
   leaveVisibilityInput,
 } from '@crew/contracts';
 import { compOffDecisionInput, compOffRequestInput, leaveStatusRuleInput, type CompOffRequestInput, type LeaveStatusRuleInput } from '@crew/contracts';
+import { carryForwardRunInput, leaveTypeDecisionInput, type CarryForwardRunInput, type LeaveTypeDecisionInput } from '@crew/contracts';
 import { z } from 'zod';
 import { RequireFeature, RequirePermission } from '../../platform/authz/decorators';
 import { UuidPipe, ZodPipe } from '../../platform/http/zod';
@@ -110,6 +111,23 @@ export class LeaveController {
   @Doc({ summary: 'Deactivate or reactivate a leave type, with a reason (records and balances are kept)', body: leaveTypeStatusInput })
   setTypeStatus(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(leaveTypeStatusInput)) body: z.infer<typeof leaveTypeStatusInput>) {
     return this.leave.setTypeStatus(id, body.active, body.reason);
+  }
+
+  @Get('manage-access')
+  @RequireFeature('leave')
+  @RequirePermission('leave:read')
+  @Doc({ summary: 'What I may do in Leave Management (issue #140): leave rules, credits, approving leave types, carry forward, weekly off, unpaid rules, quantities' })
+  manageAccess() {
+    return this.leave.manageAccess();
+  }
+
+  @Post('types/:id/decision')
+  @HttpCode(200)
+  @RequireFeature('leave')
+  @RequirePermission('leave:read')
+  @Doc({ summary: 'Approve a leave type an HR Workspace created (people can use it from now on), or put it on hold with a reason: the Super Workspace, or another HR Workspace it allowed (issue #140)', body: leaveTypeDecisionInput })
+  decideType(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(leaveTypeDecisionInput)) body: LeaveTypeDecisionInput) {
+    return this.leave.decideType(id, body);
   }
 
   @Delete('types/:id')
@@ -378,11 +396,27 @@ export class LeaveController {
     return this.leave.setStatusRule(id, body);
   }
 
+  @Post('carry-forward')
+  @HttpCode(200)
+  @RequireFeature('leave')
+  @RequirePermission('leave:assign')
+  @Doc({ summary: 'Carry forward now: move the share of last year\'s unused quantity into this year, as the leave rules say (dryRun: preview only)', body: carryForwardRunInput })
+  carryForward(@Body(new ZodPipe(carryForwardRunInput)) body: CarryForwardRunInput) {
+    return this.leave.runCarryForward(body);
+  }
+
   @Get('comp-off')
   @RequireFeature('leave')
   @Doc({ summary: 'Comp-off requests: mine, or the ones of people I approve for', query: compOffQuery })
   compOffs(@Query(new ZodPipe(compOffQuery)) q: z.infer<typeof compOffQuery>) {
     return this.leave.compOffs(q);
+  }
+
+  @Get('comp-off/eligible')
+  @RequireFeature('leave')
+  @Doc({ summary: 'Weekly offs and holidays I worked (checked in) in the comp-off window and have not asked comp-off for: the dashboard offers to apply' })
+  compOffEligible() {
+    return this.leave.compOffEligible();
   }
 
   @Post('comp-off')

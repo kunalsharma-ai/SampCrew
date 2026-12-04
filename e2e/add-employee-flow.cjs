@@ -163,6 +163,13 @@ async function signIn(b, email) {
     await d.getByTestId('work-week').locator('label', { hasText: 'Hybrid' }).click();
     expect(await d.locator('input[name=arrangement][value=hybrid]').isChecked(), 'hybrid was not chosen');
     await d.getByTestId('home-days').getByRole('button', { name: 'Wed' }).click();
+    // Weekly off (WO) switches for Saturday and Sunday (3 December 2026): flip Saturday from the company setting.
+    const satSwitch = d.getByTestId('weekly-off-6');
+    const satWasOff = (await satSwitch.getAttribute('aria-checked')) === 'true';
+    await satSwitch.click();
+    expect((await satSwitch.getAttribute('aria-checked')) === String(!satWasOff), 'the Saturday weekly off switch did not change');
+    expect((await d.getByTestId('working-days').getByRole('button', { name: 'Sat' }).getAttribute('aria-pressed')) === String(satWasOff), 'the Sat working-day chip did not follow the switch');
+    expect((await d.getByTestId('weekly-off-0').getAttribute('aria-checked')) === 'true', 'Sunday should stay a weekly off');
     expect(await d.locator('input[name=loginMode][value=welcome]').isChecked(), 'the invitation is not the default');
     await save(hr, '05-attendance-access', { el: d });
     await next('Review');
@@ -197,11 +204,18 @@ async function signIn(b, email) {
     // The body carries the temporary password, so the queue blanks it once the email is handed over.
     expect(mails.every((m) => (m.html_body ? m.html_body.includes(work) && /temporary password/i.test(m.text_body) : /^\[Removed after sending/.test(m.text_body))), 'the welcome email must give the sign-in name and the temporary password');
     ok(`added with all seven sections${docs ? ' and documents ticked' : ''}; the welcome email went to the work and personal email`);
+    const rules = await db.collection('work_schedule_rules').find({ ...t, employee_ids: e._id, removed_at: null }).toArray();
+    const sat = satWasOff ? rules.find((r) => r.day_type === 'working') : rules.find((r) => r.day_type === 'weekly_off');
+    expect(sat && sat.weekdays.includes(6), `Saturday ${satWasOff ? 'working' : 'weekly off'} was not saved: ${JSON.stringify(rules.map((r) => [r.day_type, r.weekdays]))}`);
+    ok(`Saturday switched to ${satWasOff ? 'a working day' : 'a weekly off (WO)'} at hire is saved for the person`);
 
     expect((e.role_tags ?? []).some((x) => x.label === 'Director'), `special tag not saved: ${JSON.stringify(e.role_tags)}`);
-    expect(await db.collection('org_chart_nodes').findOne({ ...t, employee_id: e._id }), 'the new person has no box in the Organization Hierarchy');
+    // Once the company has started its hierarchy, a new person gets a box in it by themselves.
+    if (await db.collection('org_chart_nodes').countDocuments({ ...t, employee_id: { $ne: e._id } })) {
+      expect(await db.collection('org_chart_nodes').findOne({ ...t, employee_id: e._id }), 'the new person has no box in the Organization Hierarchy');
+    }
     expect(!e.hr_workspace_id, 'Add Employee put the person in an HR Workspace');
-    ok('the special tag was saved and the person has a box in the Organization Hierarchy');
+    ok('the special tag was saved, and the person is in the Organization Hierarchy when it is started');
 
     const html = mails.find((m) => m.to_email === work)?.html_body;
     if (SHOTS && html) {
@@ -244,6 +258,8 @@ async function signIn(b, email) {
     await imp.getByText('employees.csv').waitFor();
     await save(owner, '00-import-attach', { el: owner.locator('dialog[open]') });
     await owner.getByTestId('import-employees-upload').click();
+    // The file has only some of the template's columns: the popup lists the missing ones; go on with what it has.
+    await owner.getByTestId('missing-columns-continue').click({ timeout: 20000 }).catch((err) => fail(owner, err));
     await owner.waitForURL(/\/imports\/[0-9a-f-]{36}$/, { timeout: 20000 }).catch((err) => fail(owner, err));
     await owner.getByText('Match your columns').first().waitFor({ timeout: 15000 });
     for (const btn of await owner.locator('[data-testid^="confirm-"]').all()) await btn.click().catch(() => {});
@@ -255,8 +271,10 @@ async function signIn(b, email) {
     await owner.getByTestId('import-summary').waitFor({ timeout: 30000 }).catch((err) => fail(owner, err));
     const checks = owner.getByTestId('import-checks');
     await checks.waitFor({ timeout: 10000 }).catch((err) => fail(owner, err));
-    const tile = async (label) => (await checks.locator('div', { hasText: label }).last().locator('p').nth(1).textContent()).trim();
-    expect((await tile('Missing mandatory fields')) === '1', `missing mandatory: ${await tile('Missing mandatory fields')}`);
+    // A tile with nothing to look at shows a tick ("None") instead of 0.
+    const tile = async (label) => (await checks.locator('div', { hasText: label }).last().locator('p').nth(1).textContent()).trim() || '0';
+    // Imports follow only the fields the Super Workspace made required, not the Add Employee form's own defaults.
+    expect((await tile('Missing mandatory fields')) === '0', `missing mandatory: ${await tile('Missing mandatory fields')}`);
     expect((await tile('Invalid emails')) === '1', `invalid emails: ${await tile('Invalid emails')}`);
     expect((await tile('Columns not imported')) === '1', `columns not imported: ${await tile('Columns not imported')}`);
     await save(owner, '11-import-checks');
@@ -290,13 +308,21 @@ async function signIn(b, email) {
     await invite.getByTestId('invite-people').waitFor({ timeout: 15000 }).catch((err) => fail(owner, err));
     await invite.locator('input[name=deliverTo][value=both]').check();
     await save(owner, '12-invite-imported', { el: invite });
-    await invite.getByTestId('send-invitations').click();
+    // Issue #132: the button turns off on the first click and a second click sends nothing more.
+    const sendBtn = invite.getByTestId('send-invitations');
+    await sendBtn.click();
+    await sendBtn.click({ timeout: 1500, force: true }).catch(() => {});
     await invite.getByTestId('invite-result').waitFor({ timeout: 30000 }).catch((err) => fail(owner, err));
     const result = await invite.getByTestId('invite-result').textContent();
-    // Rahul has no personal email and Meera no work email, so "both" cannot reach them: two sent, two not.
-    expect(/2 invitations sent, 2 not sent/.test(result), `invite result: ${result}`);
+    // Meera has no work email, so she is not picked to sign in; Rahul has no personal email, so "both" cannot reach
+    // him: two sent, one not, and he is named.
+    expect(/2 invitations sent, 1 not sent/.test(result) && /Rahul Iyer/.test(result), `invite result: ${result}`);
     const invited = await db.collection('employee_invitations').countDocuments({ ...t, employee_id: { $in: [kabir._id, zoya._id] } });
     expect(invited === 2, `expected 2 invitations, saw ${invited}`);
+    expect(/completed/i.test(result), `invite result says it is finished: ${result}`);
+    // The people just invited are unticked: only Rahul (not sent) remains, so the same batch cannot go out twice.
+    const label = (await sendBtn.textContent()) ?? '';
+    expect(/Send 1 invitation\b/.test(label), `send button after sending: ${label}`);
     await save(owner, '13-invitations-sent', { el: invite });
     ok('the imported people were invited together; the one without a personal email was named');
 

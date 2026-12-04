@@ -29,6 +29,9 @@ export interface CompensationView {
   totals: { grossMonthly: string; grossAnnual: string; variableMonthly: string; benefitsMonthly: string; deductionsMonthly: string; takeHomeMonthly: string; takeHomeAnnual: string; ctcMonthly: string; ctcAnnual: string };
   createdBy: string | null;
   createdAt: string;
+  /** When the amounts were last corrected in place, and by whom. */
+  correctedAt: string | null;
+  correctedBy: string | null;
 }
 
 /** The company's salary components as stored (defaults filled in). */
@@ -106,6 +109,55 @@ export class CompensationService {
     return row;
   }
 
+  /**
+   * Corrects a salary entered wrongly (3 December 2026, Kunal: "salary is not editable if an incorrect salary was
+   * placed by HR"): the revision itself is changed, not followed by a new one, so the wrong amounts never show as an
+   * earlier salary. What was wrong is required, and the audit trail keeps the totals before and after.
+   */
+  correct(employeeId: string, revisionId: string, input: SalaryBreakupInput) {
+    return this.db.tenant(async (tx) => {
+      await this.correctIn(tx, employeeId, revisionId, input);
+      return this.historyIn(tx, employeeId);
+    });
+  }
+
+  async correctIn(tx: TenantTx, employeeId: string, revisionId: string, input: SalaryBreakupInput, opts: { reason?: string } = {}) {
+    const e = await tx.collection('employees').findOne({ id: employeeId });
+    if (!e) throw Errors.notFound('Employee');
+    await this.mayPay(tx, e);
+    const reason = (input.note ?? opts.reason ?? '').trim();
+    if (!reason) throw Errors.validation([{ path: 'note', message: 'Say what was wrong, such as "Basic entered as 2500 instead of 25000"' }]);
+    const before = await tx.collection('employee_compensations').findOne({ id: revisionId, employee_id: employeeId });
+    if (!before) throw Errors.notFound('Salary revision');
+    if (input.effectiveFrom !== before.effective_from && await tx.collection('employee_compensations').exists({ employee_id: employeeId, effective_from: input.effectiveFrom, id: { $ne: revisionId } })) {
+      throw Errors.conflict('revision_exists', `Another salary already starts on ${input.effectiveFrom}: correct that one instead`);
+    }
+    const t = this.check(input, e.date_of_joining ?? null);
+    const lines = input.lines.filter((l) => toMinor(l.monthly) > 0).map((l) => ({ key: l.key, label: l.label, kind: l.kind, monthly: fromMinor(toMinor(l.monthly)) }));
+    const me = requestContext.tenantActor().membershipId;
+    await tx.collection('employee_compensations').updateOne({ id: revisionId }, {
+      $set: {
+        currency: input.currency, lines, effective_from: input.effectiveFrom, pay_day_from: input.payDayFrom, pay_day_to: input.payDayTo, note: reason,
+        gross_monthly_minor: t.grossMonthly, ctc_annual_minor: t.ctcAnnual, corrected_at: new Date(), corrected_by_membership_id: me,
+      },
+      $inc: { corrections: 1 },
+    });
+    const old = compensationTotals(before.lines);
+    await this.audit.record(tx, {
+      action: 'employee.compensation_corrected', resourceType: 'employee', resourceId: employeeId,
+      changes: {
+        grossMonthly: { from: fromMinor(old.grossMonthly), to: fromMinor(t.grossMonthly) }, ctcAnnual: { from: fromMinor(old.ctcAnnual), to: fromMinor(t.ctcAnnual) },
+        effectiveFrom: { from: before.effective_from, to: input.effectiveFrom }, components: lines.map((l) => l.label),
+      },
+      metadata: { revisionId, reason },
+    });
+  }
+
+  /** The revision that starts on a date, if there is one (a re-import corrects it rather than adding another). */
+  async revisionOn(tx: TenantTx, employeeId: string, effectiveFrom: string): Promise<Doc | null> {
+    return (await tx.collection('employee_compensations').findOne({ employee_id: employeeId, effective_from: effectiveFrom }, { sort: { created_at: -1 } })) ?? null;
+  }
+
   revise(employeeId: string, input: SalaryBreakupInput) {
     return this.db.tenant(async (tx) => {
       await this.setIn(tx, employeeId, input);
@@ -122,9 +174,9 @@ export class CompensationService {
     });
   }
 
-  private async historyIn(tx: TenantTx, employeeId: string): Promise<{ current: CompensationView | null; history: CompensationView[] }> {
+  async historyIn(tx: TenantTx, employeeId: string): Promise<{ current: CompensationView | null; history: CompensationView[] }> {
     const rows = await tx.collection('employee_compensations').find({ employee_id: employeeId }, { sort: { effective_from: -1, created_at: -1 }, limit: 50 });
-    const names = await membershipUserNames(tx, rows.map((r) => r.created_by_membership_id).filter(Boolean));
+    const names = await membershipUserNames(tx, rows.flatMap((r) => [r.created_by_membership_id, r.corrected_by_membership_id]).filter(Boolean));
     const views = rows.map((r): CompensationView => {
       const t = compensationTotals(r.lines);
       return {
@@ -134,6 +186,7 @@ export class CompensationService {
           deductionsMonthly: fromMinor(t.deductionsMonthly), takeHomeMonthly: fromMinor(t.takeHomeMonthly), takeHomeAnnual: fromMinor(t.takeHomeAnnual), ctcMonthly: fromMinor(t.ctcMonthly), ctcAnnual: fromMinor(t.ctcAnnual),
         },
         createdBy: r.created_by_membership_id ? names.get(r.created_by_membership_id) ?? null : null, createdAt: iso(r.created_at)!,
+        correctedAt: iso(r.corrected_at), correctedBy: r.corrected_by_membership_id ? names.get(r.corrected_by_membership_id) ?? null : null,
       };
     });
     const today = new Date().toISOString().slice(0, 10);

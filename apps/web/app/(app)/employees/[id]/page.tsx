@@ -15,6 +15,7 @@ import { ActivityTab, AtAGlance, type Summary360 } from './at-a-glance';
 import { AttendanceCard, type DeviceOption, LoginCard, LoginControlCard, PhotoAvatar, type ShiftOption } from './profile-extras';
 import { SkillsCard } from './skills-card';
 import { CompensationCard, type CompensationView, InvitationCard } from './hire-cards';
+import { EmploymentCard } from './employment-card';
 import type { CompensationSettings, InvitationView } from '@crew/contracts';
 import type { Catalogue, DocRow, MyDocAccess, RequestRow } from '../../documents/types';
 import { DocumentsTab, JobTab, LeaveTab, OnboardingTab, OverviewTab } from './tabs';
@@ -78,6 +79,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
       <>
         {summary && <AtAGlance s={summary} />}
         <OverviewTab e={e} />
+        {!e.isSelf && <div className="mt-6"><EmploymentCard e={e} /></div>}
         {(registration || login || (!e.membershipId && e.can.update)) && (
           <div className="mt-6 grid gap-6 lg:grid-cols-2">
             {registration && <AttendanceCard e={e} reg={registration} shifts={shifts} devices={devices} canEdit={e.can.update} />}

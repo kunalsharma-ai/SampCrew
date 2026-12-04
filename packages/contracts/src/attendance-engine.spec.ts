@@ -72,7 +72,8 @@ describe('attendance engine', () => {
   it('a day still under way is "in progress", counting time so far', () => {
     const r = day({ times: [['09:00', 'in']], now: at('12:00') });
     expect(r).toMatchObject({ status: 'in_progress', workedMinutes: 180, lastOut: null, flags: [] });
-    expect(day({ times: [], now: at('08:00') }).status).toBe('in_progress');
+    // No check-in yet is never "in progress" (that counted as present in reports): it is "not in yet".
+    expect(day({ times: [], now: at('08:00') }).status).toBe('not_in_yet');
   });
 
   it('no punches on a working day is absent; days off and holidays are not', () => {

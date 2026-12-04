@@ -382,17 +382,38 @@ export const hireScheduleInput = z.object({
   .refine((v) => v.arrangement !== 'hybrid' || !v.workingDays.length || v.homeDays.length < v.workingDays.length, { message: 'A hybrid week has at least one office day', path: ['homeDays'] });
 export type HireScheduleInput = z.infer<typeof hireScheduleInput>;
 
-/** The schedule entries a hire's working days make: weekly offs and work from home days, from the joining date. */
-export function scheduleEntriesFor(s: HireScheduleInput): { dayType: 'weekly_off' | 'wfh'; weekdays: number[] }[] {
-  const out: { dayType: 'weekly_off' | 'wfh'; weekdays: number[] }[] = [];
+/**
+ * The schedule entries a hire's working days make, from the joining date: weekly offs on the days they do not work,
+ * special working days on the days they work that the company (or their HR Workspace) gives off every week, and work
+ * from home days. `companyOff` is the weekdays the company gives off every week (3 December 2026: before, a Saturday
+ * picked as a working day stayed a weekly off when the company had Saturdays off).
+ */
+export function scheduleEntriesFor(s: HireScheduleInput, companyOff: readonly number[] = []): { dayType: 'weekly_off' | 'working' | 'wfh'; weekdays: number[] }[] {
+  const out: { dayType: 'weekly_off' | 'working' | 'wfh'; weekdays: number[] }[] = [];
   if (s.workingDays.length) {
     const off = [0, 1, 2, 3, 4, 5, 6].filter((d) => !s.workingDays.includes(d));
     if (off.length) out.push({ dayType: 'weekly_off', weekdays: off });
+    const extra = [...s.workingDays].filter((d) => companyOff.includes(d)).sort();
+    if (extra.length) out.push({ dayType: 'working', weekdays: extra });
   }
-  const working = s.workingDays.length ? s.workingDays : [1, 2, 3, 4, 5];
+  const working = s.workingDays.length ? s.workingDays : companyOff.length ? [0, 1, 2, 3, 4, 5, 6].filter((d) => !companyOff.includes(d)) : [1, 2, 3, 4, 5];
   const home = s.arrangement === 'remote' ? working : s.arrangement === 'hybrid' ? s.homeDays : [];
   if (home.length) out.push({ dayType: 'wfh', weekdays: [...home].sort() });
   return out;
+}
+
+/** Saturday and Sunday, the days the hire form offers a weekly off (WO) switch for. */
+export const WEEKEND_DAYS = [6, 0] as const;
+
+/**
+ * The working days after switching the weekly off (WO) of one day on or off. `companyOff`: the weekdays the company
+ * gives off every week. Returns [] when the result is the company's own week again (the person then simply follows it).
+ */
+export function toggleWeeklyOff(workingDays: readonly number[], day: number, off: boolean, companyOff: readonly number[]): number[] {
+  const company = [0, 1, 2, 3, 4, 5, 6].filter((d) => !companyOff.includes(d));
+  const base = workingDays.length ? [...workingDays] : company;
+  const next = (off ? base.filter((d) => d !== day) : [...new Set([...base, day])]).sort((a, b) => a - b);
+  return next.length === company.length && next.every((d, i) => d === company[i]) ? [] : next;
 }
 
 /** "Mon to Fri", "Mon, Wed, Fri". */

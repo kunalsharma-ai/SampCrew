@@ -171,6 +171,13 @@ export const leaveStatusRuleInput = z.object({
   probation: z.enum(['no_leave', 'allowed']),
   onConfirmationDays: leaveDays.nullable().default(null),
   prorate: z.boolean().default(false),
+  /**
+   * Carry forward (3 December 2026): the share of last year's unused quantity moved to the new year (0 or null: off),
+   * at most carryForwardMaxDays (null: no cap), and whether people still on probation get it. Left out: unchanged.
+   */
+  carryForwardPercent: z.number().int().min(0).max(100).nullable().optional(),
+  carryForwardMaxDays: leaveDays.nullable().optional(),
+  carryForwardProbation: z.enum(['include', 'exclude']).optional(),
 }).strict();
 export type LeaveStatusRuleInput = z.infer<typeof leaveStatusRuleInput>;
 
@@ -194,3 +201,24 @@ export const compOffDecisionInput = z.object({ decision: z.enum(['approve', 'rej
   .refine((v) => v.decision === 'approve' || (v.comment ?? '').length >= 3, { message: 'Give the reason for rejecting', path: ['comment'] });
 /** How far back comp-off can be asked for. */
 export const COMP_OFF_WINDOW_DAYS = 60;
+
+/**
+ * A day the person worked on a weekly off or a holiday and has not asked comp-off for yet (3 December 2026): the
+ * dashboard offers to apply for it. Found from the attendance record of the day (an actual check-in), never guessed.
+ */
+export interface CompOffEligibleDay {
+  workDate: string;
+  dayKind: 'weekly_off' | 'holiday';
+  /** The holiday's name, or the weekday ("Sunday") for a weekly off. */
+  label: string;
+  firstIn: string | null;
+  lastOut: string | null;
+  workedMinutes: number;
+  /** A full day of work gives a full comp-off day; less than that, half a day. */
+  suggestedDays: '1' | '0.5';
+}
+
+/** The comp-off a day of work on a day off is worth: a full day for a full day's hours, else half a day. */
+export function compOffSuggestion(workedMinutes: number, fullDayMinutes = 480): '1' | '0.5' {
+  return workedMinutes >= fullDayMinutes ? '1' : '0.5';
+}

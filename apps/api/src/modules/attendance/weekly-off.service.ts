@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   CENTRAL_GROUP,
+  LEAVE_HR_SWITCHES,
   describeWeeklyOff,
   weekdaysToDays,
   weeklyOffRuleFor,
@@ -17,6 +18,7 @@ import { NotificationService } from '../../platform/notify/notification.service'
 import { AttendanceAccessService, type AttendanceViewer } from './attendance-access.service';
 import { loadWeeklyOffRules } from './weekly-off-rules';
 import { WorkSchedulesService } from './work-schedules.service';
+import { hrSwitchOn } from '../workspace-control/hand-over';
 
 const { addDays } = zonedTime;
 /** How far back a new weekly off may start (days already paid stay locked by payroll locks anyway). */
@@ -56,7 +58,18 @@ export class WeeklyOffService {
   private async editable(tx: TenantTx, v: AttendanceViewer): Promise<string[] | 'all'> {
     if (v.level === 'super') return 'all';
     if (v.level !== 'hr' || !(await this.hrMayEdit(tx))) return [];
-    return v.homeGroups.includes(CENTRAL_GROUP) ? 'all' : v.homeGroups;
+    // Issue #140: and only the HR Workspaces the Super Workspace gave "Manage weekly off settings".
+    const allowed: string[] = [];
+    for (const g of v.homeGroups) if (await hrSwitchOn(tx, [g], LEAVE_HR_SWITCHES.weeklyOff)) allowed.push(g);
+    return allowed.includes(CENTRAL_GROUP) ? 'all' : allowed;
+  }
+
+  /** Why an HR Workspace person cannot change weekly offs, or null. */
+  private async hrBlockedReason(tx: TenantTx, v: AttendanceViewer): Promise<string | null> {
+    if (v.level !== 'hr') return null;
+    if (!(await this.hrMayEdit(tx))) return 'The Super Workspace has not allowed HR Workspaces to change days off.';
+    const editable = await this.editable(tx, v);
+    return editable !== 'all' && !editable.length ? 'The Super Workspace has not allowed your HR Workspace to manage weekly off settings (Workspace Permissions > Leave Management).' : null;
   }
 
   private async companyWeekdays(tx: TenantTx): Promise<number[]> {
@@ -122,7 +135,7 @@ export class WeeklyOffService {
         hrWorkspaces,
         mine: ownGroup ? (hrWorkspaces.find((g) => g.id === ownGroup)?.effective ?? company.description) : company.description,
         canEditCompany: v.level === 'super',
-        hrBlocked: v.level === 'hr' && !(await this.hrMayEdit(tx)) ? 'The Super Workspace has not allowed HR Workspaces to change days off.' : null,
+        hrBlocked: await this.hrBlockedReason(tx, v),
         earliestStart: addDays(today, -MAX_DAYS_BACK),
       };
     });
@@ -140,7 +153,7 @@ export class WeeklyOffService {
       } else {
         const editable = await this.editable(tx, v);
         if (editable !== 'all' && !editable.includes(input.hrWorkspaceId!)) {
-          throw Errors.forbiddenCode('weekly_off_not_allowed', v.level === 'hr' && !(await this.hrMayEdit(tx)) ? 'The Super Workspace has not allowed HR Workspaces to change days off.' : 'You can change the weekly off only of the HR Workspaces you look after.');
+          throw Errors.forbiddenCode('weekly_off_not_allowed', (await this.hrBlockedReason(tx, v)) ?? 'You can change the weekly off only of the HR Workspaces you look after.');
         }
         if (!(await tx.collection('hr_workspaces').exists({ id: input.hrWorkspaceId, archived_at: null }))) throw Errors.notFound('HR Workspace');
       }

@@ -57,12 +57,15 @@ function Highlights({ counts, h, tone = 'light' }: { counts: TeamCounts; h: Team
     { k: 'early-out', emoji: '😕', label: 'Left early', n: h.earlyOut },
     { k: 'absent', emoji: '😶', label: 'Absent', n: counts.absent },
   ];
+  // Only the chips somebody is in (3 December 2026): a chip with nobody under it is hidden.
+  const shown = chips.filter((c) => c.n > 0);
+  if (!shown.length) return null;
   return (
     <ul className="flex flex-wrap gap-2" data-testid="team-highlights">
-      {chips.map((c) => (
+      {shown.map((c) => (
         <li key={c.k} data-testid={`team-highlight-${c.k}`}
           className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.75rem] font-semibold shadow-sm backdrop-blur',
-            tone === 'dark' ? 'bg-black/20 text-white ring-1 ring-white/25' : 'bg-surface text-fg ring-1 ring-border', c.n === 0 && 'border border-dashed border-current/40 shadow-none')}>
+            tone === 'dark' ? 'bg-black/20 text-white ring-1 ring-white/25' : 'bg-surface text-fg ring-1 ring-border')}>
           <span aria-hidden className="text-[0.95rem] leading-none">{c.emoji}</span>
           {c.color && <span aria-hidden className="size-2 rounded-full" style={{ background: c.color }} />}
           <span className="tabular">{c.n}</span><span className="font-medium">{c.label}</span>
@@ -100,7 +103,7 @@ function DepartmentCard({ d, group, index }: { d: TeamDepartmentView; group: Tea
   const t = departmentTheme(d.name);
   const h = d.highlights;
   const leave = h.leaveTypes.map((x) => `${x.count} ${x.code}`).join(' · ');
-  const stats: { k: string; emoji: string; label: string; n: number | string }[] = [
+  const stats: { k: string; emoji: string; label: string; n: number }[] = [
     { k: 'in', emoji: '🟢', label: 'In', n: d.counts.checked_in },
     { k: 'wfh', emoji: '🏡', label: 'WFH', n: d.counts.wfh },
     { k: 'break', emoji: '☕', label: 'Break', n: d.counts.on_break },
@@ -108,6 +111,7 @@ function DepartmentCard({ d, group, index }: { d: TeamDepartmentView; group: Tea
     { k: 'leave', emoji: '🌴', label: leave || 'Leave', n: d.counts.on_leave },
     { k: 'absent', emoji: '😶', label: 'Absent', n: d.counts.absent },
   ];
+  const shown = stats.filter((s) => s.n > 0);
   return (
     <Link href={href({ group, department: d.id ?? 'none' })} data-testid="team-department" data-department={d.id ?? 'none'}
       className="md-rise group relative flex flex-col overflow-hidden rounded-3xl border border-border bg-surface shadow-card transition-[transform,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-pop"
@@ -144,14 +148,19 @@ function DepartmentCard({ d, group, index }: { d: TeamDepartmentView; group: Tea
             <StatusBar counts={d.counts} className="mt-1.5" />
           </div>
         </div>
-        <ul className="grid grid-cols-3 gap-2">
-          {stats.map((s) => (
-            <li key={s.k} className="rounded-xl bg-bg-subtle/70 px-2 py-1.5 text-center" data-testid={`team-department-${s.k}`}>
-              <div className="text-[0.95rem] font-bold tabular text-fg"><span aria-hidden className="mr-1 text-[0.8rem]">{s.emoji}</span>{s.n}</div>
-              <div className="truncate text-[0.625rem] font-medium text-fg-subtle">{s.label}</div>
-            </li>
-          ))}
-        </ul>
+        {/* Kunal, 3 December 2026: only the tiles somebody is in; a tile with nobody under it is hidden. */}
+        {shown.length ? (
+          <ul className="grid grid-cols-3 gap-2" data-testid="team-department-stats">
+            {shown.map((s) => (
+              <li key={s.k} className="rounded-xl bg-bg-subtle/70 px-2 py-1.5 text-center" data-testid={`team-department-${s.k}`}>
+                <div className="text-[0.95rem] font-bold tabular text-fg"><span aria-hidden className="mr-1 text-[0.8rem]">{s.emoji}</span>{s.n}</div>
+                <div className="truncate text-[0.625rem] font-medium text-fg-subtle">{s.label}</div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="rounded-xl bg-bg-subtle/70 px-3 py-2 text-[0.75rem] text-fg-muted" data-testid="team-department-quiet">{d.counts.checked_out ? 'Everyone here has checked out.' : 'Nobody has checked in yet.'}</p>
+        )}
         <span className="mt-auto inline-flex items-center gap-1 text-[0.75rem] font-semibold text-[var(--dept)] dark:text-[color-mix(in_oklab,var(--dept)_40%,white)]" style={{ ['--dept' as string]: t.from }}>Open the department <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-1" /></span>
       </div>
     </Link>
@@ -184,7 +193,7 @@ function MemberCard({ m, tz, index }: { m: TeamMemberView; tz: string; index: nu
         <RoleTags tags={m.roleTags} size="xs" max={1} className="mt-0.5" />
         <p className="mt-1.5 flex flex-wrap items-center gap-1.5">
           <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold text-white shadow-sm" style={{ background: meta.color }} data-testid="team-member-status">{meta.label}</span>
-          {m.late && <span className="rounded-full bg-rose-500/12 px-1.5 py-0.5 text-[0.625rem] font-bold text-rose-600 dark:text-rose-300" data-testid="team-member-late">😟 Late{m.lateMinutes ? ` ${mins(m.lateMinutes)}` : ''}</span>}
+          {m.late && <span className="rounded-full bg-rose-500/12 px-1.5 py-0.5 text-[0.625rem] font-bold text-rose-800 dark:text-rose-300" data-testid="team-member-late">😟 Late{m.lateMinutes ? ` ${mins(m.lateMinutes)}` : ''}</span>}
           {m.earlyOutMinutes > 0 && <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[0.625rem] font-bold text-amber-700 dark:text-amber-300" data-testid="team-member-early">😕 Left {mins(m.earlyOutMinutes)} early</span>}
           {m.leave && <span className="rounded-full px-1.5 py-0.5 text-[0.625rem] font-bold text-white" style={{ background: m.leave.color ?? '#9333ea' }} data-testid="team-member-leave">🌴 {m.leave.code}{m.halfDay ? ' · half day' : ''}</span>}
           {m.status === 'wfh' && <span className="rounded-full bg-blue-500/12 px-1.5 py-0.5 text-[0.625rem] font-bold text-blue-700 dark:text-blue-300">🏡 WFH</span>}
@@ -249,6 +258,8 @@ export default async function TeamStatusPage({ searchParams }: { searchParams: P
   if (q) qs.set('q', q);
   const v = await load<TeamStatusView>(`/team-status${qs.size ? `?${qs}` : ''}`);
   const org = v.scope === 'organization';
+  // Kunal, 3 December 2026: a department with nobody in it gets no card.
+  const cards = v.departments.filter((d) => d.counts.total > 0);
   const openDept = v.department;
   const listing = !org || Boolean(openDept) || Boolean(q) || Boolean(status);
   const counts = openDept ? openDept.counts : v.counts;
@@ -340,8 +351,8 @@ export default async function TeamStatusPage({ searchParams }: { searchParams: P
       <div className="mb-5"><StatusFilters counts={counts} active={status} params={params} /></div>
 
       {!listing ? (
-        v.departments.length ? (
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="team-departments">{v.departments.map((d, i) => <DepartmentCard key={d.id ?? 'none'} d={d} group={group} index={i} />)}</div>
+        cards.length ? (
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="team-departments">{cards.map((d, i) => <DepartmentCard key={d.id ?? 'none'} d={d} group={group} index={i} />)}</div>
         ) : <EmptyState icon={<Users className="size-5" />} title="No departments yet" description="People appear here by department once they have one." />
       ) : v.members.length ? (
         <MemberSections members={v.members} tz={v.timeZone} />

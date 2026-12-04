@@ -65,6 +65,18 @@ export function accessFor(v: Viewer, hrWorkspaceId: string | null): DocumentAcce
   return null;
 }
 
+/**
+ * The switches that govern an HR person for one employee's documents. Every HR Workspace reaches every employee
+ * (3 December 2026, Kunal: "everyone everywhere"), always under the viewer's own HR Workspace switches: the
+ * employee's HR Workspace when it is one of the viewer's, otherwise the viewer's first.
+ */
+export function employeeAccessFor(v: Viewer, hrWorkspaceId: string | null): DocumentAccess | null {
+  if (!v.hr) return null;
+  if (v.hr.companyWide) return v.book.get(CENTRAL);
+  if (hrWorkspaceId && v.hr.workspaceIds.includes(hrWorkspaceId)) return v.book.get(hrWorkspaceId);
+  return v.book.get(v.hr.workspaceIds[0] ?? null);
+}
+
 /** Other HR Workspaces' documents this HR person may read (read only), with the switches that apply. */
 export function sharedAccess(v: Viewer, hrWorkspaceId: string | null): DocumentAccess | null {
   if (!v.hr || !hrWorkspaceId) return null;

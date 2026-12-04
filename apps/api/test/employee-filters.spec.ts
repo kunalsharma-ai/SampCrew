@@ -81,7 +81,8 @@ describe('Employees list filters', () => {
     expect(v.canEdit).toBe(true);
     expect(byKey.staff.options.map((o: Any) => o.id)).toEqual(DEFAULT_EMPLOYEE_FILTERS.staff.options.map((o) => o.id));
     expect(byKey.department.options.map((o: Any) => o.label)).toEqual(expect.arrayContaining(['No department', 'Marketing', 'Sales']));
-    expect(byKey.workspace.options.map((o: Any) => o.label)).toEqual(expect.arrayContaining(['Super Workspace', 'HR Workspace', 'Employee Workspace', 'No SampCrew login', 'Central group', 'Noida']));
+    // Access levels only: HR Workspaces are not groups of people (2 December 2026).
+    expect(byKey.workspace.options.map((o: Any) => o.label)).toEqual(['Super Workspace', 'HR Workspace', 'Employee Workspace', 'No SampCrew login']);
     expect(ok(await api(app, empToken).get('/employee-filters')).canEdit).toBe(false);
     expect(ok(await api(app, hr).get('/employee-filters')).canEdit).toBe(false);
   });

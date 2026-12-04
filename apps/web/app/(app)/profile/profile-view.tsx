@@ -243,7 +243,7 @@ export function ProfileView({ profile, tab: initialTab, options }: { profile: Fu
           <ManagerCards p={p} />
           {editing === 'professional' && options ? <ProfessionalForm profile={p} options={options} onDone={() => setEditing(null)} /> : <Rows rows={[
             ['Employee ID', p.professional.employeeCode], ['Designation', p.professional.designation], ['Department', p.professional.department],
-            ['Workspace access', p.professional.workspaceAccess ?? 'None (no login)'], ['Assigned workspace', p.professional.assignedWorkspace ?? 'Central group'], ['Reporting manager', p.professional.manager],
+            ['Workspace access', p.professional.workspaceAccess ?? 'None (no login)'], ['Reporting manager', p.professional.manager],
             ['Employment type', label(p.professional.employmentType)], ['Status', label(p.professional.status)], ['Date of joining', day(p.professional.dateOfJoining)],
             ['Confirmation date', day(p.professional.confirmationDate ?? p.professional.probationEndDate)], ['Work email', p.professional.workEmail], ['Grade', p.professional.grade],
             ['Office location', p.professional.location ? <>{p.professional.location.name}{p.professional.location.address && <div className="text-xs font-normal text-fg-muted">{p.professional.location.address}</div>}</> : null],

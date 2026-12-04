@@ -44,7 +44,9 @@ function useSwing(ms: number, run: boolean, delay = 0) {
 function Floater({ emoji, f, run }: { emoji: string; f: (typeof FLOATERS)[number]; run: boolean }) {
   const v = useSwing(f.d, run, f.w);
   return (
+    // Decorative: screen readers skip it, and so does the layout check for text running over text.
     <Animated.Text
+      aria-hidden
       style={{
         position: 'absolute', left: `${f.l}%`, top: `${f.t}%`, fontSize: f.s, opacity: 0.85,
         transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -10] }) }, { rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['-8deg', '8deg'] }) }],
@@ -96,7 +98,7 @@ export function HolidayGreetingCard({ greetings, onOpenCalendar }: { greetings: 
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
         <View style={{ width: 76, height: 76, borderRadius: 38, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.22)', borderWidth: 2, borderColor: 'rgba(255,255,255,0.45)' }}>
-          <Animated.Text style={{ fontSize: 42, transform: [{ translateY: bob.interpolate({ inputRange: [0, 1], outputRange: [2, -6] }) }, { scale: bob.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] }) }] } as never}>{emojis[0]}</Animated.Text>
+          <Animated.Text aria-hidden style={{ fontSize: 42, transform: [{ translateY: bob.interpolate({ inputRange: [0, 1], outputRange: [2, -6] }) }, { scale: bob.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] }) }] } as never}>{emojis[0]}</Animated.Text>
         </View>
         <View style={{ flex: 1 }}>
           <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 11, fontWeight: '800', letterSpacing: 1, textTransform: 'uppercase' }}>{g.when === 'today' ? 'Today' : 'Tomorrow'}</Text>

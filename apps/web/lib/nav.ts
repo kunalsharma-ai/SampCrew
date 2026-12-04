@@ -69,7 +69,9 @@ const SETTINGS: NavItem = {
       { href: '/settings/billing', label: 'Plan & billing', icon: 'credit-card', permission: 'billing:read' },
       { href: '/settings/mobile-app', label: 'Mobile app', icon: 'smartphone', permission: 'mobileapp:manage', superOnly: true },
       { href: '/settings/notifications/organisation', label: 'Notification policy', icon: 'bell', superOnly: true },
-      { href: '/settings/email', label: 'Email setup', icon: 'mail', permission: 'mail:configure', keywords: 'smtp mail server outgoing email invitation verification password reset' },
+      // Communication Settings (3 December 2026) replaces Email setup and Email connections: every SMTP and IMAP connection,
+      // email account, workspace allocation and permission in one place. HR Workspaces see only what was handed to them.
+      { href: '/communication-settings', label: 'Communication Settings', icon: 'mail-check', permission: 'comms:admin', keywords: 'communication settings smtp imap email server outgoing incoming mailbox connect gmail outlook google microsoft oauth email accounts allocation permissions health diagnostics activity log default sender invitation verification password reset' },
       { href: '/settings/email-templates', label: 'Email templates', icon: 'mail', permission: 'mail:configure', keywords: 'email template html design branding import company layout' },
       { href: '/settings/support', label: 'Support access', icon: 'life-buoy', permission: 'tenant:read' },
       // People and organization
@@ -139,6 +141,8 @@ export const NAV: NavGroup[] = [
       // My Approvals is one menu entry and one page with every approval (1 December 2026, Kunal): requests and leave,
       // expenses, documents, profile updates, payroll and the rest, with no sub-entries. Its count is the larger of the
       // two waiting counts (requests are in the general approvals inbox too).
+      // Email (3 December 2026): the mailboxes Communication Settings shared with this person, with only the actions allowed.
+      { href: '/mail', label: 'Email', icon: 'mail', keywords: 'email inbox mail read reply forward compose drafts sent folders attachments mailbox' },
       { href: '/requests/approvals', label: 'My Approvals', icon: 'inbox', countHrefs: ['/requests/approvals', '/approvals'], keywords: 'approve reject request changes pending my approval approved rejected email approved request leave expenses documents profile updates payroll approvals' },
       {
         // Leave Management is one page for the person's own leave; applying goes through Requests.
@@ -200,8 +204,6 @@ export const NAV: NavGroup[] = [
     label: 'Employee management',
     items: [
       { href: '/people', label: 'Logins & access', icon: 'users', permission: 'users:read', beyondOwn: true },
-      // Every employee's own work mailbox (1 December 2026): Super Workspace, and HR Workspaces it allowed.
-      { href: '/email-connections', label: 'Email connections', icon: 'mail-check', permission: 'mail:connect', adminOnly: true, keywords: 'email connect mailbox password work email smtp outlook gmail send from own address employee email' },
       {
         href: '', label: 'Organization', icon: 'network', children: [
           { href: '/organization', label: 'Structure', icon: 'building', permission: 'org:read' },
@@ -344,6 +346,8 @@ export function quickActions(me: Me): QuickAction[] {
   const has = (p: string, f?: string) => Boolean(me.permissions[p]) && (!f || me.features.includes(f));
   const out: QuickAction[] = [];
   if (has('employees:create')) out.push({ key: 'employee', label: 'Create employee', href: '/employees?create=employee', icon: 'user-plus', keywords: 'add hire new joiner' });
+  // Issue #134: HR (and the Super Workspace) start a bulk import straight from the dashboard.
+  if (has('employees:create') && has('imports:run', 'data_import')) out.push({ key: 'import-employees', label: 'Import employees in bulk', href: '/employees?import=1', icon: 'upload', keywords: 'bulk upload excel csv import many employees template' });
   if (has('users:invite')) out.push({ key: 'invite', label: 'Invite a colleague', href: '/people?create=invite', icon: 'users', keywords: 'login access' });
   if (has('requisitions:create', 'recruitment')) out.push({ key: 'requisition', label: 'Create job requisition', href: '/recruitment?create=requisition', icon: 'briefcase', keywords: 'job opening hiring position' });
   if (has('bids:manage', 'staffing_bids')) out.push({ key: 'bid', label: 'Create staffing bid', href: '/staffing/bids/new?mode=quick', icon: 'handshake', keywords: 'proposal quote client staffing rate margin' });
@@ -676,6 +680,8 @@ export function homeActions(me: Me, level: 'super' | 'hr'): QuickAction[] {
   if (level === 'super' && me.levels?.super && has('hierarchy:read')) out.push({ key: 'hr-workspaces', label: 'Manage HR Workspaces', href: '/workspaces/hr', icon: 'network' });
   if (level === 'super' && me.levels?.super && has('hierarchy:read')) out.push({ key: 'employee-features', label: 'Manage Employee Workspaces', href: '/workspaces/employees', icon: 'toggle-right' });
   if (has('employees:create')) out.push({ key: 'employee', label: 'Add employee', href: '/employees?create=employee', icon: 'user-plus' });
+  // Issue #134: the HR and Super Workspace dashboards start a bulk employee import straight away.
+  if (has('employees:create') && has('imports:run', 'data_import')) out.push({ key: 'import-employees', label: 'Import employees in bulk', href: '/employees?import=1', icon: 'upload' });
   if (has('attendance:approve', 'attendance_basic')) out.push({ key: 'attendance', label: level === 'super' ? 'Manage attendance' : 'Mark attendance', href: '/attendance/team', icon: 'users-round' });
   if (has('leave:approve', 'leave')) out.push({ key: 'leave', label: 'Manage leave', href: '/leave/manage', icon: 'calendar' });
   if (has('leavetypes:create', 'leave')) out.push({ key: 'leave-type', label: 'Create leave type', href: '/leave/manage?tab=types', icon: 'calendar' });

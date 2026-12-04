@@ -3,27 +3,30 @@ import {
   blankBreakup, compensationTotals, INVITATION_STATUS_LABEL, INVITE_DELIVERY_LABEL, moneyLabel, payWindowLabel, toMinor,
   type CompensationLineInput, type CompensationSettings, type InvitationView, type InviteDelivery,
 } from '@crew/contracts';
-import { Alert, Badge, Button, Card, CardBody, CardHeader, Dialog } from '@crew/ui';
-import { Copy, Mail, Pencil } from 'lucide-react';
+import { Alert, Badge, Button, Card, CardBody, CardHeader, Dialog, Field, Input } from '@crew/ui';
+import { Copy, Mail, Pencil, Wrench } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
-import { reviseCompensationAction, sendInvitationAction } from '../actions';
+import { correctCompensationAction, reviseCompensationAction, sendInvitationAction } from '../actions';
 import { breakupError, CompensationAnnexure, DeliveryChoice, SalaryBreakupEditor } from '../hire-parts';
 
 export interface CompensationView {
   id: string; currency: string; lines: { key: string; label: string; kind: string; monthly: string }[]; effectiveFrom: string; payDayFrom: number; payDayTo: number; note: string | null;
   totals: { grossMonthly: string; grossAnnual: string; variableMonthly: string; benefitsMonthly: string; deductionsMonthly: string; takeHomeMonthly: string; takeHomeAnnual?: string; ctcMonthly: string; ctcAnnual: string };
-  createdBy: string | null; createdAt: string;
+  createdBy: string | null; createdAt: string; correctedAt?: string | null; correctedBy?: string | null;
 }
 
 /** The salary breakup on the profile: the current one, earlier revisions, and a new revision from a date. */
 export function CompensationCard({ employeeId, data, settings, canEdit, joining, person }: { employeeId: string; data: { current: CompensationView | null; history: CompensationView[] }; settings: CompensationSettings | null; canEdit: boolean; joining: string | null; person?: { name: string; joining: string | null; position: string | null; department: string | null } }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  // Correcting a salary entered wrongly changes that revision itself (3 December 2026); revising starts a new one.
+  const [fixing, setFixing] = useState<CompensationView | null>(null);
+  const [reason, setReason] = useState('');
   const c = data.current;
-  const startLines = (): CompensationLineInput[] => {
+  const startLines = (of: CompensationView | null = c): CompensationLineInput[] => {
     const base = settings ? blankBreakup(settings.components) : [];
-    const cur = (c?.lines ?? []) as CompensationLineInput[];
+    const cur = (of?.lines ?? []) as CompensationLineInput[];
     return [...base.map((b) => ({ ...b, monthly: cur.find((x) => x.key === b.key)?.monthly ?? '' })), ...cur.filter((x) => !base.some((b) => b.key === x.key))];
   };
   const [lines, setLines] = useState<CompensationLineInput[]>(startLines);
@@ -36,19 +39,31 @@ export function CompensationCard({ employeeId, data, settings, canEdit, joining,
   const save = () => {
     const e = breakupError(lines, from, joining ?? '');
     if (!lines.some((l) => toMinor(l.monthly) > 0)) e.compensation = 'Enter the salary amounts';
+    if (fixing && reason.trim().length < 3) e.note = 'Say what was wrong';
     setErrors(e);
     if (Object.keys(e).length) return;
     start(async () => {
-      const r = await reviseCompensationAction(employeeId, { currency: c?.currency ?? settings?.currency ?? 'INR', effectiveFrom: from, payDayFrom: days.from, payDayTo: days.to, lines: lines.filter((l) => toMinor(l.monthly) > 0).map((l) => ({ ...l, monthly: l.monthly.replace(/[,\s]/g, '') })) });
+      const body = { currency: (fixing ?? c)?.currency ?? settings?.currency ?? 'INR', effectiveFrom: from, payDayFrom: days.from, payDayTo: days.to, lines: lines.filter((l) => toMinor(l.monthly) > 0).map((l) => ({ ...l, monthly: l.monthly.replace(/[,\s]/g, '') })) };
+      const r = fixing ? await correctCompensationAction(employeeId, fixing.id, { ...body, note: reason.trim() }) : await reviseCompensationAction(employeeId, body);
       if (!r.ok) { setError(r.message); return; }
       setOpen(false);
+      setFixing(null);
       router.refresh();
     });
+  };
+  const openRevise = () => { setFixing(null); setError(null); setErrors({}); setLines(startLines()); setFrom(new Date().toISOString().slice(0, 10)); setOpen(true); };
+  const openFix = (h: CompensationView) => {
+    setFixing(h); setReason(''); setError(null); setErrors({}); setLines(startLines(h)); setFrom(h.effectiveFrom); setDays({ from: h.payDayFrom, to: h.payDayTo }); setOpen(true);
   };
   return (
     <Card data-testid="compensation-card">
       <CardHeader title="Compensation" description={c ? `${payWindowLabel(c.payDayFrom, c.payDayTo)} · effective ${c.effectiveFrom}` : 'No salary breakup recorded yet.'}
-        action={canEdit ? <Button size="sm" variant="secondary" onClick={() => { setLines(startLines()); setOpen(true); }}><Pencil className="size-3.5" /> {c ? 'Revise' : 'Add salary'}</Button> : undefined} />
+        action={canEdit ? (
+          <span className="flex flex-wrap gap-2">
+            {c && <Button size="sm" variant="secondary" onClick={() => openFix(c)} data-testid="salary-correct"><Wrench className="size-3.5" /> Correct</Button>}
+            <Button size="sm" variant="secondary" onClick={openRevise} data-testid="salary-revise"><Pencil className="size-3.5" /> {c ? 'Revise' : 'Add salary'}</Button>
+          </span>
+        ) : undefined} />
       <CardBody className="grid gap-4 text-[0.8125rem]">
         {c && (
           <>
@@ -58,20 +73,30 @@ export function CompensationCard({ employeeId, data, settings, canEdit, joining,
               ))}
             </div>
             <CompensationAnnexure lines={c.lines} currency={c.currency} components={settings?.components} person={person} />
+            {c.correctedAt && <p className="text-xs text-fg-subtle" data-testid="salary-corrected">Corrected {new Date(c.correctedAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}{c.correctedBy ? ` by ${c.correctedBy}` : ''}{c.note ? `: ${c.note}` : ''}</p>}
             {data.history.length > 1 && (
               <details>
                 <summary className="cursor-pointer text-xs text-fg-subtle">Earlier revisions ({data.history.length - 1})</summary>
                 <ul className="mt-2 grid gap-1 text-xs text-fg-muted">
-                  {data.history.filter((h) => h.id !== c.id).map((h) => <li key={h.id}>From {h.effectiveFrom}: {money(h.totals.ctcAnnual)} a year ({money(h.totals.grossMonthly)} gross a month){h.createdBy ? `, by ${h.createdBy}` : ''}</li>)}
+                  {data.history.filter((h) => h.id !== c.id).map((h) => (
+                    <li key={h.id}>From {h.effectiveFrom}: {money(h.totals.ctcAnnual)} a year ({money(h.totals.grossMonthly)} gross a month){h.createdBy ? `, by ${h.createdBy}` : ''}
+                      {canEdit && <button type="button" className="ml-2 font-medium text-accent hover:underline" onClick={() => openFix(h)}>Correct</button>}</li>
+                  ))}
                 </ul>
               </details>
             )}
           </>
         )}
       </CardBody>
-      <Dialog open={open} onClose={() => setOpen(false)} size="lg" title={c ? 'Revise the salary' : 'Add the salary'} description="A revision starts on the date you choose; earlier ones stay in the history."
-        footer={<><Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button><Button onClick={save} loading={pending}>Save</Button></>}>
+      <Dialog open={open} onClose={() => setOpen(false)} size="lg" title={fixing ? 'Correct the salary' : c ? 'Revise the salary' : 'Add the salary'}
+        description={fixing ? `Fix amounts entered wrongly in the salary from ${fixing.effectiveFrom}. The salary itself is changed, not followed by a new revision; the change and its reason are kept in the audit trail.` : 'A revision starts on the date you choose; earlier ones stay in the history.'}
+        footer={<><Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button><Button onClick={save} loading={pending} data-testid="salary-save">{fixing ? 'Save correction' : 'Save'}</Button></>}>
         {error && <Alert tone="danger" className="mb-3">{error}</Alert>}
+        {fixing && (
+          <div className="mb-4">
+            <Field label="What was wrong" required error={errors.note} hint="For example: Basic entered as 2500 instead of 25000">{(p) => <Input {...p} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} data-testid="salary-reason" />}</Field>
+          </div>
+        )}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <SalaryBreakupEditor components={settings?.components} currency={c?.currency ?? settings?.currency ?? 'INR'} lines={lines} onLines={setLines} effectiveFrom={from} onEffectiveFrom={setFrom}
             payDayFrom={days.from} payDayTo={days.to} onPayDays={(f, t) => setDays({ from: f, to: t })} joining={joining ?? ''} errors={errors} canSetUp={settings?.canChange ?? false} />

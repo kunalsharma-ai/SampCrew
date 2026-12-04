@@ -43,6 +43,7 @@ export const dayStatus: Record<string, string> = {
   incomplete: 'Incomplete',
   not_started: 'Not started',
   in_progress: 'In progress',
+  not_in_yet: 'Not checked in yet',
 };
 
 export const riskFlag: Record<string, string> = {

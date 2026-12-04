@@ -137,13 +137,14 @@ describe('Data import, custom fields and master data', () => {
       expect(r.body.status).toBe('validated');
       expect(r.body.createdFields).toEqual([{ key: 'shirt_size', label: 'Shirt size', column: 6 }]);
       const probs = (await api(app, owner).get(`/imports/${jobId}/rows?status=problems`)).body.rows;
-      expect(r.body.summary, JSON.stringify(probs)).toMatchObject({ total: 5, errors: 2, duplicates: 1, new: 2 });
+      expect(r.body.summary, JSON.stringify(probs)).toMatchObject({ total: 5, errors: 1, duplicates: 1, new: 3 });
       const field = await pool.one('custom_fields', { tenant_id: t.id, key: 'shirt_size' });
       expect(field).toMatchObject({ entity: 'employee', type: 'dropdown', searchable: true, importable: true, view_roles: ['hr_workspace', 'super_workspace'] });
       const rows = (await api(app, owner).get(`/imports/${jobId}/rows?status=problems`)).body.rows;
       const of = (n: number) => rows.find((x: { row: number }) => x.row === n);
       expect(of(4).issues[0]).toMatchObject({ field: 'dateOfJoining', column: 'DOJ', level: 'error', suggestion: expect.stringContaining('day first') });
-      expect(of(5).issues[0]).toMatchObject({ field: 'workEmail', level: 'error' });
+      // An invalid email no longer stops the row (2 December 2026): it is left out with a warning.
+      expect(of(5).issues[0]).toMatchObject({ field: 'workEmail', level: 'warning', message: expect.stringContaining('left out') });
       expect(of(6)).toMatchObject({ status: 'duplicate', decision: 'skip', match: { by: 'employeeCode', unique: true } });
       // The new department is a warning: it will be added to the list.
       expect((await api(app, owner).get(`/imports/${jobId}/rows?status=warning`)).body.rows[0].issues[0].message).toContain('Data Science is new');
@@ -154,7 +155,8 @@ describe('Data import, custom fields and master data', () => {
       expect(started.status, JSON.stringify(started.body)).toBe(201);
       const done = await finish(owner, jobId);
       expect(done.status).toBe('completed_with_errors');
-      expect(done.summary).toMatchObject({ imported: 2, skipped: 1, failed: 2 });
+      expect(done.summary).toMatchObject({ imported: 3, skipped: 1, failed: 1 });
+      expect((await pool.one('employees', { tenant_id: t.id, employee_code: 'IMP-004' }))?.work_email ?? null).toBeNull();
       const asha = await pool.one('employees', { tenant_id: t.id, employee_code: 'IMP-001' });
       const ravi = await pool.one('employees', { tenant_id: t.id, employee_code: 'IMP-002' });
       expect(asha).toMatchObject({ first_name: 'Asha', last_name: 'Verma', work_email: 'asha.verma@imp.example', date_of_joining: '2021-04-05', joined_as: 'existing', source_import_id: jobId });
@@ -171,7 +173,7 @@ describe('Data import, custom fields and master data', () => {
       // The list can show what one import added.
       const list = await api(app, owner).get(`/employees?importId=${jobId}`);
       expect(list.status, JSON.stringify(list.body)).toBe(200);
-      expect(list.body.items.map((e: { employeeCode: string }) => e.employeeCode).sort()).toEqual(['IMP-001', 'IMP-002']);
+      expect(list.body.items.map((e: { employeeCode: string }) => e.employeeCode).sort()).toEqual(['IMP-001', 'IMP-002', 'IMP-004']);
       // Audit: upload, mapping, check, start, finish, and each record.
       for (const a of ['import.uploaded', 'import.mapped', 'import.validated', 'import.started', 'import.completed']) expect(await pool.count('audit_events', { tenant_id: t.id, resource_id: jobId, action: a }), a).toBe(1);
       expect(await pool.count('audit_events', { tenant_id: t.id, action: 'employee.created', resource_id: { $in: [asha!.id, ravi!.id] } })).toBe(2);
@@ -232,35 +234,37 @@ describe('Data import, custom fields and master data', () => {
   });
 
   describe('an HR Workspace', () => {
-    it('imports into its own HR Workspace only, and cannot see the Super Workspace imports', async () => {
+    it('imports people everyone can see, without placing them in an HR Workspace, and cannot see the Super Workspace imports', async () => {
       const r = await upload(hrToken, 'employees', [['Employee ID', 'Full name', 'Date of joining', 'HR Workspace'], ['PUNE-01', 'Pooja Pune', '2023-03-01', '']]);
       expect(r.status, JSON.stringify(r.body)).toBe(201);
-      const central = await api(app, hrToken).put(`/imports/${r.body.id}/mapping`).send({ mapping: mapAll(r.body), options: { duplicates: 'skip', matchBy: ['employeeCode'], addMissingValues: true, hrWorkspaceId: null } });
-      expect(central.status).toBe(403);
       const m = await api(app, hrToken).put(`/imports/${r.body.id}/mapping`).send({ mapping: mapAll(r.body), options: { duplicates: 'skip', matchBy: ['employeeCode'], addMissingValues: true } });
       expect(m.status, JSON.stringify(m.body)).toBe(200);
       await api(app, hrToken).post(`/imports/${r.body.id}/run`);
       const done = await finish(hrToken, r.body.id);
       expect(done.summary.imported, JSON.stringify(done)).toBe(1);
-      expect((await pool.one('employees', { tenant_id: t.id, employee_code: 'PUNE-01' }))!.hr_workspace_id).toBe(wsId);
+      // HR Workspaces are access, not groups (2 December 2026): the person is in no HR Workspace, and every HR and
+      // Super Workspace sees them.
+      expect((await pool.one('employees', { tenant_id: t.id, employee_code: 'PUNE-01' }))!.hr_workspace_id ?? null).toBeNull();
       // The Super Workspace sees every import; the HR Workspace only its own.
       const mine = (await api(app, hrToken).get('/imports')).body.map((j: { id: string }) => j.id);
       expect(mine).toEqual([r.body.id]);
       const superJobs = (await api(app, owner).get('/imports')).body.map((j: { id: string }) => j.id);
       expect(superJobs).toContain(r.body.id);
       expect((await api(app, hrToken).get(`/imports/${superJobs.find((x: string) => x !== r.body.id)}`)).status).toBe(404);
-      // Only the Super Workspace places people by an HR Workspace column.
+      // An HR Workspace column is left out by itself, never an error.
       const w = await upload(hrToken, 'employees', [['Employee ID', 'Full name', 'Date of joining', 'HR Workspace'], ['PUNE-02', 'Pia Pune', '2023-03-01', 'Pune Branch']]);
+      expect(w.body.ignoredColumns).toEqual([3]);
       const v = await api(app, hrToken).put(`/imports/${w.body.id}/mapping`).send({ mapping: mapAll(w.body), options: { duplicates: 'skip', matchBy: ['employeeCode'], addMissingValues: true } });
-      expect(v.body.summary.errors).toBe(1);
+      expect(v.body.summary.errors).toBe(0);
     });
 
-    it('cannot add values to company-wide master data, so unknown values are errors with a suggestion', async () => {
+    it('cannot add values to company-wide master data, but skills are free text and kept as typed (issue #134)', async () => {
       const r = await upload(hrToken, 'employees', [['Employee ID', 'Full name', 'Date of joining', 'Skills'], ['PUNE-03', 'Pari Pune', '2023-03-01', 'Pythn']]);
       const v = await api(app, hrToken).put(`/imports/${r.body.id}/mapping`).send({ mapping: mapAll(r.body), options: { duplicates: 'skip', matchBy: ['employeeCode'], addMissingValues: true } });
-      expect(v.body.summary.errors).toBe(1);
-      const row = (await api(app, hrToken).get(`/imports/${r.body.id}/rows?status=error`)).body.rows[0];
-      expect(row.issues[0]).toMatchObject({ field: 'skills', suggestion: 'Did you mean Python?' });
+      // Since 3 December 2026 (issue #134) a skill that is not on the list is no error; the HR Workspace still adds
+      // nothing to the company-wide list.
+      expect(v.body.summary.errors).toBe(0);
+      expect((await api(app, hrToken).get(`/imports/${r.body.id}/rows?status=error`)).body.rows).toHaveLength(0);
     });
 
     it('loses import when the Super Workspace switches it off for that HR Workspace, enforced by the server', async () => {

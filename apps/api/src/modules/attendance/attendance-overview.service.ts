@@ -493,11 +493,13 @@ export class AttendanceOverviewService {
     const leaves: ReportLeave[] = requests.map((r) => {
       const t = types.get(r.leave_type_id as string);
       return {
-        employeeId: r.employee_id as string, typeCode: (t?.code as string | undefined) ?? 'L', typeName: (t?.name as string | undefined) ?? 'Leave', paid: t?.paid !== false,
+        // Leave that counts as unpaid (on probation, or nothing assigned: 3 December 2026) shows as LWP.
+        employeeId: r.employee_id as string, typeCode: r.unpaid === true ? 'LWP' : (t?.code as string | undefined) ?? 'L',
+        typeName: `${(t?.name as string | undefined) ?? 'Leave'}${r.unpaid === true ? ' (unpaid)' : ''}`, paid: t?.paid !== false && r.unpaid !== true,
         startDate: r.start_date as string, endDate: r.end_date as string, halfDay: r.start_half !== 'full' || r.end_half !== 'full', reason: (r.reason as string | null) ?? null,
       };
     });
-    const leaveCodes = [...new Set([...types.values()].filter((t) => !t.archived_at).map((t) => t.code as string))].sort();
+    const leaveCodes = [...new Set([...[...types.values()].filter((t) => !t.archived_at).map((t) => t.code as string), ...(requests.some((r) => r.unpaid === true) ? ['LWP'] : [])])].sort();
     let punches: ReportPunch[] = [];
     if (kind === 'in_out' && ids.length) {
       const events = await tx.collection('attendance_events').find(

@@ -234,6 +234,18 @@ export async function sendInvitationAction(id: string, deliverTo: 'work' | 'pers
   return r;
 }
 
+export async function correctCompensationAction(id: string, revisionId: string, body: import('@crew/contracts').SalaryBreakupInput) {
+  const r = await act(() => api(`/employees/${id}/compensation/${revisionId}`, { method: 'PUT', body }), 'Salary corrected');
+  refresh(id);
+  return r;
+}
+
+export async function correctEmploymentAction(id: string, body: import('@crew/contracts').CorrectEmploymentInput) {
+  const r = await act(() => api(`/employees/${id}/employment`, { method: 'PUT', body }), 'Employment details corrected');
+  refresh(id);
+  return r;
+}
+
 export async function reviseCompensationAction(id: string, body: import('@crew/contracts').SalaryBreakupInput) {
   const r = await act(() => api(`/employees/${id}/compensation`, { method: 'POST', body }), 'Salary saved');
   refresh(id);

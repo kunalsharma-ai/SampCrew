@@ -199,7 +199,8 @@ export class TeamStatusService {
         const faces = [...list].sort((a, b) => TEAM_STATUS_META[a.status].order - TEAM_STATUS_META[b.status].order).slice(0, 5).map((m) => ({ name: m.name, initials: m.initials, photoUrl: m.photoUrl, status: m.status }));
         return { id: k === NO_DEPARTMENT ? null : k, name: k === NO_DEPARTMENT ? 'No department' : deptName.get(k) ?? 'Department', head: head ? headNames.get(head) ?? null : null, counts, highlights: teamHighlights(list), availablePercent: counts.total ? Math.round((counts.available / counts.total) * 100) : 0, faces };
       };
-      const cards = [...groups.entries()].map(([k, list]) => deptView(k, list)).sort((a, b) => (a.id === null ? 1 : b.id === null ? -1 : a.name.localeCompare(b.name)));
+      // Only departments with somebody in them get a card (Kunal, 3 December 2026): an empty one is hidden.
+      const cards = [...groups.entries()].filter(([, list]) => list.length > 0).map(([k, list]) => deptView(k, list)).sort((a, b) => (a.id === null ? 1 : b.id === null ? -1 : a.name.localeCompare(b.name)));
 
       let chosen: string | null = null;
       if (ownOnly) chosen = (myEmployee?.current_department_id as string | null) ?? NO_DEPARTMENT;

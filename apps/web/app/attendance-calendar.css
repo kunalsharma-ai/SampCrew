@@ -56,8 +56,8 @@
 .ac-bar span { display: block; height: 100%; border-radius: inherit; background: var(--ac); transform-origin: left; animation: wm-grow-x 600ms ease-out both; }
 .ac-chips { display: none; flex-wrap: wrap; gap: 0.2rem; margin-top: auto; }
 @media (min-width: 900px) { .ac-chips { display: flex; } }
-.ac-chip { --ac: #64748b; display: inline-flex; align-items: center; gap: 0.2rem; border-radius: 999px; padding: 0.05rem 0.4rem; font-size: 0.62rem; font-weight: 600; color: color-mix(in srgb, var(--ac) 75%, var(--fg)); background: color-mix(in srgb, var(--ac) 14%, var(--surface)); white-space: nowrap; }
-.ac-chip-warn { color: color-mix(in srgb, var(--ac) 85%, black); background: color-mix(in srgb, var(--ac) 24%, var(--surface)); }
+.ac-chip { --ac: #64748b; display: inline-flex; align-items: center; gap: 0.2rem; border-radius: 999px; padding: 0.05rem 0.4rem; font-size: 0.62rem; font-weight: 600; color: color-mix(in srgb, var(--ac) 50%, var(--fg)); background: color-mix(in srgb, var(--ac) 14%, var(--surface)); white-space: nowrap; }
+.ac-chip-warn { color: color-mix(in srgb, var(--ac) 60%, black); background: color-mix(in srgb, var(--ac) 24%, var(--surface)); }
 .ac-event { display: none; font-size: 0.62rem; font-weight: 600; color: #b45309; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (min-width: 640px) { .ac-event { display: block; } }
 .ac-compact .ac-day { min-height: 3.6rem; }
@@ -88,7 +88,7 @@
 
 .ac-legend { display: flex; flex-wrap: wrap; gap: 0.35rem; border-top: 1px solid var(--border); padding: 0.75rem 1.25rem 1rem; }
 .ac-legend-item { --ac: #64748b; display: inline-flex; align-items: center; gap: 0.35rem; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--ac) 35%, var(--border)); background: color-mix(in srgb, var(--ac) 9%, var(--surface)); padding: 0.15rem 0.55rem 0.15rem 0.35rem; font-size: 0.72rem; font-weight: 500; color: var(--fg); }
-.ac-legend-item b { margin-left: 0.15rem; font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--ac) 75%, var(--fg)); }
+.ac-legend-item b { margin-left: 0.15rem; font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--ac) 50%, var(--fg)); }
 .ac-swatch { width: 0.7rem; height: 0.7rem; border-radius: 0.25rem; background: var(--ac); }
 
 :root[data-theme='dark'] .ac-chip-warn, :root[data-theme='dark'] .ac-off-name, :root[data-theme='dark'] .ac-panel-tone { color: color-mix(in srgb, var(--ac) 55%, white); }

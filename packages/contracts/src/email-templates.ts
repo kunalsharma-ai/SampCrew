@@ -94,3 +94,62 @@ export const DEFAULT_EMAIL_LAYOUT = `<!doctype html>
 </html>`;
 
 export const SAMPLE_EMAIL_TEXT = 'Hello Priya,\n\nYour leave request for 2 days from 12 December was approved.\n\nOpen SampCrew: https://app.sampcrew.com/leave';
+
+/**
+ * Issue #142: every email SampCrew writes itself goes out in one standard design when the company has no template of
+ * its own: the company name on top, the subject as the heading, the message, a button for the link it carries and
+ * the same footer every time. Emails people write (Email page, Communication) and finished designs (payslips, welcome,
+ * announcements) keep their own form.
+ */
+export function isSystemEmail(m: { template?: string | null; comm_account_id?: string | null; html_body?: string | null }): boolean {
+  if (m.html_body || m.comm_account_id) return false;
+  const t = m.template ?? '';
+  return t !== 'email_template.test' && !t.startsWith('communication.');
+}
+
+/** The footer line queueEmail adds after "--", and the message before it. */
+export function splitEmailFooter(text: string): { message: string; footer: string | null } {
+  const i = text.lastIndexOf('\n\n--\n');
+  return i < 0 ? { message: text, footer: null } : { message: text.slice(0, i), footer: text.slice(i + 5).trim() || null };
+}
+
+/** A line "Label: https://..." (or a bare link) that ends a paragraph becomes a button with that label. */
+const LINK_LINE = /^(?:([^\n:]{2,60}):\s*)?(https?:\/\/[^\s<>"]+)$/;
+
+export function emailButton(label: string, href: string): string {
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 18px"><tr><td style="border-radius:6px;background:#1f2a44"><a href="${escapeHtml(href)}" style="display:inline-block;padding:11px 22px;color:#ffffff;text-decoration:none;font-weight:bold;font-size:14px">${escapeHtml(label)}</a></td></tr></table>`;
+}
+
+/** Plain-text message as the standard email body: paragraphs, links clickable, a trailing link line as a button. */
+export function systemEmailContent(text: string): string {
+  return text.trim().split(/\n{2,}/).map((p) => {
+    const lines = p.split('\n');
+    const last = lines[lines.length - 1]!.trim();
+    const m = LINK_LINE.exec(last);
+    if (!m) return textToHtml(p);
+    const label = (m[1] ?? 'Open link').trim().replace(/^Open SampCrew$/i, 'Open in SampCrew');
+    const before = lines.slice(0, -1).join('\n').trim();
+    return `${before ? textToHtml(before) : ''}${emailButton(label, m[2]!)}<p style="margin:0 0 14px;font-size:12px;color:#6b7280">If the button does not work, copy this link into your browser: <a href="${escapeHtml(m[2]!)}" style="color:#6b7280">${escapeHtml(m[2]!)}</a></p>`;
+  }).join('\n');
+}
+
+export function systemEmailHtml(p: { subject: string; text: string; company: string; recipientEmail: string; year?: string }): string {
+  const { message, footer } = splitEmailFooter(p.text);
+  const company = escapeHtml(p.company || 'SampCrew');
+  const foot = escapeHtml(footer ?? 'SampCrew by SAMPLEDGE.');
+  return `<!doctype html>
+<html>
+  <body style="margin:0;padding:0;background:#f4f5f7;font-family:Arial,Helvetica,sans-serif;color:#1f2430">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f5f7;padding:24px 0">
+      <tr><td align="center">
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:8px;overflow:hidden">
+          <tr><td style="background:#1f2a44;color:#ffffff;padding:18px 28px;font-size:17px;font-weight:bold">${company}</td></tr>
+          <tr><td style="padding:28px 28px 8px;font-size:20px;font-weight:bold;line-height:1.3">${escapeHtml(p.subject)}</td></tr>
+          <tr><td style="padding:8px 28px 14px;font-size:15px;line-height:1.55">${systemEmailContent(message)}</td></tr>
+          <tr><td style="padding:16px 28px;border-top:1px solid #e6e8ec;color:#6b7280;font-size:12px;line-height:1.5">${foot}<br>&copy; ${escapeHtml(p.year ?? String(new Date().getUTCFullYear()))} ${company}. This email was sent to ${escapeHtml(p.recipientEmail)}.</td></tr>
+        </table>
+      </td></tr>
+    </table>
+  </body>
+</html>`;
+}

@@ -206,13 +206,16 @@ async function download(p, button) {
     await sup.goto(BASE + '/attendance/employees');
     await see(sup, 'Arjun Kulkarni');
     await absent(sup, 'Aarav Mehta');
-    await absent(sup, 'Farhan Qureshi');
+    // 2 December 2026: HR Workspaces are a level of access, not a place, so HR see people placed in another HR
+    // Workspace too (Farhan, Quality Cell); never the Super Workspace or another HR Workspace's admins.
+    await see(sup, 'Farhan Qureshi');
+    await absent(sup, 'Oliver Bennett');
     await save(sup, '07-hr-employee-attendance');
     await sup.goto(`${BASE}/attendance?employeeId=${ownerEmployee}`);
     await see(sup, 'Page not found');
     await sup.goto(`${BASE}/attendance/hr-workspaces/${quality}`);
     await see(sup, 'Page not found');
-    ok('HR Workspace sees its own employees only, and changing the URL does not show the Super Workspace or another HR Workspace');
+    ok('HR Workspace sees employees, never the Super Workspace, and changing the URL does not open another HR Workspace');
 
     // 4. The Super Workspace opens Quality Cell to Assembly Line.
     await owner.goto(BASE + '/settings/attendance-access');

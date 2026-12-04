@@ -21,7 +21,7 @@ import { DocumentsService, type UploadedFile } from '../documents/documents.serv
 import { EMPLOYEE_FIELDS } from '../employees/employee-attrs';
 import { displayName, fieldById } from '../employees/employee-view';
 import {
-  accessFor, allowedStatuses, CENTRAL, companyWideHr, type Doc, type DocLevel, employeeAttrsOf, hrCovers, hrInfo, hrWorkspaceAdmins, levelGrants, loadAccessBook, refOf, sharedAccess,
+  accessFor, allowedStatuses, CENTRAL, employeeAccessFor, companyWideHr, type Doc, type DocLevel, employeeAttrsOf, hrCovers, hrInfo, hrWorkspaceAdmins, levelGrants, loadAccessBook, refOf, sharedAccess,
   statusAllowed, statusOf, type Viewer, viewerOf,
 } from './document-access';
 
@@ -202,7 +202,7 @@ export class DocumentCenterService implements OnModuleInit, OnModuleDestroy {
     }
     if (v.s.employeeId && d.employee_id === v.s.employeeId) return d.visibility === 'hr_only' ? null : { preview: true, download: true, via: 'self' };
     if (owner && hrCovers(v, owner)) {
-      const a = accessFor(v, owner.hr_workspace_id ?? null) ?? (v.hr?.companyWide ? null : v.book.get(owner.hr_workspace_id ?? null));
+      const a = employeeAccessFor(v, owner.hr_workspace_id ?? null);
       if (a && a.enabled && statusAllowed(a, statusOf(d))) return { preview: a.preview, download: a.download, via: 'hr' };
       return null;
     }
@@ -234,7 +234,11 @@ export class DocumentCenterService implements OnModuleInit, OnModuleDestroy {
         const emps = await tx.collection('employees').find(scope, { projection: { _id: 1, hr_workspace_id: 1 } });
         const by = new Map<string, string[]>();
         for (const e of emps) {
-          const key = v.hr.companyWide ? CENTRAL : (e.hr_workspace_id as string | null) ?? CENTRAL;
+          // Every HR Workspace reaches every employee's documents (3 December 2026, Kunal: "everyone everywhere"),
+          // limited by the viewer's own HR Workspace switches: the employee's HR Workspace when it is one of the
+          // viewer's, otherwise the viewer's first.
+          const ws = (e.hr_workspace_id as string | null) ?? null;
+          const key = v.hr.companyWide ? CENTRAL : ws && v.hr.workspaceIds.includes(ws) ? ws : v.hr.workspaceIds[0] ?? CENTRAL;
           by.set(key, [...(by.get(key) ?? []), e.id as string]);
         }
         for (const [key, ids] of by) {
@@ -421,7 +425,7 @@ export class DocumentCenterService implements OnModuleInit, OnModuleDestroy {
     if (r.requester_level === 'hr_workspace' && (r.requester_hr_workspace_id ? accessFor(v, r.requester_hr_workspace_id) : v.hr.companyWide ? v.book.get(null) : null)?.enabled) return true;
     if (r.target_type === 'employee') {
       const e = await tx.collection('employees').findOne({ id: r.employee_id });
-      const a = e && hrCovers(v, e) ? accessFor(v, e.hr_workspace_id ?? null) : null;
+      const a = e && hrCovers(v, e) ? employeeAccessFor(v, e.hr_workspace_id ?? null) : null;
       return !!a && (a.view_pending || a.view_employee);
     }
     return !!accessFor(v, r.hr_workspace_id)?.view_hr_documents;
@@ -575,7 +579,7 @@ export class DocumentCenterService implements OnModuleInit, OnModuleDestroy {
       else if (v.hr) {
         const hrS = { ...v.s, grants: levelGrants(v.s, 'hr_workspace', 'documents:manage') };
         const scope = scopeFilter(hrS, 'documents:manage', EMPLOYEE_FIELDS);
-        if (scope) employees = (await tx.collection('employees').find({ ...scope, status: { $ne: 'exited' } }, { sort: { first_name: 1 }, limit: 3000 })).filter((e) => accessFor(v, e.hr_workspace_id ?? null)?.request);
+        if (scope) employees = (await tx.collection('employees').find({ ...scope, status: { $ne: 'exited' } }, { sort: { first_name: 1 }, limit: 3000 })).filter((e) => employeeAccessFor(v, e.hr_workspace_id ?? null)?.request);
       }
       employees = employees.filter((e) => e.id !== v.s.employeeId);
       const depts = await fieldById(tx, 'departments', employees.map((e) => e.current_department_id));
@@ -638,9 +642,9 @@ export class DocumentCenterService implements OnModuleInit, OnModuleDestroy {
             let requesterWs: string | null = null;
             if (!v.isSuper) {
               if (!hrCovers(v, e, 'documents:manage')) throw Errors.notFound('Employee');
-              const a = accessFor(v, e.hr_workspace_id ?? null);
+              const a = employeeAccessFor(v, e.hr_workspace_id ?? null);
               if (!a?.request) throw Errors.forbidden('Super Workspace has not allowed your HR Workspace to request employee documents');
-              requesterWs = v.hr!.companyWide ? null : (e.hr_workspace_id as string);
+              requesterWs = v.hr!.companyWide ? null : v.hr!.workspaceIds.includes(e.hr_workspace_id as string) ? (e.hr_workspace_id as string) : (v.hr!.workspaceIds[0] ?? null);
             }
             if (!e.membership_id) throw Errors.badRequest('no_login', `${displayName(e as never)} has no SampCrew login yet, so they cannot receive the request`);
             created.push(await this.insertRequest(tx, v, { ...common, target_type: 'employee', employee_id: e.id, hr_workspace_id: e.hr_workspace_id ?? null, assignee_membership_id: e.membership_id, requester_hr_workspace_id: requesterWs }, e));
@@ -1216,7 +1220,7 @@ export class DocumentCenterService implements OnModuleInit, OnModuleDestroy {
       if (v.isSuper || v.s.employeeId === employeeId || !v.hr) return;
       const e = await tx.collection('employees').findOne({ id: employeeId });
       if (!e || !hrCovers(v, e, 'documents:manage')) return; // the upload's own checks answer
-      const a = accessFor(v, e.hr_workspace_id ?? null);
+      const a = employeeAccessFor(v, e.hr_workspace_id ?? null);
       if (!a?.enabled || !(a.view_employee || a.view_approved)) throw Errors.forbidden('Super Workspace has switched off document management for your HR Workspace');
     });
   }

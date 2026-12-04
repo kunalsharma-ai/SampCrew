@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { applyCompanyEmailTemplate } from '../src/modules/mail-setup/email-templates';
@@ -83,9 +84,10 @@ describe('Issue #89', () => {
     const e = ok(await hire(owner, { firstName: 'Neel', lastName: 'New', probationMonths: 6, membershipId: m.membershipId }), 201).employee;
     expect(e.status).toBe('probation');
     const neel = (await login(app, m.email)).accessToken;
-    const apply = await api(app, neel).post('/leave/requests').send({ leaveTypeId: el.id, startDate: day(5), endDate: day(5), reason: 'Family function' });
-    expect(apply.status).toBeGreaterThanOrEqual(400);
-    expect(JSON.stringify(apply.body)).toMatch(/not_during_probation|probation/);
+    // 3 December 2026 (item 17): applying on probation is allowed, and the leave counts as unpaid.
+    const apply = ok(await api(app, neel).post('/leave/requests').send({ leaveTypeId: el.id, startDate: day(5), endDate: day(5), reason: 'Family function' }), 201);
+    expect(apply).toMatchObject({ paid: false, unpaidReason: 'probation' });
+    ok(await api(app, neel).post(`/leave/requests/${apply.id}/cancel`).send({ reason: 'Not needed' }), 201);
     expect(await pool.count('leave_ledger', { employee_id: e.id, leave_type_id: el.id })).toBe(0);
 
     ok(await api(app, owner).post(`/employees/${e.id}/confirm`).send({ effectiveOn: day(0) }), 201);
@@ -107,9 +109,23 @@ describe('Issue #89', () => {
 
     expect((await api(app, sara).post('/leave/comp-off').send({ workDate: day(monday), days: '1', reason: 'Quarter close' })).status).toBe(400);
     expect((await api(app, sara).post('/leave/comp-off').send({ workDate: day(3), days: '1', reason: 'Quarter close' })).status).toBe(400);
+    // 3 December 2026: comp-off needs an actual check-in on that day (attendance is on in this plan).
+    const notWorked = await api(app, sara).post('/leave/comp-off').send({ workDate: day(sunday), days: '1', reason: 'Quarter close' });
+    expect(notWorked.status).toBe(400);
+    expect(notWorked.body.error.code).toBe('not_worked');
+    for (const [time, direction] of [['10:00', 'in'], ['18:30', 'out']] as const) {
+      await pool.insert('attendance_events', { tenant_id: t.id, employee_id: e.id, source: 'import', source_event_id: randomUUID(), captured_at: new Date(`${day(sunday)}T${time}:00+05:30`), direction });
+    }
     const req = ok(await api(app, sara).post('/leave/comp-off').send({ workDate: day(sunday), days: '1', reason: 'Quarter close' }), 201);
     expect(req).toMatchObject({ status: 'pending', dayKind: 'weekly_off', days: '1' });
     expect((await api(app, sara).post('/leave/comp-off').send({ workDate: day(sunday), days: '1', reason: 'Quarter close again' })).status).toBe(409);
+    // Issue #141: the Super Workspace (Sara has no HR Workspace) hears once that she checked in on a weekly off; recomputing
+    // the day again does not repeat it, Sara is not told about herself, and Delhi's HR Workspace does not look after her.
+    const told = await pool.find('notifications', { tenant_id: t.id, kind: 'attendance.offday_work' });
+    expect(told.map((n) => n.membership_id)).toEqual([t.ownerMembershipId]);
+    expect(String(told[0]!.title)).toBe('Sara Sunday checked in on a weekly off');
+    expect(String(told[0]!.body)).toContain(`checked in at 10:00 on ${day(sunday)}`);
+    expect(await pool.find('attendance_days', { tenant_id: t.id, employee_id: e.id, work_date: day(sunday), notices_sent: 'offday_work' })).toHaveLength(1);
     expect((await api(app, sara).post(`/leave/comp-off/${req.id}/decide`).send({ decision: 'approve' })).status).toBe(403);
 
     const team = ok(await api(app, owner).get('/leave/comp-off?scope=team')) as unknown as { id: string }[];

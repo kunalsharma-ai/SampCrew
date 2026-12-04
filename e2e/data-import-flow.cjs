@@ -106,13 +106,24 @@ async function signIn(b, email) {
     await owner.getByTestId('import-file').setInputFiles(csv);
     await save(owner, '02-upload');
     await owner.getByRole('button', { name: 'Upload and match columns' }).click();
+    // Columns of the template that the sheet lacks are listed in a popup (3 December 2026): checking and uploading
+    // again cancels this upload; the second time the import goes on with the columns the sheet has.
+    const missing = owner.getByTestId('missing-columns');
+    await missing.waitFor({ timeout: 20000 }).catch((e) => fail(owner, e));
+    await save(owner, '02b-missing-columns');
+    await owner.getByTestId('missing-columns-reupload').click();
+    await see(owner, 'Upload cancelled');
+    await owner.getByTestId('import-file').setInputFiles(csv);
+    await owner.getByRole('button', { name: 'Upload and match columns' }).click();
+    await owner.getByTestId('missing-columns-continue').click({ timeout: 20000 }).catch((e) => fail(owner, e));
     await owner.waitForURL(/\/imports\/[0-9a-f-]{36}$/, { timeout: 20000 }).catch((e) => fail(owner, e));
     const jobId = owner.url().split('/').pop();
     await see(owner, 'Match your columns');
     // "Mobil Number" is only likely: it is used as it is and marked so it can be checked; nothing has to be confirmed
     // before the check (2 December 2026). An unknown column becomes a new custom field by itself.
     await see(owner, 'Likely: please check');
-    if (await owner.getByTestId('check-rows').isDisabled()) throw new Error('The check waits for a likely match to be confirmed');
+    // The button only waits (briefly) for the new field's suggested type, never for the likely match.
+    await owner.waitForFunction(() => !document.querySelector('[data-testid=check-rows]')?.disabled, null, { timeout: 15000 }).catch(() => fail(owner, new Error('The check waits for a likely match to be confirmed')));
     await owner.getByTestId('mapping-summary').getByText(/new field/).waitFor({ timeout: 5000 }).catch((e) => fail(owner, e));
     await save(owner, '03-mapping-suggested');
     await owner.getByTestId('confirm-3').click();

@@ -270,7 +270,7 @@ export function dayKey(d: HomeCalendarDay): string | null {
   if (d.status === 'in_progress') return d.firstIn ? (d.lateMinutes > 0 ? 'late' : 'working') : null;
   if (d.status === 'present' && d.lateMinutes > 0) return 'late';
   if (d.status === 'half_day_leave') return 'half_day';
-  if (d.status === 'not_joined') return null;
+  if (d.status === 'not_joined' || d.status === 'not_in_yet') return null;
   return d.status;
 }
 

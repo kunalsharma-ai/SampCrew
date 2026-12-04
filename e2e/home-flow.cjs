@@ -217,6 +217,12 @@ async function waitPhase(p, want) {
     await hr.waitForURL((u) => u.pathname === '/attendance/team' && u.searchParams.get('filter') === 'late');
     await hr.getByTestId('team-filter-chip').waitFor();
     ok('HR Workspace sees My workforce; its cards open team attendance with the same filter');
+    // Issue #134: Quick actions has "Import employees in bulk", which opens the import straight away.
+    await hr.goto(BASE + '/');
+    await hr.getByTestId('qa-import-employees').click({ timeout: 15000 });
+    await hr.waitForURL((u) => u.pathname === '/employees' && u.searchParams.get('import') === '1');
+    await hr.getByTestId('import-employees-dialog').waitFor({ timeout: 15000 });
+    ok('HR Workspace opens the bulk employee import from its dashboard quick actions');
 
     // 5. Super Workspace: a new HR Workspace in Workspace health, and its card opens that workspace's view.
     const ws = await must(ownerT, 'POST', '/hr-workspaces', { name: `Home flow branch ${run}`, kind: 'branch', features: ['leave', 'attendance_basic', 'learning'] });

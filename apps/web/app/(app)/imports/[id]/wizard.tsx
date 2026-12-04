@@ -110,15 +110,31 @@ function MappingStep({ job, onSaved, onBack }: { job: ImportJobView; onSaved: (j
   const matchedCount = choices.filter((c) => c.kind === 'field').length;
   const twice = [...usedBy.entries()].filter(([, v]) => v === -1).map(([k]) => byKey.get(k)?.label ?? k);
 
+  // SampCrew suggests a type from the column's values (a short list of choices becomes a dropdown); the person can
+  // change it. The check waits until every suggestion is in, so a new field is never made as plain text by a race.
+  const [guessing, setGuessing] = useState(0);
+  const guessType = useCallback(async (column: number) => {
+    setGuessing((n) => n + 1);
+    try {
+      const g = await guessColumnAction(job.id, column);
+      if (g.ok && g.data) {
+        const type = (CUSTOM_FIELD_TYPE_FOR_SAMPLE as readonly string[]).includes(g.data.type) ? (g.data.type as NewField['type']) : 'short_text';
+        setChoices((cs) => cs.map((x, i) => (i === column && x.kind === 'new' ? { kind: 'new', spec: { ...x.spec, type, options: g.data!.options.join('\n') } } : x)));
+      }
+    } finally {
+      setGuessing((n) => n - 1);
+    }
+  }, [job.id]);
+  // Columns that became new fields by themselves when the page opened get the same suggestion.
+  useEffect(() => {
+    initialChoices(job).forEach((c, column) => { if (c.kind === 'new') void guessType(column); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [job.id]);
+
   const pickNew = async (column: number) => {
     const header = job.headers[column] ?? `Column ${column + 1}`;
     set(column, { kind: 'new', spec: { ...newFieldFor(job, column), label: header.replace(/\*+\s*$/, '').trim() || `Column ${column + 1}` } });
-    // SampCrew suggests a type from the column's values; the person can change it.
-    const g = await guessColumnAction(job.id, column);
-    if (g.ok && g.data) {
-      const type = (CUSTOM_FIELD_TYPE_FOR_SAMPLE as readonly string[]).includes(g.data.type) ? (g.data.type as NewField['type']) : 'short_text';
-      setChoices((cs) => cs.map((x, i) => (i === column && x.kind === 'new' ? { kind: 'new', spec: { ...x.spec, type, options: g.data!.options.join('\n') } } : x)));
-    }
+    await guessType(column);
   };
 
   const save = () => {
@@ -150,6 +166,8 @@ function MappingStep({ job, onSaved, onBack }: { job: ImportJobView; onSaved: (j
           {likely > 0 && <Badge tone="warning" dot>{likely} likely, worth a look</Badge>}
           {newCount > 0 && <Badge tone="accent" dot>{newCount} new {newCount === 1 ? 'field' : 'fields'}: {choices.flatMap((c) => (c.kind === 'new' ? [c.spec.label] : [])).slice(0, 6).join(', ')}{newCount > 6 ? '…' : ''}</Badge>}
           {ignoredCount > 0 && <Badge tone="neutral">{ignoredCount} left out</Badge>}
+          {(job.missingColumns?.length ?? 0) > 0 && <span data-testid="mapping-missing"><Badge tone="neutral">{job.missingColumns!.length} template {job.missingColumns!.length === 1 ? 'column' : 'columns'} not in the file{job.missingColumns!.some((c) => c.required) ? ` (required: ${job.missingColumns!.filter((c) => c.required).map((c) => c.label).join(', ')})` : ''}</Badge></span>}
+          {(job.templateRowsSkipped?.length ?? 0) > 0 && <span data-testid="mapping-guide-rows"><Badge tone="neutral">Template format and sample rows skipped</Badge></span>}
         </CardBody>
         <div className="overflow-x-auto">
         <Table aria-label="Columns">
@@ -243,7 +261,7 @@ function MappingStep({ job, onSaved, onBack }: { job: ImportJobView; onSaved: (j
 
       {error && <Alert tone="danger">{error}</Alert>}
       <div className="flex flex-wrap items-center gap-3">
-        <Button onClick={save} loading={pending} disabled={twice.length > 0 || matchBy.length === 0} data-testid="check-rows">Check every row</Button>
+        <Button onClick={save} loading={pending || guessing > 0} disabled={twice.length > 0 || matchBy.length === 0 || guessing > 0} data-testid="check-rows">Check every row</Button>
         {onBack && <Button variant="secondary" onClick={onBack}>Back to the check</Button>}
         <span className="text-[0.8125rem] text-fg-muted">
           {twice.length ? `${twice.join(', ')}: matched to two columns. Choose one of them.` : undecided > 0 ? `${undecided} ${undecided === 1 ? 'column is' : 'columns are'} left out unless you choose a field.` : ''}
@@ -469,6 +487,7 @@ function DoneStep({ job, setJob }: { job: ImportJobView; setJob: (j: ImportJobVi
         <CardHeader title="Import finished" description={FINISHED.includes(job.status) ? `Finished ${job.finishedAt ? new Date(job.finishedAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : ''}` : 'The import stopped before the end. Rows already imported are kept, each one complete.'}
           action={<Badge tone={tone} dot>{IMPORT_JOB_STATUS_LABEL[job.status]}</Badge>} />
         <CardBody className="grid gap-4">
+          <UploadStatus job={job} />
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" data-testid="import-result">
             <Stat label="Added" value={s.imported.toLocaleString('en-IN')} />
             <Stat label="Updated" value={s.updated.toLocaleString('en-IN')} />
@@ -490,3 +509,27 @@ function DoneStep({ job, setJob }: { job: ImportJobView; setJob: (j: ImportJobVi
 }
 
 
+
+/**
+ * The upload's outcome in one sentence at the top of the report (3 December 2026, Kunal: "after upload, define the
+ * upload status if complete successfully"): green when every row went in, amber when some did not, red when it
+ * failed or was cancelled, with what to do next.
+ */
+function UploadStatus({ job }: { job: ImportJobView }) {
+  const s = job.summary;
+  const done = s.imported + s.updated;
+  const notIn = Math.max(0, s.total - done - s.skipped);
+  const what = job.type === 'employees' ? (n: number) => `${n.toLocaleString('en-IN')} ${n === 1 ? 'employee' : 'employees'}` : (n: number) => `${n.toLocaleString('en-IN')} ${n === 1 ? 'row' : 'rows'}`;
+  const parts = [s.imported ? `${what(s.imported)} added` : null, s.updated ? `${what(s.updated)} updated` : null, s.skipped ? `${s.skipped.toLocaleString('en-IN')} skipped as you chose` : null].filter(Boolean).join(', ');
+  const guide = job.templateRowsSkipped?.length ? ` The template's format and sample rows (row ${job.templateRowsSkipped.join(' and ')}) were left out.` : '';
+  const fix = job.type === 'employees' && done > 0 ? ' To correct anyone\'s details or salary later, open them from See the records and choose Edit.' : '';
+  if (job.status === 'completed' && notIn === 0) {
+    return <Alert tone="success" title="Upload completed successfully" data-testid="upload-status">{`All ${s.total.toLocaleString('en-IN')} ${s.total === 1 ? 'row was' : 'rows were'} processed: ${parts || 'nothing to change'}.${guide}${fix}`}</Alert>;
+  }
+  if (job.status === 'completed' || job.status === 'completed_with_errors') {
+    return <Alert tone="warning" title="Upload completed with problems" data-testid="upload-status">{`${parts || 'Nothing was imported'}. ${what(notIn)} could not be imported: download the report, correct those rows in the "Rows to fix" sheet and upload it again.${guide}${fix}`}</Alert>;
+  }
+  if (job.status === 'cancelled') return <Alert tone="danger" title="Upload cancelled" data-testid="upload-status">{`${parts ? `${parts} before it was stopped; they are kept.` : 'Nothing was imported.'}`}</Alert>;
+  if (job.status === 'failed') return <Alert tone="danger" title="Upload failed" data-testid="upload-status">{`${parts ? `${parts} before it failed; they are kept. ` : 'Nothing was imported. '}Download the report or upload the file again.`}</Alert>;
+  return <Alert tone="warning" title="Upload stopped before the end" data-testid="upload-status">{`${parts || 'Nothing was imported yet'}. Choose Carry on to import the rest.`}</Alert>;
+}

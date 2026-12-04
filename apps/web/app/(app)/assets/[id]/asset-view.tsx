@@ -76,7 +76,7 @@ export function AssetView({ a, categories, currency }: { a: AssetDetail; categor
 
           <Card>
             <CardHeader title="Asset documents" description="Invoice, warranty card, photos. Downloads are recorded." />
-            {a.can.edit && <CardBody><UploadAssetFile id={a.id} onDone={say} /></CardBody>}
+            {(a.can.files ?? a.can.edit) && <CardBody><UploadAssetFile id={a.id} onDone={say} /></CardBody>}
             {a.files.length ? (
               <Table aria-label="Asset documents">
                 <TBody>
@@ -86,7 +86,7 @@ export function AssetView({ a, categories, currency }: { a: AssetDetail; categor
                       <TD className="text-fg-muted">{f.uploadedBy} · {dateTime(f.createdAt)}</TD>
                       <TD className="text-right">
                         <a className="mr-1 inline-flex" href={`/asset-files/${f.id}`} aria-label={`Download ${f.title}`}><Download className="size-4 text-fg-muted" /></a>
-                        {a.can.edit && <RemoveAssetFile id={a.id} fileId={f.id} title={f.title} onDone={say} />}
+                        {(a.can.files ?? a.can.edit) && <RemoveAssetFile id={a.id} fileId={f.id} title={f.title} onDone={say} />}
                       </TD>
                     </TR>
                   ))}

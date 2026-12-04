@@ -38,3 +38,20 @@ export function listValue(r: MappedRow, field: string, list: MasterList, lk: Loo
   c.issues.push(issue(r, field, 'error', `${v} is not in ${name}`, near ? `Did you mean ${near}?` : `Add it in Settings > Master data first, or use a value from the list`));
   return null;
 }
+
+/**
+ * A free-text cell that is also offered from a master data list (issue #134: skills and qualifications are not
+ * limited to the list). A value in the list takes the list's spelling; a new one is added to the list when the person
+ * may add to it and chose to, and is otherwise kept exactly as written. Never an error, so M.Tech or any skill imports.
+ */
+export function freeListValue(r: MappedRow, field: string, list: MasterList, lk: Lookups, c: Checked, needs: ListNeed[], text = r.values[field] ?? ''): string | null {
+  const v = text.replace(/\s+/g, ' ').trim();
+  if (!v) return null;
+  const hit = matchEntry(lk.lists.get(list) ?? [], v);
+  if (hit && !hit.disabled) return hit.label;
+  if (!hit && lk.mayAdd.has(list)) {
+    if (!needs.some((n) => n.list === list && n.label.toLowerCase() === v.toLowerCase())) needs.push({ list, label: v });
+    c.issues.push(issue(r, field, 'warning', `${v} is new and will be added to ${MASTER_LIST_INFO[list].label.toLowerCase()}`));
+  }
+  return v;
+}

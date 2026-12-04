@@ -45,6 +45,14 @@ export interface WorkspacePermissionItem {
   locked?: boolean;
   /** A delete permission (delete-permissions.ts): the area it opens. Enforced by the delete check, not as a permission. */
   deleteArea?: string;
+  /** Saved keys this switch was known by before (its value is read from them while it has none of its own). */
+  aliases?: readonly string[];
+  /**
+   * HR Workspace only. Switched on, it gives these permissions (at the HR Workspace level's own scope) to every HR
+   * Workspace person it applies to, even one whose own access covers other areas only, such as a recruiter or payroll
+   * person. Switched off, `permissions` are taken away as usual.
+   */
+  gives?: readonly string[];
 }
 
 export interface WorkspacePermissionCategory {
@@ -56,8 +64,9 @@ export interface WorkspacePermissionCategory {
   items: readonly WorkspacePermissionItem[];
 }
 
-const item = (key: string, label: string, description: string, permissions: string[], opts: Partial<Pick<WorkspacePermissionItem, 'default' | 'locked' | 'routes'>> = {}): WorkspacePermissionItem => ({
+const item = (key: string, label: string, description: string, permissions: string[], opts: Partial<Pick<WorkspacePermissionItem, 'default' | 'locked' | 'routes' | 'aliases' | 'gives'>> = {}): WorkspacePermissionItem => ({
   key, label, description, permissions, default: opts.default ?? true, ...(opts.locked ? { locked: true } : {}), ...(opts.routes ? { routes: opts.routes } : {}),
+  ...(opts.aliases ? { aliases: opts.aliases } : {}), ...(opts.gives ? { gives: opts.gives } : {}),
 });
 
 /** Settings modules already read on their own (attendance), folded in so there is one page for all of it. */
@@ -78,7 +87,6 @@ const HR_CURATED: WorkspacePermissionCategory[] = [
       item('employees.import', 'Import employee data', 'Bring employees in from Excel or CSV and see the import history.', ['imports:run', 'imports:read']),
       item('employees.form', 'Set up the Add Employee form', 'Add, rename, hide, require, reorder and delete Add Employee fields and custom employee fields, and change the salary components and their rules. Off: only the Super Workspace does this.', [], { default: true }),
       item('employees.export', 'Export employee data', 'Download the employee list as CSV or Excel.', ['employees:export']),
-      item('employees.email_connections', "Connect employees' work email", "Type the mailbox password of the employees this HR Workspace looks after on Email connections, so their emails to HR and their reporting manager go out from their own address. Off until the Super Workspace allows it.", ['mail:connect'], { default: false }),
     ],
   },
   {
@@ -92,8 +100,16 @@ const HR_CURATED: WorkspacePermissionCategory[] = [
       item('leave.visibility', 'Manage leave visibility', 'Choose where its own leave types appear (HR Workspace, Employee Workspace or both), never beyond its modules.', ['leavetypes:visibility'], { default: false }),
       item('leave.approve', 'Approve leave', 'Approve leave applications that come to this HR Workspace.', ['leave:approve']),
       item('leave.reject', 'Reject leave', 'Reject leave applications that come to this HR Workspace.', ['leave:reject']),
-      item('leave.assign', 'Assign manual leave quantities', 'Type in how many days of a leave type an employee has for a year. Nothing is ever calculated.', ['leave:assign']),
+      item('leave.assign', 'Edit employee leave quantities', 'Type in how many days of a leave type an employee has for a year (Quantities > Edit). Off: quantities are shown read-only.', ['leave:assign']),
       item('leave.calendars', 'Holiday calendars and leave reports', 'Manage holiday calendars and see leave reports.', ['leave:allocate']),
+      // Issue #140 (3 December 2026): each Leave Management operation is the Super Workspace's to hand over. Checked by
+      // the leave module itself (LEAVE_HR_SWITCHES); off, the option is read-only in the HR Workspace and the API refuses.
+      item('leave.rules', 'Create and configure leave rules', 'Set the days credited when someone is confirmed (Leave rules). Off: the rules are shown read-only.', []),
+      item('leave.credit', 'Set monthly, quarterly and yearly leave credits', 'Choose whether its leave types credit days every month, quarter or year, and how many.', []),
+      item('leave.type_approval', 'Approve or hold leave types', 'Approve, or put on hold, leave types other HR Workspaces created and sent for approval. Never its own: those always go to the Super Workspace.', [], { default: false }),
+      item('leave.carry_forward', 'Configure leave carry forward', 'Set the share of unused leave carried into the next year, the cap and probation, and run Carry forward now.', []),
+      item('leave.weekly_off', 'Manage weekly off settings', "Change the weekly off days of the people this HR Workspace looks after (Attendance calendar > Weekly off). The company's own setting for HR Workspaces must allow it too.", []),
+      item('leave.unpaid', 'Configure unpaid leave rules', 'Choose whether people on probation may take each leave type; if not, leave they take then counts as unpaid.', []),
     ],
   },
   {
@@ -111,6 +127,23 @@ const HR_CURATED: WorkspacePermissionCategory[] = [
     key: 'salary_management', label: 'Salary Management', feature: 'payroll',
     description: 'My Salary, Salary Management, the monthly salary cycle and payslip emails (1 December 2026). Each switch is checked by the salary module itself.',
     items: SALARY_PERMISSIONS.map((p) => item(p.key, p.label, p.description, [], { default: p.default })),
+  },
+  {
+    // 3 December 2026 (Kunal, item 14): the Super Workspace decides whether the HR side adds new assets.
+    key: 'asset_management', label: 'Asset Management', feature: 'asset_management',
+    description: 'Company property (laptops, phones, SIM and ID cards ...) and who holds it.',
+    items: [
+      // Issue #141 (3 December 2026): one switch for each asset operation, next to Add new assets.
+      item('assets.view', 'View Asset Management', 'Open Asset Management: the asset inventory and who holds what, for the people this HR Workspace looks after. Off: HR sees only the assets they hold themselves.', ['assets:view'], { aliases: ['perm.assets:view'] }),
+      item('assets.add', 'Add new assets', 'Register new company assets and hand them to employees, also while adding an employee. On: every person of this HR Workspace may do it and sees the asset inventory, even one whose own access covers other areas only (a recruiter or payroll person; view-only people excepted). Off: only the Super Workspace adds assets.', ['assets:create'], {
+        aliases: ['perm.assets:create'], gives: ['assets:create', 'assets:view'],
+      }),
+      item('assets.edit', 'Edit and update asset details', 'Change an asset\u2019s details (name, serial number, purchase, warranty, location).', [], { routes: [{ method: 'PATCH', path: '/assets/*' }] }),
+      item('assets.assign', 'Assign and distribute assets to employees', 'Hand available assets to employees, who are asked to acknowledge them (also while adding an employee). Needs Add new assets.', [], { routes: [{ method: 'POST', path: '/assets/*/assign' }] }),
+      item('assets.records', 'Manage asset allocation records', 'Record returns and their condition, maintenance and status changes, and attach or remove documents such as invoices and handover forms.', [], {
+        routes: [{ method: 'POST', path: '/assets/*/return' }, { method: 'POST', path: '/assets/*/status' }, { method: 'POST', path: '/assets/*/files' }, { method: 'DELETE', path: '/assets/files/*' }],
+      }),
+    ],
   },
   {
     key: 'department_management', label: 'Department Management', feature: null,
@@ -255,10 +288,13 @@ export function workspacePermissionItems(level: WorkspacePermissionLevel): reado
 }
 
 /** A switch's value from what is saved; locked ones are always their default. */
-export function workspacePermissionOn(it: Pick<WorkspacePermissionItem, 'default' | 'locked' | 'key'>, saved: Record<string, unknown> | null | undefined): boolean {
+export function workspacePermissionOn(it: Pick<WorkspacePermissionItem, 'default' | 'locked' | 'key'> & { aliases?: readonly string[] }, saved: Record<string, unknown> | null | undefined): boolean {
   if (it.locked) return it.default;
-  const v = saved?.[it.key];
-  return typeof v === 'boolean' ? v : it.default;
+  for (const k of [it.key, ...(it.aliases ?? [])]) {
+    const v = saved?.[k];
+    if (typeof v === 'boolean') return v;
+  }
+  return it.default;
 }
 
 /**
@@ -275,6 +311,11 @@ export function workspacePermissionsOff(level: WorkspacePermissionLevel, saved: 
     routes.push(...(it.routes ?? []));
   }
   return { permissions, routes };
+}
+
+/** HR Workspace switches that give permissions when on (see WorkspacePermissionItem.gives). */
+export function workspacePermissionGivers(): readonly WorkspacePermissionItem[] {
+  return workspacePermissionItems('hr').filter((i) => i.gives?.length);
 }
 
 /** Does a request match one of the routes (path below /api/v1, * matches one segment)? */
@@ -363,3 +404,12 @@ function withRecords(area: string, description: string): string {
   const kinds = recordKindsOfArea(area as never);
   return kinds.length ? `${description} Also any single record: ${kinds.map((k) => k.label.toLowerCase()).join(', ')}.` : description;
 }
+
+/** Issue #140: the HR Workspace Leave Management switches the leave module checks itself. */
+export const LEAVE_HR_SWITCHES = {
+  rules: 'leave.rules', credit: 'leave.credit', typeApproval: 'leave.type_approval', carryForward: 'leave.carry_forward',
+  weeklyOff: 'leave.weekly_off', unpaid: 'leave.unpaid', quantities: 'leave.assign',
+} as const;
+export type LeaveHrSwitch = keyof typeof LEAVE_HR_SWITCHES;
+/** What the person may do in Leave Management (GET /leave/manage-access): the Super Workspace may do all of it. */
+export type LeaveManageAccess = Record<LeaveHrSwitch, boolean>;

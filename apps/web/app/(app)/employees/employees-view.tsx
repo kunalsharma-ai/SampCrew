@@ -1,4 +1,5 @@
 'use client';
+import type { OfferTemplateView } from '@crew/contracts';
 import type { CustomFieldDefinition, EmployeeFilterCounts, EmployeeFilterDropdown, EmployeeFilterDropdownView, SavedView, ViewState } from '@crew/contracts';
 import { Alert, Avatar, Button, Card, type DataColumn, DataTable, EmptyState, Input, buttonClass } from '@crew/ui';
 import { Contact, Copy, Download, FilePen, Search, SlidersHorizontal, Trash2, UserPlus, X } from 'lucide-react';
@@ -50,7 +51,6 @@ const COLUMNS: DataColumn<Employee>[] = [
   { key: 'joined', label: 'Joined', sort: 'joined', className: 'whitespace-nowrap', render: (e) => muted(e.dateOfJoining) },
   { key: 'status', label: 'Status', sort: 'status', render: (e) => <EmployeeStatus status={e.status} /> },
   { key: 'access', label: 'Workspace access', render: (e) => muted(e.membershipId ? (e.accessLabel ?? 'Employee Workspace') : null) },
-  { key: 'workspace', label: 'Assigned workspace', render: (e) => muted(e.hrWorkspaceName ?? 'Central group') },
 ];
 
 /** The Employees list filters (staff status, department, workspace) with the choice of each and per-option counts. */
@@ -82,6 +82,8 @@ interface Props {
   canPay: boolean;
   canDocs: boolean;
   shifts: ShiftOption[] | null;
+  /** The weekdays the company gives off every week, and its weekly off in words (Add Employee's WO switches). */
+  companyWeeklyOff?: { days: number[]; description: string } | null;
   devices: DeviceOption[] | null;
   leavePolicies: LeavePolicyOption[] | null;
   availableAssets: AssetOption[] | null;
@@ -102,9 +104,14 @@ interface Props {
   hireFields?: CustomFieldDefinition[];
   onboardingOptions?: AssignOptions | null;
   canImport?: boolean;
+  /** Opened from the dashboard's "Import employees in bulk" quick action (issue #134). */
+  openImport?: boolean;
   /** Bulk changes: dated job changes (employees:lifecycle) and custom fields (employees:update). */
   bulk: { canMove: boolean; canFields: boolean; fields: CustomFieldDefinition[] } | null;
   salary?: CompensationSettings | null;
+  /** Offer letter templates for Add employee's offer letter (3 December 2026); null hides it. */
+  offerTemplates?: OfferTemplateView[] | null;
+  companyName?: string;
 }
 
 export type HireDone = { inviteUrl: string | null; warnings: string[]; name: string; login?: { email: string; temporaryPassword: string } | null; invitation?: { emails: string[]; mailReady: boolean } | null; employeeId?: string };
@@ -134,7 +141,7 @@ export function EmployeesView(props: Props) {
     filters.status ? { key: 'status', label: `Status: ${LEGACY_STATUS[filters.status] ?? filters.status}` } : null,
     filters.departmentId ? { key: 'departmentId', label: `Department: ${departments.find((d) => d.id === filters.departmentId)?.name ?? 'removed'}` } : null,
   ].filter((x): x is { key: string; label: string } => !!x);
-  const exportQs = new URLSearchParams({ ...Object.fromEntries(Object.entries(filters).filter(([, v]) => v)), ...picks, sort: state.sort ?? 'name', dir: state.dir ?? 'asc', columns: (state.columns ?? DEFAULT_COLUMNS).join(',') });
+  const exportQs = new URLSearchParams({ ...Object.fromEntries(Object.entries(filters).filter(([, v]) => v)), ...picks, sort: state.sort ?? 'name', dir: state.dir ?? 'asc', columns: (state.columns ?? DEFAULT_COLUMNS).filter((c) => c !== 'workspace').join(',') });
   const filtered = Object.values(filters).some(Boolean);
   const shown = page.items.length;
   return (
@@ -261,7 +268,7 @@ export function EmployeesView(props: Props) {
                 <Download className="size-3.5" /> Export all details
               </a>
               {/* Issue #93: bulk import (Excel or CSV) sits beside Add employee. */}
-              {canHire && props.canImport && <ImportEmployeesButton />}
+              {canHire && props.canImport && <ImportEmployeesButton defaultOpen={props.openImport} />}
               {canHire && (props.setupPending && props.canManageOrg
                 ? <Link className={buttonClass('primary', 'sm')} href="/setup"><UserPlus className="size-4" /> Add employee</Link>
                 : <Button size="sm" onClick={() => { setDraft(null); setHireOpen(true); }}><UserPlus className="size-4" /> Add employee</Button>)}

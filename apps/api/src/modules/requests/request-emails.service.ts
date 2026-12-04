@@ -139,7 +139,7 @@ export class RequestEmailsService {
         suggested: [...(await this.requests.peopleOf(tx, [...view.approvers.map((a) => a.membershipId), c.manager, ...c.hr.slice(0, 3)])).values()],
         mailReady: await this.mailer.isConfigured(actor.tenantId, actor.membershipId),
         // With a connected work mailbox (Email connections), the email goes out from the person's own address.
-        sendsFrom: ((await this.mailer.ownMailboxOf(actor.tenantId, actor.membershipId))?.row.email as string | undefined) ?? null,
+        sendsFrom: ((await this.mailer.senderAccountOf(actor.tenantId, actor.membershipId))?.account.email as string | undefined) ?? null,
         history: await this.viewsOf(tx, history),
       };
     });

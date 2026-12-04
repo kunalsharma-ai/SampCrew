@@ -1282,7 +1282,7 @@ export const TABLES: Record<string, TableSpec> = {
       overtime_minutes: {"default": 0, "required": true, "type": "int"},
       punch_count: {"default": 0, "required": true, "type": "int"},
       shift_template_id: {"type": "uuid"},
-      status: {"enum": ["present", "half_day", "absent", "missing_punch", "on_leave", "half_day_leave", "holiday", "weekly_off", "in_progress", "not_joined"], "required": true, "type": "string"},
+      status: {"enum": ["present", "half_day", "absent", "missing_punch", "on_leave", "half_day_leave", "holiday", "weekly_off", "in_progress", "not_joined", "not_in_yet"], "required": true, "type": "string"},
       tenant_id: {"required": true, "type": "uuid"},
       work_date: {"required": true, "type": "date"},
       // Where the day was worked (contracts work-mode.ts, 2026-11-25): office, remote or hybrid, or
@@ -3397,6 +3397,411 @@ export const TABLES: Record<string, TableSpec> = {
     indexes: [],
     checks: [],
   },
+  comm_smtp_connections: {
+    // Communication Settings (3 December 2026, migration 0500): one outgoing (SMTP) connection in the company's central
+    // registry. Its sign-in (password, or OAuth refresh token) is in secrets_enc, encrypted with the field key; only
+    // secret_hint is ever shown. owner_group says which workspace manages it: "super", "central" (company HR team) or
+    // an HR Workspace id. is_default marks the company's default sending account (one at most).
+    access: "tenant", grants: ["delete", "insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      name: {"required": true, "type": "string"},
+      email: {"required": true, "type": "citext"},
+      display_name: {"default": "", "required": true, "type": "string"},
+      provider: {"enum": ["microsoft365", "google", "zoho", "yahoo", "godaddy", "hostinger", "custom"], "required": true, "type": "string"},
+      host: {"required": true, "type": "string"},
+      port: {"required": true, "type": "int"},
+      security: {"enum": ["starttls", "tls", "none"], "required": true, "type": "string"},
+      auth_method: {"default": "password", "enum": ["password", "oauth2"], "required": true, "type": "string"},
+      oauth_provider: {"enum": ["google", "microsoft"], "type": "string"},
+      username: {"default": "", "required": true, "type": "string"},
+      secrets_enc: {"default": "", "required": true, "type": "string"},
+      secret_hint: {"type": "string"},
+      reply_to: {"default": "", "required": true, "type": "string"},
+      owner_group: {"default": "super", "required": true, "type": "string"},
+      status: {"default": "active", "enum": ["active", "disabled", "suspended"], "required": true, "type": "string"},
+      health: {"default": "unknown", "enum": ["ok", "failed", "unknown"], "required": true, "type": "string"},
+      is_default: {"default": false, "required": true, "type": "bool"},
+      // The last test or send: when, whether it worked, the plain-words reason and the server's own answer.
+      last_check: {"type": "json"},
+      last_success_at: {"type": "timestamp"},
+      last_sent_at: {"type": "timestamp"},
+      rate_limited_until: {"type": "timestamp"},
+      // Where the record came from (migration from Email setup / Email connections), for the report and rollback.
+      migrated_from: {"type": "string"},
+      created_by: {"type": "uuid"},
+      created_by_name: {"type": "string"},
+      updated_by: {"type": "uuid"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "comm_smtp_connections_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}], "name": "comm_smtp_connections_one_default", "where": [{"col": "is_default", "op": "true"}]},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+    ],
+    indexes: [
+      {"cols": [{"col": "tenant_id"}, {"col": "owner_group"}], "name": "comm_smtp_connections_owner"},
+      {"cols": [{"col": "tenant_id"}, {"col": "email"}], "name": "comm_smtp_connections_email"},
+    ],
+    checks: [],
+  },
+  comm_imap_connections: {
+    // Communication Settings (migration 0500): one incoming (IMAP) connection, synced in the background by the API
+    // (CommSyncService) every sync_frequency_min minutes, or on demand. folder_state keeps, per folder, the UIDVALIDITY
+    // and the highest UID already fetched, so nothing is fetched or stored twice.
+    access: "tenant", grants: ["delete", "insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      name: {"required": true, "type": "string"},
+      email: {"required": true, "type": "citext"},
+      provider: {"enum": ["microsoft365", "google", "zoho", "yahoo", "godaddy", "hostinger", "custom"], "required": true, "type": "string"},
+      host: {"required": true, "type": "string"},
+      port: {"required": true, "type": "int"},
+      security: {"enum": ["tls", "starttls", "none"], "required": true, "type": "string"},
+      auth_method: {"default": "password", "enum": ["password", "oauth2"], "required": true, "type": "string"},
+      oauth_provider: {"enum": ["google", "microsoft"], "type": "string"},
+      username: {"default": "", "required": true, "type": "string"},
+      secrets_enc: {"default": "", "required": true, "type": "string"},
+      secret_hint: {"type": "string"},
+      owner_group: {"default": "super", "required": true, "type": "string"},
+      status: {"default": "active", "enum": ["active", "disabled", "suspended"], "required": true, "type": "string"},
+      health: {"default": "unknown", "enum": ["ok", "failed", "unknown"], "required": true, "type": "string"},
+      sync_frequency_min: {"default": 15, "required": true, "type": "int"},
+      sync_sent: {"default": true, "required": true, "type": "bool"},
+      sync_status: {"default": "idle", "enum": ["idle", "syncing", "error"], "required": true, "type": "string"},
+      folder_state: {"default": {"json": {}}, "required": true, "type": "json"},
+      folders: {"default": {"json": []}, "required": true, "type": "json"},
+      capabilities: {"default": {"json": []}, "required": true, "type": "string[]"},
+      quota: {"type": "json"},
+      last_check: {"type": "json"},
+      last_success_at: {"type": "timestamp"},
+      last_sync_at: {"type": "timestamp"},
+      next_sync_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      sync_lease_until: {"type": "timestamp"},
+      sync_failures: {"default": 0, "required": true, "type": "int"},
+      last_received_at: {"type": "timestamp"},
+      created_by: {"type": "uuid"},
+      created_by_name: {"type": "string"},
+      updated_by: {"type": "uuid"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "comm_imap_connections_pkey", "primary": true},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+    ],
+    indexes: [
+      {"cols": [{"col": "tenant_id"}, {"col": "owner_group"}], "name": "comm_imap_connections_owner"},
+      {"cols": [{"col": "status"}, {"col": "next_sync_at"}], "name": "comm_imap_connections_due"},
+    ],
+    checks: [],
+  },
+  comm_accounts: {
+    // Communication Settings (migration 0500): an email account (mailbox) people are given access to. It joins an
+    // address with its SMTP connection (sending) and/or IMAP connection (receiving); either may be missing. Access
+    // goes to the account (comm_access), never a copy of its password.
+    access: "tenant", grants: ["delete", "insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      name: {"required": true, "type": "string"},
+      email: {"required": true, "type": "citext"},
+      display_name: {"default": "", "required": true, "type": "string"},
+      provider: {"enum": ["microsoft365", "google", "zoho", "yahoo", "godaddy", "hostinger", "custom"], "required": true, "type": "string"},
+      smtp_connection_id: {"type": "uuid"},
+      imap_connection_id: {"type": "uuid"},
+      sharing: {"default": "shared", "enum": ["shared", "private"], "required": true, "type": "string"},
+      owner_group: {"default": "super", "required": true, "type": "string"},
+      status: {"default": "active", "enum": ["active", "disabled", "suspended"], "required": true, "type": "string"},
+      migrated_from: {"type": "string"},
+      created_by: {"type": "uuid"},
+      created_by_name: {"type": "string"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "comm_accounts_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}, {"col": "email"}], "name": "comm_accounts_email"},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+      {"cols": ["smtp_connection_id"], "onDelete": "set_null", "ref": "comm_smtp_connections", "refCols": ["id"]},
+      {"cols": ["imap_connection_id"], "onDelete": "set_null", "ref": "comm_imap_connections", "refCols": ["id"]},
+    ],
+    indexes: [
+      {"cols": [{"col": "tenant_id"}, {"col": "owner_group"}], "name": "comm_accounts_owner"},
+    ],
+    checks: [],
+  },
+  comm_allocations: {
+    // Communication Settings (migration 0500): which workspaces may use an email account ("super", "central" or an
+    // HR Workspace id). An HR Workspace assigns only accounts allocated to it (or owned by it) to its people.
+    access: "tenant", grants: ["delete", "insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      account_id: {"required": true, "type": "uuid"},
+      group_id: {"required": true, "type": "string"},
+      allocated_by: {"type": "uuid"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "comm_allocations_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}, {"col": "account_id"}, {"col": "group_id"}], "name": "comm_allocations_once"},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+      {"cols": ["account_id"], "onDelete": "cascade", "ref": "comm_accounts", "refCols": ["id"]},
+    ],
+    indexes: [
+      {"cols": [{"col": "tenant_id"}, {"col": "group_id"}], "name": "comm_allocations_group"},
+    ],
+    checks: [],
+  },
+  comm_access: {
+    // Communication Settings (migration 0500): what one person may do with one email account (MAIL_PERMISSIONS keys),
+    // or Read-Only Email Access, which the API enforces whatever else is ticked. Revoked rows are kept (status) so the
+    // history stays; the permission-change history is in the audit trail and comm_activity.
+    access: "tenant", grants: ["delete", "insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      account_id: {"required": true, "type": "uuid"},
+      membership_id: {"required": true, "type": "uuid"},
+      permissions: {"default": {"json": []}, "required": true, "type": "string[]"},
+      read_only: {"default": false, "required": true, "type": "bool"},
+      is_default_sender: {"default": false, "required": true, "type": "bool"},
+      status: {"default": "active", "enum": ["active", "revoked"], "required": true, "type": "string"},
+      granted_by: {"type": "uuid"},
+      granted_by_name: {"type": "string"},
+      revoked_at: {"type": "timestamp"},
+      revoked_by: {"type": "uuid"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "comm_access_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}, {"col": "account_id"}, {"col": "membership_id"}], "name": "comm_access_once"},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+      {"cols": ["account_id"], "onDelete": "cascade", "ref": "comm_accounts", "refCols": ["id"]},
+    ],
+    indexes: [
+      {"cols": [{"col": "tenant_id"}, {"col": "membership_id"}, {"col": "status"}], "name": "comm_access_member"},
+    ],
+    checks: [],
+  },
+  comm_delegations: {
+    // Communication Settings (migration 0500): what the Super Workspace hands one HR Workspace group ("central" or an
+    // HR Workspace id). Every switch is off until the Super Workspace turns it on.
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      group_id: {"required": true, "type": "string"},
+      manage_smtp: {"default": false, "required": true, "type": "bool"},
+      manage_imap: {"default": false, "required": true, "type": "bool"},
+      connect_own: {"default": false, "required": true, "type": "bool"},
+      assign_employees: {"default": false, "required": true, "type": "bool"},
+      change_employee_permissions: {"default": false, "required": true, "type": "bool"},
+      view_activity: {"default": false, "required": true, "type": "bool"},
+      updated_by: {"type": "uuid"},
+      updated_by_name: {"type": "string"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "comm_delegations_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}, {"col": "group_id"}], "name": "comm_delegations_group"},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+    ],
+    indexes: [],
+    checks: [],
+  },
+  comm_messages: {
+    // Communication Settings (migration 0500): emails of an account, synced from IMAP (folder, uidvalidity, uid) or
+    // sent from SampCrew (direction out, email_message_id links the send queue). One row per account, folder and
+    // Message-ID, so a sync that runs twice, or a sent email found again in the Sent folder, is never stored twice.
+    access: "tenant", grants: ["delete", "insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      account_id: {"required": true, "type": "uuid"},
+      folder: {"required": true, "type": "string"},
+      uidvalidity: {"type": "string"},
+      uid: {"type": "int"},
+      message_id_header: {"type": "string"},
+      thread_key: {"required": true, "type": "string"},
+      in_reply_to: {"type": "string"},
+      references_list: {"default": {"json": []}, "required": true, "type": "string[]"},
+      subject: {"default": "", "required": true, "type": "string"},
+      from_addr: {"type": "json"},
+      to_addrs: {"default": {"json": []}, "required": true, "type": "json"},
+      cc_addrs: {"default": {"json": []}, "required": true, "type": "json"},
+      reply_to_addrs: {"default": {"json": []}, "required": true, "type": "json"},
+      sent_at: {"required": true, "type": "timestamp"},
+      snippet: {"default": "", "required": true, "type": "string"},
+      text_body: {"default": "", "required": true, "type": "string"},
+      html_body: {"type": "string"},
+      seen: {"default": false, "required": true, "type": "bool"},
+      flagged: {"default": false, "required": true, "type": "bool"},
+      answered: {"default": false, "required": true, "type": "bool"},
+      deleted: {"default": false, "required": true, "type": "bool"},
+      has_attachments: {"default": false, "required": true, "type": "bool"},
+      attachments: {"default": {"json": []}, "required": true, "type": "json"},
+      direction: {"default": "in", "enum": ["in", "out"], "required": true, "type": "string"},
+      sent_by_membership_id: {"type": "uuid"},
+      email_message_id: {"type": "uuid"},
+      delivery: {"enum": ["queued", "sent", "failed"], "type": "string"},
+      delivery_error: {"type": "string"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "comm_messages_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}, {"col": "account_id"}, {"col": "folder"}, {"col": "message_id_header"}], "name": "comm_messages_once", "where": [{"col": "message_id_header", "op": "notnull"}]},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+      {"cols": ["account_id"], "onDelete": "cascade", "ref": "comm_accounts", "refCols": ["id"]},
+    ],
+    indexes: [
+      {"cols": [{"col": "tenant_id"}, {"col": "account_id"}, {"col": "folder"}, {"col": "sent_at", "desc": true}], "name": "comm_messages_list"},
+      {"cols": [{"col": "tenant_id"}, {"col": "account_id"}, {"col": "thread_key"}], "name": "comm_messages_thread"},
+      {"cols": [{"col": "tenant_id"}, {"col": "account_id"}, {"col": "folder"}, {"col": "uid"}], "name": "comm_messages_uid"},
+    ],
+    checks: [],
+  },
+  comm_drafts: {
+    // Communication Settings (migration 0500): a person's unsent email in an account (Compose / Edit Drafts).
+    access: "tenant", grants: ["delete", "insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      account_id: {"required": true, "type": "uuid"},
+      membership_id: {"required": true, "type": "uuid"},
+      mode: {"default": "new", "enum": ["new", "reply", "reply_all", "forward"], "required": true, "type": "string"},
+      message_id: {"type": "uuid"},
+      to_list: {"default": {"json": []}, "required": true, "type": "string[]"},
+      cc_list: {"default": {"json": []}, "required": true, "type": "string[]"},
+      bcc_list: {"default": {"json": []}, "required": true, "type": "string[]"},
+      subject: {"default": "", "required": true, "type": "string"},
+      text_body: {"default": "", "required": true, "type": "string"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "comm_drafts_pkey", "primary": true},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+      {"cols": ["account_id"], "onDelete": "cascade", "ref": "comm_accounts", "refCols": ["id"]},
+    ],
+    indexes: [
+      {"cols": [{"col": "tenant_id"}, {"col": "account_id"}, {"col": "membership_id"}], "name": "comm_drafts_mine"},
+    ],
+    checks: [],
+  },
+  comm_activity: {
+    // Communication Settings (migration 0500): the email activity log (sends, receives, syncs, tests, connection and
+    // access changes, mailbox opens). groups is a copy of the account's workspaces when it happened, so an HR
+    // Workspace sees only its own. Never holds a password, token or email body.
+    access: "tenant", grants: ["insert", "select"],
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      kind: {"enum": ["smtp", "imap", "access", "config", "mail"], "required": true, "type": "string"},
+      event: {"required": true, "type": "string"},
+      outcome: {"default": "info", "enum": ["ok", "failed", "info"], "required": true, "type": "string"},
+      summary: {"required": true, "type": "string"},
+      detail: {"type": "string"},
+      account_id: {"type": "uuid"},
+      account_email: {"type": "string"},
+      connection_id: {"type": "uuid"},
+      connection_name: {"type": "string"},
+      groups: {"default": {"json": []}, "required": true, "type": "string[]"},
+      actor_membership_id: {"type": "uuid"},
+      actor_name: {"type": "string"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "comm_activity_pkey", "primary": true},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+    ],
+    indexes: [
+      {"cols": [{"col": "tenant_id"}, {"col": "created_at", "desc": true}], "name": "comm_activity_time"},
+      {"cols": [{"col": "tenant_id"}, {"col": "account_id"}, {"col": "created_at", "desc": true}], "name": "comm_activity_account"},
+    ],
+    checks: [],
+  },
+  comm_oauth_apps: {
+    // Communication Settings (migration 0500): the company's own OAuth client (Google or Microsoft) for "Sign in with
+    // Google / Microsoft" in the connection wizard. The client secret is in secrets_enc (field key); never shown.
+    access: "tenant", grants: ["delete", "insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      provider: {"enum": ["google", "microsoft"], "required": true, "type": "string"},
+      client_id: {"required": true, "type": "string"},
+      directory: {"type": "string"},
+      secrets_enc: {"default": "", "required": true, "type": "string"},
+      secret_hint: {"type": "string"},
+      updated_by: {"type": "uuid"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "comm_oauth_apps_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}, {"col": "provider"}], "name": "comm_oauth_apps_provider"},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+    ],
+    indexes: [],
+    checks: [],
+  },
+  comm_oauth_grants: {
+    // Communication Settings (migration 0500): a sign-in started with Google or Microsoft. Pending: the state and PKCE
+    // verifier while the person is at the provider. Granted: the encrypted refresh token, until the wizard turns it
+    // into connections (then deleted) or it expires after an hour.
+    access: "tenant", grants: ["delete", "insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      provider: {"enum": ["google", "microsoft"], "required": true, "type": "string"},
+      state: {"required": true, "type": "string"},
+      status: {"default": "pending", "enum": ["pending", "granted"], "required": true, "type": "string"},
+      membership_id: {"required": true, "type": "uuid"},
+      email: {"type": "citext"},
+      display_name: {"type": "string"},
+      secrets_enc: {"default": "", "required": true, "type": "string"},
+      expires_at: {"required": true, "type": "timestamp"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "comm_oauth_grants_pkey", "primary": true},
+      {"cols": [{"col": "state"}], "name": "comm_oauth_grants_state"},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+    ],
+    indexes: [],
+    checks: [],
+  },
   email_connections: {
     // Email connections (1 December 2026): one employee's own work mailbox, connected by the Super Workspace (or an HR
     // Workspace it allowed) so the employee's emails to HR and their reporting manager go out from their own address.
@@ -3462,8 +3867,16 @@ export const TABLES: Record<string, TableSpec> = {
       sender_membership_id: {"type": "uuid"},
       // The address it actually went out from, and how: the sender's own mailbox, the company's server or SampCrew's.
       sent_from: {"type": "citext"},
-      sent_via: {"enum": ["own_mailbox", "company", "sampcrew"], "type": "string"},
+      sent_via: {"enum": ["own_mailbox", "account", "company", "sampcrew"], "type": "string"},
       to_email: {"required": true, "type": "citext"},
+      // Communication Settings (0500): sent from this email account (its SMTP connection), with these headers so the
+      // reply lands in the right thread. comm_message_id is the account's copy (comm_messages) updated on delivery.
+      comm_account_id: {"type": "uuid"},
+      comm_message_id: {"type": "uuid"},
+      message_id_header: {"type": "string"},
+      in_reply_to: {"type": "string"},
+      references_list: {"default": {"json": []}, "required": true, "type": "string[]"},
+      bcc_emails: {"default": {"json": []}, "required": true, "type": "string[]"},
     },
     unique: [
       {"cols": [{"col": "id"}], "name": "email_messages_pkey", "primary": true},
@@ -3664,8 +4077,9 @@ export const TABLES: Record<string, TableSpec> = {
   employee_compensations: {
     // The salary breakup of a person (Add Employee redesign, 1 December 2026): each component's monthly amount (Basic,
     // HRA, Special, Internet, KRA...), when it starts and the days of the month salary is credited. A change is a new
-    // row, so the history is kept. Seen by HR who add employees and by payroll.
-    access: "tenant", grants: ["insert", "select"], touch: true,
+    // row, so the history is kept. Seen by HR who add employees and by payroll. A salary entered wrongly is corrected
+    // in place (3 December 2026), with who corrected it and when; the audit trail keeps the totals before and after.
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
     columns: {
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
       tenant_id: {"required": true, "type": "uuid"},
@@ -3681,6 +4095,9 @@ export const TABLES: Record<string, TableSpec> = {
       gross_monthly_minor: {"required": true, "type": "int"},
       ctc_annual_minor: {"required": true, "type": "int"},
       created_by_membership_id: {"type": "uuid"},
+      corrected_at: {"type": "timestamp"},
+      corrected_by_membership_id: {"type": "uuid"},
+      corrections: {"default": 0, "type": "int"},
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
     },
@@ -5178,6 +5595,10 @@ export const TABLES: Record<string, TableSpec> = {
     access: "tenant", grants: ["insert", "select", "update"], touch: true,
     columns: {
       ignored_columns: {"default": {"json": []}, "type": "int[]"},
+      // Columns of the template the file lacks ([{key, label, required, group}]) and the template's format and sample
+      // rows it still had (row numbers), left out by themselves (3 December 2026).
+      missing_columns: {"default": {"json": []}, "type": "json"},
+      template_rows_skipped: {"default": {"json": []}, "type": "int[]"},
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       created_by_label: {"type": "string"},
       created_by_membership_id: {"required": true, "type": "uuid"},
@@ -6313,6 +6734,10 @@ export const TABLES: Record<string, TableSpec> = {
       reviewer_hr_workspace_id: {"type": "uuid"},
       // Applied on the day it starts, or after (see discipline_policies); true or absent.
       same_day: {"type": "bool"},
+      // Counts as unpaid leave in attendance and payroll (3 December 2026): applied for while the type is not given
+      // during probation, or with no quantity assigned. The days do not come off the type's balance.
+      unpaid: {"type": "bool"},
+      unpaid_reason: {"enum": ["probation", "not_assigned"], "type": "string"},
       start_date: {"required": true, "type": "date"},
       start_half: {"default": "full", "enum": ["full", "second_half"], "required": true, "type": "string"},
       status: {"default": "pending", "enum": ["pending", "approved", "rejected", "cancelled"], "required": true, "type": "string"},
@@ -6373,6 +6798,17 @@ export const TABLES: Record<string, TableSpec> = {
       monthly_credit: {"type": "string"},
       // The first month (YYYY-MM) credited: the month the credit was switched on. Earlier months are never credited.
       monthly_credit_from: {"type": "string"},
+      // Credit every month, quarter or year (3 December 2026): credit_days each period, from the period credit_from
+      // (2026-12, 2026-Q4 or 2026) on. Replaces monthly_credit, which is kept in step for monthly credits.
+      credit_frequency: {"enum": ["monthly", "quarterly", "yearly"], "type": "string"},
+      credit_days: {"type": "string"},
+      credit_from: {"type": "string"},
+      // A type an HR Workspace creates waits for the Super Workspace (3 December 2026): pending, approved or held.
+      // Absent on older types, which count as approved.
+      approval_state: {"enum": ["approved", "pending", "held"], "type": "string"},
+      approval_comment: {"type": "string"},
+      approval_decided_by_name: {"type": "string"},
+      approval_decided_at: {"type": "timestamp"},
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
       // standard: time off; wfh: counts as present; comp_off: credited by HR; optional_holiday: only on optional holidays.
       kind: {"default": "standard", "enum": ["standard", "wfh", "comp_off", "optional_holiday"], "required": true, "type": "string"},
@@ -10478,6 +10914,12 @@ export const TABLES: Record<string, TableSpec> = {
       probation: {"default": "allowed", "enum": ["no_leave", "allowed"], "required": true, "type": "string"},
       on_confirmation_days: {"scale": 2, "type": "decimal"},
       prorate: {"default": false, "required": true, "type": "bool"},
+      // Carry forward (3 December 2026): the share of last year's unused quantity moved to the new year, capped at
+      // carry_forward_max_days, for people on probation too or not. Automatic from carry_forward_from_year on.
+      carry_forward_percent: {"type": "int"},
+      carry_forward_max_days: {"scale": 2, "type": "decimal"},
+      carry_forward_probation: {"enum": ["include", "exclude"], "type": "string"},
+      carry_forward_from_year: {"type": "int"},
       updated_by_membership_id: {"type": "uuid"},
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
@@ -11292,6 +11734,77 @@ export const TABLES: Record<string, TableSpec> = {
     ],
     fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
     indexes: [],
+    checks: [],
+  },
+  // ---------------------------------------------------------------------------------------------------------------
+  // Offer letters (3 December 2026, Kunal, item 13). Added by 0560.
+  offer_letter_templates: {
+    // The company's offer letter templates: plain text with {{placeholders}} (contracts offer-letters.ts). The first
+    // one ("Standard offer letter") is added the first time someone opens offer letters. Archived ones stay for the
+    // letters made from them; exactly one live template is the default.
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      name: {"required": true, "type": "string"},
+      title: {"default": "Offer of Employment", "required": true, "type": "string"},
+      body: {"required": true, "type": "string"},
+      signatory_name: {"type": "string"},
+      signatory_title: {"type": "string"},
+      is_default: {"default": false, "required": true, "type": "bool"},
+      archived_at: {"type": "timestamp"},
+      created_by: {"type": "uuid"},
+      updated_by: {"type": "uuid"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "offer_letter_templates_pkey", "primary": true},
+    ],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
+    indexes: [{"cols": [{"col": "tenant_id"}, {"col": "archived_at"}, {"col": "name"}], "name": "offer_letter_templates_live"}],
+    checks: [],
+  },
+  offer_letters: {
+    // One offer letter: its own copy of the wording (body, with placeholders) and the values typed for it, filled in
+    // when shown or downloaded. Started from Add employee (hire_draft_id links it to the hire draft) and linked to the
+    // employee when the hire completes. A final letter is locked until it is reopened as a draft.
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      // OL-0001, numbered per company.
+      code: {"required": true, "type": "string"},
+      seq: {"required": true, "type": "int"},
+      template_id: {"required": true, "type": "uuid"},
+      title: {"required": true, "type": "string"},
+      body: {"required": true, "type": "string"},
+      values: {"default": {"json": {}}, "required": true, "type": "json"},
+      currency: {"default": "INR", "required": true, "type": "string"},
+      status: {"default": "draft", "enum": ["draft", "final"], "required": true, "type": "string"},
+      // Kept for search and lists: the employee name typed in the letter.
+      candidate_name: {"type": "string"},
+      employee_id: {"type": "uuid"},
+      hire_draft_id: {"type": "uuid"},
+      finalized_at: {"type": "timestamp"},
+      created_by: {"type": "uuid"},
+      updated_by: {"type": "uuid"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "offer_letters_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}, {"col": "code"}], "name": "offer_letters_code"},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+      {"cols": ["template_id"], "onDelete": "restrict", "ref": "offer_letter_templates", "refCols": ["id"]},
+    ],
+    indexes: [
+      {"cols": [{"col": "tenant_id"}, {"col": "employee_id"}], "name": "offer_letters_employee"},
+      {"cols": [{"col": "tenant_id"}, {"col": "hire_draft_id"}], "name": "offer_letters_hire_draft"},
+      {"cols": [{"col": "tenant_id"}, {"col": "updated_at", "desc": true}], "name": "offer_letters_recent"},
+    ],
     checks: [],
   },
 };

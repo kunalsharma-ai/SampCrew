@@ -326,5 +326,5 @@ export interface Paged<T> {
 /** Each stored day status in words (the same words the attendance screens use). */
 export const DAY_STATUS_LABEL: Record<string, string> = {
   present: 'Present', half_day: 'Half day', absent: 'Absent', missing_punch: 'Missing punch', on_leave: 'On leave', half_day_leave: 'Half-day leave',
-  holiday: 'Holiday', weekly_off: 'Weekly off', in_progress: 'In progress', not_joined: 'Not employed', unmarked: 'Not counted yet',
+  holiday: 'Holiday', weekly_off: 'Weekly off', in_progress: 'In progress', not_in_yet: 'Not checked in yet', not_joined: 'Not employed', unmarked: 'Not counted yet',
 };

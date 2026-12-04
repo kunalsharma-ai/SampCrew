@@ -24,7 +24,7 @@ import {
 } from '@crew/contracts';
 import type { z } from 'zod';
 import { AuditService } from '../../platform/audit/audit.service';
-import { AuthzService } from '../../platform/authz/authz.service';
+import { AuthzService, routeSwitchedOff } from '../../platform/authz/authz.service';
 import { grantCovers, grantsFor, type ResourceAttributes } from '../../platform/authz/policy';
 import { requestContext } from '../../platform/context/request-context';
 import { ilike, MongoService as DatabaseService, membershipUserNames, type TenantTx } from '../../platform/database/mongo.service';
@@ -307,6 +307,7 @@ export class AssetsService {
     const current = assignments.find((x) => x.status === 'active');
     const holderAttrs = current ? (await this.employee(tx, current.employee_id)).attrs : null;
     const canEditHolder = holderAttrs ? await this.covers(tx, 'assets:edit', holderAttrs) : false;
+    const subject = await this.authz.subject(tx);
     return {
       id: a.id as string, assetCode: String(a.asset_code).toUpperCase(), name: a.name as string, categoryId: a.category_id as string, category: cat?.name ?? null,
       brand: a.brand ?? null, model: a.model ?? null, serialNumber: a.serial_number ?? null, purchaseDate: a.purchase_date ?? null, purchasePrice: a.purchase_price ?? null,
@@ -325,11 +326,13 @@ export class AssetsService {
       }),
       history: events.map((x) => ({ id: x.id as string, kind: x.kind as string, from: x.from_status ?? null, to: x.to_status ?? null, note: x.note ?? null, vendor: x.vendor ?? null, cost: x.cost ?? null, by: names.get(x.actor_membership_id) ?? null, at: x.created_at })),
       files: files.map((f) => ({ id: f.id as string, title: f.title as string, fileName: f.file_name as string, sizeBytes: f.size_bytes as number, uploadedBy: names.get(f.uploaded_by_membership_id) ?? null, createdAt: f.created_at })),
+      // Issue #141: an operation the Super Workspace switched off for the HR Workspace is not offered (the API refuses it).
       can: {
-        edit: wideEdit && a.status !== 'retired',
-        assign: a.status === 'available' && (await this.authz.subject(tx)).grants.some((g) => g.permission === 'assets:create'),
-        return: !!current && (wideEdit || canEditHolder),
-        moves: (ASSET_MOVES[a.status as AssetStatus] ?? []).filter(() => wideEdit),
+        edit: wideEdit && a.status !== 'retired' && !routeSwitchedOff(subject, `/assets/${a.id}`, 'PATCH'),
+        assign: a.status === 'available' && subject.grants.some((g) => g.permission === 'assets:create') && !routeSwitchedOff(subject, `/assets/${a.id}/assign`, 'POST'),
+        return: !!current && (wideEdit || canEditHolder) && !routeSwitchedOff(subject, `/assets/${a.id}/return`, 'POST'),
+        moves: (ASSET_MOVES[a.status as AssetStatus] ?? []).filter(() => wideEdit && !routeSwitchedOff(subject, `/assets/${a.id}/status`, 'POST')),
+        files: wideEdit && !routeSwitchedOff(subject, `/assets/${a.id}/files`, 'POST'),
         writeOff: await this.wide(tx, 'assets:approve'),
         delete: (await this.wide(tx, 'assets:delete')) && !assignments.length,
       },

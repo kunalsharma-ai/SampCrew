@@ -1,6 +1,8 @@
 import { dashboardName } from '@crew/contracts';
 import type { AttendanceCalendarMonth, DashboardDesignView, HolidayGreetings, TeamStatusView } from '@crew/contracts';
 import { HolidayGreetingBanner } from '@/components/holiday-greeting';
+import { DashboardRemindersLoader } from '@/components/attendance/dashboard-reminders-loader';
+import { Suspense } from 'react';
 import type { EmployeeHome } from '@crew/contracts';
 import { PageHeader } from '@crew/ui';
 import { ArrowRight, Check, Inbox, ListChecks, RotateCcw, X } from 'lucide-react';
@@ -57,6 +59,7 @@ export default async function MyDayPage() {
     <div data-testid="my-day-page" data-level="employee" data-context={context ?? ''}>
       <PageHeader title={`My Day, ${dashboardName(me)}`} eyebrow={`${context === 'super' ? 'Super Workspace' : 'HR Workspace'} · My Day`} description="Your own attendance, leave, requests, approvals and notifications. Nothing about anyone else's work." />
       <HolidayGreetingBanner greetings={greetings} />
+      <Suspense fallback={null}><DashboardRemindersLoader me={me} /></Suspense>
       <div className="grid gap-5">
         {summary && summary.toDecide > 0 && (
           <Link href="/requests/approvals?tab=decide" className="group flex items-center justify-between gap-3 rounded-2xl border border-warning/40 bg-warning/10 px-4 py-3 shadow-card transition-transform hover:-translate-y-0.5" data-testid="my-day-pending-approvals">

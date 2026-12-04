@@ -136,10 +136,17 @@ async function signIn(p, email, { code } = {}) {
 const tab = async (p, name, moreName = name) => {
   const named = (n) => new RegExp(`^\\W*${n}$`);
   const inBar = p.getByRole('tab', { name: named(name) });
-  if (await inBar.isVisible().catch(() => false)) return inBar.click();
-  await p.getByRole('tab', { name: named('More') }).click();
-  const more = p.getByTestId('more-list');
-  await more.getByRole('link').filter({ has: p.getByText(moreName, { exact: true }) }).click();
+  // Right after sign-in the bar is drawn before the published app layout arrives, so the module may move from More
+  // into the bar a moment later: look in both places until one has it.
+  const deadline = Date.now() + 30000;
+  for (;;) {
+    if (await inBar.isVisible().catch(() => false)) return inBar.click();
+    await p.getByRole('tab', { name: named('More') }).click();
+    const link = p.getByTestId('more-list').getByRole('link').filter({ has: p.getByText(moreName, { exact: true }) });
+    if (await link.waitFor({ timeout: 2000 }).then(() => true, () => false)) return link.click();
+    if (Date.now() > deadline) return link.click();
+    await p.waitForTimeout(500);
+  }
 };
 
 const shot = async (p, e) => {
