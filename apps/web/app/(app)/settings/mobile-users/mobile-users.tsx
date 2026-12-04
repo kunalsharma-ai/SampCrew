@@ -25,7 +25,11 @@ const ago = (iso: string | null, now: number) => {
   return d === 1 ? 'Yesterday' : `${d} days ago`;
 };
 const stamp = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-');
-const device = (r: MobileUserRow) => [r.platform === 'ios' ? 'iPhone / iPad' : r.platform === 'android' ? 'Android' : 'Browser', r.model, r.osVersion && `${r.platform === 'ios' ? 'iOS' : r.platform === 'android' ? 'Android' : ''} ${r.osVersion}`.trim()].filter(Boolean).join(' · ');
+const device = (r: MobileUserRow) => {
+  const kind = r.platform === 'ios' ? 'iPhone / iPad' : r.platform === 'android' ? 'Android' : 'Phone browser';
+  const os = r.osVersion ? `${r.platform === 'ios' ? 'iOS' : r.platform === 'android' ? 'Android' : ''} ${r.osVersion}`.trim() : null;
+  return [kind, ...[r.model, os].filter((x) => x && !kind.toLowerCase().includes(x.toLowerCase()) && x.toLowerCase() !== 'browser')].join(' · ');
+};
 
 /**
  * Super Workspace > Mobile app users (4 December 2026): how many people use the app right now, when each person
@@ -67,12 +71,12 @@ export function MobileUsers({ initial }: { initial: MobileUsersView }) {
   return (
     <div className="grid gap-5" data-testid="mobile-users">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <StatCard label="Using now" value={s.usingNow} hint="App open in the last 2 minutes" icon={<Radio className="size-4" aria-hidden />} color="#15803d" testId="mu-now" />
-        <StatCard label="Active today" value={s.activeToday} hint="Opened the app in 24 hours" icon={<Clock className="size-4" aria-hidden />} color="#1d4ed8" testId="mu-today" />
-        <StatCard label="Active this week" value={s.activeWeek} hint={`${s.inactive} inactive over 7 days`} icon={<Users className="size-4" aria-hidden />} color="#6d28d9" testId="mu-week" />
-        <StatCard label="People on the app" value={s.people} hint={`of ${s.employees} people, ${s.signedInDevices} devices`} icon={<Smartphone className="size-4" aria-hidden />} color="#0e7490" testId="mu-people" />
-        <StatCard label="Not on the app" value={s.notOnApp} hint="Active people with no phone signed in" icon={<UserX className="size-4" aria-hidden />} color="#b45309" testId="mu-missing" />
-        <StatCard label="Notifications off" value={s.pushOff} hint={`${s.pushOn} devices get notifications`} icon={<BellOff className="size-4" aria-hidden />} color="#be185d" testId="mu-push-off" />
+        <StatCard label="Using now" value={s.usingNow} hint="Seen in 2 min" icon={<Radio className="size-4" aria-hidden />} color="#15803d" testId="mu-now" />
+        <StatCard label="Active today" value={s.activeToday} hint="Seen in 24 h" icon={<Clock className="size-4" aria-hidden />} color="#1d4ed8" testId="mu-today" />
+        <StatCard label="Active this week" value={s.activeWeek} hint={`${s.inactive} idle 7+ days`} icon={<Users className="size-4" aria-hidden />} color="#6d28d9" testId="mu-week" />
+        <StatCard label="People on the app" value={s.people} hint={`of ${s.employees} people`} icon={<Smartphone className="size-4" aria-hidden />} color="#0e7490" testId="mu-people" />
+        <StatCard label="Not on the app" value={s.notOnApp} hint="No phone signed in" icon={<UserX className="size-4" aria-hidden />} color="#b45309" testId="mu-missing" />
+        <StatCard label="Notifications off" value={s.pushOff} hint={`${s.pushOn} on`} icon={<BellOff className="size-4" aria-hidden />} color="#be185d" testId="mu-push-off" />
       </div>
 
       <div className="grid gap-5 lg:grid-cols-3">
@@ -119,10 +123,10 @@ export function MobileUsers({ initial }: { initial: MobileUsersView }) {
         <CardBody className="grid gap-3">
           <div className="flex flex-wrap gap-2">
             <Input aria-label="Search people or devices" placeholder="Search name, email, phone or version" value={q} onChange={(e) => setQ(e.target.value)} className="min-w-0 flex-1 sm:max-w-xs" />
-            <Select aria-label="Status" value={state} onChange={(e) => setState(e.target.value as typeof state)} className="w-auto" data-testid="mu-filter">
+            <div className="w-full sm:w-56"><Select aria-label="Status" value={state} onChange={(e) => setState(e.target.value as typeof state)} data-testid="mu-filter">
               <option value="all">Every status</option>
               {(Object.keys(MOBILE_USER_STATE_LABEL) as MobileUserState[]).map((k) => <option key={k} value={k}>{MOBILE_USER_STATE_LABEL[k]}</option>)}
-            </Select>
+            </Select></div>
           </div>
         </CardBody>
         <Table aria-label="Mobile app devices">
@@ -141,7 +145,7 @@ export function MobileUsers({ initial }: { initial: MobileUsersView }) {
                 <TD className="whitespace-nowrap" title={stamp(r.lastSeenAt)}>{ago(r.lastSeenAt, now)}</TD>
                 <TD className="whitespace-nowrap">{stamp(r.signedInAt)}</TD>
                 <TD className="whitespace-nowrap">{stamp(r.lastPhonePunchAt)}</TD>
-                <TD className="min-w-48">{device(r)}</TD>
+                <TD>{device(r)}</TD>
                 <TD className="whitespace-nowrap">v{r.appVersion || '?'} {r.outdated && <Badge tone="warning">Update</Badge>}</TD>
                 <TD>{r.pushEnabled ? <span className="inline-flex items-center gap-1 text-fg"><BellRing className="size-3.5 text-accent" aria-hidden />On</span> : <span className="inline-flex items-center gap-1 text-fg-muted"><BellOff className="size-3.5" aria-hidden />Off</span>}</TD>
               </TR>
