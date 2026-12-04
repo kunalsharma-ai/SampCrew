@@ -75,6 +75,7 @@ import { HierarchyService } from './modules/hierarchy/hierarchy.service';
 import { FeatureLevelsService } from './modules/hierarchy/feature-levels.service';
 import { EmployeesService } from './modules/employees/employees.service';
 import { EmployeeFiltersController, EmployeeFiltersService } from './modules/employees/employee-filters';
+import { EventsController } from './modules/events/events.controller';
 import { HealthController } from './modules/health/health.controller';
 import { HrJobsService } from './modules/hr-jobs/hr-jobs.service';
 import { CandidateCrmController } from './modules/candidate-crm/crm.controller';
@@ -277,6 +278,7 @@ import { StorageService } from './platform/storage/storage.service';
 
 export const CONTROLLERS = [
   HealthController,
+  EventsController,
   AuthController,
   PasswordResetsController,
   MeController,

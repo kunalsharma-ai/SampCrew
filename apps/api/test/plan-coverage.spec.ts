@@ -61,6 +61,7 @@ const FOUNDATION: Record<string, string> = {
   RolesController: 'Viewing roles; creating custom roles is the custom_roles module',
   PermissionsController: 'The permission catalogue',
   NotificationsController: 'In-app notifications from every module',
+  EventsController: 'Server clock (SSE) that every attendance clock and timer runs from',
   RecordDeletesController: 'Deleting single records of every module, each checked against that module\'s own permission and delete area',
   DeleteCentreController: 'Delete centre: bulk deletes and employee field clearing across every module, each record checked against its module\'s own permission and delete area',
   RecentlyDeletedController: 'Recently deleted: restoring or deleting for good what a person deleted in any module',
