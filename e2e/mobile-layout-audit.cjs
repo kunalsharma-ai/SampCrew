@@ -42,7 +42,7 @@ const ROUTES = [
   '/', '/attendance', '/attendance/history', '/attendance/team', '/leave', '/leave/new', '/requests', '/requests/new',
   '/chat', '/chat/new', '/email', '/email/compose', '/documents', '/learning', '/helpdesk', '/helpdesk/new', '/me', '/more',
   '/announcements', '/appraisal', '/approvals', '/directory', '/notifications', '/notification-settings', '/payslips', '/profile',
-  '/search', '/sessions', '/devices', '/tasks', '/help', '/help/ask', '/help/queries', '/help/search',
+  '/search', '/sessions', '/devices', '/tasks', '/help', '/help/ask', '/help/queries', '/help/search', '/colours',
 ];
 const PEOPLE = [
   { who: 'employee', email: 'operator1@demo.crew.local' },
@@ -123,8 +123,9 @@ function inspect() {
   const errors = [];
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
   try {
+    const sizes = process.env.AUDIT_SIZES ? SIZES.filter((z) => process.env.AUDIT_SIZES.split(',').includes(z.name)) : SIZES;
     for (const person of PEOPLE) {
-      for (const size of SIZES) {
+      for (const size of sizes) {
         const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height }, deviceScaleFactor: SHOTS ? 2 : 1, isMobile: true, hasTouch: true });
         const page = await ctx.newPage();
         page.on('pageerror', (e) => errors.push(`${person.who} ${size.name} PAGEERROR ${e.message}`));
@@ -153,6 +154,12 @@ function inspect() {
           }
           await page.waitForTimeout(600);
           const ms = Date.now() - started;
+          // The holiday greeting (Kunal, 4 December 2026) shows over Home for a moment and must be gone within 5 s of
+          // opening the app; the audit checks the screen under it once it has gone.
+          if (route === '/' && (await page.getByTestId('holiday-flash').waitFor({ timeout: 2500 }).then(() => true, () => false))) {
+            const gone = await page.getByTestId('holiday-flash').waitFor({ state: 'detached', timeout: 5000 }).then(() => true, () => false);
+            if (!gone) findings.push(`${person.who} ${size.name} /: the holiday greeting is still on screen after 5 s`);
+          }
           // Make the window as tall as the screen's content, so every card is laid out on screen and checked (and the
           // screenshot shows the whole screen, not only its top).
           const extra = await page.evaluate(() => Math.max(0, ...[...document.querySelectorAll('div')].filter((d) => /(auto|scroll)/.test(getComputedStyle(d).overflowY)).map((d) => d.scrollHeight - d.clientHeight)));

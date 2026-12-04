@@ -294,6 +294,12 @@ export const WEB_HELP: HelpContent = {
       how: 'Switch modules and features, choose levels and menu places, preview each level, save a draft, then publish. Restore an older version from History.',
       where: 'Phones follow the published version within a minute. Hiding never deletes data and never changes the Web Portal.',
     },
+    '/settings/mobile-users': {
+      title: 'Mobile app users',
+      what: 'Everyone who signed in to the SampCrew phone app: who is using it now, when each person signed in and was last seen, their phone and app version, and whether notifications are on.',
+      how: 'Search or filter by status, export the list, and see who has not got the app yet. The page refreshes every 30 seconds.',
+      where: 'Using now means the app is open on the phone. People sign out a phone from Signed-in devices on the phone or the web.',
+    },
     '/settings/notifications': {
       title: 'Notification settings',
       what: 'What you are told about in SampCrew and by email, per category, and whether new notices make a sound or a pop-up.',
@@ -2255,6 +2261,13 @@ export const WEB_HELP: HelpContent = {
         'Quick actions': { what: 'The big buttons at the top of the phone’s home screen.', how: 'Switch them on, choose levels and order. Up to 8 show; each needs its module on.' },
         'Home widgets': { what: 'The cards on the phone’s home screen, such as today’s attendance or leave balance.', how: 'Switch them on, choose levels and order. Up to 10 show.' },
         'Published versions': { what: 'Every mobile app configuration you published, who did and what changed.', how: 'Restore one to publish it again as a new version.' },
+      },
+    },
+    '/settings/mobile-users': {
+      sections: {
+        Phones: { what: 'How many signed-in devices are Android and how many are iPhone or iPad.', how: 'Signed-out devices are not counted.' },
+        'App versions': { what: 'Which app version each signed-in device runs. Latest is the newest version seen in your company.', how: 'Devices marked Update needed should update the app from the store.' },
+        'Every device': { what: 'Every phone or tablet that signed in to the app: the person, status, last seen, when they signed in, their last phone check-in, the device, app version and notifications.', how: 'Search, filter by status or export the list. It refreshes every 30 seconds.' },
       },
     },
     '/attendance/hr-workspaces': {

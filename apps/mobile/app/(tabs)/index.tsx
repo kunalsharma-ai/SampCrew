@@ -1,9 +1,13 @@
 import { workspaceLevelLabel, dashboardName, type HolidayGreetings } from '@crew/contracts';
-import { HolidayGreetingCard } from '../../src/ui/holiday-greeting';
+import { HolidayFlash } from '../../src/ui/holiday-greeting';
+import { PunchDock } from '../../src/ui/punch-dock';
+import { Rise, Wave } from '../../src/ui/motion';
+import { onLive } from '../../src/lib/live';
+import { useEffect } from 'react';
 import { DashboardReminders } from '../../src/ui/dashboard-reminders';
 import { AttendanceMonthCard } from '../../src/ui/attendance-calendar';
 import { useRouter } from 'expo-router';
-import { Pressable, View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { useBadges } from '../../src/lib/badges';
 import { dayStatus, leaveStatus } from '../../src/lib/labels';
 import { useMobileApp } from '../../src/lib/mobile-app';
@@ -11,10 +15,11 @@ import { dashboardLevelOf, useDashboardDesign, widgetDesign } from '../../src/li
 import { dayPunches, dayView } from '../../src/lib/punch';
 import { useSession } from '../../src/lib/session';
 import { usePunch } from '../../src/lib/use-punch';
-import { PunchCard, useDayView } from '../../src/ui/punch-card';
+import { useDayView } from '../../src/ui/punch-card';
 import type { Announcement, AppraisalBrief, AttendanceRange, Balance, Conversation, EmployeeDocument, InboxItem, LearningAssignment, LeaveRequest, MyRewards, Notification, TaskCounts, TeamAttendance, Today } from '../../src/lib/types';
-import { Badge, Button, Card, CardTitle, DemoBanner, Empty, fmt, Hero, ListItem, Meter, Notice, QuickActions, Screen, Text, Tile, TileGrid, useLoad, useReloadOnFocus, useTheme } from '../../src/ui';
-import { CountBadge, Icon, IconRow, MODULE_TONE, Section, SkeletonCard } from '../../src/ui/kit';
+import { Avatar, Badge, Button, Card, CardTitle, DemoBanner, Empty, fmt, ListItem, Meter, Notice, QuickActions, Screen, Text, Tile, TileGrid, useLoad, useReloadOnFocus, useTheme } from '../../src/ui';
+import { alpha } from '../../src/lib/theme';
+import { CountBadge, IconRow, MODULE_TONE, Section, SkeletonCard } from '../../src/ui/kit';
 
 /** The part of the day it is where the person is, for the greeting. */
 function partOfDay(timeZone: string | undefined): string {
@@ -82,6 +87,20 @@ export default function Home() {
     badges.refresh();
     return reload();
   });
+  // A punch from another device (the Web Portal, a biometric) or an HR change shows here at once (live stream).
+  useEffect(() => {
+    // A short wait lets the change that caused the event finish on the server before Home reads it again.
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const later = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => void reload(), 700);
+    };
+    const stops = ['attendance.changed', 'announcements.changed', 'approvals.changed'].map((k) => onLive(k, later));
+    return () => {
+      stops.forEach((f) => f());
+      if (timer) clearTimeout(timer);
+    };
+  }, [reload]);
 
   const firstName = (me ? dashboardName(me) : '');
   const level = app?.levelLabel ?? (me ? workspaceLevelLabel(me.levels, { withName: true }) : undefined);
@@ -117,28 +136,8 @@ export default function Home() {
     if (!data) return null;
     switch (k) {
       case 'attendance.today':
-        return data.today && (
-          <View key={k} testID="home-today" style={{ gap: 8 }}>
-            <PunchCard
-              testID="home-punch-card"
-              view={view}
-              timeZone={data.today.timeZone}
-              shiftName={data.today.shift ? `${data.today.shift.name}, ${data.today.shift.start} to ${data.today.shift.end}` : null}
-              breaksOn={has('attendance.breaks')}
-              punchOn={has('attendance.punch')}
-              busy={punchNow.busy}
-              pressed={punchNow.pressed}
-              result={punchNow.result}
-              onPunch={(kind, direction) => void punchNow.run(kind, direction)}
-              waiting={queue.pending.length}
-            />
-            {(data.today.holidayName || (day && day.status !== 'in_progress' && day.status !== 'not_in_yet')) ? (
-              <Notice tone="info">{[data.today.holidayName, day ? `Today: ${dayStatus[day.status] ?? day.status}` : null].filter(Boolean).join(' · ')}</Notice>
-            ) : null}
-            {/* The same colour-coded month as the Attendance tab (1 December 2026). */}
-            {isEmployee && <AttendanceMonthCard testID="home-attendance-calendar" title={`${fmt.month(month)} at a glance`} />}
-          </View>
-        );
+        // The dock is drawn at the top (see below); the month calendar stays with the other cards.
+        return isEmployee ? <AttendanceMonthCard key={k} testID="home-attendance-calendar" title={`${fmt.month(month)} at a glance`} /> : null;
       case 'attendance.summary':
         return data.monthDays && (
           <Card key={k} testID="home-month">
@@ -252,46 +251,52 @@ export default function Home() {
   };
 
   const tiles = widgets.map(tile).filter(Boolean);
+  const showDock = on('attendance.today') && !!data?.today;
+  const rest = widgets.filter((k) => k !== 'attendance.today' || isEmployee);
+  let n = 0;
   return (
+    <View style={{ flex: 1 }}>
     <Screen onRefresh={reload} refreshing={loading && !!data}>
       {/* Check-in reminder and comp-off pop-ups (3 December 2026), for anyone with their own attendance. */}
       {isEmployee && <DashboardReminders attendance={has('attendance')} leave={has('leave')} timeZone={tz} onChanged={reload} />}
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
-        <View style={{ flex: 1 }}>
-          <Hero
-            testID="home-hero"
-            eyebrow={me?.tenant.name}
-            title={`${partOfDay(tz)}${firstName ? `, ${firstName}` : ''}`}
-            subtitle={app?.welcome || (data ? ((data.inbox?.length ?? 0) || toAck ? 'Here is what needs you today.' : 'You are all caught up.') : undefined)}
-            chip={level}
-          />
-        </View>
-        {has('home.search') && (
-          <Pressable testID="home-search" accessibilityRole="button" accessibilityLabel="Search" onPress={() => go('/search')} hitSlop={8} style={{ padding: 8, marginTop: 4 }}>
-            <Icon name="search" size={24} color={t.fg} />
-          </Pressable>
-        )}
-        {has('notifications') && (
-          <Pressable testID="home-bell" accessibilityRole="button" accessibilityLabel={`Notifications${badges.notifications ? `, ${badges.notifications} unread` : ''}`} onPress={() => go('/notifications')} hitSlop={8} style={{ padding: 8, marginTop: 4 }}>
-            <Icon name="notifications-outline" size={24} color={t.fg} />
-            {badges.notifications > 0 && <View style={{ position: 'absolute', top: 0, right: -2 }}><CountBadge n={badges.notifications} /></View>}
-          </Pressable>
-        )}
-      </View>
+      <Greeting
+        hello={partOfDay(tz)}
+        name={firstName}
+        fullName={me?.user.fullName ?? firstName}
+        workspace={me?.tenant.name}
+        level={level}
+        line={app?.welcome || (data ? ((data.inbox?.length ?? 0) || toAck ? 'Here is what needs you today.' : 'You are all caught up.') : undefined)}
+      />
+      {/* Check in, breaks and check out first, one tap each, no scrolling (4 December 2026). */}
+      {showDock ? (
+        <PunchDock
+          view={view}
+          timeZone={data!.today!.timeZone}
+          breaksOn={has('attendance.breaks')}
+          punchOn={has('attendance.punch')}
+          busy={punchNow.busy}
+          pressed={punchNow.pressed}
+          result={punchNow.result}
+          done={punchNow.done}
+          onPunch={(kind, direction) => void punchNow.run(kind, direction)}
+          waiting={queue.pending.length}
+        />
+      ) : !app || (!data && loading) ? (
+        <SkeletonCard lines={3} />
+      ) : null}
+      {day && day.status !== 'in_progress' && day.status !== 'not_in_yet' ? (
+        <Notice tone="info">{`Today: ${dayStatus[day.status] ?? day.status}`}</Notice>
+      ) : null}
       <DemoBanner show={!!me?.tenant.isDemo} />
-      <HolidayGreetingCard greetings={data?.greetings} onOpenCalendar={() => go('/holidays')} />
       {error && <Notice tone={data ? 'warn' : 'danger'}>{data ? `Showing what was loaded earlier. ${error}` : error}</Notice>}
       {queue.pending.length > 0 && (
         <Notice tone="warn" testID="home-queue">{`${queue.pending.length} punch${queue.pending.length === 1 ? '' : 'es'} waiting to be sent. They are saved on this phone.`}</Notice>
       )}
 
-      {!app || (!data && loading) ? <SkeletonCard lines={3} /> : null}
-      {/* Check in first, as on the Web Portal's My Day: the day's main action right under the greeting. */}
-      {on('attendance.today') ? card('attendance.today') : null}
-      {tiles.length > 0 && <TileGrid>{tiles}</TileGrid>}
+      {tiles.length > 0 && <Rise index={n++}><TileGrid>{tiles}</TileGrid></Rise>}
 
       {app && app.quickActions.length > 0 && (
-        <>
+        <Rise index={n++} style={{ gap: 12 }}>
           <Section title="Quick actions" />
           <QuickActions
             actions={app.quickActions.map((a) => ({
@@ -302,15 +307,51 @@ export default function Home() {
               testID: ACTION_ID[a.key] ?? `qa-${a.key.replace('.', '-')}`,
             }))}
           />
-        </>
+        </Rise>
       )}
 
-      {widgets.filter((k) => k !== 'attendance.today').map(card)}
+      {rest.map((k) => {
+        const c = card(k);
+        return c ? <Rise key={k} index={n++}>{c}</Rise> : null;
+      })}
       {app && app.widgets.length === 0 && app.quickActions.length === 0 && (
         <Card>
           <Text muted>Your company has not chosen anything for the Home screen yet. Use the bottom bar or More to open a module.</Text>
         </Card>
       )}
     </Screen>
+    {/* Holiday, festival and weekend greetings: a quick picture when the app opens, gone within 4 seconds. */}
+    <HolidayFlash greetings={data?.greetings} onOpenCalendar={() => go('/holidays')} />
+    </View>
+  );
+}
+
+/**
+ * The greeting at the top of Home: the person's initials, "Good evening" with a waving hand, their first name large,
+ * and their level and workspace. Compact, so the check-in dock below it is in sight without scrolling on any phone.
+ */
+function Greeting({ hello, name, fullName, workspace, level, line }: { hello: string; name: string; fullName: string; workspace?: string; level?: string; line?: string }) {
+  const t = useTheme();
+  const { width } = useWindowDimensions();
+  const small = width < 360;
+  return (
+    <Rise testID="home-hero" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 2 }}>
+      <Avatar name={fullName || name || '?'} size={small ? 44 : 50} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        {workspace ? <Text size={11} weight="800" numberOfLines={1} style={{ color: t.accent, letterSpacing: 1.1, textTransform: 'uppercase' }}>{workspace}</Text> : null}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Text accessibilityRole="header" size={small ? 19 : 22} weight="900" numberOfLines={2} style={{ letterSpacing: -0.4, flexShrink: 1 }}>{name ? `${hello}, ${name}` : hello}</Text>
+          <Wave size={small ? 18 : 20} />
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 2 }}>
+          {level ? (
+            <View style={{ borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: alpha(t.accent, 0.12) }}>
+              <Text size={11} weight="700" style={{ color: t.accent }} numberOfLines={1}>{level}</Text>
+            </View>
+          ) : null}
+        </View>
+        {line ? <Text size={12.5} muted numberOfLines={2} style={{ marginTop: 2 }}>{line}</Text> : null}
+      </View>
+    </Rise>
   );
 }

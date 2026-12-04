@@ -1,3 +1,4 @@
+import { channelsOf, loadDayChannels } from './punch-channels';
 import { Injectable } from '@nestjs/common';
 import {
   ATTENDANCE_BUCKET_LABEL,
@@ -27,6 +28,7 @@ import {
   type Paged,
   type StatusCounts,
   buildAttendanceReport, type AttendanceReportKind, type BuiltReport, type ReportDay, type ReportLeave, type ReportPerson, type ReportPunch,
+  PUNCH_CHANNEL_LABEL,
 } from '@crew/contracts';
 import { AuditService } from '../../platform/audit/audit.service';
 import { MongoService as DatabaseService, type TenantTx } from '../../platform/database/mongo.service';
@@ -385,7 +387,9 @@ export class AttendanceOverviewService {
     if (!people.length) return { rows: [], total: 0 };
     const total = await tx.collection('attendance_days').count(filter);
     const days = await tx.collection('attendance_days').find(filter, { sort: { work_date: -1, employee_id: 1 }, skip: page.skip, limit: page.limit });
-    return { rows: days.map((d) => toRow(byId.get(d.employee_id)!, d.work_date, d.status, d)), total };
+    // Phone or laptop for each row's check-in and check-out (4 December 2026).
+    const channels = await loadDayChannels(tx, days.map((d) => ({ employeeId: d.employee_id as string, date: d.work_date as string, firstIn: d.first_in, lastOut: d.last_out })));
+    return { rows: days.map((d) => ({ ...toRow(byId.get(d.employee_id)!, d.work_date, d.status, d), ...channelsOf(channels, d.employee_id as string, d.work_date as string) })), total };
   }
 
   /**
@@ -599,8 +603,8 @@ export class AttendanceOverviewService {
         sheets.push({
           name: 'Date-wise',
           rows: [
-            ['Workspace Name', 'Workspace Type', 'Employee Name', 'Employee ID', 'Department', 'Designation', 'Location', 'Date', 'Day', 'Attendance Status', 'Detail', 'Check-in Time', 'Check-out Time', 'Working Hours', 'Late Minutes', 'Time Zone', 'Check-in IP', 'Check-in GPS', 'Check-out GPS', 'Location Update GPS', 'Map', 'Remark', 'Attendance % (period)'],
-            ...rows.map((r) => { const w = who(r.employeeId); const pl = place.get(`${r.employeeId}|${r.date}`); return [r.hrWorkspaceName, LEVEL_WORKSPACE[r.level], r.name, r.code, departmentOf.get(r.employeeId) ?? '', w.designation, w.location, r.date, dayName(r.date), ATTENDANCE_BUCKET_LABEL[r.status], r.detail, r.firstIn ?? '', r.lastOut ?? '', hours(r.workedMinutes), r.lateMinutes, r.timeZone, pl?.ip ?? '', pl?.gps ?? '', pl?.outGps ?? '', pl?.updateGps ?? '', pl?.map ?? '', pl?.remark ?? '', pct(percentOf.get(r.employeeId) ?? null)]; }),
+            ['Workspace Name', 'Workspace Type', 'Employee Name', 'Employee ID', 'Department', 'Designation', 'Location', 'Date', 'Day', 'Attendance Status', 'Detail', 'Check-in Time', 'Check-in Device', 'Check-out Time', 'Check-out Device', 'Working Hours', 'Late Minutes', 'Time Zone', 'Check-in IP', 'Check-in GPS', 'Check-out GPS', 'Location Update GPS', 'Map', 'Remark', 'Attendance % (period)'],
+            ...rows.map((r) => { const w = who(r.employeeId); const pl = place.get(`${r.employeeId}|${r.date}`); return [r.hrWorkspaceName, LEVEL_WORKSPACE[r.level], r.name, r.code, departmentOf.get(r.employeeId) ?? '', w.designation, w.location, r.date, dayName(r.date), ATTENDANCE_BUCKET_LABEL[r.status], r.detail, r.firstIn ?? '', r.inChannel ? PUNCH_CHANNEL_LABEL[r.inChannel] : '', r.lastOut ?? '', r.outChannel ? PUNCH_CHANNEL_LABEL[r.outChannel] : '', hours(r.workedMinutes), r.lateMinutes, r.timeZone, pl?.ip ?? '', pl?.gps ?? '', pl?.outGps ?? '', pl?.updateGps ?? '', pl?.map ?? '', pl?.remark ?? '', pct(percentOf.get(r.employeeId) ?? null)]; }),
           ],
         });
       }

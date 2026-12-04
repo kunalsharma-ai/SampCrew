@@ -1,3 +1,5 @@
+import { parseSse } from './sse';
+
 /**
  * HTTP client for the SampCrew API. Sends the bearer access token, marks requests as coming from the mobile app,
  * and refreshes the token once (shared by concurrent requests) when it has expired. If the refresh fails the
@@ -184,11 +186,13 @@ export class Api {
   /** Forget cached answers (after a change, or on sign-out). */
   forget() {
     this.cache.clear();
+    // A GET already on its way may have been answered from before the change: later asks start a fresh one.
+    this.inflight.clear();
     lastChange.at = Date.now();
   }
   post<T>(path: string, body: unknown = {}, idempotencyKey?: string) {
     this.forget();
-    return this.request<T>('POST', path, body, idempotencyKey);
+    return this.request<T>('POST', path, body, idempotencyKey).finally(() => this.forget());
   }
   put<T>(path: string, body: unknown) {
     this.forget();
@@ -217,6 +221,32 @@ export class Api {
     if (!res.ok) return null;
     const type = (res.headers.get('content-type') ?? 'application/octet-stream').split(';')[0]!.trim();
     return `data:${type};base64,${base64(new Uint8Array(await res.arrayBuffer()))}`;
+  }
+
+  /**
+   * Opens a server-sent events stream (the live updates) and calls `onEvent` for each event until the server closes
+   * it or `signal` aborts. Signs in again once when the access token has expired. Resolves when the stream ends.
+   */
+  async stream(path: string, onEvent: (type: string, data: string) => void, signal: AbortSignal, fetchImpl: Fetch = this.fetchImpl): Promise<void> {
+    const open = async () => {
+      const t = await this.tokens.get();
+      if (!t) throw new ApiError(401, 'signed_out', 'Please sign in again.');
+      return fetchImpl(`${this.baseUrl}/api/v1${path}`, { method: 'GET', headers: { accept: 'text/event-stream', 'x-crew-client': 'mobile', authorization: `Bearer ${t.accessToken}` }, signal });
+    };
+    let res = await open();
+    if (res.status === 401 && (await this.refresh())) res = await open();
+    if (!res.ok || !res.body) throw new ApiError(res.status, 'stream_failed', `Live updates are not available (${res.status})`);
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const { events, rest } = parseSse(buffer);
+      buffer = rest;
+      for (const e of events) onEvent(e.type, e.data);
+    }
   }
 
   /** Rotates the refresh token. Concurrent callers share one refresh. */

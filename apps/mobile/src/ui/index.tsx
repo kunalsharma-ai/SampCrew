@@ -1,12 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect } from 'expo-router';
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Image, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, type TextInputProps, type TextStyle, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Animated, Easing, Image, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, type TextInputProps, type TextStyle, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { ScaledText as RNText, ScaledTextInput as TextInput } from './scaled';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError, lastChange } from '../lib/api';
 import { useAppearanceTheme } from '../lib/appearance';
 import { useAppStale } from '../lib/mobile-app';
+import { focusedFieldFrame, RevealContext, scrollToReveal, useKeyboardInset, useReveal } from '../lib/keyboard';
 import { alpha, deepen, type MobileTheme, NEON_TILES, type TileTone } from '../lib/theme';
 import { money } from '../lib/format';
 import type { HelpKey } from '../lib/help';
@@ -99,16 +100,36 @@ const STARS: [number, number, number][] = [
 ];
 
 /**
- * Scrollable screen with pull-to-refresh. The keyboard pushes the screen up on iPhone (Android resizes the window
- * itself), so the field being typed in is never hidden; the bottom padding keeps the last card clear of the tab bar
- * and the phone's home bar.
+ * Scrollable screen with pull-to-refresh. When the keyboard opens, the screen adds the room it covers at the bottom
+ * and scrolls the field being typed in above it (lib/keyboard: works with Android's edge-to-edge windows, where the
+ * window no longer shrinks, and on iPhone). Dragging never closes the keyboard on Android, so typing a password is not
+ * interrupted. The bottom padding keeps the last card clear of the tab bar and the phone's home bar.
  */
-export function Screen({ children, onRefresh, refreshing = false, testID }: { children: ReactNode; onRefresh?: () => void; refreshing?: boolean; testID?: string }) {
+export function Screen({ children, onRefresh, refreshing = false, testID, header }: { children: ReactNode; onRefresh?: () => void; refreshing?: boolean; testID?: string; /** Drawn above the scroll, never scrolled away. */ header?: ReactNode }) {
   const t = useTheme();
   const offline = useAppStale();
   const { width } = useWindowDimensions();
   // Small phones (320-360 pt wide) get a little less side padding, so two tiles still fit side by side.
   const pad = width < 360 ? 12 : 16;
+  const frame = useRef<View>(null);
+  const scroll = useRef<ScrollView>(null);
+  const offset = useRef(0);
+  const { inset, keyboardTop } = useKeyboardInset(frame);
+  const reveal = useCallback(() => {
+    if (keyboardTop === null) return;
+    focusedFieldFrame((f) => {
+      if (!f) return;
+      const by = scrollToReveal(f, keyboardTop);
+      if (by > 0) scroll.current?.scrollTo({ y: offset.current + by, animated: true });
+    });
+  }, [keyboardTop]);
+  // When the keyboard opens (or moves), bring the focused field up once the room has been added.
+  useEffect(() => {
+    if (keyboardTop === null) return;
+    const timer = setTimeout(reveal, 60);
+    return () => clearTimeout(timer);
+  }, [keyboardTop, inset, reveal]);
+  const ctx = useMemo(() => ({ reveal }), [reveal]);
   return (
     <SafeAreaView testID={testID} edges={['left', 'right']} style={{ flex: 1, backgroundColor: t.bg }}>
       <Backdrop />
@@ -117,27 +138,39 @@ export function Screen({ children, onRefresh, refreshing = false, testID }: { ch
           <RNText style={{ color: t.warn, fontSize: 13 }}>Offline. Showing what was last loaded; punches you make are kept on this phone and sent later.</RNText>
         </View>
       )}
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
-        <ScrollView
-          style={{ flex: 1 }}
-          contentContainerStyle={{ padding: pad, gap: 12, paddingBottom: 48 }}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
-          refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={t.accent} colors={[t.accent]} /> : undefined}
-        >
-          {children}
-        </ScrollView>
-      </KeyboardAvoidingView>
+      {header}
+      <RevealContext.Provider value={ctx}>
+        <View ref={frame} collapsable={false} style={{ flex: 1 }}>
+          <ScrollView
+            ref={scroll}
+            style={{ flex: 1 }}
+            contentContainerStyle={{ padding: pad, gap: 12, paddingBottom: 48 + inset }}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}
+            scrollEventThrottle={32}
+            onScroll={(e) => void (offset.current = e.nativeEvent.contentOffset.y)}
+            refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={t.accent} colors={[t.accent]} /> : undefined}
+          >
+            {children}
+          </ScrollView>
+        </View>
+      </RevealContext.Provider>
     </SafeAreaView>
   );
 }
 
 export function Card({ children, style, testID }: { children: ReactNode; style?: ViewStyle; testID?: string }) {
   const t = useTheme();
+  // Every card fades up softly when it first appears (only opacity and a small slide: the layout never waits).
+  const enter = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(enter, { toValue: 1, duration: 380, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }).start();
+  }, [enter]);
   return (
-    <View
+    <Animated.View
       testID={testID}
       style={[
+        { opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] },
         t.neon
           ? [{ backgroundColor: t.glass, borderRadius: t.radius, borderWidth: 1, borderColor: alpha(t.accent, 0.14), padding: 16, gap: 10 }, glow(t.glow[0], t.mode === 'dark' ? 0.5 : 0.28, 16, 36)]
           : { backgroundColor: t.card, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: t.border, padding: 14, gap: 8 },
@@ -145,7 +178,7 @@ export function Card({ children, style, testID }: { children: ReactNode; style?:
       ]}
     >
       {children}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -224,7 +257,7 @@ export function Tile({ value, label, hint, tone, color, icon, onPress, testID }:
   ];
   if (!onPress) return <View testID={testID} style={style}>{body}</View>;
   return (
-    <Pressable testID={testID} accessibilityRole="link" onPress={onPress} style={({ pressed }) => [...style, { opacity: pressed ? 0.85 : 1 }]}>
+    <Pressable testID={testID} accessibilityRole="link" onPress={onPress} style={({ pressed }) => [...style, { opacity: pressed ? 0.9 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
       {body}
     </Pressable>
   );
@@ -341,7 +374,8 @@ export function Button({ title, onPress, kind = 'primary', disabled, busy, testI
           minHeight: 46,
           alignItems: 'center' as const,
           justifyContent: 'center' as const,
-          opacity: off ? 0.5 : pressed ? 0.8 : 1,
+          opacity: off ? 0.5 : pressed ? 0.85 : 1,
+          transform: [{ scale: pressed && !off ? 0.97 : 1 }],
         },
         t.neon && kind === 'primary' ? { ...gradient(`linear-gradient(120deg, ${t.gradient[0]}, ${t.gradient[1]})`, t.accent), ...(off ? {} : glow(t.accent, 0.6, 8, 22)) } : null,
         t.neon && kind === 'danger' && !off ? glow(t.danger, 0.45, 8, 20) : null,
@@ -378,6 +412,8 @@ export function Field({ label, error, hint, help, info, required, check, ...prop
   // A hidden field (password, account number) gets an eye button that shows or hides what was typed.
   const secret = !!props.secureTextEntry;
   const [shown, setShown] = useState(false);
+  // Brings this field above the keyboard when it gets focus (the screen scrolls; lib/keyboard).
+  const reveal = useReveal();
   // A wrong answer shakes the field.
   const shake = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -400,6 +436,10 @@ export function Field({ label, error, hint, help, info, required, check, ...prop
           accessibilityLabel={label}
           placeholderTextColor={t.muted}
           {...props}
+          onFocus={(e) => {
+            reveal();
+            props.onFocus?.(e);
+          }}
           secureTextEntry={secret && !shown}
           style={[
             { borderWidth: 1, borderColor: error ? t.danger : t.neon ? alpha(t.accent, 0.22) : t.border, borderRadius: t.neon ? 12 : 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16, color: t.fg, backgroundColor: t.card },

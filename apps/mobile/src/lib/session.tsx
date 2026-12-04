@@ -12,7 +12,7 @@ import { clock, randomId } from './clock';
 import { type FlushOutcome, Outbox, type PunchDraft, type QueuedPunch, type RefusedPunch } from './outbox';
 import { makePkce, readHandoff } from './sso';
 import { hostOf, resumeSession } from './startup';
-import { kv, secret, tokenStore } from './storage';
+import { kv, REMEMBER_KEY, REMEMBERED_EMAIL_KEY, secret, setRememberTokens, tokenStore } from './storage';
 
 export const API_URL: string = ((Constants.expoConfig?.extra as { apiUrl?: string } | undefined)?.apiUrl ?? 'http://localhost:4000').replace(/\/$/, '');
 
@@ -61,7 +61,8 @@ interface SessionValue {
   notice: string | null;
   can(permission: string): boolean;
   hasFeature(feature: string): boolean;
-  signIn(email: string, password: string, workspace?: string): Promise<SignInStep>;
+  /** `remember` (on by default): keep the sign-in on this phone so the app opens signed in next time. */
+  signIn(email: string, password: string, workspace?: string, remember?: boolean): Promise<SignInStep>;
   /** Single sign-on through the workspace's identity provider, in the system browser. */
   signInWithSso(email: string): Promise<SignInStep>;
   /** Browser preview: finishes single sign-on when the tab comes back to /sso with the code. */
@@ -181,21 +182,27 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   // On start: resume the stored session, behind the biometric if it is turned on. resumeSession always settles
-  // (it has its own time limit), so the app never stays on the splash screen.
+  // (it has its own time limit), so the app never stays on the splash screen. A sign-in made without "Remember me"
+  // was kept only in memory, so there is nothing to resume.
   useEffect(() => {
     let live = true;
-    void resumeSession({
+    void kv
+      .get(REMEMBER_KEY)
+      .catch(() => null)
+      .then((v) => setRememberTokens(v !== 'off'))
+      .then(() => resumeSession({
       readTokens: () => tokenStore.get(),
       clearTokens: () => tokenStore.clear(),
       biometricEnabled,
       start,
       restore,
       apiHost: hostOf(API_URL),
-    }).then((r) => {
-      if (!live) return;
-      if (r.notice) setNotice(r.notice);
-      setStatus(r.status);
-    });
+    }))
+      .then((r) => {
+        if (!live) return;
+        if (r.notice) setNotice(r.notice);
+        setStatus(r.status);
+      });
     return () => {
       live = false;
     };
@@ -243,8 +250,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     can: (p) => Boolean(me?.permissions[p]),
     // A page key ("leave.requests") follows its module when the server sends no page keys (an older server).
     hasFeature: (f) => Boolean(me?.features.includes(f) || (f.includes('.') && !me?.features.some((k) => k.includes('.')) && me?.features.includes(f.split('.')[0]!))),
-    signIn: async (email, password, workspace) =>
-      finishSignIn(await api.publicRequest<LoginResponse>('POST', '/auth/login', { email, password, ...(workspace ? { tenantSlug: workspace } : {}) })),
+    async signIn(email, password, workspace, remember = true) {
+      // Remember me: the tokens go to the keychain (kept) or stay in memory (signed out when the app closes), and the
+      // email is filled in next time. The server keeps a remembered phone signed in without the idle sign-out.
+      setRememberTokens(remember);
+      await kv.set(REMEMBER_KEY, remember ? 'on' : 'off').catch(() => undefined);
+      await kv.set(REMEMBERED_EMAIL_KEY, remember ? email : '').catch(() => undefined);
+      return finishSignIn(await api.publicRequest<LoginResponse>('POST', '/auth/login', { email, password, remember, ...(workspace ? { tenantSlug: workspace } : {}) }));
+    },
     async signInWithSso(email) {
       const returnTo = ssoReturnAddress();
       const pkce = await makePkce(

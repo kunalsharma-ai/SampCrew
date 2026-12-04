@@ -3,6 +3,8 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useM
 import { AppState } from 'react-native';
 import { useSession } from './session';
 import { kv } from './storage';
+import { onLive, useLiveConnected } from './live';
+import { primeDashboardDesign } from './company-settings';
 
 /** How often an open app checks whether the Super Workspace published a new configuration. */
 const POLL_MS = 60_000;
@@ -32,6 +34,12 @@ export type MobileAppState = {
    * moves, so the change shows within seconds without signing out or reopening the app.
    */
   syncVersion: number;
+  /**
+   * The menu, Home cards and dashboard design this person had last time have been read from the phone (or the first
+   * answer came, or 3 seconds passed): the app waits for this on its starting screen, so Home is never drawn in a
+   * default layout first and then rebuilt.
+   */
+  ready: boolean;
 };
 
 const Ctx = createContext<MobileAppState | null>(null);
@@ -74,27 +82,46 @@ export function MobileAppProvider({ children }: { children: ReactNode }) {
   const [app, setApp] = useState<ResolvedMobileApp | null>(null);
   const [stale, setStale] = useState(false);
   const [syncVersion, setSyncVersion] = useState(0);
+  const liveConnected = useLiveConnected();
+  const liveRef = useRef(liveConnected);
+  liveRef.current = liveConnected;
   const version = useRef<number | undefined>(undefined);
   const key = me ? `${CACHE}.${me.membership.id}` : null;
 
   // The last menu this person had on this phone, so the app opens with it even offline.
+  const [cacheRead, setCacheRead] = useState(false);
+  const [waited, setWaited] = useState(false);
   useEffect(() => {
+    setCacheRead(false);
     if (!key) return void setApp(null);
     let live = true;
-    void kv.get(key).then((raw) => {
-      if (!live || !raw) return;
-      try {
-        const cached = JSON.parse(raw) as ResolvedMobileApp;
-        setApp((cur) => cur ?? cached);
-        version.current ??= cached.version;
-      } catch {
-        /* an unreadable copy is ignored; the server answer replaces it */
+    const membershipId = me!.membership.id;
+    void Promise.all([kv.get(key).catch(() => null), primeDashboardDesign(membershipId).catch(() => undefined)]).then(([raw]) => {
+      if (!live) return;
+      if (raw) {
+        try {
+          const cached = JSON.parse(raw) as ResolvedMobileApp;
+          setApp((cur) => cur ?? cached);
+          version.current ??= cached.version;
+        } catch {
+          /* an unreadable copy is ignored; the server answer replaces it */
+        }
       }
+      setCacheRead(true);
     });
     return () => {
       live = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
+  // Never wait more than 3 seconds for a first menu (a slow server): Home then shows its loading cards.
+  useEffect(() => {
+    setWaited(false);
+    if (status !== 'ready') return;
+    const timer = setTimeout(() => setWaited(true), 3000);
+    return () => clearTimeout(timer);
+  }, [status, key]);
+  const ready = status !== 'ready' || waited || (cacheRead && app !== null);
 
   const refresh = useCallback(async () => {
     if (status !== 'ready' || !key) return;
@@ -148,20 +175,23 @@ export function MobileAppProvider({ children }: { children: ReactNode }) {
       }
     };
     void check();
+    // The live stream says at once when access changed (lib/live): the poll is only the fallback when it is closed.
     const timer = setInterval(() => {
-      if (AppState.currentState === 'active') void check();
+      if (AppState.currentState === 'active' && !liveRef.current) void check();
     }, ACCESS_POLL_MS);
     const sub = AppState.addEventListener('change', (st) => st === 'active' && void check());
+    const stop = onLive('access.changed', () => void check());
     return () => {
       live = false;
       clearInterval(timer);
       sub.remove();
+      stop();
     };
   }, [status, api, refresh]);
 
   // Stable while the menu is the same, so screens can list them as effect dependencies without reloading.
   const has = useCallback((k: string) => appHas(app, k), [app]);
   const module = useCallback((k: string) => app?.modules.find((m) => m.key === k), [app]);
-  const value = useMemo<MobileAppState>(() => ({ app, stale, refresh, has, module, syncVersion }), [app, stale, refresh, has, module, syncVersion]);
+  const value = useMemo<MobileAppState>(() => ({ app, stale, refresh, has, module, syncVersion, ready }), [app, stale, refresh, has, module, syncVersion, ready]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

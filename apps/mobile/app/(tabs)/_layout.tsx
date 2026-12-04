@@ -1,6 +1,6 @@
 import { Tabs } from 'expo-router';
-import { cloneElement, type ReactElement } from 'react';
-import { type ColorValue, useWindowDimensions, View } from 'react-native';
+import { cloneElement, type ReactElement, useEffect, useRef } from 'react';
+import { Animated, type ColorValue, Platform, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBadges } from '../../src/lib/badges';
 import { useMobileApp } from '../../src/lib/mobile-app';
@@ -14,6 +14,8 @@ const TAB_LABEL: Record<string, string> = {
 };
 /** The same on small phones, where five tabs share 320-360 pt (the header still shows the full name). */
 const TAB_SHORT: Record<string, string> = { attendance: 'Check in', documents: 'Docs', learning: 'Learn' };
+const TAB_ICONS = new Map<string, (p: { color: ColorValue; focused: boolean }) => ReactElement>();
+
 /** The screen in this folder that each tabbable module opens. */
 const TAB_SCREEN: Record<string, string> = {
   attendance: 'attendance', leave: 'leave', chat: 'chat', email: 'email', documents: 'documents', learning: 'learning', help: 'helpdesk', profile: 'me',
@@ -37,28 +39,29 @@ export default function TabsLayout() {
   const tabs = (app?.tabs ?? []).filter((k) => TAB_SCREEN[k]);
   const handler = can('helpdesk:manage');
 
-  const glyph = (name: string) =>
-    function TabIcon({ color, focused }: { color: ColorValue; focused: boolean }) {
-      const icon = focused ? name : `${name}-outline`;
-      if (!t.neon || !focused) return <Icon name={icon} size={22} color={String(color)} />;
-      return (
-        <View style={[{ width: 44, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' }, gradient(`linear-gradient(120deg, ${t.gradient[0]}, ${t.gradient[1]})`, t.accent), glow(t.accent, 0.7, 6, 16)]}>
-          <Icon name={icon} size={19} color={t.accentFg} />
-        </View>
-      );
-    };
+  // One icon component per tab for the life of the bar, so a re-render (a badge changing) never remounts the icons.
+  const glyph = (name: string) => {
+    let c = TAB_ICONS.get(name);
+    if (!c) {
+      c = function TabIcon({ color, focused }: { color: ColorValue; focused: boolean }) {
+        return <BouncyTabIcon name={name} color={String(color)} focused={focused} />;
+      };
+      TAB_ICONS.set(name, c);
+    }
+    return c;
+  };
   const shown = (module: string) => (tabs.includes(module) ? undefined : null);
   const badge = (n: number) => (n > 0 ? (n > 99 ? '99+' : n) : undefined);
 
   const screens: Record<string, ReactElement> = {
-    attendance: <Tabs.Screen name="attendance" options={{ title: TAB_LABEL.attendance, tabBarLabel: narrow ? TAB_SHORT.attendance : TAB_LABEL.attendance, tabBarAccessibilityLabel: TAB_LABEL.attendance, ...screenHelp('attendance', { theme: true }), href: shown('attendance'), tabBarIcon: glyph('time'), tabBarBadge: badge(queue.pending.length) }} />,
-    leave: <Tabs.Screen name="leave" options={{ title: TAB_LABEL.leave, ...screenHelp('leave', { theme: true }), href: shown('leave'), tabBarIcon: glyph('sunny') }} />,
-    chat: <Tabs.Screen name="chat" options={{ title: TAB_LABEL.chat, ...screenHelp('chat', { theme: true }), href: shown('chat'), tabBarIcon: glyph('chatbubbles'), tabBarBadge: badge(badges.chat) }} />,
-    email: <Tabs.Screen name="email" options={{ title: TAB_LABEL.email, ...screenHelp('email', { theme: true }), href: shown('email'), tabBarIcon: glyph('mail') }} />,
-    documents: <Tabs.Screen name="documents" options={{ title: TAB_LABEL.documents, tabBarLabel: narrow ? TAB_SHORT.documents : TAB_LABEL.documents, tabBarAccessibilityLabel: TAB_LABEL.documents, ...screenHelp('documents', { theme: true }), href: shown('documents'), tabBarIcon: glyph('document-text') }} />,
-    learning: <Tabs.Screen name="learning" options={{ title: TAB_LABEL.learning, tabBarLabel: narrow ? TAB_SHORT.learning : TAB_LABEL.learning, tabBarAccessibilityLabel: TAB_LABEL.learning, ...screenHelp('learning', { theme: true }), href: shown('learning'), tabBarIcon: glyph('school') }} />,
-    help: <Tabs.Screen name="helpdesk" options={{ title: handler ? 'HR helpdesk' : 'Ask HR', ...screenHelp('helpdesk', { theme: true }), href: shown('help'), tabBarIcon: glyph('help-buoy') }} />,
-    profile: <Tabs.Screen name="me" options={{ title: TAB_LABEL.profile, ...screenHelp('me', { theme: true }), href: shown('profile'), tabBarIcon: glyph('person-circle') }} />,
+    attendance: <Tabs.Screen name="attendance" options={{ title: TAB_LABEL.attendance, tabBarLabel: narrow ? TAB_SHORT.attendance : TAB_LABEL.attendance, tabBarAccessibilityLabel: TAB_LABEL.attendance, ...screenHelp('attendance', { theme: true, actions: true }), href: shown('attendance'), tabBarIcon: glyph('time'), tabBarBadge: badge(queue.pending.length) }} />,
+    leave: <Tabs.Screen name="leave" options={{ title: TAB_LABEL.leave, ...screenHelp('leave', { theme: true, actions: true }), href: shown('leave'), tabBarIcon: glyph('sunny') }} />,
+    chat: <Tabs.Screen name="chat" options={{ title: TAB_LABEL.chat, ...screenHelp('chat', { theme: true, actions: true }), href: shown('chat'), tabBarIcon: glyph('chatbubbles'), tabBarBadge: badge(badges.chat) }} />,
+    email: <Tabs.Screen name="email" options={{ title: TAB_LABEL.email, ...screenHelp('email', { theme: true, actions: true }), href: shown('email'), tabBarIcon: glyph('mail') }} />,
+    documents: <Tabs.Screen name="documents" options={{ title: TAB_LABEL.documents, tabBarLabel: narrow ? TAB_SHORT.documents : TAB_LABEL.documents, tabBarAccessibilityLabel: TAB_LABEL.documents, ...screenHelp('documents', { theme: true, actions: true }), href: shown('documents'), tabBarIcon: glyph('document-text') }} />,
+    learning: <Tabs.Screen name="learning" options={{ title: TAB_LABEL.learning, tabBarLabel: narrow ? TAB_SHORT.learning : TAB_LABEL.learning, tabBarAccessibilityLabel: TAB_LABEL.learning, ...screenHelp('learning', { theme: true, actions: true }), href: shown('learning'), tabBarIcon: glyph('school') }} />,
+    help: <Tabs.Screen name="helpdesk" options={{ title: handler ? 'HR helpdesk' : 'Ask HR', ...screenHelp('helpdesk', { theme: true, actions: true }), href: shown('help'), tabBarIcon: glyph('help-buoy') }} />,
+    profile: <Tabs.Screen name="me" options={{ title: TAB_LABEL.profile, ...screenHelp('me', { theme: true, actions: true }), href: shown('profile'), tabBarIcon: glyph('person-circle') }} />,
   };
   // Tabs keep the order of their screens: the configured ones first (in the configured order), then the hidden ones.
   const order = [...tabs, ...Object.keys(screens).filter((k) => !tabs.includes(k))];
@@ -86,9 +89,32 @@ export default function TabsLayout() {
         freezeOnBlur: true,
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Home', ...screenHelp('home', { theme: true }), tabBarIcon: glyph('home') }} />
+      <Tabs.Screen name="index" options={{ title: 'Home', ...screenHelp('home', { theme: true, actions: true }), tabBarIcon: glyph('home') }} />
       {order.map((k) => cloneElement(screens[k]!, { key: k }))}
-      <Tabs.Screen name="more" options={{ title: 'More', ...screenHelp('more', { theme: true }), tabBarIcon: glyph('grid'), tabBarBadge: tabs.includes('chat') ? undefined : badge(badges.chat) }} />
+      <Tabs.Screen name="more" options={{ title: 'More', ...screenHelp('more', { theme: true, actions: true }), tabBarIcon: glyph('grid'), tabBarBadge: tabs.includes('chat') ? undefined : badge(badges.chat) }} />
     </Tabs>
+  );
+}
+
+/** A tab icon that pops when its tab is chosen; the chosen one sits on a pill in the brand gradient. */
+function BouncyTabIcon({ name, color, focused }: { name: string; color: string; focused: boolean }) {
+  const t = useTheme();
+  const pop = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    if (!focused) return;
+    pop.setValue(0.7);
+    Animated.spring(pop, { toValue: 1, friction: 4, tension: 160, useNativeDriver: Platform.OS !== 'web' }).start();
+  }, [focused, pop]);
+  const icon = focused ? name : `${name}-outline`;
+  return (
+    <Animated.View style={{ transform: [{ scale: pop }] }}>
+      {focused ? (
+        <View style={[{ width: 46, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' }, gradient(`linear-gradient(120deg, ${t.gradient[0]}, ${t.gradient[1]})`, t.accent), glow(t.accent, 0.6, 6, 16)]}>
+          <Icon name={icon} size={19} color={t.accentFg} />
+        </View>
+      ) : (
+        <Icon name={icon} size={22} color={color} />
+      )}
+    </Animated.View>
   );
 }

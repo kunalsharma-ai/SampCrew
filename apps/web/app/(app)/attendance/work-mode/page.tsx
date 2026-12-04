@@ -1,4 +1,5 @@
 import type { WorkforceDashboard, WorkforcePersonRow } from '@crew/contracts';
+import { PunchTime } from '@/components/attendance/channel-badge';
 import { Alert, Card, CardHeader, EmptyState, PageHeader, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { Building2, CalendarX2, CircleAlert, Clock3, Home, Repeat, ShieldQuestion, UserCheck, UserX, Users } from 'lucide-react';
 import type { Metadata } from 'next';
@@ -142,8 +143,8 @@ export default async function WorkforcePage({ searchParams }: { searchParams: Pr
                     <TD className="text-xs">{LEVEL[r.level]}</TD>
                     <TD className="text-fg-muted">{r.department ?? '-'}</TD>
                     <TD>{r.mode ? <ModeBadge mode={r.mode} labels={L} provisional={r.provisional} /> : <span className="text-xs text-fg-subtle">{r.status.replace(/_/g, ' ')}</span>}</TD>
-                    <TD className="tabular">{r.checkIn ?? '-'}{r.checkInPlace && <div className="text-xs text-fg-subtle">{r.checkInPlace}</div>}</TD>
-                    <TD className="tabular">{r.checkOut ?? '-'}{r.checkOutPlace && <div className="text-xs text-fg-subtle">{r.checkOutPlace}</div>}</TD>
+                    <TD><PunchTime time={r.checkIn ?? '-'} channel={r.inChannel} />{r.checkInPlace && <div className="text-xs text-fg-subtle">{r.checkInPlace}</div>}</TD>
+                    <TD><PunchTime time={r.checkOut ?? '-'} channel={r.outChannel} />{r.checkOutPlace && <div className="text-xs text-fg-subtle">{r.checkOutPlace}</div>}</TD>
                     <TD className="tabular text-right">{hoursLabel(r.officeMinutes)}</TD>
                     <TD className="tabular text-right">{hoursLabel(r.remoteMinutes)}</TD>
                   </TR>
