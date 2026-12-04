@@ -601,8 +601,8 @@ export const WEB_HELP: HelpContent = {
     },
     '/attendance/weekly-off': {
       title: 'Weekly off',
-      what: 'Which days are off for the company and for each HR Workspace: any days, every week or only some weeks of the month.',
-      how: 'Change the company weekly off, or give an HR Workspace its own, and choose the date it starts. An HR Workspace can also go back to following the company.',
+      what: 'Which days are off for the company, for each HR Workspace and for one person: any days, every week or only some weeks of the month. It now lives on Holiday calendar > Weekly off.',
+      how: 'Change the company weekly off, or give an HR Workspace its own, and choose the date it starts. One person gets their own on their profile. Employees see theirs and cannot change it.',
       where: 'The Super Workspace sets the company days; HR Workspaces set their own when the Super Workspace allows it. Every attendance calendar, dashboard, leave count and payroll follows it.',
     },
     '/leave/manage': {
@@ -1624,7 +1624,9 @@ export const WEB_HELP: HelpContent = {
     // Attendance calendar and weekly off (1 December 2026)
     'HR Workspaces': { what: 'Each HR Workspace with the weekly off its people follow: the company days or its own.', how: 'Press Change on one to give it its own days or send it back to the company.' },
     Changes: { what: 'Every weekly off change: who made it, for whom and from which date.', how: 'The newest change is first.' },
-    Weekends: { what: 'The regular weekly off that every calendar and dashboard shows.', how: 'Change it on Attendance > Weekly off.' },
+    Weekends: { what: 'The regular weekly off that every calendar and dashboard shows.', how: 'Change it on Holiday calendar > Weekly off.' },
+    // Issue #145: one person's own weekly off (4 December 2026)
+    'People with their own weekly off': { what: 'Everyone whose weekly off is different from the company or their HR Workspace, with their days and since when.', how: 'Open a person to change theirs, or to send them back to the default. Give someone their own on their profile.' },
     // Delete centre (1 December 2026)
     '1. Employees': { what: 'The employees whose fields you clear: pick one or more, or tick every employee you can reach.', how: 'Click a picked name to see what is saved for that person.' },
     '2. Fields to clear': { what: 'The values to clear on the chosen employees. Name, employee code, joining date, legal entity and status always stay.', how: 'Tick the fields and press Clear. Your password is asked once; Recently deleted can put them back for 30 days.' },
