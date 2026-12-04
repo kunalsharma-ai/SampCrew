@@ -123,8 +123,9 @@ function inspect() {
   const errors = [];
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
   try {
+    const sizes = process.env.AUDIT_SIZES ? SIZES.filter((z) => process.env.AUDIT_SIZES.split(',').includes(z.name)) : SIZES;
     for (const person of PEOPLE) {
-      for (const size of SIZES) {
+      for (const size of sizes) {
         const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height }, deviceScaleFactor: SHOTS ? 2 : 1, isMobile: true, hasTouch: true });
         const page = await ctx.newPage();
         page.on('pageerror', (e) => errors.push(`${person.who} ${size.name} PAGEERROR ${e.message}`));

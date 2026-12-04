@@ -8,8 +8,8 @@ import type { MongoMigration } from '../migrator';
  *   punch is known from its source.
  * Nothing is rewritten or deleted. Safe to run again.
  */
-export const m0600PunchChannel: MongoMigration = {
-  name: '0600_punch_channel',
+export const m0610PunchChannel: MongoMigration = {
+  name: '0610_punch_channel',
   up: async () => {
     // Schema only: the new optional column comes from the schema sync.
   },
