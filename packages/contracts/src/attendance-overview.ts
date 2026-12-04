@@ -1,3 +1,4 @@
+import type { PunchChannel } from './punch-channel';
 import { ATTENDANCE_REPORT_KINDS } from './attendance-reports';
 import { z } from 'zod';
 import { DAY_STATUSES, type DayStatus } from './attendance-engine';
@@ -314,6 +315,10 @@ export interface AttendanceRecordRow {
   workedMinutes: number;
   lateMinutes: number;
   timeZone: string;
+  /** How the check-in and check-out were made: phone app, phone browser, laptop, biometric... (4 December 2026). */
+  inChannel?: PunchChannel | null;
+  outChannel?: PunchChannel | null;
+  channels?: PunchChannel[];
 }
 
 export interface Paged<T> {

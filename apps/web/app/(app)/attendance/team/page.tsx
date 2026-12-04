@@ -9,6 +9,7 @@ import { ExportDialogButton } from '../export-dialog';
 import type { Me } from '@/lib/types';
 import { addDays, dayLabel, hm, STATUS_LABEL, todayIn } from '@/lib/time';
 import type { AttendanceDay, Department, Location } from '@/lib/types';
+import { PunchTime } from '@/components/attendance/channel-badge';
 import { PersonTags } from '@/components/person-tags';
 
 export const metadata: Metadata = { title: 'Team attendance' };
@@ -100,8 +101,8 @@ export default async function TeamAttendancePage({ searchParams }: { searchParam
                     <TD className="text-fg-muted">{r.department ?? '—'}</TD>
                     <TD className="text-fg-muted">{r.shiftCode ?? '—'}</TD>
                     <TD><StatusPill status={r.status} /></TD>
-                    <TD className="tabular">{time(r.firstIn, tz)}</TD>
-                    <TD className="tabular">{time(r.lastOut, tz)}</TD>
+                    <TD><PunchTime time={time(r.firstIn, tz)} channel={r.inChannel} /></TD>
+                    <TD><PunchTime time={time(r.lastOut, tz)} channel={r.outChannel} /></TD>
                     <TD className="tabular">{hm(r.workedMinutes)}</TD>
                     <TD className="tabular">{r.lateMinutes ? `${r.lateMinutes}m` : '—'}</TD>
                   </TR>

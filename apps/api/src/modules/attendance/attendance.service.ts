@@ -17,6 +17,9 @@ import {
   type AttendanceViewFilter,
   type CheckInReminder,
   checkInReminder,
+  deviceKindFromUserAgent,
+  punchChannelOf,
+  type PunchChannel,
 } from '@crew/contracts';
 import { AuditService } from '../../platform/audit/audit.service';
 import { AuthzService } from '../../platform/authz/authz.service';
@@ -33,6 +36,7 @@ import { employeeNames, fieldById } from '../employees/employee-view';
 import { AttendanceAccessService } from './attendance-access.service';
 import { AttendanceDaysService, type EmployeeCtx, isLocked } from './attendance-days.service';
 import { WorkModeService, type PunchPlace } from './work-mode.service';
+import { channelsOf, loadDayChannels } from './punch-channels';
 
 const { addDays, fromLocal, hhmm, localToday } = zonedTime;
 const QR_WINDOW_MS = 30_000;
@@ -42,6 +46,8 @@ type Doc = Record<string, any>;
 
 /** Computed days as the API shows them, with their shift (the PostgreSQL DAY_COLUMNS view). */
 async function dayViews(tx: TenantTx, days: Doc[]) {
+  // Phone or laptop (4 December 2026): the channel of the check-in and the check-out, for every list of days.
+  const channels = await loadDayChannels(tx, days.map((d) => ({ employeeId: d.employee_id as string, date: d.work_date as string, firstIn: d.first_in, lastOut: d.last_out })));
   const shifts = new Map((await tx.collection('shift_templates').find({ id: { $in: [...new Set(days.map((d) => d.shift_template_id).filter(Boolean))] } })).map((x) => [x.id as string, x]));
   return days.map((d) => {
     const st = d.shift_template_id ? shifts.get(d.shift_template_id) : undefined;
@@ -76,6 +82,7 @@ async function dayViews(tx: TenantTx, days: Doc[]) {
       workPlaces: (d.work_mode_places as string[] | undefined) ?? [],
       workIssues: (d.work_mode_issues as string[] | undefined) ?? [],
       workModeCorrected: Boolean(d.work_mode_override),
+      ...channelsOf(channels, d.employee_id as string, d.work_date as string),
     };
   });
 }
@@ -498,6 +505,8 @@ export class AttendanceService implements OnModuleInit {
           recorded_by_membership_id: actor.membershipId,
           note: p.note,
           remote_ip: p.ip,
+          // Phone or laptop (4 December 2026): the Web Portal can be opened on a phone too.
+          ...(p.source === 'web' ? { client_device: deviceKindFromUserAgent(requestContext.get()?.userAgent) } : {}),
           ...(p.place ? this.workMode.eventFields(p.place) : {}),
         })
       ).id as string;
@@ -639,7 +648,7 @@ export class AttendanceService implements OnModuleInit {
         nextDirection: last && last.direction !== 'out' ? 'out' : 'in',
         // Working, on a break (the last punch was an out for a break) or not checked in.
         state: last && last.direction !== 'out' ? 'working' : last && last.purpose === 'break' ? 'on_break' : last ? 'checked_out' : 'not_started',
-        punches: await withSettled(tx, punches).then((list) => list.map((p) => ({ id: p.id, at: p.captured_at, direction: p.direction, source: p.source, geofence: p.geofence_result, device: p.device_name, viaCorrection: Boolean(p.correction_id), note: p.note ?? null, flags: p.risk_flags, purpose: p.purpose, workZone: p.settled?.zone ?? p.work_zone ?? null, workPlace: p.settled ? p.settled.place : p.work_place_name ?? null, settled: Boolean(p.settled) }))),
+        punches: await withSettled(tx, punches).then((list) => list.map((p) => ({ id: p.id, at: p.captured_at, direction: p.direction, source: p.source, channel: punchChannelOf(p.source, p.client_device), geofence: p.geofence_result, device: p.device_name, viaCorrection: Boolean(p.correction_id), note: p.note ?? null, flags: p.risk_flags, purpose: p.purpose, workZone: p.settled?.zone ?? p.work_zone ?? null, workPlace: p.settled ? p.settled.place : p.work_place_name ?? null, settled: Boolean(p.settled) }))),
         day: await this.dayRow(tx, e.id, date),
         allowed: { web: policy.web_punch, mobile: policy.mobile_punch, qr: policy.qr_punch },
         geofence: { mode: policy.geofence_mode, configured: Boolean(e.fence), radiusM: e.fence?.radiusM ?? null },
@@ -771,7 +780,7 @@ export class AttendanceService implements OnModuleInit {
         employee: { id: e.id, name: e.name, code: e.code, timeZone: e.tz },
         day: (await this.dayRow(tx, e.id, date)) ?? null,
         window: { from: new Date(win.from).toISOString(), to: new Date(win.to).toISOString() },
-        punches: await withSettled(tx, punches).then((list) => list.map((p) => ({ id: p.id, at: p.captured_at, direction: p.direction, source: p.source, geofence: p.geofence_result, device: p.device_name, verifyMethod: p.verify_method, viaCorrection: Boolean(p.correction_id), note: p.note, flags: p.risk_flags, workZone: p.settled?.zone ?? p.work_zone ?? null, workPlace: p.settled ? p.settled.place : p.work_place_name ?? null, settled: Boolean(p.settled) }))),
+        punches: await withSettled(tx, punches).then((list) => list.map((p) => ({ id: p.id, at: p.captured_at, direction: p.direction, source: p.source, channel: punchChannelOf(p.source, p.client_device), geofence: p.geofence_result, device: p.device_name, verifyMethod: p.verify_method, viaCorrection: Boolean(p.correction_id), note: p.note, flags: p.risk_flags, workZone: p.settled?.zone ?? p.work_zone ?? null, workPlace: p.settled ? p.settled.place : p.work_place_name ?? null, settled: Boolean(p.settled) }))),
         locked: await isLocked(tx, e.id, date),
       };
     });
@@ -885,23 +894,25 @@ export class AttendanceService implements OnModuleInit {
       }
       const ids = employees.map((e) => e.id as string);
       const days = ids.length ? await tx.collection('attendance_days').find({ employee_id: { $in: ids }, work_date: { $gte: from, $lte: to } }) : [];
-      const byEmployee = new Map<string, Map<string, { status: string; late: number }>>();
+      const byEmployee = new Map<string, Map<string, { status: string; late: number; channel: PunchChannel | null }>>();
+      // Phone or laptop for each day's check-in (4 December 2026): a small mark in the cell.
+      const channels = await loadDayChannels(tx, days.map((d) => ({ employeeId: d.employee_id as string, date: d.work_date as string, firstIn: d.first_in, lastOut: null })));
       for (const d of days) {
         const row = byEmployee.get(d.employee_id as string) ?? new Map();
         // A day under way without a check-in is "not in yet", never present (an older stored day may still say in progress).
         const status = d.status === 'in_progress' && !d.first_in ? 'not_in_yet' : (d.status as string);
-        row.set(d.work_date as string, { status, late: (d.late_minutes as number) ?? 0 });
+        row.set(d.work_date as string, { status, late: (d.late_minutes as number) ?? 0, channel: channelsOf(channels, d.employee_id as string, d.work_date as string).inChannel });
         byEmployee.set(d.employee_id as string, row);
       }
       const departments = await fieldById(tx, 'departments', employees.map((e) => e.current_department_id));
       const PRESENT = new Set(['present', 'half_day', 'half_day_leave', 'in_progress']);
       const rows = employees
         .map((e) => {
-          const own = byEmployee.get(e.id as string) ?? new Map<string, { status: string; late: number }>();
+          const own = byEmployee.get(e.id as string) ?? new Map<string, { status: string; late: number; channel: PunchChannel | null }>();
           const cells = dates.map((d) => {
             if (d < (e.date_of_joining as string) || (e.last_working_day && d > (e.last_working_day as string))) return null;
             const day = own.get(d);
-            return day ? { status: day.status, late: day.late > 0 } : null;
+            return day ? { status: day.status, late: day.late > 0, channel: day.channel } : null;
           });
           const totals = { present: 0, absent: 0, leave: 0, late: 0, off: 0 };
           for (const c of cells) {

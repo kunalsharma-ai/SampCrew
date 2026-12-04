@@ -1,5 +1,6 @@
 import { Card, CardHeader, EmptyState, PageHeader, Stat } from '@crew/ui';
-import { CalendarRange } from 'lucide-react';
+import { CalendarRange, Laptop, Smartphone } from 'lucide-react';
+import { isPhoneChannel, PUNCH_CHANNEL_LABEL, type PunchChannel } from '@crew/contracts';
 import type { Metadata } from 'next';
 import Link from '@/components/app-link';
 import { load, loadOptional } from '@/lib/api';
@@ -11,7 +12,7 @@ export const metadata: Metadata = { title: 'All employees attendance' };
 
 interface RegisterRow {
   employeeId: string; employeeName: string; employeeCode: string; department: string | null;
-  cells: ({ status: string; late: boolean } | null)[];
+  cells: ({ status: string; late: boolean; channel?: PunchChannel | null } | null)[];
   totals: { present: number; absent: number; leave: number; late: number; off: number };
 }
 
@@ -124,10 +125,13 @@ export default async function AttendanceRegisterPage({ searchParams }: { searchP
                       return (
                         <td key={d} className="border-b border-border p-0.5 text-center">
                           {c && look?.code ? (
-                            <Link href={`/attendance/day/${r.employeeId}/${d}`} title={`${d}: ${STATUS_LABEL[c.status] ?? c.status}${c.late ? ', late' : ''}`}
+                            <Link href={`/attendance/day/${r.employeeId}/${d}`} title={`${d}: ${STATUS_LABEL[c.status] ?? c.status}${c.late ? ', late' : ''}${c.channel ? `, checked in from ${PUNCH_CHANNEL_LABEL[c.channel]}` : ''}`}
+                              data-channel={c.channel ?? undefined}
                               className={`relative grid h-7 w-7 place-items-center rounded-md font-semibold ${look.tone}`}>
                               {look.code}
                               {c.late && <span aria-hidden className="absolute right-0.5 top-0.5 size-1.5 rounded-full bg-warning" />}
+                              {/* How the day's check-in was made: a phone mark (violet) or a laptop mark (blue) in the corner. */}
+                              {c.channel && (isPhoneChannel(c.channel) ? <Smartphone aria-hidden className="absolute bottom-0 left-0 size-2.5 text-violet-600 dark:text-violet-300" /> : c.channel === 'computer' ? <Laptop aria-hidden className="absolute bottom-0 left-0 size-2.5 text-sky-600 dark:text-sky-300" /> : null)}
                             </Link>
                           ) : <span className="text-fg-subtle" aria-label="Not counted">·</span>}
                         </td>
@@ -148,6 +152,8 @@ export default async function AttendanceRegisterPage({ searchParams }: { searchP
             <li key={s} className="flex items-center gap-1.5"><span className={`grid h-5 min-w-5 place-items-center rounded px-1 font-semibold ${CODE[s!]!.tone}`}>{code}</span>{STATUS_LABEL[s!]}</li>
           ))}
           <li className="flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-warning" />Late</li>
+          <li className="flex items-center gap-1.5" data-testid="legend-phone"><Smartphone aria-hidden className="size-3 text-violet-600 dark:text-violet-300" />Checked in from a phone</li>
+          <li className="flex items-center gap-1.5" data-testid="legend-laptop"><Laptop aria-hidden className="size-3 text-sky-600 dark:text-sky-300" />Checked in from a laptop / web</li>
         </ul>
       </Card>
     </>

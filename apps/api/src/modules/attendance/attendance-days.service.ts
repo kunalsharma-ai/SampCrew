@@ -340,6 +340,8 @@ export class AttendanceDaysService {
       captured_at: ev.captured_at as Date,
       direction: ev.direction as 'in' | 'out' | 'unknown',
       source: ev.source as string,
+      // Phone or computer, for a Web Portal punch (4 December 2026).
+      client_device: (ev.client_device as string | null | undefined) ?? null,
       geofence_result: (ev.geofence_result as string | null) ?? null,
       device_name: devices.get(ev.device_id) ?? null,
       correction_id: (ev.correction_id as string | null) ?? null,

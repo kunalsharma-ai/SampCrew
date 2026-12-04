@@ -1,3 +1,4 @@
+import { ChannelBadge, PunchTime } from '@/components/attendance/channel-badge';
 import { ATTENDANCE_BUCKETS, ATTENDANCE_BUCKET_LABEL, type AttendanceHrWorkspaceRow, type AttendanceOverview, type AttendancePersonRow, type AttendanceRecordRow, type AttendanceTotals, type Paged } from '@crew/contracts';
 import { Card, CardHeader, EmptyState, PageHeader, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { UsersRound } from 'lucide-react';
@@ -133,8 +134,8 @@ export default async function EmployeeAttendancePage({ searchParams }: { searchP
                     <TD><span className="font-medium">{r.name}</span> <span className="text-xs text-fg-subtle">{r.code}</span></TD>
                     <TD className="text-fg-muted">{r.hrWorkspaceName}</TD>
                     <TD><BucketBadge bucket={r.status} /> <span className="ml-1 text-xs text-fg-subtle">{r.detail}</span></TD>
-                    <TD className="tabular">{r.firstIn ?? '-'}</TD>
-                    <TD className="tabular">{r.lastOut ?? '-'}</TD>
+                    <TD><PunchTime time={r.firstIn ?? '-'} channel={r.inChannel} /></TD>
+                    <TD><PunchTime time={r.lastOut ?? '-'} channel={r.outChannel} /></TD>
                     <TD className="tabular text-right">{hm(r.workedMinutes)}</TD>
                     <TD className="tabular text-right">{r.lateMinutes ? `${r.lateMinutes} min` : '-'}</TD>
                   </TR>

@@ -1,3 +1,4 @@
+import type { PunchChannel } from '@crew/contracts';
 import type { LeaveApprovalRules, LeaveEligibility, LeaveTypePolicy } from '@crew/contracts';
 import type { MeResponse, MemberAccess, RoleTag } from '@crew/contracts';
 
@@ -177,8 +178,12 @@ export interface AttendanceDay {
   employeeCode?: string;
   department?: string | null;
   location?: string | null;
+  /** Phone app, phone browser, laptop, biometric... for the check-in and the check-out (4 December 2026). */
+  inChannel?: PunchChannel | null;
+  outChannel?: PunchChannel | null;
+  channels?: PunchChannel[];
 }
-export interface Punch { id: string; at: string; direction: 'in' | 'out' | 'unknown'; source: string; geofence: string | null; device: string | null; viaCorrection: boolean; verifyMethod?: string | null; note?: string | null; flags?: string[]; workZone?: string | null; workPlace?: string | null; purpose?: 'work' | 'break' | null }
+export interface Punch { id: string; at: string; direction: 'in' | 'out' | 'unknown'; source: string; channel?: PunchChannel | null; geofence: string | null; device: string | null; viaCorrection: boolean; verifyMethod?: string | null; note?: string | null; flags?: string[]; workZone?: string | null; workPlace?: string | null; purpose?: 'work' | 'break' | null }
 export interface AttendanceToday {
   employeeId: string;
   date: string;
