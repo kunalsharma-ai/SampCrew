@@ -1611,15 +1611,31 @@ export class EmployeesService {
       const job: Record<string, unknown> = {};
       if (input.employmentType !== undefined && input.employmentType !== doc.employment_type) { job.employment_type = input.employmentType; change('employmentType', 'employment_type', input.employmentType); }
       if (input.grade !== undefined && (input.grade || null) !== (doc.current_grade ?? null)) { job.grade = input.grade || null; change('grade', 'current_grade', input.grade || null); }
-      if (!Object.keys(changes).length) throw Errors.badRequest('no_change', 'Nothing changes with these values');
+      // Issue #149: the HR manager, someone in SampCrew (or nobody); a name typed at hire gives way to the link.
+      if (input.hrManagerEmployeeId !== undefined && input.hrManagerEmployeeId !== (doc.hr_manager_employee_id ?? null)) {
+        if (input.hrManagerEmployeeId === id) throw Errors.validation([{ path: 'hrManagerEmployeeId', message: 'Someone cannot be their own HR manager' }]);
+        if (input.hrManagerEmployeeId && !(await tx.collection('employees').exists({ id: input.hrManagerEmployeeId, status: { $ne: 'exited' } }))) throw Errors.validation([{ path: 'hrManagerEmployeeId', message: 'HR manager not found among current employees' }]);
+        change('hrManagerEmployeeId', 'hr_manager_employee_id', input.hrManagerEmployeeId);
+        if (doc.hr_manager_name) change('hrManagerName', 'hr_manager_name', null);
+      }
+      const managerChanges = input.managerEmployeeId !== undefined && input.managerEmployeeId !== (doc.current_manager_employee_id ?? null);
+      if (!Object.keys(changes).length && !managerChanges) throw Errors.badRequest('no_change', 'Nothing changes with these values');
       if (Object.keys(job).length) {
         const current = await records.findOne({ employee_id: id, effective_from: { $lte: today() < joining ? joining : today() } }, { sort: { effective_from: -1 } });
         if (current) await records.updateOne({ id: current.id }, { $set: job });
       }
-      await tx.collection('employees').updateOne({ id }, { $set: set }).catch(uniqueAs('employee_code_taken', 'This employee ID is already used by someone else'));
-      await applyCurrentPlacement(tx, today(), [id]);
-      await this.audit.record(tx, { action: 'employee.employment_corrected', resourceType: 'employee', resourceId: id, changes, metadata: { reason: input.reason } });
-      await this.outbox.publish(tx, requestContext.tenantActor().tenantId, 'employee.changed', { employeeId: id, fields: Object.keys(changes) });
+      if (Object.keys(changes).length) {
+        await tx.collection('employees').updateOne({ id }, { $set: set }).catch(uniqueAs('employee_code_taken', 'This employee ID is already used by someone else'));
+        await applyCurrentPlacement(tx, today(), [id]);
+        await this.audit.record(tx, { action: 'employee.employment_corrected', resourceType: 'employee', resourceId: id, changes, metadata: { reason: input.reason } });
+        await this.outbox.publish(tx, requestContext.tenantActor().tenantId, 'employee.changed', { employeeId: id, fields: Object.keys(changes) });
+      }
+      // A new reporting manager is a manager change from today (or the joining date, for someone not joined yet), so
+      // the job history keeps who they reported to before; their new manager is told and sees them on their team.
+      if (managerChanges) {
+        const day = today();
+        await this.changeJobIn(tx, id, { effectiveFrom: joining > day ? joining : day, managerEmployeeId: input.managerEmployeeId, reason: 'manager_change', note: input.reason });
+      }
       return this.load(tx, id);
     });
   }

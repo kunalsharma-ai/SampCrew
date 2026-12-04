@@ -62,7 +62,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
 
   let content: React.ReactNode;
   if (tab === 'overview') {
-    const [summary, skills, registration, shifts, devices, login, fields, pageAccess, pay, paySettings, invitations, weeklyOff] = await Promise.all([
+    const [summary, skills, registration, shifts, devices, login, fields, pageAccess, pay, paySettings, invitations, weeklyOff, people] = await Promise.all([
       loadOptional<Summary360>(`/employees/${id}/360`),
       loadOptional<{ skills: EmployeeSkill[]; canEdit: boolean }>(`/employees/${id}/skills`),
       loadOptional<AttendanceRegistration>(`/employees/${id}/attendance-registration`),
@@ -78,12 +78,15 @@ export default async function EmployeePage({ params, searchParams }: { params: P
       !e.isSelf && e.can.update ? loadOptional<{ items: InvitationView[]; mailReady: boolean }>(`/employees/${id}/invitations`) : null,
       // Issue #145: their weekly off (the default and their own exception); HR and the Super Workspace change it here.
       loadOptional<PersonWeeklyOffView>(`/attendance/weekly-off/people/${id}`),
+      // Issue #149: the people HR can pick as Reports To and HR manager in Edit employment details.
+      e.can.update && !e.isSelf ? loadOptional<Page<Employee>>('/employees?limit=200') : null,
     ]);
+    const choices = (people?.items ?? []).filter((p) => p.status !== 'exited').map((p) => ({ id: p.id, displayName: p.displayName, employeeCode: p.employeeCode }));
     content = (
       <>
         {summary && <AtAGlance s={summary} />}
-        <OverviewTab e={e} />
-        {!e.isSelf && <div className="mt-6"><EmploymentCard e={e} /></div>}
+        <OverviewTab e={e} people={choices} />
+        {!e.isSelf && <div className="mt-6"><EmploymentCard e={e} people={choices} /></div>}
         {(registration || login || weeklyOff || (!e.membershipId && e.can.update)) && (
           <div className="mt-6 grid gap-6 lg:grid-cols-2">
             {registration && <AttendanceCard e={e} reg={registration} shifts={shifts} devices={devices} canEdit={e.can.update} />}

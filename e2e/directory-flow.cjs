@@ -250,6 +250,31 @@ let current;
     await timeline.getByText('effective 2024-04-01').waitFor();
     ok('Employee 360: the at-a-glance strip shows her areas, hides pay from HR, and the activity timeline has her transfer');
 
+    // 7. Issue #149: HR edits the Employment section from the profile and sets Reports To and HR manager.
+    await hr.goto(hr.url().replace(/\?.*$/, ''));
+    await hr.getByTestId('overview-employment-edit').click();
+    const managerSel = hr.getByTestId('employment-manager');
+    await managerSel.waitFor();
+    const pickOther = async (sel) => {
+      const current = await sel.inputValue();
+      const values = await sel.locator('option').evaluateAll((os) => os.map((o) => o.value).filter(Boolean));
+      const next = values.find((v) => v !== current);
+      await sel.selectOption(next);
+      return (await sel.locator(`option[value="${next}"]`).innerText()).replace(/ \(.*\)$/, '');
+    };
+    const managerName = await pickOther(managerSel);
+    const hrName = await pickOther(hr.getByTestId('employment-hr-manager'));
+    await hr.getByTestId('employment-reason').fill('Moved to a new team');
+    await hr.getByTestId('employment-save').click();
+    await hr.getByTestId('employment-manager').waitFor({ state: 'hidden' });
+    const card = hr.getByTestId('employment-card');
+    await card.getByText(managerName, { exact: true }).first().waitFor();
+    await card.getByText(hrName, { exact: true }).first().waitFor();
+    // The Job tab keeps it as a manager change.
+    await hr.goto(hr.url().replace(/\?.*$/, '') + '?tab=job');
+    await hr.getByText('Manager changed').first().waitFor();
+    ok(`HR set Reports To (${managerName}) and HR manager (${hrName}) from the profile's Employment section (issue #149)`);
+
     if (errs.length) throw new Error('browser errors:\n' + errs.join('\n'));
     console.log('directory flow: all checks passed');
   } catch (e) {

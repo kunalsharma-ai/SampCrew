@@ -270,6 +270,9 @@ export const correctEmploymentInput = z
     grade: z.string().trim().max(40).nullable(),
     probationEndDate: isoDate.nullable(),
     confirmationDate: isoDate.nullable(),
+    /** Issue #149: who they report to (a manager change from today, kept in the job history) and their HR manager. */
+    managerEmployeeId: z.uuid().nullable(),
+    hrManagerEmployeeId: z.uuid().nullable(),
     reason: z.string().trim().min(3, 'Say what was wrong').max(500),
   })
   .partial()
