@@ -31,8 +31,8 @@ const pages = {
   'operator1@demo.crew.local': ['/', '/payslips', '/leave', '/attendance', '/helpdesk', '/goals', '/assets/mine'],
 };
 
-async function check(page, label) {
-  await page.waitForLoadState('networkidle');
+async function check(page, label, { settle = 'networkidle' } = {}) {
+  await page.waitForLoadState(settle);
   await page.addScriptTag({ content: AXE });
   const result = await page.evaluate(async () => {
     // eslint-disable-next-line no-undef
@@ -85,7 +85,8 @@ async function mobileScreens(b, theme, found, checked) {
   for (const route of ['/', '/attendance', '/leave', '/helpdesk', '/me']) {
     await p.goto(`${MOBILE}${route}`);
     await p.waitForTimeout(1500);
-    found.push(...(await check(p, `Mobile ${route} (${theme})`)));
+    // Signed in, the app keeps its live-updates stream open (app 0.8.0), so the network never goes idle: wait for the load.
+    found.push(...(await check(p, `Mobile ${route} (${theme})`, { settle: 'load' })));
     checked.push(`Mobile ${route} (${theme})`);
   }
   await ctx.close();
