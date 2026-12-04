@@ -315,6 +315,7 @@ async function run(b) {
   await hr.waitForURL(/\/imports\/new\?type=employees/, { timeout: 15000 }).catch((e) => fail(hr, e));
   await hr.getByTestId('import-file').setInputFiles(csv);
   await hr.getByRole('button', { name: 'Upload and match columns' }).click();
+  await hr.getByTestId('missing-columns-continue').click({ timeout: 20000 }).catch((e) => fail(hr, e));
   await hr.waitForURL(/\/imports\/[0-9a-f-]{36}$/, { timeout: 20000 }).catch((e) => fail(hr, e));
   await hr.getByTestId('check-rows').click();
   await hr.getByTestId('row-3').waitFor({ timeout: 30000 }).catch((e) => fail(hr, e));

@@ -1,10 +1,11 @@
 'use client';
-import { IMPORT_MAX_FILE_BYTES, IMPORT_JOB_MAX_ROWS } from '@crew/contracts';
+import { IMPORT_MAX_FILE_BYTES, IMPORT_JOB_MAX_ROWS, type ImportJobView } from '@crew/contracts';
 import { Alert, Button, buttonClass, Dialog, cn } from '@crew/ui';
 import { CheckCircle2, Download, FileSpreadsheet, Upload } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, useTransition } from 'react';
 import { uploadImportAction } from '../imports/actions';
+import { MissingColumnsDialog } from '../imports/missing-columns';
 
 const MAX_MB = IMPORT_MAX_FILE_BYTES / 1024 / 1024;
 const STEPS = ['Attach your Excel or CSV', 'Match the columns', 'Check and preview', 'Import', 'Send invitations'];
@@ -21,6 +22,8 @@ export function ImportEmployeesButton() {
   const [over, setOver] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  // An upload missing columns of the template waits here for the person to re-upload or go on (3 December 2026).
+  const [uploaded, setUploaded] = useState<ImportJobView | null>(null);
   const pick = (f: File | null | undefined) => {
     setError(null);
     if (!f) return;
@@ -35,7 +38,7 @@ export function ImportEmployeesButton() {
     form.set('file', file);
     start(async () => {
       const r = await uploadImportAction(form, 'employees', null);
-      if (r.ok && r.data) router.push(`/imports/${r.data.id}`);
+      if (r.ok && r.data) { if (r.data.missingColumns?.length) setUploaded(r.data); else router.push(`/imports/${r.data.id}`); }
       else if (!r.ok) setError(r.message);
     });
   };
@@ -49,7 +52,7 @@ export function ImportEmployeesButton() {
         description="Add many people at once: attach an Excel (.xlsx) or CSV file with one person per row. Nothing is saved until you check and confirm."
         footer={<>
           <Button variant="secondary" onClick={close}>Cancel</Button>
-          <Button onClick={send} disabled={!file} loading={pending} data-testid="import-employees-upload"><Upload className="size-4" aria-hidden /> Upload and match columns</Button>
+          <Button onClick={send} disabled={!file} loading={pending} data-testid="import-employees-upload"><Upload className="size-4" aria-hidden /> Upload and check columns</Button>
         </>}>
         <div className="grid gap-4" data-testid="import-employees-dialog">
           <ol className="flex flex-wrap gap-2 text-xs" aria-label="Import steps">
@@ -62,7 +65,7 @@ export function ImportEmployeesButton() {
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-bg-subtle px-4 py-3">
             <div className="text-[0.8125rem]">
               <p className="font-medium">Start from the template</p>
-              <p className="text-xs text-fg-muted">The columns SampCrew knows, with an example row: names, emails and phones, department, managers, special tags (Founder, CEO), salary, bank and identity numbers, and more.</p>
+              <p className="text-xs text-fg-muted">Every column SampCrew knows, with a format row (required or optional, and how to write the value) and a sample row under the headings. Fill in your people below them; the format and sample rows are skipped.</p>
             </div>
             <a className={buttonClass('secondary', 'sm')} href="/import-template/employees" data-testid="import-employees-template"><Download className="size-3.5" aria-hidden /> Download the template</a>
           </div>
@@ -87,6 +90,11 @@ export function ImportEmployeesButton() {
           </ul>
         </div>
       </Dialog>
+      {uploaded && (
+        <MissingColumnsDialog job={uploaded}
+          onReupload={() => { setUploaded(null); setFile(null); if (input.current) input.current.value = ''; setError('Upload cancelled. Add the missing columns to your sheet, then attach it again.'); }}
+          onContinue={() => router.push(`/imports/${uploaded.id}`)} />
+      )}
     </>
   );
 }

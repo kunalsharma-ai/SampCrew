@@ -1,9 +1,11 @@
 'use client';
+import type { ImportJobView } from '@crew/contracts';
 import { Alert, Button, buttonClass, Card, CardBody, CardHeader, Field, Select, cn } from '@crew/ui';
 import { Download, FileSpreadsheet, Upload } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, useTransition } from 'react';
 import { uploadImportAction } from '../actions';
+import { MissingColumnsDialog } from '../missing-columns';
 
 const STEPS = ['Upload', 'Match columns', 'Check and preview', 'Import', 'Report'];
 
@@ -26,6 +28,8 @@ export function UploadView({ type, list, lists, maxMb, maxRows }: { type: string
   const [over, setOver] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  // An upload missing columns of the template waits here for the person to re-upload or go on (3 December 2026).
+  const [uploaded, setUploaded] = useState<ImportJobView | null>(null);
   const pick = (f: File | null | undefined) => {
     setError(null);
     if (!f) return;
@@ -40,7 +44,7 @@ export function UploadView({ type, list, lists, maxMb, maxRows }: { type: string
     form.set('file', file);
     start(async () => {
       const r = await uploadImportAction(form, type, list);
-      if (r.ok && r.data) router.push(`/imports/${r.data.id}`);
+      if (r.ok && r.data) { if (r.data.missingColumns?.length) setUploaded(r.data); else router.push(`/imports/${r.data.id}`); }
       else if (!r.ok) setError(r.message);
     });
   };
@@ -74,6 +78,11 @@ export function UploadView({ type, list, lists, maxMb, maxRows }: { type: string
           <div><Button onClick={send} disabled={!file} loading={pending}><Upload className="size-4" aria-hidden /> Upload and match columns</Button></div>
         </CardBody>
       </Card>
+      {uploaded && (
+        <MissingColumnsDialog job={uploaded}
+          onReupload={() => { setUploaded(null); setFile(null); if (input.current) input.current.value = ''; setError('Upload cancelled. Add the missing columns to your sheet, then upload it again.'); }}
+          onContinue={() => router.push(`/imports/${uploaded.id}`)} />
+      )}
     </div>
   );
 }

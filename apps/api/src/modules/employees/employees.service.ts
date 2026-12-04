@@ -28,6 +28,7 @@ import type {
   sensitiveInput,
   transferInput,
   updateEmployeeInput,
+  correctEmploymentInput,
 } from '@crew/contracts';
 import { AuditService, diff } from '../../platform/audit/audit.service';
 import { decryptField, encryptField, hashPassword, temporaryPasswordValue } from '../../platform/auth/crypto';
@@ -144,7 +145,7 @@ export class EmployeesService {
     private readonly onboardingDocs: OnboardingDocumentsService,
     private readonly customFields: CustomFieldsService,
     private readonly invitations: InvitationsService,
-    private readonly compensation: CompensationService,
+    readonly compensation: CompensationService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -1508,6 +1509,84 @@ export class EmployeesService {
       }
       return after;
     }
+  }
+
+  /**
+   * Corrects employment details entered wrongly at hire or by an import (3 December 2026, Kunal): the employee ID,
+   * joining date, employment type, grade, probation end and confirmation date, in place. Needs HR's own (not "own
+   * profile") update access. The joining date moves the first job record and a salary that started on it; their
+   * status follows (not joined yet, or working). The audit trail keeps every value before and after, with the reason.
+   */
+  async correctEmployment(id: string, input: z.infer<typeof correctEmploymentInput>) {
+    return this.db.tenant(async (tx) => {
+      const before = await this.load(tx, id);
+      await this.authz.require('employees:update', employeeAttrs(before), tx);
+      const s = await this.authz.subject(tx);
+      if (!grantsFor(s, 'employees:update').some((g) => g.scope !== 'own' && grantCovers(s, g, employeeAttrs(before)))) throw Errors.forbidden('HR corrects employment details');
+      if (before.status === 'exited') throw Errors.conflict('employee_exited', 'This person has left: their record can no longer be corrected here');
+      const doc = (await tx.collection('employees').findOne({ id }))!;
+      const set: Record<string, unknown> = {};
+      const changes: Record<string, { from: unknown; to: unknown }> = {};
+      const change = (key: string, col: string, to: unknown) => {
+        const from = doc[col] ?? null;
+        if (to === undefined || from === to) return;
+        set[col] = to;
+        changes[key] = { from, to };
+      };
+      if (input.employeeCode !== undefined && input.employeeCode !== doc.employee_code) {
+        if (await tx.collection('employees').exists({ employee_code: input.employeeCode, id: { $ne: id } })) throw Errors.conflict('employee_code_taken', `Employee ID ${input.employeeCode} is already used by someone else`);
+        change('employeeCode', 'employee_code', input.employeeCode);
+      }
+      const joining = input.dateOfJoining ?? (doc.date_of_joining as string);
+      const records = tx.collection('employment_records');
+      const first = await records.findOne({ employee_id: id }, { sort: { effective_from: 1 } });
+      if (input.dateOfJoining !== undefined && input.dateOfJoining !== doc.date_of_joining) {
+        const later = await records.findOne({ employee_id: id, id: { $ne: first?.id }, effective_from: { $lte: input.dateOfJoining } });
+        if (later) throw Errors.conflict('later_change_before', `A job change from ${later.effective_from as string} is before the new joining date: correct or remove it first (Job tab)`);
+        const dob = doc.date_of_birth as string | null;
+        const bad = dob ? dateOfBirthError(dob, input.dateOfJoining) : null;
+        if (bad) throw Errors.validation([{ path: 'dateOfJoining', message: bad }]);
+        const pay = tx.collection('employee_compensations');
+        const early = await pay.findOne({ employee_id: id, effective_from: { $lt: input.dateOfJoining } }, { sort: { effective_from: 1 } });
+        if (early && early.effective_from !== doc.date_of_joining) throw Errors.conflict('salary_before_joining', `A salary starts on ${early.effective_from as string}, before the new joining date: correct the salary first`);
+        if (early) await pay.updateOne({ id: early.id }, { $set: { effective_from: input.dateOfJoining } });
+        // A salary that started on the old joining date moves with it.
+        if (!early) {
+          const onOld = await pay.findOne({ employee_id: id, effective_from: doc.date_of_joining });
+          const clash = await pay.exists({ employee_id: id, effective_from: input.dateOfJoining });
+          if (onOld && !clash && !(await pay.exists({ employee_id: id, effective_from: { $gt: doc.date_of_joining as string, $lt: input.dateOfJoining } }))) await pay.updateOne({ id: onOld.id }, { $set: { effective_from: input.dateOfJoining } });
+        }
+        if (first) await records.updateOne({ id: first.id }, { $set: { effective_from: input.dateOfJoining } });
+        change('dateOfJoining', 'date_of_joining', input.dateOfJoining);
+        // Not joined yet, or working: their status follows the corrected date.
+        const day = today();
+        if (input.dateOfJoining > day && before.status !== 'pre_boarding') change('status', 'status', 'pre_boarding');
+        if (input.dateOfJoining <= day && before.status === 'pre_boarding') {
+          const probationEnd = input.probationEndDate !== undefined ? input.probationEndDate : (doc.probation_end_date as string | null);
+          change('status', 'status', probationEnd && probationEnd >= day && !doc.confirmation_date ? 'probation' : 'active');
+        }
+      }
+      const probationEnd = input.probationEndDate !== undefined ? input.probationEndDate : (doc.probation_end_date as string | null);
+      if (probationEnd && probationEnd < joining) throw Errors.validation([{ path: 'probationEndDate', message: 'Probation cannot end before the joining date' }]);
+      const confirmed = input.confirmationDate !== undefined ? input.confirmationDate : (doc.confirmation_date as string | null);
+      if (confirmed && confirmed < joining) throw Errors.validation([{ path: 'confirmationDate', message: `The confirmation date cannot be before the joining date (${joining})` }]);
+      change('probationEndDate', 'probation_end_date', input.probationEndDate);
+      change('confirmationDate', 'confirmation_date', input.confirmationDate);
+      // Employment type and grade are part of the job record in force: corrected there, so the history agrees.
+      const job: Record<string, unknown> = {};
+      if (input.employmentType !== undefined && input.employmentType !== doc.employment_type) { job.employment_type = input.employmentType; change('employmentType', 'employment_type', input.employmentType); }
+      if (input.grade !== undefined && (input.grade || null) !== (doc.current_grade ?? null)) { job.grade = input.grade || null; change('grade', 'current_grade', input.grade || null); }
+      if (!Object.keys(changes).length) throw Errors.badRequest('no_change', 'Nothing changes with these values');
+      if (Object.keys(job).length) {
+        const current = await records.findOne({ employee_id: id, effective_from: { $lte: today() < joining ? joining : today() } }, { sort: { effective_from: -1 } });
+        if (current) await records.updateOne({ id: current.id }, { $set: job });
+      }
+      await tx.collection('employees').updateOne({ id }, { $set: set }).catch(uniqueAs('employee_code_taken', 'This employee ID is already used by someone else'));
+      await applyCurrentPlacement(tx, today(), [id]);
+      await this.audit.record(tx, { action: 'employee.employment_corrected', resourceType: 'employee', resourceId: id, changes, metadata: { reason: input.reason } });
+      await this.outbox.publish(tx, requestContext.tenantActor().tenantId, 'employee.changed', { employeeId: id, fields: Object.keys(changes) });
+      return this.load(tx, id);
+    });
   }
 
   /** Bank, tax and national ID details. Decrypting them needs MFA, and every view is audited. */

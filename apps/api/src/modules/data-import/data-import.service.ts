@@ -34,6 +34,10 @@ import {
   sheetBool,
   sheetList,
   suggestMapping,
+  templateFormat,
+  templateRowKind,
+  templateSample,
+  type MissingTemplateColumn,
   type ValueList,
 } from '@crew/contracts';
 import { AuditService } from '../../platform/audit/audit.service';
@@ -191,9 +195,9 @@ export class DataImportService {
     while (width > 0 && !rawHeaders[width - 1]) width--;
     if (width > IMPORT_JOB_MAX_COLUMNS) throw Errors.badRequest('too_many_columns', `The file has ${width} columns: up to ${IMPORT_JOB_MAX_COLUMNS} can be imported`);
     const headers = rawHeaders.slice(0, width).map((h, i) => h || `Column ${i + 1}`);
-    const body = rows.slice(headerAt + 1).map((r, i) => ({ row: headerAt + 2 + i, cells: Array.from({ length: width }, (_, c) => r[c] ?? '') })).filter((r) => r.cells.some((c) => c !== ''));
+    let body = rows.slice(headerAt + 1).map((r, i) => ({ row: headerAt + 2 + i, cells: Array.from({ length: width }, (_, c) => r[c] ?? '') })).filter((r) => r.cells.some((c) => c !== ''));
     if (!body.length) throw Errors.badRequest('no_rows', 'The file has headings but no rows under them');
-    if (body.length > IMPORT_JOB_MAX_ROWS) throw Errors.badRequest('too_many_rows', `The file has ${body.length} rows: import up to ${IMPORT_JOB_MAX_ROWS.toLocaleString('en-IN')} at a time`);
+    if (body.length > IMPORT_JOB_MAX_ROWS + 2) throw Errors.badRequest('too_many_rows', `The file has ${body.length} rows: import up to ${IMPORT_JOB_MAX_ROWS.toLocaleString('en-IN')} at a time`);
     if (type === 'master_values' && !list) throw Errors.badRequest('list_required', 'Choose the list the values go to');
     const actor = requestContext.tenantActor();
 
@@ -204,6 +208,14 @@ export class DataImportService {
       const info = IMPORT_TYPE_INFO[type];
       const fields = await this.targetFields(tx, type);
       const suggestions = suggestMapping(headers, fields);
+      // The template's format and sample rows, when the file still has them, are not people (3 December 2026).
+      const byKey = new Map(fields.map((f) => [f.key, f]));
+      const columnFields = suggestions.map((sg) => (sg.field ? byKey.get(sg.field) ?? null : null));
+      const guideRows = body.slice(0, 4).filter((r) => templateRowKind(r.cells, columnFields) !== null).map((r) => r.row);
+      if (guideRows.length) body = body.filter((r) => !guideRows.includes(r.row));
+      if (!body.length) throw Errors.badRequest('no_rows', 'The file has only the template’s format and sample rows. Add your people under them and upload it again.');
+      if (body.length > IMPORT_JOB_MAX_ROWS) throw Errors.badRequest('too_many_rows', `The file has ${body.length} rows: import up to ${IMPORT_JOB_MAX_ROWS.toLocaleString('en-IN')} at a time`);
+      const missing = this.missingTemplateColumns(type, fields, suggestions);
       // Columns an employee file may still carry that SampCrew leaves out (an HR Workspace column of an older template).
       const ignored = type === 'employees' ? headers.flatMap((h, i) => (IGNORED_EMPLOYEE_HEADERS.includes(h.replace(/\*+\s*$/, '').trim().toLowerCase().replace(/\s+/g, ' ')) ? [i] : [])) : [];
       const options: ImportOptions = {
@@ -215,7 +227,7 @@ export class DataImportService {
         file_sha256: createHash('sha256').update(file!.buffer).digest('hex'), headers, sample: body.slice(0, 5).map((r) => r.cells), row_count: body.length,
         // Only sure matches are set; a close spelling waits for the person to confirm it.
         mapping: suggestions.map((s) => ({ column: s.column, field: s.confidence === 'exact' && !ignored.includes(s.column) ? s.field : null })),
-        ignored_columns: ignored,
+        ignored_columns: ignored, missing_columns: missing, template_rows_skipped: guideRows,
         options, summary: emptySummary(body.length), created_by_membership_id: actor.membershipId, created_by_label: actor.label,
         hr_workspace_ids: companyWide ? [] : hrWorkspaceIds,
       });
@@ -232,6 +244,19 @@ export class DataImportService {
       throw err;
     }
     return this.get(job.id as string);
+  }
+
+  /**
+   * The template's columns that the file has no column for, required ones first (a column whose heading matches a
+   * field closely counts as there). For employees, a Full name column stands for First name and Last name.
+   */
+  private missingTemplateColumns(type: ImportType, fields: ImportField[], suggestions: { field: string | null }[]): MissingTemplateColumn[] {
+    const present = new Set(suggestions.map((sg) => sg.field).filter(Boolean) as string[]);
+    if (type === 'employees' && present.has('fullName')) { present.add('firstName'); present.add('lastName'); }
+    return fields
+      .filter((f) => f.key !== 'fullName' && !present.has(f.key) && (f.required || !f.key.startsWith(CUSTOM_FIELD_PREFIX)))
+      .map((f) => ({ key: f.key, label: f.label, required: !!f.required || (type === 'employees' && f.key === 'firstName'), group: f.group }))
+      .sort((a, b) => Number(b.required) - Number(a.required));
   }
 
   // Fields ------------------------------------------------------------------------------------------------------------
@@ -794,7 +819,7 @@ export class DataImportService {
       id: job.id, number: job.number, type: job.type, status: job.status, fileName: job.file_name, fileSize: job.file_size, headers, sample: job.sample ?? [],
       rowCount: job.row_count, mapping: job.mapping ?? [], suggestions: fields ? suggestMapping(headers, fields) : [], options,
       summary: { ...emptySummary(job.row_count), ...(job.summary ?? {}) }, progress: { done: job.progress_done ?? 0, total: job.row_count },
-      createdFields: job.created_fields ?? [], ignoredColumns: job.ignored_columns ?? [], createdBy: job.created_by_label ?? null, hrWorkspace: (hr?.name as string | undefined) ?? (options.hrWorkspaceId === null ? 'Central group' : null),
+      createdFields: job.created_fields ?? [], ignoredColumns: job.ignored_columns ?? [], missingColumns: job.missing_columns ?? [], templateRowsSkipped: job.template_rows_skipped ?? [], createdBy: job.created_by_label ?? null, hrWorkspace: (hr?.name as string | undefined) ?? (options.hrWorkspaceId === null ? 'Central group' : null),
       createdAt: iso(job.created_at)!, validatedAt: iso(job.validated_at), startedAt: iso(job.started_at), finishedAt: iso(job.finished_at), error: job.error ?? null,
       undecided, list: options.list ?? null,
       can: {
@@ -856,7 +881,11 @@ export class DataImportService {
       await this.mayRun(tx, type);
       const fields = (await this.targetFields(tx, type)).filter((f) => f.key !== 'fullName');
       const header = fields.map((f) => (f.required ? `${f.label} *` : f.label));
-      const example = fields.map((f) => f.example ?? '');
+      // Under the headings: a format row (required or optional, the kind of value and its format) and a sample row
+      // with an example in every column (3 December 2026, Kunal). Both are left out by themselves when the file is
+      // uploaded with them still in it.
+      const format = fields.map((f) => templateFormat(f));
+      const example = fields.map((f) => templateSample(f));
       const allowed = async (f: ImportField): Promise<string> => {
         if (f.choices?.length) return f.choices.slice(0, 40).join(', ');
         if (f.masterList && MASTER_LIST_INFO[f.masterList as MasterList]) {
@@ -869,10 +898,10 @@ export class DataImportService {
       };
       const instructions: Cell[][] = [['Column', 'Required', 'Group', 'What to enter', 'Allowed values or format']];
       for (const f of fields) instructions.push([f.label, f.required ? 'Yes' : '', f.group, f.help ?? '', await allowed(f)]);
-      instructions.push([], ['How it works'], ['1. Fill in one row per record under the headings. Delete the example row.'], ['2. Columns you do not need can be removed; extra columns of your own can stay and are offered as new fields.'],
+      instructions.push([], ['How it works'], ['1. Row 2 shows the format of each column and row 3 a sample. Fill in one row per record under them. You may delete rows 2 and 3, or leave them: SampCrew skips them.'], ['2. Columns you do not need can be removed; extra columns of your own can stay and are offered as new fields.'],
         ['3. Upload the file in SampCrew > Data import. Every row is checked before anything is saved, and you decide what happens to records that already exist.']);
       const name = type === 'master_values' && list ? MASTER_LIST_INFO[list].label : IMPORT_TYPE_INFO[type].label;
-      return { fileName: `sampcrew-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-template.xlsx`, content: toXlsxBook([{ name, rows: [header, example] }, { name: 'Instructions', rows: instructions }]) };
+      return { fileName: `sampcrew-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-template.xlsx`, content: toXlsxBook([{ name, rows: [header, format, example], muted: [1, 2] }, { name: 'Instructions', rows: instructions }]) };
     });
   }
 

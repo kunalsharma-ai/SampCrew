@@ -106,6 +106,16 @@ async function signIn(b, email) {
     await owner.getByTestId('import-file').setInputFiles(csv);
     await save(owner, '02-upload');
     await owner.getByRole('button', { name: 'Upload and match columns' }).click();
+    // Columns of the template that the sheet lacks are listed in a popup (3 December 2026): checking and uploading
+    // again cancels this upload; the second time the import goes on with the columns the sheet has.
+    const missing = owner.getByTestId('missing-columns');
+    await missing.waitFor({ timeout: 20000 }).catch((e) => fail(owner, e));
+    await save(owner, '02b-missing-columns');
+    await owner.getByTestId('missing-columns-reupload').click();
+    await see(owner, 'Upload cancelled');
+    await owner.getByTestId('import-file').setInputFiles(csv);
+    await owner.getByRole('button', { name: 'Upload and match columns' }).click();
+    await owner.getByTestId('missing-columns-continue').click({ timeout: 20000 }).catch((e) => fail(owner, e));
     await owner.waitForURL(/\/imports\/[0-9a-f-]{36}$/, { timeout: 20000 }).catch((e) => fail(owner, e));
     const jobId = owner.url().split('/').pop();
     await see(owner, 'Match your columns');

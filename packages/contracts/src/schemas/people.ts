@@ -255,6 +255,29 @@ export const updateEmployeeInput = z
   .partial()
   .strict();
 
+/**
+ * Correcting employment details entered wrongly, at hire or by an import (3 December 2026, Kunal: "after upload, HR
+ * can edit or change employee details later"): the employee ID, joining date, employment type, grade, probation end
+ * and confirmation date are changed in place, not as a job change from a date. Placement (department, job title,
+ * location, manager) is corrected from the Job tab. The reason is kept in the audit trail.
+ */
+export const correctEmploymentInput = z
+  .object({
+    employeeCode: employeeCodeInput,
+    dateOfJoining: isoDate,
+    employmentType: z.enum(EMPLOYMENT_TYPES),
+    grade: z.string().trim().max(40).nullable(),
+    probationEndDate: isoDate.nullable(),
+    confirmationDate: isoDate.nullable(),
+    reason: z.string().trim().min(3, 'Say what was wrong').max(500),
+  })
+  .partial()
+  .required({ reason: true })
+  .strict()
+  .refine((v) => !v.dateOfJoining || !v.probationEndDate || v.probationEndDate >= v.dateOfJoining, { message: 'Probation cannot end before the joining date', path: ['probationEndDate'] })
+  .refine((v) => !v.dateOfJoining || !v.confirmationDate || v.confirmationDate >= v.dateOfJoining, { message: 'The confirmation date cannot be before the joining date', path: ['confirmationDate'] });
+export type CorrectEmploymentInput = z.infer<typeof correctEmploymentInput>;
+
 /** Fields employees may change about themselves. */
 export const updateOwnProfileInput = updateEmployeeInput.pick({ preferredName: true, personalEmail: true, phone: true });
 

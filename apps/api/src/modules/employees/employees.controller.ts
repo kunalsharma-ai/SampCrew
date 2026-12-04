@@ -8,6 +8,7 @@ import {
   salaryBreakupInput,
   type SalaryBreakupInput,
   compensationSettingsInput,
+  correctEmploymentInput,
   type CompensationSettingsInput,
   inviteInput,
   type InviteInput,
@@ -214,6 +215,13 @@ export class EmployeesController {
     return this.compensation.revise(id, body);
   }
 
+  @Put(':id/compensation/:revisionId')
+  @RequirePermission('employees:update')
+  @Doc({ summary: 'Correct a salary entered wrongly: the revision is changed in place (note says what was wrong; audited with the totals before and after)', body: salaryBreakupInput })
+  correctCompensation(@Param('id', UuidPipe) id: string, @Param('revisionId', UuidPipe) revisionId: string, @Body(new ZodPipe(salaryBreakupInput)) body: SalaryBreakupInput) {
+    return this.compensation.correct(id, revisionId, body);
+  }
+
   @Get(':id')
   @RequirePermission('employees:read')
   @Doc({ summary: 'Employee profile with the actions you may take on it' })
@@ -226,6 +234,13 @@ export class EmployeesController {
   @Doc({ summary: 'Update profile fields. Employees may change only their preferred name, personal email and phone.', body: updateEmployeeInput })
   update(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(updateEmployeeInput)) body: z.infer<typeof updateEmployeeInput>) {
     return this.employees.update(id, body);
+  }
+
+  @Put(':id/employment')
+  @RequirePermission('employees:update')
+  @Doc({ summary: 'Correct employment details entered wrongly (employee ID, joining date, employment type, grade, probation end, confirmation date), in place, with a reason', body: correctEmploymentInput })
+  correctEmployment(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(correctEmploymentInput)) body: z.infer<typeof correctEmploymentInput>) {
+    return this.employees.correctEmployment(id, body);
   }
 
   @Get(':id/360')
