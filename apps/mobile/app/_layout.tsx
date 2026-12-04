@@ -132,6 +132,7 @@ function Gate() {
       <Stack.Screen name="sso" options={{ headerShown: false }} />
       <Stack.Screen name="approvals" options={{ title: 'Approvals', ...screenHelp('approvals') }} />
       <Stack.Screen name="notifications" options={{ title: 'Notifications', ...screenHelp('notifications') }} />
+      <Stack.Screen name="colours" options={{ title: 'App colours', ...screenHelp('colours') }} />
       <Stack.Screen name="holidays" options={{ title: 'Holiday calendar', ...screenHelp('holidays') }} />
       <Stack.Screen name="notification-settings" options={{ title: 'Notification settings', ...screenHelp('notification-settings') }} />
       <Stack.Screen name="leave/new" options={{ title: 'Apply for leave', ...screenHelp('leave.new') }} />

@@ -195,6 +195,12 @@ export const MOBILE_HELP = {
     what: 'Everything SampCrew has told you about: decisions, announcements, replies and reminders. The same list as the bell on the web.',
     how: 'Tap a notification to open what it is about. Use Action needed to see what waits for you; the envelope marks one read or unread.',
   },
+  colours: {
+    title: 'App colours',
+    what: 'Light, dark, multicolour and every colour theme for the app. Each one keeps text easy to read.',
+    how: 'Tap a theme to use it at once. Workspace design brings back your company’s own colours.',
+    where: 'Saved to your account, so the Web Portal uses the same theme.',
+  },
   holidays: {
     title: 'Holiday calendar',
     what: 'Every festival, holiday, company event and weekend of the year, the same for everyone in the company.',

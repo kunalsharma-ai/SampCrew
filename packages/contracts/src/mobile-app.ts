@@ -391,6 +391,8 @@ export const mobileAppPublishInput = z.object({
   draftRevision: z.number().int().min(0),
   /** Modules that people used on their phones lately and that this publish hides: the person confirmed. */
   confirmHidingInUse: z.boolean().default(false),
+  /** The person's own password: publishing changes every phone, so it is confirmed like a delete (4 December 2026). */
+  password: z.string().min(1, 'Enter your password to publish').max(200),
 });
 export type MobileAppPublishInput = z.infer<typeof mobileAppPublishInput>;
 export const mobileAppPreviewQuery = z.object({ level: z.enum(MOBILE_LEVELS), source: z.enum(['draft', 'published']).default('draft') });

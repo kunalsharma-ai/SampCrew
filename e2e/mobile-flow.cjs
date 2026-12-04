@@ -415,7 +415,10 @@ function futureWeekday(taken) {
     ok('picked Emerald in dark mode on the phone; saved to the account, kept after a reload, and a web change reaches the phone');
 
     // 6b'. Light / Dark / Multicolor in the app's header (1 December 2026), the same saved choice as the web's switch.
-    const hsw = p.getByTestId('theme-switch').first();
+    // 4 December 2026: one palette button in the header opens App colours (Light / Dark / Multicolor and every theme).
+    await p.getByTestId('theme-open').first().click();
+    await p.getByTestId('colours-screen').waitFor();
+    const hsw = p.getByTestId('colours-screen').getByTestId('theme-switch');
     await hsw.waitFor();
     await hsw.getByTestId('theme-multicolor').click();
     await hsw.locator('[data-testid="theme-multicolor"][aria-checked="true"]').waitFor();
@@ -423,13 +426,22 @@ function futureWeekday(taken) {
     for (let i = 0; i < 20 && hs.preset !== 'multicolor'; i++) { await p.waitForTimeout(250); hs = (await api(qa, 'GET', '/me/preferences')).appearance; }
     assert(hs.preset === 'multicolor' && hs.mode === 'light', `Multicolor from the header is saved (${hs.preset}, ${hs.mode})`);
     const box = await hsw.boundingBox();
-    assert(box && box.x >= 0 && box.x + box.width <= (p.viewportSize()?.width ?? 390), 'the header switch fits the phone screen');
+    assert(box && box.x >= 0 && box.x + box.width <= (p.viewportSize()?.width ?? 390), 'the switch fits the phone screen');
     if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/mobile-header-theme-switch.png` });
     await hsw.getByTestId('theme-light').click();
     await hsw.locator('[data-testid="theme-light"][aria-checked="true"]').waitFor();
     for (let i = 0; i < 20 && hs.preset === 'multicolor'; i++) { await p.waitForTimeout(250); hs = (await api(qa, 'GET', '/me/preferences')).appearance; }
     assert(hs.preset === 'workspace' && hs.mode === 'light', `Light from the header goes back to the workspace design (${hs.preset}, ${hs.mode})`);
-    ok('the app header has Light / Dark / Multicolor; the choice is saved to the account like the web switch');
+    // A colour theme from the grid, drawn in its own colours, is saved too; then back to the workspace design.
+    await p.getByTestId('colour-oceanic').click();
+    await p.locator('[data-testid="colour-oceanic"][aria-checked="true"]').waitFor();
+    for (let i = 0; i < 20 && hs.preset !== 'oceanic'; i++) { await p.waitForTimeout(250); hs = (await api(qa, 'GET', '/me/preferences')).appearance; }
+    assert(hs.preset === 'oceanic', `a colour theme from App colours is saved (${hs.preset})`);
+    if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/mobile-app-colours.png`, fullPage: true });
+    await p.getByTestId('colour-workspace').click();
+    await p.locator('[data-testid="colour-workspace"][aria-checked="true"]').waitFor();
+    await p.goBack();
+    ok('the header palette opens App colours: Light / Dark / Multicolor and every colour theme, saved to the account like the web switch');
 
     // 6c. Neon design: Home's KPI tiles come from live records; templates and the Classic style save to the account.
     await p.goto(APP + '/');

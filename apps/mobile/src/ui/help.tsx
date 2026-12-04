@@ -5,7 +5,6 @@ import { ScaledText as RNText } from './scaled';
 import { type HelpKey, MOBILE_HELP } from '../lib/help';
 import { useAppearanceTheme } from '../lib/appearance';
 import { alpha } from '../lib/theme';
-import { ThemeSwitch } from './theme-switch';
 
 export type HelpKind = 'screen' | 'section' | 'field';
 
@@ -94,8 +93,9 @@ export function screenHelp(help: HelpKey, opts: { theme?: boolean; /** Search an
   return {
     headerRight: () => (
       <View style={{ marginRight: 10, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        {opts.actions && <HeaderActions />}
-        {opts.theme && <ThemeSwitch />}
+        {/* Light / Dark / Multicolor and every colour theme sit behind one palette button (4 December 2026), so the
+            header has room for the screen's name on the narrowest phones. */}
+        {(opts.actions || opts.theme) && <HeaderActions colours={!!opts.theme} search={!!opts.actions} />}
         <HelpTip help={help} kind="screen" />
       </View>
     ),

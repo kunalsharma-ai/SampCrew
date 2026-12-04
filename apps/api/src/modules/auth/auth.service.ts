@@ -593,16 +593,7 @@ export class AuthService {
    */
   async confirmDelete(password: string) {
     const actor = requestContext.tenantActor();
-    if (actor.apiKey) throw Errors.forbidden('API keys cannot confirm a delete');
-    const user = await this.db.platform((tx) => tx.collection<UserRow>('users').findOne({ id: actor.userId }));
-    if (!user) throw Errors.unauthorized();
-    if (user.locked_until && user.locked_until > new Date()) throw Errors.lockedOut(user.locked_until);
-    if (!user.password_hash) throw Errors.badRequest('password_not_set', 'Your account signs in with single sign-on and has no SampCrew password yet. Set one with "Forgot password" on the sign-in page, then delete again.');
-    if (!(await verifyPassword(user.password_hash, password))) {
-      await this.recordFailedLogin(user.id);
-      await this.db.tenant((tx) => this.audit.record(tx, { action: 'delete.password_failed', resourceType: 'user', resourceId: actor.userId })).catch(() => undefined);
-      throw Errors.badRequest('wrong_password', 'That password is not correct. Nothing was deleted.');
-    }
+    await this.checkOwnPassword(password, { what: 'delete', failedAction: 'delete.password_failed', nothing: 'Nothing was deleted.' });
     const until = new Date(Date.now() + DELETE_CONFIRMATION_TTL_MS);
     await this.db.platform(async (tx) => {
       await tx.collection('sessions').updateOne({ id: actor.sessionId }, { $set: { delete_confirmed_until: until } });
@@ -610,6 +601,25 @@ export class AuthService {
       await this.audit.record(tx, { tenantId: actor.tenantId, action: 'delete.password_confirmed', resourceType: 'session', resourceId: actor.sessionId });
     });
     return { confirmedUntil: until.toISOString() };
+  }
+
+  /**
+   * Checks the signed-in person's own password before a serious change (deletes; publishing the mobile app, 4 December
+   * 2026). A wrong password counts toward the account lock, like at sign-in, and is audited as `failedAction`.
+   */
+  async checkOwnPassword(password: string, o: { what: string; failedAction: string; nothing: string }) {
+    const actor = requestContext.tenantActor();
+    if (actor.apiKey) throw Errors.forbidden(`API keys cannot confirm a ${o.what}`);
+    const user = await this.db.platform((tx) => tx.collection<UserRow>('users').findOne({ id: actor.userId }));
+    if (!user) throw Errors.unauthorized();
+    if (user.locked_until && user.locked_until > new Date()) throw Errors.lockedOut(user.locked_until);
+    if (!user.password_hash) throw Errors.badRequest('password_not_set', `Your account signs in with single sign-on and has no SampCrew password yet. Set one with "Forgot password" on the sign-in page, then try the ${o.what} again.`);
+    if (!(await verifyPassword(user.password_hash, password))) {
+      await this.recordFailedLogin(user.id);
+      await this.db.tenant((tx) => this.audit.record(tx, { action: o.failedAction, resourceType: 'user', resourceId: actor.userId })).catch(() => undefined);
+      throw Errors.badRequest('wrong_password', `That password is not correct. ${o.nothing}`);
+    }
+    await this.db.platform((tx) => tx.collection('users').updateOne({ id: actor.userId }, { $set: { failed_login_count: 0 } }));
   }
 
   async changePassword(currentPassword: string, newPassword: string) {

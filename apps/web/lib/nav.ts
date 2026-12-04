@@ -68,6 +68,7 @@ const SETTINGS: NavItem = {
       { href: '/settings/approvals', label: 'Approval settings', icon: 'inbox', permission: 'org:manage' },
       { href: '/settings/billing', label: 'Plan & billing', icon: 'credit-card', permission: 'billing:read' },
       { href: '/settings/mobile-app', label: 'Mobile app', icon: 'smartphone', permission: 'mobileapp:manage', superOnly: true },
+      { href: '/settings/mobile-users', label: 'Mobile app users', icon: 'users', permission: 'mobileapp:manage', superOnly: true, keywords: 'phone app users online using now active last login last seen sign in device android iphone version notifications push' },
       { href: '/settings/notifications/organisation', label: 'Notification policy', icon: 'bell', superOnly: true },
       // Communication Settings (3 December 2026) replaces Email setup and Email connections: every SMTP and IMAP connection,
       // email account, workspace allocation and permission in one place. HR Workspaces see only what was handed to them.

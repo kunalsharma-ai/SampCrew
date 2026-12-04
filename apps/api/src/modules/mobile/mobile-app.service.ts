@@ -4,6 +4,7 @@ import {
   resolveMobileApp, validateMobileConfig,
 } from '@crew/contracts';
 import { AuditService } from '../../platform/audit/audit.service';
+import { AuthService } from '../auth/auth.service';
 import { AuthzService } from '../../platform/authz/authz.service';
 import { effectivePermissions } from '../../platform/authz/policy';
 import { requestContext } from '../../platform/context/request-context';
@@ -30,6 +31,7 @@ export class MobileAppService {
     private readonly authz: AuthzService,
     private readonly entitlements: EntitlementsService,
     private readonly mailer: MailerService,
+    private readonly auth: AuthService,
   ) {}
 
   /** The app for the signed-in person: both layers applied. The phone asks for this on start, on return and every minute. */
@@ -101,6 +103,8 @@ export class MobileAppService {
 
   async publish(input: MobileAppPublishInput) {
     const actor = requestContext.tenantActor();
+    // Publishing changes every phone in the company: the person confirms with their own password (4 December 2026).
+    await this.auth.checkOwnPassword(input.password, { what: 'publish', failedAction: 'mobile_app.publish_password_failed', nothing: 'Nothing was published.' });
     const out = await this.db.tenant(async (tx) => {
       const row = await tx.collection('mobile_app_configs').findOne({ key: 'workspace' });
       if (!row?.draft) throw Errors.conflict('no_draft', 'There is nothing to publish: save your changes as a draft first.');
@@ -121,8 +125,9 @@ export class MobileAppService {
   }
 
   /** Restores an old version: it is published again as a new version (the history keeps both). */
-  async restore(version: number, note: string) {
+  async restore(version: number, note: string, password: string) {
     const actor = requestContext.tenantActor();
+    await this.auth.checkOwnPassword(password, { what: 'restore', failedAction: 'mobile_app.publish_password_failed', nothing: 'Nothing was published.' });
     const out = await this.db.tenant(async (tx) => {
       const old = await tx.collection('mobile_app_config_versions').findOne({ version });
       if (!old) throw Errors.notFound('Configuration version');

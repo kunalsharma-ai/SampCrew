@@ -11,7 +11,7 @@ import { useAppearanceTheme } from '../lib/appearance';
  * Search and the notification bell in the header of every main screen (Kunal, 4 December 2026: "do not give me search
  * and bell icon in screen, I want this in header"). The bell shows the unread count and rings when a new one arrives.
  */
-export function HeaderActions() {
+export function HeaderActions({ colours = false, search = true }: { /** The palette button that opens App colours. */ colours?: boolean; /** Search and the bell. */ search?: boolean } = {}) {
   const t = useAppearanceTheme();
   const router = useRouter();
   const { has } = useMobileApp();
@@ -29,12 +29,17 @@ export function HeaderActions() {
   const btn = { width: 38, height: 38, borderRadius: 19, alignItems: 'center' as const, justifyContent: 'center' as const };
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-      {has('home.search') && (
+      {search && has('home.search') && (
         <Pressable testID="home-search" accessibilityRole="button" accessibilityLabel="Search" onPress={() => router.push('/search' as never)} hitSlop={4} style={({ pressed }) => [btn, { backgroundColor: pressed ? t.border : 'transparent' }]}>
-          <Ionicons name="search" size={22} color={t.fg} />
+          <View aria-hidden><Ionicons name="search" size={22} color={t.fg} /></View>
         </Pressable>
       )}
-      {has('notifications') && (
+      {colours && (
+        <Pressable testID="theme-open" accessibilityRole="button" accessibilityLabel="App colours" onPress={() => router.push('/colours' as never)} hitSlop={4} style={({ pressed }) => [btn, { backgroundColor: pressed ? t.border : 'transparent' }]}>
+          <View aria-hidden><Ionicons name="color-palette" size={22} color={t.accent} /></View>
+        </Pressable>
+      )}
+      {search && has('notifications') && (
         <Pressable
           testID="home-bell"
           accessibilityRole="button"
@@ -43,7 +48,8 @@ export function HeaderActions() {
           hitSlop={4}
           style={({ pressed }) => [btn, { backgroundColor: pressed ? t.border : 'transparent' }]}
         >
-          <Animated.View style={{ transform: [{ rotate: swing }] }}>
+          {/* The glyph is decoration (the button carries the words), so the count badge may sit on its corner. */}
+          <Animated.View aria-hidden style={{ transform: [{ rotate: swing }] }}>
             <Ionicons name={notifications ? 'notifications' : 'notifications-outline'} size={22} color={t.fg} />
           </Animated.View>
           {notifications > 0 && (
