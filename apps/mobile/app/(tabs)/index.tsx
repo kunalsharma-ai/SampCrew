@@ -89,8 +89,17 @@ export default function Home() {
   });
   // A punch from another device (the Web Portal, a biometric) or an HR change shows here at once (live stream).
   useEffect(() => {
-    const stops = ['attendance.changed', 'announcements.changed', 'approvals.changed'].map((k) => onLive(k, () => void reload()));
-    return () => stops.forEach((f) => f());
+    // A short wait lets the change that caused the event finish on the server before Home reads it again.
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const later = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => void reload(), 700);
+    };
+    const stops = ['attendance.changed', 'announcements.changed', 'approvals.changed'].map((k) => onLive(k, later));
+    return () => {
+      stops.forEach((f) => f());
+      if (timer) clearTimeout(timer);
+    };
   }, [reload]);
 
   const firstName = (me ? dashboardName(me) : '');
@@ -329,18 +338,17 @@ function Greeting({ hello, name, fullName, workspace, level, line }: { hello: st
     <Rise testID="home-hero" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 2 }}>
       <Avatar name={fullName || name || '?'} size={small ? 44 : 50} />
       <View style={{ flex: 1, minWidth: 0 }}>
+        {workspace ? <Text size={11} weight="800" numberOfLines={1} style={{ color: t.accent, letterSpacing: 1.1, textTransform: 'uppercase' }}>{workspace}</Text> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Text size={13} weight="700" style={{ color: t.accent }} numberOfLines={1}>{hello}</Text>
-          <Wave size={16} />
+          <Text accessibilityRole="header" size={small ? 19 : 22} weight="900" numberOfLines={2} style={{ letterSpacing: -0.4, flexShrink: 1 }}>{name ? `${hello}, ${name}` : hello}</Text>
+          <Wave size={small ? 18 : 20} />
         </View>
-        <Text accessibilityRole="header" size={small ? 21 : 24} weight="900" numberOfLines={1} style={{ letterSpacing: -0.5 }}>{name ? `${name}` : 'Welcome'}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 2 }}>
           {level ? (
             <View style={{ borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: alpha(t.accent, 0.12) }}>
               <Text size={11} weight="700" style={{ color: t.accent }} numberOfLines={1}>{level}</Text>
             </View>
           ) : null}
-          {workspace ? <Text size={12} muted numberOfLines={1} style={{ flexShrink: 1 }}>{workspace}</Text> : null}
         </View>
         {line ? <Text size={12.5} muted numberOfLines={2} style={{ marginTop: 2 }}>{line}</Text> : null}
       </View>

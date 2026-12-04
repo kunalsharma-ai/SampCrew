@@ -186,11 +186,13 @@ export class Api {
   /** Forget cached answers (after a change, or on sign-out). */
   forget() {
     this.cache.clear();
+    // A GET already on its way may have been answered from before the change: later asks start a fresh one.
+    this.inflight.clear();
     lastChange.at = Date.now();
   }
   post<T>(path: string, body: unknown = {}, idempotencyKey?: string) {
     this.forget();
-    return this.request<T>('POST', path, body, idempotencyKey);
+    return this.request<T>('POST', path, body, idempotencyKey).finally(() => this.forget());
   }
   put<T>(path: string, body: unknown) {
     this.forget();
