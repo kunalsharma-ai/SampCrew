@@ -313,11 +313,13 @@ export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService
       const date = (f: string) => {
         if (!v[f]) return undefined;
         const d = parseSheetDate(v[f]!);
-        // The joining date is needed to add someone; another date that cannot be read is left out.
+        // A joining date given but unreadable stops the row (a wrong date would be kept); another date is left out.
+        // Issue #147: an empty joining date is fine, the person joins today.
         if (!d) (f === 'dateOfJoining' ? err : warn)(f, `${v[f]} is not a date${f === 'dateOfJoining' ? '' : ': left out'}`, 'Use 2021-04-05 or 05/04/2021 (day first)');
         return d ?? undefined;
       };
-      const dateOfJoining = date('dateOfJoining');
+      // Issue #147: the date of joining is not needed to add someone; without one they join today.
+      const dateOfJoining = date('dateOfJoining') ?? (updating ? undefined : today());
       let dateOfBirth = date('dateOfBirth');
       // A date of birth that cannot be right (after joining, or more than 100 years ago) is left out.
       if (dateOfBirth && dateOfJoining) {
@@ -326,9 +328,8 @@ export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService
       }
       const confirmationDate = date('confirmationDate');
       const salaryFrom = date('salaryEffectiveFrom');
-      if (!updating && !v.dateOfJoining) err('dateOfJoining', 'Enter the date of joining');
       if (dateOfJoining && dateOfJoining > today() && !updating) warn('dateOfJoining', 'The joining date is in the future: they are added as pre-boarding');
-      if (updating && dateOfJoining && job && job.date_of_joining !== dateOfJoining) warn('dateOfJoining', `The joining date in SampCrew (${job.date_of_joining}) is kept`);
+      if (updating && v.dateOfJoining && dateOfJoining && job && job.date_of_joining !== dateOfJoining) warn('dateOfJoining', `The joining date in SampCrew (${job.date_of_joining}) is kept`);
       const choice = <T extends string>(f: string, list: readonly T[]) => {
         if (!v[f]) return undefined;
         const hit = sheetChoice(v[f]!, list, (CHOICE_ALIASES[f] ?? {}) as Record<string, T>);

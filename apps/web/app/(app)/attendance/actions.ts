@@ -203,3 +203,10 @@ export async function saveWeeklyOffAction(body: { scope: 'company' | 'hr_workspa
   refresh('/attendance/weekly-off', '/holidays', '/');
   return r;
 }
+
+/** Issue #145: one person's own weekly off from a date (offDays null: follow the default again). */
+export async function savePersonWeeklyOffAction(employeeId: string, body: { offDays: number[] | null; effectiveFrom: string; note?: string }) {
+  const r = await act(() => api<{ description: string; followsDefault: boolean }>(`/attendance/weekly-off/people/${employeeId}`, { method: 'PUT', body }), 'Weekly off saved. Their attendance follows it from the start date.');
+  refresh(`/employees/${employeeId}`, '/holidays', '/');
+  return r;
+}

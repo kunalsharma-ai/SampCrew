@@ -67,20 +67,20 @@ export function HeaderPunch() {
   const busy = Boolean(saving);
   return (
     <div className="relative mr-1 flex items-center gap-1.5" data-testid="header-punch" data-phase={phase} data-saving={busy ? 'true' : 'false'}>
-      {label && <span className={cn('hidden whitespace-nowrap text-[0.75rem] font-medium lg:inline', phase === 'working' ? 'text-success' : 'text-ember')}>{label}</span>}
+      {label && <span className={cn('hidden whitespace-nowrap text-[0.75rem] font-medium @7xl:inline', phase === 'working' ? 'text-success' : 'text-ember')}>{label}</span>}
       {breaks.length > 0 && (
-        <span className="hidden items-center gap-1 rounded-full bg-ember/12 px-2 py-0.5 text-[0.75rem] font-bold text-ember md:inline-flex" title={`${breaksSentence(breaks)}, ${hm(breakMinutes(breaks))} in total`} data-testid="header-breaks">
+        <span className="hidden items-center gap-1 rounded-full bg-ember/12 px-2 py-0.5 text-[0.75rem] font-bold text-ember @5xl:inline-flex" title={`${breaksSentence(breaks)}, ${hm(breakMinutes(breaks))} in total`} data-testid="header-breaks">
           <Coffee className="size-3.5" aria-hidden />{breaks.length}<span className="sr-only"> breaks today</span>
         </span>
       )}
       {phase === 'working' && (
         <>
-          <Button size="sm" variant="secondary" disabled={busy} onClick={() => punch('out', BREAK_NOTE, 'Break started')} data-testid="header-start-break" title="Start a break"><Coffee className="size-4" /><span className="hidden sm:inline">Break</span></Button>
-          <Button size="sm" disabled={busy} onClick={() => punch('out', undefined, 'Checked out')} data-testid="header-check-out"><LogOut className="size-4" /><span className="hidden sm:inline">Check out</span></Button>
+          <Button size="sm" variant="secondary" disabled={busy} onClick={() => punch('out', BREAK_NOTE, 'Break started')} data-testid="header-start-break" title="Start a break"><Coffee className="size-4" /><span className="hidden @4xl:inline">Break</span></Button>
+          <Button size="sm" disabled={busy} onClick={() => punch('out', undefined, 'Checked out')} data-testid="header-check-out"><LogOut className="size-4" /><span className="hidden @4xl:inline">Check out</span></Button>
         </>
       )}
-      {phase === 'on_break' && <Button size="sm" disabled={busy} onClick={() => punch('in', 'Back from break', 'Break ended')} data-testid="header-end-break"><TimerReset className="size-4" /><span className="hidden sm:inline">End break</span></Button>}
-      {(phase === 'not_in' || phase === 'done') && <Button size="sm" disabled={busy} onClick={() => punch('in', undefined, 'Checked in')} data-testid="header-check-in"><LogIn className="size-4" /><span className="hidden sm:inline">{phase === 'done' ? 'Check in again' : 'Check in'}</span></Button>}
+      {phase === 'on_break' && <Button size="sm" disabled={busy} onClick={() => punch('in', 'Back from break', 'Break ended')} data-testid="header-end-break"><TimerReset className="size-4" /><span className="hidden @4xl:inline">End break</span></Button>}
+      {(phase === 'not_in' || phase === 'done') && <Button size="sm" disabled={busy} onClick={() => punch('in', undefined, 'Checked in')} data-testid="header-check-in"><LogIn className="size-4" /><span className="hidden @4xl:inline">{phase === 'done' ? 'Check in again' : 'Check in'}</span></Button>}
       {message && (
         <span role="status" className={cn('absolute right-0 top-full z-40 mt-2 w-max max-w-xs rounded-lg border px-3 py-2 text-[0.75rem] shadow-card', message.tone === 'ok' ? 'border-success/40 bg-surface text-success' : 'border-danger/40 bg-surface text-danger')} data-testid="header-punch-message">
           {message.text}

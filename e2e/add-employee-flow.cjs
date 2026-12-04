@@ -163,13 +163,11 @@ async function signIn(b, email) {
     await d.getByTestId('work-week').locator('label', { hasText: 'Hybrid' }).click();
     expect(await d.locator('input[name=arrangement][value=hybrid]').isChecked(), 'hybrid was not chosen');
     await d.getByTestId('home-days').getByRole('button', { name: 'Wed' }).click();
-    // Weekly off (WO) switches for Saturday and Sunday (3 December 2026): flip Saturday from the company setting.
-    const satSwitch = d.getByTestId('weekly-off-6');
-    const satWasOff = (await satSwitch.getAttribute('aria-checked')) === 'true';
-    await satSwitch.click();
-    expect((await satSwitch.getAttribute('aria-checked')) === String(!satWasOff), 'the Saturday weekly off switch did not change');
-    expect((await d.getByTestId('working-days').getByRole('button', { name: 'Sat' }).getAttribute('aria-pressed')) === String(satWasOff), 'the Sat working-day chip did not follow the switch');
-    expect((await d.getByTestId('weekly-off-0').getAttribute('aria-checked')) === 'true', 'Sunday should stay a weekly off');
+    // Issue #145: weekly offs are not set on Add Employee any more (Holiday calendar > Weekly off, and the profile).
+    expect((await d.getByTestId('weekly-off-switches').count()) === 0, 'Add Employee still has the weekly off switches');
+    await d.getByTestId('hire-weekly-off-note').getByRole('link', { name: 'Holiday calendar' }).waitFor();
+    // Issue #147: workspace access is not asked either; it is given later from the profile.
+    expect((await d.getByTestId('hire-access').count()) === 0, 'Add Employee still asks for workspace access');
     expect(await d.locator('input[name=loginMode][value=welcome]').isChecked(), 'the invitation is not the default');
     await save(hr, '05-attendance-access', { el: d });
     await next('Review');
@@ -205,9 +203,10 @@ async function signIn(b, email) {
     expect(mails.every((m) => (m.html_body ? m.html_body.includes(work) && /temporary password/i.test(m.text_body) : /^\[Removed after sending/.test(m.text_body))), 'the welcome email must give the sign-in name and the temporary password');
     ok(`added with all seven sections${docs ? ' and documents ticked' : ''}; the welcome email went to the work and personal email`);
     const rules = await db.collection('work_schedule_rules').find({ ...t, employee_ids: e._id, removed_at: null }).toArray();
-    const sat = satWasOff ? rules.find((r) => r.day_type === 'working') : rules.find((r) => r.day_type === 'weekly_off');
-    expect(sat && sat.weekdays.includes(6), `Saturday ${satWasOff ? 'working' : 'weekly off'} was not saved: ${JSON.stringify(rules.map((r) => [r.day_type, r.weekdays]))}`);
-    ok(`Saturday switched to ${satWasOff ? 'a working day' : 'a weekly off (WO)'} at hire is saved for the person`);
+    // Issue #145: no weekly off is set at hire (only the hybrid home days); the person follows the default weekly off.
+    expect(!rules.some((r) => r.day_type === 'weekly_off' || r.day_type === 'working'), `a weekly off was set at hire: ${JSON.stringify(rules.map((r) => [r.day_type, r.weekdays]))}`);
+    expect(rules.some((r) => r.day_type === 'wfh' && r.weekdays.includes(3)), 'the Wednesday work from home day was not saved');
+    ok('no weekly off set at hire (it follows the Holiday calendar); the hybrid home day is saved');
 
     expect((e.role_tags ?? []).some((x) => x.label === 'Director'), `special tag not saved: ${JSON.stringify(e.role_tags)}`);
     // Once the company has started its hierarchy, a new person gets a box in it by themselves.

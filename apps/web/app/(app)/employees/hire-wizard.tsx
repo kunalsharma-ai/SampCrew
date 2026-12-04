@@ -9,8 +9,6 @@ import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import type { Department, Designation, Employee, LegalEntity, Location, OnboardingTemplate } from '@/lib/types';
-import type { SetAccessRequest } from '@crew/contracts';
-import { AccessEditor, accessBody, LEVEL_OPTIONS } from '@/components/access-editor';
 import { FieldInput } from '@/components/custom-fields-card';
 import { DocumentPicker, type PickedDocuments } from '../onboarding-documents/document-picker';
 import type { AssignOptions } from '../onboarding-documents/types';
@@ -142,7 +140,6 @@ export function HireWizard(p: Props) {
     payDayFrom: (p.salary ?? DEFAULT_COMPENSATION_SETTINGS).payDayFrom, payDayTo: (p.salary ?? DEFAULT_COMPENSATION_SETTINGS).payDayTo, arrangement: 'office',
   });
   const [v, setV] = useState<DraftData>(blank);
-  const [access, setAccess] = useState<SetAccessRequest>({ level: 'employee' });
   const [step, setStep] = useState(0);
   const [reached, setReached] = useState(0);
   const [draftId, setDraftId] = useState<string | null>(null);
@@ -225,7 +222,7 @@ export function HireWizard(p: Props) {
   const info = (k: EmployeeFormFieldKey) => { const r = rules.get(k); return r?.info ? { title: r.label, what: r.info } : undefined; };
   const ord = (k: EmployeeFormFieldKey) => ({ order: (rules.get(k) as { order?: number | null } | undefined)?.order ?? 0 });
   // Custom employee fields (Form management): their values go with the hire and are checked like on the profile.
-  const extraFields = useMemo(() => (p.hireFields ?? []).filter((f) => f.enabled && !f.archivedAt && f.type !== 'file'), [p.hireFields]);
+  const extraFields = useMemo(() => (p.hireFields ?? []).filter((f) => f.enabled && !f.archivedAt && f.type !== 'file' && f.showOnAdd !== false), [p.hireFields]);
   const extraValues: Record<string, unknown> = (() => { try { return JSON.parse(str(v.customFields) || '{}') as Record<string, unknown>; } catch { return {}; } })();
   const setExtra = (key: string, val: unknown) => { set('customFields', JSON.stringify({ ...extraValues, [key]: val })); setErrors((e) => (e[`customFields.${key}`] ? { ...e, [`customFields.${key}`]: '' } : e)); };
   const set = (k: string, val: DraftData[string]) => {
@@ -445,7 +442,6 @@ export function HireWizard(p: Props) {
     }
     const employee: Record<string, unknown> = { form: 'add_employee', loginMode: 'none', probationMonths: Number(v.probationMonths ?? 6) };
     if (loginMode === 'welcome') employee.invitation = { deliverTo };
-    if (loginMode !== 'none' && access.level !== 'employee') employee.access = accessBody(access);
     const addr = { country: str(v.country).trim(), state: str(v.state).trim(), city: str(v.city).trim(), line1: str(v.address).trim() };
     if (Object.values(addr).some(Boolean)) employee.address = Object.fromEntries(Object.entries(addr).filter(([, x]) => x));
     // Department, reporting manager and HR manager: the one on the list when the name is theirs, otherwise as typed.
@@ -1032,16 +1028,9 @@ export function HireWizard(p: Props) {
               })}
               {errors.workEmail && <p className="text-xs text-danger sm:col-span-2">{errors.workEmail} <button type="button" className="text-accent hover:underline" onClick={() => setStep(0)}>Add it</button></p>}
             </fieldset>
-            {p.accessChoice && loginMode !== 'none' ? (
-              <div className="rounded-lg border border-border p-4 sm:col-span-2" data-testid="hire-access">
-                <AccessEditor value={access} onChange={setAccess} canGiveSuper={p.accessChoice.canGiveSuper} hrWorkspaces={p.accessChoice.hrWorkspaces} entities={p.entities} departments={p.departments} />
-              </div>
-            ) : (
-              <p className="text-xs text-fg-muted sm:col-span-2">{loginMode === 'none' ? 'Workspace access comes with a login. Without one, they are an employee record only.' : 'Their login gets Employee Workspace access. A Super Workspace person can give more under Logins & access.'}</p>
-            )}
-            {loginMode !== 'none' && access.level === 'employee' && (
-              <p className="text-xs text-fg-muted sm:col-span-2" data-testid="hire-basics-note">Their login gets the Employee Workspace basics (attendance, leave, requests, payslips and the rest). Only the Super Workspace can give more, under Workspaces.</p>
-            )}
+            {/* Issue #147 (4 December 2026, Kunal): workspace access is not asked here. The login gets Employee Workspace
+                access; more is given later from the profile (Logins & access). */}
+            <p className="text-xs text-fg-muted sm:col-span-2" data-testid="hire-access-later">{loginMode === 'none' ? 'Workspace access comes with a login. Without one, they are an employee record only.' : 'Their login gets Employee Workspace access (attendance, leave, requests, payslips and the rest). Give more later from their profile, under Logins & access.'}</p>
             {extraBlock('Attendance & access')}
           </>
         )}
@@ -1081,7 +1070,6 @@ export function HireWizard(p: Props) {
               ['Timing', p.canAttendance ? (shift ? `${shift.name}: ${timingLabel(shift)}` : 'Location default') : null],
               ['Works', `${WORK_ARRANGEMENT_LABEL[arrangement]}${workingDays.length ? `, ${weekdaysLabel(workingDays)}` : ''}${arrangement === 'hybrid' && homeDays.length ? ` (home on ${weekdaysLabel(homeDays)})` : ''}`],
               ['Machine enrolment', enrolments.filter((x) => x.deviceUserId.trim()).map((x) => x.deviceUserId.trim()).join(', ') || null],
-              ['Workspace access', loginMode !== 'none' ? (LEVEL_OPTIONS.find((l) => l.value === access.level)?.label ?? 'Employee Workspace') : null],
               ['SampCrew login', loginMode === 'welcome' ? `Invitation with a temporary password, sign-in ${str(v.workEmail) || '(work email)'}` : 'Not invited yet'],
             ]} />
             {p.offerTemplates && p.offerTemplates.length > 0 && (

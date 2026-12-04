@@ -136,7 +136,8 @@ export const createEmployeeInput = placementInput
     phone: phone.optional(),
     dateOfBirth: isoDate.optional(),
     gender: z.enum(GENDERS).optional(),
-    dateOfJoining: isoDate,
+    /** Issue #147: optional; a person added without one joins today (HR changes it on the profile later). */
+    dateOfJoining: isoDate.default(() => new Date().toISOString().slice(0, 10)),
     probationMonths: z.number().int().min(0).max(24).default(6),
     /** Instantiate this onboarding checklist (defaults to the workspace's default template). Null skips onboarding. */
     onboardingTemplateId: z.uuid().nullable().optional(),

@@ -136,8 +136,9 @@ export function WorkspaceSwitcher({ modes, current, pending, onSwitch, name, pho
             ) : (
               <Icon className={cn('size-4 shrink-0 transition-transform duration-300', on && 'scale-110')} aria-hidden />
             )}
-            {/* Small phones show icons only (the chosen one with the person's avatar), larger phones the chosen name, wider screens every name. */}
-            <span className={cn('whitespace-nowrap', on ? 'hidden min-[420px]:inline' : 'hidden md:inline')}>{m.label}</span>
+            {/* Small phones show icons only (the chosen one with the person's avatar), larger phones the chosen name, and a top
+                bar with room (a container query on the header, 4 December 2026) every name. */}
+            <span className={cn('whitespace-nowrap', on ? 'hidden min-[420px]:inline' : 'hidden @7xl:inline')}>{m.label}</span>
           </button>
         );
       })}

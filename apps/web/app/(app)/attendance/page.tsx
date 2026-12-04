@@ -202,7 +202,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
             { label: 'One day', href: '/attendance/team', icon: 'users-round', permission: 'attendance:read' },
             { label: 'Missing punches', href: '/attendance/team?status=missing_punch', icon: 'clock', permission: 'attendance:read' },
             { label: 'Late coming & penalties', href: '/attendance/late', icon: 'alarm-clock', permission: 'attendance:approve' },
-            { label: 'Weekly off', href: '/attendance/weekly-off', icon: 'calendar-off', permission: 'attendance:read' },
+            { label: 'Weekly off', href: '/holidays?tab=weekly-off', icon: 'calendar-off', permission: 'attendance:read' },
             { label: 'Work schedule & holidays', href: '/attendance/schedule', icon: 'calendar', permission: 'shifts:manage' },
             { label: 'Shifts', href: '/shifts', icon: 'calendar-clock', permission: 'shifts:read', feature: 'shift_scheduling' },
             { label: 'Attendance settings', href: '/settings/attendance', icon: 'timer', permission: 'attendance:configure' },

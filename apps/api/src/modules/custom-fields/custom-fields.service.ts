@@ -101,7 +101,7 @@ export function definitionView(d: Doc): CustomFieldDefinition {
     id: d.id, entity: d.entity, key: d.key, label: d.label, type: d.type, helpText: d.help_text ?? null, required: !!d.required, defaultValue: d.default_value ?? null,
     options: d.options ?? [], position: d.position ?? 0, section: d.section ?? null, enabled: !!d.enabled, archivedAt: d.archived_at ? new Date(d.archived_at).toISOString() : null,
     viewRoles: d.view_roles ?? [], editRoles: d.edit_roles ?? [], employeeEditable: !!d.employee_editable, config: d.config ?? {},
-    searchable: !!d.searchable, importable: d.importable !== false,
+    searchable: !!d.searchable, importable: d.importable !== false, showOnAdd: d.show_on_add !== false,
   };
 }
 
@@ -223,7 +223,7 @@ export class CustomFieldsService {
         entity: input.entity, key, label: input.label, type: input.type, help_text: input.helpText ?? null, required: input.required, default_value: defaultValue,
         options: ownOptions, position, section: input.section ?? null, enabled: input.enabled,
         view_roles: asLevels(input.viewRoles), edit_roles: asLevels(input.editRoles), employee_editable: input.employeeEditable, config: input.config,
-        searchable: input.searchable, importable: input.importable,
+        searchable: input.searchable, importable: input.importable, show_on_add: input.showOnAdd !== false,
         created_by_membership_id: actorMembership(), updated_by_membership_id: actorMembership(),
       });
       await this.audit.record(tx, { action: 'custom_field.created', resourceType: 'custom_field', resourceId: row.id, changes: { after: definitionView(row) }, ...(via ? { metadata: { via } } : {}) });
@@ -263,6 +263,7 @@ export class CustomFieldsService {
       if (input.employeeEditable !== undefined) set.employee_editable = input.employeeEditable;
       if (input.searchable !== undefined) set.searchable = input.searchable;
       if (input.importable !== undefined) set.importable = input.importable;
+      if (input.showOnAdd !== undefined) set.show_on_add = input.showOnAdd;
       if (input.config !== undefined) set.config = input.config;
       if (config.masterList && !OPTION_TYPES.includes(type)) throw Errors.validation([{ path: 'config.masterList', message: 'Only dropdown, radio and multi-select fields take their options from a list' }]);
       set.options = OPTION_TYPES.includes(type) && !config.masterList ? options : [];
@@ -414,7 +415,8 @@ export class CustomFieldsService {
       // Required fields the member can fill in must not end up empty.
       // An employee import adds people without a required field and shows it as missing (skipRequired).
       for (const d of defs) {
-        if (opts.skipRequired || !d.required || !this.editable(d, a)) continue;
+        // Issue #147: a field kept off Add Employee is filled in later on the profile, so adding a person never needs it.
+        if (opts.skipRequired || !d.required || !this.editable(d, a) || (opts.creating && d.show_on_add === false)) continue;
         const w = writes.find((x) => x.d.id === d.id);
         const now = w ? w.value : existing.get(d.id)?.value ?? (opts.creating ? d.default_value : undefined);
         if ((now === undefined || now === null || now === '' || now === false || (Array.isArray(now) && !now.length)) && (opts.creating || w || values[d.key] !== undefined || existing.has(d.id) === false)) {

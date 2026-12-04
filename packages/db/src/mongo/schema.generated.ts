@@ -9978,6 +9978,8 @@ export const TABLES: Record<string, TableSpec> = {
       // Found by the search box of the record's list.
       searchable: {"default": false, "required": true, "type": "bool"},
       section: {"type": "string"},
+      // Employee fields (issue #147): asked on Add Employee and in the import template. false: filled in on the profile only; missing: true.
+      show_on_add: {"type": "bool"},
       tenant_id: {"required": true, "type": "uuid"},
       type: {"enum": ["short_text", "long_text", "number", "date", "datetime", "dropdown", "multi_select", "radio", "checkbox", "email", "phone", "file", "currency", "url", "decimal", "searchable_dropdown", "yes_no"], "required": true, "type": "string"},
       // Candidate CRM fields made by one HR Workspace are its own (used only on its candidates); null: company-wide.

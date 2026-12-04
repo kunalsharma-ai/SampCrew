@@ -64,6 +64,8 @@ export interface CustomFieldDefinition {
   searchable: boolean;
   /** Offered as a target when importing a spreadsheet. */
   importable: boolean;
+  /** Employee fields (issue #147): asked on Add Employee and in the import template. Off: filled in later on the profile only, and never required when a person is added. */
+  showOnAdd: boolean;
   config: { min?: number; max?: number; minLength?: number; maxLength?: number; currency?: string; decimals?: number; masterList?: string; pattern?: string; patternMessage?: string; placeholder?: string; flags?: string[]; description?: string };
 }
 
@@ -89,6 +91,8 @@ const definitionBase = z.object({
   employeeEditable: z.boolean().default(false),
   searchable: z.boolean().default(false),
   importable: z.boolean().default(true),
+  /** Issue #147: no default here, so a partial update that leaves it out keeps what is saved (true when never set). */
+  showOnAdd: z.boolean().optional(),
   config: z.object({
     min: z.number().finite().optional(),
     max: z.number().finite().optional(),

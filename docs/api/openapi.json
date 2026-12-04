@@ -8047,6 +8047,7 @@
                     ]
                   },
                   "dateOfJoining": {
+                    "default": "2026-12-04",
                     "type": "string",
                     "format": "date",
                     "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
@@ -8577,8 +8578,7 @@
                 },
                 "required": [
                   "legalEntityId",
-                  "firstName",
-                  "dateOfJoining"
+                  "firstName"
                 ]
               }
             }
@@ -15623,6 +15623,9 @@
                     "default": true,
                     "type": "boolean"
                   },
+                  "showOnAdd": {
+                    "type": "boolean"
+                  },
                   "config": {
                     "default": {},
                     "type": "object",
@@ -15977,6 +15980,9 @@
                   },
                   "importable": {
                     "default": true,
+                    "type": "boolean"
+                  },
+                  "showOnAdd": {
                     "type": "boolean"
                   },
                   "config": {
@@ -59947,7 +59953,7 @@
         "tags": [
           "AttendanceCalendar"
         ],
-        "summary": "The company weekly off and each HR Workspace's, with history and what you may change",
+        "summary": "The company weekly off and each HR Workspace's, with history and what you may change (people=1: also the people with their own weekly off)",
         "operationId": "AttendanceCalendar_weeklyOffView",
         "security": [
           {
@@ -60048,6 +60054,153 @@
                 "required": [
                   "scope",
                   "days",
+                  "effectiveFrom"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/attendance/weekly-off/mine": {
+      "get": {
+        "tags": [
+          "AttendanceCalendar"
+        ],
+        "summary": "Your own weekly off (view only): the default you follow and your own exception, if HR gave you one",
+        "operationId": "AttendanceCalendar_myWeeklyOff",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/attendance/weekly-off/people/{employeeId}": {
+      "get": {
+        "tags": [
+          "AttendanceCalendar"
+        ],
+        "summary": "One person's weekly off: the default they follow, their own exception and whether you may change it",
+        "operationId": "AttendanceCalendar_personWeeklyOff",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "employeeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "AttendanceCalendar"
+        ],
+        "summary": "Give one person their own weekly off from a date, or (offDays null) make them follow the default again",
+        "operationId": "AttendanceCalendar_savePersonWeeklyOff",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "employeeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "offDays": {
+                    "anyOf": [
+                      {
+                        "maxItems": 6,
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 6
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "effectiveFrom": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "offDays",
                   "effectiveFrom"
                 ],
                 "additionalProperties": false

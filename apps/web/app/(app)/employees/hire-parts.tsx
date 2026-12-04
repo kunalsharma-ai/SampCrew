@@ -1,10 +1,10 @@
 'use client';
 import {
   COMPENSATION_KIND_HELP, COMPENSATION_KIND_LABEL, COMPENSATION_KINDS, compensationShare, compensationTotals, componentKeyFromLabel, componentRuleLabel, CURRENCY_SYMBOL, DEFAULT_COMPENSATION_COMPONENTS, INVITE_DELIVERY,
-  INVITE_DELIVERY_LABEL, MONEY_TEXT, fromMinor, moneyLabel, ordinal, payWindowLabel, suggestBreakup, toggleWeeklyOff, toMinor, WEEKDAY_NAMES, WEEKDAY_SHORT, WEEKEND_DAYS, WORK_ARRANGEMENT_LABEL, WORK_ARRANGEMENTS,
+  INVITE_DELIVERY_LABEL, MONEY_TEXT, fromMinor, moneyLabel, ordinal, payWindowLabel, suggestBreakup, toMinor, WEEKDAY_SHORT, WORK_ARRANGEMENT_LABEL, WORK_ARRANGEMENTS,
   type CompensationComponent, type CompensationKind, type CompensationLineInput, type InviteDelivery, type WorkArrangement,
 } from '@crew/contracts';
-import { Badge, Button, DatePicker, Field, Input, Select, Switch, cn } from '@crew/ui';
+import { Badge, Button, DatePicker, Field, Input, Select, cn } from '@crew/ui';
 import { Briefcase, Building2, Home, Laptop, Mail, Plus, Sparkles, Trash2, Wallet } from 'lucide-react';
 import { useState } from 'react';
 
@@ -155,8 +155,9 @@ const ARR_ICON: Record<WorkArrangement, typeof Building2> = { office: Building2,
 const ARR_HELP: Record<WorkArrangement, string> = { office: 'Works from the office every working day.', remote: 'Works from home every working day.', hybrid: 'Some days at the office, some from home.' };
 
 /**
- * Office, remote or hybrid, the working days, the Saturday / Sunday weekly off (WO) switches and (hybrid) the days from
- * home. `companyOff`: the weekdays the company gives off every week; until something is changed the person follows it.
+ * Office, remote or hybrid and (hybrid) the days from home. The weekly off is the company's (or their HR Workspace's),
+ * set on the Holiday calendar; one person's own is set on their profile (issue #145). `companyOff`: the weekdays the
+ * company gives off every week.
  */
 export function WorkWeekPicker(p: { arrangement: WorkArrangement; workingDays: number[]; homeDays: number[]; onChange: (v: { arrangement: WorkArrangement; workingDays: number[]; homeDays: number[] }) => void; error?: string; companyOff?: number[] | null; companyLabel?: string | null }) {
   const toggle = (list: number[], d: number) => (list.includes(d) ? list.filter((x) => x !== d) : [...list, d].sort((a, b) => a - b));
@@ -177,33 +178,11 @@ export function WorkWeekPicker(p: { arrangement: WorkArrangement; workingDays: n
           );
         })}
       </div>
-      <div>
-        <p className="mb-1.5 text-[0.8125rem] font-medium">Working days <span className="font-normal text-fg-subtle">{p.workingDays.length ? '' : `(follows the company weekly off${p.companyLabel ? `: ${p.companyLabel}` : ''} until you change a day)`}</span></p>
-        <div className="flex flex-wrap gap-1.5" data-testid="working-days">
-          {WEEKDAY_SHORT.map((label, d) => (
-            <button key={label} type="button" aria-pressed={working.includes(d)} onClick={() => p.onChange({ ...p, workingDays: toggleWeeklyOff(p.workingDays, d, working.includes(d), companyOff), homeDays: p.homeDays.filter((x) => x !== d || !working.includes(d)) })}
-              className={cn('h-9 w-12 rounded-lg border text-xs font-semibold transition-colors', working.includes(d) ? (p.workingDays.length ? 'border-accent bg-accent text-accent-fg' : 'border-accent/40 bg-accent/10 text-accent') : 'border-border text-fg-muted hover:bg-bg-subtle')}>{label}</button>
-          ))}
-        </div>
-      </div>
-      {/* Weekly off (WO) on Saturday and Sunday (3 December 2026): on, the day is marked WO in attendance by itself. */}
-      <div className="grid gap-2 rounded-xl border border-border p-3" data-testid="weekly-off-switches">
-        <p className="text-[0.8125rem] font-medium">Weekly off (WO)</p>
-        {WEEKEND_DAYS.map((d) => {
-          const off = !working.includes(d);
-          return (
-            <div key={d} className="flex items-center justify-between gap-3 text-[0.8125rem]">
-              <span>
-                <span className="block font-medium text-fg">{WEEKDAY_NAMES[d]}</span>
-                <span className="block text-xs text-fg-subtle">{off ? 'Weekly off: attendance is marked WO by itself.' : 'Working day: they check in as usual.'}{(off !== companyOff.includes(d)) ? ' Changed from the company setting.' : ''}</span>
-              </span>
-              <Switch checked={off} label={`${WEEKDAY_NAMES[d]} weekly off`} testId={`weekly-off-${d}`}
-                onChange={(next) => p.onChange({ ...p, workingDays: toggleWeeklyOff(p.workingDays, d, next, companyOff), homeDays: next ? p.homeDays.filter((x) => x !== d) : p.homeDays })} />
-            </div>
-          );
-        })}
-        {p.companyLabel && <p className="text-xs text-fg-subtle">Company weekly off: {p.companyLabel}.</p>}
-      </div>
+      {/* Issue #145 (4 December 2026, Kunal): weekly offs are set centrally on the Holiday calendar (company and HR
+          Workspace defaults) and one person's own from their profile, not on Add Employee. */}
+      <p className="rounded-xl border border-border bg-bg-subtle px-3 py-2 text-[0.8125rem] text-fg-muted" data-testid="hire-weekly-off-note">
+        Weekly off: {p.companyLabel ?? 'the company weekly off'}, as set on the <a href="/holidays?tab=weekly-off" target="_blank" rel="noreferrer" className="font-medium text-accent hover:underline">Holiday calendar</a>. To give this person a different weekly off, change it on their profile after adding them.
+      </p>
       {p.arrangement === 'hybrid' && (
         <div>
           <p className="mb-1.5 text-[0.8125rem] font-medium">Days from home</p>

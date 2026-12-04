@@ -137,6 +137,7 @@ function FieldDialog({ field, entity, formKey, roles, onClose, onSaved }: { fiel
   const [employeeEditable, setEmployeeEditable] = useState(field?.employeeEditable ?? false);
   const [searchable, setSearchable] = useState(field?.searchable ?? false);
   const [importable, setImportable] = useState(field?.importable ?? true);
+  const [showOnAdd, setShowOnAdd] = useState(field?.showOnAdd ?? true);
   const [masterList, setMasterList] = useState<string>(field?.config.masterList ?? '');
   const [error, setError] = useState<string | null>(null);
   const [fe, setFe] = useState<Record<string, string>>({});
@@ -159,7 +160,7 @@ function FieldDialog({ field, entity, formKey, roles, onClose, onSaved }: { fiel
         const config = Object.fromEntries(Object.entries({ min: numeric ? num('min') : undefined, max: numeric ? num('max') : undefined, maxLength: type === 'short_text' || type === 'long_text' ? num('maxLength') : undefined, currency: type === 'currency' && v('currency') ? v('currency').toUpperCase() : undefined, decimals: type === 'decimal' ? num('decimals') : undefined, masterList: hasOptions && masterList ? masterList : undefined, placeholder: v('placeholder') || undefined }).filter(([, x]) => x !== undefined));
         const rawDefault = v('defaultValue');
         const body: Record<string, unknown> = {
-          label: v('label'), type, helpText: v('helpText') || null, required, enabled, section: v('section') || null, viewRoles, editRoles, employeeEditable: entity === 'employee' && employeeEditable, searchable, importable, config,
+          label: v('label'), type, helpText: v('helpText') || null, required, enabled, section: v('section') || null, viewRoles, editRoles, employeeEditable: entity === 'employee' && employeeEditable, searchable, importable, ...(entity === 'employee' ? { showOnAdd } : {}), config,
           options: ownOptions ? options.filter((o) => o.label.trim()).map((o) => ({ ...o, value: o.value || o.label.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') })) : [],
           ...(rawDefault ? { defaultValue: numeric ? Number(rawDefault) : type === 'checkbox' ? rawDefault === 'true' : rawDefault } : { defaultValue: null }),
           ...(field ? {} : { entity, ...(v('key') ? { key: v('key') } : {}) }),
@@ -234,6 +235,7 @@ function FieldDialog({ field, entity, formKey, roles, onClose, onSaved }: { fiel
           <Checkbox label="Switched on" description="A switched-off field is hidden from forms; its values are kept." checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
           <Checkbox label="Searchable" description="Typing a value in the list's search box finds the record." checked={searchable} onChange={(e) => setSearchable(e.target.checked)} />
           <Checkbox label="Available during import" description="Offered as a column to fill in Data import and in its templates." checked={importable} onChange={(e) => setImportable(e.target.checked)} />
+          {entity === 'employee' && <Checkbox label="Ask on Add Employee" description="Shown when a person is added and in the employee import template. Off: filled in later on the profile, and never needed to add someone." checked={showOnAdd} onChange={(e) => setShowOnAdd(e.target.checked)} />}
           {entity === 'employee' && <Checkbox label="Employees fill it in themselves" description="They can change it on their own profile." checked={employeeEditable} onChange={(e) => setEmployeeEditable(e.target.checked)} />}
         </div>
         <RolePicker label="Who can see it" hint="Workspace access. None ticked: everyone who can see the record." roles={roles.filter((r) => r.key !== 'super_workspace')} picked={viewRoles} onToggle={(k) => toggle(viewRoles, setViewRoles, k)} />
