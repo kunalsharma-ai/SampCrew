@@ -4127,6 +4127,8 @@ export const TABLES: Record<string, TableSpec> = {
       username: {"required": true, "type": "citext"},
       documents: {"default": {"json": []}, "required": true, "type": "string[]"},
       sent_by_membership_id: {"type": "uuid"},
+      // The offer letter attached to this welcome email as a PDF (0600, 4 December 2026).
+      offer_letter_id: {"type": "uuid"},
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
     },
@@ -11754,6 +11756,10 @@ export const TABLES: Record<string, TableSpec> = {
       signatory_name: {"type": "string"},
       signatory_title: {"type": "string"},
       is_default: {"default": false, "required": true, "type": "bool"},
+      // 4 December 2026 (0600): clauses HR can tick for a letter [{title, body, on}], and the letterhead: a PDF page under
+      // every page, header and footer pictures (storage keys, size in mm, alignment), a footer line and page margins.
+      clauses: {"default": {"json": []}, "required": true, "type": "json"},
+      design: {"default": {"json": {}}, "required": true, "type": "json"},
       archived_at: {"type": "timestamp"},
       created_by: {"type": "uuid"},
       updated_by: {"type": "uuid"},
@@ -11789,6 +11795,11 @@ export const TABLES: Record<string, TableSpec> = {
       employee_id: {"type": "uuid"},
       hire_draft_id: {"type": "uuid"},
       finalized_at: {"type": "timestamp"},
+      // 4 December 2026 (0600): the salary breakdown [{label, kind, monthly}] and the letter's clauses [{title, body, on}];
+      // every email of the letter to the employee [{at, to, with_login, by, email_message_ids}].
+      salary: {"default": {"json": []}, "required": true, "type": "json"},
+      clauses: {"default": {"json": []}, "required": true, "type": "json"},
+      sends: {"default": {"json": []}, "required": true, "type": "json"},
       created_by: {"type": "uuid"},
       updated_by: {"type": "uuid"},
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},

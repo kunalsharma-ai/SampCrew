@@ -50,7 +50,7 @@ import { definitionView, withListOptions } from '../custom-fields/custom-fields.
 import { OnboardingDocumentsService } from '../document-center/onboarding-documents.service';
 import { checkEmployeeForm } from './employee-form';
 import { CompensationService } from './compensation.service';
-import { InvitationsService } from './invitations.service';
+import { InvitationsService, type OfferForEmail } from './invitations.service';
 import { routeSwitchedOff } from '../../platform/authz/authz.service';
 import { addressSection, type BulkInviteInput, type InviteDelivery, type InviteResult, matchPersonByName, scheduleEntriesFor, weekdaysLabel } from '@crew/contracts';
 import { hasPermission } from '../../platform/authz/policy';
@@ -898,7 +898,10 @@ export class EmployeesService {
       if (input.compensation) await this.compensation.setIn(tx, row.id, { ...input.compensation, effectiveFrom: input.compensation.effectiveFrom || input.dateOfJoining }, { atHire: true });
       if (input.schedule) await this.scheduleForHire(tx, row.id, input.schedule, input.dateOfJoining, `${input.firstName} ${input.lastName}`.trim());
       // The welcome email last, so it lists every document asked for above.
-      if (invitePassword && input.invitation) invitation = await this.invitations.queueWelcome(tx, row.id, input.invitation.deliverTo, invitePassword);
+      // An offer letter made on the Review step goes as a PDF attachment of the same email (4 December 2026).
+      if (invitePassword && input.invitation) {
+        invitation = await this.invitations.queueWelcome(tx, row.id, input.invitation.deliverTo, invitePassword, input.invitation.offerLetterId ? { offer: { offerLetterId: input.invitation.offerLetterId } } : {});
+      }
       // Hired straight into a permanent position: the leave rules' days on confirmation are credited now.
       if (!existing && status === 'active' && confirmedOn) await this.leave.creditOnConfirmation(tx, row.id, confirmedOn);
 
@@ -989,7 +992,7 @@ export class EmployeesService {
    * both. A person without a login gets one now; a person who has never signed in gets a fresh temporary password. Someone
    * who already signed in is not sent one: their password is their own (reset it from the profile instead).
    */
-  async invite(id: string, deliverTo: InviteDelivery, opts: { documentItemIds?: string[] } = {}): Promise<InviteResult> {
+  async invite(id: string, deliverTo: InviteDelivery, opts: { documentItemIds?: string[]; offer?: OfferForEmail } = {}): Promise<InviteResult> {
     const password = temporaryPasswordValue();
     const hash = await hashPassword(password);
     const out = await this.db.tenant(async (tx) => {
@@ -1020,7 +1023,7 @@ export class EmployeesService {
       // Documents asked for before the login existed now belong to it.
       const fresh = await this.load(tx, id);
       if (fresh.membershipId) await tx.collection('document_requests').update({ employee_id: id, assignee_membership_id: null, status: { $ne: 'cancelled' } }, { $set: { assignee_membership_id: fresh.membershipId } });
-      const invitation = await this.invitations.queueWelcome(tx, id, deliverTo, password);
+      const invitation = await this.invitations.queueWelcome(tx, id, deliverTo, password, opts.offer ? { offer: opts.offer } : {});
       return { employeeId: id, name: e.displayName, invitation };
     });
     const mailReady = await this.mailReady();

@@ -210,7 +210,11 @@ export const createEmployeeInput = placementInput
     /** Working days and office, remote or hybrid work (Attendance & access). */
     schedule: hireScheduleInput.optional(),
     /** Send the welcome email with a temporary password now: to the work email, the personal email or both. */
-    invitation: z.object({ deliverTo: z.enum(INVITE_DELIVERY) }).strict().optional(),
+    invitation: z.object({
+      deliverTo: z.enum(INVITE_DELIVERY),
+      // An offer letter made on the Review step, sent as a PDF attachment in the same welcome email (4 December 2026).
+      offerLetterId: z.uuid().optional(),
+    }).strict().optional(),
   })
   // Leave is not assigned by hand at registration (issue #89): it comes from the leave rules for the employment
   // status. Only someone already working here brings the balance they have today.
