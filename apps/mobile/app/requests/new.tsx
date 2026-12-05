@@ -27,7 +27,7 @@ function NewRequestBody() {
   const router = useRouter();
   const params = useLocalSearchParams<{ kind?: string; leave?: string; type?: string; duration?: string }>();
   const isLeave = params.leave === '1';
-  const { data: options, error: loadError } = useLoad(() => api.get<RequestOptionsLite>('/requests/options'), [api]);
+  const { data: options, error: loadError } = useLoad(() => api.get<RequestOptionsLite>('/requests/options'), [api], undefined, { live: false });
   const cat = options?.categories.find((c) => c.key === params.kind);
   const def = cat ? REQUEST_KIND_DEFS[cat.kind] : null;
   const today = localToday();

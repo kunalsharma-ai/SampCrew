@@ -32,7 +32,7 @@ const shown = (v: number | null | undefined) => (v === null || v === undefined ?
 function AppraisalScreenBody() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { api } = useSession();
-  const { data: a, error, reload } = useLoad(() => api.get<AppraisalDetail>(`/appraisals/${id}`), [api, id]);
+  const { data: a, error, reload } = useLoad(() => api.get<AppraisalDetail>(`/appraisals/${id}`), [api, id], undefined, { live: false });
   const [answers, setAnswers] = useState<AppraisalAnswers>({});
   const [finals, setFinals] = useState<Record<string, number | null>>({});
   const [finalPercent, setFinalPercent] = useState('');
