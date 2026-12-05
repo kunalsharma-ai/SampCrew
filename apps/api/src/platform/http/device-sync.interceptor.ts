@@ -55,8 +55,11 @@ export class DeviceSyncInterceptor implements NestInterceptor {
     if (!where) return;
     const route = (req.route?.path as string | undefined) ?? where.rest;
     const data = { area: where.area, method: req.method, route: route.replace(/^\/?api\/v1\//, ''), origin: actor.sessionId, client: actor.client ?? null, at: new Date().toISOString() };
-    void this.db
-      .tenant((tx) => tx.collection('live_events').insert({ tenant_id: tx.tenantId, membership_ids: [actor.membershipId], type: SYNC_EVENT, data }), { tenantId: actor.tenantId, userId: actor.userId })
+    // Outside the request's own context: a delete's Recently deleted batch must not count (or restore) this event.
+    const ctx = requestContext.get();
+    void requestContext
+      .run({ requestId: `${ctx?.requestId ?? 'request'}:sync`, actor }, () =>
+        this.db.tenant((tx) => tx.collection('live_events').insert({ tenant_id: tx.tenantId, membership_ids: [actor.membershipId], type: SYNC_EVENT, data }), { tenantId: actor.tenantId, userId: actor.userId }))
       .catch((err: Error) => this.logger.debug(`Device sync event not written: ${err.message}`));
   }
 }
