@@ -1,3 +1,4 @@
+import { SYNC_EVENT } from '../../platform/http/device-sync.interceptor';
 import { AllowWhenLocked, AllowWithoutMfa } from '../../platform/authz/decorators';
 import { Body, Controller, Get, HttpCode, Param, Post, Put, Query, Req, Res } from '@nestjs/common';
 import {
@@ -240,6 +241,10 @@ export class NotificationsController {
             if (out) send('notification', out);
           } else if (m.type === 'notifications.read') {
             send('notifications.read', { unread: await this.db.tenant((tx) => unreadCount(tx, actor.membershipId), scope) });
+          } else if (m.type === SYNC_EVENT) {
+            // Issue #157: the device that made the change already shows it (same session); every other one reloads.
+            const { origin, ...rest } = m.data;
+            send(m.type, { ...rest, self: origin === actor.sessionId });
           } else send(m.type, m.data);
         } catch {
           // A failed lookup skips one event; the browser refreshes its counts on the next one.

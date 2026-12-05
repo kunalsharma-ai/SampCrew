@@ -41,6 +41,9 @@ function LeaveBody() {
     }
   }
   const holidays = new Map((shown?.holidays ?? []).map((h) => [h.date, { name: h.name, optional: h.optional }]));
+  // Issue #156: the weekly off HR set (any weekdays, some weeks of the month, a person's own) comes as schedule days.
+  const offDates = new Set((shown?.schedule ?? []).filter((x) => x.kind === 'weekly_off' || x.kind === 'holiday').map((x) => x.date));
+  const workDates = new Set((shown?.schedule ?? []).filter((x) => x.kind === 'working').map((x) => x.date));
   const today = new Date().toISOString().slice(0, 10);
   const [msg, setMsg] = useState<{ tone: 'ok' | 'danger'; text: string } | null>(null);
 
@@ -75,10 +78,12 @@ function LeaveBody() {
           marks={marks}
           holidays={holidays}
           weeklyOffs={cal?.weeklyOffs ?? []}
+          offDates={offDates}
+          workDates={workDates}
           today={today}
           onSelect={(d) => {
             const h = holidays.get(d);
-            if (marks.has(d) || (h && !h.optional) || cal?.weeklyOffs.includes(new Date(`${d}T00:00:00Z`).getUTCDay())) return;
+            if (marks.has(d) || (h && !h.optional) || offDates.has(d) || (!workDates.has(d) && cal?.weeklyOffs.includes(new Date(`${d}T00:00:00Z`).getUTCDay()))) return;
             router.push(`/leave/new?date=${d}`);
           }}
         />

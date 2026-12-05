@@ -36,6 +36,7 @@
     "e2e:work-mode": "node e2e/work-mode-flow.cjs",
     "e2e:work-schedule": "node e2e/work-schedule-flow.cjs",
     "e2e:holiday-calendar": "node e2e/holiday-calendar-flow.cjs",
+    "e2e:device-sync": "node e2e/device-sync-flow.cjs",
     "e2e:attendance-calendar": "node e2e/attendance-calendar-flow.cjs",
     "e2e:attendance-reminders": "node e2e/attendance-reminders-flow.cjs",
     "e2e:form-management": "node e2e/form-management-flow.cjs",

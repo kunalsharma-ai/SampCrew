@@ -8,6 +8,7 @@ import { loadOptional, loadSession } from '@/lib/api';
 import { DeletePasswordProvider } from '@/components/delete-guard';
 import { MfaStepUpProvider } from '@/components/mfa-step-up';
 import { LiveProvider } from '@/components/live';
+import { DeviceSync } from '@/components/device-sync';
 import { IdleWatch } from '@/components/idle-watch';
 import { ServerClockStream } from '@/lib/server-clock';
 import { appearanceFromCookie } from '@/lib/appearance-cookie';
@@ -88,6 +89,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <LiveProvider initial={notifications ? { unread: notifications.unread, items: notifications.items } : null} byCategory={byCategory} actionNeeded={noticeSummary?.actionNeeded ?? 0} prefs={notificationPrefs}>
         <RoleTagsProvider directory={roleTags}>
         <ServerClockStream />
+        <DeviceSync />
         <Shell me={me} nav={nav} workView={switchable ? workView : null} views={views.length > 1 ? views : []} homeView={homeView === 'organization' || homeView === 'workforce' ? homeView : null} context={context} modes={modes} notifications={notifications} prefs={prefs} cookieAppearance={cookieAppearance} counts={counts} quick={quickActions(me)} workflows={workflowActions(me)}>
           {children}
         </Shell>

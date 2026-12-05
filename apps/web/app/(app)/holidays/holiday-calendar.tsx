@@ -7,6 +7,7 @@ import { Alert, Button, Card, CardHeader, DatePicker, Dialog, EmptyState, Field,
 import { CalendarHeart, Info, Lock, Pencil, Plus, Settings2, Sparkles } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
+import Link from '@/components/app-link';
 import { removeMarkAction, saveCalendarSettingsAction, saveMarkAction } from './actions';
 
 const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -111,11 +112,17 @@ export function HolidayCalendar({ view, focusDate }: { view: HolidayCalendarView
         <div className="grid content-start gap-5">
           <Card>
             <CardHeader title="Weekends" description="The regular weekly off. An extra weekend day is marked on the calendar." />
+            {view.weeklyOffDescription && <p className="px-5 pb-2 text-[0.875rem] font-semibold text-fg" data-testid="weekly-off-description">{view.weeklyOffDescription}{view.weeklyOffSource === 'own' ? ' (your own weekly off)' : ''}</p>}
             <div className="flex flex-wrap gap-2 px-5 pb-5" data-testid="weekly-offs">
               {view.weeklyOffs.length ? [...view.weeklyOffs].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => (
                 <span key={d} className="rounded-full bg-bg-subtle px-3 py-1 text-[0.8125rem] font-medium text-fg">🌴 {['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d]}</span>
               )) : <span className="text-[0.8125rem] text-fg-muted">No weekly off</span>}
             </div>
+            {view.canManageWeeklyOff && (
+              <div className="px-5 pb-5">
+                <Link href="/holidays?tab=weekly-off" className="text-[0.8125rem] font-medium text-accent hover:underline" data-testid="manage-weekly-off">Change the weekly off for everyone →</Link>
+              </div>
+            )}
           </Card>
           {view.canChangeSettings && <SettingsCard settings={view.settings} />}
         </div>

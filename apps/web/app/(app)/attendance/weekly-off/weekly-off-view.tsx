@@ -26,7 +26,9 @@ const ORD = ['', '1st', '2nd', '3rd', '4th', '5th'];
 const dateText = (d: string) => (d ? new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : 'Before weekly off settings');
 
 export function WeeklyOffView({ data }: { data: WeeklyOffData; timeZone: string }) {
-  const [editing, setEditing] = useState<{ scope: 'company' | 'hr_workspace'; id?: string; name: string; days: WeeklyOffDay[] | null } | null>(null);
+  const [editing, setEditing] = useState<Target | null>(null);
+  // Issue #156: an HR Workspace admin of several HR Workspaces sets the weekly off of all their people at once.
+  const mineEditable = data.hrWorkspaces.filter((g) => g.canEdit);
   return (
     <div className="grid gap-6">
       <section className="ac-card wm-rise p-5" data-testid="weekly-off-company">
@@ -34,18 +36,25 @@ export function WeeklyOffView({ data }: { data: WeeklyOffData; timeZone: string 
           <div className="flex items-center gap-4">
             <span className="grid size-14 place-items-center rounded-2xl bg-[#64748b] text-3xl shadow-sm" aria-hidden>🌴</span>
             <div>
-              <p className="ac-eyebrow">Company weekly off · set by the Super Workspace</p>
+              <p className="ac-eyebrow">Company weekly off · applies to everyone</p>
               <p className="text-2xl font-bold tracking-tight text-fg" data-testid="weekly-off-company-days">{data.company.description}</p>
-              <p className="text-[0.8125rem] text-fg-muted">{data.company.effectiveFrom ? `Since ${dateText(data.company.effectiveFrom)}${data.company.setBy ? ` · set by ${data.company.setBy}` : ''}` : 'From the holiday calendar in Settings until the Super Workspace chooses'}{data.company.note && data.company.effectiveFrom ? ` · ${data.company.note}` : ''}</p>
+              <p className="text-[0.8125rem] text-fg-muted">{data.company.effectiveFrom ? `Since ${dateText(data.company.effectiveFrom)}${data.company.setBy ? ` · set by ${data.company.setBy}` : ''}` : 'From the holiday calendar in Settings until the Super Workspace or a company-wide HR Workspace chooses'}{data.company.note && data.company.effectiveFrom ? ` · ${data.company.note}` : ''}</p>
             </div>
           </div>
-          {data.canEditCompany && <Button onClick={() => setEditing({ scope: 'company', name: 'the company', days: data.company.days ?? [] })} data-testid="edit-company-weekly-off"><Pencil className="size-4" /> Change company weekly off</Button>}
+          <div className="flex flex-wrap gap-2">
+            {data.canEditCompany && <Button onClick={() => setEditing({ scope: 'company', name: 'everyone in the company', days: data.company.days ?? [] })} data-testid="edit-company-weekly-off"><Pencil className="size-4" /> Change company weekly off</Button>}
+            {!data.canEditCompany && mineEditable.length > 1 && (
+              <Button onClick={() => setEditing({ scope: 'hr_workspace', ids: mineEditable.map((g) => g.id), name: `all your HR Workspaces (${mineEditable.map((g) => g.name).join(', ')})`, days: data.company.days ?? [] })} data-testid="edit-all-my-weekly-off">
+                <Pencil className="size-4" /> Change for all my HR Workspaces
+              </Button>
+            )}
+          </div>
         </div>
         <WeekStrip days={data.company.days ?? []} />
         {data.companyUpcoming.map((u) => <p key={u.setAt} className="relative mt-2 text-[0.8125rem] font-medium text-accent">From {dateText(u.effectiveFrom)}: {u.description}</p>)}
       </section>
 
-      {editing && <Editor key={`${editing.scope}-${editing.id ?? 'c'}`} target={editing} data={data} onClose={() => setEditing(null)} />}
+      {editing && <Editor key={`${editing.scope}-${editing.id ?? editing.ids?.join(',') ?? 'c'}`} target={editing} data={data} onClose={() => setEditing(null)} />}
       {data.hrBlocked && <Alert tone="info">{data.hrBlocked}</Alert>}
 
       {data.hrWorkspaces.length > 0 && (
@@ -118,7 +127,10 @@ function WeekStrip({ days, small }: { days: WeeklyOffDay[]; small?: boolean }) {
   );
 }
 
-function Editor({ target, data, onClose }: { target: { scope: 'company' | 'hr_workspace'; id?: string; name: string; days: WeeklyOffDay[] | null }; data: WeeklyOffData; onClose: () => void }) {
+/** What the editor changes: the company, one HR Workspace (id) or several at once (ids, issue #156). */
+interface Target { scope: 'company' | 'hr_workspace'; id?: string; ids?: string[]; name: string; days: WeeklyOffDay[] | null }
+
+function Editor({ target, data, onClose }: { target: Target; data: WeeklyOffData; onClose: () => void }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [days, setDays] = useState<WeeklyOffDay[]>(target.days ?? []);
@@ -135,8 +147,17 @@ function Editor({ target, data, onClose }: { target: { scope: 'company' | 'hr_wo
   }));
   const save = () => start(async () => {
     setError(null);
-    const r = await saveWeeklyOffAction({ scope: target.scope, ...(target.id ? { hrWorkspaceId: target.id } : {}), days: follow ? null : days, effectiveFrom: from, ...(note.trim() ? { note: note.trim() } : {}) });
-    if (!r.ok) { setError(r.message); return; }
+    const common = { days: follow ? null : days, effectiveFrom: from, ...(note.trim() ? { note: note.trim() } : {}) };
+    const ids = target.ids ?? (target.id ? [target.id] : []);
+    if (target.scope === 'company') {
+      const r = await saveWeeklyOffAction({ scope: 'company', ...common });
+      if (!r.ok) { setError(r.message); return; }
+    } else {
+      for (const id of ids) {
+        const r = await saveWeeklyOffAction({ scope: 'hr_workspace', hrWorkspaceId: id, ...common });
+        if (!r.ok) { setError(`${data.hrWorkspaces.find((g) => g.id === id)?.name ?? 'HR Workspace'}: ${r.message}`); return; }
+      }
+    }
     onClose();
     router.refresh();
   });

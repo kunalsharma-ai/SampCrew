@@ -77,6 +77,11 @@ export function useAttendanceToday(initial?: AttendanceToday | null) {
   return { today, saving: s.saving };
 }
 
+/** Whose attendance the shared state holds (null until it is loaded), so others' check-ins are not read again. */
+export function todayEmployeeId(): string | null {
+  return state.today?.employeeId ?? null;
+}
+
 let loading: Promise<void> | null = null;
 
 /** Reads today's attendance again (a plain GET, so it never waits behind a page load). */

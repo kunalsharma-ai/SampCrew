@@ -144,12 +144,14 @@ export async function personMonth(tx: TenantTx, e: Doc, month: string, policy: {
   if (usable[0]!.effective_from > from) exceptions.push(`The first salary breakup starts on ${usable[0]!.effective_from}, after the employed days begin (${from}); the earlier days use it too. Check the joining date or the salary start.`);
 
   // Day types: attendance days (which already know the work schedule, rosters and holidays), else the holiday calendar.
-  const cal = await calendarFor(tx, e.current_legal_entity_id ?? null, e.current_location_id ?? null);
+  // Issue #156: with the HR Workspace, so the weekly off set on the Weekly off tab decides over the calendar's weekdays.
+  const cal = await calendarFor(tx, e.current_legal_entity_id ?? null, e.current_location_id ?? null, e.hr_workspace_id ?? null);
   const rows = new Map((await tx.collection('attendance_days').find({ employee_id: e.id, work_date: { $gte: start, $lte: end } })).map((d) => [d.work_date as string, d]));
   const dayType = (d: string): 'working' | 'weekly_off' | 'holiday' => {
     const r = rows.get(d);
     if (r?.day_type) return r.day_type;
     if (cal.holidays.has(d)) return 'holiday';
+    if (cal.dayOverride?.(d) === false) return 'weekly_off';
     return cal.weeklyOffs.includes(new Date(`${d}T00:00:00Z`).getUTCDay()) ? 'weekly_off' : 'working';
   };
   const all: string[] = [];

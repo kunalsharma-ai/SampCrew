@@ -72,7 +72,7 @@ export interface LeaveRequest {
   /** Each authority it went to and that authority's decision. */
   authorities?: { authority: string; label: string; status: string; decidedBy: string | null; comment: string | null }[];
 }
-export interface LeaveCalendar { from: string; to: string; weeklyOffs: number[]; holidays: { date: string; name: string; optional: boolean }[]; requests: LeaveRequest[] }
+export interface LeaveCalendar { from: string; to: string; weeklyOffs: number[]; holidays: { date: string; name: string; optional: boolean }[]; requests: LeaveRequest[]; schedule?: { date: string; kind: string; label: string }[] }
 export interface InboxItem {
   id: string;
   resourceType: string;

@@ -26,13 +26,17 @@ export interface DayMark { color: string; pending: boolean; label: string }
  * Days can carry leave marks and holidays; weekly offs are greyed. `onSelect` makes days tappable.
  */
 export function MonthCalendar({
-  month, onMonthChange, marks, holidays, weeklyOffs = [], selected, min, onSelect, today, testID,
+  month, onMonthChange, marks, holidays, weeklyOffs = [], offDates, workDates, selected, min, onSelect, today, testID,
 }: {
   month: string;
   onMonthChange: (m: string) => void;
   marks?: Map<string, DayMark[]>;
   holidays?: Map<string, { name: string; optional: boolean }>;
   weeklyOffs?: number[];
+  /** Issue #156: days off from the person's work schedule (the weekly off set by HR, an extra day off). */
+  offDates?: ReadonlySet<string>;
+  /** Days the schedule makes working even on a usual weekly off weekday. */
+  workDates?: ReadonlySet<string>;
   selected?: { start: string; end: string };
   min?: string;
   onSelect?: (date: string) => void;
@@ -70,7 +74,7 @@ export function MonthCalendar({
           {week.map((date, di) => {
             if (!date) return <View key={di} style={{ flex: 1, minHeight: 44 }} />;
             const dow = new Date(`${date}T00:00:00Z`).getUTCDay();
-            const off = weeklyOffs.includes(dow);
+            const off = !!offDates?.has(date) || (!workDates?.has(date) && weeklyOffs.includes(dow));
             const hol = holidays?.get(date);
             const dayMarks = marks?.get(date) ?? [];
             const inSel = !!selected && date >= selected.start && date <= selected.end;

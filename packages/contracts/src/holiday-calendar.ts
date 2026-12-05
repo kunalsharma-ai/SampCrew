@@ -127,6 +127,11 @@ export interface HolidayCalendarView {
   today: string;
   /** The weekdays off (0 Sunday to 6 Saturday) of the viewer, or of the company. */
   weeklyOffs: number[];
+  /** Issue #156: how the weekly off reads ("Sunday and the 2nd and 4th Saturday") and where it comes from. */
+  weeklyOffDescription?: string;
+  weeklyOffSource?: 'company' | 'hr_workspace' | 'own' | 'holiday_calendar';
+  /** The Super Workspace and HR Workspaces set weekly offs on the Weekly off tab. */
+  canManageWeeklyOff?: boolean;
   /** Every holiday, festival, event and weekend day of the year for the viewer (or the company). */
   days: CalendarDay[];
   /** The marks of the year the viewer sees, with whether they may change each one. */
