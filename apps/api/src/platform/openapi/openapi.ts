@@ -26,7 +26,27 @@ const METHODS: Record<number, string> = {
   [RequestMethod.DELETE]: 'delete',
 };
 
-const toSchema = (s: ZodType) => z.toJSONSchema(s, { io: 'input', unrepresentable: 'any' }) as Record<string, unknown>;
+/** Today's date (UTC and local), as a default computed when the schema is read (`.default(() => today)`) shows it. */
+const todays = () => new Set([new Date().toISOString().slice(0, 10), new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10)]);
+
+/**
+ * A date that defaults to the day of the request (Add employee: date of joining) is written as "today", not as the
+ * date the document was generated: the checked-in docs/api/openapi.json then stays the same every day (CI compares it).
+ */
+const toSchema = (s: ZodType) => {
+  const today = todays();
+  return z.toJSONSchema(s, {
+    io: 'input',
+    unrepresentable: 'any',
+    override: (ctx) => {
+      const j = ctx.jsonSchema as Record<string, unknown>;
+      if (j.format === 'date' && typeof j.default === 'string' && today.has(j.default)) {
+        delete j.default;
+        j.description = j.description ? `${String(j.description)} Defaults to today.` : 'Defaults to today.';
+      }
+    },
+  }) as Record<string, unknown>;
+};
 
 /** Builds an OpenAPI document from controller classes. */
 export function buildOpenApi(controllers: (new (...args: never[]) => unknown)[], globalPrefix = 'api/v1') {

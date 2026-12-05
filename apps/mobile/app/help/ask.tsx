@@ -15,7 +15,7 @@ export default function AskScreen() {
   const { api } = useSession();
   const router = useRouter();
   const params = useLocalSearchParams<{ article?: string; page?: string }>();
-  const { data: form, error: loadError } = useLoad(() => api.get<Form>('/help/queries/form'), [api]);
+  const { data: form, error: loadError } = useLoad(() => api.get<Form>('/help/queries/form'), [api], undefined, { live: false });
   const [category, setCategory] = useState('');
   const [subject, setSubject] = useState('');
   const [description, setDescription] = useState('');

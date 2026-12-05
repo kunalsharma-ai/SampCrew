@@ -551,6 +551,14 @@ export function errorText(e: unknown) {
  * Loads data from the API for a screen. Keeps the last good data when a reload fails (for example offline)
  * and reports the error alongside it.
  */
+const safeJson = (v: unknown): string | null => {
+  try {
+    return JSON.stringify(v) ?? null;
+  } catch {
+    return null;
+  }
+};
+
 export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = [], initial?: T | null, opts: { live?: boolean } = {}) {
   const [data, setData] = useState<T | null>(initial ?? null);
   const [error, setError] = useState<string | null>(null);
@@ -578,10 +586,15 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = [], initial
   }, [run]);
   // Issue #157: what changed on another device (the Web Portal, a biometric, HR) shows here without pulling down.
   const live = opts.live !== false;
+  const shown = useRef<string | null>(null);
   const quiet = useCallback(async () => {
     try {
       const v = await load();
       if (!alive.current) return;
+      // Nothing new: keep the very same data, so a form filled from it is not reset under the person's fingers.
+      const json = safeJson(v);
+      if (json !== null && json === shown.current) return;
+      shown.current = json;
       setData(v);
       setError(null);
     } catch {
@@ -589,6 +602,9 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = [], initial
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
+  useEffect(() => {
+    shown.current = data === null ? null : safeJson(data);
+  }, [data]);
   useEffect(() => (live ? followLive(() => void quiet()) : undefined), [live, quiet]);
   return { data, error, loading, reload: run, setData };
 }
