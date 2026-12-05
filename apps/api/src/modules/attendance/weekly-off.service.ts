@@ -67,6 +67,12 @@ export class WeeklyOffService {
     return allowed.includes(CENTRAL_GROUP) ? 'all' : allowed;
   }
 
+  /** Issue #156: who sets the weekly off for everyone: the Super Workspace, and company-wide HR while allowed. */
+  private async mayEditCompany(tx: TenantTx, v: AttendanceViewer): Promise<boolean> {
+    if (v.level === 'super') return true;
+    return v.level === 'hr' && (await this.editable(tx, v)) === 'all';
+  }
+
   /** Why an HR Workspace person cannot change weekly offs, or null. */
   private async hrBlockedReason(tx: TenantTx, v: AttendanceViewer): Promise<string | null> {
     if (v.level !== 'hr') return null;
@@ -138,7 +144,7 @@ export class WeeklyOffService {
         history: rules.slice().reverse().slice(0, 30).map((r) => ({ ...view(r), scope: r.scope, hrWorkspace: r.hr_workspace_id ? (groups.find((g) => g.id === r.hr_workspace_id)?.name as string | undefined) ?? 'HR Workspace' : null })),
         hrWorkspaces,
         mine: me?.description ?? (ownGroup ? (hrWorkspaces.find((g) => g.id === ownGroup)?.effective ?? company.description) : company.description),
-        canEditCompany: v.level === 'super',
+        canEditCompany: await this.mayEditCompany(tx, v),
         hrBlocked: await this.hrBlockedReason(tx, v),
         earliestStart: addDays(today, -MAX_DAYS_BACK),
         // Issue #145: people with their own weekly off, and the viewer's own (with their exception, view only).
@@ -156,7 +162,10 @@ export class WeeklyOffService {
       const today = await this.today(tx);
       if (input.effectiveFrom < addDays(today, -MAX_DAYS_BACK)) throw Errors.badRequest('too_far_back', `A weekly off can start at most ${MAX_DAYS_BACK} days back.`);
       if (input.scope === 'company') {
-        if (v.level !== 'super') throw Errors.forbiddenCode('super_workspace_only', 'Only the Super Workspace sets the company weekly off. HR Workspaces set their own people\'s.');
+        // Issue #156: the Super Workspace, and a company-wide HR Workspace the Super Workspace lets manage weekly offs.
+        if (!(await this.mayEditCompany(tx, v))) {
+          throw Errors.forbiddenCode('super_workspace_only', (await this.hrBlockedReason(tx, v)) ?? 'Only the Super Workspace and company-wide HR Workspaces set the company weekly off. HR Workspaces set their own people\'s.');
+        }
       } else {
         const editable = await this.editable(tx, v);
         if (editable !== 'all' && !editable.includes(input.hrWorkspaceId!)) {

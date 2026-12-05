@@ -27,7 +27,7 @@ import { NotificationService } from '../../platform/notify/notification.service'
 import { AttendanceAccessService, type AttendanceViewer } from './attendance-access.service';
 import { AttendanceDaysService } from './attendance-days.service';
 import { WorkSchedulesService } from './work-schedules.service';
-import { weeklyOffFor } from './weekly-off-rules';
+import { weeklyOffFor, weeklyOffSummary } from './weekly-off-rules';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Doc = Record<string, any>;
@@ -230,7 +230,10 @@ export class HolidayCalendarService {
       const y = year ?? Number(today.slice(0, 4));
       const from = `${y}-01-01`;
       const to = `${y}-12-31`;
-      const { days, weeklyOffs } = await this.dayMap(tx, c, from, to);
+      const { days } = await this.dayMap(tx, c, from, to);
+      // Issue #156: the weekly off as it is set now (Weekly off tab), not the old weekdays of the Settings calendar.
+      const person = c.v.employeeId ? await this.days.employee(tx, c.v.employeeId) : undefined;
+      const weekly = await weeklyOffSummary(tx, { id: person?.id ?? null, hrWorkspaceId: person?.hr_workspace_id ?? null, locationId: person?.location_id ?? null, legalEntityId: person?.legal_entity_id ?? null }, today);
       const rows = (await tx.collection('work_schedule_rules').find({ removed_at: null, day_type: { $in: MARK_TYPES }, applies_to: 'all', start_date: { $lte: to }, end_date: { $gte: from } }, { sort: { start_date: 1, created_at: 1 } }))
         .filter((r) => this.sees(r, c));
       const names = await membershipUserNames(tx, rows.map((r) => r.created_by_membership_id));
@@ -251,7 +254,8 @@ export class HolidayCalendarService {
       const list = [...days.values()].sort((a, b) => a.date.localeCompare(b.date));
       const counts = Object.fromEntries((Object.keys(CALENDAR_KIND_INFO) as CalendarDayKind[]).map((k) => [k, list.filter((d) => d.kind === k).length])) as Record<CalendarDayKind, number>;
       return {
-        year: y, today, weeklyOffs, days: list, marks, settings,
+        year: y, today, weeklyOffs: weekly.weekdays, weeklyOffDescription: weekly.description, weeklyOffSource: weekly.source,
+        canManageWeeklyOff: c.v.level === 'super' || c.v.level === 'hr', days: list, marks, settings,
         canMark: c.canMark, markBlockedReason: c.blocked, markScope: c.scopeLabel,
         canChangeSettings: c.v.level === 'super', counts,
       };

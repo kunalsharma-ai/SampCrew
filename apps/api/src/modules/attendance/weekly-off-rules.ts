@@ -1,4 +1,4 @@
-import { weeklyOffResolver, weeklyOffRuleFor, type WeeklyOffRule } from '@crew/contracts';
+import { describeOffDays, describeWeeklyOff, weeklyOffResolver, weeklyOffRuleFor, type WeeklyOffRule } from '@crew/contracts';
 import type { TenantTx } from '../../platform/database/mongo.service';
 
 /**
@@ -48,4 +48,34 @@ export async function everyWeekOffFor(tx: TenantTx, person: { hrWorkspaceId: str
     ?? calendars.find((c) => !c.location_id && person.legalEntityId && c.legal_entity_id === person.legalEntityId)
     ?? calendars.find((c) => c.is_default);
   return cal ? ((cal.weekly_offs as number[]) ?? []).map(Number).sort() : [0, 6];
+}
+
+/**
+ * The weekly off a viewer sees on the holiday calendar on a date (issue #156): the weekdays off every week and how it
+ * reads ("Sunday and the 2nd and 4th Saturday"). For a person: their HR Workspace's or the company's setting, then their
+ * own weekly off from their profile; without a person (a Super Workspace login): the company's.
+ */
+export async function weeklyOffSummary(
+  tx: TenantTx,
+  person: { id: string | null; hrWorkspaceId: string | null; locationId: string | null; legalEntityId: string | null },
+  date: string,
+): Promise<{ weekdays: number[]; description: string; source: 'company' | 'hr_workspace' | 'own' | 'holiday_calendar' }> {
+  const rule = weeklyOffRuleFor(await loadWeeklyOffRules(tx), person.hrWorkspaceId, date);
+  const base = await everyWeekOffFor(tx, person, date);
+  let weekdays = base;
+  if (person.id) {
+    const own = await tx.collection('work_schedule_rules').find(
+      { removed_at: null, applies_to: 'selected', employee_ids: [person.id], pattern: 'weekly', day_type: { $in: ['weekly_off', 'working'] }, start_date: { $lte: date }, $or: [{ end_date: null }, { end_date: { $gte: date } }] },
+      { sort: { created_at: 1 } },
+    );
+    if (own.length) {
+      const off = new Set(base);
+      for (const r of own) for (const d of ((r.weekdays as number[] | null) ?? []).map(Number)) (r.day_type === 'weekly_off' ? off.add(d) : off.delete(d));
+      const next = [...off].sort((a, b) => a - b);
+      if (next.length !== base.length || next.some((d, i) => d !== base[i])) return { weekdays: next, description: describeOffDays(next), source: 'own' };
+      weekdays = next;
+    }
+  }
+  if (rule?.days) return { weekdays, description: describeWeeklyOff(rule.days), source: rule.scope === 'hr_workspace' ? 'hr_workspace' : 'company' };
+  return { weekdays, description: describeOffDays(weekdays), source: 'holiday_calendar' };
 }

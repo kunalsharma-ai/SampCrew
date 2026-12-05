@@ -340,7 +340,10 @@ async function moreNames(p) {
     await w.goto(WEB + '/settings/mobile-app');
     await w.getByTestId('open-mobile-users').click();
     await w.getByTestId('mobile-users').waitFor();
-    const nowCount = Number((await w.getByTestId('mu-now').innerText()).match(/\d+/)?.[0] ?? 0);
+    // The stat cards count up from 0 when the page opens: read the number once it has settled, not on the first frame.
+    const nowValue = w.getByTestId('mu-now-value');
+    await w.waitForFunction((el) => Number(el.textContent.match(/\d+/)?.[0] ?? 0) >= 1, await nowValue.elementHandle(), { timeout: 10000 }).catch(() => {});
+    const nowCount = Number((await nowValue.innerText()).match(/\d+/)?.[0] ?? 0);
     assert(nowCount >= 1, `someone is using the app now (${nowCount})`);
     assert((await w.locator('[data-testid^="mu-row-"]').count()) >= 1, 'every device is listed');
     await w.getByText('Using now').first().waitFor();

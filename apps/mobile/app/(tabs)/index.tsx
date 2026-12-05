@@ -2,8 +2,6 @@ import { workspaceLevelLabel, dashboardName, type HolidayGreetings } from '@crew
 import { HolidayFlash } from '../../src/ui/holiday-greeting';
 import { PunchDock } from '../../src/ui/punch-dock';
 import { Rise, Wave } from '../../src/ui/motion';
-import { onLive } from '../../src/lib/live';
-import { useEffect } from 'react';
 import { DashboardReminders } from '../../src/ui/dashboard-reminders';
 import { AttendanceMonthCard } from '../../src/ui/attendance-calendar';
 import { useRouter } from 'expo-router';
@@ -87,20 +85,8 @@ export default function Home() {
     badges.refresh();
     return reload();
   });
-  // A punch from another device (the Web Portal, a biometric) or an HR change shows here at once (live stream).
-  useEffect(() => {
-    // A short wait lets the change that caused the event finish on the server before Home reads it again.
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const later = () => {
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => void reload(), 700);
-    };
-    const stops = ['attendance.changed', 'announcements.changed', 'approvals.changed'].map((k) => onLive(k, later));
-    return () => {
-      stops.forEach((f) => f());
-      if (timer) clearTimeout(timer);
-    };
-  }, [reload]);
+  // A punch from another device (the Web Portal, a biometric) or an HR change shows here at once: useLoad follows
+  // the live stream (issue #157).
 
   const firstName = (me ? dashboardName(me) : '');
   const level = app?.levelLabel ?? (me ? workspaceLevelLabel(me.levels, { withName: true }) : undefined);

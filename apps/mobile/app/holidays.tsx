@@ -58,7 +58,7 @@ export default function Holidays() {
       {data && (
         <Card>
           <Text weight="700">Weekends</Text>
-          <Text muted size={14}>{data.weeklyOffs.length ? [...data.weeklyOffs].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d]).join(', ') : 'No weekly off'}</Text>
+          <Text muted size={14} testID="holidays-weekly-off">{data.weeklyOffDescription ? `${data.weeklyOffDescription}${data.weeklyOffSource === 'own' ? ' (your own weekly off)' : ''}` : data.weeklyOffs.length ? [...data.weeklyOffs].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d]).join(', ') : 'No weekly off'}</Text>
         </Card>
       )}
       {data && special.length === 0 && <Notice tone="info">{`Nothing is marked for ${y} yet.`}</Notice>}

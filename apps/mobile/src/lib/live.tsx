@@ -32,6 +32,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const [connected, setConnected] = useState(false);
   const [active, setActive] = useState(AppState.currentState === 'active');
   const failures = useRef(0);
+  const opened = useRef(false);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => setActive(s === 'active'));
     return () => sub.remove();
@@ -53,6 +54,10 @@ export function LiveProvider({ children }: { children: ReactNode }) {
             if (type === 'ready') {
               failures.current = 0;
               setConnected(true);
+              // Back after a break (the app was in the background, the stream dropped): changes made meanwhile on
+              // the Web Portal were not heard, so open screens load again (issue #157).
+              if (opened.current) emitLive('resync', {});
+              opened.current = true;
             }
             let data: Record<string, unknown> = {};
             try {

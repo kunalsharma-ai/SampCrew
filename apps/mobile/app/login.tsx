@@ -1,7 +1,7 @@
 import { pickWelcomeScene, WELCOME_SCENE_COOKIE, type SignInMode, type WelcomeScene } from '@crew/contracts';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, Switch, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { ApiError } from '../src/lib/api';
 import { type SignInStep, useSession } from '../src/lib/session';
 import { kv, REMEMBER_KEY, REMEMBERED_EMAIL_KEY, secureStorageAvailable } from '../src/lib/storage';
@@ -210,7 +210,10 @@ export default function Login() {
                 onPress={() => setRemember((v) => !v)}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 14, backgroundColor: alpha(t.accent, remember ? 0.1 : 0.04), borderWidth: 1, borderColor: alpha(t.accent, remember ? 0.35 : 0.15) }}
               >
-                <Switch value={remember} onValueChange={setRemember} trackColor={{ true: t.accent, false: t.border }} thumbColor="#ffffff" accessibilityElementsHidden importantForAccessibility="no" testID="remember-me-switch" />
+                {/* A drawn switch, not a second control: the whole row is the one switch (a nested <Switch> is an unlabelled checkbox inside it on the web). */}
+                <View testID="remember-me-switch" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: 44, height: 26, borderRadius: 13, padding: 3, backgroundColor: remember ? t.accent : t.border, alignItems: remember ? 'flex-end' : 'flex-start', justifyContent: 'center' }}>
+                  <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: '#ffffff' }} />
+                </View>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text weight="700">Remember me</Text>
                   <Text muted size={13}>{remember ? 'Stay signed in on this phone. No password next time.' : 'Sign out when the app is closed.'}</Text>
