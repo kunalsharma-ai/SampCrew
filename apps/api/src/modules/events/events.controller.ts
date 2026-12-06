@@ -48,7 +48,8 @@ export class EventsController {
     const first = setTimeout(() => {
       tick();
       every = setInterval(tick, CLOCK_EVERY_MS);
-    }, CLOCK_EVERY_MS - (Date.now() % CLOCK_EVERY_MS));
+    // A timer can fire a millisecond early (x.999 s, still the previous second): aim 2 ms past the whole second.
+    }, CLOCK_EVERY_MS - (Date.now() % CLOCK_EVERY_MS) + 2);
     const end = setTimeout(() => res.end(), EVENTS_MAX_MS);
     const close = () => {
       clearTimeout(first);

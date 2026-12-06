@@ -13,7 +13,7 @@ type Channel = 'inApp' | 'push' | 'sound';
 export default function NotificationSettingsScreen() {
   const { api } = useSession();
   const t = useTheme();
-  const { data, error } = useLoad(() => api.get<NotificationPreferences>('/notifications/preferences'), [api]);
+  const { data, error } = useLoad(() => api.get<NotificationPreferences>('/notifications/preferences'), [api], undefined, { live: false });
   const [p, setP] = useState<NotificationPreferences | null>(null);
   const [msg, setMsg] = useState<{ tone: 'ok' | 'danger'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);

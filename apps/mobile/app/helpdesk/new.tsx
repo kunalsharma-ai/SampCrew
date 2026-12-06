@@ -12,7 +12,7 @@ import { extrasBody, extrasComplete, FormExtraInputs, type ExtraValues } from '.
 function NewCaseBody() {
   const { api } = useSession();
   const router = useRouter();
-  const { data: categories, error: loadError } = useLoad(() => api.get<Category[]>('/helpdesk/categories'), [api]);
+  const { data: categories, error: loadError } = useLoad(() => api.get<Category[]>('/helpdesk/categories'), [api], undefined, { live: false });
   const [categoryId, setCategoryId] = useState('');
   const [subject, setSubject] = useState('');
   const [description, setDescription] = useState('');
