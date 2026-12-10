@@ -255,7 +255,7 @@ async function signIn(b, email) {
     expect(tpl.status() === 200 && /spreadsheetml/.test(tpl.headers()['content-type'] ?? ''), `the template did not download: ${tpl.status()}`);
     // Upload stays off until a file is attached; once attached, a "File attached" card names it (Kunal, 10 Dec 2026).
     expect(await owner.getByTestId('import-employees-upload').isDisabled(), 'Upload was on before a file was attached');
-    await imp.getByTestId('upload-waiting').waitFor();
+    await owner.getByTestId('upload-waiting').waitFor(); // beside Upload, in the dialog footer
     await imp.getByTestId('import-employees-file').setInputFiles(csv);
     await imp.getByTestId('attached-file').waitFor({ timeout: 10000 }).catch((err) => fail(owner, err));
     expect((await imp.getByTestId('attached-file-name').textContent()) === 'employees.csv', 'the attached file name is not shown');
