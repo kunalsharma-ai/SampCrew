@@ -3,6 +3,7 @@ import { password } from './auth';
 import { phoneNumber } from '../phone';
 import { setAccessRequest } from './access';
 import { email, name } from './common';
+import { formExtrasInput } from '../form-extras';
 import { PAGE_ACCESS_KEYS } from '../page-access';
 import { assignChecklistInput } from '../onboarding-documents';
 import { salaryBreakupInput, hireScheduleInput, INVITE_DELIVERY } from '../add-employee';
@@ -277,6 +278,13 @@ export const correctEmploymentInput = z
     /** Issue #149: who they report to (a manager change from today, kept in the job history) and their HR manager. */
     managerEmployeeId: z.uuid().nullable(),
     hrManagerEmployeeId: z.uuid().nullable(),
+    /** Issue #161: placement from the same dialog, saved as a job change from today (or the joining date). */
+    designationId: z.uuid().nullable(),
+    departmentId: z.uuid().nullable(),
+    locationId: z.uuid().nullable(),
+    legalEntityId: z.uuid(),
+    /** Fields added to Edit employment details in Form management, kept with the person. */
+    extras: formExtrasInput.unwrap(),
     reason: z.string().trim().min(3, 'Say what was wrong').max(500),
   })
   .partial()

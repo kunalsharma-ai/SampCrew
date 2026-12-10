@@ -1,6 +1,6 @@
 import { WorkspaceLimitsService } from '../workspace-limits/workspace-limits.service';
 import { CustomFieldsService } from '../custom-fields/custom-fields.service';
-import { checkFormRules } from './form-rules';
+import { checkFormRules, formRulesOf, formValuesOf, saveFormExtras } from './form-rules';
 import { loadEmployeeFilters } from './employee-filters';
 import { uniqueAs } from './unique';
 import { Inject, Injectable } from '@nestjs/common';
@@ -1562,6 +1562,13 @@ export class EmployeesService {
       const s = await this.authz.subject(tx);
       if (!grantsFor(s, 'employees:update').some((g) => g.scope !== 'own' && grantCovers(s, g, employeeAttrs(before)))) throw Errors.forbidden('HR corrects employment details');
       if (before.status === 'exited') throw Errors.conflict('employee_exited', 'This person has left: their record can no longer be corrected here');
+      // Issue #161: Edit employment details as set up in Form management. A field turned off there cannot be changed
+      // here, and a required one cannot be emptied; fields added there are kept with the person.
+      const rules = await formRulesOf(tx, 'employee_employment');
+      const sent = Object.keys(input).filter((k) => k !== 'reason' && k !== 'extras' && input[k as keyof typeof input] !== undefined);
+      const off = rules.filter((r) => (!r.visible || r.deleted) && sent.includes(r.key));
+      if (off.length) throw Errors.validation(off.map((r) => ({ path: r.key, message: `${r.label} is turned off in Form management (Edit employment details), so it cannot be changed here` })));
+      await checkFormRules(tx, 'employee_employment', input as Record<string, unknown>, sent, input.extras !== undefined ? { extras: input.extras } : {});
       const doc = (await tx.collection('employees').findOne({ id }))!;
       const set: Record<string, unknown> = {};
       const changes: Record<string, { from: unknown; to: unknown }> = {};
@@ -1621,25 +1628,55 @@ export class EmployeesService {
         change('hrManagerEmployeeId', 'hr_manager_employee_id', input.hrManagerEmployeeId);
         if (doc.hr_manager_name) change('hrManagerName', 'hr_manager_name', null);
       }
-      const managerChanges = input.managerEmployeeId !== undefined && input.managerEmployeeId !== (doc.current_manager_employee_id ?? null);
-      if (!Object.keys(changes).length && !managerChanges) throw Errors.badRequest('no_change', 'Nothing changes with these values');
+      // Issue #161: designation, department, office and company from the same dialog, with Reports To, are one job
+      // change from today (or the joining date), so the Job tab keeps what they were before.
+      const placement: Record<string, unknown> = {};
+      const placedNow: Record<string, unknown> = {
+        designationId: doc.current_designation_id ?? null, departmentId: doc.current_department_id ?? null, locationId: doc.current_location_id ?? null,
+        legalEntityId: doc.current_legal_entity_id ?? null, managerEmployeeId: doc.current_manager_employee_id ?? null,
+      };
+      for (const k of Object.keys(placedNow)) {
+        const v = input[k as keyof typeof input];
+        if (v !== undefined && v !== placedNow[k]) placement[k] = v;
+      }
+      const managerChanges = 'managerEmployeeId' in placement;
+      // Values typed into fields added to the form in Form management.
+      if (input.extras !== undefined) {
+        const was = (await formValuesOf(tx, 'employee_employment', id)) ?? {};
+        await saveFormExtras(tx, 'employee_employment', id, input.extras);
+        const now = (await formValuesOf(tx, 'employee_employment', id)) ?? {};
+        for (const k of new Set([...Object.keys(was), ...Object.keys(now)])) {
+          if ((was[k] ?? null) !== (now[k] ?? null)) { changes[`form.${k}`] = { from: was[k] ?? null, to: now[k] ?? null }; }
+        }
+      }
+      if (!Object.keys(changes).length && !Object.keys(placement).length) throw Errors.badRequest('no_change', 'Nothing changes with these values');
       if (Object.keys(job).length) {
         const current = await records.findOne({ employee_id: id, effective_from: { $lte: today() < joining ? joining : today() } }, { sort: { effective_from: -1 } });
         if (current) await records.updateOne({ id: current.id }, { $set: job });
       }
       if (Object.keys(changes).length) {
-        await tx.collection('employees').updateOne({ id }, { $set: set }).catch(uniqueAs('employee_code_taken', 'This employee ID is already used by someone else'));
+        if (Object.keys(set).length) await tx.collection('employees').updateOne({ id }, { $set: set }).catch(uniqueAs('employee_code_taken', 'This employee ID is already used by someone else'));
         await applyCurrentPlacement(tx, today(), [id]);
         await this.audit.record(tx, { action: 'employee.employment_corrected', resourceType: 'employee', resourceId: id, changes, metadata: { reason: input.reason } });
         await this.outbox.publish(tx, requestContext.tenantActor().tenantId, 'employee.changed', { employeeId: id, fields: Object.keys(changes) });
       }
       // A new reporting manager is a manager change from today (or the joining date, for someone not joined yet), so
       // the job history keeps who they reported to before; their new manager is told and sees them on their team.
-      if (managerChanges) {
+      if (Object.keys(placement).length) {
         const day = today();
-        await this.changeJobIn(tx, id, { effectiveFrom: joining > day ? joining : day, managerEmployeeId: input.managerEmployeeId, reason: 'manager_change', note: input.reason });
+        const onlyManager = managerChanges && Object.keys(placement).length === 1;
+        await this.changeJobIn(tx, id, { effectiveFrom: joining > day ? joining : day, ...placement, reason: onlyManager ? 'manager_change' : 'correction', note: input.reason });
       }
       return this.load(tx, id);
+    });
+  }
+
+  /** Issue #161: the values typed into fields added to Edit employment details in Form management, for one person. */
+  async employmentExtras(id: string): Promise<Record<string, string>> {
+    return this.db.tenant(async (tx) => {
+      const e = await this.load(tx, id);
+      await this.authz.require('employees:read', employeeAttrs(e), tx);
+      return (await formValuesOf(tx, 'employee_employment', id)) ?? {};
     });
   }
 

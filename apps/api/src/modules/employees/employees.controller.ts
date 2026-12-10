@@ -238,9 +238,16 @@ export class EmployeesController {
 
   @Put(':id/employment')
   @RequirePermission('employees:update')
-  @Doc({ summary: 'Correct employment details entered wrongly (employee ID, joining date, employment type, grade, probation end, confirmation date) in place, and set who they report to (a manager change from today) and their HR manager, with a reason', body: correctEmploymentInput })
+  @Doc({ summary: 'Edit employment details (issue #161): correct the employee ID, joining date, employment type, grade, probation end and confirmation date in place; set designation, department, Reports To, office and company as a job change from today; set the HR manager and fields added in Form management. Fields turned off in Form management (Edit employment details) are refused. A reason is required.', body: correctEmploymentInput })
   correctEmployment(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(correctEmploymentInput)) body: z.infer<typeof correctEmploymentInput>) {
     return this.employees.correctEmployment(id, body);
+  }
+
+  @Get(':id/employment-extras')
+  @RequirePermission('employees:read')
+  @Doc({ summary: 'The values of fields added to Edit employment details in Form management, for one person (issue #161)' })
+  employmentExtras(@Param('id', UuidPipe) id: string) {
+    return this.employees.employmentExtras(id);
   }
 
   @Get(':id/360')

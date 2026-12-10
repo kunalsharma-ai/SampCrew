@@ -62,7 +62,8 @@ export default async function EmployeePage({ params, searchParams }: { params: P
 
   let content: React.ReactNode;
   if (tab === 'overview') {
-    const [summary, skills, registration, shifts, devices, login, fields, pageAccess, pay, paySettings, invitations, weeklyOff, people] = await Promise.all([
+    const editEmployment = e.can.update && !e.isSelf;
+    const [summary, skills, registration, shifts, devices, login, fields, pageAccess, pay, paySettings, invitations, weeklyOff, people, designations, departments, locations, entities, employmentExtras] = await Promise.all([
       loadOptional<Summary360>(`/employees/${id}/360`),
       loadOptional<{ skills: EmployeeSkill[]; canEdit: boolean }>(`/employees/${id}/skills`),
       loadOptional<AttendanceRegistration>(`/employees/${id}/attendance-registration`),
@@ -79,14 +80,22 @@ export default async function EmployeePage({ params, searchParams }: { params: P
       // Issue #145: their weekly off (the default and their own exception); HR and the Super Workspace change it here.
       loadOptional<PersonWeeklyOffView>(`/attendance/weekly-off/people/${id}`),
       // Issue #149: the people HR can pick as Reports To and HR manager in Edit employment details.
-      e.can.update && !e.isSelf ? loadOptional<Page<Employee>>('/employees?limit=200') : null,
+      editEmployment ? loadOptional<Page<Employee>>('/employees?limit=200') : null,
+      // Issue #161: the choices of Edit employment details, and the values of fields added to it in Form management.
+      editEmployment ? loadOptional<Designation[]>('/designations') : null,
+      editEmployment ? loadOptional<Department[]>('/org/departments') : null,
+      editEmployment ? loadOptional<Location[]>('/org/locations') : null,
+      editEmployment ? loadOptional<LegalEntity[]>('/org/legal-entities') : null,
+      loadOptional<Record<string, string>>(`/employees/${id}/employment-extras`),
     ]);
+    const named = (list: { id: string; name: string }[] | null) => (list ?? []).map((x) => ({ id: x.id, name: x.name }));
+    const employmentOptions = { designations: named(designations), departments: named(departments), locations: named(locations), entities: named(entities) };
     const choices = (people?.items ?? []).filter((p) => p.status !== 'exited').map((p) => ({ id: p.id, displayName: p.displayName, employeeCode: p.employeeCode }));
     content = (
       <>
         {summary && <AtAGlance s={summary} />}
-        <OverviewTab e={e} people={choices} />
-        {!e.isSelf && <div className="mt-6"><EmploymentCard e={e} people={choices} /></div>}
+        <OverviewTab e={e} people={choices} options={employmentOptions} extras={employmentExtras ?? {}} />
+        {!e.isSelf && <div className="mt-6"><EmploymentCard e={e} people={choices} options={employmentOptions} extras={employmentExtras ?? {}} /></div>}
         {(registration || login || weeklyOff || (!e.membershipId && e.can.update)) && (
           <div className="mt-6 grid gap-6 lg:grid-cols-2">
             {registration && <AttendanceCard e={e} reg={registration} shifts={shifts} devices={devices} canEdit={e.can.update} />}
