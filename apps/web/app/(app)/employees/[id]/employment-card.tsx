@@ -41,7 +41,7 @@ export function EmploymentCard({ e, people, options = NO_OPTIONS, extras = {} }:
     [form.label('designationId', 'Designation'), e.designationName ?? '—'], [form.label('departmentId', 'Department'), e.departmentName ?? '—'],
     [form.label('employeeCode', 'Employee ID'), e.employeeCode], [form.label('dateOfJoining', 'Date of joining'), show(e.dateOfJoining)],
     [form.label('employmentType', 'Employment type'), TYPE_LABEL[e.employmentType] ?? e.employmentType],
-    [form.label('grade', 'Grade'), e.grade ?? '—'], [form.label('probationEndDate', 'Probation ends'), show(e.probationEndDate)], [form.label('confirmationDate', 'Confirmed on'), show(e.confirmationDate)],
+    [form.label('grade', 'Grade'), e.grade ?? '—'], [form.label('confirmationDate', 'Confirmed on'), show(e.confirmationDate)],
     [form.label('managerEmployeeId', 'Reports to'), e.managerName ?? '—'], [form.label('hrManagerEmployeeId', 'HR manager'), e.hrManagerName ?? '—'],
     [form.label('locationId', 'Office location'), e.locationName ?? '—'],
   ];
@@ -71,7 +71,7 @@ export function EmploymentEditButton({ e, people, options = NO_OPTIONS, extras =
   const form = useFormRules('employee_employment', editable);
   const blank = () => ({
     designationId: e.designationId ?? '', departmentId: e.departmentId ?? '', locationId: e.locationId ?? '', legalEntityId: e.legalEntityId ?? '',
-    employeeCode: e.employeeCode, dateOfJoining: e.dateOfJoining, employmentType: e.employmentType, grade: e.grade ?? '', probationEndDate: e.probationEndDate ?? '', confirmationDate: e.confirmationDate ?? '',
+    employeeCode: e.employeeCode, dateOfJoining: e.dateOfJoining, employmentType: e.employmentType, grade: e.grade ?? '', confirmationDate: e.confirmationDate ?? '',
     managerEmployeeId: e.managerEmployeeId ?? '', hrManagerEmployeeId: e.hrManagerEmployeeId ?? '', reason: '',
   });
   const [f, setF] = useState(blank);
@@ -186,8 +186,8 @@ export function EmploymentEditButton({ e, people, options = NO_OPTIONS, extras =
               <Field fieldKey="grade" label="Grade" error={errors.grade}>{(p) => <Input {...p} value={f.grade} onChange={(ev) => set('grade')(ev.target.value)} maxLength={40} data-testid="employment-grade" />}</Field>
               <Field fieldKey="employeeCode" label="Employee ID" required error={errors.employeeCode}>{(p) => <Input {...p} value={f.employeeCode} onChange={(ev) => set('employeeCode')(ev.target.value)} maxLength={40} data-testid="employment-code" />}</Field>
               <Field fieldKey="dateOfJoining" label="Date of joining" required error={errors.dateOfJoining} hint="A salary that started on the old date moves with it">{(p) => <DatePicker {...p} value={f.dateOfJoining} onChange={set('dateOfJoining')} calendarLabel="Choose the joining date" data-testid="employment-joining" />}</Field>
-              <Field fieldKey="probationEndDate" label="Probation ends" error={errors.probationEndDate} hint="Leave empty for no probation">{(p) => <DatePicker {...p} value={f.probationEndDate} onChange={set('probationEndDate')} min={f.dateOfJoining || undefined} calendarLabel="Choose the probation end date" />}</Field>
-              <Field fieldKey="confirmationDate" label="Confirmed on" error={errors.confirmationDate}>{(p) => <DatePicker {...p} value={f.confirmationDate} onChange={set('confirmationDate')} min={f.dateOfJoining || undefined} calendarLabel="Choose the confirmation date" />}</Field>
+              <Field fieldKey="confirmationDate" label="Confirmed on" error={errors.confirmationDate}
+                hint="On probation until this date, then permanent. A future date changes their status on the day.">{(p) => <DatePicker {...p} value={f.confirmationDate} onChange={set('confirmationDate')} min={f.dateOfJoining || undefined} calendarLabel="Choose the confirmation date" data-testid="employment-confirmed" />}</Field>
             </div>
             <FormExtraInputs extras={form.extras} values={extra} onChange={setExtra} errors={errors} />
             <Field fieldKey="reason" label="Reason" required error={errors.reason} hint="For example: new reporting manager after the team change, or joining date imported as 04/05 instead of 05/04">{(p) => <Input {...p} value={f.reason} onChange={(ev) => set('reason')(ev.target.value)} maxLength={500} data-testid="employment-reason" />}</Field>

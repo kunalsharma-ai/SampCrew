@@ -1608,7 +1608,9 @@ export class EmployeesService {
         if (input.dateOfJoining > day && before.status !== 'pre_boarding') change('status', 'status', 'pre_boarding');
         if (input.dateOfJoining <= day && before.status === 'pre_boarding') {
           const probationEnd = input.probationEndDate !== undefined ? input.probationEndDate : (doc.probation_end_date as string | null);
-          change('status', 'status', probationEnd && probationEnd >= day && !doc.confirmation_date ? 'probation' : 'active');
+          // On probation until the Confirmed on date (Kunal, 10 December 2026), then permanent (active).
+          const confirmedOn = input.confirmationDate !== undefined ? input.confirmationDate : (doc.confirmation_date as string | null);
+          change('status', 'status', confirmedOn ? (confirmedOn <= day ? 'active' : 'probation') : probationEnd && probationEnd >= day ? 'probation' : 'active');
         }
       }
       const probationEnd = input.probationEndDate !== undefined ? input.probationEndDate : (doc.probation_end_date as string | null);
@@ -1617,6 +1619,23 @@ export class EmployeesService {
       if (confirmed && confirmed < joining) throw Errors.validation([{ path: 'confirmationDate', message: `The confirmation date cannot be before the joining date (${joining})` }]);
       change('probationEndDate', 'probation_end_date', input.probationEndDate);
       change('confirmationDate', 'confirmation_date', input.confirmationDate);
+      // Kunal, 10 December 2026: Edit employment details asks only the Confirmed on date. The person is on probation
+      // until that date and permanent (active) from it: probation ends the day before, the status follows now, and the
+      // daily HR job confirms them when a future date arrives (confirmDue).
+      let confirmedNow: string | null = null;
+      if (input.confirmationDate !== undefined && input.confirmationDate !== (doc.confirmation_date ?? null)) {
+        const day = today();
+        if (input.confirmationDate && input.probationEndDate === undefined) {
+          const end = addDays(input.confirmationDate, -1);
+          change('probationEndDate', 'probation_end_date', end >= joining ? end : null);
+        }
+        const status = (set.status ?? doc.status) as string;
+        if (status === 'probation' || status === 'active') {
+          const next = input.confirmationDate && input.confirmationDate <= day ? 'active' : 'probation';
+          if (next !== status) change('status', 'status', next);
+          if (next === 'active' && status === 'probation') confirmedNow = input.confirmationDate;
+        }
+      }
       // Employment type and grade are part of the job record in force: corrected there, so the history agrees.
       const job: Record<string, unknown> = {};
       if (input.employmentType !== undefined && input.employmentType !== doc.employment_type) { job.employment_type = input.employmentType; change('employmentType', 'employment_type', input.employmentType); }
@@ -1662,6 +1681,7 @@ export class EmployeesService {
       }
       // A new reporting manager is a manager change from today (or the joining date, for someone not joined yet), so
       // the job history keeps who they reported to before; their new manager is told and sees them on their team.
+      if (confirmedNow) await this.confirmedSideEffects(tx, id, confirmedNow, input.reason);
       if (Object.keys(placement).length) {
         const day = today();
         const onlyManager = managerChanges && Object.keys(placement).length === 1;
@@ -1903,9 +1923,36 @@ export class EmployeesService {
 
   /** Starts employees whose joining date has arrived. */
   async startJoiners(tx: TenantTx, asOf: string): Promise<number> {
-    const due = await tx.collection('employees').find({ status: 'pre_boarding', date_of_joining: { $lte: asOf } }, { projection: { probation_end_date: 1 } });
-    for (const e of due) await tx.collection('employees').updateOne({ id: e.id, status: 'pre_boarding' }, { $set: { status: e.probation_end_date ? 'probation' : 'active' } });
+    const due = await tx.collection('employees').find({ status: 'pre_boarding', date_of_joining: { $lte: asOf } }, { projection: { probation_end_date: 1, confirmation_date: 1 } });
+    for (const e of due) {
+      // On probation until a Confirmed on date when there is one (confirmDue makes them permanent on it).
+      const c = e.confirmation_date as string | null | undefined;
+      const status = c ? (c <= asOf ? 'active' : 'probation') : e.probation_end_date ? 'probation' : 'active';
+      await tx.collection('employees').updateOne({ id: e.id, status: 'pre_boarding' }, { $set: { status } });
+    }
     return due.length;
+  }
+
+  /**
+   * People on probation whose Confirmed on date has arrived become permanent (active), with what confirming them by
+   * hand does: the lifecycle event, leave credited on confirmation and a notice to them (Kunal, 10 December 2026).
+   */
+  async confirmDue(tx: TenantTx, asOf: string): Promise<number> {
+    const due = await tx.collection('employees').find({ status: 'probation', confirmation_date: { $ne: null, $lte: asOf } }, { projection: { confirmation_date: 1 } });
+    let n = 0;
+    for (const e of due) {
+      if (!(await tx.collection('employees').updateOne({ id: e.id, status: 'probation' }, { $set: { status: 'active' } }))) continue;
+      await this.confirmedSideEffects(tx, e.id as string, e.confirmation_date as string, 'Confirmed on date reached');
+      n++;
+    }
+    return n;
+  }
+
+  private async confirmedSideEffects(tx: TenantTx, id: string, confirmedOn: string, note: string) {
+    await this.event(tx, id, 'confirmed', confirmedOn, { note });
+    await this.leave.creditOnConfirmation(tx, id, confirmedOn);
+    const e = await tx.collection('employees').findOne({ id }, { projection: { membership_id: 1 } });
+    await this.notifications.notify(tx, { membershipIds: [(e?.membership_id as string | null) ?? null], kind: 'employee.confirmed', title: 'Your employment has been confirmed', link: `/employees/${id}`, email: true });
   }
 
   /** Copies each employee's job record in effect on `asOf` into their current placement. */

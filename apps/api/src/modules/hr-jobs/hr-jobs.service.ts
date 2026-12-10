@@ -18,6 +18,8 @@ export interface HrJobResult {
   tenantId: string;
   placementsUpdated: number;
   joinersStarted: number;
+  /** People on probation whose Confirmed on date arrived, now permanent. */
+  probationsConfirmed: number;
   exitsCompleted: number;
   accrualsPosted: number;
   attendanceDaysComputed: number;
@@ -103,9 +105,10 @@ export class HrJobsService implements OnApplicationBootstrap, OnModuleDestroy {
     const hr = await this.db.tenant(async (tx) => {
       const placementsUpdated = await this.employees.applyCurrent(tx, asOf);
       const joinersStarted = await this.employees.startJoiners(tx, asOf);
+      const probationsConfirmed = await this.employees.confirmDue(tx, asOf);
       const exitsCompleted = await this.employees.finaliseExits(tx, asOf);
       const accrualsPosted = await this.leave.runScheduled(tx, asOf);
-      return { tenantId, placementsUpdated, joinersStarted, exitsCompleted, accrualsPosted };
+      return { tenantId, placementsUpdated, joinersStarted, probationsConfirmed, exitsCompleted, accrualsPosted };
     }, { tenantId });
     // Attendance runs in its own transactions so a problem there never holds back the HR changes above.
     const attendanceDaysComputed = await this.attendance.refreshRecent(tenantId);

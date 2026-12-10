@@ -116,7 +116,7 @@ export const EMPLOYMENT_EDIT_FIELDS = [
   { key: 'grade', label: 'Grade', section: 'Employment' },
   { key: 'employeeCode', label: 'Employee ID', section: 'Employment' },
   { key: 'dateOfJoining', label: 'Date of joining', section: 'Employment' },
-  { key: 'probationEndDate', label: 'Probation ends', section: 'Employment' },
+  // No "Probation ends" (Kunal, 10 December 2026): the person is on probation until Confirmed on, then permanent.
   { key: 'confirmationDate', label: 'Confirmed on', section: 'Employment' },
   { key: 'reason', label: 'Reason', section: 'Reason', core: 'The audit trail keeps why employment details changed, so a change cannot be saved without it.' },
 ] as const satisfies readonly BuiltInFormField[];

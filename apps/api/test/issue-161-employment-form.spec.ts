@@ -1,10 +1,12 @@
 import type { INestApplication } from '@nestjs/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { HrJobsService } from '../src/modules/hr-jobs/hr-jobs.service';
 import { addMember, adminPool, api, createApp, createTenant, login, loginWithMfa, type TestDb, type TestTenant } from './helpers';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = Record<string, any>;
 const today = () => new Date().toISOString().slice(0, 10);
+const plus = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 const rule = (over: Record<string, unknown> = {}) => ({ visible: true, required: false, label: null, hint: null, placeholder: null, ...over });
 
 /**
@@ -38,6 +40,7 @@ describe('issue #161: Edit employment details follows Form management', () => {
     await hire('hari', 'Hari', { membershipId: h.membershipId });
     await hire('lead', 'Lata');
     await hire('staff', 'Sima');
+    await hire('newbie', 'Neel', { dateOfJoining: plus(-40), probationMonths: 6 });
     ids.designation = ok(await api(app, owner).post('/designations').send({ name: 'Research Analyst' }), 201).id;
     ids.department = ok(await api(app, owner).post('/org/departments').send({ name: 'Research', legalEntityId: t.legalEntityId }), 201).id;
     ids.location = ok(await api(app, owner).post('/org/locations').send({ name: 'Delhi office', legalEntityId: t.legalEntityId, timezone: 'Asia/Kolkata', countryCode: 'IN' }), 201).id;
@@ -53,7 +56,7 @@ describe('issue #161: Edit employment details follows Form management', () => {
     const view = ok(await api(app, owner).get('/forms/employee_employment'));
     expect(view.resolved.map((r: Any) => r.key)).toEqual([
       'designationId', 'departmentId', 'managerEmployeeId', 'hrManagerEmployeeId', 'locationId', 'legalEntityId',
-      'employmentType', 'grade', 'employeeCode', 'dateOfJoining', 'probationEndDate', 'confirmationDate', 'reason',
+      'employmentType', 'grade', 'employeeCode', 'dateOfJoining', 'confirmationDate', 'reason',
     ]);
     expect(view.canChange).toBe(true);
     // The reason stays: the audit trail needs it.
@@ -90,6 +93,26 @@ describe('issue #161: Edit employment details follows Form management', () => {
     // Turned back on: it saves again.
     ok(await api(app, owner).put('/forms/employee_employment').send({ fields: {}, extras: [] }));
     expect(ok(await api(app, hr).put(`/employees/${ids.staff}/employment`).send({ departmentId: ids.department, reason: 'Back to research' })).departmentId).toBe(ids.department);
+  });
+
+  it('only Confirmed on is asked: on probation until that date, then permanent, also when the date arrives later', async () => {
+    expect(ok(await api(app, owner).get(`/employees/${ids.newbie}`)).status).toBe('probation');
+    // A future date: still on probation, ending the day before.
+    const later = ok(await api(app, hr).put(`/employees/${ids.newbie}/employment`).send({ confirmationDate: plus(20), reason: 'Confirmation planned' }));
+    expect(later).toMatchObject({ status: 'probation', confirmationDate: plus(20), probationEndDate: plus(19) });
+    // The daily HR job before the date changes nothing; on the date they become permanent, and are told.
+    await app.get(HrJobsService).runTenant(t.id, plus(19));
+    expect(ok(await api(app, owner).get(`/employees/${ids.newbie}`)).status).toBe('probation');
+    const run = await app.get(HrJobsService).runTenant(t.id, plus(20));
+    expect(run.probationsConfirmed).toBe(1);
+    expect(ok(await api(app, owner).get(`/employees/${ids.newbie}`)).status).toBe('active');
+    expect(await pool.count('lifecycle_events', { tenant_id: t.id, employee_id: ids.newbie, kind: 'confirmed' })).toBe(1);
+
+    // Moved back to a future date: on probation again. A date today or earlier: permanent at once.
+    expect(ok(await api(app, hr).put(`/employees/${ids.newbie}/employment`).send({ confirmationDate: plus(30), reason: 'Probation extended' })).status).toBe('probation');
+    const now = ok(await api(app, hr).put(`/employees/${ids.newbie}/employment`).send({ confirmationDate: today(), reason: 'Confirmed early' }));
+    expect(now).toMatchObject({ status: 'active', confirmationDate: today(), probationEndDate: plus(-1) });
+    expect(await pool.count('lifecycle_events', { tenant_id: t.id, employee_id: ids.newbie, kind: 'confirmed' })).toBe(2);
   });
 
   it('fields added to Edit employment details are saved with the person and audited', async () => {
