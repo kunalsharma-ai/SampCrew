@@ -19,6 +19,15 @@ const N = (() => {
   while (new Date(`${d}T00:00:00Z`).getUTCDay() !== 1) d = plus(d, 1);
   return d;
 })();
+/**
+ * Like N, but its Monday-to-Friday stays in one year, for a leave preview over the whole week: leave may not cross
+ * 31 December (spans_years), so in late December this is the week after New Year.
+ */
+const NW = (() => {
+  let d = N;
+  while (d.slice(0, 4) !== plus(d, 4).slice(0, 4)) d = plus(d, 7);
+  return d;
+})();
 
 /**
  * Issue #93 (28 November 2026 feedback) through the API: deleting a custom field and an asset, adjusting a leave
@@ -158,10 +167,10 @@ describe('Issue #93', () => {
       expect(note?.title).toContain('Holiday on your schedule');
 
       // A future holiday on Wednesday: leave from Monday to Friday counts 4 days.
-      ok(await schedule(owner, { dayType: 'holiday', holidayKind: 'public', startDate: plus(N, 2), endDate: plus(N, 2), reason: 'Festival' }), 201);
+      ok(await schedule(owner, { dayType: 'holiday', holidayKind: 'public', startDate: plus(NW, 2), endDate: plus(NW, 2), reason: 'Festival' }), 201);
       const types = ok(await api(app, owner).get('/leave/types')) as unknown as Any[];
       const cl = types.find((x) => x.code === 'CL')!;
-      const preview = ok(await api(app, tokens.e2!).post('/leave/requests/preview').send({ leaveTypeId: cl.id, startDate: N, endDate: plus(N, 4) }), 201);
+      const preview = ok(await api(app, tokens.e2!).post('/leave/requests/preview').send({ leaveTypeId: cl.id, startDate: NW, endDate: plus(NW, 4) }), 201);
       expect(preview.days).toBe('4.00');
     });
 
