@@ -1,9 +1,9 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query, Res } from '@nestjs/common';
 import {
   commAccessInput, commAccountInput, commActivityQuery, commAllocationInput, commBulkAccessInput, commDelegationInput, commImapInput, commImapTestInput,
-  commOAuthAppInput, commOAuthCompleteInput, commOAuthStartInput, commSmtpInput, commSmtpTestInput, commStatusInput, commWizardInput,
+  commOAuthAppInput, commOAuthCompleteInput, commOAuthStartInput, commSendingInput, commSmtpInput, commSmtpTestInput, commStatusInput, commWizardInput,
   mailDraftInput, mailFlagsInput, mailFolderInput, mailListQuery, mailMoveInput, mailSendInput, OAUTH_PROVIDERS,
-  type CommAccountInput, type CommImapInput, type CommSmtpInput, type CommWizardInput, type MailSendInput,
+  type CommAccountInput, type CommImapInput, type CommSendingInput, type CommSmtpInput, type CommWizardInput, type MailSendInput,
 } from '@crew/contracts';
 import type { Response } from 'express';
 import { z } from 'zod';
@@ -11,6 +11,7 @@ import { RequirePermission } from '../../platform/authz/decorators';
 import { contentDisposition } from '../../platform/http/content-disposition';
 import { UuidPipe, ZodPipe } from '../../platform/http/zod';
 import { Doc } from '../../platform/openapi/openapi';
+import { CommActivityMailService } from './comm-activity-mail.service';
 import { CommAdminService } from './comm-admin.service';
 import { CommMailService } from './comm-mail.service';
 import { CommOAuthService } from './comm-oauth.service';
@@ -26,7 +27,7 @@ const withOAuth = <T extends z.ZodObject>(s: T) => s.extend({ oauthGrantId: z.uu
 @Controller('communication-settings')
 @RequirePermission('comms:admin')
 export class CommunicationSettingsController {
-  constructor(private readonly admin: CommAdminService, private readonly oauth: CommOAuthService) {}
+  constructor(private readonly admin: CommAdminService, private readonly oauth: CommOAuthService, private readonly activityMail: CommActivityMailService) {}
 
   @Get('overview')
   @Doc({ summary: 'Dashboard: counts, workspace and provider breakdowns, 14 days of traffic, accounts needing attention, and what the caller may do' })
@@ -50,6 +51,27 @@ export class CommunicationSettingsController {
   @Doc({ summary: 'The provider and its SMTP / IMAP servers for an address (from its domain and MX records)' })
   discover(@Query(new ZodPipe(z.object({ email: z.email().max(200) }))) q: { email: string }) {
     return this.admin.discover(q.email);
+  }
+
+  // Sending rules and the activity log email (Super Workspace) ------------------------------------------------------
+
+  @Get('sending')
+  @Doc({ summary: 'Sending rules: the company connection every workspace sends from, and the activity log email (address, SMTP connection, instant or summary, kinds of activity)' })
+  sending() {
+    return this.activityMail.view();
+  }
+
+  @Put('sending')
+  @Doc({ summary: 'Save the sending rules and the activity log email (Super Workspace only). Switching the log on starts it from now.', body: commSendingInput })
+  saveSending(@Body(new ZodPipe(commSendingInput)) body: CommSendingInput) {
+    return this.activityMail.save(body);
+  }
+
+  @Post('sending/test')
+  @HttpCode(200)
+  @Doc({ summary: 'Queue a test email to the activity log address through the log’s SMTP connection' })
+  testSending() {
+    return this.activityMail.sendTest();
   }
 
   // SMTP -----------------------------------------------------------------------------------------------------------
