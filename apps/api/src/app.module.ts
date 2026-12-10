@@ -48,6 +48,7 @@ import { MasterDataService } from './modules/master-data/master-data.service';
 import { HrAdminService } from './modules/hr-admin/hr-admin.service';
 import { HierarchyController } from './modules/hierarchy/hierarchy.controller';
 import { WorkspaceLimitsController } from './modules/workspace-limits/workspace-limits.controller';
+import { CommActivityMailService } from './modules/communication-settings/comm-activity-mail.service';
 import { CommAdminService } from './modules/communication-settings/comm-admin.service';
 import { CommCredentials } from './modules/communication-settings/comm-credentials';
 import { CommMailService } from './modules/communication-settings/comm-mail.service';
@@ -521,6 +522,7 @@ export const CONTROLLERS = [
     CommCredentials,
     CommSyncService,
     CommAdminService,
+    CommActivityMailService,
     CommOAuthService,
     CommMailService,
     EmailTemplatesService,
