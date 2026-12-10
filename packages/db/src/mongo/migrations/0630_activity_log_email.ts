@@ -10,8 +10,8 @@ import type { MongoMigration } from '../migrator';
  * Schema only: everything comes from the schema sync. Nothing is switched on until the Super Workspace saves the
  * settings. Safe to run again.
  */
-export const m0620ActivityLogEmail: MongoMigration = {
-  name: '0620_activity_log_email',
+export const m0630ActivityLogEmail: MongoMigration = {
+  name: '0630_activity_log_email',
   up: async () => {
     // Schema only.
   },

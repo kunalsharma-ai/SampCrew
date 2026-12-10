@@ -1434,7 +1434,7 @@ export const TABLES: Record<string, TableSpec> = {
       {"cols": [{"col": "tenant_id"}, {"col": "employee_id"}, {"col": "captured_at"}], "name": "attendance_events_employee"},
       {"cols": [{"col": "tenant_id"}, {"col": "device_id"}, {"col": "device_user_id"}, {"col": "captured_at"}], "name": "attendance_events_device_user"},
       {"cols": [{"col": "tenant_id"}, {"col": "captured_at", "desc": true}], "name": "attendance_events_flagged", "whereRaw": "(risk_flags <> '{}'::text[])"},
-      // The activity log email reads new punches in arrival order (0620).
+      // The activity log email reads new punches in arrival order (0630).
       {"cols": [{"col": "tenant_id"}, {"col": "received_at"}], "name": "attendance_events_received"},
     ],
     checks: [
@@ -3752,7 +3752,7 @@ export const TABLES: Record<string, TableSpec> = {
     checks: [],
   },
   comm_settings: {
-    // Sending rules and the activity log email (migration 0620, 10 December 2026): one row per company, Super Workspace
+    // Sending rules and the activity log email (migration 0630, 10 December 2026): one row per company, Super Workspace
     // only. force_default_sender sends every app email from the company connection (the default SMTP connection).
     // The activity log copies check-ins, check-outs, leave, requests and other audit-trail actions to activity_mail_to
     // through activity_mail_smtp_id (null: the company connection). The cursors say how far the log has read: the
@@ -3922,7 +3922,7 @@ export const TABLES: Record<string, TableSpec> = {
       in_reply_to: {"type": "string"},
       references_list: {"default": {"json": []}, "required": true, "type": "string[]"},
       bcc_emails: {"default": {"json": []}, "required": true, "type": "string[]"},
-      // Sending rules (0620): sent through this SMTP connection only (the activity log email), never another route.
+      // Sending rules (0630): sent through this SMTP connection only (the activity log email), never another route.
       smtp_connection_id: {"type": "uuid"},
     },
     unique: [
