@@ -1,6 +1,7 @@
 import { WorkspaceLimitsService } from '../workspace-limits/workspace-limits.service';
 import { CustomFieldsService } from '../custom-fields/custom-fields.service';
 import { checkFormRules, formRulesOf, formValuesOf, saveFormExtras } from './form-rules';
+import { ConfirmationsService } from './confirmations.service';
 import { loadEmployeeFilters } from './employee-filters';
 import { uniqueAs } from './unique';
 import { Inject, Injectable } from '@nestjs/common';
@@ -29,6 +30,7 @@ import type {
   transferInput,
   updateEmployeeInput,
   correctEmploymentInput,
+  confirmationDecisionInput,
 } from '@crew/contracts';
 import { AuditService, diff } from '../../platform/audit/audit.service';
 import { decryptField, encryptField, hashPassword, temporaryPasswordValue } from '../../platform/auth/crypto';
@@ -151,6 +153,7 @@ export class EmployeesService {
     private readonly customFields: CustomFieldsService,
     private readonly invitations: InvitationsService,
     readonly compensation: CompensationService,
+    private readonly confirmations: ConfirmationsService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -788,9 +791,11 @@ export class EmployeesService {
       // Someone already working here may be past probation: confirmed on the date HR gives, or the day after it ended.
       const confirmedOn = existing
         ? (input.confirmationDate ?? (probationEnd === null ? input.dateOfJoining : probationEnd < day ? addDays(probationEnd, 1) : null))
-        : (input.probationMonths === 0 ? input.dateOfJoining : null);
+        // Kunal, 10 December 2026: a new person gets a Confirmed on date at once, the joining date plus the probation
+        // (6 months unless set): on probation until then, permanent from it (the daily HR job confirms them).
+        : (input.probationMonths === 0 ? input.dateOfJoining : addMonths(input.dateOfJoining, input.probationMonths));
       const confirmed = confirmedOn !== null && confirmedOn <= day;
-      const status = startsLater ? 'pre_boarding' : existing ? (confirmed ? 'active' : 'probation') : input.probationMonths > 0 ? 'probation' : 'active';
+      const status = startsLater ? 'pre_boarding' : confirmed ? 'active' : 'probation';
       const probationEndDate = existing && input.confirmationDate ? (input.confirmationDate > input.dateOfJoining ? addDays(input.confirmationDate, -1) : null) : probationEnd;
       const row = await tx
         .collection('employees')
@@ -1859,7 +1864,8 @@ export class EmployeesService {
     return this.lifecycle(id, async (tx, e) => {
       if (e.status !== 'probation') throw Errors.conflict('invalid_state', 'Only employees on probation can have it extended');
       if (e.probationEndDate && input.newEndDate <= e.probationEndDate) throw Errors.badRequest('not_later', 'The new end date must be after the current one');
-      await tx.collection('employees').updateOne({ id }, { $set: { probation_end_date: input.newEndDate } });
+      // Confirmed on follows: the day after probation now ends.
+      await tx.collection('employees').updateOne({ id }, { $set: { probation_end_date: input.newEndDate, confirmation_date: addDays(input.newEndDate, 1) } });
       await this.event(tx, id, 'probation_extended', today(), { from: e.probationEndDate, to: input.newEndDate, note: input.note ?? null });
       return { action: 'employee.probation_extended', changes: { probationEndDate: { from: e.probationEndDate, to: input.newEndDate } } };
     });
@@ -1953,6 +1959,74 @@ export class EmployeesService {
     await this.leave.creditOnConfirmation(tx, id, confirmedOn);
     const e = await tx.collection('employees').findOne({ id }, { projection: { membership_id: 1 } });
     await this.notifications.notify(tx, { membershipIds: [(e?.membership_id as string | null) ?? null], kind: 'employee.confirmed', title: 'Your employment has been confirmed', link: `/employees/${id}`, email: true });
+    // Their HR manager starts the paid leave quota from this month (pop-up on their home page and an email).
+    await this.confirmations.notifyPermanent(tx, id, confirmedOn);
+  }
+
+  /** The daily reminders a month and a week before each Confirmed on date. */
+  remindConfirmations(tx: TenantTx, asOf: string) {
+    return this.confirmations.remind(tx, asOf);
+  }
+
+  /**
+   * HR answers a confirmation reminder (Kunal, 10 December 2026): go ahead (they become permanent on the Confirmed on
+   * date, automatically) or extend the probation to a new Confirmed on date. Needs HR's own update access.
+   */
+  async decideConfirmation(id: string, input: z.infer<typeof confirmationDecisionInput>) {
+    return this.db.tenant(async (tx) => {
+      const before = await this.load(tx, id);
+      await this.authz.require('employees:update', employeeAttrs(before), tx);
+      const s = await this.authz.subject(tx);
+      if (!grantsFor(s, 'employees:update').some((g) => g.scope !== 'own' && grantCovers(s, g, employeeAttrs(before)))) throw Errors.forbidden('HR decides confirmations');
+      if (before.status !== 'probation') throw Errors.conflict('invalid_state', 'Only someone on probation has a confirmation to decide');
+      const doc = (await tx.collection('employees').findOne({ id }))!;
+      const current = (doc.confirmation_date as string | null) ?? null;
+      const actor = requestContext.tenantActor();
+      if (input.decision === 'confirm') {
+        if (!current) throw Errors.badRequest('no_confirmation_date', 'Set the Confirmed on date first');
+        await tx.collection('employees').updateOne({ id }, { $set: { confirmation_decision: { for: current, decision: 'confirm', by: actor.membershipId, at: new Date() } } });
+        await this.audit.record(tx, { action: 'employee.confirmation_approved', resourceType: 'employee', resourceId: id, changes: { confirmationDate: { from: current, to: current } }, metadata: { note: input.note ?? null } });
+        // Already due: permanent now.
+        if (current <= today()) {
+          await tx.collection('employees').updateOne({ id, status: 'probation' }, { $set: { status: 'active' } });
+          await this.confirmedSideEffects(tx, id, current, input.note ?? 'Confirmed by HR');
+        }
+        return this.load(tx, id);
+      }
+      const next = input.confirmationDate!;
+      if (current && next <= current) throw Errors.validation([{ path: 'confirmationDate', message: 'The new Confirmed on date must be after the current one' }]);
+      if (next <= today()) throw Errors.validation([{ path: 'confirmationDate', message: 'Choose a date after today' }]);
+      const end = addDays(next, -1);
+      await tx.collection('employees').updateOne({ id }, { $set: { confirmation_date: next, probation_end_date: end }, $unset: { confirmation_decision: '' } });
+      await this.event(tx, id, 'probation_extended', today(), { from: doc.probation_end_date ?? null, to: end, note: input.note ?? null });
+      await this.audit.record(tx, { action: 'employee.probation_extended', resourceType: 'employee', resourceId: id, changes: { confirmationDate: { from: current, to: next } }, metadata: { note: input.note ?? null } });
+      return this.load(tx, id);
+    });
+  }
+
+  /** Confirmations coming up and people who just became permanent, among those the caller looks after. */
+  async pendingConfirmations() {
+    return this.db.tenant(async (tx) => {
+      const s = await this.authz.subject(tx);
+      const actor = requestContext.tenantActor();
+      const grants = grantsFor(s, 'employees:update').filter((g) => g.scope !== 'own');
+      if (!grants.length) return { due: [], permanent: [] };
+      const broad = (e: Record<string, unknown>) => {
+        const a = employeeAttrs({ id: e.id as string, membershipId: (e.membership_id as string | null) ?? null, legalEntityId: (e.current_legal_entity_id as string | null) ?? null, departmentId: (e.current_department_id as string | null) ?? null, locationId: (e.current_location_id as string | null) ?? null });
+        return grants.some((g) => grantCovers(s, g, a));
+      };
+      return this.confirmations.pendingFor(tx, actor.membershipId, s.employeeId ?? null, today(), broad);
+    });
+  }
+
+  /** HR has seen that someone became permanent (the pop-up's Done). */
+  async acknowledgePermanent(id: string) {
+    return this.db.tenant(async (tx) => {
+      const e = await this.load(tx, id);
+      await this.authz.require('employees:update', employeeAttrs(e), tx);
+      await tx.collection('employees').updateOne({ id, 'permanent_notice.done': false }, { $set: { 'permanent_notice.done': true } });
+      return { ok: true };
+    });
   }
 
   /** Copies each employee's job record in effect on `asOf` into their current placement. */

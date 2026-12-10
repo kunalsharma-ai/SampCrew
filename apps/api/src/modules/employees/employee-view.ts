@@ -90,6 +90,8 @@ export async function employeeViews(tx: TenantTx, docs: Doc[]): Promise<Employee
     dateOfJoining: e.date_of_joining,
     probationEndDate: e.probation_end_date ?? null,
     confirmationDate: e.confirmation_date ?? null,
+    /** HR already said to go ahead with this Confirmed on date (confirmation reminders, 10 December 2026). */
+    confirmationApproved: Boolean(e.confirmation_date && e.confirmation_decision?.for === e.confirmation_date),
     joinedAs: e.joined_as ?? 'new_joiner',
     employmentType: e.employment_type,
     status: e.status,

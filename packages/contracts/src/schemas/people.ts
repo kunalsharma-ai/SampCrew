@@ -294,6 +294,20 @@ export const correctEmploymentInput = z
   .refine((v) => !v.dateOfJoining || !v.confirmationDate || v.confirmationDate >= v.dateOfJoining, { message: 'The confirmation date cannot be before the joining date', path: ['confirmationDate'] });
 export type CorrectEmploymentInput = z.infer<typeof correctEmploymentInput>;
 
+/**
+ * HR's answer to a confirmation reminder (Kunal, 10 December 2026): go ahead (permanent on the Confirmed on date,
+ * automatically) or extend the probation to a new Confirmed on date.
+ */
+export const confirmationDecisionInput = z
+  .object({
+    decision: z.enum(['confirm', 'extend']),
+    confirmationDate: isoDate.optional(),
+    note: z.string().trim().max(500).optional(),
+  })
+  .strict()
+  .refine((v) => v.decision !== 'extend' || !!v.confirmationDate, { message: 'Choose the new Confirmed on date', path: ['confirmationDate'] });
+export type ConfirmationDecisionInput = z.infer<typeof confirmationDecisionInput>;
+
 /** Fields employees may change about themselves. */
 export const updateOwnProfileInput = updateEmployeeInput.pick({ preferredName: true, personalEmail: true, phone: true });
 

@@ -12,6 +12,7 @@
  *    deleted, the work location renamed and moved, and a required "Laptop tag" field is added with its "i" text.
  * 1b. Issue #161: Edit employment details has its own form; Department turned off and Designation renamed there show
  *    on an employee page's Employment Edit at once, and the new designation saves.
+ * 1c. Confirmation after probation: the home pop-up, Confirm or extend from the reminder link, extend and approve.
  * 2. Super Workspace hands Form management to the central HR Workspace; HR then edits a form; the old links open
  *    Form management. Taken back at the end.
  *    HR then hides an added dropdown field that holds an answer (its options and access stay), deletes it (it moves
@@ -231,6 +232,37 @@ async function rename(p, builtIn, name) {
     expect(after.designationId === title.id, `the designation did not save: ${after.designationId}`);
     await save(owner, '03b-employment-edit');
     ok('Super Workspace: Edit employment details follows Form management (Department off, Designation renamed) and saves the new designation');
+
+    // 1c. Confirmation after probation (10 December 2026): Confirmed on 20 days ahead puts them on probation; the
+    // reminder link opens Confirm or extend on their page; extending moves the date; the home pop-up lists them.
+    const inDays = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+    const longDate = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+    await asOwner('PUT', `/employees/${target.id}/employment`, { confirmationDate: inDays(20), hrManagerEmployeeId: null, reason: `Probation review ${stamp}` });
+    expect((await asOwner('GET', `/employees/${target.id}`)).status === 'probation', 'a future Confirmed on date should put them on probation');
+    await owner.evaluate(() => localStorage.setItem('crew-reminders', 'on'));
+    await owner.goto(BASE + '/');
+    const popup = owner.getByTestId('confirmations-popup');
+    await popup.getByTestId(`confirmation-due-${target.id}`).waitFor();
+    await save(owner, '03c-confirmations-popup');
+    await owner.getByTestId('confirmations-later').click();
+    await owner.evaluate(() => localStorage.removeItem('crew-reminders'));
+    await owner.goto(`${BASE}/employees/${target.id}?confirm=1`);
+    const decision = owner.getByTestId('confirmation-dialog');
+    await decision.waitFor();
+    await owner.getByTestId('confirmation-extend').click();
+    await owner.getByTestId('confirmation-new-date').fill(inDays(50));
+    await owner.getByTestId('confirmation-extend-save').click();
+    await decision.waitFor({ state: 'hidden' });
+    await owner.getByTestId('confirmation-card').getByText(longDate(inDays(50)), { exact: false }).waitFor();
+    const extended = await asOwner('GET', `/employees/${target.id}`);
+    expect(extended.confirmationDate === inDays(50) && extended.status === 'probation', `probation not extended: ${extended.confirmationDate} ${extended.status}`);
+    // Go ahead: approved, and they become permanent on the date by themselves.
+    await owner.getByTestId('confirmation-open').click();
+    await owner.getByTestId('confirmation-approve').click();
+    await owner.getByTestId('confirmation-card').getByText('Approved', { exact: false }).waitFor();
+    await asOwner('PUT', `/employees/${target.id}/employment`, { confirmationDate: inDays(0), reason: `Confirmed ${stamp}` });
+    ok('Confirmation: the home pop-up lists the probation ending; the reminder link opens Confirm or extend; extended, then approved');
+
     await owner.goto(BASE + '/settings/forms?form=request_wfh');
     await owner.getByTestId('form-rules').waitFor();
 

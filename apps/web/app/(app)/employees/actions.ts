@@ -251,3 +251,25 @@ export async function reviseCompensationAction(id: string, body: import('@crew/c
   refresh(id);
   return r;
 }
+
+/** HR's answer to a confirmation reminder: go ahead (permanent on the date) or extend to a new Confirmed on date. */
+export async function confirmationDecisionAction(id: string, body: import('@crew/contracts').ConfirmationDecisionInput) {
+  const r = await act(() => api(`/employees/${id}/confirmation`, { method: 'POST', body }), body.decision === 'confirm' ? 'Confirmation approved' : 'Probation extended');
+  refresh(id);
+  revalidatePath('/');
+  return r;
+}
+
+export interface PendingConfirmations {
+  due: { employeeId: string; name: string; employeeCode: string; confirmationDate: string; daysLeft: number }[];
+  permanent: { employeeId: string; name: string; employeeCode: string; confirmationDate: string; leaveFrom: string }[];
+}
+
+export async function pendingConfirmationsAction() {
+  return act(() => api<PendingConfirmations>('/employees/confirmations/pending'));
+}
+
+/** HR has seen that someone became permanent (the pop-up's Done). */
+export async function permanentSeenAction(id: string) {
+  return act(() => api(`/employees/${id}/permanent-seen`, { method: 'POST' }));
+}

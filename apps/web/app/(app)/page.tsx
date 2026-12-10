@@ -13,6 +13,7 @@ import { HolidayGreetingBanner } from '@/components/holiday-greeting';
 import { HomeRefresh } from '@/components/home/home-refresh';
 import { MyShiftStrip } from '@/components/attendance/my-shift-strip';
 import { DashboardRemindersLoader } from '@/components/attendance/dashboard-reminders-loader';
+import { ConfirmationsPopupLoader } from '@/components/home/confirmations-popup-loader';
 import { OrganizationHomeView } from '@/components/home/organization-home';
 import { HomeHeader, SectionSkeleton, StatSkeletonRow } from '@/components/home/ui';
 import { WorkforceHomeView } from '@/components/home/workforce-home';
@@ -96,6 +97,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       <HolidayGreetingBanner greetings={greetings} />
       {/* Check-in reminder and comp-off pop-ups (3 December 2026), for anyone with their own attendance. */}
       <Suspense fallback={null}><DashboardRemindersLoader me={me} /></Suspense>
+      {/* Probation ending and new permanents for HR (10 December 2026). */}
+      <Suspense fallback={null}><ConfirmationsPopupLoader me={me} /></Suspense>
       <HomeHeader name={dashboardName(me)} level={levelLabel} workspace={me.tenant.name} timeZone={me.tenant.timezone} renderedAt={renderedAt} hero={hero} stats={heroStats} theme={level === 'super' ? 'super' : 'hr'} moods={moods} />
       {myToday && <MyShiftStrip today={myToday} />}
       {steps.length > 0 && !steps.every((s) => s.done) && !experience?.setupPromptSeenAt && <SetupPrompt steps={steps} />}

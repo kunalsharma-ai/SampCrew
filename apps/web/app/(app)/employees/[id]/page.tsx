@@ -16,6 +16,7 @@ import { AttendanceCard, type DeviceOption, LoginCard, LoginControlCard, PhotoAv
 import { SkillsCard } from './skills-card';
 import { CompensationCard, type CompensationView, InvitationCard } from './hire-cards';
 import { EmploymentCard } from './employment-card';
+import { ConfirmationCard } from '@/components/confirmation-decision';
 import type { CompensationSettings, InvitationView } from '@crew/contracts';
 import type { Catalogue, DocRow, MyDocAccess, RequestRow } from '../../documents/types';
 import { DocumentsTab, JobTab, LeaveTab, OnboardingTab, OverviewTab } from './tabs';
@@ -39,9 +40,9 @@ const TABS = [
   { key: 'activity', label: 'Activity' },
 ] as const;
 
-export default async function EmployeePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
+export default async function EmployeePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; confirm?: string }> }) {
   const { id } = await params;
-  const { tab: rawTab } = await searchParams;
+  const { tab: rawTab, confirm } = await searchParams;
   let e: EmployeeProfile;
   try {
     e = await api<EmployeeProfile>(`/employees/${id}`);
@@ -94,6 +95,10 @@ export default async function EmployeePage({ params, searchParams }: { params: P
     content = (
       <>
         {summary && <AtAGlance s={summary} />}
+        {/* Probation until the Confirmed on date (10 December 2026): HR lets it go ahead or extends it. */}
+        {e.status === 'probation' && e.confirmationDate && editEmployment && (
+          <div className="mb-6"><ConfirmationCard employeeId={e.id} name={e.displayName} confirmationDate={e.confirmationDate} approved={Boolean(e.confirmationApproved)} autoOpen={confirm === '1'} /></div>
+        )}
         <OverviewTab e={e} people={choices} options={employmentOptions} extras={employmentExtras ?? {}} />
         {!e.isSelf && <div className="mt-6"><EmploymentCard e={e} people={choices} options={employmentOptions} extras={employmentExtras ?? {}} /></div>}
         {(registration || login || weeklyOff || (!e.membershipId && e.can.update)) && (

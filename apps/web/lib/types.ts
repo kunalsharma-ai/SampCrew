@@ -50,6 +50,8 @@ export interface Employee {
   dateOfJoining: string;
   probationEndDate: string | null;
   confirmationDate: string | null;
+  /** HR already said to go ahead with this Confirmed on date. */
+  confirmationApproved?: boolean;
   employmentType: string;
   status: 'pre_boarding' | 'probation' | 'active' | 'notice' | 'exited';
   resignationDate: string | null;
