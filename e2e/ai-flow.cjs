@@ -85,16 +85,22 @@ async function apiLogin(email) {
   return r.body.accessToken;
 }
 
-/** Two consecutive weekdays (Monday and Tuesday) at least two weeks ahead (clear of the demo's pending request), in this year. */
+/**
+ * Two consecutive weekdays (Monday and Tuesday) ahead of the demo's pending leave, in this year. Three weeks out by
+ * default; in December, when that Monday is already next year, the first Monday from 15 days out (still clear of the
+ * pending request, which the demo seeds 8 to 14 days ahead).
+ */
 function leaveDays() {
-  const d = new Date();
-  // Three weeks out: the demo seeds a pending leave for Arjun 8 to 14 days ahead.
-  d.setUTCDate(d.getUTCDate() + 21);
-  while (d.getUTCDay() !== 1) d.setUTCDate(d.getUTCDate() + 1);
-  const from = d.toISOString().slice(0, 10);
-  d.setUTCDate(d.getUTCDate() + 1);
-  if (d.getUTCFullYear() !== new Date().getUTCFullYear()) throw new Error('Run this test before late December (leave must fall in the current year)');
-  return [from, d.toISOString().slice(0, 10)];
+  const year = new Date().getUTCFullYear();
+  for (const ahead of [21, 15]) {
+    const d = new Date();
+    d.setUTCDate(d.getUTCDate() + ahead);
+    while (d.getUTCDay() !== 1) d.setUTCDate(d.getUTCDate() + 1);
+    const from = d.toISOString().slice(0, 10);
+    d.setUTCDate(d.getUTCDate() + 1);
+    if (d.getUTCFullYear() === year) return [from, d.toISOString().slice(0, 10)];
+  }
+  throw new Error('Run this test before late December (leave must fall in the current year)');
 }
 
 const until = async (what, fn, ms = 30000) => {
