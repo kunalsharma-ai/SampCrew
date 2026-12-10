@@ -1,5 +1,5 @@
 import type {
-  CommAccountView, CommActivityRow, CommDelegationView, CommHealthRow, CommImapView, CommOAuthAppView, CommOverview, CommSmtpView,
+  CommAccountView, CommActivityRow, CommDelegationView, CommHealthRow, CommImapView, CommOAuthAppView, CommOverview, CommSendingView, CommSmtpView,
 } from '@crew/contracts';
 import { Alert, PageHeader, buttonClass } from '@crew/ui';
 import { MailPlus } from 'lucide-react';
@@ -11,12 +11,14 @@ import { AccountsTab, AllocationTab, PermissionsTab } from './accounts-view';
 import { ActivityTab, HealthTab, OAuthAppsTab } from './health-view';
 import { ImapTab, SmtpTab } from './connections-view';
 import { OverviewTab } from './overview-view';
+import { SendingTab } from './sending-view';
 
 export const metadata: Metadata = { title: 'Communication Settings' };
 
 const TABS = [
   { key: 'overview', label: 'Overview' },
   { key: 'smtp', label: 'SMTP Management' },
+  { key: 'sending', label: 'Sending rules & activity log' },
   { key: 'imap', label: 'IMAP Management' },
   { key: 'accounts', label: 'Connected Email Accounts' },
   { key: 'allocation', label: 'Workspace Email Allocation' },
@@ -55,6 +57,7 @@ export default async function CommunicationSettingsPage({ searchParams }: { sear
   const allowed: Record<Tab, boolean> = {
     overview: true,
     smtp: isSuper || s.abilities.manageSmtp,
+    sending: isSuper,
     imap: isSuper || s.abilities.manageImap,
     accounts: true,
     allocation: isSuper,
@@ -83,6 +86,7 @@ export default async function CommunicationSettingsPage({ searchParams }: { sear
       />
       {tab === 'overview' && <OverviewTab overview={overview} />}
       {tab === 'smtp' && <SmtpTab rows={await load<CommSmtpView[]>('/communication-settings/smtp')} scope={s} />}
+      {tab === 'sending' && <SendingTab data={await load<CommSendingView>('/communication-settings/sending')} />}
       {tab === 'imap' && <ImapTab rows={await load<CommImapView[]>('/communication-settings/imap')} scope={s} />}
       {tab === 'accounts' && <AccountsTab accounts={await load<CommAccountView[]>('/communication-settings/accounts')} scope={s} focus={sp.account ?? null} />}
       {tab === 'allocation' && <AllocationTab accounts={await load<CommAccountView[]>('/communication-settings/accounts')} scope={s} />}
