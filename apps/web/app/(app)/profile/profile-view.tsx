@@ -1,5 +1,5 @@
 'use client';
-import { ACCOUNT_TYPES, BLOOD_GROUPS, EDUCATION_LEVEL_LABELS, EDUCATION_LEVELS, MARITAL_STATUSES, PROFILE_SECTION_LABELS } from '@crew/contracts';
+import { ACCOUNT_TYPES, BLOOD_GROUPS, indiaIdError, PROOF_DOCUMENTS_MAX, EDUCATION_LEVEL_LABELS, EDUCATION_LEVELS, MARITAL_STATUSES, PROFILE_SECTION_LABELS } from '@crew/contracts';
 import { Alert, Badge, Button, Card, CardHeader, Checkbox, cn, DatePicker, Field, GeoAddressFields, Input, Select, type Tone } from '@crew/ui';
 import { Camera, Clock, Download, FileUp, Lock, Pencil, Plus, Send, ShieldCheck, Trash2 } from 'lucide-react';
 import Link from '@/components/app-link';
@@ -108,6 +108,57 @@ function DocPicker({ employeeId, documentId, onChange, category, title }: { empl
       {error && <span role="alert" className="text-xs text-danger">{error}</span>}
     </div>
   );
+}
+
+/**
+ * Supporting files for a section (10 December 2026, Kunal): address proof with an address change, a cancelled cheque or
+ * any other bank document with bank details. Each file goes into the employee's documents and HR sees it in the request.
+ */
+function ProofFiles({ employeeId, ids, onChange, category, title, testId }: { employeeId: string; ids: string[]; onChange: (ids: string[]) => void; category: string; title: string; testId: string }) {
+  const ref = useRef<HTMLInputElement>(null);
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [names, setNames] = useState<Record<string, string>>({});
+  const upload = () => {
+    const f = ref.current?.files?.[0];
+    if (!f) return;
+    const fd = new FormData();
+    fd.set('file', f);
+    fd.set('category', category);
+    fd.set('title', title);
+    start(async () => {
+      const r = await uploadProfileDocumentAction(employeeId, fd);
+      if (r.ok && r.data) { onChange([...ids, r.data.id]); setNames((n) => ({ ...n, [r.data!.id]: f.name })); setError(null); } else if (!r.ok) setError(r.message);
+      if (ref.current) ref.current.value = '';
+    });
+  };
+  return (
+    <div className="grid gap-2 text-sm" data-testid={testId}>
+      {ids.length > 0 && (
+        <ul className="grid gap-1">
+          {ids.map((id, i) => (
+            <li key={id} className="flex flex-wrap items-center gap-2">
+              <a className="inline-flex items-center gap-1 font-medium text-accent hover:underline" href={`/files/${id}`}><Download className="size-4" aria-hidden />{names[id] ?? `${title} ${i + 1}`}</a>
+              <Button type="button" size="sm" variant="ghost" aria-label={`Remove ${title.toLowerCase()} ${i + 1}`} onClick={() => onChange(ids.filter((x) => x !== id))}>Remove</Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {ids.length < PROOF_DOCUMENTS_MAX && (
+        <label className={cn('inline-flex w-fit cursor-pointer items-center gap-1.5 rounded-lg border border-dashed border-border px-3 py-1.5 text-fg-muted hover:border-accent', pending && 'opacity-60')}>
+          <FileUp className="size-4" aria-hidden />{pending ? 'Uploading…' : ids.length ? 'Attach another file' : `Attach ${title.toLowerCase()}`}
+          <input ref={ref} type="file" className="sr-only" data-testid={`${testId}-input`} accept=".pdf,.png,.jpg,.jpeg,.webp" onChange={upload} />
+        </label>
+      )}
+      {error && <span role="alert" className="text-xs text-danger">{error}</span>}
+    </div>
+  );
+}
+
+/** Links to a section's supporting files, for the read-only view. */
+function ProofLinks({ ids, title }: { ids: string[] | undefined; title: string }) {
+  if (!ids?.length) return null;
+  return <span className="flex flex-wrap gap-3">{ids.map((id, i) => <a key={id} className="text-accent hover:underline" href={`/files/${id}`}>{`${title} ${i + 1}`}</a>)}</span>;
 }
 
 export function ProfileView({ profile, tab: initialTab, options }: { profile: FullProfile; tab?: string; options?: ProfessionalOptions | null }) {
@@ -259,8 +310,8 @@ export function ProfileView({ profile, tab: initialTab, options }: { profile: Fu
         <Card>
           {header('address', 'Address')}
           <Update section="address" />
-          {editing === 'address' ? <AddressForm value={s.address} pending={pending} self={p.self} onCancel={() => setEditing(null)} onSave={(d) => save('address', d)} /> : (
-            <Rows rows={[['Current address', addressText(s.address?.current)], ['Permanent address', s.address?.permanentSameAsCurrent ? (s.address?.current ? 'Same as current address' : '—') : addressText(s.address?.permanent)]]} />
+          {editing === 'address' ? <AddressForm employeeId={p.employee.id} value={s.address} pending={pending} self={p.self} onCancel={() => setEditing(null)} onSave={(d) => save('address', d)} /> : (
+            <Rows rows={[['Current address', addressText(s.address?.current)], ['Permanent address', s.address?.permanentSameAsCurrent ? (s.address?.current ? 'Same as current address' : '—') : addressText(s.address?.permanent)], ['Address proof', <ProofLinks key="p" ids={s.address?.proofDocumentIds} title="Address proof" />]]} />
           )}
         </Card>
       )}
@@ -340,9 +391,9 @@ export function ProfileView({ profile, tab: initialTab, options }: { profile: Fu
         <Card>
           {header('bank', 'Bank details', 'Used for salary payments. Only you, HR and Finance can see it; numbers are encrypted and shown masked.')}
           <Update section="bank" />
-          {s.bank && 'hidden' in s.bank && s.bank.hidden ? <SensitiveHidden /> : editing === 'bank' ? <BankForm pending={pending} self={p.self} current={s.bank && !('hidden' in s.bank && s.bank.hidden) ? s.bank : null} onCancel={() => setEditing(null)} onSave={(d) => save('bank', d)} /> : (
+          {s.bank && 'hidden' in s.bank && s.bank.hidden ? <SensitiveHidden /> : editing === 'bank' ? <BankForm employeeId={p.employee.id} pending={pending} self={p.self} current={s.bank && !('hidden' in s.bank && s.bank.hidden) ? s.bank : null} onCancel={() => setEditing(null)} onSave={(d) => save('bank', d)} /> : (
             s.bank && !s.bank.hidden ? (
-              <Rows rows={[['Account holder', s.bank.accountHolderName], ['Bank', s.bank.bankName], ['Branch', s.bank.branchName], ['Account number', <span key="a" className="tabular">{s.bank.accountNumber}</span>], ['IFSC', s.bank.ifsc], ['Account type', label(s.bank.accountType)]]} />
+              <Rows rows={[['Account holder', s.bank.accountHolderName], ['Bank', s.bank.bankName], ['Branch', s.bank.branchName], ['Account number', <span key="a" className="tabular">{s.bank.accountNumber}</span>], ['IFSC', s.bank.ifsc], ['Account type', label(s.bank.accountType)], ['Cheque / documents', <ProofLinks key="p" ids={s.bank.proofDocumentIds} title="Bank document" />]]} />
             ) : <p className="px-5 pb-5 text-sm text-fg-muted">No bank details yet.</p>
           )}
         </Card>
@@ -548,7 +599,8 @@ function AddressFields({ value, onChange, legend, testId, onProblems }: { value:
   );
 }
 
-function AddressForm({ value, pending, self, onCancel, onSave }: FormProps<FullProfile['sections']['address']>) {
+function AddressForm({ employeeId, value, pending, self, onCancel, onSave }: FormProps<FullProfile['sections']['address']> & { employeeId: string }) {
+  const [proofs, setProofs] = useState<string[]>(value?.proofDocumentIds ?? []);
   const [current, setCurrent] = useState(value?.current ?? EMPTY_ADDRESS);
   const [same, setSame] = useState(value?.permanentSameAsCurrent ?? true);
   const [permanent, setPermanent] = useState(value?.permanent ?? EMPTY_ADDRESS);
@@ -559,7 +611,12 @@ function AddressForm({ value, pending, self, onCancel, onSave }: FormProps<FullP
       <AddressFields legend="Current residential address" testId="address-current" value={current} onChange={setCurrent} onProblems={(n) => setProblems((p) => ({ ...p, current: n }))} />
       <Checkbox className="md:col-span-full" label="My permanent address is the same" checked={same} onChange={(e) => setSame(e.target.checked)} />
       {!same && <AddressFields legend="Permanent address" testId="address-permanent" value={permanent} onChange={setPermanent} onProblems={(n) => setProblems((p) => ({ ...p, permanent: n }))} />}
-      <FormFooter pending={pending} self={self} disabled={blocked} onCancel={onCancel} onSave={() => onSave({ current, permanentSameAsCurrent: same, permanent: same ? null : permanent })} />
+      <div className="grid gap-1.5 md:col-span-full">
+        <span className="text-sm font-medium">Address proof</span>
+        <span className="text-xs text-fg-muted">A utility bill, rent agreement, passport or Aadhaar page showing the new address. PDF or image, up to {PROOF_DOCUMENTS_MAX} files.</span>
+        <ProofFiles employeeId={employeeId} ids={proofs} onChange={setProofs} category="address_proof" title="Address proof" testId="address-proof" />
+      </div>
+      <FormFooter pending={pending} self={self} disabled={blocked} onCancel={onCancel} onSave={() => onSave({ current, permanentSameAsCurrent: same, permanent: same ? null : permanent, proofDocumentIds: proofs })} />
     </div>
   );
 }
@@ -662,7 +719,8 @@ function SkillsForm({ value, pending, self, onCancel, onSave }: FormProps<FullPr
   );
 }
 
-function BankForm({ current, pending, self, onCancel, onSave }: { current: { accountHolderName: string | null; bankName: string | null; branchName: string | null; accountType: string | null } | null; pending: boolean; self: boolean; onCancel: () => void; onSave: (d: unknown) => void }) {
+function BankForm({ employeeId, current, pending, self, onCancel, onSave }: { employeeId: string; current: { accountHolderName: string | null; bankName: string | null; branchName: string | null; accountType: string | null; proofDocumentIds?: string[] } | null; pending: boolean; self: boolean; onCancel: () => void; onSave: (d: unknown) => void }) {
+  const [proofs, setProofs] = useState<string[]>(current?.proofDocumentIds ?? []);
   const [v, setV] = useState({ accountHolderName: current?.accountHolderName ?? '', bankName: current?.bankName ?? '', accountNumber: '', ifsc: '', branchName: current?.branchName ?? '', accountType: current?.accountType ?? 'savings' });
   const [confirm, setConfirm] = useState('');
   const set = (patch: Partial<typeof v>) => setV({ ...v, ...patch });
@@ -677,7 +735,12 @@ function BankForm({ current, pending, self, onCancel, onSave }: { current: { acc
       <Field label="Account number again" required error={mismatch ? 'The numbers do not match' : undefined}>{(fp) => <Input {...fp} inputMode="numeric" autoComplete="off" value={confirm} maxLength={34} onChange={(e) => setConfirm(e.target.value.replace(/\s/g, ''))} />}</Field>
       <Field label="IFSC" required>{(fp) => <Input {...fp} value={v.ifsc} maxLength={15} placeholder="SBIN0001234" onChange={(e) => set({ ifsc: e.target.value.toUpperCase() })} />}</Field>
       <Field label="Account type">{(fp) => <Select {...fp} value={v.accountType} onChange={(e) => set({ accountType: e.target.value })}>{ACCOUNT_TYPES.map((a) => <option key={a} value={a}>{a === 'nre' || a === 'nro' ? a.toUpperCase() : label(a)}</option>)}</Select>}</Field>
-      <FormFooter pending={pending} disabled={mismatch || !v.accountNumber || confirm !== v.accountNumber} self={self} onCancel={onCancel} onSave={() => onSave({ ...v, branchName: v.branchName || null })} />
+      <div className="grid gap-1.5 md:col-span-full">
+        <span className="text-sm font-medium">Cancelled cheque or other bank document</span>
+        <span className="text-xs text-fg-muted">A cancelled cheque, passbook front page or bank letter, plus anything else that supports the change. PDF or image, up to {PROOF_DOCUMENTS_MAX} files.</span>
+        <ProofFiles employeeId={employeeId} ids={proofs} onChange={setProofs} category="other" title="Cancelled cheque" testId="bank-proof" />
+      </div>
+      <FormFooter pending={pending} disabled={mismatch || !v.accountNumber || confirm !== v.accountNumber} self={self} onCancel={onCancel} onSave={() => onSave({ ...v, branchName: v.branchName || null, proofDocumentIds: proofs })} />
     </div>
   );
 }
@@ -685,16 +748,18 @@ function BankForm({ current, pending, self, onCancel, onSave }: { current: { acc
 function IdentityForm({ employeeId, current, pending, self, onCancel, onSave }: { employeeId: string; current: { otherIdType: string | null; identityDocumentId: string | null; addressProofDocumentId: string | null } | null; pending: boolean; self: boolean; onCancel: () => void; onSave: (d: unknown) => void }) {
   const [v, setV] = useState({ aadhaar: '', pan: '', otherIdType: current?.otherIdType ?? '', otherIdNumber: '', identityDocumentId: current?.identityDocumentId ?? null, addressProofDocumentId: current?.addressProofDocumentId ?? null });
   const set = (patch: Partial<typeof v>) => setV({ ...v, ...patch });
+  const aadhaarError = indiaIdError('aadhaar', v.aadhaar);
+  const panError = indiaIdError('pan', v.pan);
   return (
     <div className="grid gap-4 px-5 pb-5 md:grid-cols-2">
       <Alert tone="info" className="md:col-span-full">Enter every number you want on record. A box left empty clears that number.</Alert>
-      <Field label="Aadhaar number" hint="12 digits">{(fp) => <Input {...fp} inputMode="numeric" autoComplete="off" value={v.aadhaar} maxLength={14} onChange={(e) => set({ aadhaar: e.target.value })} />}</Field>
-      <Field label="PAN" hint="Like ABCDE1234F">{(fp) => <Input {...fp} autoComplete="off" value={v.pan} maxLength={10} onChange={(e) => set({ pan: e.target.value.toUpperCase() })} />}</Field>
+      <Field label="Aadhaar number" hint="Exactly 12 digits" error={aadhaarError ?? undefined}>{(fp) => <Input {...fp} data-testid="identity-aadhaar" inputMode="numeric" autoComplete="off" value={v.aadhaar} maxLength={14} onChange={(e) => set({ aadhaar: e.target.value })} />}</Field>
+      <Field label="PAN" hint="5 letters, 4 digits, 1 letter, like ABCDE1234F" error={panError ?? undefined}>{(fp) => <Input {...fp} data-testid="identity-pan" autoComplete="off" value={v.pan} maxLength={10} onChange={(e) => set({ pan: e.target.value.toUpperCase() })} />}</Field>
       <Field label="Other government ID">{(fp) => <Input {...fp} value={v.otherIdType} maxLength={60} placeholder="Passport, voter ID, driving licence" onChange={(e) => set({ otherIdType: e.target.value })} />}</Field>
       <Field label="Its number">{(fp) => <Input {...fp} autoComplete="off" value={v.otherIdNumber} maxLength={40} onChange={(e) => set({ otherIdNumber: e.target.value })} />}</Field>
       <div className="grid gap-1.5"><span className="text-sm font-medium">Identity document</span><DocPicker employeeId={employeeId} documentId={v.identityDocumentId} onChange={(id) => set({ identityDocumentId: id })} category="id_proof" title="Identity proof" /></div>
       <div className="grid gap-1.5"><span className="text-sm font-medium">Address proof</span><DocPicker employeeId={employeeId} documentId={v.addressProofDocumentId} onChange={(id) => set({ addressProofDocumentId: id })} category="address_proof" title="Address proof" /></div>
-      <FormFooter pending={pending} self={self} onCancel={onCancel} onSave={() => onSave({ aadhaar: v.aadhaar || null, pan: v.pan || null, otherIdType: v.otherIdType || null, otherIdNumber: v.otherIdNumber || null, identityDocumentId: v.identityDocumentId, addressProofDocumentId: v.addressProofDocumentId })} />
+      <FormFooter pending={pending} self={self} disabled={!!aadhaarError || !!panError} onCancel={onCancel} onSave={() => onSave({ aadhaar: v.aadhaar || null, pan: v.pan || null, otherIdType: v.otherIdType || null, otherIdNumber: v.otherIdNumber || null, identityDocumentId: v.identityDocumentId, addressProofDocumentId: v.addressProofDocumentId })} />
     </div>
   );
 }

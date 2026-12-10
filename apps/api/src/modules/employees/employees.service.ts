@@ -9,6 +9,7 @@ import { countFilterOptions, type EmployeeFilterCounts, MAX_CATALOGUE, normalise
 import { placeOnHierarchy } from '../org-hierarchy/hierarchy-sync';
 import { fullExportTable } from './full-export';
 import { impliedLevelKeys, levelRoleKeyFor } from '@crew/contracts';
+import { indiaIdError, normaliseAadhaar, normalisePan } from '@crew/contracts';
 import { tagSetup } from '../org-hierarchy/role-tags';
 import { ADULT_AGE, ageOn, catalogueDesignation, dateOfBirthError, fieldValueText, isMinorOn, PHOTO_MAX_BYTES, PHOTO_TYPES, phoneError, type SetAccessRequest } from '@crew/contracts';
 import type {
@@ -1673,6 +1674,18 @@ export class EmployeesService {
       const e = await this.load(tx, id);
       await this.authz.require('employees:update', employeeAttrs(e), tx);
       await this.authz.require('employees:sensitive:read', employeeAttrs(e), tx);
+      // India (10 December 2026, Kunal): the tax ID is the PAN and the national ID the Aadhaar, in their exact formats.
+      const row = await tx.collection('employees').findOne({ id }, { projection: { current_legal_entity_id: 1 } });
+      const entity = row?.current_legal_entity_id ? await tx.collection('legal_entities').findOne({ id: row.current_legal_entity_id }, { projection: { country_code: 1 } }) : null;
+      if ((entity?.country_code ?? 'IN') === 'IN') {
+        const bad = [
+          ...(indiaIdError('pan', input.taxId) ? [{ path: 'taxId', message: indiaIdError('pan', input.taxId)! }] : []),
+          ...(indiaIdError('aadhaar', input.nationalId) ? [{ path: 'nationalId', message: indiaIdError('aadhaar', input.nationalId)! }] : []),
+        ];
+        if (bad.length) throw Errors.validation(bad);
+        if (input.taxId) input = { ...input, taxId: normalisePan(input.taxId) };
+        if (input.nationalId) input = { ...input, nationalId: normaliseAadhaar(input.nationalId) };
+      }
       const enc = (v: string | null | undefined) => (v ? encryptField(v.replace(/\s+/g, ' '), this.config.fieldKeys) : null);
       const set: Record<string, unknown> = {};
       if (input.bankName !== undefined) set.bank_name = input.bankName;

@@ -111,6 +111,22 @@ const show = (v: unknown): string | null => {
   if (typeof v === 'boolean') return v ? 'Yes' : 'No';
   return String(v);
 };
+/** Supporting files a section carries (address proof, cancelled cheque), compared and approved one by one. */
+const PROOFS = 'proofDocumentIds';
+const PROOF_LABEL: Partial<Record<ProfileSection, string>> = { address: 'Address proof', bank: 'Cancelled cheque / bank document' };
+const proofsOf = (d: Doc | null | undefined): string[] => (Array.isArray(d?.[PROOFS]) ? (d![PROOFS] as string[]) : []);
+/** Proof files merged slot by slot: an approved slot takes the new file, the others keep the file on record. */
+const mergeProofs = (section: ProfileSection, current: Doc, next: Doc, approved: Set<string>): string[] => {
+  const before = proofsOf(current);
+  const after = proofsOf(next);
+  const out: string[] = [];
+  for (let i = 0; i < Math.max(before.length, after.length); i++) {
+    const v = approved.has(`${section}.${PROOFS}.${i}`) ? after[i] : before[i];
+    if (v && !out.includes(v)) out.push(v);
+  }
+  return out;
+};
+
 const addressLine = (a: Doc | null | undefined) => (a ? [a.line1, a.line2, a.city, a.state, a.postalCode, a.country].filter((x) => x && String(x).trim()).join(', ') || null : null);
 
 /** A field-by-field comparison of one section, old against new. Lists compare as whole entries. */
@@ -124,10 +140,20 @@ export function compare(section: ProfileSection, before: Doc, after: Doc): Chang
     const file = opts.oFile !== undefined || opts.nFile !== undefined;
     out.push({ id: `${section}.${field}`, section, field, label, old: masked ? mask(os) : os, new: masked ? mask(ns) : ns, kind: file ? 'file' : 'text', ...(file ? { oldFileId: opts.oFile ?? null, newFileId: opts.nFile ?? null } : {}) });
   };
+  /** One change per proof slot, so HR sees each file and can approve them separately. */
+  const proofs = () => {
+    const o = proofsOf(before);
+    const n = proofsOf(after);
+    const label = PROOF_LABEL[section] ?? 'Supporting document';
+    for (let i = 0; i < Math.max(o.length, n.length); i++) {
+      push(`${PROOFS}.${i}`, `${label} ${i + 1}`, o[i] ? 'File attached' : null, n[i] ? 'File attached' : null, { oKey: o[i] ?? null, nKey: n[i] ?? null, oFile: o[i] ?? null, nFile: n[i] ?? null });
+    }
+  };
   if (section === 'address') {
     push('current', 'Current address', addressLine(before.current), addressLine(after.current));
     const perm = (d: Doc) => (d.permanentSameAsCurrent ? 'Same as current address' : addressLine(d.permanent));
     push('permanent', 'Permanent address', before.current || before.permanent ? perm(before) : null, perm(after));
+    proofs();
     return out;
   }
   if (section === 'emergency') {
@@ -156,10 +182,12 @@ export function compare(section: ProfileSection, before: Doc, after: Doc): Chang
   }
   const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
   for (const k of keys) {
+    if (k === PROOFS) continue;
     if (WORDED.has(k)) push(k, LABELS[k] ?? k, worded(before[k]), worded(after[k]));
     else if (FILE_FIELDS.has(k)) push(k, LABELS[k] ?? k, before[k] ? 'File attached' : null, after[k] ? 'File attached' : null, { oKey: before[k] ?? null, nKey: after[k] ?? null, oFile: before[k] ?? null, nFile: after[k] ?? null });
     else push(k, LABELS[k] ?? k, before[k], after[k]);
   }
+  if (keys.has(PROOFS)) proofs();
   return out;
 }
 
@@ -173,6 +201,7 @@ export function mergePartial(section: ProfileSection, current: Doc, next: Doc, a
     const out = { ...current };
     if (ok('current')) out.current = next.current;
     if (ok('permanent')) Object.assign(out, { permanent: next.permanent, permanentSameAsCurrent: next.permanentSameAsCurrent });
+    out[PROOFS] = mergeProofs(section, current, next, approved);
     return out;
   }
   const listKey = LIST_OF[section];
@@ -190,7 +219,8 @@ export function mergePartial(section: ProfileSection, current: Doc, next: Doc, a
     return out;
   }
   const out = { ...current };
-  for (const k of Object.keys(next)) if (ok(k)) out[k] = next[k];
+  for (const k of Object.keys(next)) if (k !== PROOFS && ok(k)) out[k] = next[k];
+  if (PROOFS in next || PROOFS in current) out[PROOFS] = mergeProofs(section, current, next, approved);
   return out;
 }
 
@@ -296,7 +326,7 @@ export class ProfileService implements OnModuleInit {
       const oldFile = c.oldFileId ? docs.get(c.oldFileId) ?? null : null;
       const newFile = c.newFileId ? docs.get(c.newFileId) ?? null : null;
       // A document field reads as the file's name; a record keeps its text and shows the file beside it.
-      const named = FILE_FIELDS.has(c.field);
+      const named = FILE_FIELDS.has(c.field) || c.field.startsWith(`${PROOFS}.`);
       const { oldFileId: _o, newFileId: _n, ...rest } = c;
       return { ...rest, oldFile, newFile, ...(named ? { old: oldFile?.name ?? c.old, new: newFile?.name ?? c.new } : {}) };
     });
@@ -324,14 +354,14 @@ export class ProfileService implements OnModuleInit {
           firstName: e.first_name, middleName: e.middle_name ?? null, lastName: e.last_name ?? '', preferredName: e.preferred_name ?? null, dateOfBirth: e.date_of_birth ?? null, gender: e.gender ?? null,
           personalEmail: e.personal_email ?? null, phone: e.phone ?? null, nationality: p.nationality ?? null, maritalStatus: p.marital_status ?? null, bloodGroup: p.blood_group ?? null,
         };
-      case 'address': return p.address ?? { current: null, permanentSameAsCurrent: true, permanent: null };
+      case 'address': return p.address ? { ...p.address, [PROOFS]: proofsOf(p.address) } : { current: null, permanentSameAsCurrent: true, permanent: null, [PROOFS]: [] };
       case 'emergency': return p.emergency ?? { contacts: [] };
       case 'education': return p.education ?? { highestQualification: null, records: [] };
       case 'employment': return p.employment ?? { totalExperienceMonths: null, records: [] };
       case 'skills': return p.skills ?? { skills: [], languages: [], certifications: [] };
       case 'bank': {
         const s = (await tx.collection('employee_sensitive').findOne({ employee_id: e.id })) ?? {};
-        return { accountHolderName: s.account_holder_name ?? null, bankName: s.bank_name ?? null, accountNumber: this.dec(s.bank_account_enc), ifsc: this.dec(s.bank_routing_enc), branchName: s.bank_branch ?? null, accountType: s.account_type ?? null };
+        return { accountHolderName: s.account_holder_name ?? null, bankName: s.bank_name ?? null, accountNumber: this.dec(s.bank_account_enc), ifsc: this.dec(s.bank_routing_enc), branchName: s.bank_branch ?? null, accountType: s.account_type ?? null, [PROOFS]: Array.isArray(p.bank_documents) ? p.bank_documents : [] };
       }
       case 'identity': {
         const s = (await tx.collection('employee_sensitive').findOne({ employee_id: e.id })) ?? {};
@@ -362,6 +392,7 @@ export class ProfileService implements OnModuleInit {
       }
       case 'bank':
         await sensitive({ account_holder_name: data.accountHolderName, bank_name: data.bankName, bank_branch: data.branchName, account_type: data.accountType, bank_account_enc: this.enc(data.accountNumber), bank_routing_enc: this.enc(String(data.ifsc).toUpperCase()) });
+        await profile({ bank_documents: proofsOf(data) });
         return;
       case 'identity':
         await sensitive({ national_id_enc: this.enc(data.aadhaar), tax_id_enc: this.enc(data.pan), other_id_type: data.otherIdType, other_id_enc: this.enc(data.otherIdNumber) });
@@ -380,7 +411,7 @@ export class ProfileService implements OnModuleInit {
 
   /** Document ids a section points at must be this employee's documents. */
   private async checkDocuments(tx: TenantTx, e: Doc, data: Doc) {
-    const ids = [data.identityDocumentId, data.addressProofDocumentId, ...((data.records ?? []) as Doc[]).map((r) => r.documentId)].filter(Boolean) as string[];
+    const ids = [data.identityDocumentId, data.addressProofDocumentId, ...((data.records ?? []) as Doc[]).map((r) => r.documentId), ...proofsOf(data)].filter(Boolean) as string[];
     if (!ids.length) return;
     const found = await tx.collection('employee_documents').count({ id: { $in: ids }, employee_id: e.id, archived_at: null });
     if (found !== new Set(ids).size) throw Errors.badRequest('unknown_document', 'A linked document is not one of this person\'s documents');
@@ -441,8 +472,9 @@ export class ProfileService implements OnModuleInit {
       };
 
       const identityDocs = p.identity_documents ?? {};
-      const bank = sens.bank_account_enc || sens.bank_name ? {
-        accountHolderName: sens.account_holder_name ?? null, bankName: sens.bank_name ?? null, branchName: sens.bank_branch ?? null, accountType: sens.account_type ?? null,
+      const bankDocs: string[] = Array.isArray(p.bank_documents) ? p.bank_documents : [];
+      const bank = sens.bank_account_enc || sens.bank_name || bankDocs.length ? {
+        accountHolderName: sens.account_holder_name ?? null, bankName: sens.bank_name ?? null, branchName: sens.bank_branch ?? null, accountType: sens.account_type ?? null, proofDocumentIds: bankDocs,
         accountNumber: seeSensitive ? mask(this.dec(sens.bank_account_enc)) : null, ifsc: seeSensitive ? this.dec(sens.bank_routing_enc) : null,
       } : null;
       const identity = sens.national_id_enc || sens.tax_id_enc || sens.other_id_enc || identityDocs.identityDocumentId ? {
@@ -452,7 +484,7 @@ export class ProfileService implements OnModuleInit {
       } : null;
       const sections = {
         personal: await this.current(tx, e, 'personal'),
-        address: p.address ?? null, emergency: p.emergency ?? null, education: p.education ?? null, employment: p.employment ?? null, skills: p.skills ?? null,
+        address: p.address ? { ...p.address, proofDocumentIds: proofsOf(p.address) } : null, emergency: p.emergency ?? null, education: p.education ?? null, employment: p.employment ?? null, skills: p.skills ?? null,
         bank: seeSensitive ? bank : bank ? { hidden: true } : null,
         identity: seeSensitive ? identity : identity ? { hidden: true } : null,
       };

@@ -75,3 +75,23 @@ describe('geoKey', () => {
     expect(geoKey('  Côte d’Ivoire ')).toBe('cote d ivoire');
   });
 });
+
+describe('India IDs (Aadhaar and PAN)', () => {
+  it('Aadhaar is exactly 12 digits; spaces and dashes between groups are fine', async () => {
+    const { indiaIdError } = await import('./profile');
+    expect(indiaIdError('aadhaar', '1234 5678 9012')).toBeNull();
+    expect(indiaIdError('aadhaar', '1234-5678-9012')).toBeNull();
+    expect(indiaIdError('aadhaar', '12345678901')).toMatch(/12 digits/);
+    expect(indiaIdError('aadhaar', '1234567890123')).toMatch(/12 digits/);
+    expect(indiaIdError('aadhaar', '12345678901A')).toMatch(/12 digits/);
+    expect(indiaIdError('aadhaar', '')).toBeNull();
+  });
+  it('PAN is 5 letters, 4 digits, 1 letter', async () => {
+    const { indiaIdError } = await import('./profile');
+    expect(indiaIdError('pan', 'ABCDE1234F')).toBeNull();
+    expect(indiaIdError('pan', 'abcde1234f')).toBeNull();
+    expect(indiaIdError('pan', 'ABCD12345F')).toMatch(/5 letters/);
+    expect(indiaIdError('pan', 'ABCDE12345')).toMatch(/5 letters/);
+    expect(indiaIdError('pan', 'ABCDE1234FG')).toMatch(/5 letters/);
+  });
+});

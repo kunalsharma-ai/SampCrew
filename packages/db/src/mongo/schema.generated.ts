@@ -4263,6 +4263,8 @@ export const TABLES: Record<string, TableSpec> = {
     access: "tenant", grants: ["delete", "insert", "select", "update"], touch: true,
     columns: {
       address: {"type": "json"},
+      // Cancelled cheque and other bank documents (ids in employee_documents). Added by 0620.
+      bank_documents: {"type": "json"},
       blood_group: {"type": "string"},
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       education: {"type": "json"},
