@@ -2187,6 +2187,9 @@ export const WEB_HELP: HelpContent = {
         'Connection health': { what: 'The state of every connection: last test, last sync, failures in a row and when the next try is.', how: 'Press Test to check one now.' },
         'Activity log': { what: 'Every connection, test, sync, send, failure and permission change on the accounts you can see, newest first.' },
         'Outgoing email queue': { what: 'Emails waiting to go out or that failed, with the account they use and the reason for a failure.' },
+        'Company connection': { what: 'The SMTP connection every workspace’s email goes out from, unless a category has its own connection.', how: 'Make another SMTP connection the default on the SMTP tab to change it. Switch on “Send every email from the company connection” so people’s own sending accounts are not used for app emails.' },
+        'Email categories': { what: 'Every email SampCrew sends, grouped: acknowledgements, announcements and newsletters, employee notifications, payroll, recruitment, accounts and everything else.', how: 'Pick a connection for a category, for example one common address for all acknowledgements, then Save. Open a category to see the email types it sent in the last 90 days.' },
+        'Activity log email': { what: 'One address that receives a running log of check-ins, check-outs, leave, requests and approvals, through its own SMTP connection.', how: 'Enter the address, pick the connection and how often, tick what goes in, switch it on and Save. It starts from that moment. Send a test to check it arrives.' },
       },
     },
     '/salary': {

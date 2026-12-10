@@ -360,6 +360,15 @@ jobs:
           INTEGRATIONS_ALLOW_PRIVATE_URLS=true node apps/api/dist/main.js > api.log 2>&1 &
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
           pnpm e2e:communication-settings
+      - name: Activity log email and sending rules end-to-end flow (local stand-in SMTP server, no real mailbox)
+        # e2e/activity-log-email-flow.cjs catches every email the API sends on 127.0.0.1: the test email, then Arjun's
+        # check-in and check-out arriving at the log address through the log's own SMTP connection.
+        run: |
+          pkill -f "dist/main.js" || true
+          pnpm db:reset
+          INTEGRATIONS_ALLOW_PRIVATE_URLS=true node apps/api/dist/main.js > api.log 2>&1 &
+          npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
+          pnpm e2e:activity-log-email
       - name: Phase 11 end-to-end flow (local SAML test stub, no real identity provider)
         # e2e/saml-stub.cjs runs inside the flow on 4031 and stands in for a SAML identity provider; the mobile app's
         # browser build is served on 8081 and its /sso address is allowed to receive single sign-on for this run (saved
