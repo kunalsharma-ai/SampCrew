@@ -237,14 +237,20 @@ async function pickDays(p, want) {
     const todayCell = myCal.locator('.ac-day.ac-today');
     const tone = await todayCell.getAttribute('data-tone');
     expect(tone && tone !== 'upcoming', `today's cell shows how the day is going, got ${tone}`);
+    // Update my location refreshes the page in the background (router.refresh): the calendar shows the reading once
+    // that lands, so wait for it rather than read the panel from the page as it was before the update.
     await todayCell.click();
     const panel = myCal.getByTestId('attendance-day-panel');
     await panel.waitFor();
+    await panel.getByText(/18\.52/).first().waitFor({ timeout: 15000 }).catch(() => {});
     const panelText = await panel.innerText();
-    expect(/18\.52/.test(panelText), `the day detail shows the location, got "${panelText.slice(0, 200)}"`);
+    expect(/18\.52/.test(panelText), `the day detail shows the location, got "${panelText.slice(0, 400)}"`);
     await shot(nehaWeb, '05-employee-attendance-page');
-    const wed = myCal.locator('.ac-day[data-tone=weekly_off]').first();
-    if (await wed.count()) expect(weekday(await wed.getAttribute('data-date')) === 3 || weekday(await wed.getAttribute('data-date')) === 6, 'weekly off cells are Wednesdays or Saturdays');
+    // The company weekly off changed today: days before today keep the old one (Sunday), so check from today on.
+    for (const cell of await myCal.locator('.ac-day[data-tone=weekly_off]').all()) {
+      const d = await cell.getAttribute('data-date');
+      if (d >= today) expect(weekday(d) === 3 || weekday(d) === 6, `weekly off cells from today are Wednesdays or Saturdays, got ${d}`);
+    }
     ok('the attendance page shows the colour-coded calendar and the day detail with the location');
 
     await nehaWeb.goto(BASE + '/');
