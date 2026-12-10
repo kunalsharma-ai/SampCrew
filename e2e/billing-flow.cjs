@@ -121,6 +121,28 @@ async function payOnStub(page) {
     await owner.goto(`${WEB}/settings/security`);
     // No authenticator to set up any more (retired 30 November 2026).
 
+    // The account menu's email and "plan · Trial until" line wrap inside the menu on a phone and on a desktop:
+    // nothing runs past the menu's edge or the screen's.
+    const desktop = owner.viewportSize();
+    for (const size of [{ width: 360, height: 740 }, { width: 768, height: 1024 }, desktop]) {
+      await owner.setViewportSize(size);
+      await owner.goto(`${WEB}/`);
+      await owner.getByTestId('account-menu-header').click();
+      await owner.getByTestId('account-trial').waitFor();
+      const fit = await owner.getByTestId('account-menu').evaluate((menu) => {
+        const box = menu.getBoundingClientRect();
+        const spill = [...menu.querySelectorAll('[data-testid="account-trial"], [data-testid="account-trial"] *, [data-testid="account-email"]')]
+          .filter((el) => el.getBoundingClientRect().right > box.right + 0.5 || el.scrollWidth > el.clientWidth + 1).length;
+        return { left: box.left, right: box.right, vw: window.innerWidth, spill };
+      });
+      expect(fit.left >= 0 && fit.right <= fit.vw, `the account menu runs off a ${size.width}px screen (${fit.left}-${fit.right})`);
+      expect(fit.spill === 0, `the plan or email line runs past the account menu at ${size.width}px`);
+      await shot(owner, `account-menu-${size.width}`);
+      await owner.keyboard.press('Escape');
+    }
+    await owner.setViewportSize(desktop);
+    ok('Web Portal: the account menu shows the full email and plan trial line inside the menu at 360, 768 and desktop widths');
+
     await owner.goto(`${WEB}/settings/billing`);
     await owner.getByTestId('billing-trial').waitFor();
     await owner.getByTestId('usage-max_employees').waitFor();
