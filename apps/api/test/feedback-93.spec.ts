@@ -13,10 +13,13 @@ const W = (() => {
   while (new Date(`${d}T00:00:00Z`).getUTCDay() !== 1) d = plus(d, -1);
   return d;
 })();
-/** Monday at least two weeks ahead, for leave counted around a future holiday. */
+/**
+ * Monday at least two weeks ahead, for leave counted around a future holiday. Its Monday to Friday stays in one year:
+ * leave crossing 31 December is refused (spans_years), so late in December this is the first week of January.
+ */
 const N = (() => {
   let d = plus(todayUtc, 14);
-  while (new Date(`${d}T00:00:00Z`).getUTCDay() !== 1) d = plus(d, 1);
+  while (new Date(`${d}T00:00:00Z`).getUTCDay() !== 1 || d.slice(0, 4) !== plus(d, 4).slice(0, 4)) d = plus(d, 1);
   return d;
 })();
 
