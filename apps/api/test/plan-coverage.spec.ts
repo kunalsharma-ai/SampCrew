@@ -96,6 +96,7 @@ const FOUNDATION_ROUTES: Record<string, string> = {
 /** Public routes (no session). Each one checks the plan of the workspace it belongs to in its service, or needs none. */
 const PUBLIC_CHECKED_IN_SERVICE: Record<string, string> = {
   IntegrationInboundController: 'the connection\'s own key, then the provider\'s plan and company access (SampConnectService.inboundConnection)',
+  GeoController: 'none (country, state and city lists, the same for everyone)',
   HealthController: 'none (liveness and readiness)',
   AuthController: 'none (sign-in); single sign-on checks the sso module',
   KioskController: 'attendance_advanced (AttendanceService.kioskDisplay)',

@@ -17,6 +17,8 @@ const W = (() => {
 const N = (() => {
   let d = plus(todayUtc, 14);
   while (new Date(`${d}T00:00:00Z`).getUTCDay() !== 1) d = plus(d, 1);
+  // A Monday-to-Friday leave must stay in one year (leave across 31 December is split per year).
+  while (d.slice(0, 4) !== plus(d, 4).slice(0, 4)) d = plus(d, 7);
   return d;
 })();
 
