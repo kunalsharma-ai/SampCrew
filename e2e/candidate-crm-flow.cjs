@@ -15,6 +15,7 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
+const { pickGeo } = require('./geo-helper.cjs');
 const { chromium } = require('playwright');
 require('./delete-password.cjs');
 const { MongoClient } = require(require.resolve('mongodb', { paths: [path.join(__dirname, '../apps/api')] }));
@@ -113,7 +114,7 @@ async function setCentralAccess(p, on) {
     await rec.getByLabel('Email', { exact: true }).fill(EMAIL);
     await rec.getByLabel('Mobile number').fill(PHONE);
     await rec.getByLabel('Current location').fill('Andheri, Mumbai');
-    await rec.getByLabel('City', { exact: true }).fill('Mumbai');
+    await pickGeo(rec, 'candidate-geo-city', 'Mumbai', 'Maharashtra');
     await rec.getByLabel('Current profession').fill('Software Engineer');
     await rec.getByLabel('Current company').fill('Infosys');
     await rec.getByLabel('Total experience', { exact: true }).fill('5');

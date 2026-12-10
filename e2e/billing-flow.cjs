@@ -18,6 +18,7 @@
  * 5. Console: the invoice is paid by Razorpay, the payment event was processed, and the workspace's Billing tab shows
  *    it. An invoice issued by hand reaches the owner, who pays it online too.
  */
+const { pickGeo } = require('./geo-helper.cjs');
 const { chromium } = require('playwright');
 require('./delete-password.cjs');
 const { authenticator } = require('otplib');
@@ -135,11 +136,11 @@ async function payOnStub(page) {
     const profile = owner.getByTestId('billing-profile');
     await profile.getByLabel('Legal name').fill('Northwind Manufacturing Pvt Ltd');
     await profile.getByLabel('Invoice email').fill('accounts@northwind.test');
-    await profile.getByLabel('State').selectOption('27');
+    await pickGeo(profile, 'billing-geo-state', 'Maharashtra');
     await profile.getByLabel('GSTIN').fill('27AAACN1234F1Z5');
     await profile.getByLabel(/^Address( \*)?$/).fill('Plot 12, Chakan MIDC');
-    await profile.getByLabel('City').fill('Pune');
-    await profile.getByLabel('Postal code').fill('410501');
+    await pickGeo(profile, 'billing-geo-city', 'Pune');
+    await profile.getByTestId('billing-geo-postal').fill('410501');
     await owner.getByTestId('billing-profile-save').click();
     await owner.getByText('Billing details saved').waitFor();
     ok('Web Portal: trial, usage and add-on shown; locked modules lead to Plan & billing; GST billing details saved');

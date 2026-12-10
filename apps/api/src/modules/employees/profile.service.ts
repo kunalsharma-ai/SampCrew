@@ -42,6 +42,7 @@ import { EmployeesService } from './employees.service';
 import { checkFormRules } from './form-rules';
 import { mayManageArea } from '../workspace-control/hand-over';
 import { roleTagsFor } from '../org-hierarchy/role-tags';
+import { checkProfileAddress } from '../geo/geo-data';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Doc = Record<string, any>;
@@ -374,7 +375,7 @@ export class ProfileService implements OnModuleInit {
   private parse(section: ProfileSection, data: unknown) {
     const r = PROFILE_SECTION_SCHEMAS[section].safeParse(data);
     if (!r.success) throw Errors.validation(r.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })));
-    return r.data as Doc;
+    return section === 'address' ? checkProfileAddress(r.data as Doc) : (r.data as Doc);
   }
 
   /** Document ids a section points at must be this employee's documents. */

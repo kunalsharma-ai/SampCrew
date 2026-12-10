@@ -36,7 +36,7 @@ export async function saveOfficeAction(id: string, body: { latitude: number; lon
   return r;
 }
 
-export async function createOfficeAction(body: { name: string; legalEntityId: string; city?: string | null; latitude: number; longitude: number; radiusM: number; addressLine?: string | null }) {
+export async function createOfficeAction(body: { name: string; legalEntityId: string; city?: string | null; region?: string | null; latitude: number; longitude: number; radiusM: number; addressLine?: string | null }) {
   const r = await act(() => api('/attendance/work-mode/offices', { method: 'POST', body }), 'Office added.');
   refresh('/attendance/offices');
   return r;

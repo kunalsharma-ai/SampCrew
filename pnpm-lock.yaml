@@ -50,6 +50,9 @@ importers:
       '@crew/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@crew/geo':
+        specifier: workspace:*
+        version: link:../../packages/geo
       '@fontsource/noto-sans':
         specifier: 5.2.10
         version: 5.2.10
@@ -463,6 +466,8 @@ importers:
       typescript:
         specifier: 5.9.3
         version: 5.9.3
+
+  packages/geo: {}
 
   packages/ui:
     dependencies:

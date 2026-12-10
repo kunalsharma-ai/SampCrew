@@ -1,6 +1,6 @@
 'use client';
 import { phoneError } from '@crew/contracts';
-import { Alert, Button, Dialog, Field, Input, Select, Textarea } from '@crew/ui';
+import { Alert, Button, Dialog, Field, GeoAddressFields, type GeoPart, Input, Select, Textarea } from '@crew/ui';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import type { ActionResult } from '@/lib/api';
@@ -9,7 +9,12 @@ export interface FieldDef {
   name: string;
   label: string;
   /** 'tel' is checked as a phone number (the same rules as the API) before the form is sent. */
-  type?: 'text' | 'number' | 'select' | 'textarea' | 'time' | 'date' | 'tel';
+  type?: 'text' | 'number' | 'select' | 'textarea' | 'time' | 'date' | 'tel' | 'geo';
+  /**
+   * type 'geo': Country > State > City > postal code from the predefined list (10 December 2026), stored under these
+   * field names (leave one out to hide that part). The country is sent as its ISO code.
+   */
+  geo?: { country: string; state?: string; city?: string; postalCode?: string; required?: ('country' | 'state' | 'city' | 'postalCode')[] };
   options?: { value: string; label: string }[];
   required?: boolean;
   /** Empty value is sent as null (clears the field) instead of being omitted. */
@@ -37,6 +42,7 @@ export function ResourceDialog({ open, onClose, title, description, fields, init
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [fe, setFe] = useState<Record<string, string>>({});
+  const [geoProblems, setGeoProblems] = useState<Record<string, string>>({});
 
   return (
     <Dialog
@@ -64,6 +70,15 @@ export function ResourceDialog({ open, onClose, title, description, fields, init
           const values: Record<string, unknown> = {};
           for (const def of fields) {
             if (def.readOnly) continue;
+            if (def.type === 'geo' && def.geo) {
+              for (const name of [def.geo.country, def.geo.state, def.geo.city, def.geo.postalCode]) {
+                if (!name) continue;
+                const raw = String(f.get(name) ?? '').trim();
+                if (raw) values[name] = raw;
+                else if (initial && initial[name]) values[name] = '';
+              }
+              continue;
+            }
             const raw = String(f.get(def.name) ?? '').trim();
             if (raw === '') {
               if (def.nullable && initial) values[def.name] = null;
@@ -73,7 +88,7 @@ export function ResourceDialog({ open, onClose, title, description, fields, init
           }
           setError(null);
           setFe({});
-          const bad = Object.fromEntries(fields.filter((d) => d.type === 'tel').map((d) => [d.name, phoneError(String(values[d.name] ?? ''))]).filter((x): x is [string, string] => !!x[1]));
+          const bad = { ...Object.fromEntries(fields.filter((d) => d.type === 'tel').map((d) => [d.name, phoneError(String(values[d.name] ?? ''))]).filter((x): x is [string, string] => !!x[1])), ...geoProblems };
           if (Object.keys(bad).length) { setFe(bad); return; }
           start(async () => {
             const r = await onSubmit(values);
@@ -91,6 +106,9 @@ export function ResourceDialog({ open, onClose, title, description, fields, init
         {fields.map((def) => {
           const value = initial?.[def.name];
           const dv = value === null || value === undefined ? '' : String(value);
+          if (def.type === 'geo' && def.geo) {
+            return <GeoDialogFields key={def.name} def={def} geo={def.geo} initial={initial} errors={fe} onProblems={setGeoProblems} />;
+          }
           if (def.readOnly) {
             const shown = def.type === 'select' ? (def.options?.find((o) => o.value === dv)?.label ?? dv) : dv;
             return (
@@ -120,5 +138,24 @@ export function ResourceDialog({ open, onClose, title, description, fields, init
         })}
       </form>
     </Dialog>
+  );
+}
+
+/** The address part of a ResourceDialog: controlled dropdowns, sent through hidden inputs with the form. */
+function GeoDialogFields({ def, geo, initial, errors, onProblems }: { def: FieldDef; geo: NonNullable<FieldDef['geo']>; initial?: Record<string, unknown>; errors: Record<string, string>; onProblems: (p: Record<string, string>) => void }) {
+  const at = (name?: string) => (name && initial?.[name] != null ? String(initial[name]) : '');
+  const [v, setV] = useState({ country: at(geo.country), state: at(geo.state), city: at(geo.city), postalCode: at(geo.postalCode) });
+  const names: Record<GeoPart, string | undefined> = { country: geo.country, state: geo.state, city: geo.city, postalCode: geo.postalCode };
+  const cls = 'col-span-2 sm:col-span-1';
+  return (
+    <>
+      {(Object.entries(names) as [GeoPart, string | undefined][]).map(([k, n]) => (n ? <input key={k} type="hidden" name={n} value={v[k]} /> : null))}
+      <GeoAddressFields
+        countryAs="code" testId={`geo-${def.name}`} value={v} onChange={setV}
+        onProblems={(p) => onProblems(Object.fromEntries(Object.entries(p).map(([k, m]) => [names[k as GeoPart] ?? k, m!])))}
+        errors={Object.fromEntries((Object.entries(names) as [GeoPart, string | undefined][]).map(([k, n]) => [k, n ? errors[n] : undefined]))}
+        fields={Object.fromEntries((Object.entries(names) as [GeoPart, string | undefined][]).map(([k, n]) => [k, n ? { className: cls, required: geo.required?.includes(k) } : false]))}
+      />
+    </>
   );
 }

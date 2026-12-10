@@ -1,6 +1,6 @@
 'use client';
 import { platformCreateTenantRequest } from '@crew/contracts';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, Select, Table, TBody, TD, TH, THead, TR, buttonClass } from '@crew/ui';
+import { Alert, Badge, Button, Card, CountryPicker, Dialog, EmptyState, Field, Input, Select, Table, TBody, TD, TH, THead, TR, buttonClass } from '@crew/ui';
 import { Building2, Copy, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -113,7 +113,7 @@ function CreateTenantDialog({ plans, onClose, onCreated }: { plans: { key: strin
           <Select {...p} name="planKey" defaultValue={plans.some((x) => x.key === 'professional') ? 'professional' : plans[0]?.key}>{plans.map((x) => <option key={x.key} value={x.key}>{x.name}</option>)}</Select>
         )}</Field>
         <Field label="Seats" error={errors.seats} required className="col-span-2 sm:col-span-1">{(p) => <Input {...p} name="seats" type="number" min={1} defaultValue={25} required />}</Field>
-        <Field label="Country" hint="ISO code, e.g. IN" error={errors.countryCode} required className="col-span-2 sm:col-span-1">{(p) => <Input {...p} name="countryCode" defaultValue="IN" maxLength={2} required />}</Field>
+        <Field label="Country" error={errors.countryCode} required className="col-span-2 sm:col-span-1">{(p) => <CountryPicker {...p} name="countryCode" defaultValue="IN" required />}</Field>
         <Field label="Currency" error={errors.currency} required className="col-span-2 sm:col-span-1">{(p) => <Select {...p} name="currency" defaultValue="INR"><option>INR</option><option>USD</option></Select>}</Field>
         <Field label="Time zone" error={errors.timezone} required className="col-span-2 sm:col-span-1">{(p) => <Input {...p} name="timezone" defaultValue="Asia/Kolkata" required />}</Field>
         <Field label="Trial days" hint="0 to 90" error={errors.trialDays} className="col-span-2 sm:col-span-1">{(p) => <Input {...p} name="trialDays" type="number" min={0} max={90} defaultValue={14} />}</Field>

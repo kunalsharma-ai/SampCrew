@@ -475,6 +475,8 @@ export const newOfficeInput = z.object({
   name: z.string().trim().min(1).max(160),
   legalEntityId: z.uuid(),
   city: z.string().trim().max(120).nullable().optional(),
+  /** The state or region, from the country's list (10 December 2026). */
+  region: z.string().trim().max(100).nullable().optional(),
   ...coord,
   radiusM: z.number().int().min(25).max(5000),
   addressLine: z.string().trim().max(300).nullable().optional(),

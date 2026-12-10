@@ -1,6 +1,6 @@
 'use client';
 import { ACCOUNT_TYPES, BLOOD_GROUPS, EDUCATION_LEVEL_LABELS, EDUCATION_LEVELS, MARITAL_STATUSES, PROFILE_SECTION_LABELS } from '@crew/contracts';
-import { Alert, Badge, Button, Card, CardHeader, Checkbox, cn, DatePicker, Field, Input, Select, type Tone } from '@crew/ui';
+import { Alert, Badge, Button, Card, CardHeader, Checkbox, cn, DatePicker, Field, GeoAddressFields, Input, Select, type Tone } from '@crew/ui';
 import { Camera, Clock, Download, FileUp, Lock, Pencil, Plus, Send, ShieldCheck, Trash2 } from 'lucide-react';
 import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
@@ -535,17 +535,15 @@ function PersonalForm({ value, pending, self, onCancel, onSave }: FormProps<Full
   );
 }
 
-function AddressFields({ value, onChange, legend }: { value: PostalAddressView; onChange: (v: PostalAddressView) => void; legend: string }) {
+function AddressFields({ value, onChange, legend, testId, onProblems }: { value: PostalAddressView; onChange: (v: PostalAddressView) => void; legend: string; testId: string; onProblems: (n: number) => void }) {
   const set = (patch: Partial<PostalAddressView>) => onChange({ ...value, ...patch });
   return (
-    <fieldset className="grid gap-3 md:col-span-full md:grid-cols-3">
+    <fieldset className="grid gap-3 md:col-span-full md:grid-cols-3" data-testid={testId}>
       <legend className="mb-1 text-sm font-semibold">{legend}</legend>
       <Field className="md:col-span-2" label="Address line 1">{(fp) => <Input {...fp} value={value.line1} maxLength={200} onChange={(e) => set({ line1: e.target.value })} />}</Field>
       <Field label="Address line 2">{(fp) => <Input {...fp} value={value.line2} maxLength={200} onChange={(e) => set({ line2: e.target.value })} />}</Field>
-      <Field label="City">{(fp) => <Input {...fp} value={value.city} maxLength={80} onChange={(e) => set({ city: e.target.value })} />}</Field>
-      <Field label="State">{(fp) => <Input {...fp} value={value.state} maxLength={80} onChange={(e) => set({ state: e.target.value })} />}</Field>
-      <Field label="PIN / postal code">{(fp) => <Input {...fp} value={value.postalCode} maxLength={12} onChange={(e) => set({ postalCode: e.target.value })} />}</Field>
-      <Field label="Country">{(fp) => <Input {...fp} value={value.country} maxLength={60} onChange={(e) => set({ country: e.target.value })} />}</Field>
+      {/* Country > State > City > PIN code from the predefined list (10 December 2026); profiles keep the country by name. */}
+      <GeoAddressFields countryAs="name" testId={testId} value={value} onChange={(g) => onChange({ ...value, ...g })} onProblems={(p) => onProblems(Object.keys(p).length)} />
     </fieldset>
   );
 }
@@ -554,12 +552,14 @@ function AddressForm({ value, pending, self, onCancel, onSave }: FormProps<FullP
   const [current, setCurrent] = useState(value?.current ?? EMPTY_ADDRESS);
   const [same, setSame] = useState(value?.permanentSameAsCurrent ?? true);
   const [permanent, setPermanent] = useState(value?.permanent ?? EMPTY_ADDRESS);
+  const [problems, setProblems] = useState({ current: 0, permanent: 0 });
+  const blocked = problems.current > 0 || (!same && problems.permanent > 0);
   return (
     <div className="grid gap-4 px-5 pb-5 md:grid-cols-3">
-      <AddressFields legend="Current residential address" value={current} onChange={setCurrent} />
+      <AddressFields legend="Current residential address" testId="address-current" value={current} onChange={setCurrent} onProblems={(n) => setProblems((p) => ({ ...p, current: n }))} />
       <Checkbox className="md:col-span-full" label="My permanent address is the same" checked={same} onChange={(e) => setSame(e.target.checked)} />
-      {!same && <AddressFields legend="Permanent address" value={permanent} onChange={setPermanent} />}
-      <FormFooter pending={pending} self={self} onCancel={onCancel} onSave={() => onSave({ current, permanentSameAsCurrent: same, permanent: same ? null : permanent })} />
+      {!same && <AddressFields legend="Permanent address" testId="address-permanent" value={permanent} onChange={setPermanent} onProblems={(n) => setProblems((p) => ({ ...p, permanent: n }))} />}
+      <FormFooter pending={pending} self={self} disabled={blocked} onCancel={onCancel} onSave={() => onSave({ current, permanentSameAsCurrent: same, permanent: same ? null : permanent })} />
     </div>
   );
 }

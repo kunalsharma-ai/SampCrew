@@ -11,6 +11,7 @@
  *    reads HR's reason. The Super Workspace sees the request in Profile updates.
  * SHOTS=<folder> saves a screenshot of every step. Fails on any browser error.
  */
+const { pickGeo } = require('./geo-helper.cjs');
 const { chromium } = require('playwright');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -90,9 +91,10 @@ async function signIn(b, email, mobile = false) {
     await e.goto(`${BASE}/profile?tab=address`);
     await e.getByRole('button', { name: 'Update' }).click();
     await e.getByLabel('Address line 1').first().fill(`Flat ${suffix}, Lotus Residency, Baner Road`);
-    await e.getByLabel('City').first().fill('Pune');
-    await e.getByLabel('State').first().fill('Maharashtra');
-    await e.getByLabel('PIN / postal code').first().fill('411045');
+    await pickGeo(e, 'address-current-country', 'India');
+    await pickGeo(e, 'address-current-state', 'Maharashtra');
+    await pickGeo(e, 'address-current-city', 'Pune');
+    await e.getByTestId('address-current-postal').fill('411045');
     await e.getByRole('button', { name: 'Add to my changes' }).click();
     await e.getByTestId('draft-address').waitFor();
 

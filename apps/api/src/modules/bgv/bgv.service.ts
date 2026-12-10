@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { matchAddress } from '../geo/geo-data';
 import { Inject, Injectable } from '@nestjs/common';
 import {
   BGV_CHECK_LABEL,
@@ -151,6 +152,12 @@ export class BgvService {
   // ---------------------------------------------------------------------------------------------------------
 
   private splitDetails(type: string, details: Record<string, string>) {
+    // The address check's country, state, city and postal code come from the predefined list (10 December 2026).
+    if (type === 'address' && ['country', 'state', 'city', 'postalCode'].some((k) => details[k])) {
+      const r = matchAddress(details, { countryAs: 'name' });
+      if (r.issues.length) throw Errors.validation(r.issues.map((i) => ({ path: `details.${i.field}`, message: i.message })));
+      details = { ...details, ...Object.fromEntries(Object.entries(r.value).filter(([, v]) => v)) };
+    }
     const shown: Record<string, string> = {};
     const secret: Record<string, string> = {};
     for (const [k, v] of Object.entries(details)) {

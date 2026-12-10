@@ -41,6 +41,7 @@ import { countBy, MongoService as DatabaseService, type TenantTx, usersTable } f
 import { EntitlementsService } from '../../platform/entitlements/entitlements.service';
 import { OutboxService } from '../../platform/events/outbox.service';
 import { Errors } from '../../platform/http/errors';
+import { matchAddress } from '../geo/geo-data';
 import { decodeCursor, page } from '../../platform/http/pagination';
 import { NotificationService } from '../../platform/notify/notification.service';
 import { sniffMatches, StorageService } from '../../platform/storage/storage.service';
@@ -891,8 +892,12 @@ export class EmployeesService {
       }
       // Add Employee redesign (1 December 2026): the address on the profile, the salary breakup and the working days.
       if (input.address && Object.values(input.address).some(Boolean)) {
-        const current = { line1: input.address.line1 ?? '', city: input.address.city ?? '', state: input.address.state ?? '', country: input.address.country ?? '' };
+        const current = { line1: input.address.line1 ?? '', city: input.address.city ?? '', state: input.address.state ?? '', postalCode: input.address.postalCode ?? '', country: input.address.country ?? '' };
         const address = addressSection.parse({ current, permanentSameAsCurrent: true, permanent: null });
+        // Country, state, city and PIN code from the predefined list (10 December 2026); stored by name, as profiles are.
+        const checked = matchAddress(current, { countryAs: 'name' });
+        if (checked.issues.length) throw Errors.validation(checked.issues.map((i) => ({ path: i.field === 'postalCode' ? 'postalCode' : i.field, message: i.message })));
+        Object.assign(address.current, checked.value);
         await tx.collection('employee_profiles').upsert({ employee_id: row.id }, { employee_id: row.id, address, updated_by_membership_id: actor.membershipId }, { $set: { address, updated_by_membership_id: actor.membershipId } });
       }
       if (input.compensation) await this.compensation.setIn(tx, row.id, { ...input.compensation, effectiveFrom: input.compensation.effectiveFrom || input.dateOfJoining }, { atHire: true });

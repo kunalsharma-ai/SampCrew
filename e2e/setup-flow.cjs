@@ -17,6 +17,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { pickGeo } = require('./geo-helper.cjs');
 const { chromium } = require('playwright');
 const { deletePassword } = require('./delete-password.cjs');
 const BASE = process.env.WEB_URL ?? 'http://localhost:3000';
@@ -62,7 +63,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     await admin.getByRole('button', { name: 'Save and continue' }).click();
     await admin.getByLabel('Location name').waitFor();
     await admin.getByLabel('Location name').fill('Pune plant');
-    await admin.getByLabel('City').fill('Pune');
+    await pickGeo(admin, 'setup-location-geo-city', 'Pune', 'Maharashtra');
     await admin.getByRole('button', { name: 'Add location' }).click();
     await admin.locator('[aria-label="Locations added"]').getByText('Pune plant').waitFor();
     await admin.getByRole('button', { name: 'Continue' }).click();

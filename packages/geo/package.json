@@ -1,0 +1,13 @@
+{
+  "name": "@crew/geo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Bundled reference list of countries, states and cities used by every address form (read by the API only)",
+  "main": "index.cjs",
+  "types": "index.d.ts",
+  "files": ["index.cjs", "index.d.ts", "world.json", "LICENSE-DATA.md"],
+  "scripts": {
+    "typecheck": "echo geo: nothing to type-check",
+    "test": "node --test scripts/check-world.test.mjs"
+  }
+}

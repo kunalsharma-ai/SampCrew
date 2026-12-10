@@ -17,6 +17,7 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
+const { pickGeo } = require('./geo-helper.cjs');
 const { chromium } = require('playwright');
 const { MongoClient } = require(require.resolve('mongodb', { paths: [path.join(__dirname, '../apps/api')] }));
 const MONGODB_URL = process.env.MONGODB_URL ?? 'mongodb://localhost:27017/crew?replicaSet=rs0';
@@ -98,7 +99,7 @@ async function download(p, click) {
     await d.locator('input[name=phone]').fill(`+91 98201 ${String(Date.now()).slice(-5)}`);
     await d.locator('input[name=workEmail]').fill(work);
     await d.locator('input[name=personalEmail]').fill(`riya.${stamp.toLowerCase()}@gmail.example`);
-    await d.locator('input[name=city]').fill('Pune');
+    await pickGeo(d, 'hire-geo-city', 'Pune', 'Maharashtra');
     await next('Employment');
     await d.locator('input[name=designation]').fill('Quality Engineer');
     await next('Department & reporting');
