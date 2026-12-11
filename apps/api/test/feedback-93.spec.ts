@@ -13,10 +13,15 @@ const W = (() => {
   while (new Date(`${d}T00:00:00Z`).getUTCDay() !== 1) d = plus(d, -1);
   return d;
 })();
-/** Monday at least two weeks ahead, for leave counted around a future holiday. */
+/**
+ * Monday about two weeks ahead, for leave counted around a future holiday. Its Monday-to-Friday stays inside one
+ * year, because leave that crosses 31 December is refused (spans_years) and must be split.
+ */
 const N = (() => {
   let d = plus(todayUtc, 14);
   while (new Date(`${d}T00:00:00Z`).getUTCDay() !== 1) d = plus(d, 1);
+  // Late December: use the week before (still a week or more ahead) rather than one in a year without balances yet.
+  if (d.slice(0, 4) !== plus(d, 4).slice(0, 4)) d = plus(d, -7) >= plus(todayUtc, 7) ? plus(d, -7) : plus(d, 7);
   // A Monday-to-Friday leave must stay in one year (leave across 31 December is split per year).
   while (d.slice(0, 4) !== plus(d, 4).slice(0, 4)) d = plus(d, 7);
   return d;

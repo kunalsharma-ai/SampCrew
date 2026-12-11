@@ -149,7 +149,10 @@ const shot = async (p, name) => {
     await card.getByTestId('breaks-sentence').getByText(/^1 break of/).waitFor();
     ok('started and ended a break; the card counts it');
 
-    // Checking out asks once more, and Not yet keeps the day running.
+    // Checking out asks once more, and Not yet keeps the day running. Wait for the card to be back on Working first:
+    // until the day reloads after the break, the big button is still End break and the confirmation never opens.
+    await card.getByTestId('punch-state').getByText('Working').waitFor({ timeout: 20000 });
+    await card.getByTestId('punch-button').getByText('Check out').waitFor({ timeout: 20000 });
     await card.getByTestId('punch-button').click();
     await card.getByTestId('punch-confirm-box').waitFor();
     await shot(p, 'redesign-04-confirm-check-out');
