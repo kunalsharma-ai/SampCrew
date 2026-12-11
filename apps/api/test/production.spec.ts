@@ -190,6 +190,7 @@ describe('Phase 12 production readiness', () => {
     // a kiosk token, or it is a sign-in step, a health probe or a public careers or proposal page.
     const REVIEWED_PUBLIC = [
       'GET /auth/invitations/:token', 'GET /auth/sso/saml/metadata', 'GET /files/:id', 'GET /files/comm/:id', 'GET /files/receipts/:id', 'GET /files/resumes/:id',
+      'GET /geo/countries', 'GET /geo/countries/:country/states', 'GET /geo/countries/:country/states/:state/cities', 'GET /geo/search',
       'GET /health/live', 'GET /health/ready', 'GET /iclock/cdata', 'GET /iclock/getrequest', 'GET /kiosk/qr',
       'GET /public/careers/:site', 'GET /public/careers/:site/jobs/:job', 'GET /public/proposals/:token', 'GET /public/proposals/:token/proposal.pdf',
       // Public Help & Support before signing in: read-only, rate limited, published public-audience content only.

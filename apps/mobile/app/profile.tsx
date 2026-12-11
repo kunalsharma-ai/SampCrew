@@ -8,6 +8,8 @@ import { useSession } from '../src/lib/session';
 import type { MyProfile } from '../src/lib/types';
 import { Badge, Button, Card, CardTitle, Choice, Empty, Field, fmt, Loading, Meter, Notice, Row, Screen, Text, useLoad, useReloadOnFocus } from '../src/ui';
 import { PersonTags } from '../src/ui/role-tags';
+import { GeoAddressFields } from '../src/ui/geo-fields';
+import { ProofFiles } from '../src/ui/proof-files';
 
 const line = (label: string, value: string | null | undefined) => (
   <View key={label} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
@@ -36,6 +38,10 @@ export default function ProfileScreen() {
   const [msg, setMsg] = useState<{ tone: 'ok' | 'danger'; text: string } | null>(null);
   // The profile form as the Super Workspace set it up in Form management: names, hidden fields, required, "i" text.
   const rules = useFormRules('employee_profile');
+  // Address parts that do not fit the predefined lists (a PIN code of another state, say): Send waits for them.
+  const [geoProblems, setGeoProblems] = useState(0);
+  // Address proof or a cancelled cheque sent with the change, so HR can check it.
+  const [proofs, setProofs] = useState<string[]>([]);
 
   if (!p) return <Screen>{error ? <Notice tone="danger">{error}</Notice> : <Loading />}</Screen>;
   const s = p.sections;
@@ -54,6 +60,7 @@ export default function ProfileScreen() {
       : section === 'bank' ? { accountHolderName: b?.accountHolderName ?? s.personal.firstName + (s.personal.lastName ? ` ${s.personal.lastName}` : ''), bankName: b?.bankName ?? '', accountNumber: '', accountNumber2: '', ifsc: b?.ifsc ?? '', branchName: b?.branchName ?? '', accountType: b?.accountType ?? 'savings' }
       : { skills: s.skills?.skills.join(', ') ?? '', languages: s.skills?.languages.join(', ') ?? '', certifications: s.skills?.certifications.join(', ') ?? '' },
     );
+    setProofs(section === 'address' ? (s.address?.proofDocumentIds ?? []) : section === 'bank' ? ((b?.proofDocumentIds as string[] | undefined) ?? []) : []);
     setEditing(section);
   };
   const run = async (name: string, fn: () => Promise<unknown>, done: string) => {
@@ -80,8 +87,8 @@ export default function ProfileScreen() {
     const current = { line1: f('line1').trim(), line2: f('line2').trim(), city: f('city').trim(), state: f('state').trim(), postalCode: f('postalCode').trim(), country: f('country').trim() };
     const data = editing === 'personal' ? { ...s.personal, preferredName: none(f('preferredName')), phone: none(f('phone')), personalEmail: none(f('personalEmail')), maritalStatus: none(f('maritalStatus')) }
       : editing === 'emergency' ? { contacts: [{ name: f('name').trim(), relationship: f('relationship').trim(), phone: f('phone').trim(), email: none(f('email')) }, ...(s.emergency?.contacts.slice(1) ?? [])] }
-      : editing === 'address' ? { current, permanentSameAsCurrent: f('same') !== 'no', permanent: f('same') === 'no' ? (s.address?.permanent ?? null) : null }
-      : editing === 'bank' ? { accountHolderName: f('accountHolderName').trim(), bankName: f('bankName').trim(), accountNumber: f('accountNumber').replace(/\s/g, ''), ifsc: f('ifsc').trim().toUpperCase(), branchName: none(f('branchName')), accountType: f('accountType') || 'savings' }
+      : editing === 'address' ? { current, permanentSameAsCurrent: f('same') !== 'no', permanent: f('same') === 'no' ? (s.address?.permanent ?? null) : null, proofDocumentIds: proofs }
+      : editing === 'bank' ? { accountHolderName: f('accountHolderName').trim(), bankName: f('bankName').trim(), accountNumber: f('accountNumber').replace(/\s/g, ''), ifsc: f('ifsc').trim().toUpperCase(), branchName: none(f('branchName')), accountType: f('accountType') || 'savings', proofDocumentIds: proofs }
       : { skills: splitList(f('skills')), languages: splitList(f('languages')), certifications: splitList(f('certifications')) };
     return run('send', () => api.post(`/profile/${p.employee.id}/updates`, { section: editing, data }), 'Sent to HR. Your profile changes once HR approves it.');
   };
@@ -180,19 +187,20 @@ export default function ProfileScreen() {
           <>
             <Field label="Address line 1" value={f('line1')} onChangeText={setF('line1')} maxLength={200} />
             <Field label="Address line 2 (optional)" value={f('line2')} onChangeText={setF('line2')} maxLength={200} />
-            <Field label="City" value={f('city')} onChangeText={setF('city')} maxLength={80} />
-            <Field label="State" value={f('state')} onChangeText={setF('state')} maxLength={80} />
-            <Field label="Postal code" value={f('postalCode')} onChangeText={setF('postalCode')} maxLength={12} />
-            <Field label="Country" value={f('country')} onChangeText={setF('country')} maxLength={60} />
+            <GeoAddressFields api={api} testID="address-geo" onProblems={setGeoProblems}
+              value={{ country: f('country'), state: f('state'), city: f('city'), postalCode: f('postalCode') }}
+              onChange={(g) => setForm((x) => ({ ...x, ...g }))} />
             <Choice label="Permanent address" value={f('same')} onChange={setF('same')} options={[{ value: 'yes', label: 'Same as current' }, { value: 'no', label: 'Keep it as it is' }]} />
+            <ProofFiles api={api} employeeId={p.employee.id} ids={proofs} onChange={setProofs} category="address_proof" title="Address proof" testID="address-proof" />
             {msg?.tone === 'danger' && <Notice tone="danger">{msg.text}</Notice>}
-            <Button title="Send to HR" disabled={!f('line1').trim() || !f('city').trim()} busy={busy === 'send'} onPress={send} testID="send-address" />
+            <Button title="Send to HR" disabled={!f('line1').trim() || !f('city').trim() || geoProblems > 0} busy={busy === 'send'} onPress={send} testID="send-address" />
             <Button kind="secondary" title="Cancel" onPress={() => setEditing(null)} />
           </>
         ) : (
           <>
             {line('Current', addr(s.address?.current))}
             {line('Permanent', s.address?.permanentSameAsCurrent ? 'Same as current' : addr(s.address?.permanent))}
+            {line('Address proof', s.address?.proofDocumentIds?.length ? `${s.address.proofDocumentIds.length} file${s.address.proofDocumentIds.length === 1 ? '' : 's'} on record` : null)}
             {editable('address') && <Button kind="secondary" title={s.address ? 'Request a change' : 'Add your address'} onPress={() => open('address')} testID="edit-address" />}
           </>
         )}
@@ -211,6 +219,7 @@ export default function ProfileScreen() {
             <Field label="IFSC" value={f('ifsc')} onChangeText={setF('ifsc')} autoCapitalize="characters" maxLength={15} hint="Or the sort code or routing number outside India." />
             <Field label="Branch (optional)" value={f('branchName')} onChangeText={setF('branchName')} maxLength={120} />
             <Choice label="Account type" value={f('accountType')} onChange={setF('accountType')} options={ACCOUNT_TYPES.map((t) => ({ value: t, label: ACCOUNT_LABEL[t] ?? t }))} />
+            <ProofFiles api={api} employeeId={p.employee.id} ids={proofs} onChange={setProofs} category="other" title="Cancelled cheque" testID="bank-proof" />
             {msg?.tone === 'danger' && <Notice tone="danger">{msg.text}</Notice>}
             <Button title="Send to HR" disabled={!f('accountNumber').trim() || !f('bankName').trim() || !f('ifsc').trim()} busy={busy === 'send'} onPress={send} testID="send-bank" />
             <Button kind="secondary" title="Cancel" onPress={() => setEditing(null)} />
@@ -220,6 +229,7 @@ export default function ProfileScreen() {
             {line('Bank', s.bank?.bankName)}
             {line('Account', s.bank?.accountNumber)}
             {line('IFSC', s.bank?.ifsc)}
+            {line('Cheque / documents', s.bank?.proofDocumentIds?.length ? `${s.bank.proofDocumentIds.length} file${s.bank.proofDocumentIds.length === 1 ? '' : 's'} on record` : null)}
             {line('PAN', s.identity?.pan)}
             {line('Aadhaar', s.identity?.aadhaar)}
             {editable('bank') && <Button kind="secondary" title={s.bank?.accountNumber ? 'Change bank account' : 'Add bank account'} onPress={() => open('bank')} testID="edit-bank" />}

@@ -53,10 +53,10 @@ export function OrgView(props: Props) {
       { name: 'code', label: 'Code', half: true, placeholder: 'PNQ-1' },
       { name: 'kind', label: 'Type', type: 'select', options: KINDS, required: true, half: true },
       { name: 'legalEntityId', label: 'Legal entity', type: 'select', options: entityOptions, required: true, half: true },
-      { name: 'countryCode', label: 'Country', type: 'select', options: COUNTRIES, required: true, half: true },
       { name: 'timezone', label: 'Time zone', type: 'select', options: TIMEZONES, required: true, half: true },
-      { name: 'city', label: 'City', half: true },
-      { name: 'region', label: 'State / region', half: true },
+      { name: 'addressLine', label: 'Address', half: true },
+      // Country > State > City > PIN code from the predefined list (10 December 2026).
+      { name: 'address', label: 'Address', type: 'geo', geo: { country: 'countryCode', state: 'region', city: 'city', postalCode: 'postalCode', required: ['country'] } },
       { name: 'latitude', label: 'Latitude', type: 'number', step: 'any', half: true, hint: 'Needed for geofenced attendance' },
       { name: 'longitude', label: 'Longitude', type: 'number', step: 'any', half: true },
       { name: 'geofenceRadiusM', label: 'Geofence radius (metres)', type: 'number', hint: '25 to 5,000. Used by mobile attendance from Phase 3.' },

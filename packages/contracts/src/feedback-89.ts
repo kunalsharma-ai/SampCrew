@@ -45,6 +45,8 @@ export const EMPLOYEE_FORM_FIELDS = [
   { key: 'country', label: 'Country', step: 'Personal details' },
   { key: 'state', label: 'State', step: 'Personal details' },
   { key: 'city', label: 'City', step: 'Personal details' },
+  // 10 December 2026 (Kunal): the PIN / postal code, checked against the country and the state.
+  { key: 'postalCode', label: 'PIN / postal code', step: 'Personal details' },
   { key: 'address', label: 'Full address', step: 'Personal details' },
   // Issue #147 (4 December 2026, Kunal): off Add Employee unless Form management shows it; a person joins today and HR
   // changes the date on the profile.

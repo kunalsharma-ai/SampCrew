@@ -102,6 +102,134 @@
         }
       }
     },
+    "/api/v1/geo/countries": {
+      "get": {
+        "tags": [
+          "Geo"
+        ],
+        "summary": "Every country: ISO code, name and calling code",
+        "operationId": "Geo_countries",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/geo/countries/{country}/states": {
+      "get": {
+        "tags": [
+          "Geo"
+        ],
+        "summary": "A country's states, provinces, regions and union territories",
+        "operationId": "Geo_states",
+        "security": [],
+        "parameters": [
+          {
+            "name": "country",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/geo/countries/{country}/states/{state}/cities": {
+      "get": {
+        "tags": [
+          "Geo"
+        ],
+        "summary": "A state's cities and towns",
+        "operationId": "Geo_cities",
+        "security": [],
+        "parameters": [
+          {
+            "name": "country",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/geo/search": {
+      "get": {
+        "tags": [
+          "Geo"
+        ],
+        "summary": "Find cities by name, with their state and country (fills State and Country when a city is picked first)",
+        "operationId": "Geo_search",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/events": {
       "get": {
         "tags": [
@@ -8407,6 +8535,10 @@
                       "city": {
                         "type": "string",
                         "maxLength": 80
+                      },
+                      "postalCode": {
+                        "type": "string",
+                        "maxLength": 12
                       },
                       "line1": {
                         "type": "string",
@@ -23438,6 +23570,7 @@
                         "country",
                         "state",
                         "city",
+                        "postalCode",
                         "address",
                         "dateOfJoining",
                         "legalEntityId",
@@ -39539,6 +39672,7 @@
                         "country",
                         "state",
                         "city",
+                        "postalCode",
                         "address",
                         "dateOfJoining",
                         "legalEntityId",
@@ -57704,6 +57838,17 @@
                       {
                         "type": "string",
                         "maxLength": 120
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "region": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 100
                       },
                       {
                         "type": "null"

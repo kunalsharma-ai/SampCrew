@@ -11,6 +11,7 @@
  *    reads HR's reason. The Super Workspace sees the request in Profile updates.
  * SHOTS=<folder> saves a screenshot of every step. Fails on any browser error.
  */
+const { pickGeo } = require('./geo-helper.cjs');
 const { chromium } = require('playwright');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -90,9 +91,13 @@ async function signIn(b, email, mobile = false) {
     await e.goto(`${BASE}/profile?tab=address`);
     await e.getByRole('button', { name: 'Update' }).click();
     await e.getByLabel('Address line 1').first().fill(`Flat ${suffix}, Lotus Residency, Baner Road`);
-    await e.getByLabel('City').first().fill('Pune');
-    await e.getByLabel('State').first().fill('Maharashtra');
-    await e.getByLabel('PIN / postal code').first().fill('411045');
+    await pickGeo(e, 'address-current-country', 'India');
+    await pickGeo(e, 'address-current-state', 'Maharashtra');
+    await pickGeo(e, 'address-current-city', 'Pune');
+    await e.getByTestId('address-current-postal').fill('411045');
+    // Address proof goes with the address change (10 December 2026).
+    await e.getByTestId('address-proof-input').setInputFiles({ name: 'electricity-bill.png', mimeType: 'image/png', buffer: CERT });
+    await e.getByTestId('address-proof').getByText('electricity-bill.png').waitFor();
     await e.getByRole('button', { name: 'Add to my changes' }).click();
     await e.getByTestId('draft-address').waitFor();
 
@@ -117,7 +122,7 @@ async function signIn(b, email, mobile = false) {
     await e.goto(`${BASE}/profile?tab=education`);
     await e.getByTestId('profile-draft').waitFor();
     await snap(e, 'employee-changes-not-sent-yet');
-    ok(`changes personal details, address, education with a certificate and the photo; ${draftCount} changes wait unsent`);
+    ok(`changes personal details, address with its proof, education with a certificate and the photo; ${draftCount} changes wait unsent`);
 
     // 2. One Submit.
     await e.getByLabel('Note for HR (optional)').fill('Got married and moved to Baner. Degree certificate attached.');
@@ -141,6 +146,7 @@ async function signIn(b, email, mobile = false) {
     await hr.waitForURL(`**/profile/updates/${id}`);
     await hr.getByTestId('photo-new').waitFor();
     await hr.getByRole('heading', { name: 'Review every change' }).waitFor();
+    await hr.locator('[data-change-id="address.proofDocumentIds.0"]').waitFor();
     await snap(hr, 'hr-review-every-change');
     // The certificate opens in a preview.
     await hr.getByTestId('change-file').first().click();

@@ -1,6 +1,6 @@
 'use client';
 import { COMPANY_SIZES, INDUSTRIES, INDUSTRY_LABELS, LOCATION_TRACKING, LOCATION_TRACKING_LABELS, officeIpsInput, phoneError, SETUP_STEPS, type LocationTracking } from '@crew/contracts';
-import { Alert, Badge, Button, Card, CardBody, Checkbox, Field, Input, Select, Textarea, cn } from '@crew/ui';
+import { Alert, Badge, Button, Card, CardBody, Checkbox, Field, GeoAddressFields, Input, Select, Textarea, cn } from '@crew/ui';
 import { Building2, Check, Lock, MapPin, Network, Pencil, Plus, Trash2, UserPlus, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
@@ -251,7 +251,7 @@ function LocationsStep({ setup, locations, onNext, onBack }: { setup: SetupState
             e.preventDefault();
             const f = new FormData(e.currentTarget);
             const v: Record<string, unknown> = { legalEntityId: setup.company.legalEntityId, countryCode: setup.company.countryCode, timezone: setup.company.timezone };
-            for (const k of ['name', 'kind', 'city']) { const s = String(f.get(k) ?? '').trim(); if (s) v[k] = s; }
+            for (const k of ['name', 'kind', 'region', 'city']) { const s = String(f.get(k) ?? '').trim(); if (s) v[k] = s; }
             if (!v.name) { setError('Enter a name for the location'); return; }
             setError(null);
             start(async () => {
@@ -264,7 +264,7 @@ function LocationsStep({ setup, locations, onNext, onBack }: { setup: SetupState
         >
           <Field label="Location name" className="sm:col-span-2">{(p) => <Input {...p} name="name" placeholder="Head office" maxLength={160} />}</Field>
           <Field label="Type">{(p) => <Select {...p} name="kind" defaultValue="office">{KINDS.map((k) => <option key={k} value={k}>{k.replace('_', ' ').replace(/^\w/, (x) => x.toUpperCase())}</option>)}</Select>}</Field>
-          <Field label="City">{(p) => <Input {...p} name="city" maxLength={100} />}</Field>
+          <LocationPlace countryCode={setup.company.countryCode} />
           <div className="sm:col-span-4"><Button type="submit" variant="secondary" size="sm" loading={pending}><Plus className="size-3.5" /> Add location</Button></div>
         </form>
         <div className="flex justify-between">
@@ -424,5 +424,18 @@ function StructureStep({ kind, existing, suggestions, onNext, onBack }: {
         </div>
       </CardBody>
     </Card>
+  );
+}
+
+/** State and city of a new location, from the list for the company's country (10 December 2026), sent as region and city. */
+function LocationPlace({ countryCode }: { countryCode: string }) {
+  const [v, setV] = useState({ state: '', city: '' });
+  return (
+    <>
+      <input type="hidden" name="region" value={v.state} />
+      <input type="hidden" name="city" value={v.city} />
+      <GeoAddressFields countryAs="code" testId="setup-location-geo" fields={{ country: false, postalCode: false, state: { className: 'sm:col-span-2' }, city: { className: 'sm:col-span-2' } }}
+        value={{ country: countryCode, state: v.state, city: v.city, postalCode: '' }} onChange={(g) => setV({ state: g.state, city: g.city })} />
+    </>
   );
 }

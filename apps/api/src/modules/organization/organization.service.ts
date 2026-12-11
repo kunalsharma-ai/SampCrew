@@ -7,6 +7,7 @@ import { countBy, MongoService as DatabaseService, type TenantTx } from '../../p
 import { EntitlementsService } from '../../platform/entitlements/entitlements.service';
 import { OutboxService } from '../../platform/events/outbox.service';
 import { Errors } from '../../platform/http/errors';
+import { matchAddress } from '../geo/geo-data';
 
 type Row = Record<string, unknown>;
 
@@ -44,6 +45,19 @@ export type OrgTable = 'legal_entities' | 'business_units' | 'locations' | 'depa
 
 const RESOURCE: Record<OrgTable, string> = { legal_entities: 'legal_entity', business_units: 'business_unit', locations: 'location', departments: 'department' };
 
+/**
+ * A location's address against the country list (10 December 2026): the region is the state, chosen from the
+ * country's states, and the city and postal code must belong to it. Returns the tidied fields.
+ */
+function checkLocationAddress(v: Row): Row {
+  const r = matchAddress({ country: (v.countryCode as string) ?? null, state: (v.region as string) ?? null, city: (v.city as string) ?? null, postalCode: (v.postalCode as string) ?? null }, { countryAs: 'code' });
+  const field = { country: 'countryCode', state: 'region', city: 'city', postalCode: 'postalCode' } as const;
+  if (r.issues.length) throw Errors.validation(r.issues.map((i) => ({ path: field[i.field], message: i.message })));
+  // An emptied field stays empty (''), one not given stays out.
+  const keep = (x: string, given: unknown) => x || (given === '' ? '' : undefined);
+  return { countryCode: keep(r.value.country, v.countryCode), region: keep(r.value.state, v.region), city: keep(r.value.city, v.city), postalCode: keep(r.value.postalCode, v.postalCode) };
+}
+
 @Injectable()
 export class OrganizationService {
   constructor(
@@ -77,6 +91,7 @@ export class OrganizationService {
         if (count >= 1) await this.entitlements.requireFeature('multi_entity', tx);
       }
       if (table === 'departments') await this.checkDepartmentRefs(tx, input as DepartmentInput);
+      if (table === 'locations') input = { ...input, ...checkLocationAddress(input) };
       const cols = COLUMNS[table]!;
       const entries = Object.entries(input).filter(([k, v]) => cols[k] && v !== undefined);
       const row = await tx.collection(table).insert(Object.fromEntries(entries.map(([k, v]) => [cols[k]!, v])));
@@ -98,6 +113,10 @@ export class OrganizationService {
         if (locked.length) throw Errors.validation(locked.map((path) => ({ path, message: LOCKED_FIELD_MESSAGE })));
       }
       if (table === 'departments') await this.checkDepartmentRefs(tx, input as DepartmentInput, id);
+      if (table === 'locations' && ['countryCode', 'region', 'city', 'postalCode'].some((k) => input[k] !== undefined)) {
+        const fixed = checkLocationAddress({ ...before, ...Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined)) });
+        input = { ...input, ...Object.fromEntries(Object.entries(fixed).filter(([k]) => input[k] !== undefined)) };
+      }
       const cols = COLUMNS[table]!;
       const entries = Object.entries(input).filter(([k, v]) => cols[k] && v !== undefined);
       if (entries.length) {

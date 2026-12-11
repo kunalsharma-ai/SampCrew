@@ -15,6 +15,7 @@
  * 9. Plans: impact preview, duplicate, retire and reopen (a plan with billing records is never deleted).
  * 10. The phone layout opens the menu and the Clients page without sideways scrolling.
  */
+const { pickGeo } = require('./geo-helper.cjs');
 const { chromium } = require('playwright');
 require('./delete-password.cjs');
 const { authenticator } = require('otplib');
@@ -103,7 +104,7 @@ const visibleForm = (p) => p.locator('form:not([hidden])');
     await add.locator('input[name=slug]').fill(`orbit-uk-${stamp}`);
     await add.locator('input[name=ownerName]').fill('Orbit UK Admin');
     await add.locator('input[name=ownerEmail]').fill(`uk@orbit-${stamp}.example`);
-    await add.locator('input[name=countryCode]').fill('GB');
+    await pickGeo(add, 'country-picker', 'United Kingdom');
     await admin.getByRole('button', { name: 'Create Super Workspace' }).click();
     await admin.getByText('Super Workspace created').waitFor({ timeout: 20000 });
     await admin.getByRole('button', { name: 'Done' }).click();
