@@ -1,6 +1,7 @@
 import { WorkspaceLimitsService } from '../workspace-limits/workspace-limits.service';
 import { CustomFieldsService } from '../custom-fields/custom-fields.service';
-import { checkFormRules } from './form-rules';
+import { checkFormRules, formRulesOf, formValuesOf, saveFormExtras } from './form-rules';
+import { ConfirmationsService } from './confirmations.service';
 import { loadEmployeeFilters } from './employee-filters';
 import { uniqueAs } from './unique';
 import { Inject, Injectable } from '@nestjs/common';
@@ -30,6 +31,7 @@ import type {
   transferInput,
   updateEmployeeInput,
   correctEmploymentInput,
+  confirmationDecisionInput,
 } from '@crew/contracts';
 import { AuditService, diff } from '../../platform/audit/audit.service';
 import { decryptField, encryptField, hashPassword, temporaryPasswordValue } from '../../platform/auth/crypto';
@@ -153,6 +155,7 @@ export class EmployeesService {
     private readonly customFields: CustomFieldsService,
     private readonly invitations: InvitationsService,
     readonly compensation: CompensationService,
+    private readonly confirmations: ConfirmationsService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -790,9 +793,11 @@ export class EmployeesService {
       // Someone already working here may be past probation: confirmed on the date HR gives, or the day after it ended.
       const confirmedOn = existing
         ? (input.confirmationDate ?? (probationEnd === null ? input.dateOfJoining : probationEnd < day ? addDays(probationEnd, 1) : null))
-        : (input.probationMonths === 0 ? input.dateOfJoining : null);
+        // Kunal, 10 December 2026: a new person gets a Confirmed on date at once, the joining date plus the probation
+        // (6 months unless set): on probation until then, permanent from it (the daily HR job confirms them).
+        : (input.probationMonths === 0 ? input.dateOfJoining : addMonths(input.dateOfJoining, input.probationMonths));
       const confirmed = confirmedOn !== null && confirmedOn <= day;
-      const status = startsLater ? 'pre_boarding' : existing ? (confirmed ? 'active' : 'probation') : input.probationMonths > 0 ? 'probation' : 'active';
+      const status = startsLater ? 'pre_boarding' : confirmed ? 'active' : 'probation';
       const probationEndDate = existing && input.confirmationDate ? (input.confirmationDate > input.dateOfJoining ? addDays(input.confirmationDate, -1) : null) : probationEnd;
       const row = await tx
         .collection('employees')
@@ -1568,6 +1573,13 @@ export class EmployeesService {
       const s = await this.authz.subject(tx);
       if (!grantsFor(s, 'employees:update').some((g) => g.scope !== 'own' && grantCovers(s, g, employeeAttrs(before)))) throw Errors.forbidden('HR corrects employment details');
       if (before.status === 'exited') throw Errors.conflict('employee_exited', 'This person has left: their record can no longer be corrected here');
+      // Issue #161: Edit employment details as set up in Form management. A field turned off there cannot be changed
+      // here, and a required one cannot be emptied; fields added there are kept with the person.
+      const rules = await formRulesOf(tx, 'employee_employment');
+      const sent = Object.keys(input).filter((k) => k !== 'reason' && k !== 'extras' && input[k as keyof typeof input] !== undefined);
+      const off = rules.filter((r) => (!r.visible || r.deleted) && sent.includes(r.key));
+      if (off.length) throw Errors.validation(off.map((r) => ({ path: r.key, message: `${r.label} is turned off in Form management (Edit employment details), so it cannot be changed here` })));
+      await checkFormRules(tx, 'employee_employment', input as Record<string, unknown>, sent, input.extras !== undefined ? { extras: input.extras } : {});
       const doc = (await tx.collection('employees').findOne({ id }))!;
       const set: Record<string, unknown> = {};
       const changes: Record<string, { from: unknown; to: unknown }> = {};
@@ -1607,7 +1619,9 @@ export class EmployeesService {
         if (input.dateOfJoining > day && before.status !== 'pre_boarding') change('status', 'status', 'pre_boarding');
         if (input.dateOfJoining <= day && before.status === 'pre_boarding') {
           const probationEnd = input.probationEndDate !== undefined ? input.probationEndDate : (doc.probation_end_date as string | null);
-          change('status', 'status', probationEnd && probationEnd >= day && !doc.confirmation_date ? 'probation' : 'active');
+          // On probation until the Confirmed on date (Kunal, 10 December 2026), then permanent (active).
+          const confirmedOn = input.confirmationDate !== undefined ? input.confirmationDate : (doc.confirmation_date as string | null);
+          change('status', 'status', confirmedOn ? (confirmedOn <= day ? 'active' : 'probation') : probationEnd && probationEnd >= day ? 'probation' : 'active');
         }
       }
       const probationEnd = input.probationEndDate !== undefined ? input.probationEndDate : (doc.probation_end_date as string | null);
@@ -1616,6 +1630,23 @@ export class EmployeesService {
       if (confirmed && confirmed < joining) throw Errors.validation([{ path: 'confirmationDate', message: `The confirmation date cannot be before the joining date (${joining})` }]);
       change('probationEndDate', 'probation_end_date', input.probationEndDate);
       change('confirmationDate', 'confirmation_date', input.confirmationDate);
+      // Kunal, 10 December 2026: Edit employment details asks only the Confirmed on date. The person is on probation
+      // until that date and permanent (active) from it: probation ends the day before, the status follows now, and the
+      // daily HR job confirms them when a future date arrives (confirmDue).
+      let confirmedNow: string | null = null;
+      if (input.confirmationDate !== undefined && input.confirmationDate !== (doc.confirmation_date ?? null)) {
+        const day = today();
+        if (input.confirmationDate && input.probationEndDate === undefined) {
+          const end = addDays(input.confirmationDate, -1);
+          change('probationEndDate', 'probation_end_date', end >= joining ? end : null);
+        }
+        const status = (set.status ?? doc.status) as string;
+        if (status === 'probation' || status === 'active') {
+          const next = input.confirmationDate && input.confirmationDate <= day ? 'active' : 'probation';
+          if (next !== status) change('status', 'status', next);
+          if (next === 'active' && status === 'probation') confirmedNow = input.confirmationDate;
+        }
+      }
       // Employment type and grade are part of the job record in force: corrected there, so the history agrees.
       const job: Record<string, unknown> = {};
       if (input.employmentType !== undefined && input.employmentType !== doc.employment_type) { job.employment_type = input.employmentType; change('employmentType', 'employment_type', input.employmentType); }
@@ -1627,25 +1658,56 @@ export class EmployeesService {
         change('hrManagerEmployeeId', 'hr_manager_employee_id', input.hrManagerEmployeeId);
         if (doc.hr_manager_name) change('hrManagerName', 'hr_manager_name', null);
       }
-      const managerChanges = input.managerEmployeeId !== undefined && input.managerEmployeeId !== (doc.current_manager_employee_id ?? null);
-      if (!Object.keys(changes).length && !managerChanges) throw Errors.badRequest('no_change', 'Nothing changes with these values');
+      // Issue #161: designation, department, office and company from the same dialog, with Reports To, are one job
+      // change from today (or the joining date), so the Job tab keeps what they were before.
+      const placement: Record<string, unknown> = {};
+      const placedNow: Record<string, unknown> = {
+        designationId: doc.current_designation_id ?? null, departmentId: doc.current_department_id ?? null, locationId: doc.current_location_id ?? null,
+        legalEntityId: doc.current_legal_entity_id ?? null, managerEmployeeId: doc.current_manager_employee_id ?? null,
+      };
+      for (const k of Object.keys(placedNow)) {
+        const v = input[k as keyof typeof input];
+        if (v !== undefined && v !== placedNow[k]) placement[k] = v;
+      }
+      const managerChanges = 'managerEmployeeId' in placement;
+      // Values typed into fields added to the form in Form management.
+      if (input.extras !== undefined) {
+        const was = (await formValuesOf(tx, 'employee_employment', id)) ?? {};
+        await saveFormExtras(tx, 'employee_employment', id, input.extras);
+        const now = (await formValuesOf(tx, 'employee_employment', id)) ?? {};
+        for (const k of new Set([...Object.keys(was), ...Object.keys(now)])) {
+          if ((was[k] ?? null) !== (now[k] ?? null)) { changes[`form.${k}`] = { from: was[k] ?? null, to: now[k] ?? null }; }
+        }
+      }
+      if (!Object.keys(changes).length && !Object.keys(placement).length) throw Errors.badRequest('no_change', 'Nothing changes with these values');
       if (Object.keys(job).length) {
         const current = await records.findOne({ employee_id: id, effective_from: { $lte: today() < joining ? joining : today() } }, { sort: { effective_from: -1 } });
         if (current) await records.updateOne({ id: current.id }, { $set: job });
       }
       if (Object.keys(changes).length) {
-        await tx.collection('employees').updateOne({ id }, { $set: set }).catch(uniqueAs('employee_code_taken', 'This employee ID is already used by someone else'));
+        if (Object.keys(set).length) await tx.collection('employees').updateOne({ id }, { $set: set }).catch(uniqueAs('employee_code_taken', 'This employee ID is already used by someone else'));
         await applyCurrentPlacement(tx, today(), [id]);
         await this.audit.record(tx, { action: 'employee.employment_corrected', resourceType: 'employee', resourceId: id, changes, metadata: { reason: input.reason } });
         await this.outbox.publish(tx, requestContext.tenantActor().tenantId, 'employee.changed', { employeeId: id, fields: Object.keys(changes) });
       }
       // A new reporting manager is a manager change from today (or the joining date, for someone not joined yet), so
       // the job history keeps who they reported to before; their new manager is told and sees them on their team.
-      if (managerChanges) {
+      if (confirmedNow) await this.confirmedSideEffects(tx, id, confirmedNow, input.reason);
+      if (Object.keys(placement).length) {
         const day = today();
-        await this.changeJobIn(tx, id, { effectiveFrom: joining > day ? joining : day, managerEmployeeId: input.managerEmployeeId, reason: 'manager_change', note: input.reason });
+        const onlyManager = managerChanges && Object.keys(placement).length === 1;
+        await this.changeJobIn(tx, id, { effectiveFrom: joining > day ? joining : day, ...placement, reason: onlyManager ? 'manager_change' : 'correction', note: input.reason });
       }
       return this.load(tx, id);
+    });
+  }
+
+  /** Issue #161: the values typed into fields added to Edit employment details in Form management, for one person. */
+  async employmentExtras(id: string): Promise<Record<string, string>> {
+    return this.db.tenant(async (tx) => {
+      const e = await this.load(tx, id);
+      await this.authz.require('employees:read', employeeAttrs(e), tx);
+      return (await formValuesOf(tx, 'employee_employment', id)) ?? {};
     });
   }
 
@@ -1820,7 +1882,8 @@ export class EmployeesService {
     return this.lifecycle(id, async (tx, e) => {
       if (e.status !== 'probation') throw Errors.conflict('invalid_state', 'Only employees on probation can have it extended');
       if (e.probationEndDate && input.newEndDate <= e.probationEndDate) throw Errors.badRequest('not_later', 'The new end date must be after the current one');
-      await tx.collection('employees').updateOne({ id }, { $set: { probation_end_date: input.newEndDate } });
+      // Confirmed on follows: the day after probation now ends.
+      await tx.collection('employees').updateOne({ id }, { $set: { probation_end_date: input.newEndDate, confirmation_date: addDays(input.newEndDate, 1) } });
       await this.event(tx, id, 'probation_extended', today(), { from: e.probationEndDate, to: input.newEndDate, note: input.note ?? null });
       return { action: 'employee.probation_extended', changes: { probationEndDate: { from: e.probationEndDate, to: input.newEndDate } } };
     });
@@ -1884,9 +1947,104 @@ export class EmployeesService {
 
   /** Starts employees whose joining date has arrived. */
   async startJoiners(tx: TenantTx, asOf: string): Promise<number> {
-    const due = await tx.collection('employees').find({ status: 'pre_boarding', date_of_joining: { $lte: asOf } }, { projection: { probation_end_date: 1 } });
-    for (const e of due) await tx.collection('employees').updateOne({ id: e.id, status: 'pre_boarding' }, { $set: { status: e.probation_end_date ? 'probation' : 'active' } });
+    const due = await tx.collection('employees').find({ status: 'pre_boarding', date_of_joining: { $lte: asOf } }, { projection: { probation_end_date: 1, confirmation_date: 1 } });
+    for (const e of due) {
+      // On probation until a Confirmed on date when there is one (confirmDue makes them permanent on it).
+      const c = e.confirmation_date as string | null | undefined;
+      const status = c ? (c <= asOf ? 'active' : 'probation') : e.probation_end_date ? 'probation' : 'active';
+      await tx.collection('employees').updateOne({ id: e.id, status: 'pre_boarding' }, { $set: { status } });
+    }
     return due.length;
+  }
+
+  /**
+   * People on probation whose Confirmed on date has arrived become permanent (active), with what confirming them by
+   * hand does: the lifecycle event, leave credited on confirmation and a notice to them (Kunal, 10 December 2026).
+   */
+  async confirmDue(tx: TenantTx, asOf: string): Promise<number> {
+    const due = await tx.collection('employees').find({ status: 'probation', confirmation_date: { $ne: null, $lte: asOf } }, { projection: { confirmation_date: 1 } });
+    let n = 0;
+    for (const e of due) {
+      if (!(await tx.collection('employees').updateOne({ id: e.id, status: 'probation' }, { $set: { status: 'active' } }))) continue;
+      await this.confirmedSideEffects(tx, e.id as string, e.confirmation_date as string, 'Confirmed on date reached');
+      n++;
+    }
+    return n;
+  }
+
+  private async confirmedSideEffects(tx: TenantTx, id: string, confirmedOn: string, note: string) {
+    await this.event(tx, id, 'confirmed', confirmedOn, { note });
+    await this.leave.creditOnConfirmation(tx, id, confirmedOn);
+    const e = await tx.collection('employees').findOne({ id }, { projection: { membership_id: 1 } });
+    await this.notifications.notify(tx, { membershipIds: [(e?.membership_id as string | null) ?? null], kind: 'employee.confirmed', title: 'Your employment has been confirmed', link: `/employees/${id}`, email: true });
+    // Their HR manager starts the paid leave quota from this month (pop-up on their home page and an email).
+    await this.confirmations.notifyPermanent(tx, id, confirmedOn);
+  }
+
+  /** The daily reminders a month and a week before each Confirmed on date. */
+  remindConfirmations(tx: TenantTx, asOf: string) {
+    return this.confirmations.remind(tx, asOf);
+  }
+
+  /**
+   * HR answers a confirmation reminder (Kunal, 10 December 2026): go ahead (they become permanent on the Confirmed on
+   * date, automatically) or extend the probation to a new Confirmed on date. Needs HR's own update access.
+   */
+  async decideConfirmation(id: string, input: z.infer<typeof confirmationDecisionInput>) {
+    return this.db.tenant(async (tx) => {
+      const before = await this.load(tx, id);
+      await this.authz.require('employees:update', employeeAttrs(before), tx);
+      const s = await this.authz.subject(tx);
+      if (!grantsFor(s, 'employees:update').some((g) => g.scope !== 'own' && grantCovers(s, g, employeeAttrs(before)))) throw Errors.forbidden('HR decides confirmations');
+      if (before.status !== 'probation') throw Errors.conflict('invalid_state', 'Only someone on probation has a confirmation to decide');
+      const doc = (await tx.collection('employees').findOne({ id }))!;
+      const current = (doc.confirmation_date as string | null) ?? null;
+      const actor = requestContext.tenantActor();
+      if (input.decision === 'confirm') {
+        if (!current) throw Errors.badRequest('no_confirmation_date', 'Set the Confirmed on date first');
+        await tx.collection('employees').updateOne({ id }, { $set: { confirmation_decision: { for: current, decision: 'confirm', by: actor.membershipId, at: new Date() } } });
+        await this.audit.record(tx, { action: 'employee.confirmation_approved', resourceType: 'employee', resourceId: id, changes: { confirmationDate: { from: current, to: current } }, metadata: { note: input.note ?? null } });
+        // Already due: permanent now.
+        if (current <= today()) {
+          await tx.collection('employees').updateOne({ id, status: 'probation' }, { $set: { status: 'active' } });
+          await this.confirmedSideEffects(tx, id, current, input.note ?? 'Confirmed by HR');
+        }
+        return this.load(tx, id);
+      }
+      const next = input.confirmationDate!;
+      if (current && next <= current) throw Errors.validation([{ path: 'confirmationDate', message: 'The new Confirmed on date must be after the current one' }]);
+      if (next <= today()) throw Errors.validation([{ path: 'confirmationDate', message: 'Choose a date after today' }]);
+      const end = addDays(next, -1);
+      await tx.collection('employees').updateOne({ id }, { $set: { confirmation_date: next, probation_end_date: end }, $unset: { confirmation_decision: '' } });
+      await this.event(tx, id, 'probation_extended', today(), { from: doc.probation_end_date ?? null, to: end, note: input.note ?? null });
+      await this.audit.record(tx, { action: 'employee.probation_extended', resourceType: 'employee', resourceId: id, changes: { confirmationDate: { from: current, to: next } }, metadata: { note: input.note ?? null } });
+      return this.load(tx, id);
+    });
+  }
+
+  /** Confirmations coming up and people who just became permanent, among those the caller looks after. */
+  async pendingConfirmations() {
+    return this.db.tenant(async (tx) => {
+      const s = await this.authz.subject(tx);
+      const actor = requestContext.tenantActor();
+      const grants = grantsFor(s, 'employees:update').filter((g) => g.scope !== 'own');
+      if (!grants.length) return { due: [], permanent: [] };
+      const broad = (e: Record<string, unknown>) => {
+        const a = employeeAttrs({ id: e.id as string, membershipId: (e.membership_id as string | null) ?? null, legalEntityId: (e.current_legal_entity_id as string | null) ?? null, departmentId: (e.current_department_id as string | null) ?? null, locationId: (e.current_location_id as string | null) ?? null });
+        return grants.some((g) => grantCovers(s, g, a));
+      };
+      return this.confirmations.pendingFor(tx, actor.membershipId, s.employeeId ?? null, today(), broad);
+    });
+  }
+
+  /** HR has seen that someone became permanent (the pop-up's Done). */
+  async acknowledgePermanent(id: string) {
+    return this.db.tenant(async (tx) => {
+      const e = await this.load(tx, id);
+      await this.authz.require('employees:update', employeeAttrs(e), tx);
+      await tx.collection('employees').updateOne({ id, 'permanent_notice.done': false }, { $set: { 'permanent_notice.done': true } });
+      return { ok: true };
+    });
   }
 
   /** Copies each employee's job record in effect on `asOf` into their current placement. */

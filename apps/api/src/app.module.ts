@@ -32,6 +32,7 @@ import { SalaryCyclesService } from './modules/salary/salary-cycles.service';
 import { SalaryJobsService } from './modules/salary/salary-jobs.service';
 import { SalaryService } from './modules/salary/salary.service';
 import { InvitationsService } from './modules/employees/invitations.service';
+import { ConfirmationsService } from './modules/employees/confirmations.service';
 import { AssetsController, AssetsEmployeeController } from './modules/assets/assets.controller';
 import { AssetsService } from './modules/assets/assets.service';
 import { BgvController, BgvEmployeeController, BgvPortalController } from './modules/bgv/bgv.controller';
@@ -551,6 +552,7 @@ export const CONTROLLERS = [
     SalaryCyclesService,
     SalaryJobsService,
     InvitationsService,
+    ConfirmationsService,
     FormsService,
     AttendanceDaysService,
     AttendanceAccessService,

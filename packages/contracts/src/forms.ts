@@ -24,7 +24,7 @@ import { EXTRA_KEY } from './form-extras';
 export const FORMS_SWITCH = 'settings.forms';
 
 export const FORM_KEYS = [
-  'add_employee', 'employee_profile', 'asset', 'bgv_case', 'candidate', 'client',
+  'add_employee', 'employee_profile', 'employee_employment', 'asset', 'bgv_case', 'candidate', 'client',
   'leave_request', 'request_wfh', 'request_leave_pl', 'request_leave_cl', 'request_leave_sl', 'request_leave_half_day', 'request_leave_other',
   'request_early_leave', 'request_late_coming', 'request_attendance_regularization', 'request_comp_off', 'request_on_duty', 'request_shift_change', 'request_other',
   'expense_claim', 'helpdesk_case', 'goal',
@@ -98,6 +98,31 @@ export const EMPLOYEE_PROFILE_FIELDS = [
   { key: 'officePhone', label: 'Office phone', section: 'Job and reporting' },
 ] as const satisfies readonly BuiltInFormField[];
 
+/**
+ * Edit employment details (issue #161, 10 December 2026): the Edit button on the Employment section of an employee
+ * page, in the Super Workspace and HR Workspaces. Every field here is one the dialog shows and saves; a field turned
+ * off (hidden or deleted) is not offered for editing, and the API refuses it. Placement fields (designation,
+ * department, reports to, office, company) are saved as a job change from today, so the job history stays right;
+ * the rest are corrected in place. The reason is always asked, for the audit trail.
+ */
+export const EMPLOYMENT_EDIT_FIELDS = [
+  { key: 'designationId', label: 'Designation', section: 'Job and reporting' },
+  { key: 'departmentId', label: 'Department', section: 'Job and reporting' },
+  { key: 'managerEmployeeId', label: 'Reports to', section: 'Job and reporting' },
+  { key: 'hrManagerEmployeeId', label: 'HR manager', section: 'Job and reporting' },
+  { key: 'locationId', label: 'Office location', section: 'Job and reporting' },
+  { key: 'legalEntityId', label: 'Company (legal entity)', section: 'Job and reporting', fallback: 'Shown only when there is more than one' },
+  { key: 'employmentType', label: 'Employment type', section: 'Employment' },
+  { key: 'grade', label: 'Grade', section: 'Employment' },
+  { key: 'employeeCode', label: 'Employee ID', section: 'Employment' },
+  { key: 'dateOfJoining', label: 'Date of joining', section: 'Employment' },
+  // No "Probation ends" (Kunal, 10 December 2026): the person is on probation until Confirmed on, then permanent.
+  { key: 'confirmationDate', label: 'Confirmed on', section: 'Employment' },
+  { key: 'reason', label: 'Reason', section: 'Reason', core: 'The audit trail keeps why employment details changed, so a change cannot be saved without it.' },
+] as const satisfies readonly BuiltInFormField[];
+/** The keys of Edit employment details, in the API's field names. */
+export type EmploymentEditField = (typeof EMPLOYMENT_EDIT_FIELDS)[number]['key'];
+
 /** The built-in fields of a leave request besides the leave type and dates, which are the request itself. */
 export const LEAVE_REQUEST_FIELDS = [
   { key: 'reason', label: 'Reason', section: 'Request' },
@@ -149,8 +174,13 @@ export const FORMS: readonly FormDefinition[] = [
   },
   {
     key: 'employee_profile', label: 'Employee profile', entity: 'employee', area: 'people', levels: ['hr', 'employee'], usedBy: 'HR Workspace, and the person on their own profile',
-    where: 'Edit details on an employee page and My profile. Custom employee fields show on Add Employee too.',
+    where: 'Edit details on an employee page, the full profile and My profile. Custom employee fields show on Add Employee too.',
     builtIn: EMPLOYEE_PROFILE_FIELDS,
+  },
+  {
+    key: 'employee_employment', label: 'Edit employment details', area: 'people', levels: ['super', 'hr'], usedBy: 'Super Workspace and HR Workspace',
+    where: 'Edit on the Employment section of an employee page. A field turned off here cannot be changed there. Fields added here are kept with each person.',
+    builtIn: EMPLOYMENT_EDIT_FIELDS,
   },
   requestForm('wfh', 'requests'),
   requestForm('early_leave', 'requests'),

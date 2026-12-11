@@ -9,6 +9,7 @@ import {
   type SalaryBreakupInput,
   compensationSettingsInput,
   correctEmploymentInput,
+  confirmationDecisionInput,
   type CompensationSettingsInput,
   inviteInput,
   type InviteInput,
@@ -126,6 +127,13 @@ export class EmployeesController {
     return this.employees.duplicates(body);
   }
 
+  @Get('confirmations/pending')
+  @RequirePermission('employees:update')
+  @Doc({ summary: 'Confirmations due in the next 30 days and people who just became permanent, among those you look after (the confirmations pop-up)' })
+  pendingConfirmations() {
+    return this.employees.pendingConfirmations();
+  }
+
   @Get('next-code')
   @RequirePermission('employees:create')
   @Doc({ summary: 'The employee ID the next hire gets when none is typed (a preview: nothing is reserved)' })
@@ -238,9 +246,32 @@ export class EmployeesController {
 
   @Put(':id/employment')
   @RequirePermission('employees:update')
-  @Doc({ summary: 'Correct employment details entered wrongly (employee ID, joining date, employment type, grade, probation end, confirmation date) in place, and set who they report to (a manager change from today) and their HR manager, with a reason', body: correctEmploymentInput })
+  @Doc({ summary: 'Edit employment details (issue #161): correct the employee ID, joining date, employment type, grade, probation end and confirmation date in place; set designation, department, Reports To, office and company as a job change from today; set the HR manager and fields added in Form management. Fields turned off in Form management (Edit employment details) are refused. A reason is required.', body: correctEmploymentInput })
   correctEmployment(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(correctEmploymentInput)) body: z.infer<typeof correctEmploymentInput>) {
     return this.employees.correctEmployment(id, body);
+  }
+
+  @Post(':id/confirmation')
+  @HttpCode(200)
+  @RequirePermission('employees:update')
+  @Doc({ summary: 'Answer a confirmation reminder: confirm (permanent on the Confirmed on date, automatically; at once when already due) or extend the probation to a new Confirmed on date', body: confirmationDecisionInput })
+  decideConfirmation(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(confirmationDecisionInput)) body: z.infer<typeof confirmationDecisionInput>) {
+    return this.employees.decideConfirmation(id, body);
+  }
+
+  @Post(':id/permanent-seen')
+  @HttpCode(200)
+  @RequirePermission('employees:update')
+  @Doc({ summary: 'HR has seen that this person became permanent (closes it in the confirmations pop-up)' })
+  acknowledgePermanent(@Param('id', UuidPipe) id: string) {
+    return this.employees.acknowledgePermanent(id);
+  }
+
+  @Get(':id/employment-extras')
+  @RequirePermission('employees:read')
+  @Doc({ summary: 'The values of fields added to Edit employment details in Form management, for one person (issue #161)' })
+  employmentExtras(@Param('id', UuidPipe) id: string) {
+    return this.employees.employmentExtras(id);
   }
 
   @Get(':id/360')

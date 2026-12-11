@@ -54,7 +54,8 @@ describe('leave credit, Super Workspace approval of HR leave types, carry forwar
       people[who] = { ...m, employeeId: res.employee.id, token: (await login(app, m.email)).accessToken };
     };
     await hire('asha', 'Asha', {});
-    await hire('bala', 'Bala', { probationMonths: 12, dateOfJoining: `${Y - 1}-06-01` });
+    // Still on probation today: since 10 December 2026 a person is permanent from joining + probation (Confirmed on).
+    await hire('bala', 'Bala', { probationMonths: 24, dateOfJoining: `${Y - 1}-06-01` });
     await hire('joiner', 'Jai', { dateOfJoining: today() });
   });
   afterAll(async () => {

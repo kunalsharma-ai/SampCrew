@@ -10,6 +10,9 @@
  *    why it stays, Grade is deleted (and listed under Deleted fields). Leave request: the reason is renamed, required,
  *    given a placeholder and "i" text, and a custom "Cover person" field is added. Work from home: the reason is
  *    deleted, the work location renamed and moved, and a required "Laptop tag" field is added with its "i" text.
+ * 1b. Issue #161: Edit employment details has its own form; Department turned off and Designation renamed there show
+ *    on an employee page's Employment Edit at once, and the new designation saves.
+ * 1c. Confirmation after probation: the home pop-up, Confirm or extend from the reminder link, extend and approve.
  * 2. Super Workspace hands Form management to the central HR Workspace; HR then edits a form; the old links open
  *    Form management. Taken back at the end.
  *    HR then hides an added dropdown field that holds an answer (its options and access stay), deletes it (it moves
@@ -138,7 +141,7 @@ async function rename(p, builtIn, name) {
     const owner = await signIn(b, 'owner@demo.crew.local');
     await owner.goto(BASE + '/settings/forms');
     const picker = owner.getByTestId('form-picker');
-    for (const key of ['add_employee', 'employee_profile', 'leave_request', 'request_wfh', 'request_leave_cl', 'expense_claim', 'helpdesk_case', 'goal', 'asset', 'bgv_case', 'candidate', 'client']) {
+    for (const key of ['add_employee', 'employee_profile', 'employee_employment', 'leave_request', 'request_wfh', 'request_leave_cl', 'expense_claim', 'helpdesk_case', 'goal', 'asset', 'bgv_case', 'candidate', 'client']) {
       await picker.getByTestId(`form-pick-${key}`).waitFor();
     }
     await owner.getByTestId('form-search').fill('home');
@@ -200,6 +203,68 @@ async function rename(p, builtIn, name) {
     expect(wfhRules.resolved.find((f) => f.key === 'reason').deleted, 'the WFH reason is not deleted');
     expect(wfhRules.extras.some((x) => x.label === 'Laptop tag' && x.required && !x.deleted), 'the Laptop tag field did not save');
     ok('Super Workspace: the Work from home form drops its reason, renames the location and gets a required added field');
+
+    // 1b. Issue #161: Edit employment details on an employee page follows its own form in Form management.
+    await pick(owner, 'employee_employment', 'Edit employment details');
+    await owner.getByRole('switch', { name: 'Show Department', exact: true }).click();
+    await saved(owner);
+    await rename(owner, 'Designation', 'Job title');
+    const empRules = await asOwner('GET', '/forms/employee_employment');
+    expect(!empRules.resolved.find((f) => f.key === 'departmentId').visible, 'Department is still shown on Edit employment details');
+    const people = await asOwner('GET', '/employees?limit=50');
+    const target = people.items.find((x) => x.status !== 'exited' && x.workEmail !== 'owner@demo.crew.local');
+    const designations = await asOwner('GET', '/designations');
+    const title = designations.find((x) => x.id !== target.designationId);
+    await owner.goto(`${BASE}/employees/${target.id}`);
+    await owner.getByTestId('overview-employment-edit').click();
+    const empForm = owner.getByTestId('employment-form');
+    await empForm.waitFor();
+    // The form's rules arrive after the dialog opens: the renamed field shows, the turned-off one does not.
+    await empForm.getByText('Job title', { exact: true }).waitFor();
+    expect(await owner.getByTestId('employment-department').count() === 0, 'Department is offered although it is turned off');
+    for (const id of ['employment-designation', 'employment-manager', 'employment-hr-manager', 'employment-location', 'employment-type', 'employment-grade']) await owner.getByTestId(id).waitFor();
+    await owner.getByTestId('employment-designation').selectOption(title.id);
+    await owner.getByTestId('employment-reason').fill(`New title ${stamp}`);
+    await owner.getByTestId('employment-save').click();
+    await empForm.waitFor({ state: 'hidden' });
+    await owner.getByTestId('employment-card').getByText(title.name, { exact: true }).first().waitFor();
+    const after = await asOwner('GET', `/employees/${target.id}`);
+    expect(after.designationId === title.id, `the designation did not save: ${after.designationId}`);
+    await save(owner, '03b-employment-edit');
+    ok('Super Workspace: Edit employment details follows Form management (Department off, Designation renamed) and saves the new designation');
+
+    // 1c. Confirmation after probation (10 December 2026): Confirmed on 20 days ahead puts them on probation; the
+    // reminder link opens Confirm or extend on their page; extending moves the date; the home pop-up lists them.
+    const inDays = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+    const longDate = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+    await asOwner('PUT', `/employees/${target.id}/employment`, { confirmationDate: inDays(20), hrManagerEmployeeId: null, reason: `Probation review ${stamp}` });
+    expect((await asOwner('GET', `/employees/${target.id}`)).status === 'probation', 'a future Confirmed on date should put them on probation');
+    await owner.evaluate(() => localStorage.setItem('crew-reminders', 'on'));
+    await owner.goto(BASE + '/');
+    const popup = owner.getByTestId('confirmations-popup');
+    await popup.getByTestId(`confirmation-due-${target.id}`).waitFor();
+    await save(owner, '03c-confirmations-popup');
+    await owner.getByTestId('confirmations-later').click();
+    await owner.evaluate(() => localStorage.removeItem('crew-reminders'));
+    await owner.goto(`${BASE}/employees/${target.id}?confirm=1`);
+    const decision = owner.getByTestId('confirmation-dialog');
+    await decision.waitFor();
+    await owner.getByTestId('confirmation-extend').click();
+    await owner.getByTestId('confirmation-new-date').fill(inDays(50));
+    await owner.getByTestId('confirmation-extend-save').click();
+    await decision.waitFor({ state: 'hidden' });
+    await owner.getByTestId('confirmation-card').getByText(longDate(inDays(50)), { exact: false }).waitFor();
+    const extended = await asOwner('GET', `/employees/${target.id}`);
+    expect(extended.confirmationDate === inDays(50) && extended.status === 'probation', `probation not extended: ${extended.confirmationDate} ${extended.status}`);
+    // Go ahead: approved, and they become permanent on the date by themselves.
+    await owner.getByTestId('confirmation-open').click();
+    await owner.getByTestId('confirmation-approve').click();
+    await owner.getByTestId('confirmation-card').getByText('Approved', { exact: false }).waitFor();
+    await asOwner('PUT', `/employees/${target.id}/employment`, { confirmationDate: inDays(0), reason: `Confirmed ${stamp}` });
+    ok('Confirmation: the home pop-up lists the probation ending; the reminder link opens Confirm or extend; extended, then approved');
+
+    await owner.goto(BASE + '/settings/forms?form=request_wfh');
+    await owner.getByTestId('form-rules').waitFor();
 
     // 2. Hand Form management to the central HR Workspace.
     const hr = await signIn(b, 'hr.admin@demo.crew.local');
@@ -360,7 +425,7 @@ async function rename(p, builtIn, name) {
   } finally {
     // Leave the demo workspace as it was for anyone running flows after this one.
     await asOwner('PUT', '/forms/managers', { groupId: 'central', on: false }).catch((e) => console.log(`cleanup: ${e.message}`));
-    for (const key of ['leave_request', 'request_wfh']) await asOwner('PUT', `/forms/${key}`, { fields: {}, extras: [] }).catch((e) => console.log(`cleanup: ${e.message}`));
+    for (const key of ['leave_request', 'request_wfh', 'employee_employment']) await asOwner('PUT', `/forms/${key}`, { fields: {}, extras: [] }).catch((e) => console.log(`cleanup: ${e.message}`));
     await asOwner('PUT', '/forms/add_employee', { workEmailDomains: [], enforceWorkEmailDomain: false, fields: {} }).catch(() => {});
     for (const label of [cover, blood, workplace]) {
       const f = await db.collection('custom_fields').findOne({ label });

@@ -3,6 +3,7 @@ import { password } from './auth';
 import { phoneNumber } from '../phone';
 import { setAccessRequest } from './access';
 import { email, name } from './common';
+import { formExtrasInput } from '../form-extras';
 import { PAGE_ACCESS_KEYS } from '../page-access';
 import { assignChecklistInput } from '../onboarding-documents';
 import { salaryBreakupInput, hireScheduleInput, INVITE_DELIVERY } from '../add-employee';
@@ -279,6 +280,13 @@ export const correctEmploymentInput = z
     /** Issue #149: who they report to (a manager change from today, kept in the job history) and their HR manager. */
     managerEmployeeId: z.uuid().nullable(),
     hrManagerEmployeeId: z.uuid().nullable(),
+    /** Issue #161: placement from the same dialog, saved as a job change from today (or the joining date). */
+    designationId: z.uuid().nullable(),
+    departmentId: z.uuid().nullable(),
+    locationId: z.uuid().nullable(),
+    legalEntityId: z.uuid(),
+    /** Fields added to Edit employment details in Form management, kept with the person. */
+    extras: formExtrasInput.unwrap(),
     reason: z.string().trim().min(3, 'Say what was wrong').max(500),
   })
   .partial()
@@ -287,6 +295,20 @@ export const correctEmploymentInput = z
   .refine((v) => !v.dateOfJoining || !v.probationEndDate || v.probationEndDate >= v.dateOfJoining, { message: 'Probation cannot end before the joining date', path: ['probationEndDate'] })
   .refine((v) => !v.dateOfJoining || !v.confirmationDate || v.confirmationDate >= v.dateOfJoining, { message: 'The confirmation date cannot be before the joining date', path: ['confirmationDate'] });
 export type CorrectEmploymentInput = z.infer<typeof correctEmploymentInput>;
+
+/**
+ * HR's answer to a confirmation reminder (Kunal, 10 December 2026): go ahead (permanent on the Confirmed on date,
+ * automatically) or extend the probation to a new Confirmed on date.
+ */
+export const confirmationDecisionInput = z
+  .object({
+    decision: z.enum(['confirm', 'extend']),
+    confirmationDate: isoDate.optional(),
+    note: z.string().trim().max(500).optional(),
+  })
+  .strict()
+  .refine((v) => v.decision !== 'extend' || !!v.confirmationDate, { message: 'Choose the new Confirmed on date', path: ['confirmationDate'] });
+export type ConfirmationDecisionInput = z.infer<typeof confirmationDecisionInput>;
 
 /** Fields employees may change about themselves. */
 export const updateOwnProfileInput = updateEmployeeInput.pick({ preferredName: true, personalEmail: true, phone: true });

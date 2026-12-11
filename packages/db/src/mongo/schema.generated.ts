@@ -4745,6 +4745,12 @@ export const TABLES: Record<string, TableSpec> = {
       invited_at: {"type": "timestamp"},
       invitation_id: {"type": "uuid"},
       confirmation_date: {"type": "date"},
+      // Confirmation after probation (10 December 2026, added by 0620): the month and week reminders sent to HR for a
+      // Confirmed on date { for, sent: ['month', 'week'] }, HR's go-ahead { for, decision, by, at }, and the "now
+      // permanent: start their paid leave" notice HR has not closed yet { for, done }.
+      confirmation_reminders: {"type": "json"},
+      confirmation_decision: {"type": "json"},
+      permanent_notice: {"type": "json"},
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       current_department_id: {"type": "uuid"},
       current_designation_id: {"type": "uuid"},
