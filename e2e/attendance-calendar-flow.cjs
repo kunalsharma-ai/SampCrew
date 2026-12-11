@@ -240,6 +240,8 @@ async function pickDays(p, want) {
     await todayCell.click();
     const panel = myCal.getByTestId('attendance-day-panel');
     await panel.waitFor();
+    // Update my location refreshes the page in the background: wait for the reading to reach the day panel.
+    await panel.getByText(/18\.52/).first().waitFor({ timeout: 15000 }).catch(() => {});
     const panelText = await panel.innerText();
     expect(/18\.52/.test(panelText), `the day detail shows the location, got "${panelText.slice(0, 200)}"`);
     await shot(nehaWeb, '05-employee-attendance-page');
