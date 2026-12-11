@@ -730,7 +730,7 @@ export class WorkModeService implements OnModuleInit {
     // Created through Organization, so the location is a full company location (holidays, policies, reports).
     const row = await this.org.create('locations', {
       name: input.name, legalEntityId: input.legalEntityId, kind: 'office', timezone: entity.timezone, countryCode: entity.country_code,
-      city: input.city ?? undefined, addressLine: input.addressLine ?? undefined, latitude: input.latitude, longitude: input.longitude, geofenceRadiusM: input.radiusM,
+      city: input.city ?? undefined, region: input.region ?? undefined, addressLine: input.addressLine ?? undefined, latitude: input.latitude, longitude: input.longitude, geofenceRadiusM: input.radiusM,
     });
     await this.db.tenant((tx) => this.audit.record(tx, { action: 'work_mode.office_created', resourceType: 'location', resourceId: row!.id as string, metadata: { name: input.name } }));
     return row;

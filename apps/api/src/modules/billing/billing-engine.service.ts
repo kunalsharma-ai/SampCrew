@@ -20,6 +20,7 @@ import { APP_CONFIG, type AppConfig } from '../../platform/config/config';
 import { requestContext } from '../../platform/context/request-context';
 import { MongoService as DatabaseService, type PlatformTx } from '../../platform/database/mongo.service';
 import { loadEntitlements } from '../../platform/entitlements/entitlements.service';
+import { checkBillingAddress } from '../geo/geo-data';
 import { Errors } from '../../platform/http/errors';
 import { PlatformIntegrationsService } from '../../platform/integrations/platform-integrations.service';
 import { NotificationService } from '../../platform/notify/notification.service';
@@ -146,6 +147,7 @@ export class BillingEngine {
     const parsed = billingSettingsInput.safeParse(raw);
     if (!parsed.success) throw Errors.validation(parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })));
     const s = parsed.data;
+    s.seller = checkBillingAddress(s.seller, 'seller');
     if (s.seller.gstin && s.seller.stateCode && s.seller.gstin.slice(0, 2) !== s.seller.stateCode) throw Errors.validation([{ path: 'seller.gstin', message: 'The GSTIN belongs to a different state than the one chosen' }]);
     const admin = requestContext.platformActor();
     await this.db.platform(async (tx) => {

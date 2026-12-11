@@ -22,3 +22,5 @@ export * from './components/welcome-scene';
 export * from './components/page-loader';
 export * from './components/motion-budget';
 export * from './components/theme-switch';
+export * from './components/search-select';
+export * from './components/geo-fields';

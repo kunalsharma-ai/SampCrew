@@ -1,6 +1,6 @@
 'use client';
-import { FEATURES, GST_STATES, isCoreFeature, isPlannedFeature } from '@crew/contracts';
-import { Alert, Badge, Button, Card, CardBody, CardHeader, Dialog, EmptyState, Field, Input, Select, Stat, Switch, Table, TBody, TD, Textarea, TH, THead, TR, cn } from '@crew/ui';
+import { FEATURES, isCoreFeature, isPlannedFeature } from '@crew/contracts';
+import { Alert, Badge, Button, Card, CardBody, CardHeader, Dialog, EmptyState, Field, GstAddressFields, Input, Select, Stat, Switch, Table, TBody, TD, Textarea, TH, THead, TR, cn } from '@crew/ui';
 import { Check, CreditCard, Download, FileText, Lock, Minus, Package } from 'lucide-react';
 import { useMfaRetry } from '@/components/mfa-step-up';
 import { useRouter } from 'next/navigation';
@@ -595,22 +595,13 @@ function BillingProfileCard({ profile, canManage }: { profile: BillingProfile | 
           {msg && <Alert tone={msg.tone} className="md:col-span-2">{msg.text}</Alert>}
           <Field label="Legal name" required error={errors.legalName}>{(p) => <Input {...p} value={v.legalName} onChange={set('legalName')} disabled={!canManage} maxLength={200} />}</Field>
           <Field label="Invoice email" required error={errors.email}>{(p) => <Input {...p} type="email" value={v.email} onChange={set('email')} disabled={!canManage} />}</Field>
-          <Field label="Country" required error={errors.countryCode} hint="Two-letter code, such as IN or US">{(p) => <Input {...p} value={v.countryCode} maxLength={2} onChange={set('countryCode')} disabled={!canManage} />}</Field>
-          {india ? (
-            <Field label="State" required error={errors.stateCode}>{(p) => (
-              <Select {...p} value={v.stateCode} onChange={set('stateCode')} disabled={!canManage}>
-                <option value="">Choose a state</option>
-                {Object.entries(GST_STATES).sort((a, b) => a[1].localeCompare(b[1])).map(([code, name]) => <option key={code} value={code}>{name} ({code})</option>)}
-              </Select>
-            )}</Field>
-          ) : <div />}
+          {/* Country, state (GST code in India), city and PIN code from the predefined list (10 December 2026). */}
+          <GstAddressFields value={{ countryCode: v.countryCode, stateCode: v.stateCode, city: v.city, postalCode: v.postalCode }} disabled={!canManage} errors={errors}
+            onChange={(g) => setV((x) => ({ ...x, ...g }))} />
+          {!india && <div />}
           {india && <Field label="GSTIN" error={errors.gstin} hint="Leave empty if you are not registered for GST">{(p) => <Input {...p} value={v.gstin} maxLength={15} onChange={set('gstin')} disabled={!canManage} className="font-mono uppercase" />}</Field>}
           <Field label="Address" required error={errors.addressLine1} className={india ? '' : 'md:col-span-2'}>{(p) => <Input {...p} value={v.addressLine1} onChange={set('addressLine1')} disabled={!canManage} maxLength={200} />}</Field>
           <Field label="Address line 2" error={errors.addressLine2}>{(p) => <Input {...p} value={v.addressLine2} onChange={set('addressLine2')} disabled={!canManage} maxLength={200} />}</Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="City" required error={errors.city}>{(p) => <Input {...p} value={v.city} onChange={set('city')} disabled={!canManage} maxLength={100} />}</Field>
-            <Field label="Postal code" required error={errors.postalCode}>{(p) => <Input {...p} value={v.postalCode} onChange={set('postalCode')} disabled={!canManage} maxLength={20} />}</Field>
-          </div>
           {canManage ? <div className="md:col-span-2"><Button type="submit" loading={pending} data-testid="billing-profile-save">Save billing details</Button></div>
             : <p className="flex items-center gap-1.5 text-xs text-fg-muted md:col-span-2"><Lock className="size-3" aria-hidden /> A billing admin can change these.</p>}
         </form>

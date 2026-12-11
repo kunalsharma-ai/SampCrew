@@ -1,5 +1,5 @@
 'use client';
-import { Alert, Badge, Button, Card, CardHeader, Checkbox, Dialog, EmptyState, Field, Input, Select, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
+import { Alert, Badge, Button, Card, CardHeader, Checkbox, Dialog, EmptyState, Field, GeoAddressFields, Input, Select, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { Building2, LocateFixed, MapPin, Plus, Users } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { SwitchRow } from '@/components/work-mode/switch-row';
@@ -132,8 +132,9 @@ function OfficeDialog({ office, entities, near, onClose }: { office: Office | nu
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState('');
-  const [city, setCity] = useState('');
   const [entity, setEntity] = useState(entities[0]?.id ?? '');
+  const [place, setPlace] = useState({ state: '', city: '' });
+  const entityCountry = entities.find((x) => x.id === entity)?.countryCode ?? '';
   const [address, setAddress] = useState(office?.addressLine ?? '');
   const [active, setActive] = useState(office ? office.active || !office.configured : true);
   const [v, setV] = useState({ lat: office?.latitude ?? near?.latitude ?? null, lon: office?.longitude ?? near?.longitude ?? null, radius: office?.radiusM ?? 200 });
@@ -142,7 +143,7 @@ function OfficeDialog({ office, entities, near, onClose }: { office: Office | nu
     if (v.lat === null || v.lon === null) { setError('Set the office position on the map or type it.'); return; }
     const r = office
       ? await saveOfficeAction(office.id, { latitude: v.lat, longitude: v.lon, radiusM: v.radius, addressLine: address || null, active })
-      : await createOfficeAction({ name, legalEntityId: entity, city: city || null, latitude: v.lat, longitude: v.lon, radiusM: v.radius, addressLine: address || null });
+      : await createOfficeAction({ name, legalEntityId: entity, city: place.city || null, region: place.state || null, latitude: v.lat, longitude: v.lon, radiusM: v.radius, addressLine: address || null });
     if (r.ok) { onClose(); router.refresh(); } else setError(r.message);
   });
   return (
@@ -153,8 +154,10 @@ function OfficeDialog({ office, entities, near, onClose }: { office: Office | nu
         {!office && (
           <div className="grid gap-3 sm:grid-cols-3">
             <Field label="Office name" required>{(f) => <Input {...f} value={name} onChange={(e) => setName(e.target.value)} required maxLength={160} data-testid="office-name" />}</Field>
-            <Field label="City">{(f) => <Input {...f} value={city} onChange={(e) => setCity(e.target.value)} maxLength={120} />}</Field>
-            <Field label="Legal entity">{(f) => <Select {...f} value={entity} onChange={(e) => setEntity(e.target.value)}>{entities.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select>}</Field>
+            <Field label="Legal entity">{(f) => <Select {...f} value={entity} onChange={(e) => { setEntity(e.target.value); setPlace({ state: '', city: '' }); }}>{entities.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select>}</Field>
+            {/* State and city from the list for the legal entity's country (10 December 2026). */}
+            <GeoAddressFields key={entityCountry} countryAs="code" testId="office-geo" fields={{ country: false, postalCode: false }}
+              value={{ country: entityCountry, state: place.state, city: place.city, postalCode: '' }} onChange={(g) => setPlace({ state: g.state, city: g.city })} />
           </div>
         )}
         <Field label="Address">{(f) => <Input {...f} value={address} onChange={(e) => setAddress(e.target.value)} maxLength={300} placeholder="Street, area" />}</Field>

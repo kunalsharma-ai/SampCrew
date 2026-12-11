@@ -31,6 +31,7 @@ import { ThemePanel } from './theme-panel';
 import { logoutAction, switchTenantAction } from './shell-actions';
 import { markCategoryReadAction } from './notifications/actions';
 import { NotificationBell } from '@/components/notification-bell';
+import { Popover } from '@/components/popover';
 import { HeaderPunch } from '@/components/header-punch';
 import { useOptionalLive } from '@/components/live';
 import { FeatureGate, MenuClosed, SuperAdminOnly } from '@/components/feature-gate';
@@ -572,13 +573,17 @@ function AccountMenu({ me, children, wrapperClassName, buttonClassName, up, test
         {/* Named after its visible content plus this, so the accessible name keeps the visible text. */}
         <span className="sr-only">Your account</span>
       </button>
-      <Popover open={open} onClose={close} up={up} className="w-56 p-1">
+      <Popover open={open} onClose={close} up={up} className="max-h-[calc(100dvh-5rem)] w-[min(18rem,calc(100vw-1rem))] overflow-y-auto p-1" testId="account-menu">
         <div className="border-b border-border px-2.5 pb-2 pt-1.5">
-          <div className="truncate text-[0.8125rem] font-medium">{dashboardName(me)}</div>
-          <div className="truncate text-[0.6875rem] text-fg-subtle">{me.user.email}</div>
+          {/* Long names, emails and the plan line wrap inside the menu instead of running past its edge or being cut off. */}
+          <div className="text-[0.8125rem] font-medium [overflow-wrap:anywhere]">{dashboardName(me)}</div>
+          <div className="text-[0.6875rem] text-fg-subtle [overflow-wrap:anywhere]" data-testid="account-email">{me.user.email}</div>
           {me.subscription?.status === 'trialing' && me.subscription.trialEndsOn && (
-            <Link href="/settings/billing" onClick={close} className="mt-1.5 inline-flex" data-testid="account-trial">
-              <Badge tone="info">{me.subscription.plan[0]!.toUpperCase()}{me.subscription.plan.slice(1)} plan · Trial until {new Date(me.subscription.trialEndsOn).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</Badge>
+            <Link href="/settings/billing" onClick={close} className="mt-1.5 flex max-w-full" data-testid="account-trial">
+              <Badge tone="info" className="max-w-full flex-wrap gap-x-1! gap-y-0! whitespace-normal! rounded-lg! py-1! leading-snug">
+                <span>{me.subscription.plan[0]!.toUpperCase()}{me.subscription.plan.slice(1)} plan</span>
+                <span>· Trial until {new Date(me.subscription.trialEndsOn).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+              </Badge>
             </Link>
           )}
         </div>
@@ -674,22 +679,6 @@ function TenantSwitcher({ me }: { me: Me }) {
 // ---------------------------------------------------------------------------------------------------------------
 // Top bar menus
 // ---------------------------------------------------------------------------------------------------------------
-
-function Popover({ open, onClose, children, className, up }: { open: boolean; onClose: () => void; children: React.ReactNode; className?: string; up?: boolean }) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-  if (!open) return null;
-  return (
-    <>
-      <div className="fixed inset-0 z-40" onClick={onClose} />
-      <div className={cn('absolute z-50 rounded-xl border border-border bg-surface-raised shadow-pop animate-fade-in', up ? 'bottom-full left-0 mb-2' : 'right-0 top-full mt-2', className)}>{children}</div>
-    </>
-  );
-}
 
 /** Swatch showing a preset's own colours, independent of the current theme. */
 export function PresetSwatch({ preset, mode, size = 'sm' }: { preset: string; mode: 'light' | 'dark'; size?: 'sm' | 'lg' }) {

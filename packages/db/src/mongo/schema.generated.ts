@@ -1434,6 +1434,8 @@ export const TABLES: Record<string, TableSpec> = {
       {"cols": [{"col": "tenant_id"}, {"col": "employee_id"}, {"col": "captured_at"}], "name": "attendance_events_employee"},
       {"cols": [{"col": "tenant_id"}, {"col": "device_id"}, {"col": "device_user_id"}, {"col": "captured_at"}], "name": "attendance_events_device_user"},
       {"cols": [{"col": "tenant_id"}, {"col": "captured_at", "desc": true}], "name": "attendance_events_flagged", "whereRaw": "(risk_flags <> '{}'::text[])"},
+      // The activity log email reads new punches in arrival order (0630).
+      {"cols": [{"col": "tenant_id"}, {"col": "received_at"}], "name": "attendance_events_received"},
     ],
     checks: [
       "CHECK (((length(source_event_id) >= 1) AND (length(source_event_id) <= 200)))",
@@ -3749,6 +3751,47 @@ export const TABLES: Record<string, TableSpec> = {
     ],
     checks: [],
   },
+  comm_settings: {
+    // Sending rules and the activity log email (migration 0630, 10 December 2026): one row per company, Super Workspace
+    // only. force_default_sender sends every app email from the company connection (the default SMTP connection).
+    // The activity log copies check-ins, check-outs, leave, requests and other audit-trail actions to activity_mail_to
+    // through activity_mail_smtp_id (null: the company connection). The cursors say how far the log has read: the
+    // audit trail by chain_seq, punches (attendance_events) by received_at plus the ids already sent at that instant.
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      force_default_sender: {"default": false, "required": true, "type": "bool"},
+      // { category: smtp connection id } per email category (acknowledgements, announcements...); missing: the company connection.
+      category_routes: {"default": {"json": {}}, "required": true, "type": "json"},
+      activity_mail_enabled: {"default": false, "required": true, "type": "bool"},
+      activity_mail_to: {"type": "citext"},
+      activity_mail_smtp_id: {"type": "uuid"},
+      activity_mail_mode: {"default": "instant", "enum": ["instant", "digest"], "required": true, "type": "string"},
+      activity_mail_every_min: {"default": 60, "required": true, "type": "int"},
+      activity_mail_categories: {"default": {"json": []}, "required": true, "type": "string[]"},
+      activity_cursor_seq: {"type": "int"},
+      activity_cursor_punch_at: {"type": "timestamp"},
+      activity_cursor_punch_ids: {"default": {"json": []}, "required": true, "type": "uuid[]"},
+      activity_last_run_at: {"type": "timestamp"},
+      activity_last_sent_at: {"type": "timestamp"},
+      activity_last_error: {"type": "string"},
+      activity_sent_count: {"default": 0, "required": true, "type": "int"},
+      updated_by: {"type": "uuid"},
+      updated_by_name: {"type": "string"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "comm_settings_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}], "name": "comm_settings_tenant"},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+    ],
+    indexes: [],
+    checks: [],
+  },
   comm_oauth_apps: {
     // Communication Settings (migration 0500): the company's own OAuth client (Google or Microsoft) for "Sign in with
     // Google / Microsoft" in the connection wizard. The client secret is in secrets_enc (field key); never shown.
@@ -3869,7 +3912,7 @@ export const TABLES: Record<string, TableSpec> = {
       sender_membership_id: {"type": "uuid"},
       // The address it actually went out from, and how: the sender's own mailbox, the company's server or SampCrew's.
       sent_from: {"type": "citext"},
-      sent_via: {"enum": ["own_mailbox", "account", "company", "sampcrew"], "type": "string"},
+      sent_via: {"enum": ["own_mailbox", "account", "company", "sampcrew", "connection"], "type": "string"},
       to_email: {"required": true, "type": "citext"},
       // Communication Settings (0500): sent from this email account (its SMTP connection), with these headers so the
       // reply lands in the right thread. comm_message_id is the account's copy (comm_messages) updated on delivery.
@@ -3879,6 +3922,8 @@ export const TABLES: Record<string, TableSpec> = {
       in_reply_to: {"type": "string"},
       references_list: {"default": {"json": []}, "required": true, "type": "string[]"},
       bcc_emails: {"default": {"json": []}, "required": true, "type": "string[]"},
+      // Sending rules (0630): sent through this SMTP connection only (the activity log email), never another route.
+      smtp_connection_id: {"type": "uuid"},
     },
     unique: [
       {"cols": [{"col": "id"}], "name": "email_messages_pkey", "primary": true},
@@ -4263,6 +4308,8 @@ export const TABLES: Record<string, TableSpec> = {
     access: "tenant", grants: ["delete", "insert", "select", "update"], touch: true,
     columns: {
       address: {"type": "json"},
+      // Cancelled cheque and other bank documents (ids in employee_documents). Added by 0620.
+      bank_documents: {"type": "json"},
       blood_group: {"type": "string"},
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       education: {"type": "json"},

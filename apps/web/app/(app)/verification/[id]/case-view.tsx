@@ -1,6 +1,6 @@
 'use client';
 import { BGV_CHECK_FIELDS, BGV_CHECK_LABEL, BGV_CHECK_TYPES, BGV_STATUS_LABEL, BGV_STATUSES, type BgvCheckType } from '@crew/contracts';
-import { Alert, Badge, Button, Card, CardBody, CardHeader, Checkbox, DatePicker, Dialog, EmptyState, Field, Input, Select, Switch, Table, TBody, TD, TH, THead, TR, Textarea } from '@crew/ui';
+import { Alert, Badge, Button, Card, CardBody, CardHeader, Checkbox, DatePicker, Dialog, EmptyState, Field, GeoAddressFields, Input, Select, Switch, Table, TBody, TD, TH, THead, TR, Textarea } from '@crew/ui';
 import { Copy, Download, FileUp, Link2, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
@@ -156,6 +156,8 @@ function CaseDetails({ c, verifiers, onDone }: { c: CaseDetail; verifiers: Verif
   );
 }
 
+const GEO_KEYS = new Set(['country', 'state', 'city', 'postalCode']);
+
 function CheckEditor({ caseId, check, editable, onDone }: { caseId: string; check: CaseDetail['checks'][number]; editable: boolean; onDone: (r: { ok: boolean; message?: string }) => void }) {
   const fields = BGV_CHECK_FIELDS[check.type as BgvCheckType] ?? [];
   const [pending, start] = useTransition();
@@ -178,7 +180,14 @@ function CheckEditor({ caseId, check, editable, onDone }: { caseId: string; chec
         {check.verifiedBy && <span className="text-xs text-fg-muted">by {check.verifiedBy}{check.verifiedAt ? ` on ${dateTime(check.verifiedAt)}` : ''}</span>}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        {fields.map((x) => (
+        {check.type === 'address' && (
+          // Country > State > City > postal code from the predefined list (10 December 2026).
+          <GeoAddressFields countryAs="name" testId="bgv-geo" disabled={!editable}
+            value={{ country: vals.country ?? '', state: vals.state ?? '', city: vals.city ?? '', postalCode: vals.postalCode ?? '' }}
+            onChange={(g) => setVals((x) => ({ ...x, ...g }))}
+            errors={{ country: fe['details.country'], state: fe['details.state'], city: fe['details.city'], postalCode: fe['details.postalCode'] }} />
+        )}
+        {fields.filter((x) => check.type !== 'address' || !GEO_KEYS.has(x.key)).map((x) => (
           <Field key={x.key} label={x.label} help={false} className={x.type === 'textarea' ? 'sm:col-span-2' : ''} error={fe[`details.${x.key}`]}>
             {(p) => x.type === 'textarea'
               ? <Textarea {...p} rows={2} value={vals[x.key] ?? ''} onChange={(e) => setVals({ ...vals, [x.key]: e.target.value })} disabled={!editable} maxLength={500} />

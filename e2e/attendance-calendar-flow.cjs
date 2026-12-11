@@ -240,11 +240,15 @@ async function pickDays(p, want) {
     await todayCell.click();
     const panel = myCal.getByTestId('attendance-day-panel');
     await panel.waitFor();
+    // Update my location refreshes the page in the background: wait for the reading to reach the day panel.
+    await panel.getByText(/18\.52/).first().waitFor({ timeout: 15000 }).catch(() => {});
     const panelText = await panel.innerText();
     expect(/18\.52/.test(panelText), `the day detail shows the location, got "${panelText.slice(0, 200)}"`);
     await shot(nehaWeb, '05-employee-attendance-page');
-    const wed = myCal.locator('.ac-day[data-tone=weekly_off]').first();
-    if (await wed.count()) expect(weekday(await wed.getAttribute('data-date')) === 3 || weekday(await wed.getAttribute('data-date')) === 6, 'weekly off cells are Wednesdays or Saturdays');
+    // The new company weekly off applies from today: earlier days this month keep the old one (Sunday), so only
+    // today and later are checked.
+    const offDates = (await myCal.locator('.ac-day[data-tone=weekly_off]').evaluateAll((els) => els.map((e) => e.getAttribute('data-date')))).filter((d) => d && d >= today);
+    for (const d of offDates) expect(weekday(d) === 3 || weekday(d) === 6, `weekly off cells from today are Wednesdays or Saturdays, got ${d}`);
     ok('the attendance page shows the colour-coded calendar and the day detail with the location');
 
     await nehaWeb.goto(BASE + '/');

@@ -22,6 +22,7 @@ import {
 } from './crm-common';
 import { CrmFieldsService } from './crm-fields.service';
 import { docFields, moneyCell, profileView, touchesSensitive } from './crm-mapping';
+import { checkAddressOrThrow } from '../geo/geo-data';
 
 const LIST_PROJECTION = {
   candidate_code: 1, first_name: 1, middle_name: 1, last_name: 1, email: 1, phone: 1, profession: 1, current_title: 1, current_company: 1, total_experience_months: 1,
@@ -35,6 +36,11 @@ const SORT: Record<string, Doc> = {
   recent: { created_at: -1 }, updated: { updated_at: -1 }, name: { first_name: 1, last_name: 1 }, experience: { total_experience_months: -1 },
   expected_ctc: { expected_ctc: -1 }, follow_up: { next_follow_up_at: 1 },
 };
+
+/** A candidate's address checked against the country list; the country is kept as its ISO code. */
+function checkCandidateAddress<T extends { country?: string | null; state?: string | null; city?: string | null; postalCode?: string | null }>(v: T) {
+  return checkAddressOrThrow({ country: v.country ?? null, state: v.state ?? null, city: v.city ?? null, postalCode: v.postalCode ?? null }, null, { countryAs: 'code' });
+}
 
 /**
  * Candidate CRM: the company's one candidate database, worked like a CRM. Every read and write goes through the
@@ -450,6 +456,8 @@ export class CrmService {
 
   /** Adds a candidate (the form and each imported row). `via` says where it came from, for the history. */
   async createIn(tx: TenantTx, a: CrmActor, input: CrmCandidateInput, via: { importId?: string; fileName?: string } = {}) {
+      // Country, state, city and postal code from the predefined list (10 December 2026).
+      input = { ...input, ...checkCandidateAddress(input) };
       const owner = this.access.ownerFor(a, input.hrWorkspaceId);
       const probe = { crm_hr_workspace_id: owner, crm_shared_hr_workspace_ids: [] };
       if (touchesSensitive(input) && !this.access.has(a, 'sensitive', probe)) this.access.require(a, 'sensitive', probe);
@@ -499,6 +507,14 @@ export class CrmService {
       if (!email && !phone) throw Errors.validation([{ path: 'email', message: 'Keep an email address or a phone number' }]);
       if ((rest.email && rest.email !== c.email) || (rest.phone && phoneKey(rest.phone) !== phoneKey(c.phone))) {
         await this.checkDuplicates(tx, a, { email: rest.email && rest.email !== c.email ? rest.email : null, phone: rest.phone && phoneKey(rest.phone) !== phoneKey(c.phone) ? rest.phone : null }, { exceptId: id });
+      }
+      if (['country', 'state', 'city', 'postalCode'].some((k) => rest[k as keyof typeof rest] !== undefined)) {
+        const merged = {
+          country: rest.country !== undefined ? rest.country : c.country_code, state: rest.state !== undefined ? rest.state : c.state,
+          city: rest.city !== undefined ? rest.city : c.city, postalCode: rest.postalCode !== undefined ? rest.postalCode : (c.personal?.postalCode ?? null),
+        };
+        const fixed = checkCandidateAddress(merged);
+        for (const k of ['country', 'state', 'city', 'postalCode'] as const) if (rest[k] !== undefined) (rest as Doc)[k] = fixed[k];
       }
       const set = docFields(rest, c);
       if (hrWorkspaceId !== undefined) set.crm_hr_workspace_id = hrWorkspaceId;

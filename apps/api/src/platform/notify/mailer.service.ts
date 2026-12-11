@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
-import { mailFromLine, type MailProviderKey } from '@crew/contracts';
+import { emailCategoryOf, mailFromLine, routesByCategory, type MailProviderKey } from '@crew/contracts';
 import { createTransport, type Transporter } from 'nodemailer';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import { MongoService as DatabaseService } from '../database/mongo.service';
@@ -25,11 +25,12 @@ const LEASE_SECONDS = 120;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Doc = Record<string, any>;
 
-interface QueuedEmail { id: string; tenant_id?: string | null; template?: string | null; to_email: string; cc_emails?: string[] | null; reply_to?: string | null; sender_membership_id?: string | null; bcc_emails?: string[] | null; comm_account_id?: string | null; comm_message_id?: string | null; message_id_header?: string | null; in_reply_to?: string | null; references_list?: string[] | null; subject: string; text_body: string; html_body?: string | null; attempts: number; attachments: EmailAttachment[]; next_attempt_at: Date }
+interface QueuedEmail { id: string; tenant_id?: string | null; template?: string | null; to_email: string; cc_emails?: string[] | null; reply_to?: string | null; sender_membership_id?: string | null; bcc_emails?: string[] | null; comm_account_id?: string | null; smtp_connection_id?: string | null; comm_message_id?: string | null; message_id_header?: string | null; in_reply_to?: string | null; references_list?: string[] | null; subject: string; text_body: string; html_body?: string | null; attempts: number; attachments: EmailAttachment[]; next_attempt_at: Date }
 
 /**
- * Sends queued email over SMTP. In order: an email written in a mailbox goes out from that account; a person's own
- * email from their default sending account; the rest from the company's default sending account (Communication
+ * Sends queued email over SMTP. In order: an email that names its SMTP connection (the activity log email) goes through
+ * that connection only; an email written in a mailbox goes out from that account; a person's own email from their
+ * default sending account (unless the Super Workspace sends every email from the company connection); the rest from the company's default sending account (Communication
  * Settings), else from the email settings SAMPLEDGE saved in the Super Admin Console (Integrations). While email is not set up nothing is sent: messages are marked 'skipped' with
  * a clear reason, so the product never claims an email went out when it did not.
  */
@@ -61,7 +62,7 @@ export class MailerService implements OnApplicationBootstrap, OnModuleDestroy {
   async isConfigured(tenantId?: string | null, senderMembershipId?: string | null) {
     if (await this.integrations.email()) return true;
     if (!tenantId) return false;
-    if (senderMembershipId && (await this.senderAccountOf(tenantId, senderMembershipId))) return true;
+    if (senderMembershipId && !(await this.everyEmailFromCompany(tenantId)) && (await this.senderAccountOf(tenantId, senderMembershipId))) return true;
     return this.db.platform(async (tx) => Boolean(await tx.collection('comm_smtp_connections').findOne({ tenant_id: tenantId, is_default: true, status: 'active' })));
   }
 
@@ -91,6 +92,25 @@ export class MailerService implements OnApplicationBootstrap, OnModuleDestroy {
     if (!grant) return null;
     const r = await this.sendingAccount(tenantId, grant.account_id as string);
     return 'problem' in r ? null : r;
+  }
+
+  /** Whether the Super Workspace sends every app email from the company connection (Communication Settings > Sending rules). */
+  async everyEmailFromCompany(tenantId: string): Promise<boolean> {
+    const row = await this.db.platform((tx) => tx.collection('comm_settings').findOne({ tenant_id: tenantId }, { projection: { force_default_sender: 1 } }));
+    return Boolean(row?.force_default_sender);
+  }
+
+  /**
+   * The SMTP connection the Super Workspace chose for this email's category (Sending rules), when it is active. A
+   * switched-off or deleted one is skipped, so the email still goes out from the company connection.
+   */
+  async categoryConnection(tenantId: string, template: string | null | undefined): Promise<string | null> {
+    if (!routesByCategory(template)) return null;
+    const row = await this.db.platform((tx) => tx.collection('comm_settings').findOne({ tenant_id: tenantId }, { projection: { category_routes: 1 } }));
+    const id = (row?.category_routes as Record<string, string | null> | undefined)?.[emailCategoryOf(template)];
+    if (!id) return null;
+    const live = await this.db.platform((tx) => tx.collection('comm_smtp_connections').findOne({ tenant_id: tenantId, id, status: 'active' }, { projection: { id: 1 } }));
+    return live ? id : null;
   }
 
   /** The company's default sending account (Communication Settings > SMTP Management, "Default"). */
@@ -222,6 +242,39 @@ export class MailerService implements OnApplicationBootstrap, OnModuleDestroy {
           continue;
         }
 
+        // 0. An email that names its SMTP connection (the activity log email) goes through that connection only; so does
+        // an email whose category has its own connection (Sending rules: acknowledgements, announcements...).
+        const pinned = m.tenant_id ? m.smtp_connection_id ?? (m.comm_account_id ? null : await this.categoryConnection(m.tenant_id, m.template)) : null;
+        if (m.tenant_id && pinned) {
+          const smtp = await this.db.platform((tx) => tx.collection('comm_smtp_connections').findOne({ tenant_id: m.tenant_id, id: pinned }));
+          const problem = !smtp ? 'The SMTP connection chosen for this email was deleted' : smtp.status !== 'active' ? `The SMTP connection "${smtp.name as string}" is ${smtp.status as string}` : null;
+          if (problem || !smtp) {
+            await update(m.id, { status: 'failed', last_error: problem, ...redacted(m) });
+            out.failed++;
+            continue;
+          }
+          if (limited(smtp)) {
+            await update(m.id, { next_attempt_at: new Date(smtp.rate_limited_until as string), last_error: 'The provider is limiting this connection for now; waiting' });
+            continue;
+          }
+          const account = await this.db.platform((tx) => tx.collection('comm_accounts').findOne({ tenant_id: m.tenant_id, smtp_connection_id: smtp.id, status: 'active' }));
+          try {
+            const t = await this.smtpTransport(smtp);
+            const from = this.fromOf(smtp, account ?? null);
+            await t.sendMail({ ...mail, from, ...(m.reply_to ? { replyTo: m.reply_to } : smtp.reply_to ? { replyTo: smtp.reply_to } : {}) });
+            await update(m.id, { status: 'sent', sent_at: new Date(), last_error: null, sent_via: 'connection', sent_from: (account?.email as string | undefined) ?? (smtp.email as string), ...redacted(m) }, { attempts: 1 });
+            await this.recordSend(m, smtp, account ?? null, true).catch(() => undefined);
+            out.sent++;
+          } catch (err) {
+            const x = retry(m, err as Error);
+            await update(m.id, x.set);
+            await this.recordSend(m, smtp, account ?? null, false, err as Error, x.final).catch(() => undefined);
+            this.logger.warn(`Email ${m.id} through connection ${smtp.name as string} failed (attempt ${m.attempts + 1}): ${(err as Error).message}`);
+            out.failed++;
+          }
+          continue;
+        }
+
         // 1. An email written on the Email page goes out from that mailbox only, never from another address.
         if (m.tenant_id && m.comm_account_id) {
           const r = await this.sendingAccount(m.tenant_id, m.comm_account_id);
@@ -252,8 +305,9 @@ export class MailerService implements OnApplicationBootstrap, OnModuleDestroy {
           continue;
         }
 
-        // 2. A person's own email (to their HR manager and reporting manager) goes out from their default sending account.
-        if (m.tenant_id && m.sender_membership_id) {
+        // 2. A person's own email (to their HR manager and reporting manager) goes out from their default sending account,
+        // unless the Super Workspace sends every email from the company connection (Communication Settings > Sending rules).
+        if (m.tenant_id && m.sender_membership_id && !(await this.everyEmailFromCompany(m.tenant_id))) {
           const own = await this.senderAccountOf(m.tenant_id, m.sender_membership_id).catch(() => null);
           if (own && !limited(own.smtp)) {
             try {

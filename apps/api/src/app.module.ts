@@ -49,6 +49,7 @@ import { MasterDataService } from './modules/master-data/master-data.service';
 import { HrAdminService } from './modules/hr-admin/hr-admin.service';
 import { HierarchyController } from './modules/hierarchy/hierarchy.controller';
 import { WorkspaceLimitsController } from './modules/workspace-limits/workspace-limits.controller';
+import { CommActivityMailService } from './modules/communication-settings/comm-activity-mail.service';
 import { CommAdminService } from './modules/communication-settings/comm-admin.service';
 import { CommCredentials } from './modules/communication-settings/comm-credentials';
 import { CommMailService } from './modules/communication-settings/comm-mail.service';
@@ -78,6 +79,7 @@ import { EmployeesService } from './modules/employees/employees.service';
 import { EmployeeFiltersController, EmployeeFiltersService } from './modules/employees/employee-filters';
 import { EventsController } from './modules/events/events.controller';
 import { HealthController } from './modules/health/health.controller';
+import { GeoController } from './modules/geo/geo.controller';
 import { HrJobsService } from './modules/hr-jobs/hr-jobs.service';
 import { CandidateCrmController } from './modules/candidate-crm/crm.controller';
 import { CrmAccessService } from './modules/candidate-crm/crm-access.service';
@@ -280,6 +282,7 @@ import { StorageService } from './platform/storage/storage.service';
 
 export const CONTROLLERS = [
   HealthController,
+  GeoController,
   EventsController,
   AuthController,
   PasswordResetsController,
@@ -522,6 +525,7 @@ export const CONTROLLERS = [
     CommCredentials,
     CommSyncService,
     CommAdminService,
+    CommActivityMailService,
     CommOAuthService,
     CommMailService,
     EmailTemplatesService,

@@ -445,12 +445,12 @@ export interface FullProfile {
   roleTags?: RoleTag[];
   sections: {
     personal: { firstName: string; middleName?: string | null; lastName: string; preferredName: string | null; dateOfBirth: string | null; gender: string | null; personalEmail: string | null; phone: string | null; nationality: string | null; maritalStatus: string | null; bloodGroup: string | null };
-    address: { current: PostalAddressView | null; permanentSameAsCurrent: boolean; permanent: PostalAddressView | null } | null;
+    address: { current: PostalAddressView | null; permanentSameAsCurrent: boolean; permanent: PostalAddressView | null; proofDocumentIds?: string[] } | null;
     emergency: { contacts: { name: string; relationship: string; phone: string; email: string | null }[] } | null;
     education: { highestQualification: string | null; records: { level: string; degree: string | null; institution: string; yearCompleted: number | null; percentage: number | null; documentId: string | null }[] } | null;
     employment: { totalExperienceMonths: number | null; records: { company: string; designation: string | null; from: string; to: string | null; lastSalary: number | null; reasonForLeaving: string | null; documentId: string | null }[] } | null;
     skills: { skills: string[]; languages: string[]; certifications: string[] } | null;
-    bank: ({ accountHolderName: string | null; bankName: string | null; branchName: string | null; accountType: string | null; accountNumber: string | null; ifsc: string | null } & { hidden?: undefined }) | { hidden: true } | null;
+    bank: ({ accountHolderName: string | null; bankName: string | null; branchName: string | null; accountType: string | null; accountNumber: string | null; ifsc: string | null; proofDocumentIds?: string[] } & { hidden?: undefined }) | { hidden: true } | null;
     identity: ({ aadhaar: string | null; pan: string | null; otherIdType: string | null; otherIdNumber: string | null; identityDocumentId: string | null; addressProofDocumentId: string | null } & { hidden?: undefined }) | { hidden: true } | null;
   };
   updates: Partial<Record<ProfileSectionKey | 'photo', ProfileUpdateBrief>>;

@@ -192,6 +192,8 @@ export const createEmployeeInput = placementInput
       country: optionalText(60),
       state: optionalText(80),
       city: optionalText(80),
+      /** PIN / postal code, checked against the country (and in India, the state) by the API. */
+      postalCode: optionalText(12),
       line1: optionalText(200),
     }).strict().optional(),
     /** A department typed in rather than picked: an existing one with this name is used, otherwise it is added. */

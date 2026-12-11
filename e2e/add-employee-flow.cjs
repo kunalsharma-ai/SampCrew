@@ -18,6 +18,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { pickGeo, geoValue } = require('./geo-helper.cjs');
 const { chromium } = require('playwright');
 const { MongoClient } = require(require.resolve('mongodb', { paths: [path.join(__dirname, '../apps/api')] }));
 const MONGODB_URL = process.env.MONGODB_URL ?? 'mongodb://localhost:27017/crew?replicaSet=rs0';
@@ -128,9 +129,12 @@ async function signIn(b, email) {
     await d.locator('input[name=workEmail]').fill(work);
     await d.locator('input[name=personalEmail]').fill(personal);
     await d.locator('select[name=gender]').selectOption({ label: 'Female' });
-    await d.locator('input[name=country]').fill('India');
-    await d.locator('input[name=state]').fill('Maharashtra');
-    await d.locator('input[name=city]').fill('Mumbai');
+    // Country > State > City from the list: the city searched first fills its state and country; the PIN code is checked against the state.
+    await pickGeo(d, 'hire-geo-city', 'Mumbai', 'Maharashtra');
+    expect((await geoValue(d, 'hire-geo-state')) === 'Maharashtra' && (await geoValue(d, 'hire-geo-country')) === 'India', 'picking Mumbai fills Maharashtra and India');
+    await d.getByTestId('hire-geo-postal').fill('110001');
+    await d.getByText(/PIN code 110001 is not in Maharashtra/).waitFor();
+    await d.getByTestId('hire-geo-postal').fill('400020');
     await d.locator('input[name=address]').fill('12 Marine Drive, Churchgate');
     await save(hr, '02-personal-details', { el: d });
     await next('Employment');
@@ -253,8 +257,21 @@ async function signIn(b, email) {
     await imp.waitFor({ timeout: 10000 }).catch((err) => fail(owner, err));
     const tpl = await owner.request.get(BASE + (await imp.getByTestId('import-employees-template').getAttribute('href')));
     expect(tpl.status() === 200 && /spreadsheetml/.test(tpl.headers()['content-type'] ?? ''), `the template did not download: ${tpl.status()}`);
+    // Upload stays off until a file is attached; once attached, a "File attached" card names it (Kunal, 10 Dec 2026).
+    expect(await owner.getByTestId('import-employees-upload').isDisabled(), 'Upload was on before a file was attached');
+    await owner.getByTestId('upload-waiting').waitFor(); // beside Upload, in the dialog footer
     await imp.getByTestId('import-employees-file').setInputFiles(csv);
-    await imp.getByText('employees.csv').waitFor();
+    await imp.getByTestId('attached-file').waitFor({ timeout: 10000 }).catch((err) => fail(owner, err));
+    expect((await imp.getByTestId('attached-file-name').textContent()) === 'employees.csv', 'the attached file name is not shown');
+    expect(/\d+(\.\d)? (B|KB) · CSV file/.test(await imp.getByTestId('attached-file-meta').textContent()), 'the attached file size and type are not shown');
+    await owner.getByTestId('upload-ready').waitFor();
+    expect(await owner.getByTestId('import-employees-upload').isEnabled(), 'Upload stayed off after a file was attached');
+    // Remove takes it out and turns Upload off again; the same file can then be attached again.
+    await imp.getByTestId('attached-file-remove').click();
+    await imp.getByTestId('import-employees-dropzone').waitFor();
+    expect(await owner.getByTestId('import-employees-upload').isDisabled(), 'Upload stayed on after the file was removed');
+    await imp.getByTestId('import-employees-file').setInputFiles(csv);
+    await imp.getByTestId('attached-file').waitFor();
     await save(owner, '00-import-attach', { el: owner.locator('dialog[open]') });
     await owner.getByTestId('import-employees-upload').click();
     // The file has only some of the template's columns: the popup lists the missing ones; go on with what it has.

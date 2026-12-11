@@ -1,6 +1,6 @@
 'use server';
 import type {
-  CommAccountView, CommDelegationView, CommImapView, CommOAuthAppView, CommOAuthGrantView, CommPersonOption, CommSmtpView, CommTestResult,
+  CommAccountView, CommDelegationView, CommImapView, CommOAuthAppView, CommOAuthGrantView, CommPersonOption, CommSendingView, CommSmtpView, CommTestResult,
 } from '@crew/contracts';
 import { revalidatePath } from 'next/cache';
 import { act, api } from '@/lib/api';
@@ -101,4 +101,12 @@ export async function oauthStartAction(provider: string, loginHint?: string) {
 }
 export async function oauthCompleteAction(state: string, code: string) {
   return act(() => api<CommOAuthGrantView>('/communication-settings/oauth/complete', body({ state, code })));
+}
+
+// Sending rules and the activity log email (Super Workspace) ------------------------------------------------------
+export async function saveSendingAction(input: Record<string, unknown>) {
+  return done(await act(() => api<CommSendingView>('/communication-settings/sending', { method: 'PUT', body: input }), 'Sending rules saved.'));
+}
+export async function testSendingAction() {
+  return done(await act(() => api<{ queued: true; to: string; route: string }>('/communication-settings/sending/test', body({}))));
 }

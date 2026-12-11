@@ -23,6 +23,7 @@ import { UuidPipe, ZodPipe } from '../../platform/http/zod';
 import { Doc } from '../../platform/openapi/openapi';
 import { MongoService as DatabaseService } from '../../platform/database/mongo.service';
 import { BillingEngine } from './billing-engine.service';
+import { checkBillingAddress } from '../geo/geo-data';
 import { BillingService } from './billing.service';
 
 const addonKeyParam = z.string().regex(/^[a-z][a-z0-9_]{1,39}$/);
@@ -151,7 +152,7 @@ export class BillingController {
   @RequirePermission('billing:manage')
   @Doc({ summary: 'Save billing details. A GSTIN and state decide CGST + SGST or IGST on the next invoices.', body: billingProfileInput })
   saveProfile(@Body(new ZodPipe(billingProfileInput)) body: BillingProfileInput) {
-    return this.engine.saveProfile(requestContext.tenantActor().tenantId, body);
+    return this.engine.saveProfile(requestContext.tenantActor().tenantId, checkBillingAddress(body));
   }
 
   @Get('plan-requests')
