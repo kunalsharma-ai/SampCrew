@@ -104,22 +104,25 @@ async function apiLogin(email) {
   return r.body.accessToken;
 }
 
-/**
- * Two consecutive weekdays (Monday and Tuesday) ahead of the demo's pending leave, in this year. Three weeks out by
- * default; in December, when that Monday is already next year, the first Monday from 15 days out (still clear of the
- * pending request, which the demo seeds 8 to 14 days ahead).
- */
+/** Two consecutive weekdays (Monday and Tuesday) ahead, clear of the demo's pending request, in this year. */
 function leaveDays() {
+  // The demo seeds a pending leave for Arjun on the Monday 8 to 14 days ahead, so use the first Monday after that.
+  // In late December that pair falls in next year (no balance yet): then use the nearest Monday that is still this
+  // year and is not the demo's, rather than refusing to run for the last three weeks of the year.
   const year = new Date().getUTCFullYear();
-  for (const ahead of [21, 15]) {
-    const d = new Date();
-    d.setUTCDate(d.getUTCDate() + ahead);
-    while (d.getUTCDay() !== 1) d.setUTCDate(d.getUTCDate() + 1);
-    const from = d.toISOString().slice(0, 10);
-    d.setUTCDate(d.getUTCDate() + 1);
-    if (d.getUTCFullYear() === year) return [from, d.toISOString().slice(0, 10)];
+  const pair = (d) => [d.toISOString().slice(0, 10), new Date(d.getTime() + 86_400_000).toISOString().slice(0, 10)];
+  const fits = (d) => new Date(d.getTime() + 86_400_000).getUTCFullYear() === year;
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() + 15);
+  while (d.getUTCDay() !== 1) d.setUTCDate(d.getUTCDate() + 1);
+  if (fits(d)) return pair(d);
+  const near = new Date();
+  near.setUTCDate(near.getUTCDate() + 2);
+  for (; fits(near); near.setUTCDate(near.getUTCDate() + 1)) {
+    const ahead = Math.round((near.getTime() - Date.now()) / 86_400_000);
+    if (near.getUTCDay() === 1 && (ahead < 8 || ahead > 14)) return pair(near);
   }
-  throw new Error('Run this test before late December (leave must fall in the current year)');
+  throw new Error('No Monday and Tuesday left this year for the leave step; run this test after 1 January');
 }
 
 const until = async (what, fn, ms = 30000) => {

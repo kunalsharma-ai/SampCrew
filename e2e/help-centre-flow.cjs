@@ -153,6 +153,8 @@ async function run(b, adminEmail, adminPassword, stamp) {
     assert((await emp.getByTestId('query-detail').getAttribute('data-status')) === 'open', 'a new query is not Open');
     await emp.getByTestId('query-file').filter({ hasText: 'balance.png' }).waitFor();
     ok(`raised ${ticket} with an attachment and contact details from the account`);
+    // Leave the query page: with live sync it would reload on HR's reply and mark it read before the list is checked.
+    await emp.goto(`${BASE}/`);
 
     // 3. The HR Workspace answers it.
     const hr = current = await signIn(b, 'hr.admin@demo.crew.local');

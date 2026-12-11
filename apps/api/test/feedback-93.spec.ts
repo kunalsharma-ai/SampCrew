@@ -13,19 +13,15 @@ const W = (() => {
   while (new Date(`${d}T00:00:00Z`).getUTCDay() !== 1) d = plus(d, -1);
   return d;
 })();
-/** Monday at least two weeks ahead, for leave counted around a future holiday. */
+/**
+ * Monday about two weeks ahead, for leave counted around a future holiday. Its Monday-to-Friday stays inside one
+ * year, because leave that crosses 31 December is refused (spans_years) and must be split.
+ */
 const N = (() => {
   let d = plus(todayUtc, 14);
   while (new Date(`${d}T00:00:00Z`).getUTCDay() !== 1) d = plus(d, 1);
-  return d;
-})();
-/**
- * Like N, but its Monday-to-Friday stays in one year, for a leave preview over the whole week: leave may not cross
- * 31 December (spans_years), so in late December this is the week after New Year.
- */
-const NW = (() => {
-  let d = N;
-  while (d.slice(0, 4) !== plus(d, 4).slice(0, 4)) d = plus(d, 7);
+  // Late December: use the week before (still a week or more ahead) rather than one in a year without balances yet.
+  if (d.slice(0, 4) !== plus(d, 4).slice(0, 4)) d = plus(d, -7) >= plus(todayUtc, 7) ? plus(d, -7) : plus(d, 7);
   return d;
 })();
 
@@ -167,10 +163,10 @@ describe('Issue #93', () => {
       expect(note?.title).toContain('Holiday on your schedule');
 
       // A future holiday on Wednesday: leave from Monday to Friday counts 4 days.
-      ok(await schedule(owner, { dayType: 'holiday', holidayKind: 'public', startDate: plus(NW, 2), endDate: plus(NW, 2), reason: 'Festival' }), 201);
+      ok(await schedule(owner, { dayType: 'holiday', holidayKind: 'public', startDate: plus(N, 2), endDate: plus(N, 2), reason: 'Festival' }), 201);
       const types = ok(await api(app, owner).get('/leave/types')) as unknown as Any[];
       const cl = types.find((x) => x.code === 'CL')!;
-      const preview = ok(await api(app, tokens.e2!).post('/leave/requests/preview').send({ leaveTypeId: cl.id, startDate: NW, endDate: plus(NW, 4) }), 201);
+      const preview = ok(await api(app, tokens.e2!).post('/leave/requests/preview').send({ leaveTypeId: cl.id, startDate: N, endDate: plus(N, 4) }), 201);
       expect(preview.days).toBe('4.00');
     });
 
