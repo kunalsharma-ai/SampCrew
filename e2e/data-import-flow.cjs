@@ -45,6 +45,7 @@ const fail = async (p, e) => {
   await p.screenshot({ path: process.env.SHOT ?? '/tmp/data-import-fail.png', fullPage: true }).catch(() => {});
   throw e;
 };
+const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
 const see = (p, text, timeout = 15000) => p.getByText(text).first().waitFor({ timeout }).catch((e) => fail(p, e));
 const stamp = Date.now().toString(36).slice(-5).toUpperCase();
 
@@ -103,7 +104,10 @@ async function signIn(b, email) {
     ].join('\n'));
     await owner.getByTestId('import-type-employees').getByRole('link', { name: 'Import' }).click();
     await owner.waitForURL(/\/imports\/new\?type=employees/);
+    expect(await owner.getByTestId('import-upload').isDisabled(), 'Upload was on before a file was attached');
     await owner.getByTestId('import-file').setInputFiles(csv);
+    await owner.getByTestId('attached-file').waitFor({ timeout: 10000 }).catch((e) => fail(owner, e));
+    expect(await owner.getByTestId('import-upload').isEnabled(), 'Upload stayed off after a file was attached');
     await save(owner, '02-upload');
     await owner.getByRole('button', { name: 'Upload and match columns' }).click();
     // Columns of the template that the sheet lacks are listed in a popup (3 December 2026): checking and uploading
@@ -113,7 +117,10 @@ async function signIn(b, email) {
     await save(owner, '02b-missing-columns');
     await owner.getByTestId('missing-columns-reupload').click();
     await see(owner, 'Upload cancelled');
+    // The cancelled file is cleared, so Upload is off until the sheet is attached again.
+    expect(await owner.getByTestId('import-upload').isDisabled(), 'Upload stayed on after the upload was cancelled');
     await owner.getByTestId('import-file').setInputFiles(csv);
+    await owner.getByTestId('attached-file').waitFor();
     await owner.getByRole('button', { name: 'Upload and match columns' }).click();
     await owner.getByTestId('missing-columns-continue').click({ timeout: 20000 }).catch((e) => fail(owner, e));
     await owner.waitForURL(/\/imports\/[0-9a-f-]{36}$/, { timeout: 20000 }).catch((e) => fail(owner, e));

@@ -257,8 +257,21 @@ async function signIn(b, email) {
     await imp.waitFor({ timeout: 10000 }).catch((err) => fail(owner, err));
     const tpl = await owner.request.get(BASE + (await imp.getByTestId('import-employees-template').getAttribute('href')));
     expect(tpl.status() === 200 && /spreadsheetml/.test(tpl.headers()['content-type'] ?? ''), `the template did not download: ${tpl.status()}`);
+    // Upload stays off until a file is attached; once attached, a "File attached" card names it (Kunal, 10 Dec 2026).
+    expect(await owner.getByTestId('import-employees-upload').isDisabled(), 'Upload was on before a file was attached');
+    await owner.getByTestId('upload-waiting').waitFor(); // beside Upload, in the dialog footer
     await imp.getByTestId('import-employees-file').setInputFiles(csv);
-    await imp.getByText('employees.csv').waitFor();
+    await imp.getByTestId('attached-file').waitFor({ timeout: 10000 }).catch((err) => fail(owner, err));
+    expect((await imp.getByTestId('attached-file-name').textContent()) === 'employees.csv', 'the attached file name is not shown');
+    expect(/\d+(\.\d)? (B|KB) · CSV file/.test(await imp.getByTestId('attached-file-meta').textContent()), 'the attached file size and type are not shown');
+    await owner.getByTestId('upload-ready').waitFor();
+    expect(await owner.getByTestId('import-employees-upload').isEnabled(), 'Upload stayed off after a file was attached');
+    // Remove takes it out and turns Upload off again; the same file can then be attached again.
+    await imp.getByTestId('attached-file-remove').click();
+    await imp.getByTestId('import-employees-dropzone').waitFor();
+    expect(await owner.getByTestId('import-employees-upload').isDisabled(), 'Upload stayed on after the file was removed');
+    await imp.getByTestId('import-employees-file').setInputFiles(csv);
+    await imp.getByTestId('attached-file').waitFor();
     await save(owner, '00-import-attach', { el: owner.locator('dialog[open]') });
     await owner.getByTestId('import-employees-upload').click();
     // The file has only some of the template's columns: the popup lists the missing ones; go on with what it has.
