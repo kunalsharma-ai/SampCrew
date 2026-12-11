@@ -18,6 +18,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { pickGeo, geoValue } = require('./geo-helper.cjs');
 const { chromium } = require('playwright');
 const { MongoClient } = require(require.resolve('mongodb', { paths: [path.join(__dirname, '../apps/api')] }));
 const MONGODB_URL = process.env.MONGODB_URL ?? 'mongodb://localhost:27017/crew?replicaSet=rs0';
@@ -128,9 +129,12 @@ async function signIn(b, email) {
     await d.locator('input[name=workEmail]').fill(work);
     await d.locator('input[name=personalEmail]').fill(personal);
     await d.locator('select[name=gender]').selectOption({ label: 'Female' });
-    await d.locator('input[name=country]').fill('India');
-    await d.locator('input[name=state]').fill('Maharashtra');
-    await d.locator('input[name=city]').fill('Mumbai');
+    // Country > State > City from the list: the city searched first fills its state and country; the PIN code is checked against the state.
+    await pickGeo(d, 'hire-geo-city', 'Mumbai', 'Maharashtra');
+    expect((await geoValue(d, 'hire-geo-state')) === 'Maharashtra' && (await geoValue(d, 'hire-geo-country')) === 'India', 'picking Mumbai fills Maharashtra and India');
+    await d.getByTestId('hire-geo-postal').fill('110001');
+    await d.getByText(/PIN code 110001 is not in Maharashtra/).waitFor();
+    await d.getByTestId('hire-geo-postal').fill('400020');
     await d.locator('input[name=address]').fill('12 Marine Drive, Churchgate');
     await save(hr, '02-personal-details', { el: d });
     await next('Employment');

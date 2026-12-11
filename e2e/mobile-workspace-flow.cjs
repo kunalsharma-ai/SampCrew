@@ -21,6 +21,7 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
+const { pickGeoMobile } = require('./geo-helper.cjs');
 const { chromium } = require('playwright');
 require('./delete-password.cjs');
 
@@ -206,10 +207,13 @@ const soon = (d) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
     const city = `Pune ${run}`;
     await p.getByTestId('edit-address').click();
     await p.getByLabel('Address line 1').fill('14 Lake View Road');
-    await p.getByLabel('City').fill(city);
-    await p.getByLabel('State').fill('Maharashtra');
-    await p.getByLabel('Postal code').fill('411001');
-    await p.getByLabel('Country').fill('India');
+    // Country > State from the list; a town not in the list is typed in.
+    await pickGeoMobile(p, 'address-geo-country', 'India');
+    await pickGeoMobile(p, 'address-geo-state', 'Maharashtra');
+    await p.getByTestId('address-geo-city').click();
+    await p.getByTestId('address-geo-city-other').click();
+    await p.getByTestId('address-geo-city-typed').fill(city);
+    await p.getByTestId('address-geo-postal').fill('411001');
     await p.getByTestId('send-address').click();
     await p.getByText('Sent to HR. Your profile changes once HR approves it.').waitFor();
     const account = `5010${String(Date.now()).slice(-8)}`;

@@ -60,10 +60,14 @@ export const postalAddress = z.object({
   country: text(60).default(''),
 });
 export type PostalAddress = z.infer<typeof postalAddress>;
+/** Supporting files a profile section can carry (address proof, cancelled cheque and so on). */
+export const PROOF_DOCUMENTS_MAX = 5;
 export const addressSection = z.object({
   current: postalAddress,
   permanentSameAsCurrent: z.boolean().default(true),
   permanent: postalAddress.nullable().default(null),
+  /** Address proof documents (utility bill, rent agreement, passport page) in the employee's documents. */
+  proofDocumentIds: z.array(z.uuid()).max(PROOF_DOCUMENTS_MAX, `Attach up to ${PROOF_DOCUMENTS_MAX} files`).default([]),
 });
 
 export const emergencyContact = z.object({ name: text(120).min(1, 'Enter the contact name'), relationship: text(60).min(1, 'Say how they are related'), phone: phoneNumber, email: email.nullable().default(null) });
@@ -112,13 +116,28 @@ export const bankSection = z.object({
   ifsc: text(15).regex(/^[0-9A-Z-]{4,15}$/i, 'Enter the IFSC (or sort code / routing number outside India)'),
   branchName: opt(120),
   accountType: z.enum(ACCOUNT_TYPES).default('savings'),
+  /** A cancelled cheque, bank letter or passbook page, plus any other supporting document. */
+  proofDocumentIds: z.array(z.uuid()).max(PROOF_DOCUMENTS_MAX, `Attach up to ${PROOF_DOCUMENTS_MAX} files`).default([]),
 });
 
+/** India ID formats (10 December 2026, Kunal): Aadhaar is exactly 12 digits, PAN is 5 letters, 4 digits, 1 letter. */
 export const AADHAAR = /^\d{12}$/;
-export const PAN = /^[A-Z]{5}\d{4}[A-Z]$/;
+export const PAN = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
+export const AADHAAR_MESSAGE = 'Aadhaar has exactly 12 digits';
+export const PAN_MESSAGE = 'PAN has 5 letters, 4 digits and 1 letter, like ABCDE1234F';
+/** Aadhaar as typed (spaces or dashes between the groups are fine) to its 12 digits. */
+export const normaliseAadhaar = (v: string) => v.replace(/[\s-]+/g, '');
+/** PAN as typed to upper case without spaces. */
+export const normalisePan = (v: string) => v.replace(/\s+/g, '').toUpperCase();
+/** The problem with an Aadhaar or PAN, or null when it is empty or fine. */
+export function indiaIdError(kind: 'aadhaar' | 'pan', value: string | null | undefined): string | null {
+  const v = (value ?? '').trim();
+  if (!v) return null;
+  return kind === 'aadhaar' ? (AADHAAR.test(normaliseAadhaar(v)) ? null : AADHAAR_MESSAGE) : (PAN.test(normalisePan(v)) ? null : PAN_MESSAGE);
+}
 export const identitySection = z.object({
-  aadhaar: text(14).transform((v) => v.replace(/\s/g, '')).pipe(z.string().regex(AADHAAR, 'Aadhaar has 12 digits')).nullable().default(null),
-  pan: text(10).transform((v) => v.toUpperCase()).pipe(z.string().regex(PAN, 'PAN looks like ABCDE1234F')).nullable().default(null),
+  aadhaar: text(16).transform(normaliseAadhaar).pipe(z.string().regex(AADHAAR, AADHAAR_MESSAGE)).nullable().default(null),
+  pan: text(12).transform(normalisePan).pipe(z.string().regex(PAN, PAN_MESSAGE)).nullable().default(null),
   otherIdType: opt(60),
   otherIdNumber: opt(40),
   /** Uploaded identity and address proof documents. */

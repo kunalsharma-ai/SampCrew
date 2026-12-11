@@ -3,7 +3,7 @@ import { MAX_ROLE_TAGS, roleKindOf, ROLE_TAG_STYLE, type RoleTagKind } from '@cr
 import { ADULT_AGE, addYears, ageOn, checkFieldValue, DOCUMENT_CATEGORIES, dateOfBirthError, dateOfBirthRange, designationLibrary, earliestJoining, isMinorOn, MIN_WORKING_AGE,  phoneError, missingEmployeeFields, resolveEmployeeForm, workEmailDomainError, type CustomFieldDefinition, type EmployeeFormFieldKey, type EmployeeFormSettings,
   blankBreakup, compensationTotals, DEFAULT_COMPENSATION_SETTINGS, HIRE_GENDER_OPTIONS, HIRE_SECTIONS, hireSectionOf, INVITE_DELIVERY_LABEL, matchPersonByName, moneyLabel, payWindowLabel, timingLabel, toMinor, weekdaysLabel, WORK_ARRANGEMENT_LABEL,
   type CompensationLineInput, type CompensationSettings, type InviteDelivery, type PersonOption, type WorkArrangement } from '@crew/contracts';
-import { Alert, Button, Checkbox, DatePicker, Dialog, Field, Input, Select, cn } from '@crew/ui';
+import { Alert, Button, Checkbox, DatePicker, Dialog, Field, GeoAddressFields, type GeoPart, Input, Select, cn } from '@crew/ui';
 import { AlertTriangle, Briefcase, CalendarClock, Camera, Check, FileText, FileUp, KeyRound, Mail, Network, Plus, User, Wallet, X } from 'lucide-react';
 import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
@@ -31,7 +31,7 @@ export const HIRE_STEPS = HIRE_SECTIONS;
 
 /** Which step holds each field, so a server error can take HR straight to it. */
 const FIELD_STEP: Record<string, number> = {
-  joinedAs: 0, firstName: 0, lastName: 0, preferredName: 0, workEmail: 0, personalEmail: 0, phone: 0, officePhone: 0, dateOfBirth: 0, gender: 0, minorConfirmed: 0, country: 0, state: 0, city: 0, address: 0,
+  joinedAs: 0, firstName: 0, lastName: 0, preferredName: 0, workEmail: 0, personalEmail: 0, phone: 0, officePhone: 0, dateOfBirth: 0, gender: 0, minorConfirmed: 0, country: 0, state: 0, city: 0, postalCode: 0, address: 0,
   dateOfJoining: 1, legalEntityId: 1, employmentType: 1, designationId: 1, designationName: 1, grade: 1, probationMonths: 1, employeeCode: 1, confirmationDate: 1, openingLeaveBalances: 1,
   departmentId: 2, departmentName: 2, locationId: 2, managerEmployeeId: 2, managerName: 2, hrManager: 2, hrManagerEmployeeId: 2, hrManagerName: 2,
   compensation: 3, 'compensation.lines': 3, 'compensation.effectiveFrom': 3, structureId: 3, annualCtc: 3, salaryFrom: 3,
@@ -247,6 +247,12 @@ export function HireWizard(p: Props) {
     });
     setErrors((e) => (e[k] ? { ...e, [k]: '' } : e));
   };
+  /** Several address parts at once (a city picked first also fills its state and country). */
+  const setMany = (patch: Record<string, string>) => {
+    setV((cur) => ({ ...cur, ...patch }));
+    setErrors((e) => (Object.keys(patch).some((k) => e[k]) ? { ...e, ...Object.fromEntries(Object.keys(patch).map((k) => [k, ''])) } : e));
+  };
+  const [geoProblems, setGeoProblems] = useState<Partial<Record<GeoPart, string>>>({});
   const entity = str(v.legalEntityId);
   const country = p.entities.find((x) => x.id === entity)?.countryCode ?? null;
   const existing = v.joinedAs === 'existing';
@@ -357,6 +363,7 @@ export function HireWizard(p: Props) {
       if (!e.workEmail && str(v.workEmail) && str(v.workEmail).trim().toLowerCase() === str(v.personalEmail).trim().toLowerCase()) e.workEmail = 'Use their work email here, not their personal email';
       const ph = phoneError(str(v.phone), country);
       if (ph) e.phone = ph;
+      for (const [k, m] of Object.entries(geoProblems)) if (m && !(k in e)) e[k] = m;
       const office = phoneError(str(v.officePhone), country);
       if (office) e.officePhone = office;
       else if (str(v.officePhone).trim() && str(v.officePhone).replace(/\D/g, '').slice(-10) === str(v.phone).replace(/\D/g, '').slice(-10)) e.officePhone = 'The office number is the same as the personal number';
@@ -446,7 +453,7 @@ export function HireWizard(p: Props) {
     }
     const employee: Record<string, unknown> = { form: 'add_employee', loginMode: 'none', probationMonths: Number(v.probationMonths ?? 6) };
     if (loginMode === 'welcome') employee.invitation = { deliverTo, ...(attachOffer && offerLetter ? { offerLetterId: offerLetter.id } : {}) };
-    const addr = { country: str(v.country).trim(), state: str(v.state).trim(), city: str(v.city).trim(), line1: str(v.address).trim() };
+    const addr = { country: str(v.country).trim(), state: str(v.state).trim(), city: str(v.city).trim(), postalCode: str(v.postalCode).trim(), line1: str(v.address).trim() };
     if (Object.values(addr).some(Boolean)) employee.address = Object.fromEntries(Object.entries(addr).filter(([, x]) => x));
     // Department, reporting manager and HR manager: the one on the list when the name is theirs, otherwise as typed.
     const dept = departments.find((d) => d.name.trim().toLowerCase() === departmentText.toLowerCase() && (!d.legalEntityId || d.legalEntityId === entity));
@@ -725,13 +732,19 @@ export function HireWizard(p: Props) {
                 </Select>
               )}
             </Field>}
-            {(show('country') || show('state') || show('city') || show('address')) && (
+            {(show('country') || show('state') || show('city') || show('postalCode') || show('address')) && (
               <fieldset className="grid grid-cols-1 gap-4 sm:col-span-2 sm:grid-cols-3" data-testid="hire-address">
                 <legend className="mb-1 text-[0.8125rem] font-medium">Where they live</legend>
-                {show('country') && <Field style={ord('country')} help={info('country')} label={lab('country', 'Country')} required={req('country')} error={errors.country}>{(f) => <Input {...f} name="country" autoComplete="off" maxLength={60} placeholder={ph('country', 'India')} value={str(v.country)} onChange={(e) => set('country', e.target.value)} />}</Field>}
-                {show('state') && <Field style={ord('state')} help={info('state')} label={lab('state', 'State')} required={req('state')} error={errors.state}>{(f) => <Input {...f} name="state" autoComplete="off" maxLength={80} placeholder={ph('state', 'Haryana')} value={str(v.state)} onChange={(e) => set('state', e.target.value)} />}</Field>}
-                {show('city') && <Field style={ord('city')} help={info('city')} label={lab('city', 'City')} required={req('city')} error={errors.city}>{(f) => <Input {...f} name="city" autoComplete="off" maxLength={80} placeholder={ph('city', 'Gurugram')} value={str(v.city)} onChange={(e) => set('city', e.target.value)} />}</Field>}
-                {show('address') && <Field style={ord('address')} help={info('address')} label={lab('address', 'Full address')} required={req('address')} error={errors.address} className="sm:col-span-3">{(f) => <Input {...f} name="address" autoComplete="off" maxLength={200} placeholder={ph('address', 'House, street, area and PIN code')} value={str(v.address)} onChange={(e) => set('address', e.target.value)} />}</Field>}
+                {/* Country > State > City > PIN code from the predefined list (10 December 2026): a city picked first fills its state and country. */}
+                <GeoAddressFields
+                  countryAs="name" testId="hire-geo"
+                  value={{ country: str(v.country), state: str(v.state), city: str(v.city), postalCode: str(v.postalCode) }}
+                  onChange={(g) => setMany({ country: g.country, state: g.state, city: g.city, postalCode: g.postalCode })}
+                  onProblems={setGeoProblems}
+                  errors={{ country: errors.country, state: errors.state, city: errors.city, postalCode: errors.postalCode }}
+                  fields={Object.fromEntries((['country', 'state', 'city', 'postalCode'] as const).map((k) => [k, show(k) ? { style: ord(k), help: info(k), label: lab(k, k === 'postalCode' ? 'PIN / postal code' : k === 'country' ? 'Country' : k === 'state' ? 'State' : 'City'), required: req(k), placeholder: ph(k) } : false]))}
+                />
+                {show('address') && <Field style={ord('address')} help={info('address')} label={lab('address', 'Full address')} required={req('address')} error={errors.address} className="sm:col-span-3">{(f) => <Input {...f} name="address" autoComplete="off" maxLength={200} placeholder={ph('address', 'House, street and area')} value={str(v.address)} onChange={(e) => set('address', e.target.value)} />}</Field>}
               </fieldset>
             )}
             {extraBlock('Personal details')}
@@ -1045,7 +1058,7 @@ export function HireWizard(p: Props) {
               ['Name', name || null], ['Preferred name', str(v.preferredName) || null], ['Date of birth', dob ? `${dob} (${ageOn(dob, joining || today)} on joining)` : null],
               ['Gender', HIRE_GENDER_OPTIONS.find((g) => g.value === v.gender)?.label ?? null], ['Personal phone', str(v.phone) || null], ['Office phone', str(v.officePhone) || null],
               ['Work email (sign-in)', str(v.workEmail) || null], ['Personal email', str(v.personalEmail) || null],
-              ['Address', [str(v.address), str(v.city), str(v.state), str(v.country)].filter(Boolean).join(', ') || null], ['Photo', photo ? photo.name : null],
+              ['Address', [str(v.address), str(v.city), str(v.state), str(v.postalCode), str(v.country)].filter(Boolean).join(', ') || null], ['Photo', photo ? photo.name : null],
             ]} />
             <ReviewCard title="Employment" icon={Briefcase} onEdit={() => setStep(1)} rows={[
               ['Joining date', existing ? `${joining} (already working here)` : joining || today], ['Designation', designationMatch?.name ?? (designationText ? `${designationText} (new)` : null)],

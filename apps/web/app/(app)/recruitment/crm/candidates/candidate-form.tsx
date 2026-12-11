@@ -3,7 +3,7 @@ import {
   ASSESSMENT_LEVELS, CHANGE_REASONS, CONTACT_METHODS, CONTACT_TIMES, CRM_EMPLOYMENT_TYPES, EMPLOYMENT_STATUSES, GENDER_OPTIONS, INTEREST_LEVELS, NOTICE_PERIODS,
   QUALIFICATIONS, REFERENCE_RELATIONSHIPS, REFERENCE_TYPES, SENIORITY_LEVELS, SHIFT_PREFS, WORK_MODE_PREFS,
 } from '@crew/contracts';
-import { Alert, Button, Card, CardBody, CardHeader, Checkbox, Field, Input, Select, Textarea } from '@crew/ui';
+import { Alert, Button, Card, CardBody, CardHeader, Checkbox, Field, GeoAddressFields, type GeoPart, Input, Select, Textarea } from '@crew/ui';
 import { Plus, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
@@ -105,6 +105,7 @@ export function CandidateForm({ ctx, candidate, customValues }: { ctx: CrmContex
   const [cf, setCf] = useState<Record<string, unknown>>(customValues ?? {});
   const [lawful, setLawful] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [geoProblems, setGeoProblems] = useState<Partial<Record<GeoPart, string>>>({});
   const [problem, setProblem] = useState<{ text: string; duplicate?: boolean } | null>(null);
   const [pending, start] = useTransition();
   const set = (k: string) => (e: { target: { value: string } }) => setV((x) => ({ ...x, [k]: e.target.value }));
@@ -139,6 +140,11 @@ export function CandidateForm({ ctx, candidate, customValues }: { ctx: CrmContex
   const submit = (allowPhoneDuplicate = false) => start(async () => {
     setProblem(null);
     setErrors({});
+    if (Object.keys(geoProblems).length) {
+      setErrors(geoProblems as Record<string, string>);
+      setProblem({ text: 'Check the address: choose it from the lists.' });
+      return;
+    }
     const body = bodyOf(v, sensitive, isNew);
     const custom = Object.fromEntries(fields.filter((f) => f.type !== 'file').map((f) => [f.key, cf[f.key] ?? null]));
     let r: ActionResult<unknown>;
@@ -192,10 +198,12 @@ export function CandidateForm({ ctx, candidate, customValues }: { ctx: CrmContex
             <p className="text-xs text-fg-subtle sm:col-span-3">Gender, date of birth and nationality are kept private and are not shown to your HR Workspace.</p>
           )}
           {text('currentLocation', 'Current location', { placeholder: 'Area, city' })}
-          {text('city', 'City')}
-          {text('state', 'State')}
-          {text('country', 'Country code', { placeholder: 'IN', hint: 'Two letters, for example IN, AE, GB' })}
-          {text('postalCode', 'Postal code')}
+          {/* Country > State > City > postal code from the predefined list (10 December 2026); the country is kept as its code. */}
+          <GeoAddressFields countryAs="code" testId="candidate-geo"
+            value={{ country: v.country ?? '', state: v.state ?? '', city: v.city ?? '', postalCode: v.postalCode ?? '' }}
+            onChange={(g) => setV((x) => ({ ...x, country: g.country, state: g.state, city: g.city, postalCode: g.postalCode }))}
+            onProblems={setGeoProblems}
+            errors={{ country: errors.country, state: errors.state, city: errors.city, postalCode: errors.postalCode }} />
           {text('address', 'Address', { wide: false })}
           {pick('contactMethod', 'Preferred contact method', CONTACT_METHODS)}
           {pick('contactTime', 'Best time to contact', CONTACT_TIMES)}

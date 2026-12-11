@@ -222,12 +222,12 @@ export interface MyProfile {
   professional: { employeeCode: string; designation: string | null; department: string | null; manager: string | null; dateOfJoining: string; workEmail: string | null; location: { name: string } | null; shift: { name: string; start: string; end: string } | null; workingDays: string[] };
   sections: {
     personal: { firstName: string; lastName: string; preferredName: string | null; dateOfBirth: string | null; gender: string | null; personalEmail: string | null; phone: string | null; nationality: string | null; maritalStatus: string | null; bloodGroup: string | null };
-    address: { current: Record<string, string> | null; permanentSameAsCurrent: boolean; permanent: Record<string, string> | null } | null;
+    address: { current: Record<string, string> | null; permanentSameAsCurrent: boolean; permanent: Record<string, string> | null; proofDocumentIds?: string[] } | null;
     emergency: { contacts: { name: string; relationship: string; phone: string; email: string | null }[] } | null;
     education: { records: { level: string; degree: string | null; institution: string; yearCompleted: number | null }[] } | null;
     employment: { records: { company: string; designation: string | null; from: string; to: string | null }[] } | null;
     skills: { skills: string[]; languages: string[]; certifications: string[] } | null;
-    bank: { hidden?: boolean; bankName?: string | null; accountNumber?: string | null; ifsc?: string | null; accountHolderName?: string | null; branchName?: string | null; accountType?: string | null } | null;
+    bank: { hidden?: boolean; bankName?: string | null; accountNumber?: string | null; ifsc?: string | null; accountHolderName?: string | null; branchName?: string | null; accountType?: string | null; proofDocumentIds?: string[] } | null;
     identity: { hidden?: boolean; aadhaar?: string | null; pan?: string | null; otherIdType?: string | null; otherIdNumber?: string | null } | null;
   };
   updates: Partial<Record<string, ProfileUpdateBrief>>;

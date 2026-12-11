@@ -78,6 +78,7 @@ import { EmployeesService } from './modules/employees/employees.service';
 import { EmployeeFiltersController, EmployeeFiltersService } from './modules/employees/employee-filters';
 import { EventsController } from './modules/events/events.controller';
 import { HealthController } from './modules/health/health.controller';
+import { GeoController } from './modules/geo/geo.controller';
 import { HrJobsService } from './modules/hr-jobs/hr-jobs.service';
 import { CandidateCrmController } from './modules/candidate-crm/crm.controller';
 import { CrmAccessService } from './modules/candidate-crm/crm-access.service';
@@ -280,6 +281,7 @@ import { StorageService } from './platform/storage/storage.service';
 
 export const CONTROLLERS = [
   HealthController,
+  GeoController,
   EventsController,
   AuthController,
   PasswordResetsController,

@@ -1,6 +1,7 @@
 'use client';
 import { CLIENT_INDUSTRIES, CLIENT_INDUSTRY_LABEL, CLIENT_SIZES, clientProfileInput } from '@crew/contracts';
-import { Field, Input, Select, Textarea } from '@crew/ui';
+import { Field, GeoAddressFields, type GeoValue, Input, Select, Textarea } from '@crew/ui';
+import { useState } from 'react';
 import type { ClientDetail } from './client-types';
 
 type Profile = Partial<ClientDetail['profile']>;
@@ -37,10 +38,7 @@ export function ProfileFields({ p, errors, masked, managers }: { p?: Profile; er
         <legend className="px-1 text-[13px] font-medium">Address</legend>
         <Field label="Address line 1" className="sm:col-span-2">{(f) => <Input {...f} name="a.line1" defaultValue={p?.address?.line1 ?? ''} maxLength={160} />}</Field>
         <Field label="Address line 2">{(f) => <Input {...f} name="a.line2" defaultValue={p?.address?.line2 ?? ''} maxLength={160} />}</Field>
-        <Field label="City">{(f) => <Input {...f} name="a.city" defaultValue={p?.address?.city ?? ''} maxLength={80} />}</Field>
-        <Field label="State or region">{(f) => <Input {...f} name="a.state" defaultValue={p?.address?.state ?? ''} maxLength={80} />}</Field>
-        <Field label="Postal code">{(f) => <Input {...f} name="a.postalCode" defaultValue={p?.address?.postalCode ?? ''} maxLength={20} />}</Field>
-        <Field label="Country" hint="2-letter code, e.g. IN" error={errors['address.country']}>{(f) => <Input {...f} name="a.country" defaultValue={p?.address?.country ?? p?.countryCode ?? ''} maxLength={2} />}</Field>
+        <ClientAddress initial={{ country: p?.address?.country ?? p?.countryCode ?? '', state: p?.address?.state ?? '', city: p?.address?.city ?? '', postalCode: p?.address?.postalCode ?? '' }} errors={errors} />
       </fieldset>
     </div>
   );
@@ -65,4 +63,22 @@ export function readProfile(form: HTMLFormElement, masked = false) {
   const parsed = clientProfileInput.safeParse(body);
   if (parsed.success) return { ok: true as const, data: parsed.data };
   return { ok: false as const, errors: Object.fromEntries(parsed.error.issues.map((i) => [i.path.join('.'), i.message])) };
+}
+
+/**
+ * Country > State > City > postal code from the predefined list (10 December 2026), sent with the form through
+ * hidden fields (a.country is the ISO code).
+ */
+function ClientAddress({ initial, errors }: { initial: GeoValue; errors: Record<string, string> }) {
+  const [v, setV] = useState<GeoValue>(initial);
+  return (
+    <>
+      <input type="hidden" name="a.country" value={v.country} />
+      <input type="hidden" name="a.state" value={v.state} />
+      <input type="hidden" name="a.city" value={v.city} />
+      <input type="hidden" name="a.postalCode" value={v.postalCode} />
+      <GeoAddressFields countryAs="code" testId="client-geo" value={v} onChange={setV}
+        errors={{ country: errors['address.country'], state: errors['address.state'], city: errors['address.city'], postalCode: errors['address.postalCode'] }} />
+    </>
+  );
 }

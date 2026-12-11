@@ -22,6 +22,8 @@ const N = (() => {
   while (new Date(`${d}T00:00:00Z`).getUTCDay() !== 1) d = plus(d, 1);
   // Late December: use the week before (still a week or more ahead) rather than one in a year without balances yet.
   if (d.slice(0, 4) !== plus(d, 4).slice(0, 4)) d = plus(d, -7) >= plus(todayUtc, 7) ? plus(d, -7) : plus(d, 7);
+  // A Monday-to-Friday leave must stay in one year (leave across 31 December is split per year).
+  while (d.slice(0, 4) !== plus(d, 4).slice(0, 4)) d = plus(d, 7);
   return d;
 })();
 

@@ -45,7 +45,7 @@ export function hireFieldValues(v: Record<string, unknown>): Record<string, unkn
   const a = (v.address ?? {}) as Record<string, unknown>;
   return {
     ...v,
-    country: a.country, state: a.state, city: a.city, address: a.line1,
+    country: a.country, state: a.state, city: a.city, postalCode: a.postalCode, address: a.line1,
     departmentId: v.departmentId || v.departmentName,
     managerEmployeeId: v.managerEmployeeId || v.managerName,
     hrManager: v.hrManagerEmployeeId || v.hrManagerName,

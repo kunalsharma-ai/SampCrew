@@ -145,7 +145,7 @@ async function consoleSwitch(admin, area, want) {
     await hr.selectOption('dialog select[name=kind]', 'warehouse');
     await hr.locator('dialog select[name=legalEntityId]').selectOption({ index: 1 });
     const tz = hr.locator('dialog input[name=timezone]'); if (await tz.count()) await tz.fill('Asia/Kolkata');
-    const cc = hr.locator('dialog [name=countryCode]'); if (await cc.count()) { const tag = await cc.evaluate((e) => e.tagName); tag === 'SELECT' ? await cc.selectOption('IN') : await cc.fill('IN'); }
+    const cc = hr.locator('dialog [name=countryCode]'); if (await cc.count()) { const tag = await cc.first().evaluate((e) => (e.type === 'hidden' ? 'HIDDEN' : e.tagName)); if (tag === 'SELECT') await cc.selectOption('IN'); else if (tag !== 'HIDDEN') await cc.fill('IN'); }
     await hr.click('dialog button[type=submit]');
     await hr.getByText(name).first().waitFor();
     await hr.click(`[aria-label="Archive ${name}"]`);

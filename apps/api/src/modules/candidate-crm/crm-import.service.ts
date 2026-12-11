@@ -7,6 +7,7 @@ import { AuditService } from '../../platform/audit/audit.service';
 import { membershipUserNames, MongoService as DatabaseService, type TenantTx } from '../../platform/database/mongo.service';
 import { parseCsv, readXlsx, toXlsx } from '../../platform/export/tabular';
 import { AppError, Errors } from '../../platform/http/errors';
+import { matchAddress } from '../geo/geo-data';
 import type { UploadedFile } from '../documents/documents.service';
 import { definitionView } from '../custom-fields/custom-fields.service';
 import { candidateName } from '../recruitment/recruitment-common';
@@ -23,6 +24,8 @@ interface Prepared {
   row: number;
   status: RowStatus;
   errors: { column: string; message: string }[];
+  /** Changes and left-out values that do not stop the row (the address checked against the country list). */
+  warnings?: { column: string; message: string }[];
   data: Doc;
   name: string;
   match?: { id: string; code: string | null; name: string; by: string; visible: boolean };
@@ -215,6 +218,19 @@ export class CrmImportService {
       if (v('gender')) d.gender = choose(pairs(GENDER_OPTIONS), v('gender')) ?? v('gender').slice(0, 20);
       if (v('dateOfBirth')) { const x = parseDate(v('dateOfBirth')); if (!x) bad('dateOfBirth', 'Use a date such as 15/04/1994 or 1994-04-15'); else d.dateOfBirth = x; }
       if (v('country')) { const x = countryOf(v('country')); if (!x) bad('country', 'Not a country we recognise'); else d.country = x; }
+      // Country, state, city and postal code from the predefined list (10 December 2026): tidied, and a part that does
+      // not match is left out with a warning; the candidate is still imported.
+      const warnings: { column: string; message: string }[] = [];
+      if (d.country || d.state || d.city || d.postalCode) {
+        const m = matchAddress({ country: d.country ?? (v('country') || null), state: d.state, city: d.city, postalCode: d.postalCode }, { countryAs: 'code' });
+        for (const ch of m.changes) warnings.push({ column: label(ch.startsWith('City') ? 'city' : 'state'), message: ch });
+        const off = new Set(m.issues.map((x) => x.field));
+        for (const x of m.issues) if (x.field !== 'country' || !v('country')) warnings.push({ column: label(x.field), message: `${x.message}: left out` });
+        for (const k of ['state', 'city', 'postalCode'] as const) {
+          if (off.has(k) || off.has('country')) delete d[k];
+          else if (m.value[k]) d[k] = m.value[k];
+        }
+      }
       if (v('languages')) d.languages = splitList(v('languages')).slice(0, 20);
       if (v('skills')) d.primarySkills = splitList(v('skills')).slice(0, 40);
       if (v('tags')) d.tags = splitList(v('tags')).slice(0, 20);
@@ -281,7 +297,7 @@ export class CrmImportService {
         if (!p.success) for (const issue of p.error.issues) errors.push({ column: String(issue.path[0] ?? ''), message: issue.message });
         else Object.assign(d, { parsed: p.data });
       }
-      out.push({ row: i + 2, status: errors.length ? 'error' : 'ready', errors, data: d, name: [d.firstName, d.lastName].filter(Boolean).join(' ') || '(no name)' });
+      out.push({ row: i + 2, status: errors.length ? 'error' : 'ready', errors, warnings, data: d, name: [d.firstName, d.lastName].filter(Boolean).join(' ') || '(no name)' });
     }
 
     // Duplicates inside the file: the second and later rows with the same email or phone.
@@ -341,11 +357,11 @@ export class CrmImportService {
       if (!['uploaded', 'checked'].includes(imp.status)) throw Errors.conflict('import_closed', `This import is ${imp.status}`);
       const prepared = await this.prepare(tx, a, imp, plan);
       const counts = this.summary(prepared);
-      const results = prepared.map((p) => ({ row: p.row, status: p.status, name: p.name, errors: p.errors, match: p.match ?? null }));
+      const results = prepared.map((p) => ({ row: p.row, status: p.status, name: p.name, errors: p.errors, warnings: p.warnings ?? [], match: p.match ?? null }));
       await tx.collection('candidate_imports').updateOne({ id }, { $set: { status: 'checked', mapping: plan.mapping, duplicate_action: plan.duplicateAction, results, counts } });
       return {
         counts,
-        problems: results.filter((r) => r.status !== 'ready').slice(0, 1000),
+        problems: results.filter((r) => r.status !== 'ready' || r.warnings.length).slice(0, 1000),
         preview: prepared.filter((p) => p.status === 'ready').slice(0, 10).map((p) => ({
           row: p.row, name: p.name, email: p.data.email ?? null, phone: p.data.phone ?? null, currentCompany: p.data.currentCompany ?? null, stage: p.data.stage ?? 'new', source: p.data.source ?? null,
         })),

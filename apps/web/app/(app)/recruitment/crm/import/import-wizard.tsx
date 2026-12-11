@@ -20,7 +20,7 @@ interface Upload {
   fields: { key: string; label: string; group: string }[]; templates: { id: string; name: string; mapping: Record<string, string | null> }[];
   mapping: { templateId: string | null; templateName: string | null; fields: Record<string, string | null> };
 }
-interface Problem { row: number; status: string; name: string | null; errors: { column: string; message: string }[]; match: { id: string; code: string | null; name: string; by: string; visible: boolean } | null }
+interface Problem { row: number; status: string; name: string | null; errors: { column: string; message: string }[]; warnings?: { column: string; message: string }[]; match: { id: string; code: string | null; name: string; by: string; visible: boolean } | null }
 interface Checked { counts: { total: number; ready: number; errors: number; duplicates: number }; problems: Problem[]; preview: { row: number; name: string; email: string | null; phone: string | null; currentCompany: string | null; stage: string; source: string | null }[] }
 interface Result { counts: Record<string, number>; problems: { row: number; status: string; name: string | null; message?: string; errors?: { column: string; message: string }[] }[] }
 
@@ -160,13 +160,14 @@ export function ImportWizard({ ctx, history }: { ctx: CrmContext; history: Impor
                       <TD className="text-[0.8125rem]">
                         {p.match && <span className="block">Same {p.match.by.replace('_', ' ')} as {p.match.visible ? <a className="text-accent hover:underline" href={`/recruitment/crm/candidates/${p.match.id}`} target="_blank" rel="noopener">{p.match.name} ({p.match.code})</a> : 'a candidate in another HR Workspace'}</span>}
                         {p.errors.map((e, i) => <span key={i} className="block text-danger">{e.column}: {e.message}</span>)}
+                        {(p.warnings ?? []).map((e, i) => <span key={`w${i}`} className="block text-warning" data-testid="crm-import-warning">{e.column}: {e.message}</span>)}
                       </TD>
                       <TD>
                         {p.status === 'duplicate' && p.match?.visible && dup === 'review' ? (
                           <Select aria-label={`What to do with row ${p.row}`} value={rowActions[String(p.row)] ?? 'skip'} onChange={(e) => setRowActions({ ...rowActions, [String(p.row)]: e.target.value as 'skip' })}>
                             <option value="skip">Skip</option><option value="update">Update existing</option><option value="create">Add as new</option>
                           </Select>
-                        ) : <span className="text-xs text-fg-muted">{p.status === 'duplicate' ? DUP_LABEL[dup] : 'Skipped'}</span>}
+                        ) : <span className="text-xs text-fg-muted">{p.status === 'duplicate' ? DUP_LABEL[dup] : p.status === 'ready' ? 'Imported' : 'Skipped'}</span>}
                       </TD>
                     </TR>
                   ))}

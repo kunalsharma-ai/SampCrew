@@ -31,6 +31,7 @@ import { contentDisposition } from '../../platform/http/content-disposition';
 import { UuidPipe, ZodPipe } from '../../platform/http/zod';
 import { LiveService } from '../../platform/notify/live.service';
 import { Doc } from '../../platform/openapi/openapi';
+import { checkAddressOrThrow } from '../geo/geo-data';
 import { PlansService } from '../platform-admin/plans.service';
 import { CommandCenterService } from './command-center.service';
 import { CompaniesService } from './companies.service';
@@ -73,6 +74,14 @@ function send(res: Response, f: TableFile) {
  * and the read-only "View as". Every route checks its permission on the server (the role row is read on each
  * request); the Console hides what a role cannot use, but never relies on that.
  */
+/** A client company's address against the country list (10 December 2026); the country stays an ISO code. */
+function withCheckedAddress<T extends { address?: z.infer<typeof clientProfileInput>['address'] }>(p: T, path: string): T {
+  const a = p.address;
+  if (!a) return p;
+  const r = checkAddressOrThrow({ country: a.country ?? null, state: a.state ?? null, city: a.city ?? null, postalCode: a.postalCode ?? null }, path, { countryAs: 'code' });
+  return { ...p, address: { ...a, country: r.country ?? null, state: r.state ?? null, city: r.city ?? null, postalCode: r.postalCode ?? null } };
+}
+
 @Controller('platform')
 export class ConsoleController {
   constructor(
@@ -143,7 +152,7 @@ export class ConsoleController {
   @Post('clients')
   @Doc({ summary: 'Create a client company with its first Super Workspace (owner invite, plan, trial)', body: createClientInput })
   createClient(@Body(new ZodPipe(createClientInput)) body: z.infer<typeof createClientInput>) {
-    return this.companies.create(body);
+    return this.companies.create({ ...body, profile: withCheckedAddress(body.profile, 'profile.address') });
   }
 
   @PlatformRealm('tenants:manage')
@@ -165,7 +174,7 @@ export class ConsoleController {
   @Put('clients/:id/profile')
   @Doc({ summary: 'Save the company profile (contact details only with users:pii)', body: clientProfileInput })
   profile(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(clientProfileInput)) body: z.infer<typeof clientProfileInput>) {
-    return this.companies.updateProfile(id, body);
+    return this.companies.updateProfile(id, withCheckedAddress(body, 'address'));
   }
 
   @PlatformRealm('tenants:manage')
