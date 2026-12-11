@@ -10,7 +10,10 @@ async function pickGeo(scope, testId, text, detail) {
   const box = wrap.locator('input[role=combobox]');
   await box.click();
   await box.fill(text);
-  let option = wrap.locator('li[role=option]').filter({ has: scope.locator(`span:text-is("${text}")`) });
+  // A `has` locator is matched inside each option, so it must start from the page: one built from a dialog
+  // (scope.locator) looks for the dialog inside the option and never matches.
+  const page = typeof scope.page === 'function' ? scope.page() : scope;
+  let option = wrap.locator('li[role=option]').filter({ has: page.locator(`span:text-is("${text}")`) });
   if (detail) option = option.filter({ hasText: detail });
   await option.first().waitFor({ timeout: 15000 });
   await option.first().click();
