@@ -49,6 +49,7 @@ import { tagSetup } from '../../org-hierarchy/role-tags';
 import type { EmployeesService } from '../../employees/employees.service';
 import type { ProfileService } from '../../employees/profile.service';
 import { freeListValue, listValue } from './lists';
+import { matchAddress } from '../../geo/geo-data';
 import { type Checked, type Doc, digits, type ImportAdapter, issue, lc, type ListNeed, type Lookups, type MappedRow, nameParts, phoneKey, sameInFile } from './types';
 
 interface Person { id: string; code: string; label: string; status: string; visible: boolean; workEmail: string | null; personalEmail: string | null; phone: string | null }
@@ -90,7 +91,7 @@ interface EmployeeLookups extends Lookups {
  */
 const FORM_TO_ROW: Record<string, readonly string[]> = {
   lastName: ['lastName'], preferredName: ['preferredName'], dateOfBirth: ['dateOfBirth'], gender: ['gender'], phone: ['phone'], officePhone: ['officePhone'],
-  workEmail: ['workEmail'], personalEmail: ['personalEmail'], country: ['country'], state: ['state'], city: ['city'], address: ['addressLine1'],
+  workEmail: ['workEmail'], personalEmail: ['personalEmail'], country: ['country'], state: ['state'], city: ['city'], postalCode: ['postalCode'], address: ['addressLine1'],
   designationId: ['designation'], employmentType: ['employmentType'], employeeCode: ['employeeCode'], grade: ['grade'], departmentId: ['department'],
   locationId: ['location'], managerEmployeeId: ['managerName', 'managerCode'], hrManager: ['hrManagerName'],
 };
@@ -427,6 +428,23 @@ export function employeeAdapter(deps: { db: DatabaseService; authz: AuthzService
       if (skills.length) profile.skills = { skills };
       if (v.addressLine1 && v.addressLine1.length > 200) { warn('addressLine1', 'The address is longer than 200 characters: the first 200 are kept'); profile.address.current.line1 = v.addressLine1.slice(0, 200); }
       if (v.postalCode && v.postalCode.length > 12) { warn('postalCode', 'The postal code is longer than 12 characters: left out'); delete profile.address.current.postalCode; }
+      // Country, state, city and PIN code from the predefined list (10 December 2026): spellings are tidied ("Bombay" is
+      // Mumbai, "Orissa" is Odisha), a missing state is filled from the city or PIN code, and what does not match is
+      // left out with a warning. The import goes ahead either way.
+      if (profile.address?.current) {
+        const cur = profile.address.current as Doc;
+        const m = matchAddress(cur, { countryAs: 'name', defaultCountry: entity?.country_code ?? null });
+        for (const ch of m.changes) warn(ch.startsWith('City') ? 'city' : ch.startsWith('Country') ? 'country' : 'state', ch);
+        const col: Record<string, string> = { country: 'country', state: 'state', city: 'city', postalCode: 'postalCode' };
+        const bad = new Set(m.issues.map((i) => i.field));
+        for (const i of m.issues) warn(col[i.field]!, `${i.message}: left out`, 'Choose it from the list on their profile');
+        for (const k of ['country', 'state', 'city', 'postalCode'] as const) {
+          // A state that is not the country's also drops the city and PIN code checked against it.
+          if (bad.has(k) || (bad.has('country') && k !== 'country')) delete cur[k];
+          else if (m.value[k]) cur[k] = m.value[k];
+        }
+        if (!Object.values(cur).some(Boolean)) delete profile.address;
+      }
 
       // Identity numbers and bank details (stored encrypted), each left out with a warning when it cannot be used.
       const pan = (v.pan ?? '').replace(/\s+/g, '').toUpperCase();

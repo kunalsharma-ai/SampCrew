@@ -1,6 +1,6 @@
 'use client';
 import { platformCreateTenantRequest } from '@crew/contracts';
-import { Field, Input, Select } from '@crew/ui';
+import { CountryPicker, Field, Input, Select } from '@crew/ui';
 import { useState } from 'react';
 
 /** The fields of a new Super Workspace: its name and address, the Super Workspace Admin, plan, seats and trial. */
@@ -16,7 +16,7 @@ export function WorkspaceFields({ errors, plans, defaults }: { errors: Record<st
         <Select {...p} name="planKey" defaultValue={plans.some((x) => x.key === 'professional') ? 'professional' : plans[0]?.key}>{plans.map((x) => <option key={x.key} value={x.key}>{x.name}</option>)}</Select>
       )}</Field>
       <Field label="Seats" required error={errors.seats}>{(p) => <Input {...p} name="seats" type="number" min={1} defaultValue={25} required />}</Field>
-      <Field label="Country" hint="2-letter code, e.g. IN" required error={errors.countryCode}>{(p) => <Input {...p} name="countryCode" defaultValue={defaults?.countryCode ?? 'IN'} maxLength={2} required />}</Field>
+      <Field label="Country" required error={errors.countryCode}>{(p) => <CountryPicker {...p} name="countryCode" defaultValue={defaults?.countryCode ?? 'IN'} required />}</Field>
       <Field label="Currency" required error={errors.currency}>{(p) => <Select {...p} name="currency" defaultValue="INR"><option>INR</option><option>USD</option></Select>}</Field>
       <Field label="Time zone" required error={errors.timezone}>{(p) => <Input {...p} name="timezone" defaultValue="Asia/Kolkata" required />}</Field>
       <Field label="Trial days" hint="0 to 90" error={errors.trialDays}>{(p) => <Input {...p} name="trialDays" type="number" min={0} max={90} defaultValue={14} />}</Field>

@@ -137,3 +137,4 @@ export * from './communication-settings';
 export * from './offer-letters';
 export * from './punch-channel';
 export * from './mobile-users';
+export * from './geo';

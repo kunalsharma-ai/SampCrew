@@ -231,8 +231,8 @@ function SensitiveCard({ e }: { e: EmployeeProfile }) {
         <Field label="Bank name">{(p) => <Input {...p} name="bankName" defaultValue={data?.bankName ?? ''} />}</Field>
         <Field label="Account number">{(p) => <Input {...p} name="bankAccount" defaultValue={data?.bankAccount ?? ''} autoComplete="off" />}</Field>
         <Field label="IFSC / sort code / routing">{(p) => <Input {...p} name="bankRouting" defaultValue={data?.bankRouting ?? ''} autoComplete="off" />}</Field>
-        <Field label="Tax ID">{(p) => <Input {...p} name="taxId" defaultValue={data?.taxId ?? ''} autoComplete="off" />}</Field>
-        <Field label="National ID">{(p) => <Input {...p} name="nationalId" defaultValue={data?.nationalId ?? ''} autoComplete="off" />}</Field>
+        <Field label="Tax ID (PAN in India)" hint="In India: 5 letters, 4 digits, 1 letter, like ABCDE1234F">{(p) => <Input {...p} name="taxId" defaultValue={data?.taxId ?? ''} autoComplete="off" />}</Field>
+        <Field label="National ID (Aadhaar in India)" hint="In India: exactly 12 digits">{(p) => <Input {...p} name="nationalId" defaultValue={data?.nationalId ?? ''} autoComplete="off" />}</Field>
       </ActionDialog>
     </Card>
   );

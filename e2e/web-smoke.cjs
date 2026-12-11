@@ -68,7 +68,7 @@ async function adminFlow() {
   await p.selectOption('dialog select[name=kind]', 'warehouse');
   await p.locator('dialog select[name=legalEntityId]').selectOption({ index: 1 });
   const tz = p.locator('dialog input[name=timezone]'); if (await tz.count()) await tz.fill('Asia/Kolkata');
-  const cc = p.locator('dialog [name=countryCode]'); if (await cc.count()) { const tag = await cc.evaluate((e) => e.tagName); tag === 'SELECT' ? await cc.selectOption('IN') : await cc.fill('IN'); }
+  const cc = p.locator('dialog [name=countryCode]'); if (await cc.count()) { const tag = await cc.first().evaluate((e) => (e.type === 'hidden' ? 'HIDDEN' : e.tagName)); if (tag === 'SELECT') await cc.selectOption('IN'); else if (tag !== 'HIDDEN') await cc.fill('IN'); }
   await p.click('dialog button[type=submit]');
   await p.waitForSelector('text=Smoke Test Depot', { timeout: 8000 });
   await p.click('[aria-label="Edit Smoke Test Depot"]');

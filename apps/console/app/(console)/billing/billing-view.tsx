@@ -1,6 +1,6 @@
 'use client';
-import { BILLING_CURRENCIES, FEATURES, GATEWAY_CHOICES, GST_STATES, type BillingSettingsInput } from '@crew/contracts';
-import { Alert, Badge, Button, Card, CardBody, CardHeader, Checkbox, Dialog, EmptyState, Field, Input, Select, Switch, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
+import { BILLING_CURRENCIES, FEATURES, GATEWAY_CHOICES, type BillingSettingsInput } from '@crew/contracts';
+import { Alert, Badge, Button, Card, CardBody, CardHeader, Checkbox, Dialog, EmptyState, Field, GstAddressFields, Input, Select, Switch, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -334,19 +334,11 @@ export function SettingsPanel({ settings, canManage }: { settings: BillingSettin
           <Field label="Billing email" required error={errors['seller.email']}>{(p) => <Input {...p} type="email" value={v.seller.email} disabled={dis} onChange={seller('email')} />}</Field>
           <Field label="Address" required error={errors['seller.addressLine1']}>{(p) => <Input {...p} value={v.seller.addressLine1} disabled={dis} onChange={seller('addressLine1')} />}</Field>
           <Field label="Address line 2">{(p) => <Input {...p} value={v.seller.addressLine2 ?? ''} disabled={dis} onChange={seller('addressLine2')} />}</Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="City" required error={errors['seller.city']}>{(p) => <Input {...p} value={v.seller.city} disabled={dis} onChange={seller('city')} />}</Field>
-            <Field label="Postal code" required error={errors['seller.postalCode']}>{(p) => <Input {...p} value={v.seller.postalCode} disabled={dis} onChange={seller('postalCode')} />}</Field>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Country" required error={errors['seller.countryCode']}>{(p) => <Input {...p} value={v.seller.countryCode} maxLength={2} disabled={dis} onChange={(e) => setV({ ...v, seller: { ...v.seller, countryCode: e.target.value.toUpperCase() } })} />}</Field>
-            <Field label="State" error={errors['seller.stateCode']}>{(p) => (
-              <Select {...p} value={v.seller.stateCode ?? ''} disabled={dis} onChange={seller('stateCode')}>
-                <option value="">None</option>
-                {Object.entries(GST_STATES).sort((a, b) => a[1].localeCompare(b[1])).map(([c, n]) => <option key={c} value={c}>{n} ({c})</option>)}
-              </Select>
-            )}</Field>
-          </div>
+          {/* Country, state (GST code in India), city and PIN code from the predefined list (10 December 2026). */}
+          <GstAddressFields testId="seller-geo" disabled={dis}
+            value={{ countryCode: v.seller.countryCode, stateCode: v.seller.stateCode ?? '', city: v.seller.city, postalCode: v.seller.postalCode }}
+            errors={{ countryCode: errors['seller.countryCode'], stateCode: errors['seller.stateCode'], city: errors['seller.city'], postalCode: errors['seller.postalCode'] }}
+            onChange={(g) => setV((x) => ({ ...x, seller: { ...x.seller, ...g } }))} />
           <Field label="GSTIN" error={errors['seller.gstin']}>{(p) => <Input {...p} className="font-mono uppercase" maxLength={15} value={v.seller.gstin ?? ''} disabled={dis} onChange={seller('gstin')} data-testid="seller-gstin" />}</Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="PAN" error={errors['seller.pan']}>{(p) => <Input {...p} className="font-mono uppercase" maxLength={10} value={v.seller.pan ?? ''} disabled={dis} onChange={seller('pan')} />}</Field>

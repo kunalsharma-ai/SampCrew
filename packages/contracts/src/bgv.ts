@@ -39,9 +39,10 @@ export const BGV_CHECK_FIELDS: Record<BgvCheckType, { key: string; label: string
   ],
   address: [
     { key: 'address', label: 'Address', type: 'textarea' },
+    { key: 'country', label: 'Country' },
+    { key: 'state', label: 'State' },
     { key: 'city', label: 'City' },
     { key: 'postalCode', label: 'Postal code' },
-    { key: 'country', label: 'Country' },
     { key: 'residingSince', label: 'Living there since', type: 'date' },
   ],
   education: [
