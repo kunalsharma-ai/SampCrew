@@ -12,3 +12,6 @@
 !.env.example
 *.png
 backups
+# Server-only deploy folder (gitignored): Mongo/Redis data, server .env, backups.
+# Nothing in the image needs it, and the database data folder is not readable by the builder.
+infra/deploy/
