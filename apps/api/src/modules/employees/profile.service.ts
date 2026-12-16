@@ -27,7 +27,13 @@ import type { z } from 'zod';
 import { AuditService } from '../../platform/audit/audit.service';
 import { decryptField, encryptField } from '../../platform/auth/crypto';
 import { AuthzService } from '../../platform/authz/authz.service';
-import { grantCovers, grantsFor, type Subject } from '../../platform/authz/policy';
+import { grantCovers, grantsFor, holdsForSelf, type Subject } from '../../platform/authz/policy';
+
+/** What a person sees when the Super Workspace switched their own profile off (issue #173). */
+const OWN_OFF = {
+  view: 'Your own profile is switched off for Employee Workspaces (Workspace Permissions > Personal Dashboard and Profile > View own profile). Ask your HR team.',
+  edit: 'Changing your own profile is switched off for Employee Workspaces (Workspace Permissions > Personal Dashboard and Profile > Edit own profile). Ask your HR team.',
+};
 import { APP_CONFIG, type AppConfig } from '../../platform/config/config';
 import { requestContext } from '../../platform/context/request-context';
 import { MongoService as DatabaseService, membershipUserNames, type TenantTx } from '../../platform/database/mongo.service';
@@ -424,7 +430,9 @@ export class ProfileService implements OnModuleInit {
       const e = await this.employee(tx, employeeId);
       const self = s.employeeId === e.id;
       if (!self) await this.authz.require('employees:read', attrsOf(e), tx);
-      const seeSensitive = self || covers(s, 'employees:sensitive:read', e);
+      // Issue #173: "View own profile" and "View own bank, tax and ID details" switched off really take them away.
+      else if (!holdsForSelf(s, 'employees:read')) throw Errors.forbiddenCode('own_profile_off', OWN_OFF.view);
+      const seeSensitive = self ? holdsForSelf(s, 'employees:sensitive:read') : covers(s, 'employees:sensitive:read', e);
       const p = (await tx.collection('employee_profiles').findOne({ employee_id: e.id })) ?? {};
       const sens = (await tx.collection('employee_sensitive').findOne({ employee_id: e.id })) ?? {};
 
@@ -525,7 +533,8 @@ export class ProfileService implements OnModuleInit {
         openUpdate: open ? await this.view(tx, open, s) : null,
         lastUpdate: last && (!open || new Date(last.created_at).getTime() > new Date(open.created_at).getTime()) ? await this.view(tx, last, s) : null,
         can: {
-          submit: self,
+          // Issue #173: "Edit own profile" off hides every Update button on the person's own profile.
+          submit: self && holdsForSelf(s, 'employees:update'),
           editDirect: !self && covers(s, 'employees:update', e),
           editSensitive: !self && covers(s, 'employees:update', e) && covers(s, 'employees:sensitive:read', e),
           seeSensitive,
@@ -541,9 +550,11 @@ export class ProfileService implements OnModuleInit {
   }
 
   /** The caller's own employee record, for draft and submit (only the employee changes their profile this way). */
-  private async me(tx: TenantTx) {
+  private async me(tx: TenantTx, edit = false) {
     const s = await this.authz.subject(tx);
     if (!s.employeeId) throw Errors.notFound('Employee record');
+    // Issue #173: "Edit own profile" switched off stops profile changes, not only the button.
+    if (edit && !holdsForSelf(s, 'employees:update')) throw Errors.forbiddenCode('own_profile_edit_off', OWN_OFF.edit);
     return { s, e: await this.employee(tx, s.employeeId) };
   }
 
@@ -563,6 +574,7 @@ export class ProfileService implements OnModuleInit {
       const s = await this.authz.subject(tx);
       const e = await this.employee(tx, employeeId);
       if (s.employeeId !== e.id) throw Errors.forbidden('Only the employee submits a profile update. HR changes the profile directly.');
+      if (!holdsForSelf(s, 'employees:update')) throw Errors.forbiddenCode('own_profile_edit_off', OWN_OFF.edit);
       const { data, changes } = await this.sectionChanges(tx, e, input.section, input.data);
       if (!changes.length) throw Errors.badRequest('no_changes', 'Nothing has changed in this section');
       const id = await this.sendToHr(tx, e, { [input.section]: data }, changes, null, input.note?.trim() || null);
@@ -639,7 +651,7 @@ export class ProfileService implements OnModuleInit {
   /** The employee keeps a section's new values in their draft. Nothing goes to HR until they press Submit. */
   async saveDraftSection(section: ProfileSection, raw: unknown) {
     return this.db.tenant(async (tx) => {
-      const { e } = await this.me(tx);
+      const { e } = await this.me(tx, true);
       const { data, changes } = await this.sectionChanges(tx, e, section, raw);
       const draft = await this.draftRow(tx, e);
       const all = this.dataOf(draft);
@@ -691,7 +703,7 @@ export class ProfileService implements OnModuleInit {
     await this.storage.put(key, file.buffer, { upload: true });
     let old: string | null = null;
     const out = await this.db.tenant(async (tx) => {
-      const { e } = await this.me(tx);
+      const { e } = await this.me(tx, true);
       const draft = await this.draftRow(tx, e);
       old = (draft.photo?.key as string | undefined) ?? null;
       const change: Change = { id: PROFILE_PHOTO_CHANGE, section: 'photo', field: 'photo', label: 'Profile photo', old: e.photo_key ? 'Current photo' : null, new: 'New photo', kind: 'photo' };
@@ -711,7 +723,7 @@ export class ProfileService implements OnModuleInit {
    */
   async submitDraft(input: z.infer<typeof profileDraftSubmitInput>) {
     return this.db.tenant(async (tx) => {
-      const { s, e } = await this.me(tx);
+      const { s, e } = await this.me(tx, true);
       const draft = await tx.collection('profile_change_requests').findOne({ employee_id: e.id, status: 'draft' });
       if (!draft || !this.sectionsOf(draft).length) throw Errors.badRequest('no_changes', 'You have no changes to send. Update a section first.');
       const data: Partial<Record<ProfileSection, Doc>> = {};

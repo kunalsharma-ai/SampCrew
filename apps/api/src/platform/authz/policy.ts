@@ -102,6 +102,15 @@ export function grantsFor(subject: Subject, permission: string): Grant[] {
   return subject.grants.filter((g) => g.permission === permission);
 }
 
+/**
+ * Own-record switches (issue #173): a person's own profile, documents and the like skip the scope check (it is their
+ * own record), but the permission must still be held at all. Switched off in Workspace Permissions it is taken out of
+ * the grants, so this is false and the own-record page is refused like any other. No two-step check: it is their own.
+ */
+export function holdsForSelf(subject: Subject, permission: string): boolean {
+  return grantsFor(subject, permission).length > 0;
+}
+
 /** Does the subject hold the permission at all (any scope)? Used for route-level checks. */
 export function hasPermission(subject: Subject, permission: string): Decision {
   const grants = grantsFor(subject, permission);
