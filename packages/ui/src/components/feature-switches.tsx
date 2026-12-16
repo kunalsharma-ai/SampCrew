@@ -48,7 +48,7 @@ const INDICATOR: Record<SwitchIndicator, { label: string; tone: Tone }> = {
 };
 const RESTRICTED_BY: Record<string, string> = {
   console: 'Switched off by SAMPLEDGE',
-  plan: 'Not in the plan',
+  plan: 'This feature is not available in your current plan. Please upgrade your plan to access this feature.',
   company: 'Switched off for the whole company',
   super: 'Switched off by the Super Workspace',
   hr_workspace: 'Its module or page is switched off here',
@@ -61,7 +61,9 @@ const AUDIENCE: Record<string, string> = { employee: 'Employees', hr: 'HR', admi
 export function IndicatorBadge({ cell }: { cell: SwitchCell }) {
   const i = INDICATOR[cell.indicator];
   const why = cell.indicator === 'restricted' ? RESTRICTED_BY[cell.restrictedBy ?? ''] : cell.indicator === 'inactive' ? SET_BY[cell.setBy ?? ''] : undefined;
-  return <Badge tone={i.tone} className="cursor-default" dot><span title={why}>{i.label}</span></Badge>;
+  // Issue #173: a module outside the plan says so plainly, with the upgrade hint on hover.
+  const label = cell.indicator === 'restricted' && cell.restrictedBy === 'plan' ? 'Not in your plan' : i.label;
+  return <Badge tone={i.tone} className="cursor-default" dot><span title={why} data-restricted-by={cell.restrictedBy}>{label}</span></Badge>;
 }
 
 /**

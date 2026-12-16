@@ -105,7 +105,9 @@ function Features({ rows, rev }: { rows: FeatureLevelRow[]; rev: number }) {
     if (res.ok && res.data) setList(res.data.items);
     setFlash({ tone: res.ok ? 'success' : 'danger', text: res.ok ? `${changes.length} switches ${changes[0]!.on ? 'on' : 'off'}: ${res.message}` : res.message });
   });
-  const board = list.map((r) => ({ key: r.key, name: r.name, module: r.module, parent: r.parent, kind: isFeatureAction(r.key) ? 'action' as const : 'page' as const, audience: r.audience, cells: { company: r.company, hr: r.hr, employee: r.employee } }));
+  // Issue #173: what the plan has first; modules outside the plan (locked, "Not in your plan") after them.
+  const outside = (r: FeatureLevelRow) => r.company.indicator === 'restricted' && r.company.restrictedBy === 'plan';
+  const board = [...list.filter((r) => !outside(r)), ...list.filter(outside)].map((r) => ({ key: r.key, name: r.name, module: r.module, parent: r.parent, kind: isFeatureAction(r.key) ? 'action' as const : 'page' as const, audience: r.audience, cells: { company: r.company, hr: r.hr, employee: r.employee } }));
   return (
     <Card>
       <CardHeader

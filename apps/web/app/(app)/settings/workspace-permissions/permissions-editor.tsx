@@ -28,7 +28,8 @@ export function PermissionsEditor({ view, canEdit, embedded = false, opens = {} 
   const [notice, setNotice] = useState<{ tone: 'success' | 'danger' | 'info'; text: string } | null>(null);
   const initial = useMemo(() => Object.fromEntries(view.categories.flatMap((c) => c.items.map((i) => [i.key, i.on]))), [view]);
   const [on, setOn] = useState<Record<string, boolean>>(initial);
-  const [template, setTemplate] = useState<string | undefined>(undefined);
+  // The template last saved stays chosen after Save Changes (issue #173: the dropdown looked as if nothing happened).
+  const [template, setTemplate] = useState<string | undefined>(view.template ?? undefined);
   const [open, setOpen] = useState<Set<string>>(() => new Set(view.categories.slice(0, 2).map((c) => c.key)));
   const [q, setQ] = useState('');
   // A delete area the Console Admin has not allowed the company stays off (the API would refuse it anyway).
@@ -172,7 +173,7 @@ export function PermissionsEditor({ view, canEdit, embedded = false, opens = {} 
               <Button size="sm" variant="ghost" disabled={pending} onClick={() => saveTemplate(false)} data-testid="perm-save-template">Save as {view.level === 'hr' ? 'Default HR' : 'Default Employee'} template</Button>
               <Button size="sm" variant="ghost" disabled={pending} onClick={() => { if (confirm('Reset the default template to the SampCrew defaults? Existing workspaces keep their switches.')) saveTemplate(true); }}>Reset template</Button>
               <Button size="sm" variant="secondary" disabled={pending} onClick={() => { applyTemplate(defaultKey); }} data-testid="perm-reset">Reset to Default</Button>
-              <Button size="sm" disabled={!dirty && !template} loading={pending} onClick={save} data-testid="perm-save">Save Changes</Button>
+              <Button size="sm" disabled={!dirty && template === (view.template ?? undefined)} loading={pending} onClick={save} data-testid="perm-save">Save Changes</Button>
             </span>
           </div>
         </div>
