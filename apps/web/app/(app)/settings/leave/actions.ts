@@ -4,6 +4,7 @@ import { act, api } from '@/lib/api';
 
 const done = <T,>(r: T) => {
   revalidatePath('/settings/leave');
+  revalidatePath('/holidays');
   return r;
 };
 

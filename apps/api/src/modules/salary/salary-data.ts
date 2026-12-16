@@ -145,7 +145,7 @@ export async function personMonth(tx: TenantTx, e: Doc, month: string, policy: {
 
   // Day types: attendance days (which already know the work schedule, rosters and holidays), else the holiday calendar.
   // Issue #156: with the HR Workspace, so the weekly off set on the Weekly off tab decides over the calendar's weekdays.
-  const cal = await calendarFor(tx, e.current_legal_entity_id ?? null, e.current_location_id ?? null, e.hr_workspace_id ?? null);
+  const cal = await calendarFor(tx, e.current_legal_entity_id ?? null, e.current_location_id ?? null, e.hr_workspace_id ?? null, e.id);
   const rows = new Map((await tx.collection('attendance_days').find({ employee_id: e.id, work_date: { $gte: start, $lte: end } })).map((d) => [d.work_date as string, d]));
   const dayType = (d: string): 'working' | 'weekly_off' | 'holiday' => {
     const r = rows.get(d);

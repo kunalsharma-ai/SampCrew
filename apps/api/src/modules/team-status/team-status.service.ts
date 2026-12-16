@@ -10,6 +10,7 @@ import { AttendanceService } from '../attendance/attendance.service';
 import { memberIdentities } from '../communication/identity';
 import { legalName } from '../employees/employee-view';
 import { roleTagsFor } from '../org-hierarchy/role-tags';
+import { loadScheduleRules, personSchedule } from '../attendance/work-schedule-rules';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Doc = Record<string, any>;
@@ -83,7 +84,7 @@ export class TeamStatusService {
       }
       const docs = await tx.collection('employees').find({ $and: [scope, ...employed] }, {
         limit: MAX_PEOPLE, sort: { first_name: 1, last_name: 1 },
-        projection: { first_name: 1, last_name: 1, preferred_name: 1, employee_code: 1, current_department_id: 1, current_designation_id: 1, membership_id: 1, photo_updated_at: 1, role_tags: 1, date_of_joining: 1, last_working_day: 1, current_location_id: 1, current_legal_entity_id: 1, status: 1 },
+        projection: { first_name: 1, last_name: 1, preferred_name: 1, employee_code: 1, current_department_id: 1, current_designation_id: 1, membership_id: 1, photo_updated_at: 1, role_tags: 1, date_of_joining: 1, last_working_day: 1, current_location_id: 1, current_legal_entity_id: 1, hr_workspace_id: 1, status: 1 },
       });
       // Each person's workspace level (Super, HR or Employee Workspace), for the Super Workspace's Workspaces view.
       const identities = await memberIdentities(tx, docs.map((e) => e.membership_id));
@@ -130,7 +131,7 @@ export class TeamStatusService {
         leaveOf.set(l.employee_id, { part, name: (t?.name as string | undefined) ?? null, code: (t?.code as string | undefined) ?? null, color: (t?.color as string | undefined) ?? null });
       }
       const wfh = new Set((ids.length ? await tx.collection('staff_requests').find({ employee_id: { $in: ids }, kind: 'wfh', status: 'approved', start_date: { $lte: today }, end_date: { $gte: today } }, { projection: { employee_id: 1 } }) : []).map((r) => r.employee_id as string));
-      const holiday = await tx.collection('holidays').findOne({ holiday_date: today, is_optional: false }, { projection: { name: 1 } });
+      const holidayOf = await holidaysToday(tx, people, today);
       const tags = await roleTagsFor(tx, people.map((e) => e.id));
       const designations = new Map((await tx.collection('designations').find({ id: { $in: [...new Set(people.map((e) => e.current_designation_id).filter(Boolean))] } }, { projection: { name: 1 } })).map((d) => [d.id as string, d.name as string]));
 
@@ -144,7 +145,7 @@ export class TeamStatusService {
         const day = days.get(e.id);
         const leave = leaveOf.get(e.id) ?? (day?.leave_part ? { part: day.leave_part, name: null, code: null, color: null } : null);
         const r = teamMemberStatus({
-          now, nowMinutes, dayType: (day?.day_type as 'working' | 'weekly_off' | 'holiday' | undefined) ?? 'working', holidayName: (holiday?.name as string | undefined) ?? null,
+          now, nowMinutes, dayType: (day?.day_type as 'working' | 'weekly_off' | 'holiday' | undefined) ?? holidayOf(e).dayType ?? 'working', holidayName: holidayOf(e).name,
           leave: leave?.part ?? null, leaveTypeName: leave?.name ?? null,
           wfh: wfh.has(e.id) || day?.schedule_kind === 'wfh',
           shift: day?.shift_template_id && shifts.has(day.shift_template_id) ? shifts.get(day.shift_template_id)! : null,
@@ -247,3 +248,32 @@ function clockOf(ms: number, tz: string): string {
 }
 
 export const TEAM_STATUS_KEYS = TEAM_STATUSES;
+
+/**
+ * Issue #174 (16 December 2026): today's holiday for each person, as attendance and leave read it. A day marked on the
+ * Holiday calendar page decides first (a holiday there gives its reason as the name, a working day there is no
+ * holiday); else the person's own holiday list (their location's, else their legal entity's, else the default).
+ */
+async function holidaysToday(tx: TenantTx, people: readonly Doc[], today: string) {
+  const rules = await loadScheduleRules(tx, today, today);
+  const listed = await tx.collection('holidays').find({ holiday_date: today, is_optional: false }, { projection: { calendar_id: 1, name: 1 } });
+  const calendars = listed.length ? await tx.collection('holiday_calendars').find({}, { projection: { location_id: 1, legal_entity_id: 1, is_default: 1 } }) : [];
+  const nameOn = new Map(listed.map((h) => [h.calendar_id as string, h.name as string]));
+  const listOf = (e: Doc) => (e.current_location_id ? calendars.find((c) => c.location_id === e.current_location_id) : undefined)
+    ?? (e.current_legal_entity_id ? calendars.find((c) => !c.location_id && c.legal_entity_id === e.current_legal_entity_id) : undefined)
+    ?? calendars.find((c) => c.is_default);
+  const memo = new Map<string, { dayType: 'holiday' | 'weekly_off' | undefined; name: string | null }>();
+  return (e: Doc) => {
+    const id = e.id as string;
+    const hit = memo.get(id);
+    if (hit) return hit;
+    const mark = rules.length ? personSchedule(rules, { id, hrWorkspaceId: (e.hr_workspace_id as string | null) ?? null })(today) : null;
+    const listName = (() => { const c = listOf(e); return c ? nameOn.get(c.id as string) ?? null : null; })();
+    const out = mark?.day_type === 'holiday' ? { dayType: 'holiday' as const, name: mark.reason || listName }
+      : mark?.day_type === 'weekly_off' ? { dayType: 'weekly_off' as const, name: null }
+      : mark && (mark.day_type === 'working' || mark.day_type === 'wfh') ? { dayType: undefined, name: null }
+      : { dayType: listName ? 'holiday' as const : undefined, name: listName };
+    memo.set(id, out);
+    return out;
+  };
+}

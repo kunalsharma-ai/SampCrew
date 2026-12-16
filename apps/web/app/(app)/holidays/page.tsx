@@ -5,6 +5,9 @@ import type { Metadata } from 'next';
 import Link from '@/components/app-link';
 import { PersonWeeklyOffCard } from '@/components/person-weekly-off';
 import { loadOptional } from '@/lib/api';
+import { can } from '@/lib/nav';
+import type { HolidayCalendar as HolidayList, LegalEntity, Location, Me } from '@/lib/types';
+import { LeaveSettingsView as HolidayListsView } from '../settings/leave/leave-settings-view';
 import { WeeklyOffView, type WeeklyOffData } from '../attendance/weekly-off/weekly-off-view';
 import { HolidayCalendar } from './holiday-calendar';
 import { WeeklyOffPeople } from './weekly-off-people';
@@ -22,8 +25,15 @@ export const metadata: Metadata = { title: 'Holiday calendar' };
  */
 export default async function HolidaysPage({ searchParams }: { searchParams: Promise<{ year?: string; date?: string; tab?: string }> }) {
   const sp = await searchParams;
-  const tab = sp.tab === 'weekly-off' ? 'weekly-off' : 'calendar';
+  // Holiday lists (issue #174 item 2, 16 December 2026, Kunal): the per-location and per-legal-entity holiday lists that
+  // were on Holidays and leave rules, now here so holidays are set up in one place. Same lists, same API.
+  const me = await loadOptional<Me>('/me');
+  const managesLists = !!me && can(me, 'leave:allocate') && me.features.includes('leave');
+  const tab = sp.tab === 'weekly-off' ? 'weekly-off' : sp.tab === 'lists' && managesLists ? 'lists' : 'calendar';
   const year = sp.year && /^\d{4}$/.test(sp.year) ? Number(sp.year) : undefined;
+  const [lists, entities, locations] = tab === 'lists'
+    ? await Promise.all([loadOptional<HolidayList[]>('/leave/calendars'), loadOptional<LegalEntity[]>('/org/legal-entities'), loadOptional<Location[]>('/org/locations')])
+    : [null, null, null];
   const [view, weekly, mine] = await Promise.all([
     tab === 'calendar' ? loadOptional<HolidayCalendarView>(`/holiday-calendar${year ? `?year=${year}` : ''}`) : null,
     tab === 'weekly-off' ? loadOptional<WeeklyOffData & { exceptions: PersonWeeklyOffView[] }>('/attendance/weekly-off?people=1') : null,
@@ -32,11 +42,13 @@ export default async function HolidaysPage({ searchParams }: { searchParams: Pro
   const y = view?.year ?? year ?? new Date().getUTCFullYear();
   // Who manages weekly offs: the Super Workspace, and HR Workspaces (even while the Super Workspace has stopped them).
   const manages = !!weekly && (weekly.canEditCompany || weekly.hrWorkspaces.some((g) => g.canEdit) || !!weekly.hrBlocked);
-  const tabs = [{ key: 'calendar', label: 'Holiday calendar', href: `/holidays${year ? `?year=${year}` : ''}` }, { key: 'weekly-off', label: 'Weekly off', href: '/holidays?tab=weekly-off' }];
+  const tabs = [{ key: 'calendar', label: 'Holiday calendar', href: `/holidays${year ? `?year=${year}` : ''}` }, { key: 'weekly-off', label: 'Weekly off', href: '/holidays?tab=weekly-off' }, ...(managesLists ? [{ key: 'lists', label: 'Holiday lists', href: '/holidays?tab=lists' }] : [])];
   return (
     <>
-      <PageHeader title={tab === 'weekly-off' ? 'Weekly off' : 'Holiday calendar'} eyebrow={tab === 'weekly-off' ? 'Holiday calendar' : String(y)}
-        description={tab === 'weekly-off'
+      <PageHeader title={tab === 'weekly-off' ? 'Weekly off' : tab === 'lists' ? 'Holiday lists' : 'Holiday calendar'} eyebrow={tab === 'calendar' ? String(y) : 'Holiday calendar'}
+        description={tab === 'lists'
+          ? 'Holiday lists by legal entity or location, with optional holidays. A person gets their location’s list, else their legal entity’s, else the default. Days marked on the calendar tab win over these lists.'
+          : tab === 'weekly-off'
           ? (manages ? 'The days off every week. The company weekly off applies to everyone, an HR Workspace can have its own for its people, and one person can have their own from their profile. Every attendance calendar, the leave count and payroll follow it.' : 'Your days off every week, set by HR. Attendance marks them as weekly off (WO) by itself.')
           : 'Every festival, holiday, company event and weekend of the year. Everyone in the company sees the same calendar.'}
         actions={tab === 'calendar' ? (
@@ -53,6 +65,7 @@ export default async function HolidaysPage({ searchParams }: { searchParams: Pro
         ))}
       </nav>
       {tab === 'calendar' && (view ? <HolidayCalendar key={y} view={view} focusDate={sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : null} /> : <Alert tone="danger" title="The holiday calendar could not be loaded">Try again in a moment.</Alert>)}
+      {tab === 'lists' && (lists ? <HolidayListsView calendars={lists} entities={entities ?? []} locations={locations ?? []} /> : <Alert tone="danger" title="The holiday lists could not be loaded">Try again in a moment.</Alert>)}
       {tab === 'weekly-off' && (
         <div className="grid gap-6">
           {mine && <div className="max-w-xl"><PersonWeeklyOffCard view={mine} self /></div>}
