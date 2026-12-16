@@ -171,7 +171,12 @@ const istToday = () => istNow().toISOString().slice(0, 10);
       await shot(neha, '02-compoff-reminder');
       await neha.getByTestId('compoff-reminder-apply').click();
       await neha.locator('dialog[open]').getByText(/sent for approval/).waitFor({ timeout: 15000 });
-      await comp.waitFor({ state: 'hidden', timeout: 10000 });
+      await neha.locator(`[data-testid=compoff-reminder][data-date="${sunday}"]`).waitFor({ state: 'hidden', timeout: 10000 });
+      // Another worked day off may follow (see the reload check below): put it aside with "Not now", as a person would.
+      if (await comp.isVisible().catch(() => false)) {
+        await neha.getByTestId('compoff-reminder-later').click();
+        await comp.waitFor({ state: 'hidden', timeout: 10000 });
+      }
       const mine = await must(nehaT, 'GET', '/leave/comp-off');
       expect(mine.some((c) => c.workDate === sunday && c.status === 'pending'), `the comp-off request was not saved: ${JSON.stringify(mine)}`);
       ok(`the dashboard offers comp-off for Sunday ${sunday}; sending it puts a request in for approval`);
@@ -184,7 +189,11 @@ const istToday = () => istNow().toISOString().slice(0, 10);
     await neha.getByTestId('home-header').or(neha.locator('main')).first().waitFor();
     await neha.waitForTimeout(1500);
     expect(!(await neha.getByTestId('checkin-reminder').isVisible().catch(() => false)), 'the snoozed check-in reminder came back at once');
-    expect(!(await neha.getByTestId('compoff-reminder').isVisible().catch(() => false)), 'comp-off was offered again for a day already asked for');
+    // Only the day she asked for must not come back. Another worked day off may still be offered: run in the evening,
+    // her "Just started" timing makes a real Monday-morning demo check-in belong to the Sunday before (CI, 16 Dec 2026).
+    const again = neha.getByTestId('compoff-reminder');
+    const againDate = (await again.isVisible().catch(() => false)) ? await again.getAttribute('data-date') : null;
+    expect(againDate !== sunday, 'comp-off was offered again for a day already asked for');
     ok('after a reload nothing pops up again: the reminder is snoozed and the Sunday is asked for');
 
     // "Check in now" from the pop-up.
