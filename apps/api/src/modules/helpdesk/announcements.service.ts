@@ -10,6 +10,7 @@ import { APP_CONFIG, type AppConfig } from '../../platform/config/config';
 import { MongoService as DatabaseService, type TenantTx, usersTable } from '../../platform/database/mongo.service';
 import { Errors } from '../../platform/http/errors';
 import { NotificationService } from '../../platform/notify/notification.service';
+import { membersWithPart } from '../../platform/entitlements/entitlements.service';
 import { StorageService } from '../../platform/storage/storage.service';
 import { describeAudience, resolveAudience } from '../communication/audience';
 import { postEmail } from './announcement-email';
@@ -223,7 +224,10 @@ export class AnnouncementsService implements OnApplicationBootstrap, OnModuleDes
   }
 
   /** Tells the audience: a notification (priority from the announcement) and a live refresh of open feeds. */
-  private async announce(tx: TenantTx, a: Doc, audience: string[], updated = false) {
+  private async announce(tx: TenantTx, a: Doc, everyone: string[], updated = false) {
+    // Issue #174: only people who can open Announcements hear about one (switched off for them = no notice, no email).
+    const audience = await membersWithPart(tx, everyone, 'announcements.read', 'announcements:read');
+    if (!audience.length) return;
     const prefix = updated ? 'Updated' : a.priority === 'urgent' ? 'Urgent' : null;
     const ask = a.requires_ack ? 'Please read and acknowledge: ' : '';
     await this.notifications.notify(tx, {
@@ -643,7 +647,7 @@ export class AnnouncementsService implements OnApplicationBootstrap, OnModuleDes
       await this.authz.require('announcements:manage', undefined, tx);
       const a = await tx.collection('announcements').findOne({ id, status: 'published', deleted_at: null });
       if (!a) throw Errors.conflict('not_published', 'Only published announcements can be emailed');
-      const emailed = await this.emailPost(tx, a, await this.audience(tx, a));
+      const emailed = await this.emailPost(tx, a, await membersWithPart(tx, await this.audience(tx, a), 'announcements.read', 'announcements:read'));
       return { emailed };
     });
   }

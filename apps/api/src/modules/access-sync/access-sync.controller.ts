@@ -1,10 +1,10 @@
 import { Controller, Get, Param, Post, Query } from '@nestjs/common';
-import { accessSyncQuery, type AccessSyncQuery, type EffectiveAccessView } from '@crew/contracts';
+import { accessSyncQuery, FEATURE_PARTS, type AccessSyncQuery, type EffectiveAccessView } from '@crew/contracts';
 import { AuthzService } from '../../platform/authz/authz.service';
 import { PlatformRealm, RequirePermission } from '../../platform/authz/decorators';
 import { hasPermission } from '../../platform/authz/policy';
 import { MongoService as DatabaseService } from '../../platform/database/mongo.service';
-import { loadEntitlements, workLevelOf } from '../../platform/entitlements/entitlements.service';
+import { levelReach, loadEntitlements, workLevelOf } from '../../platform/entitlements/entitlements.service';
 import { requestContext } from '../../platform/context/request-context';
 import { Errors } from '../../platform/http/errors';
 import { UuidPipe, ZodPipe } from '../../platform/http/zod';
@@ -37,6 +37,14 @@ export class AccessSyncController {
       const version = ((await tx.collection('access_versions').findOne({}))?.version as number | undefined) ?? 0;
       return { version, level, features: [...e.features].sort(), blocked: e.blocked, limits: e.limits };
     });
+  }
+
+  @Get('level-reach')
+  @Doc({ summary: 'Issue #174: whether a page reaches the Employee Workspace and HR Workspace levels, and where it is switched off if not' })
+  levelReach(@Query('part') part: string, @Query('permission') permission?: string) {
+    if (!FEATURE_PARTS.some((p) => p.key === part)) throw Errors.validation('Unknown page');
+    if (permission !== undefined && !/^[a-z_]+(:[a-z_]+)+$/.test(permission)) throw Errors.validation('Unknown permission');
+    return this.db.tenant((tx) => levelReach(tx, part, permission));
   }
 
   @Get('sync')

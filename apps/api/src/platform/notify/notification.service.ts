@@ -1,10 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  categoryOfKind, inQuietHours, kindNeedsAction, resolveNotificationPreferences, type NotificationCategory, type QuietHours, type NotificationPriority, type NotificationView,
+  categoryOfKind, inQuietHours, partForWebPath, kindNeedsAction, resolveNotificationPreferences, type NotificationCategory, type QuietHours, type NotificationPriority, type NotificationView,
 } from '@crew/contracts';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import { requestContext } from '../context/request-context';
 import { type AnyTx, type PlatformTx, type TenantTx, usersTable } from '../database/mongo.service';
+import { membersWithPart } from '../entitlements/entitlements.service';
 
 /**
  * One notification for one or more people. This is the API every module uses (see docs/architecture/notifications.md):
@@ -37,6 +38,12 @@ export interface Notice {
   resource?: { type: string; id: string };
   /** Who caused it; shown as "from" in the Notification Center. Defaults to nobody. */
   actorMembershipId?: string | null;
+  /**
+   * Issue #174: a notice whose link opens a switchable page goes only to people that page is switched on for (plan,
+   * Feature management, Employee Workspace sections, HR Workspace modules). Set true for a notice that must reach
+   * people even so (security, sign-in).
+   */
+  evenIfPageOff?: boolean;
   /**
    * The notice asks the person to do something (decide, complete, acknowledge). Shown as "Action needed" in the bell,
    * Home and the module's page. Worked out from the kind when left out (contracts kindNeedsAction).
@@ -92,9 +99,14 @@ export class NotificationService {
   constructor(@Inject(APP_CONFIG) private readonly config: AppConfig) {}
 
   async notify(tx: TenantTx | PlatformTx, notice: Notice): Promise<number> {
-    const ids = [...new Set(notice.membershipIds.filter((x): x is string => !!x))];
+    let ids = [...new Set(notice.membershipIds.filter((x): x is string => !!x))];
     if (!ids.length) return 0;
     const category = notice.category ?? categoryOfKind(notice.kind);
+    // Issue #174: nobody hears about a page that is switched off for them.
+    const part = notice.link && !notice.evenIfPageOff && category !== 'system' && !notice.kind.startsWith('security.') && !notice.kind.startsWith('auth.') && 'tenantId' in tx
+      ? partForWebPath(notice.link) : undefined;
+    if (part) ids = await membersWithPart(tx as TenantTx, ids, part.key);
+    if (!ids.length) return 0;
     const priority = notice.priority ?? 'normal';
     const memberships = await tx.collection('memberships').find({ id: { $in: ids } });
     const users = await (await usersTable(tx)).find({ id: { $in: memberships.map((m) => m.user_id) } }, { projection: { email: 1, full_name: 1 } });

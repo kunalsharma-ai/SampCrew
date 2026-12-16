@@ -10,6 +10,7 @@ import { useMemo, useRef, useState, useTransition } from 'react';
 import { AudiencePicker, type AudienceOptions } from '@/components/audience-picker';
 import { bannerStyle, PostArticle, PostBanner } from '@/components/announcements/post';
 import { RichTextEditor } from '@/components/rich-text';
+import { useReachGuard } from '@/components/feature-reach';
 import type { LegalEntity, Location } from '@/lib/types';
 import { saveAndPublishAnnouncementAction, saveAnnouncementAction, saveAnnouncementTemplateAction, uploadAnnouncementFileAction } from '../../helpdesk/actions';
 import { ANN_PRIORITY_LABEL } from '../../helpdesk/labels';
@@ -167,6 +168,7 @@ export function AnnouncementComposer({ a, options, knownNames, entities, locatio
     if (r.ok) { if (r.data) done(r.message ?? 'Saved.', r.data.id); }
     else fail(r);
   });
+  const reach = useReachGuard('announcements.read', 'announcements:read');
   const publish = () => start(async () => {
     setMsg(null);
     setFe({});
@@ -233,6 +235,7 @@ export function AnnouncementComposer({ a, options, knownNames, entities, locatio
 
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      {reach.dialog}
       <div className="grid content-start gap-4">
         {templates.length > 0 && !published && (
           <button type="button" onClick={() => setGallery(true)} data-testid="open-templates"
@@ -353,7 +356,7 @@ export function AnnouncementComposer({ a, options, knownNames, entities, locatio
           ) : (
             <>
               <Button variant="secondary" loading={pending} onClick={save} disabled={!canSave}>Save draft</Button>
-              <Button loading={pending} onClick={publish} disabled={!canSave} data-testid="announcement-publish" data-feature="announcements.publish">
+              <Button loading={pending} onClick={() => reach.guard(publish)} disabled={!canSave} data-testid="announcement-publish" data-feature="announcements.publish">
                 {later ? <><CalendarClock className="size-3.5" /> Schedule</> : <><Send className="size-3.5" /> Publish now</>}
               </Button>
             </>

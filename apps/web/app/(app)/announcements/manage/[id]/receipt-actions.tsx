@@ -1,6 +1,7 @@
 'use client';
 import { Alert, Button, buttonClass } from '@crew/ui';
 import Link from '@/components/app-link';
+import { useReachGuard } from '@/components/feature-reach';
 import { useRouter } from 'next/navigation';
 import { useRunner } from '../../../recruitment/use-runner';
 import { archiveAnnouncementAction, deleteAnnouncementAction, emailAnnouncementAction, publishAnnouncementAction, remindAnnouncementAction, unscheduleAnnouncementAction } from '../../../helpdesk/actions';
@@ -10,14 +11,16 @@ import type { Announcement } from '../../../helpdesk/types';
 export function ReceiptActions({ a }: { a: Announcement & { canRemind: boolean; remindedAt: string | null } }) {
   const router = useRouter();
   const { pending, notice, run } = useRunner();
+  const reach = useReachGuard('announcements.read', 'announcements:read');
   if (a.deletedAt) return null;
   return (
     <div className="grid gap-3">
       {notice && <Alert tone={notice.tone}>{notice.text}</Alert>}
+      {reach.dialog}
       <div className="flex flex-wrap gap-2">
         {a.status !== 'archived' && <Link className={buttonClass('secondary', 'sm')} href={`/announcements/manage/${a.id}/edit`}>Edit</Link>}
         {a.status === 'published' && <Link className={buttonClass('ghost', 'sm')} href={`/announcements/${a.id}`}>See it as employees do</Link>}
-        {a.status === 'draft' && <Button data-feature="announcements.publish" size="sm" loading={pending} onClick={() => confirm(`Publish "${a.title}" now and notify ${a.audienceLabel}?`) && run(() => publishAnnouncementAction(a.id))}>Publish now</Button>}
+        {a.status === 'draft' && <Button data-feature="announcements.publish" size="sm" loading={pending} onClick={() => reach.guard(() => confirm(`Publish "${a.title}" now and notify ${a.audienceLabel}?`) && run(() => publishAnnouncementAction(a.id)))}>Publish now</Button>}
         {a.status === 'scheduled' && <Button size="sm" variant="secondary" loading={pending} onClick={() => run(() => unscheduleAnnouncementAction(a.id))}>Unschedule</Button>}
         {a.status === 'published' && (
           <Button size="sm" variant="secondary" loading={pending} data-testid="announcement-email-now"
