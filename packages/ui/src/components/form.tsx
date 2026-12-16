@@ -102,9 +102,10 @@ export function Field({ label: builtInLabel, hint: builtInHint, error, required:
         <AutoHelp kind="field" text={builtInLabel} help={helpEntry} describedBy={`${id}-label`} />
         {rule?.readOnly && <span className="inline-flex items-center gap-1 text-[0.6875rem] text-fg-subtle" title="You can see this field but not change it (Form management)"><Lock className="size-3" aria-hidden /> Read only</span>}
       </div>
-      {rule?.settings && !rule.readOnly
-        ? <CheckedControl settings={rule.settings} label={label} external={error}>{children({ id, 'aria-invalid': error ? true : undefined, 'aria-describedby': describedBy, ...ruleProps })}</CheckedControl>
-        : children({ id, 'aria-invalid': error ? true : undefined, 'aria-describedby': describedBy, ...ruleProps })}
+      {/* Always wrapped, so the input is not re-created (and what was typed lost) when the rules arrive after the form opened. */}
+      <CheckedControl settings={rule?.settings && !rule.readOnly ? rule.settings : null} label={label} external={error}>
+        {children({ id, 'aria-invalid': error ? true : undefined, 'aria-describedby': describedBy, ...ruleProps })}
+      </CheckedControl>
       {error ? (
         <p id={`${id}-error`} className="text-xs text-danger">{error}</p>
       ) : hint ? (
@@ -143,25 +144,36 @@ const nativeSetter = (el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectEle
  * Checks the value of a field with settings as people leave it (the same check the server runs), shows the message
  * under the field and keeps the browser from sending the form; fills an empty field with its default when it opens.
  */
-function CheckedControl({ settings, label, external, children }: { settings: ResolvedFieldSettings; label: string; external?: string; children: ReactNode }) {
+function CheckedControl({ settings, label, external, children }: { settings: ResolvedFieldSettings | null; label: string; external?: string; children: ReactNode }) {
   const ref = React.useRef<HTMLDivElement>(null);
+  const filled = React.useRef(false);
   const [problem, setProblem] = React.useState<string | null>(null);
   const check = (el: EventTarget | null) => {
+    if (!settings) return;
     if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement)) return;
     if (el instanceof HTMLInputElement && (el.type === 'checkbox' || el.type === 'file' || el.type === 'hidden')) return;
     const p = fieldValueProblem(settings, el.value, label);
     el.setCustomValidity(p ?? '');
     setProblem(p);
   };
+  const defaultValue = settings?.defaultValue ?? '';
   React.useEffect(() => {
+    // Once, when the form opens or its rules arrive, and only into an empty field (never over what was typed).
+    if (!defaultValue || filled.current) return;
+    filled.current = true;
     const el = ref.current?.querySelector('input:not([type=hidden]), textarea, select');
-    if (!settings.defaultValue || !(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) || el.value) return;
+    if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) || el.value) return;
     if (el instanceof HTMLInputElement && el.type === 'checkbox') return;
-    nativeSetter(el)?.call(el, settings.defaultValue);
+    nativeSetter(el)?.call(el, defaultValue);
     el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }));
-    // Runs once, when the form opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [defaultValue]);
+  // Settings switched off (or not loaded yet): clear any earlier message and browser block.
+  React.useEffect(() => {
+    if (settings || !problem) return;
+    const el = ref.current?.querySelector('input, textarea, select');
+    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) el.setCustomValidity('');
+    setProblem(null);
+  }, [settings, problem]);
   return (
     <div ref={ref} className="contents" onBlur={(e) => check(e.target)} onInput={(e) => { if (problem) check(e.target); }} onChange={(e) => { if (problem) check(e.target); }}>
       {children}
