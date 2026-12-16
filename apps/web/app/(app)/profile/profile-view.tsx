@@ -298,6 +298,7 @@ export function ProfileView({ profile, tab: initialTab, options }: { profile: Fu
             ['Employment type', label(p.professional.employmentType)], ['Status', label(p.professional.status)], ['Date of joining', day(p.professional.dateOfJoining)],
             ['Confirmation date', day(p.professional.confirmationDate ?? p.professional.probationEndDate)], ['Work email', p.professional.workEmail], ['Grade', p.professional.grade],
             ['Office location', p.professional.location ? <>{p.professional.location.name}{p.professional.location.address && <div className="text-xs font-normal text-fg-muted">{p.professional.location.address}</div>}</> : null],
+            ...((p.professional.workOffices?.length ?? 0) > 1 ? [['Offices you may work from', p.professional.workOffices!.map((o) => o.name).join(', ')] as [string, string]] : []),
             ['Company', p.professional.company ? <>{p.professional.company.name}{p.professional.company.address && <div className="text-xs font-normal text-fg-muted">{p.professional.company.address}</div>}</> : null],
             ['Shift', p.professional.shift ? `${p.professional.shift.name} (${p.professional.shift.start} to ${p.professional.shift.end})` : 'Standard hours'],
             ['Working days', p.professional.workingDays.join(', ')],

@@ -14,6 +14,7 @@ describe('Issue #174: switched-off features send nothing, and say where they are
   let sup: string;
   let emp: string;
   let empMember = '';
+  let empId = '';
   const ok = (res: { status: number; body: unknown }, status = 200) => {
     expect(res.status, JSON.stringify(res.body)).toBe(status);
     return res.body as Record<string, any>;
@@ -36,7 +37,7 @@ describe('Issue #174: switched-off features send nothing, and say where they are
     sup = (await loginWithMfa(app, pool, t.ownerEmail)).accessToken;
     const e = await addMember(pool, t, { name: 'Esha Feed' });
     empMember = e.membershipId;
-    ok(await api(app, sup).post('/employees').send({ legalEntityId: t.legalEntityId, firstName: 'Esha', lastName: 'Feed', dateOfJoining: '2024-01-15', probationMonths: 0, onboardingTemplateId: null, membershipId: e.membershipId }), 201);
+    empId = ok(await api(app, sup).post('/employees').send({ legalEntityId: t.legalEntityId, firstName: 'Esha', lastName: 'Feed', dateOfJoining: '2024-01-15', probationMonths: 0, onboardingTemplateId: null, membershipId: e.membershipId }), 201).employee.id;
     emp = (await login(app, e.email)).accessToken;
   });
   afterAll(async () => {
@@ -72,5 +73,14 @@ describe('Issue #174: switched-off features send nothing, and say where they are
 
   it('rejects an unknown page', async () => {
     expect((await api(app, sup).get('/access/level-reach?part=nope.nothing')).status).toBe(422);
+  });
+
+  it('item 3: an office set under Office locations shows in the employee\'s own profile', async () => {
+    expect(ok(await api(app, emp).get('/profile/me')).professional.location).toBeNull();
+    const office = ok(await api(app, sup).post('/attendance/work-mode/offices').send({ name: 'Riverside Office', legalEntityId: t.legalEntityId, city: 'Pune', latitude: 18.52, longitude: 73.85, radiusM: 200 }), 201);
+    ok(await api(app, sup).put('/attendance/work-mode/assignments').send({ employeeIds: [empId], officeIds: [office.id], mode: 'set' }));
+    const p = ok(await api(app, emp).get('/profile/me')).professional;
+    expect(p.location.name).toBe('Riverside Office');
+    expect(p.workOffices.map((o: { name: string }) => o.name)).toEqual(['Riverside Office']);
   });
 });

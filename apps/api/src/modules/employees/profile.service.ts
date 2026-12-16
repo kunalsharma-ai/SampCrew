@@ -447,6 +447,11 @@ export class ProfileService implements OnModuleInit {
         e.hr_manager_employee_id ? tx.collection('employees').findOne({ id: e.hr_manager_employee_id }) : null,
       ]);
       const [space, levels] = await Promise.all([fieldById(tx, 'hr_workspaces', [e.hr_workspace_id]), accessLevels(tx, [e.membership_id])]);
+      const placeOf = (l: Doc) => ({ name: l.name as string, address: [l.address_line, l.city, l.region, l.postal_code, l.country_code].filter(Boolean).join(', ') || null });
+      const assigned = ((await tx.collection('work_assignments').findOne({ employee_id: e.id }, { projection: { office_ids: 1 } }))?.office_ids ?? []) as string[];
+      const officeIds = [...new Set([...(e.current_location_id ? [e.current_location_id as string] : []), ...assigned])];
+      const officeRows = officeIds.length ? await tx.collection('locations').find({ id: { $in: officeIds }, archived_at: null }) : [];
+      const workOffices = officeIds.map((id) => officeRows.find((r) => r.id === id)).filter((r): r is Doc => !!r).map(placeOf);
       const level = e.membership_id ? (levels.get(e.membership_id) ?? 'employee') : null;
       const calendars = await tx.collection('holiday_calendars').find({ $or: [...(e.current_location_id ? [{ location_id: e.current_location_id }] : []), ...(e.current_legal_entity_id ? [{ location_id: null, legal_entity_id: e.current_legal_entity_id }] : []), { is_default: true }] });
       const cal = calendars.find((c) => e.current_location_id && c.location_id === e.current_location_id) ?? calendars.find((c) => !c.location_id && c.legal_entity_id === e.current_legal_entity_id) ?? calendars.find((c) => c.is_default);
@@ -458,7 +463,9 @@ export class ProfileService implements OnModuleInit {
         employeeCode: e.employee_code, designation: desig.get(e.current_designation_id) ?? null, department: dept.get(e.current_department_id) ?? null,
         manager: manager ? displayName(manager as never) : null, employmentType: e.employment_type, status: e.status, dateOfJoining: e.date_of_joining,
         confirmationDate: e.confirmation_date ?? null, probationEndDate: e.probation_end_date ?? null, workEmail: e.work_email ?? null, grade: e.current_grade ?? null,
-        location: loc ? { name: loc.name, address: [loc.address_line, loc.city, loc.region, loc.postal_code, loc.country_code].filter(Boolean).join(', ') || null } : null,
+        location: loc ? placeOf(loc) : (workOffices[0] ?? null),
+        // Issue #174: the offices set for this person under Super Workspace › Office locations (who may work where).
+        workOffices,
         company: entity ? { name: entity.legal_name ?? entity.name, address: entity.address ? (typeof entity.address === 'string' ? entity.address : addressLine(entity.address)) : null } : null,
         shift: shift ? { name: shift.name, start: shift.start_time, end: shift.end_time } : null,
         workingDays: DAYS.filter((_, i) => !offs.includes(i)),
