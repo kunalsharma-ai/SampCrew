@@ -22948,6 +22948,35 @@
         }
       }
     },
+    "/api/v1/access/level-reach": {
+      "get": {
+        "tags": [
+          "AccessSync"
+        ],
+        "summary": "Issue #174: whether a page reaches the Employee Workspace and HR Workspace levels, and where it is switched off if not",
+        "operationId": "AccessSync_levelReach",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/access/sync": {
       "get": {
         "tags": [
