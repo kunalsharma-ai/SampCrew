@@ -75,8 +75,8 @@ const attendanceFlags = (defs: readonly { key: string; label: string; descriptio
 
 const HR_CURATED: WorkspacePermissionCategory[] = [
   {
-    key: 'employee_management', label: 'Employee Management', feature: null,
-    description: 'The employee records this HR Workspace looks after.',
+    key: 'employee_management', label: 'Employees: records HR looks after', feature: null,
+    description: 'What HR may do with the employee records of the people this HR Workspace looks after (Employees menu).',
     items: [
       item('employees.view', 'View employees', 'See the profiles of the people this HR Workspace looks after. An HR Workspace exists to look after its people, so this stays on.', ['employees:read'], { locked: true }),
       item('employees.create', 'Create employees', 'Add employee records (the hire form).', ['employees:create']),
@@ -90,8 +90,8 @@ const HR_CURATED: WorkspacePermissionCategory[] = [
     ],
   },
   {
-    key: 'leave_management', label: 'Leave Management', feature: 'leave',
-    description: 'Leave types, applications and manually assigned quantities.',
+    key: 'leave_management', label: 'Leave: managing other people\u2019s leave', feature: 'leave',
+    description: 'What HR may do in Leave Management for the people it looks after: leave types, applications, approvals, quantities and leave rules. HR\u2019s own leave is switched under Employee Workspace.',
     items: [
       item('leave.view', 'View Leave Management and applications', 'Open Leave Management and see the leave applications of the people this HR Workspace looks after.', ['leave:read']),
       item('leave.create_types', 'Create leave types', 'Allow HR Workspace to create its own leave types, visible only inside what the Super Workspace gave it.', ['leavetypes:create'], { default: false }),
@@ -113,8 +113,8 @@ const HR_CURATED: WorkspacePermissionCategory[] = [
     ],
   },
   {
-    key: 'attendance_management', label: 'Attendance Management', feature: 'attendance_basic',
-    description: 'Attendance records, corrections and settings.',
+    key: 'attendance_management', label: 'Attendance: managing other people\u2019s attendance', feature: 'attendance_basic',
+    description: 'What HR may do with the attendance of the people it looks after: see it, mark and correct it, approve corrections, change settings and export. HR\u2019s own check-in is switched under Employee Workspace.',
     items: [
       item('attendance.view', 'View attendance', 'See the attendance of the people this HR Workspace looks after.', ['attendance:read']),
       item('attendance.edit', 'Mark and edit attendance', 'Mark attendance and correct attendance records.', ['attendance:correct']),
@@ -124,13 +124,13 @@ const HR_CURATED: WorkspacePermissionCategory[] = [
     ],
   },
   {
-    key: 'salary_management', label: 'Salary Management', feature: 'payroll',
+    key: 'salary_management', label: 'Salary and payroll', feature: 'payroll',
     description: 'My Salary, Salary Management, the monthly salary cycle and payslip emails (1 December 2026). Each switch is checked by the salary module itself.',
     items: SALARY_PERMISSIONS.map((p) => item(p.key, p.label, p.description, [], { default: p.default })),
   },
   {
     // 3 December 2026 (Kunal, item 14): the Super Workspace decides whether the HR side adds new assets.
-    key: 'asset_management', label: 'Asset Management', feature: 'asset_management',
+    key: 'asset_management', label: 'Assets: company property', feature: 'asset_management',
     description: 'Company property (laptops, phones, SIM and ID cards ...) and who holds it.',
     items: [
       // Issue #141 (3 December 2026): one switch for each asset operation, next to Add new assets.
@@ -146,7 +146,7 @@ const HR_CURATED: WorkspacePermissionCategory[] = [
     ],
   },
   {
-    key: 'department_management', label: 'Department Management', feature: null,
+    key: 'department_management', label: 'Departments, locations and legal entities', feature: null,
     description: 'The department structure of the company.',
     items: [
       item('departments.view', 'View departments', 'See departments, locations and legal entities. Many screens need them, so this stays on.', ['org:read'], { locked: true }),
@@ -167,7 +167,7 @@ const HR_CURATED: WorkspacePermissionCategory[] = [
     ],
   },
   {
-    key: 'workspace_management', label: 'Workspace Management', feature: null,
+    key: 'workspace_management', label: 'Users and modules', feature: null,
     description: 'Users and modules inside the HR Workspace. Creating HR Workspaces stays with the Super Workspace.',
     items: [
       item('workspace.view', 'View workspaces', 'See the HR Workspaces of the company and their modules.', ['hierarchy:read']),
@@ -177,8 +177,8 @@ const HR_CURATED: WorkspacePermissionCategory[] = [
     ],
   },
   {
-    key: 'settings_management', label: 'Settings Management', feature: null,
-    description: 'Settings this HR Workspace may change.',
+    key: 'settings_management', label: 'Settings HR may change', feature: null,
+    description: 'Set-up areas the Super Workspace can hand over to this HR Workspace (Settings and Admin Control Centre).',
     items: [
       item('settings.general', 'View workspace settings', 'Read the company settings (name, time zone, branding).', ['tenant:read'], { locked: true }),
       item('settings.fields', 'Custom fields', 'Add and change custom fields on forms.', ['fields:manage']),
@@ -209,32 +209,32 @@ const deleteCategory = (level: 'hr' | 'employee'): WorkspacePermissionCategory =
 
 const EMPLOYEE_CURATED: WorkspacePermissionCategory[] = [
   {
-    key: 'personal', label: 'Personal Dashboard and Profile', feature: null,
-    description: 'What every employee sees about themselves.',
+    key: 'personal', label: 'My dashboard and profile', feature: null,
+    description: 'What every employee may see and change about themselves: their Home page, notifications, profile and documents.',
     items: [
-      item('personal.dashboard', 'Personal dashboard', 'Their own Home page.', [], { locked: true }),
-      item('personal.notifications', 'Notifications', 'Their notifications and notification settings.', [], { locked: true }),
-      item('profile.view', 'View own profile', 'Their employee profile.', ['employees:read']),
-      item('profile.edit', 'Edit own profile', 'Send profile changes for review.', ['employees:update']),
-      item('profile.sensitive', 'View own bank, tax and ID details', 'Their own sensitive details.', ['employees:sensitive:read']),
-      item('profile.documents', 'View own documents', 'Their letters and documents.', ['documents:read']),
+      item('personal.dashboard', 'Personal dashboard', 'Their own Home page (My Day). Always on: it is the page every employee lands on after signing in.', [], { locked: true }),
+      item('personal.notifications', 'Notifications', 'The bell and Settings > Notifications. Always on: notices about their own requests must reach them. Notices of a module that is off stop with the module.', [], { locked: true }),
+      item('profile.view', 'View own profile', 'Open My Profile (personal, job, address, education and other details). Off: My Profile leaves the menu and the page is refused.', ['employees:read']),
+      item('profile.edit', 'Edit own profile', 'Use the Update buttons on My Profile and send changes to HR for approval. Off: the profile is read-only.', ['employees:update']),
+      item('profile.sensitive', 'View own bank, tax and ID details', 'See the Bank and Identity sections of My Profile (masked numbers). Off: those sections are hidden.', ['employees:sensitive:read']),
+      item('profile.documents', 'View own documents', 'See and download their own letters and documents (My Profile > Documents). Off: the documents are refused.', ['documents:read']),
     ],
   },
   {
-    key: 'leave_management', label: 'Leave Management', feature: 'leave',
-    description: 'Applying for leave and seeing their own applications.',
+    key: 'leave_management', label: 'Leave: my own leave', feature: 'leave',
+    description: 'The employee\u2019s own leave: seeing their balances and history, and applying.',
     items: [
-      item('leave.view', 'Leave history', 'Open Leave Management, see their leave types, applications and history.', ['leave:read']),
-      item('leave.apply', 'Apply for leave', 'Submit leave applications for the leave types visible to Employee Workspace.', ['leave:request']),
+      item('leave.view', 'See own leave and history', 'Open Leave and see their leave types, balances, applications and history. Off: Leave leaves the menu.', ['leave:read']),
+      item('leave.apply', 'Apply for leave', 'Use Apply leave for the leave types visible to Employee Workspaces. Off: they can look but not apply.', ['leave:request']),
     ],
   },
   {
-    key: 'attendance_management', label: 'Attendance Management', feature: 'attendance_basic',
-    description: 'Their own attendance.',
+    key: 'attendance_management', label: 'Attendance: my own attendance', feature: 'attendance_basic',
+    description: 'The employee\u2019s own attendance: their calendar, checking in and out, and asking for corrections.',
     items: [
-      item('attendance.view', 'View own attendance', 'Their attendance calendar and records.', ['attendance:read']),
-      item('attendance.mark', 'Mark attendance', 'Punch in and out.', ['attendance:punch']),
-      item('attendance.correct', 'Request attendance corrections', 'Ask for a correction of their own attendance.', ['attendance:correct']),
+      item('attendance.view', 'View own attendance', 'Open Attendance: their calendar, days and records. Off: Attendance leaves the menu.', ['attendance:read']),
+      item('attendance.mark', 'Check in and check out', 'The Check in / Check out and Take a break buttons on the web and the phone. Off: they cannot punch.', ['attendance:punch']),
+      item('attendance.correct', 'Request attendance corrections', 'Ask for a correction of a day of their own attendance (Attendance > a day > Ask for a correction).', ['attendance:correct']),
       ...attendanceFlags(EMPLOYEE_LEVEL_PERMISSIONS),
     ],
   },
@@ -270,7 +270,7 @@ function build(curated: WorkspacePermissionCategory[], roleKey: string): Workspa
     rest.set(p.module, list);
   }
   const more = [...rest.entries()].map(([module, items]): WorkspacePermissionCategory => ({
-    key: `module_${slug(module)}`, label: module, description: `${module}: one switch for each thing the level can do there.`, feature: MODULE_FEATURE[module] ?? null, items,
+    key: `module_${slug(module)}`, label: `${module}: more actions`, description: `${module}: one switch for each further thing ${roleKey === 'hr_workspace' ? 'HR Workspace' : 'Employee Workspace'} people can do there, not covered by the sections above.`, feature: MODULE_FEATURE[module] ?? null, items,
   }));
   return [...curated, ...more];
 }
@@ -389,14 +389,118 @@ export interface WorkspacePermissionsView {
     key: string; label: string; description: string; feature: string | null;
     /** The module is off for this level (Console or Super Workspace): switches have no effect until it is on. */
     moduleOff: boolean;
+    /** Issue #173: the module is not in the company's plan. Its switches are shown off and locked until the plan has it. */
+    notInPlan?: boolean;
     items: {
       key: string; label: string; description: string; on: boolean; default: boolean; locked: boolean; enforced: 'permission' | 'route' | 'setting' | 'always' | 'delete';
       /** Delete permissions only: the Console Admin has not allowed the company to delete in this area, so it stays off. */
       blockedByConsole?: boolean;
+      /** Issue #173: where the switch shows in the app, as a menu path ("Attendance › Check in / Check out"). */
+      path?: string;
+      /** Issue #173: the module is not in the company's plan; the switch is locked off. */
+      notInPlan?: boolean;
     }[];
   }[];
   groups: { id: string; name: string; level: WorkspacePermissionLevel }[];
   templates: { key: PermissionTemplateKey; label: string; permissions: Record<string, boolean> | null }[];
+}
+
+/** Issue #173: what a locked switch says when the company's plan does not have its module. */
+export const NOT_IN_PLAN_MESSAGE = 'This feature is not available in your current plan. Please upgrade your plan to access this feature.';
+
+/**
+ * Issue #173 item 3: where each switch shows in the app, as a menu path, so a Super Workspace admin knows exactly what
+ * it turns on or off. Switches built from the catalogue get "<module> › <what it does>".
+ */
+export const WORKSPACE_PERMISSION_PATHS: Record<WorkspacePermissionLevel, Record<string, string>> = {
+  hr: {
+    'employees.view': 'Employees › Employee list and profiles',
+    'employees.create': 'Employees › Add employee',
+    'employees.edit': 'Employees › an employee › Edit',
+    'employees.delete': 'Employees › an employee › Exit, confirm, promote or transfer',
+    'employees.profiles': 'Employees › Profile updates to review',
+    'employees.sensitive': 'Employees › an employee › Bank and Identity',
+    'employees.import': 'Employees › Import',
+    'employees.form': 'Settings › Form management › Add Employee',
+    'employees.export': 'Employees › Export',
+    'leave.view': 'Leave › Leave Management',
+    'leave.create_types': 'Leave › Leave Management › Leave types › New leave type',
+    'leave.edit_types': 'Leave › Leave Management › Leave types › Edit',
+    'leave.disable_types': 'Leave › Leave Management › Leave types › Disable',
+    'leave.visibility': 'Leave › Leave Management › Leave types › Visibility',
+    'leave.approve': 'My Approvals › Leave › Approve',
+    'leave.reject': 'My Approvals › Leave › Reject',
+    'leave.assign': 'Leave › Leave Management › Quantities › Edit',
+    'leave.calendars': 'Leave › Holiday calendars and Leave reports',
+    'leave.rules': 'Leave › Leave Management › Leave rules',
+    'leave.credit': 'Leave › Leave Management › Leave types › Credit every month, quarter or year',
+    'leave.type_approval': 'Leave › Leave Management › Leave types waiting for approval',
+    'leave.carry_forward': 'Leave › Leave Management › Carry forward',
+    'leave.weekly_off': 'Holiday calendar › Weekly off',
+    'leave.unpaid': 'Leave › Leave Management › Leave types › Allowed on probation',
+    'attendance.view': 'Attendance › Attendance dashboards',
+    'attendance.edit': 'Attendance › Team attendance › Mark or correct a day',
+    'attendance.approve': 'My Approvals › Attendance corrections and overtime',
+    'attendance.manage': 'Settings › Attendance settings, Office locations and Attendance devices',
+    'attendance.view_own': 'Attendance › My attendance',
+    'attendance.view_employees': 'Attendance › Employee Workspace attendance',
+    'attendance.view_other_hr': 'Attendance › HR Workspace attendance',
+    'attendance.org_totals': 'Attendance › Organisation totals',
+    'attendance.export': 'Attendance › Export',
+    'attendance.export_own': 'Attendance › Export my attendance (Employee Workspace)',
+    'assets.view': 'Assets › Inventory',
+    'assets.add': 'Assets › Add asset',
+    'assets.edit': 'Assets › an asset › Edit',
+    'assets.assign': 'Assets › an asset › Assign',
+    'assets.records': 'Assets › an asset › Return, status and files',
+    'departments.view': 'Organization › Departments',
+    'departments.create': 'Organization › Departments › New department',
+    'departments.edit': 'Organization › Departments › Edit',
+    'organization.manage': 'Organization › Locations, business units and legal entities',
+    'reports.view': 'Reports and Insights',
+    'reports.attrition': 'Insights › Attrition',
+    'reports.audit': 'Settings › Audit trail',
+    'workspace.view': 'Workspaces',
+    'workspace.users': 'People › a person › Placement, suspend, reactivate',
+    'workspace.invite': 'People › Invite',
+    'workspace.modules': 'Employee features › Modules per employee',
+    'settings.general': 'Settings › Company',
+    'settings.fields': 'Settings › Custom fields',
+    'settings.forms': 'Settings › Form management',
+    'settings.masterdata': 'Settings › Master data',
+    'admin.requests': 'Admin Control Centre › Request types',
+    'admin.dashboards': 'Admin Control Centre › Dashboard cards',
+    'admin.hierarchy': 'Organization Hierarchy › Edit',
+    'admin.employee_filters': 'Employees › Filters › Edit options',
+    'admin.policies': 'HR Policies › New policy and Edit',
+    'policies.reports': 'HR Policies › Compliance reports',
+    'policies.concerns': 'HR Policies › Concerns',
+    'admin.email_templates': 'Settings › Email templates',
+  },
+  employee: {
+    'personal.dashboard': 'My Day (Home)',
+    'personal.notifications': 'Bell › Notifications',
+    'profile.view': 'My Profile',
+    'profile.edit': 'My Profile › Update',
+    'profile.sensitive': 'My Profile › Bank and Identity',
+    'profile.documents': 'My Profile › Documents',
+    'leave.view': 'Leave › My leave',
+    'leave.apply': 'Leave › Apply leave',
+    'attendance.view': 'Attendance › My attendance',
+    'attendance.mark': 'Attendance › Check in / Check out',
+    'attendance.correct': 'Attendance › a day › Ask for a correction',
+    'attendance.view_own': 'Attendance › My attendance',
+    'attendance.export_own': 'Attendance › Export my attendance',
+  },
+};
+
+/** The menu path of one switch (issue #173), from the list above or, for catalogue switches, its category. */
+export function workspacePermissionPath(level: WorkspacePermissionLevel, category: Pick<WorkspacePermissionCategory, 'label'>, item: Pick<WorkspacePermissionItem, 'key' | 'label'>): string {
+  const known = WORKSPACE_PERMISSION_PATHS[level][item.key];
+  if (known) return known;
+  if (item.key.startsWith('salary.')) return `Salary › ${item.label}`;
+  if (item.key.startsWith('delete.')) return `Delete centre › ${item.label.replace(/^Delete: /, '')}`;
+  return `${category.label.replace(/: more actions$/, '')} › ${item.label}`;
 }
 
 /** An area's description plus the single records it covers (Settings > Workspace Permissions shows both). */

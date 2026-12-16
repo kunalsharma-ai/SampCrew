@@ -1,6 +1,7 @@
 'use client';
 import { Alert, Badge, Button, Card, CardHeader, Table, TBody, TD, TH, THead, TR, buttonClass } from '@crew/ui';
 import Link from '@/components/app-link';
+import { useReachGuard } from '@/components/feature-reach';
 import { useRunner } from '../../recruitment/use-runner';
 import { archiveAnnouncementAction, deleteAnnouncementAction, publishAnnouncementAction, unscheduleAnnouncementAction } from '../../helpdesk/actions';
 import { ANN_PRIORITY_LABEL, ANN_PRIORITY_TONE, ANN_STATUS_LABEL, ANN_STATUS_TONE, dateTime } from '../../helpdesk/labels';
@@ -9,9 +10,11 @@ import type { Announcement } from '../../helpdesk/types';
 /** HR's list: state (with the scheduled time), audience, reads and acknowledgements, and what can be done next. */
 export function ManageAnnouncements({ items, deleted }: { items: Announcement[]; deleted: boolean }) {
   const { pending, notice, run } = useRunner();
+  const reach = useReachGuard('announcements.read', 'announcements:read');
   return (
     <div className="grid gap-6">
       {notice && <Alert tone={notice.tone}>{notice.text}</Alert>}
+      {reach.dialog}
       <Card>
         <CardHeader
           title={deleted ? 'Deleted announcements' : 'Announcements'}
@@ -49,7 +52,7 @@ export function ManageAnnouncements({ items, deleted }: { items: Announcement[];
                 <TD className="tabular-nums">{a.requiresAck ? (a.status === 'draft' || a.status === 'scheduled' ? 'Asked' : `${a.ackCount} of ${a.audienceSize}`) : 'Not asked'}</TD>
                 <TD className="whitespace-nowrap text-right">
                   {!deleted && a.status !== 'archived' && <Link className={buttonClass('ghost', 'sm')} href={`/announcements/manage/${a.id}/edit`}>Edit</Link>}
-                  {a.status === 'draft' && <Button data-feature="announcements.publish" size="sm" variant="ghost" loading={pending} onClick={() => confirm(`Publish "${a.title}" now and notify ${a.audienceLabel}?`) && run(() => publishAnnouncementAction(a.id))}>Publish</Button>}
+                  {a.status === 'draft' && <Button data-feature="announcements.publish" size="sm" variant="ghost" loading={pending} onClick={() => reach.guard(() => confirm(`Publish "${a.title}" now and notify ${a.audienceLabel}?`) && run(() => publishAnnouncementAction(a.id)))}>Publish</Button>}
                   {a.status === 'scheduled' && <Button size="sm" variant="ghost" loading={pending} onClick={() => run(() => unscheduleAnnouncementAction(a.id))}>Unschedule</Button>}
                   {a.status === 'published' && <Button data-delete-area="communication" data-delete="announcement" size="sm" variant="ghost" loading={pending} onClick={() => confirm('Take it off the feed? Read receipts are kept.') && run(() => archiveAnnouncementAction(a.id))}>Archive</Button>}
                   {!deleted && (

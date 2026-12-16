@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { ADMIN_ONLY_FEATURES, effectiveSections, employeeDefaults, FEATURE_PARTS, partsOffFor, FEATURES, featurePart, type FeaturePart, moduleOfFeature, UNLIMITED, type FeatureBlockReason, type FeatureDefinition } from '@crew/contracts';
+import { ADMIN_ONLY_FEATURES, CENTRAL_GROUP, workspacePermissionsOff, effectiveSections, employeeDefaults, FEATURE_PARTS, partsOffFor, FEATURES, featurePart, type FeaturePart, moduleOfFeature, UNLIMITED, type FeatureBlockReason, type FeatureDefinition } from '@crew/contracts';
 import { requestContext } from '../context/request-context';
 import { MongoService as DatabaseService, type TenantTx } from '../database/mongo.service';
 import { Errors } from '../http/errors';
@@ -275,4 +275,67 @@ export async function applyHierarchy(tx: TenantTx, membershipId: string, feature
   for (const key of (mine?.withheld_features ?? []) as string[]) {
     if (!CORE.has(key) && features.delete(key)) blocked[key] = 'hr_member_off';
   }
+}
+
+/**
+ * Issue #174: of these people, the ones who can open a page (a FEATURE_PARTS key such as announcements.read), after the
+ * same chain as their own entitlements (company, Feature management by level, Employee Workspace sections, HR
+ * Workspace modules, what was withheld from them) and, for Employee Workspace people, the Employee Workspace switch of
+ * the permission the page needs. Notices about a page are sent only to them, so a switched-off feature sends nothing.
+ */
+export async function membersWithPart(tx: TenantTx, membershipIds: readonly string[], part: string, permission?: string): Promise<string[]> {
+  const ids = [...new Set(membershipIds)];
+  if (!ids.length) return [];
+  const company = await loadEntitlements(tx);
+  const module = moduleOfFeature(part);
+  if (!company.features.has(part) || !company.features.has(module)) return [];
+  const own = await tx.collection('workspace_modules').findOne({ key: 'workspace' });
+  const blockedRows = await tx.collection('member_feature_access').find({ membership_id: { $in: ids } }, { projection: { membership_id: 1, blocked_features: 1 } });
+  const memberBlocked = new Map(blockedRows.map((r) => [r.membership_id as string, new Set((r.blocked_features ?? []) as string[])]));
+  let employeePermissionOff = false;
+  if (permission) {
+    const row = await tx.collection('level_permissions').findOne({ subject_type: 'employee_workspace', subject_id: 'all' }, { projection: { permissions: 1 } });
+    employeePermissionOff = workspacePermissionsOff('employee', [row?.permissions as Record<string, unknown> | undefined]).permissions.has(permission);
+  }
+  const out: string[] = [];
+  for (const id of ids) {
+    const features = new Set(company.features);
+    await applyHierarchy(tx, id, features, { ...company.blocked }, own);
+    if (!features.has(part) || !features.has(module)) continue;
+    const mine = memberBlocked.get(id);
+    if (mine && (mine.has(part) || mine.has(module))) continue;
+    if (employeePermissionOff && (await workLevelOf(tx, id)) === 'employee') continue;
+    out.push(id);
+  }
+  return out;
+}
+
+/** Why a page is off for a whole level, for the warning shown before a feature is used for that level (issue #174). */
+export interface LevelReach { on: boolean; why: string | null; fix: string | null; href: string | null }
+
+/**
+ * Issue #174: whether a page (FEATURE_PARTS key) reaches the Employee Workspace level and the HR Workspace level as a
+ * whole, and if not, where it is switched off. Level-wide: one person can still be different (sections added for them,
+ * their HR Workspace's modules).
+ */
+export async function levelReach(tx: TenantTx, part: string, permission?: string): Promise<{ employee: LevelReach; hr: LevelReach }> {
+  const company = await loadEntitlements(tx);
+  const module = moduleOfFeature(part);
+  const own = await tx.collection('workspace_modules').findOne({ key: 'workspace' });
+  const has = (list: unknown) => ((list ?? []) as string[]).some((k) => k === part || k === module);
+  const on: LevelReach = { on: true, why: null, fix: null, href: null };
+  if (!company.features.has(part) || !company.features.has(module)) {
+    const off: LevelReach = { on: false, why: 'It is not available to your company (plan or switched off for the whole company).', fix: 'Turn it on for the whole company in Super Workspace Admin › Feature management.', href: '/settings/hr-admin?tab=features' };
+    return { employee: off, hr: off };
+  }
+  const rows = await tx.collection('level_permissions').find({ $or: [{ subject_type: 'employee_workspace', subject_id: 'all' }, { subject_type: 'hr_workspace', subject_id: CENTRAL_GROUP }] }, { projection: { subject_type: 1, permissions: 1 } });
+  const saved = (type: string) => rows.find((r) => r.subject_type === type)?.permissions as Record<string, unknown> | undefined;
+  let employee = on;
+  if (has(own?.employee_level_off)) employee = { on: false, why: 'Feature management switched it off for the Employee Workspace level.', fix: 'Switch it on in Super Workspace Admin › Feature management › Employee Workspace level.', href: '/settings/hr-admin?tab=features' };
+  else if (partsOffFor(effectiveSections(employeeDefaults(own?.employee_default_sections as string[] | null | undefined))).includes(part)) employee = { on: false, why: 'Its section is not in the Employee Workspace sections.', fix: 'Add the section in Workspaces › Employee Workspace rules › Sections.', href: '/workspaces/employee-workspace?tab=sections' };
+  else if (has(own?.employee_level_off_by_hr)) employee = { on: false, why: 'Company-wide HR switched it off for Employee Workspaces.', fix: 'Switch it on again in Employee features.', href: '/employee-features' };
+  else if (permission && workspacePermissionsOff('employee', [saved('employee_workspace')]).permissions.has(permission)) employee = { on: false, why: 'Its switch is off in Workspace Permissions for the Employee Workspace.', fix: 'Switch it on in Settings › Workspace Permissions › Employee Workspace.', href: '/settings/workspace-permissions?level=employee' };
+  let hr = on;
+  if (has(own?.hr_level_off)) hr = { on: false, why: 'Feature management switched it off for the HR Workspace level.', fix: 'Switch it on in Super Workspace Admin › Feature management › HR Workspace level.', href: '/settings/hr-admin?tab=features' };
+  return { employee, hr };
 }

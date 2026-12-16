@@ -79,7 +79,8 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
         { label: 'Team balances', href: '/leave/balances', icon: 'users-round', permission: 'leave:approve' },
         { label: 'Team attendance', href: '/attendance/team?status=on_leave', icon: 'users-round', permission: 'attendance:approve', feature: 'attendance_basic' },
         { label: 'Leave management', href: '/leave/manage', icon: 'sliders', permission: 'leave:allocate' },
-        { label: 'Holidays and leave rules', href: '/settings/leave', icon: 'calendar', permission: 'leave:allocate' },
+        { label: 'Holiday lists', href: '/holidays?tab=lists', icon: 'calendar', permission: 'leave:allocate' },
+        { label: 'Leave rules', href: '/settings/leave', icon: 'calendar', permission: 'leave:allocate' },
       ])} />
       <ModuleNotices category="leave" label="Leave" />
       <div className="grid gap-6">

@@ -9,7 +9,9 @@ import {
 import type { z } from 'zod';
 import { AuditService } from '../../platform/audit/audit.service';
 import { AuthzService } from '../../platform/authz/authz.service';
-import { scopeFilter, type Subject } from '../../platform/authz/policy';
+import { holdsForSelf, scopeFilter, type Subject } from '../../platform/authz/policy';
+
+const OWN_DOCUMENTS_OFF = 'Your own documents are switched off for Employee Workspaces (Workspace Permissions > Personal Dashboard and Profile > View own documents). Ask your HR team.';
 import { APP_CONFIG, type AppConfig } from '../../platform/config/config';
 import { requestContext } from '../../platform/context/request-context';
 import { ilike, MongoService as DatabaseService, membershipUserNames, type TenantTx } from '../../platform/database/mongo.service';
@@ -1062,6 +1064,8 @@ export class DocumentCenterService implements OnModuleInit, OnModuleDestroy {
       const e = await tx.collection('employees').findOne({ id: employeeId });
       if (!e) throw Errors.notFound('Employee');
       const self = v.s.employeeId === employeeId;
+      // Issue #173: "View own documents" switched off takes the person's own documents away, not only the menu.
+      if (self && !v.isSuper && !holdsForSelf(v.s, 'documents:read')) throw Errors.forbiddenCode('own_documents_off', OWN_DOCUMENTS_OFF);
       if (!v.isSuper && !self && !hrCovers(v, e) && !sharedAccess(v, e.hr_workspace_id ?? null) && !(v.s.reportEmployeeIds?.has(employeeId))) {
         await this.authz.require('documents:read', employeeAttrsOf(e), tx);
       }
@@ -1177,6 +1181,7 @@ export class DocumentCenterService implements OnModuleInit, OnModuleDestroy {
     return this.db.tenant(async (tx) => {
       const v = await this.viewer(tx);
       const { d, rights } = await this.loadDoc(tx, v, id);
+      if (d.employee_id && d.employee_id === v.s.employeeId && !v.isSuper && !holdsForSelf(v.s, 'documents:read')) throw Errors.forbiddenCode('own_documents_off', OWN_DOCUMENTS_OFF);
       if (mode === 'preview' && !rights.preview) throw Errors.forbidden('Super Workspace has not allowed previewing documents for your HR Workspace');
       if (mode === 'download' && !rights.download) throw Errors.forbidden('Super Workspace has not allowed downloading documents for your HR Workspace');
       const type = builtInType(d.type_key);

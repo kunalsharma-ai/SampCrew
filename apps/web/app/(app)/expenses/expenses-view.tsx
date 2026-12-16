@@ -109,7 +109,7 @@ export function ExpensesView({ view, claims, categories, canApprove, canSubmit, 
               <Field fieldKey="amount" label={`Amount (${currency})`} required error={fe.amount} hint={cat?.maxPerClaim ? `Up to ${amount(cat.maxPerClaim, currency)} per claim` : undefined}>{(p) => <Input name="amount" inputMode="decimal" required placeholder="1200" {...p} />}</Field>
               <Field fieldKey="description" label="What was it for" required error={fe.description}>{(p) => <Textarea name="description" required rows={2} placeholder="Cab to the client site" {...p} />}</Field>
               <Field fieldKey="receipt" label="Receipt" required={cat?.receiptRequired} error={fe.receipt} hint="PDF, JPEG or PNG up to 5 MB">{(p) => <Input type="file" name="receipt" accept="application/pdf,image/jpeg,image/png" {...p} required={p.required || cat?.receiptRequired} />}</Field>
-              <FormExtraInputs extras={rules.extras} values={extra} onChange={setExtra} errors={fe} className="grid gap-4" />
+              <FormExtraInputs extras={rules.extras} level={rules.view?.viewerLevel} values={extra} onChange={setExtra} errors={fe} className="grid gap-4" />
               </FormFieldRules>
               <Button type="submit" loading={pending} disabled={!categories.length}>Submit claim</Button>
             </form>

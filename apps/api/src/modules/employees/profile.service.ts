@@ -27,7 +27,13 @@ import type { z } from 'zod';
 import { AuditService } from '../../platform/audit/audit.service';
 import { decryptField, encryptField } from '../../platform/auth/crypto';
 import { AuthzService } from '../../platform/authz/authz.service';
-import { grantCovers, grantsFor, type Subject } from '../../platform/authz/policy';
+import { grantCovers, grantsFor, holdsForSelf, type Subject } from '../../platform/authz/policy';
+
+/** What a person sees when the Super Workspace switched their own profile off (issue #173). */
+const OWN_OFF = {
+  view: 'Your own profile is switched off for Employee Workspaces (Workspace Permissions > Personal Dashboard and Profile > View own profile). Ask your HR team.',
+  edit: 'Changing your own profile is switched off for Employee Workspaces (Workspace Permissions > Personal Dashboard and Profile > Edit own profile). Ask your HR team.',
+};
 import { APP_CONFIG, type AppConfig } from '../../platform/config/config';
 import { requestContext } from '../../platform/context/request-context';
 import { MongoService as DatabaseService, membershipUserNames, type TenantTx } from '../../platform/database/mongo.service';
@@ -39,13 +45,22 @@ import { ApprovalsService } from '../approvals/approvals.service';
 import { EMPLOYEE_FIELDS, employeeAttrs } from './employee-attrs';
 import { accessLevels, displayName, fieldById } from './employee-view';
 import { EmployeesService } from './employees.service';
-import { checkFormRules } from './form-rules';
+import { checkFieldSettings, checkFormRules, hideUnviewable } from './form-rules';
 import { mayManageArea } from '../workspace-control/hand-over';
 import { roleTagsFor } from '../org-hierarchy/role-tags';
 import { checkProfileAddress } from '../geo/geo-data';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Doc = Record<string, any>;
+
+/** Where each Employee profile form field is in the profile view, for fields a level may not view (issue #173 item 6). */
+const PROFILE_FIELD_PATHS: Record<string, string[]> = {
+  lastName: ['sections.personal.lastName'], preferredName: ['sections.personal.preferredName', 'employee.preferredName'], personalEmail: ['sections.personal.personalEmail'],
+  phone: ['sections.personal.phone'], dateOfBirth: ['sections.personal.dateOfBirth'], gender: ['sections.personal.gender'], workEmail: ['professional.workEmail'],
+  designationId: ['professional.designation', 'professional.designationId'], departmentId: ['professional.department', 'professional.departmentId'],
+  managerEmployeeId: ['professional.manager', 'professional.managerEmployeeId', 'professional.managerName'], hrManagerEmployeeId: ['professional.hrManager', 'professional.hrManagerEmployeeId'],
+  locationId: ['professional.location', 'professional.locationId', 'professional.workOffices'], employmentType: ['professional.employmentType'], grade: ['professional.grade'], officePhone: ['professional.officePhone'],
+};
 /** A file shown with a change (an uploaded proof or certificate), opened and previewed through the documents module. */
 type FileRef = { id: string; name: string; fileName: string | null; contentType: string | null };
 /**
@@ -424,7 +439,9 @@ export class ProfileService implements OnModuleInit {
       const e = await this.employee(tx, employeeId);
       const self = s.employeeId === e.id;
       if (!self) await this.authz.require('employees:read', attrsOf(e), tx);
-      const seeSensitive = self || covers(s, 'employees:sensitive:read', e);
+      // Issue #173: "View own profile" and "View own bank, tax and ID details" switched off really take them away.
+      else if (!holdsForSelf(s, 'employees:read')) throw Errors.forbiddenCode('own_profile_off', OWN_OFF.view);
+      const seeSensitive = self ? holdsForSelf(s, 'employees:sensitive:read') : covers(s, 'employees:sensitive:read', e);
       const p = (await tx.collection('employee_profiles').findOne({ employee_id: e.id })) ?? {};
       const sens = (await tx.collection('employee_sensitive').findOne({ employee_id: e.id })) ?? {};
 
@@ -439,6 +456,11 @@ export class ProfileService implements OnModuleInit {
         e.hr_manager_employee_id ? tx.collection('employees').findOne({ id: e.hr_manager_employee_id }) : null,
       ]);
       const [space, levels] = await Promise.all([fieldById(tx, 'hr_workspaces', [e.hr_workspace_id]), accessLevels(tx, [e.membership_id])]);
+      const placeOf = (l: Doc) => ({ name: l.name as string, address: [l.address_line, l.city, l.region, l.postal_code, l.country_code].filter(Boolean).join(', ') || null });
+      const assigned = ((await tx.collection('work_assignments').findOne({ employee_id: e.id }, { projection: { office_ids: 1 } }))?.office_ids ?? []) as string[];
+      const officeIds = [...new Set([...(e.current_location_id ? [e.current_location_id as string] : []), ...assigned])];
+      const officeRows = officeIds.length ? await tx.collection('locations').find({ id: { $in: officeIds }, archived_at: null }) : [];
+      const workOffices = officeIds.map((id) => officeRows.find((r) => r.id === id)).filter((r): r is Doc => !!r).map(placeOf);
       const level = e.membership_id ? (levels.get(e.membership_id) ?? 'employee') : null;
       const calendars = await tx.collection('holiday_calendars').find({ $or: [...(e.current_location_id ? [{ location_id: e.current_location_id }] : []), ...(e.current_legal_entity_id ? [{ location_id: null, legal_entity_id: e.current_legal_entity_id }] : []), { is_default: true }] });
       const cal = calendars.find((c) => e.current_location_id && c.location_id === e.current_location_id) ?? calendars.find((c) => !c.location_id && c.legal_entity_id === e.current_legal_entity_id) ?? calendars.find((c) => c.is_default);
@@ -450,7 +472,9 @@ export class ProfileService implements OnModuleInit {
         employeeCode: e.employee_code, designation: desig.get(e.current_designation_id) ?? null, department: dept.get(e.current_department_id) ?? null,
         manager: manager ? displayName(manager as never) : null, employmentType: e.employment_type, status: e.status, dateOfJoining: e.date_of_joining,
         confirmationDate: e.confirmation_date ?? null, probationEndDate: e.probation_end_date ?? null, workEmail: e.work_email ?? null, grade: e.current_grade ?? null,
-        location: loc ? { name: loc.name, address: [loc.address_line, loc.city, loc.region, loc.postal_code, loc.country_code].filter(Boolean).join(', ') || null } : null,
+        location: loc ? placeOf(loc) : (workOffices[0] ?? null),
+        // Issue #174: the offices set for this person under Super Workspace › Office locations (who may work where).
+        workOffices,
         company: entity ? { name: entity.legal_name ?? entity.name, address: entity.address ? (typeof entity.address === 'string' ? entity.address : addressLine(entity.address)) : null } : null,
         shift: shift ? { name: shift.name, start: shift.start_time, end: shift.end_time } : null,
         workingDays: DAYS.filter((_, i) => !offs.includes(i)),
@@ -513,7 +537,7 @@ export class ProfileService implements OnModuleInit {
       const last = requests.find((r) => DECIDED.includes(r.status) && Date.now() - new Date(r.decided_at ?? r.created_at).getTime() < 30 * 864e5);
       const draft = self ? await tx.collection('profile_change_requests').findOne({ employee_id: e.id, status: 'draft' }) : null;
       const pendingPhoto = (draft?.photo && !draft.photo.removed ? draft : open?.photo && !open.photo.removed ? open : null) as Doc | null;
-      return {
+      return hideUnviewable(tx, 'employee_profile', {
         roleTags: (await roleTagsFor(tx, [e.id])).get(e.id) ?? [],
         employee: {
           id: e.id, name: displayName(e as never), legalName: [e.first_name, e.middle_name, e.last_name].filter((x) => x && String(x).trim()).join(' '), preferredName: e.preferred_name ?? null, code: e.employee_code, photo: !!e.photo_key, photoUpdatedAt: e.photo_updated_at ?? null,
@@ -525,7 +549,8 @@ export class ProfileService implements OnModuleInit {
         openUpdate: open ? await this.view(tx, open, s) : null,
         lastUpdate: last && (!open || new Date(last.created_at).getTime() > new Date(open.created_at).getTime()) ? await this.view(tx, last, s) : null,
         can: {
-          submit: self,
+          // Issue #173: "Edit own profile" off hides every Update button on the person's own profile.
+          submit: self && holdsForSelf(s, 'employees:update'),
           editDirect: !self && covers(s, 'employees:update', e),
           editSensitive: !self && covers(s, 'employees:update', e) && covers(s, 'employees:sensitive:read', e),
           seeSensitive,
@@ -536,14 +561,16 @@ export class ProfileService implements OnModuleInit {
           // Role tags: the Super Workspace, or an HR Workspace it handed the Organization Hierarchy to.
           editTags: covers(s, 'employees:update', e) && (await mayManageArea(tx, HIERARCHY_SWITCH)),
         },
-      };
+      }, PROFILE_FIELD_PATHS);
     });
   }
 
   /** The caller's own employee record, for draft and submit (only the employee changes their profile this way). */
-  private async me(tx: TenantTx) {
+  private async me(tx: TenantTx, edit = false) {
     const s = await this.authz.subject(tx);
     if (!s.employeeId) throw Errors.notFound('Employee record');
+    // Issue #173: "Edit own profile" switched off stops profile changes, not only the button.
+    if (edit && !holdsForSelf(s, 'employees:update')) throw Errors.forbiddenCode('own_profile_edit_off', OWN_OFF.edit);
     return { s, e: await this.employee(tx, s.employeeId) };
   }
 
@@ -563,6 +590,7 @@ export class ProfileService implements OnModuleInit {
       const s = await this.authz.subject(tx);
       const e = await this.employee(tx, employeeId);
       if (s.employeeId !== e.id) throw Errors.forbidden('Only the employee submits a profile update. HR changes the profile directly.');
+      if (!holdsForSelf(s, 'employees:update')) throw Errors.forbiddenCode('own_profile_edit_off', OWN_OFF.edit);
       const { data, changes } = await this.sectionChanges(tx, e, input.section, input.data);
       if (!changes.length) throw Errors.badRequest('no_changes', 'Nothing has changed in this section');
       const id = await this.sendToHr(tx, e, { [input.section]: data }, changes, null, input.note?.trim() || null);
@@ -639,8 +667,13 @@ export class ProfileService implements OnModuleInit {
   /** The employee keeps a section's new values in their draft. Nothing goes to HR until they press Submit. */
   async saveDraftSection(section: ProfileSection, raw: unknown) {
     return this.db.tenant(async (tx) => {
-      const { e } = await this.me(tx);
+      const { e } = await this.me(tx, true);
       const { data, changes } = await this.sectionChanges(tx, e, section, raw);
+      // Issues #167 / #173 item 6: the person's own details follow the Employee profile form's field settings too.
+      if (section === 'personal' && data && typeof data === 'object') {
+        const before = await this.current(tx, e, 'personal');
+        await checkFieldSettings(tx, 'employee_profile', data as Doc, Object.keys(data as Doc), { before, recordId: e.id });
+      }
       const draft = await this.draftRow(tx, e);
       const all = this.dataOf(draft);
       if (changes.length) all[section] = data;
@@ -691,7 +724,7 @@ export class ProfileService implements OnModuleInit {
     await this.storage.put(key, file.buffer, { upload: true });
     let old: string | null = null;
     const out = await this.db.tenant(async (tx) => {
-      const { e } = await this.me(tx);
+      const { e } = await this.me(tx, true);
       const draft = await this.draftRow(tx, e);
       old = (draft.photo?.key as string | undefined) ?? null;
       const change: Change = { id: PROFILE_PHOTO_CHANGE, section: 'photo', field: 'photo', label: 'Profile photo', old: e.photo_key ? 'Current photo' : null, new: 'New photo', kind: 'photo' };
@@ -711,7 +744,7 @@ export class ProfileService implements OnModuleInit {
    */
   async submitDraft(input: z.infer<typeof profileDraftSubmitInput>) {
     return this.db.tenant(async (tx) => {
-      const { s, e } = await this.me(tx);
+      const { s, e } = await this.me(tx, true);
       const draft = await tx.collection('profile_change_requests').findOne({ employee_id: e.id, status: 'draft' });
       if (!draft || !this.sectionsOf(draft).length) throw Errors.badRequest('no_changes', 'You have no changes to send. Update a section first.');
       const data: Partial<Record<ProfileSection, Doc>> = {};
@@ -797,7 +830,7 @@ export class ProfileService implements OnModuleInit {
       const values: Record<string, unknown> = { ...job, ...plain };
       if ('hrManagerName' in plain && !('hrManagerEmployeeId' in plain)) values.hrManagerEmployeeId = plain.hrManagerName;
       if (plain.hrManagerName) values.hrManagerEmployeeId = plain.hrManagerName;
-      await checkFormRules(tx, 'employee_profile', values, Object.keys(values));
+      await checkFormRules(tx, 'employee_profile', values, Object.keys(values), { before: was, recordId: e.id });
       if (job.managerEmployeeId === e.id) throw Errors.validation([{ path: 'managerEmployeeId', message: 'Someone cannot report to themselves' }]);
       const todayIso = new Date().toISOString().slice(0, 10);
       const effectiveFrom = input.effectiveFrom ?? (e.date_of_joining > todayIso ? e.date_of_joining : todayIso);

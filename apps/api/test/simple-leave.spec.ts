@@ -255,7 +255,7 @@ describe('simple leave and workspace permissions (18 scenarios)', () => {
 
   it('17. a new HR Workspace gets the template chosen for it, and the default template is editable', async () => {
     const view = ok(await api(app, sup).get('/workspace-permissions?level=hr&groupId=central'));
-    expect(view.categories.map((c: Any) => c.label)).toEqual(expect.arrayContaining(['Employee Management', 'Leave Management', 'Attendance Management', 'Department Management', 'Reports and Analytics', 'Workspace Management', 'Settings Management']));
+    expect(view.categories.map((c: Any) => c.label)).toEqual(expect.arrayContaining(['Employees: records HR looks after', 'Leave: managing other people’s leave', 'Attendance: managing other people’s attendance', 'Departments, locations and legal entities', 'Reports and Analytics', 'Users and modules', 'Settings HR may change']));
     expect(view.templates.map((x: Any) => x.key)).toEqual(['hr_default', 'all']);
     ok(await api(app, sup).put('/workspace-permissions/templates/hr_default').send({ permissions: { 'employees.export': false } }));
     const m = ok(await api(app, sup).post('/hr-workspaces').send({ name: 'Mumbai Branch', code: 'MUMBAI', kind: 'branch', features: ['leave'] }), 201);

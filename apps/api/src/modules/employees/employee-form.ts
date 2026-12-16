@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Injectable, Put } from '@nestjs/common';
 import {
-  CENTRAL_GROUP, companyFieldState, FORMS_SWITCH, DEFAULT_EMPLOYEE_FORM, EMPLOYEE_FORM_SWITCH, EMPLOYEE_FORM_FIELDS, employeeFormSettingsInput, missingEmployeeFields, resolveEmployeeForm, workEmailDomainError, workspaceFieldRules,
+  CENTRAL_GROUP, companyFieldState, FORMS_SWITCH, DEFAULT_EMPLOYEE_FORM, EMPLOYEE_FORM_SWITCH, EMPLOYEE_FORM_FIELDS, employeeFormSettingsInput, missingEmployeeFields, builtInFieldType, settingsProblem, resolveEmployeeForm, workEmailDomainError, workspaceFieldRules,
   type EmployeeFormSettings, type EmployeeFormSettingsInput, type FieldState,
 } from '@crew/contracts';
 import { AuditService } from '../../platform/audit/audit.service';
@@ -163,6 +163,11 @@ export class EmployeeFormService {
   }
 
   async save(input: EmployeeFormSettingsInput) {
+    for (const [k, r] of Object.entries(input.fields)) {
+      const f = EMPLOYEE_FORM_FIELDS.find((x) => x.key === k) as { label: string; locked?: boolean } | undefined;
+      const bad = r && f ? settingsProblem(k, r, r.label || f.label, { locked: !!f.locked, builtInType: builtInFieldType(k) }) : null;
+      if (bad) throw Errors.validation([{ path: `fields.${k}`, message: bad }]);
+    }
     await this.db.tenant(async (tx) => {
       const me = requestContext.tenantActor().membershipId;
       if (!(await mayConfigureEmployeeForm(tx))) throw Errors.forbidden('Only the Super Workspace sets up forms, or an HR Workspace it handed Form management to');

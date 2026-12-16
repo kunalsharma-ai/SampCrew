@@ -100,6 +100,7 @@ interface Props {
   canConfigureShifts: boolean;
   setupPending: boolean;
   employeeForm?: EmployeeFormSettings | null;
+  viewerLevel?: 'super' | 'hr' | 'employee';
   /** Custom employee fields the Add Employee form asks for (Form management, issue #91). */
   hireFields?: CustomFieldDefinition[];
   onboardingOptions?: AssignOptions | null;

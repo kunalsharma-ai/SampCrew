@@ -1,5 +1,7 @@
 import * as React from 'react';
 import { type CSSProperties, forwardRef, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes, useId } from 'react';
+import { builtInFieldType, fieldValueProblem, type ResolvedFieldSettings } from '@crew/contracts';
+import { Lock } from 'lucide-react';
 import { cn } from '../cn';
 import { AutoHelp, type HelpProp } from './help';
 
@@ -35,6 +37,14 @@ export interface ManagedFieldRule {
   info?: string | null;
   placeholder?: string | null;
   order?: number | null;
+  /**
+   * Issues #167 / #173 item 6: the field's type, default, validation and rules. With them the value is checked as people
+   * type (the same check as the server's), the default fills an empty field, and a type changed in Form management
+   * gives the field the matching input.
+   */
+  settings?: ResolvedFieldSettings | null;
+  /** The reader's level may view but not edit the field: shown disabled, with a lock. */
+  readOnly?: boolean;
 }
 
 /**
@@ -81,7 +91,7 @@ export function Field({ label: builtInLabel, hint: builtInHint, error, required:
   const hint = rule?.hint || builtInHint;
   const helpEntry: HelpProp = rule?.info ? { title: label, what: rule.info } : help;
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
-  const ruleProps = rule ? { required: !!required, ...(rule.placeholder ? { placeholder: rule.placeholder } : {}) } : {};
+  const ruleProps = rule ? { required: !!required, ...(rule.placeholder ? { placeholder: rule.placeholder } : {}), ...settingsProps(fieldKey, rule) } : {};
   return (
     <div className={cn('flex flex-col gap-1.5', className)} style={rule?.order !== undefined && rule?.order !== null ? { ...style, order: rule.order } : style} data-field-key={fieldKey}>
       <div className="flex items-center gap-1">
@@ -90,13 +100,72 @@ export function Field({ label: builtInLabel, hint: builtInHint, error, required:
           {required && <span className="text-danger"> *</span>}
         </label>
         <AutoHelp kind="field" text={builtInLabel} help={helpEntry} describedBy={`${id}-label`} />
+        {rule?.readOnly && <span className="inline-flex items-center gap-1 text-[0.6875rem] text-fg-subtle" title="You can see this field but not change it (Form management)"><Lock className="size-3" aria-hidden /> Read only</span>}
       </div>
-      {children({ id, 'aria-invalid': error ? true : undefined, 'aria-describedby': describedBy, ...ruleProps })}
+      {rule?.settings && !rule.readOnly
+        ? <CheckedControl settings={rule.settings} label={label} external={error}>{children({ id, 'aria-invalid': error ? true : undefined, 'aria-describedby': describedBy, ...ruleProps })}</CheckedControl>
+        : children({ id, 'aria-invalid': error ? true : undefined, 'aria-describedby': describedBy, ...ruleProps })}
       {error ? (
         <p id={`${id}-error`} className="text-xs text-danger">{error}</p>
       ) : hint ? (
         <p id={`${id}-hint`} className="text-xs text-fg-subtle">{hint}</p>
       ) : null}
+    </div>
+  );
+}
+
+/** Input attributes from a field's settings: read only, and the matching input when Form management changed the type. */
+function settingsProps(fieldKey: string | undefined, rule: ManagedFieldRule): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (rule.readOnly) out.disabled = true;
+  const st = rule.settings;
+  if (!st) return out;
+  if (st.validation.maxLength !== null) out.maxLength = st.validation.maxLength;
+  // A type set in Form management (different from the field's own) gives the field the matching input.
+  if (fieldKey && st.type !== builtInFieldType(fieldKey)) {
+    if (st.type === 'number') Object.assign(out, { type: 'number', inputMode: st.options.allowDecimals ? 'decimal' : 'numeric', step: st.options.allowDecimals ? 'any' : 1, ...(st.options.min !== null ? { min: st.options.min } : {}), ...(st.options.max !== null ? { max: st.options.max } : {}) });
+    else if (st.type === 'email') Object.assign(out, { type: 'email', inputMode: 'email' });
+    else if (st.type === 'phone') Object.assign(out, { type: 'tel', inputMode: 'tel' });
+    else if (st.type === 'date') out.type = 'date';
+  }
+  if (st.type === 'date') {
+    const today = new Date().toISOString().slice(0, 10);
+    if (st.options.blockFuture) out.max = today;
+    if (st.options.blockPast) out.min = today;
+  }
+  return out;
+}
+
+const nativeSetter = (el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement) =>
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value')?.set;
+
+/**
+ * Checks the value of a field with settings as people leave it (the same check the server runs), shows the message
+ * under the field and keeps the browser from sending the form; fills an empty field with its default when it opens.
+ */
+function CheckedControl({ settings, label, external, children }: { settings: ResolvedFieldSettings; label: string; external?: string; children: ReactNode }) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const [problem, setProblem] = React.useState<string | null>(null);
+  const check = (el: EventTarget | null) => {
+    if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement)) return;
+    if (el instanceof HTMLInputElement && (el.type === 'checkbox' || el.type === 'file' || el.type === 'hidden')) return;
+    const p = fieldValueProblem(settings, el.value, label);
+    el.setCustomValidity(p ?? '');
+    setProblem(p);
+  };
+  React.useEffect(() => {
+    const el = ref.current?.querySelector('input:not([type=hidden]), textarea, select');
+    if (!settings.defaultValue || !(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) || el.value) return;
+    if (el instanceof HTMLInputElement && el.type === 'checkbox') return;
+    nativeSetter(el)?.call(el, settings.defaultValue);
+    el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }));
+    // Runs once, when the form opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <div ref={ref} className="contents" onBlur={(e) => check(e.target)} onInput={(e) => { if (problem) check(e.target); }} onChange={(e) => { if (problem) check(e.target); }}>
+      {children}
+      {problem && !external && <p className="text-xs text-danger" role="alert" data-testid="field-settings-error">{problem}</p>}
     </div>
   );
 }

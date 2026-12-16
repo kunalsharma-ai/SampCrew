@@ -435,7 +435,7 @@ export interface FullProfile {
   professional: {
     employeeCode: string; designation: string | null; department: string | null; manager: string | null; employmentType: string; status: string; dateOfJoining: string;
     confirmationDate: string | null; probationEndDate: string | null; workEmail: string | null; grade: string | null;
-    location: { name: string; address: string | null } | null; company: { name: string; address: string | null } | null;
+    location: { name: string; address: string | null } | null; workOffices?: { name: string; address: string | null }[]; company: { name: string; address: string | null } | null;
     shift: { name: string; start: string; end: string } | null; workingDays: string[];
     workspaceAccess?: string | null; assignedWorkspace?: string | null;
     designationId?: string | null; departmentId?: string | null; locationId?: string | null; legalEntityId?: string | null; officePhone?: string | null;

@@ -168,4 +168,22 @@ describe('Approved-request emails and Team Status', () => {
     // Opening an empty department is a 404, not an empty page.
     expect((await as('hr').get(`/team-status?department=${empty}`)).status).toBe(404);
   });
+
+  it('issue #171: someone without a department sees only themselves, and no colleague shows check-in or check-out times', async () => {
+    for (const [who, first] of [['solo1', 'Sona'], ['solo2', 'Sahil']] as const) {
+      people[who] = await addMember(pool, t, { name: `${first} Solo` });
+      const hired = ok(await as('hr').post('/employees').send({
+        legalEntityId: t.legalEntityId, firstName: first, lastName: 'Test', dateOfJoining: '2024-01-01', probationMonths: 0,
+        membershipId: people[who]!.membershipId, onboardingTemplateId: null,
+      }), 201);
+      people[who]!.employeeId = hired.employee.id;
+      tokens[who] = (await login(app, people[who]!.email)).accessToken;
+    }
+    const solo = ok(await as('solo1').get('/team-status'));
+    expect(solo.members.map((m: { employeeId: string }) => m.employeeId)).toEqual([people.solo1!.employeeId]);
+    const v = ok(await as('emp').get('/team-status'));
+    for (const m of v.members.filter((x: { isMe: boolean }) => !x.isMe)) {
+      expect(m).toMatchObject({ checkedInAt: null, checkedOutAt: null, breakStartedAt: null, since: null, late: false, lateMinutes: 0 });
+    }
+  });
 });

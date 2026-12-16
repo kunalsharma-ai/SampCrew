@@ -1399,9 +1399,9 @@ export const WEB_HELP: HelpContent = {
       where: 'The Super Workspace changes them; an HR Workspace sees its own, read-only.',
     },
     '/settings/leave': {
-      title: 'Holidays and leave rules',
-      what: 'Holiday calendars per location or entity and the same-day leave rule.',
-      how: 'Add each calendar’s holidays before the year starts. Leave types, who sees them and quantities are on Leave management.',
+      title: 'Leave rules',
+      what: 'The same-day leave rule. Holiday lists now live on the Holidays page, Holiday lists tab.',
+      how: 'Set how late a same-day leave may be applied. Add holiday lists on Holidays > Holiday lists; leave types, who sees them and quantities are on Leave management.',
       where: 'For the Super Workspace and HR Workspaces, usually at the start of each leave year.',
     },
     '/settings/onboarding': {

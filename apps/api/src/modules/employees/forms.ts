@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Injectable, Param, Put } from '@nestjs/common';
 import {
-  CENTRAL_GROUP, employeeFormSettingsInput, FORM_KEYS, FORM_OF_ENTITY, formDefinition, formFieldRule, formManagerInput, formRulesError, FORMS, FORMS_SWITCH,
+  CENTRAL_GROUP, employeeFormSettingsInput, FORM_KEYS, FORM_OF_ENTITY, formDefinition, formFieldRule, formManagerInput, formRulesError, FORMS, FORMS_SWITCH, extrasSettingsError,
   formSettingsInput, liveExtras, type FormKey, type FormManagersView, type FormSettingsInput, type FormSummary, type FormView,
 } from '@crew/contracts';
 import { z } from 'zod';
@@ -11,6 +11,7 @@ import { Errors } from '../../platform/http/errors';
 import { ZodPipe } from '../../platform/http/zod';
 import { Doc } from '../../platform/openapi/openapi';
 import { isSuperWorkspace } from '../communication/identity';
+import { workLevelOf } from '../../platform/entitlements/entitlements.service';
 import { CustomFieldsService } from '../custom-fields/custom-fields.service';
 import { WorkspacePermissionsService } from '../workspace-permissions/workspace-permissions.service';
 import { EmployeeFormService, employeeFormOf, mayManageForms } from './employee-form';
@@ -76,6 +77,7 @@ export class FormsService {
         updatedAt: s.updatedAt ? s.updatedAt.toISOString() : null,
         updatedBy: by,
         canChange,
+        viewerLevel: await workLevelOf(tx, requestContext.tenantActor().membershipId),
       };
     });
   }
@@ -94,6 +96,8 @@ export class FormsService {
     const input = parsed.data;
     const bad = formRulesError(form, input.fields);
     if (bad) throw Errors.validation([{ path: 'fields', message: bad }]);
+    const badExtra = extrasSettingsError(input.extras);
+    if (badExtra) throw Errors.validation([{ path: 'extras', message: badExtra }]);
     if (form.entity && input.extras.length) throw Errors.validation([{ path: 'extras', message: 'Add fields to this form under Added fields: they are kept with each record' }]);
     const taken = new Set(form.builtIn.map((f) => f.key));
     for (const x of input.extras) if (taken.has(x.key)) throw Errors.validation([{ path: 'extras', message: `${x.label}: the form already has a field ${x.key}` }]);

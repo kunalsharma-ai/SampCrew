@@ -1,6 +1,6 @@
 'use client';
-import type { ExtraField } from '@crew/contracts';
-import { Field, Input, Select, Textarea } from '@crew/ui';
+import { extraSettings, type ExtraField, type FormView } from '@crew/contracts';
+import { Field, FormFieldRules, Input, type ManagedFieldRule, Select, Textarea } from '@crew/ui';
 
 export type ExtraValues = Record<string, string>;
 
@@ -8,16 +8,27 @@ export type ExtraValues = Record<string, string>;
  * The fields the Super Workspace added to a form in Form management (1 December 2026), after the form's own fields.
  * Values are sent as `formExtras` with the form; the server checks required ones and the kind of value.
  */
-export function FormExtraInputs({ extras, values, onChange, errors = {}, className }: {
+export function FormExtraInputs({ extras, values, onChange, errors = {}, className, level }: {
   extras: readonly ExtraField[]; values: ExtraValues; onChange: (next: ExtraValues) => void; errors?: Record<string, string>; className?: string;
+  /** The reader's level, for the fields' Employee / HR view and edit permissions (issue #173 item 6). */
+  level?: FormView['viewerLevel'];
 }) {
   if (!extras.length) return null;
   const set = (k: string, v: string) => onChange({ ...values, [k]: v });
+  // Issues #167 / #173: each added field's default, validation and permissions.
+  const role = level === 'hr' ? 'hr' : level === 'employee' ? 'employee' : null;
+  const rules: Record<string, ManagedFieldRule> = Object.fromEntries(extras.map((f) => {
+    const settings = extraSettings(f);
+    const access = role ? settings.permissions[role] : { view: true, edit: true };
+    return [f.key, { visible: access.view, required: f.required && access.edit, hint: f.hint, info: f.info, placeholder: f.placeholder, settings, readOnly: !access.edit }];
+  }));
   return (
+    <FormFieldRules rules={rules}>
     <div className={className ?? 'grid gap-4 sm:grid-cols-2'} data-testid="form-extras">
       {extras.map((f) => (
         <Field
           key={f.key}
+          fieldKey={f.key}
           label={f.label}
           required={f.required}
           hint={f.hint ?? undefined}
@@ -38,6 +49,7 @@ export function FormExtraInputs({ extras, values, onChange, errors = {}, classNa
         </Field>
       ))}
     </div>
+    </FormFieldRules>
   );
 }
 

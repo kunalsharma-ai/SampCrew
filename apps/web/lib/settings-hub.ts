@@ -41,7 +41,7 @@ const PAGES: Record<string, { category: string; description: string; keywords?: 
   '/settings/onboarding': { category: 'employee', description: 'Checklists new joiners and their HR work through.', keywords: 'joiner checklist' },
   '/settings/onboarding-documents': { category: 'employee', description: 'The onboarding document library, categories and templates HR assigns to new joiners.', keywords: 'documents library templates joining' },
   '/leave/manage': { category: 'attendance_leave', description: 'Create leave types, choose who sees them, assign quantities, approvals.', keywords: 'leave types visibility quantity casual sick' },
-  '/settings/leave': { category: 'attendance_leave', description: 'Holiday calendars and the same-day leave rule.', keywords: 'holiday calendar weekly off' },
+  '/settings/leave': { category: 'attendance_leave', description: 'The same-day leave rule. Holiday lists are on the Holiday calendar.', keywords: 'leave rule same day holiday lists' },
   '/settings/attendance': { category: 'attendance_leave', description: 'Shifts, late marks, rewards and attendance rules.', keywords: 'shift late punch' },
   '/settings/attendance-access': { category: 'access', description: 'Which HR Workspaces see and export each other’s attendance.', keywords: 'export visibility' },
   '/attendance/offices': { category: 'attendance_leave', description: 'Office addresses and the check-in radius around each.', keywords: 'office location geofence radius map' },

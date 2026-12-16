@@ -198,7 +198,9 @@ export class DeleteCentreService implements OnApplicationBootstrap, OnModuleDest
             for (const k of files) await this.storage.remove(k);
           }
           const profCols = builtIn.filter((f) => f.store === 'profile').flatMap((f) => f.columns);
-          if (profCols.length) count += await tx.collection('employee_profiles').updateOne({ employee_id: id }, { $set: nulls(profCols) });
+          if (profCols.length) {
+            count += await tx.collection('employee_profiles').updateOne({ employee_id: id }, { $set: nulls(profCols) });
+          }
           const sensCols = builtIn.filter((f) => f.store === 'sensitive').flatMap((f) => f.columns);
           if (sensCols.length) count += await tx.collection('employee_sensitive').updateOne({ employee_id: id }, { $set: { ...nulls(sensCols), updated_at: new Date() } });
           if (customKeys.length) {
@@ -214,6 +216,9 @@ export class DeleteCentreService implements OnApplicationBootstrap, OnModuleDest
             }
           }
           await this.audit.record(tx, { action: 'employee.fields_cleared', resourceType: 'employee', resourceId: id, metadata: { fields: input.fields, restorable: batch?.id ?? null } });
+          // Issue #173: the employee's own open screens (web and phone) reload at once, so the cleared value is gone there
+          // too, not only on the next visit. Device sync follows sync.changed from another session.
+          if (e.membership_id) await tx.collection('live_events').insert({ tenant_id: tx.tenantId, membership_ids: [e.membership_id], type: 'sync.changed', data: { area: 'profile', route: 'delete-centre/employee-fields/clear', origin: null } });
           return count;
         });
         employees++;

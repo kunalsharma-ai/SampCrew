@@ -184,7 +184,7 @@ export function LeaveForm({ options, today, workflow, attachments, initialTypeId
           <Field fieldKey="remarks" label="Additional remarks" className="mt-4" error={fieldErrors.remarks ?? fieldErrors['details.remarks']} help={false}>
             {(a) => <Textarea rows={2} maxLength={500} value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder="Anything else your approvers should know (optional)." data-testid="remarks" {...a} />}
           </Field>
-          <FormExtraInputs extras={form.extras} values={extra} onChange={setExtra} errors={fieldErrors} className="mt-4 grid gap-4 sm:grid-cols-2" />
+          <FormExtraInputs extras={form.extras} level={form.view?.viewerLevel} values={extra} onChange={setExtra} errors={fieldErrors} className="mt-4 grid gap-4 sm:grid-cols-2" />
           </FormFieldRules>
         </Step>
 

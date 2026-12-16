@@ -83,7 +83,7 @@ const SETTINGS: NavItem = {
       { href: '/settings/onboarding', label: 'Onboarding checklists', icon: 'list-checks', permission: 'employees:create', feature: 'onboarding' },
       { href: '/settings/onboarding-documents', label: 'Onboarding document library', icon: 'clipboard-list', permission: 'documents:read', feature: 'documents', adminOnly: true, keywords: 'onboarding documents library templates categories mandatory optional' },
       // Leave and attendance
-      { href: '/settings/leave', label: 'Holidays and leave rules', icon: 'calendar-range', permission: 'leave:allocate', feature: 'leave' },
+      { href: '/settings/leave', label: 'Leave rules', icon: 'calendar-range', permission: 'leave:allocate', feature: 'leave' },
       { href: '/settings/attendance', label: 'Attendance settings', icon: 'timer', permission: 'attendance:configure', feature: 'attendance_basic' },
       { href: '/attendance/offices', label: 'Office locations', icon: 'map-pin', permission: 'attendance:configure', feature: 'attendance_basic' },
       { href: '/attendance/work-mode/settings', label: 'Office and home rules', icon: 'sliders', permission: 'attendance:configure', feature: 'attendance_basic' },
@@ -132,7 +132,7 @@ export const NAV: NavGroup[] = [
       { href: '/control-centre', label: 'Admin Control Centre', icon: 'sliders', superOnly: true, keywords: 'admin control centre center super admin manage request types forms dashboard cards email templates salary holidays weekly off certificates permissions hand over' },
       // The Employee Workspace menu (30 November 2026, Kunal's spec): My Day, My Profile, Request, My Approvals, Leave
       // Management, Attendance, Team Status and Holidays. HR and Super Workspace keep their own profile behind the avatar.
-      { href: '/profile', label: 'My Profile', icon: 'user', employeeOnly: true, keywords: 'my profile personal details' },
+      { href: '/profile', label: 'My Profile', icon: 'user', employeeOnly: true, permission: 'employees:read', keywords: 'my profile personal details' },
       // Everyone's company tree (1 December 2026): founders, directors, departments, managers and employees.
       { href: '/organization-hierarchy', label: 'Organization Hierarchy', icon: 'network', keywords: 'organization hierarchy org chart tree company structure ceo founder director department manager reporting who reports to role tags' },
       // HR Policies & Compliance (1 December 2026): every level reads and acknowledges the policies that apply to it; the
@@ -234,6 +234,8 @@ export const NAV: NavGroup[] = [
           { href: '/attendance/team', label: 'Team attendance', icon: 'users-round', permission: 'attendance:approve', feature: 'attendance_basic', adminOnly: true },
           { href: '/attendance/schedule', label: 'Work schedule & holidays', icon: 'calendar', permission: 'shifts:manage', feature: 'attendance_basic', adminOnly: true },
           { href: '/attendance/late', label: 'Late coming & penalties', icon: 'alarm-clock', permission: 'attendance:approve', feature: 'attendance_basic', adminOnly: true },
+          // Issue #172: Weekly off next to the other attendance pages (it lives on the Holiday calendar's Weekly off tab).
+          { href: '/attendance/weekly-off', label: 'Weekly off', icon: 'calendar', permission: 'attendance:read', feature: 'attendance_basic', adminOnly: true },
         ],
       },
       { href: '/shifts', label: 'Shifts', icon: 'calendar-clock', permission: 'shifts:read', feature: 'shift_scheduling' },
@@ -375,9 +377,10 @@ export function workflowActions(me: Me): QuickAction[] {
  * The member's own pages, shown in the avatar menu for everyone. Regular employees reach their own record and sign-in
  * settings here, since Employees and Logins & access are hidden from them when they can only see themselves.
  */
-export function accountLinks(me: Pick<Me, 'employee'>): { key: string; label: string; href: string }[] {
+export function accountLinks(me: Pick<Me, 'employee'> & { permissions?: Record<string, string> }): { key: string; label: string; href: string }[] {
   return [
-    ...(me.employee ? [{ key: 'profile', label: 'My profile', href: '/profile' }] : []),
+    // "View own profile" switched off in Workspace Permissions takes the link away too (issue #173).
+    ...(me.employee && (!me.permissions || me.permissions['employees:read']) ? [{ key: 'profile', label: 'My profile', href: '/profile' }] : []),
     { key: 'settings', label: 'Settings', href: '/settings' },
     { key: 'activity', label: 'Activity log', href: '/activity' },
     { key: 'security', label: 'Password & sign-in', href: '/settings/security' },

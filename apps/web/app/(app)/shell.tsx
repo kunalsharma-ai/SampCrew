@@ -305,7 +305,7 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
       {hiddenActions && <style>{`${hiddenActions}{display:none!important}`}</style>}
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:shadow-pop">Skip to content</a>
       <div className="flex min-h-dvh">
-        <aside data-tour="menu" className={cn('crew-glass crew-sidebar sticky top-0 hidden h-dvh shrink-0 border-r border-border transition-[width] duration-200 lg:block', collapsed ? 'w-[4.5rem]' : 'w-64')}>{sidebar(collapsed)}</aside>
+        <aside data-tour="menu" className={cn('crew-glass crew-sidebar sticky top-0 hidden h-dvh shrink-0 border-r border-border transition-[width] duration-200 lg:block', collapsed ? 'w-[4.5rem]' : 'w-72')}>{sidebar(collapsed)}</aside>
         {mobileOpen && (
           <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
             <div className="absolute inset-0 bg-black/40" onClick={() => setMobileOpen(false)} />
@@ -414,7 +414,7 @@ function Sidebar({ me, nav, views, counts, unread, rail, pathname, allHrefs, onC
         <Link
           href={item.href}
           aria-current={active ? 'page' : undefined}
-          title={rail ? item.label : undefined}
+          title={item.label}
           className={cn(
             'crew-nav-link relative flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-[0.84rem] transition-colors duration-150',
             rail && 'justify-center px-0 py-2',
@@ -466,7 +466,7 @@ function Sidebar({ me, nav, views, counts, unread, rail, pathname, allHrefs, onC
       <li key={`cl-${item.label}`} data-testid={`nav-cluster-${slug(item.label)}`}>
         {item.ownPage ? (
           <div className="flex items-center">
-            <Link href={item.href} aria-current={ownActive ? 'page' : undefined} className={cn(row, 'flex-1')}>
+            <Link href={item.href} aria-current={ownActive ? 'page' : undefined} title={item.label} className={cn(row, 'flex-1')}>
               {ownActive && <span className="crew-nav-bar absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-accent" aria-hidden />}
               <Icon className="size-4 shrink-0" aria-hidden />
               <span className="min-w-0 flex-1 truncate">{item.label}</span>
@@ -475,7 +475,7 @@ function Sidebar({ me, nav, views, counts, unread, rail, pathname, allHrefs, onC
             <button type="button" onClick={() => toggleCluster(item.label)} aria-expanded={open} aria-controls={id} aria-label={`${open ? 'Hide' : 'Show'} the ${item.label.toLowerCase()} pages`} className="rounded-md p-1.5 text-fg-subtle hover:bg-bg-subtle hover:text-fg">{chevron}</button>
           </div>
         ) : (
-          <button type="button" onClick={() => toggleCluster(item.label)} aria-expanded={open} aria-controls={id} className={row}>
+          <button type="button" onClick={() => toggleCluster(item.label)} aria-expanded={open} aria-controls={id} title={item.label} className={row}>
             <Icon className="size-4 shrink-0" aria-hidden />
             <span className="min-w-0 flex-1 truncate">{item.label}</span>
             {badge}
@@ -515,7 +515,7 @@ function Sidebar({ me, nav, views, counts, unread, rail, pathname, allHrefs, onC
               {!rail ? (
                 <div className="flex items-center gap-0.5 pb-1">
                   <button type="button" onClick={() => toggleGroup(g.label)} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-1 rounded px-2 text-left text-[0.6875rem] font-semibold uppercase tracking-wider text-fg-subtle hover:text-fg">
-                    <span id={`${uid}-${slug(g.label)}`} className="flex-1">{g.label}</span>
+                    <span id={`${uid}-${slug(g.label)}`} className="flex-1" title={g.label}>{g.label}</span>
                     <ChevronDown className={cn('size-3 transition-transform duration-150', !open && '-rotate-90')} aria-hidden />
                   </button>
                   <AutoHelp kind="module" text={g.label} describedBy={`${uid}-${slug(g.label)}`} className="-mr-1 scale-90" />
@@ -533,12 +533,15 @@ function Sidebar({ me, nav, views, counts, unread, rail, pathname, allHrefs, onC
 }
 
 /** Shown in the neon sidebar to people who can see billing, when a higher plan exists. Links to the real plans page. */
+/** "professional" -> "Professional"; a missing plan name stays empty instead of throwing. */
+const planLabel = (plan: string | null | undefined) => (plan ? plan[0]!.toUpperCase() + plan.slice(1) : '');
+
 function UpgradeCard({ me }: { me: Me }) {
   if (!me.permissions['billing:read'] || !me.subscription || me.subscription.plan === 'enterprise') return null;
   return (
     <Link href="/settings/billing" className="crew-upgrade mx-1 rounded-xl border border-border bg-bg-subtle p-3 text-[0.8125rem] hover:border-border-strong">
       <span className="flex items-center gap-1.5 font-semibold text-fg"><Sparkles className="size-4 text-warning" aria-hidden /> Upgrade your plan</span>
-      <span className="mt-0.5 block text-[0.75rem] text-fg-muted">You are on {me.subscription.plan[0]!.toUpperCase()}{me.subscription.plan.slice(1)}. Compare plans and features.</span>
+      <span className="mt-0.5 block text-[0.75rem] text-fg-muted">You are on {planLabel(me.subscription.plan)}. Compare plans and features.</span>
     </Link>
   );
 }
@@ -573,17 +576,24 @@ function AccountMenu({ me, children, wrapperClassName, buttonClassName, up, test
         {/* Named after its visible content plus this, so the accessible name keeps the visible text. */}
         <span className="sr-only">Your account</span>
       </button>
-      <Popover open={open} onClose={close} up={up} className="max-h-[calc(100dvh-5rem)] w-[min(18rem,calc(100vw-1rem))] overflow-y-auto p-1" testId="account-menu">
-        <div className="border-b border-border px-2.5 pb-2 pt-1.5">
-          {/* Long names, emails and the plan line wrap inside the menu instead of running past its edge or being cut off. */}
-          <div className="text-[0.8125rem] font-medium [overflow-wrap:anywhere]">{dashboardName(me)}</div>
-          <div className="text-[0.6875rem] text-fg-subtle [overflow-wrap:anywhere]" data-testid="account-email">{me.user.email}</div>
-          {me.subscription?.status === 'trialing' && me.subscription.trialEndsOn && (
-            <Link href="/settings/billing" onClick={close} className="mt-1.5 flex max-w-full" data-testid="account-trial">
-              <Badge tone="info" className="max-w-full flex-wrap gap-x-1! gap-y-0! whitespace-normal! rounded-lg! py-1! leading-snug">
-                <span>{me.subscription.plan[0]!.toUpperCase()}{me.subscription.plan.slice(1)} plan</span>
-                <span>· Trial until {new Date(me.subscription.trialEndsOn).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</span>
-              </Badge>
+      <Popover open={open} onClose={close} up={up} className="max-h-[calc(100dvh-5rem)] w-[min(20rem,calc(100vw-1rem))] overflow-y-auto p-1" testId="account-menu">
+        <div className="border-b border-border px-2.5 pb-2 pt-1.5" data-testid="account-menu-head">
+          {/* Long names, emails and the plan line wrap inside the menu instead of running past its edge or being cut off
+              (issues #164 and #171): plain blocks that wrap anywhere, no single-line badge. */}
+          <div className="flex min-w-0 items-start gap-2.5">
+            <Avatar name={dashboardName(me)} size={36} src={me.employee ? photoUrl(me.employee) : null} />
+            <div className="min-w-0 flex-1">
+              <div className="text-[0.8125rem] font-medium leading-snug [overflow-wrap:anywhere]">{dashboardName(me)}</div>
+              <div className="text-[0.6875rem] leading-snug text-fg-subtle [overflow-wrap:anywhere]" data-testid="account-email">{me.user.email}</div>
+              <div className="text-[0.6875rem] leading-snug text-fg-muted [overflow-wrap:anywhere]" data-testid="account-level">{workspaceLevelLabel(me.levels)}</div>
+            </div>
+          </div>
+          {me.subscription && (
+            <Link href="/settings/billing" onClick={close} className="mt-2 block rounded-lg border border-border bg-bg-subtle px-2.5 py-1.5 text-[0.6875rem] leading-snug hover:border-border-strong" data-testid="account-plan">
+              <span className="block font-semibold text-fg [overflow-wrap:anywhere]">{planLabel(me.subscription.plan)} plan</span>
+              {me.subscription.status === 'trialing' && me.subscription.trialEndsOn && (
+                <span className="block text-fg-muted [overflow-wrap:anywhere]" data-testid="account-trial">Trial until {new Date(me.subscription.trialEndsOn).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+              )}
             </Link>
           )}
         </div>
@@ -647,10 +657,11 @@ function TenantSwitcher({ me }: { me: Me }) {
         aria-haspopup={multiple ? 'listbox' : undefined}
         aria-expanded={multiple ? open : undefined}
       >
-        <span className="flex size-7 items-center justify-center rounded-md bg-gradient-to-br from-glow-1 to-glow-2 text-[0.6875rem] font-bold text-white">{me.tenant.name.slice(0, 2).toUpperCase()}</span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-[0.8125rem] font-medium">{me.tenant.name}</span>
-          <span className="block truncate text-[0.6875rem] text-fg-subtle">{me.subscription ? `${me.subscription.plan[0]!.toUpperCase()}${me.subscription.plan.slice(1)} plan` : 'No subscription'}</span>
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-glow-1 to-glow-2 text-[0.6875rem] font-bold text-white">{me.tenant.name.slice(0, 2).toUpperCase()}</span>
+        {/* The company name and plan wrap onto a second line instead of being cut off (issue #171). */}
+        <span className="min-w-0 flex-1" title={`${me.tenant.name}${me.subscription ? ` · ${planLabel(me.subscription.plan)} plan` : ''}`} data-testid="tenant-plan-box">
+          <span className="block text-[0.8125rem] font-medium leading-snug [overflow-wrap:anywhere]">{me.tenant.name}</span>
+          <span className="block text-[0.6875rem] leading-snug text-fg-subtle [overflow-wrap:anywhere]">{me.subscription ? `${planLabel(me.subscription.plan)} plan` : 'No subscription'}</span>
         </span>
         {multiple && <ChevronsUpDown className="size-4 text-fg-subtle" />}
       </button>

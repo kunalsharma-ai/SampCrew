@@ -26,7 +26,8 @@ const SETTINGS: { href: string; label: string; about: string; permission: string
   { href: '/people', label: 'Logins & access', about: 'Who can sign in, and which roles each person holds (and for which departments).', permission: 'users:read' },
   { href: '/organization', label: 'Company structure', about: 'Legal entities, business units, departments and locations.', permission: 'org:read' },
   { href: '/leave/manage', label: 'Leave management', about: 'Leave types and who sees them, quantities, approvals, reports and history.', permission: 'leave:allocate', feature: 'leave' },
-  { href: '/settings/leave', label: 'Holidays and leave rules', about: 'Holiday calendars and the same-day leave rule.', permission: 'leave:allocate', feature: 'leave' },
+  { href: '/settings/leave', label: 'Leave rules', about: 'The same-day leave rule.', permission: 'leave:allocate', feature: 'leave' },
+  { href: '/holidays?tab=lists', label: 'Holiday lists', about: 'Holiday lists by legal entity or location, on the Holiday calendar.', permission: 'leave:allocate', feature: 'leave' },
   { href: '/settings/attendance', label: 'Attendance settings', about: 'Punching rules, geofences and late-coming rules.', permission: 'attendance:configure', feature: 'attendance_basic' },
   { href: '/settings/payroll', label: 'Payroll settings', about: 'Pay components, statutory settings and payslips.', permission: 'payroll:configure', feature: 'payroll' },
   { href: '/settings/onboarding', label: 'Onboarding checklists', about: 'What new joiners and HR do in the first days.', permission: 'employees:create', feature: 'onboarding' },
@@ -105,7 +106,9 @@ function Features({ rows, rev }: { rows: FeatureLevelRow[]; rev: number }) {
     if (res.ok && res.data) setList(res.data.items);
     setFlash({ tone: res.ok ? 'success' : 'danger', text: res.ok ? `${changes.length} switches ${changes[0]!.on ? 'on' : 'off'}: ${res.message}` : res.message });
   });
-  const board = list.map((r) => ({ key: r.key, name: r.name, module: r.module, parent: r.parent, kind: isFeatureAction(r.key) ? 'action' as const : 'page' as const, audience: r.audience, cells: { company: r.company, hr: r.hr, employee: r.employee } }));
+  // Issue #173: what the plan has first; modules outside the plan (locked, "Not in your plan") after them.
+  const outside = (r: FeatureLevelRow) => r.company.indicator === 'restricted' && r.company.restrictedBy === 'plan';
+  const board = [...list.filter((r) => !outside(r)), ...list.filter(outside)].map((r) => ({ key: r.key, name: r.name, module: r.module, parent: r.parent, kind: isFeatureAction(r.key) ? 'action' as const : 'page' as const, audience: r.audience, cells: { company: r.company, hr: r.hr, employee: r.employee } }));
   return (
     <Card>
       <CardHeader

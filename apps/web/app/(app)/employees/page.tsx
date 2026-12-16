@@ -179,6 +179,7 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
         availableAssets={canHandOver ? (freeAssets?.items ?? []).map((a) => ({ id: a.id, assetCode: a.assetCode, name: a.name, category: a.category })) : null}
         setupPending={setupPending}
         employeeForm={employeeForm}
+        viewerLevel={me.levels?.super ? 'super' : 'hr'}
         hireFields={hireFields}
         onboardingOptions={onboardingOptions}
         salary={salary}

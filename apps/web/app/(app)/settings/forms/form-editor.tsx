@@ -1,5 +1,6 @@
 'use client';
 import {
+  builtInFieldType, extraSettings, hasFieldSettings, resolveFieldSettings, settingsInputOf, settingsProblem, type FieldType, type ResolvedFieldSettings,
   EXTRA_FIELD_TYPE_LABEL, EXTRA_FIELD_TYPES, extraKeyFor, FORM_LEVEL_LABEL,
   type ExtraField, type ExtraFieldType, type FormFieldRule, type FormView, type ResolvedFormField,
 } from '@crew/contracts';
@@ -9,6 +10,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FormExtraInputs } from '@/components/form-extras';
 import { saveFormAction } from './actions';
+import { PermissionTicks, SettingsEditor, TypeBadge } from './field-settings-editor';
 
 /** One built-in field as the editor holds it. */
 interface Row {
@@ -18,12 +20,23 @@ interface Row {
   core: string | null;
   fallback: string | null;
   builtInPlaceholder: string | null;
+  /** The type the field has as built (issue #167). */
+  builtInType: FieldType;
   rule: FormFieldRule;
 }
 
 const ruleOf = (f: ResolvedFormField, order: number): FormFieldRule => ({
   visible: f.visible, required: f.required, deleted: f.deleted, label: f.label === f.builtInLabel ? null : f.label, hint: f.hint, info: f.info, placeholder: f.placeholder, order,
+  ...(f.settings ? settingsInputOf(f.settings, builtInFieldType(f.key)) : {}),
 });
+
+/** A row's settings with every default filled in (issues #167, #173 item 6). */
+const settingsOfRow = (r: Row): ResolvedFieldSettings => resolveFieldSettings(r.key, r.rule, r.builtInType);
+/** The rule with new settings, storing only what differs from the defaults. */
+const withSettings = (r: Row, s: ResolvedFieldSettings): Partial<FormFieldRule> => {
+  const input = settingsInputOf(s, r.builtInType);
+  return { type: input.type, options: input.options, defaultValue: input.defaultValue ?? null, validation: input.validation, rules: input.rules, permissions: input.permissions };
+};
 
 type Status = 'idle' | 'saving' | 'saved' | 'error';
 
@@ -39,7 +52,7 @@ export function FormEditor({ view }: { view: FormView }) {
   const isAddEmployee = view.form.key === 'add_employee';
   const hasExtras = !view.form.entity;
   const [rows, setRows] = useState<Row[]>(() => view.resolved.map((f, i) => ({
-    key: f.key, builtInLabel: f.builtInLabel, section: f.section, core: f.core, fallback: f.fallback, builtInPlaceholder: f.builtInPlaceholder, rule: ruleOf(f, i),
+    key: f.key, builtInLabel: f.builtInLabel, section: f.section, core: f.core, fallback: f.fallback, builtInPlaceholder: f.builtInPlaceholder, builtInType: builtInFieldType(f.key), rule: ruleOf(f, i),
   })));
   const [extras, setExtras] = useState<ExtraField[]>(view.extras);
   const [domains, setDomains] = useState((view.workEmailDomains ?? []).join(', '));
@@ -56,7 +69,7 @@ export function FormEditor({ view }: { view: FormView }) {
     setStatus('saving');
     setError(null);
     const fields: Record<string, FormFieldRule> = {};
-    nextRows.forEach((r, i) => { if (!r.core || r.rule.label || r.rule.hint || r.rule.info || r.rule.placeholder || r.rule.order !== i) fields[r.key] = { ...r.rule, order: i, ...(r.core ? { visible: true, required: true, deleted: false } : {}) }; });
+    nextRows.forEach((r, i) => { if (!r.core || r.rule.label || r.rule.hint || r.rule.info || r.rule.placeholder || r.rule.order !== i || hasFieldSettings(r.rule)) fields[r.key] = { ...r.rule, order: i, ...(r.core ? { visible: true, required: true, deleted: false } : {}) }; });
     const d = extra ?? { domains, enforce };
     const body: Record<string, unknown> = isAddEmployee
       ? { workEmailDomains: d.domains.split(/[\s,;]+/).map((x) => x.trim().toLowerCase().replace(/^@/, '')).filter(Boolean), enforceWorkEmailDomain: d.enforce, fields }
@@ -293,9 +306,11 @@ function NameInput({ value, fallback, label, edit, onSave }: { value: string; fa
 }
 
 /** The Required tick, Shown switch, "i" and Delete of one field. Wraps under the name on narrow screens. */
-function RowControls({ label, required, visible, core, edit, hasInfo, onRequired, onVisible, onDetails, onDelete }: {
+function RowControls({ label, required, visible, core, edit, hasInfo, onRequired, onVisible, onDetails, onDelete, perms }: {
   label: string; required: boolean; visible: boolean; core: boolean; edit: boolean; hasInfo: boolean;
   onRequired: (v: boolean) => void; onVisible: (v: boolean) => void; onDetails: () => void; onDelete: () => void;
+  /** Employee / HR view and edit ticks (issue #173 item 6), next to Required and Shown. */
+  perms?: React.ReactNode;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -307,6 +322,7 @@ function RowControls({ label, required, visible, core, edit, hasInfo, onRequired
         <Switch checked={visible} onChange={onVisible} label={`Show ${label}`} disabled={!edit || core} />
         {visible ? 'Shown' : 'Hidden'}
       </span>
+      {perms}
       <div className="ml-auto flex items-center gap-1">
         <Button size="sm" variant="ghost" onClick={onDetails} title="Name, help line, placeholder and the text of the i button">
           {hasInfo ? <Info className="size-4 text-accent" aria-hidden /> : <Pencil className="size-3.5" aria-hidden />}
@@ -331,6 +347,7 @@ function FieldRow({ row, index, count, edit, onPatch, onMove, onDetails, onDelet
         <div className="min-w-0">
           <NameInput value={row.rule.label ?? ''} fallback={row.builtInLabel} label={row.builtInLabel} edit={edit} onSave={(v) => onPatch({ label: v && v !== row.builtInLabel ? v : null })} />
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-subtle">
+            <TypeBadge type={settingsOfRow(row).type} />
             <span>{row.section}</span>
             {row.rule.label && <span>· SampCrew name: {row.builtInLabel}</span>}
             {!row.rule.visible && <span className="inline-flex items-center gap-1 text-warning"><EyeOff className="size-3" aria-hidden /> Hidden from the form</span>}
@@ -353,6 +370,7 @@ function FieldRow({ row, index, count, edit, onPatch, onMove, onDetails, onDelet
           onVisible={(v) => onPatch({ visible: v, required: v ? row.rule.required : false })}
           onDetails={onDetails}
           onDelete={onDelete}
+          perms={<PermissionTicks label={row.builtInLabel} value={settingsOfRow(row).permissions} edit={edit} locked={!!row.core} onChange={(p) => onPatch(withSettings(row, { ...settingsOfRow(row), permissions: p }))} />}
         />
       </div>
     </li>
@@ -385,6 +403,7 @@ function ExtraRow({ field, index, count, edit, onPatch, onMove, onDetails, onDel
           onVisible={(v) => onPatch({ visible: v, required: v ? field.required : false })}
           onDetails={onDetails}
           onDelete={onDelete}
+          perms={<PermissionTicks label={field.label} value={extraSettings(field).permissions} edit={edit} locked={false} onChange={(p) => onPatch({ permissions: p })} />}
         />
       </div>
     </li>
@@ -404,12 +423,21 @@ function DeletedRow({ label, sub, edit, onRestore }: { label: string; sub: strin
 }
 
 /** How the field looks on the form with the text being typed, including its "i" bubble. */
-function FieldSample({ rule, label }: { rule: ManagedFieldRule; label: string }) {
+function FieldSample({ rule, label, settings }: { rule: ManagedFieldRule; label: string; settings?: ResolvedFieldSettings }) {
   return (
     <div className="rounded-lg border border-border bg-bg-subtle/50 p-3">
       <div className="mb-2 text-[0.6875rem] font-semibold uppercase tracking-wider text-fg-subtle">How it looks</div>
       <FormFieldRules rules={{ sample: { ...rule, visible: true } }}>
-        <Field label={label} fieldKey="sample">{(p) => <Input {...p} readOnly tabIndex={-1} />}</Field>
+        <Field label={label} fieldKey="sample">{(p) => {
+          // The type, default and placeholder as people will see them (issue #173 item 6).
+          if (!settings) return <Input {...p} readOnly tabIndex={-1} />;
+          const value = settings.defaultValue ?? '';
+          if (settings.type === 'textarea') return <Textarea {...p} rows={settings.options.rows ?? 3} readOnly tabIndex={-1} value={value} />;
+          if (settings.type === 'dropdown') return <Select {...p} tabIndex={-1} value={value} onChange={() => undefined} multiple={settings.options.multiple}><option value="">Choose…</option>{settings.options.choices.map((c) => <option key={c} value={c}>{c}</option>)}</Select>;
+          if (settings.type === 'checkbox') return <Checkbox label={rule.placeholder || label} checked={['true', 'yes', '1', 'on'].includes(value.toLowerCase())} readOnly tabIndex={-1} />;
+          const type = settings.type === 'number' ? 'number' : settings.type === 'date' ? 'date' : settings.type === 'email' ? 'email' : settings.type === 'phone' ? 'tel' : 'text';
+          return <Input {...p} type={type} readOnly tabIndex={-1} value={value} />;
+        }}</Field>
       </FormFieldRules>
     </div>
   );
@@ -420,7 +448,9 @@ function RowDetailsDialog({ row, edit, onClose, onSave }: { row: Row; edit: bool
   const [hint, setHint] = useState(row.rule.hint ?? '');
   const [placeholder, setPlaceholder] = useState(row.rule.placeholder ?? '');
   const [info, setInfo] = useState(row.rule.info ?? '');
+  const [settings, setSettings] = useState<ResolvedFieldSettings>(() => settingsOfRow(row));
   const sample: ManagedFieldRule = { label: label.trim() || null, visible: true, required: row.rule.required, hint: hint.trim() || null, placeholder: placeholder.trim() || row.builtInPlaceholder, info: info.trim() || null };
+  const problem = settingsProblem(row.key, settingsInputOf(settings, row.builtInType), label.trim() || row.builtInLabel, { locked: !!row.core, builtInType: row.builtInType });
   return (
     <Dialog
       open
@@ -430,7 +460,7 @@ function RowDetailsDialog({ row, edit, onClose, onSave }: { row: Row; edit: bool
       description="Everything people see for this field. Leave a box empty to keep SampCrew's own."
       footer={<>
         <Button variant="ghost" onClick={onClose}>{edit ? 'Cancel' : 'Close'}</Button>
-        {edit && <Button data-testid="form-details-save" onClick={() => onSave({ label: label.trim() && label.trim() !== row.builtInLabel ? label.trim() : null, hint: hint.trim() || null, placeholder: placeholder.trim() || null, info: info.trim() || null })}>Save field</Button>}
+        {edit && <Button data-testid="form-details-save" disabled={!!problem} title={problem ?? undefined} onClick={() => onSave({ label: label.trim() && label.trim() !== row.builtInLabel ? label.trim() : null, hint: hint.trim() || null, placeholder: placeholder.trim() || null, info: info.trim() || null, ...withSettings(row, settings) })}>Save field</Button>}
       </>}
     >
       <div className="grid gap-4 sm:grid-cols-2">
@@ -440,7 +470,9 @@ function RowDetailsDialog({ row, edit, onClose, onSave }: { row: Row; edit: bool
         <Field label="Text of the “i” button" hint={`${info.length}/500. What the field is for and how to fill it in. Empty: SampCrew's own help.`} className="sm:col-span-2">
           {(p) => <Textarea {...p} rows={3} maxLength={500} disabled={!edit} value={info} onChange={(e) => setInfo(e.target.value)} aria-label={`i text for ${row.builtInLabel}`} data-testid="form-info-text" />}
         </Field>
-        <div className="sm:col-span-2"><FieldSample rule={sample} label={row.builtInLabel} /></div>
+        <SettingsEditor id={row.key} label={label.trim() || row.builtInLabel} value={settings} builtInType={row.builtInType} locked={!!row.core} edit={edit} onChange={setSettings} />
+        {problem && <Alert tone="danger" className="sm:col-span-2" data-testid="field-settings-problem">{problem}</Alert>}
+        <div className="sm:col-span-2"><FieldSample rule={sample} label={row.builtInLabel} settings={settings} /></div>
       </div>
     </Dialog>
   );
@@ -456,11 +488,17 @@ function ExtraDialog({ field, taken, edit, onClose, onSave }: { field: ExtraFiel
   const [info, setInfo] = useState(field?.info ?? '');
   const [problem, setProblem] = useState<string | null>(null);
   const opts = useMemo(() => options.split(/\n|,/).map((o) => o.trim()).filter(Boolean), [options]);
+  const [settings, setSettings] = useState<ResolvedFieldSettings>(() => extraSettings(field ?? { key: 'x_new', label: '', type: 'short_text', options: [], required: false, visible: true, deleted: false, hint: null, info: null, placeholder: null }));
   const save = () => {
     if (!label.trim()) return setProblem('Give the field a name');
     if (type === 'dropdown' && !opts.length) return setProblem('Add at least one choice');
     if (new Set(opts.map((o) => o.toLowerCase())).size !== opts.length) return setProblem('Each choice once');
+    const input = settingsInputOf(settings, settings.type);
+    const extraBits = { defaultValue: input.defaultValue ?? null, validation: input.validation, rules: input.rules, permissions: input.permissions };
+    const bad = settingsProblem(field?.key ?? 'x_new', { ...extraBits, type: settings.type, options: type === 'dropdown' ? { choices: opts } : undefined }, label.trim());
+    if (bad) return setProblem(bad);
     onSave({
+      ...extraBits,
       key: field?.key ?? extraKeyFor(label, taken), label: label.trim(), type, options: type === 'dropdown' ? opts : [], required, visible: field?.visible ?? true, deleted: false,
       hint: hint.trim() || null, info: info.trim() || null, placeholder: placeholder.trim() || null,
     });
@@ -486,15 +524,19 @@ function ExtraDialog({ field, taken, edit, onClose, onSave }: { field: ExtraFiel
         <Field label="Placeholder" hint="Example text inside the empty field">{(p) => <Input {...p} maxLength={80} disabled={!edit} value={placeholder} onChange={(e) => setPlaceholder(e.target.value)} />}</Field>
         <Field label="Text of the “i” button" hint={`${info.length}/500`} className="sm:col-span-2">{(p) => <Textarea {...p} rows={2} maxLength={500} disabled={!edit} value={info} onChange={(e) => setInfo(e.target.value)} data-testid="form-extra-info" />}</Field>
         <Checkbox className="sm:col-span-2" label="Required" description="People cannot send the form without it." checked={required} disabled={!edit} onChange={(e) => setRequired(e.target.checked)} data-testid="form-extra-required" />
-        <div className="sm:col-span-2"><FieldSample rule={{ visible: true, required, hint: hint.trim() || null, placeholder: placeholder.trim() || null, info: info.trim() || null }} label={label.trim() || 'New field'} /></div>
+        <SettingsEditor id={field?.key ?? extraKeyFor(label || 'field', taken)} label={label.trim() || 'New field'} value={{ ...settings, type: EXTRA_TYPE[type], options: { ...settings.options, choices: type === 'dropdown' ? opts : [] } }} builtInType={EXTRA_TYPE[type]} locked={false} edit={edit} typeFixed onChange={setSettings} />
+        <div className="sm:col-span-2"><FieldSample rule={{ visible: true, required, hint: hint.trim() || null, placeholder: placeholder.trim() || null, info: info.trim() || null }} label={label.trim() || 'New field'} settings={{ ...settings, type: EXTRA_TYPE[type], options: { ...settings.options, choices: type === 'dropdown' ? opts : [] } }} /></div>
       </div>
     </Dialog>
   );
 }
 
+/** An added field's kind of answer as a field type. */
+const EXTRA_TYPE: Record<ExtraFieldType, FieldType> = { short_text: 'text', long_text: 'textarea', number: 'number', date: 'date', dropdown: 'dropdown', yes_no: 'checkbox', email: 'email', phone: 'phone', url: 'text' };
+
 /** The form as people will see it, with the rules as they are now. */
 function PreviewDialog({ title, rows, extras, onClose }: { title: string; rows: Row[]; extras: ExtraField[]; onClose: () => void }) {
-  const rules = Object.fromEntries(rows.map((r, i) => [r.key, { label: r.rule.label, visible: r.rule.visible, required: r.rule.required, hint: r.rule.hint, info: r.rule.info, placeholder: r.rule.placeholder ?? r.builtInPlaceholder, order: i }]));
+  const rules = Object.fromEntries(rows.map((r, i) => [r.key, { label: r.rule.label, visible: r.rule.visible, required: r.rule.required, hint: r.rule.hint, info: r.rule.info, placeholder: r.rule.placeholder ?? r.builtInPlaceholder, order: i, settings: settingsOfRow(r) }]));
   const [values, setValues] = useState<Record<string, string>>({});
   return (
     <Dialog open size="lg" onClose={onClose} title={`${title}: preview`} description="Exactly the fields people see, in this order. Nothing typed here is saved." footer={<Button onClick={onClose}>Close preview</Button>}>

@@ -1,5 +1,5 @@
 'use client';
-import { WORKSPACE_PERMISSION_LEVEL_LABEL, type WorkspacePermissionsView } from '@crew/contracts';
+import { NOT_IN_PLAN_MESSAGE, WORKSPACE_PERMISSION_LEVEL_LABEL, type WorkspacePermissionsView } from '@crew/contracts';
 import { Alert, Badge, Button, Card, Input, Select, Switch } from '@crew/ui';
 import { ChevronDown, ChevronRight, Lock, Search } from 'lucide-react';
 import Link from '@/components/app-link';
@@ -28,25 +28,30 @@ export function PermissionsEditor({ view, canEdit, embedded = false, opens = {} 
   const [notice, setNotice] = useState<{ tone: 'success' | 'danger' | 'info'; text: string } | null>(null);
   const initial = useMemo(() => Object.fromEntries(view.categories.flatMap((c) => c.items.map((i) => [i.key, i.on]))), [view]);
   const [on, setOn] = useState<Record<string, boolean>>(initial);
-  const [template, setTemplate] = useState<string | undefined>(undefined);
+  // The template last saved stays chosen after Save Changes (issue #173: the dropdown looked as if nothing happened).
+  const [template, setTemplate] = useState<string | undefined>(view.template ?? undefined);
   const [open, setOpen] = useState<Set<string>>(() => new Set(view.categories.slice(0, 2).map((c) => c.key)));
   const [q, setQ] = useState('');
   // A delete area the Console Admin has not allowed the company stays off (the API would refuse it anyway).
-  const editable = (i: Item) => canEdit && !i.locked && !i.blockedByConsole;
+  // A module the company's plan does not have is locked off too (issue #173).
+  const editable = (i: Item) => canEdit && !i.locked && !i.blockedByConsole && !i.notInPlan;
   const all = view.categories.flatMap((c) => c.items);
   const dirty = all.some((i) => on[i.key] !== initial[i.key]);
-  const match = (c: Category, i: Item) => !q || `${c.label} ${i.label} ${i.description}`.toLowerCase().includes(q.toLowerCase());
+  const match = (c: Category, i: Item) => !q || `${c.label} ${i.label} ${i.description} ${i.path ?? ''}`.toLowerCase().includes(q.toLowerCase());
   const shown = view.categories.map((c) => ({ ...c, items: c.items.filter((i) => match(c, i)) })).filter((c) => c.items.length);
   const setMany = (items: Item[], v: boolean) => { setOn((x) => ({ ...x, ...Object.fromEntries(items.filter(editable).map((i) => [i.key, v])) })); setTemplate('custom'); };
-  const switches = () => Object.fromEntries(all.filter((i) => !i.locked).map((i) => [i.key, Boolean(on[i.key])]));
+  const switches = () => Object.fromEntries(all.filter((i) => !i.locked && !i.notInPlan).map((i) => [i.key, Boolean(on[i.key])]));
   const defaultKey = view.level === 'hr' ? 'hr_default' : 'employee_default';
   const applyTemplate = (key: string) => {
     const t = view.templates.find((x) => x.key === key);
     if (!t) return;
-    if (key === 'custom' || !t.permissions) { setTemplate('custom'); return; }
-    setOn((x) => ({ ...x, ...t.permissions! }));
+    if (key === 'custom' || !t.permissions) { setTemplate('custom'); setNotice({ tone: 'info', text: 'Custom permissions: change the switches one by one, then press Save Changes.' }); return; }
+    // Only switches that can change take the template's value (locked, Console-blocked and not-in-plan ones stay).
+    const next = Object.fromEntries(all.filter(editable).filter((i) => typeof t.permissions![i.key] === 'boolean').map((i) => [i.key, t.permissions![i.key]!]));
+    const changes = Object.entries(next).filter(([k, v]) => on[k] !== v).length;
+    setOn((x) => ({ ...x, ...next }));
     setTemplate(key);
-    setNotice({ tone: 'info', text: `${t.label} applied on screen. Press Save Changes to keep it.` });
+    setNotice({ tone: 'info', text: changes ? `${t.label} applied on screen: ${changes} switch${changes === 1 ? '' : 'es'} changed. Press Save Changes to keep it.` : `${t.label} applied: the switches already match it. Press Save Changes to record the template.` });
   };
   const save = () => start(async () => {
     const r = await saveWorkspacePermissionsAction({ level: view.level, groupId: view.groupId, permissions: switches(), template, rev: view.rev });
@@ -127,9 +132,10 @@ export function PermissionsEditor({ view, canEdit, embedded = false, opens = {} 
                   <span className="block text-xs text-fg-subtle">{c.description}</span>
                 </span>
               </button>
+              {c.notInPlan && <span title={NOT_IN_PLAN_MESSAGE} data-testid={`perm-not-in-plan-${c.key}`}><Badge tone="neutral"><Lock className="size-3" aria-hidden /> Not in your plan</Badge></span>}
               {c.moduleOff && <Badge tone="warning">Module off above: these have no effect</Badge>}
               {c.key === 'delete_permissions' && <Badge tone="danger">Every delete asks for the person's password</Badge>}
-              {canEdit && (
+              {canEdit && !c.notInPlan && (
                 <span className="flex gap-1">
                   <Button size="sm" variant="ghost" onClick={() => setMany(c.items, true)}>Select all</Button>
                   <Button size="sm" variant="ghost" onClick={() => setMany(c.items, false)}>Deselect all</Button>
@@ -139,14 +145,17 @@ export function PermissionsEditor({ view, canEdit, embedded = false, opens = {} 
             {isOpen && (
               <ul className="divide-y divide-border border-t border-border">
                 {c.items.map((i) => (
-                  <li key={i.key} className="flex items-center gap-3 px-4 py-2.5" data-testid={`perm-item-${i.key}`}>
+                  <li key={i.key} className={i.notInPlan ? 'flex items-center gap-3 px-4 py-2.5 opacity-60' : 'flex items-center gap-3 px-4 py-2.5'} data-testid={`perm-item-${i.key}`} title={i.notInPlan ? NOT_IN_PLAN_MESSAGE : undefined}>
                     <div className="flex-1">
-                      <div className="flex items-center gap-2 text-sm">{i.label}{i.locked && <Lock className="size-3.5 text-fg-subtle" aria-label="Always on" />}{i.blockedByConsole && <Badge tone="warning">Not allowed by Console Admin</Badge>}{on[i.key] !== initial[i.key] && <Badge tone="accent">Changed</Badge>}</div>
+                      <div className="flex flex-wrap items-center gap-2 text-sm">{i.label}{i.locked && <Badge tone="neutral"><Lock className="size-3" aria-hidden /> Always on</Badge>}{i.notInPlan && <span data-testid={`perm-locked-plan-${i.key}`}><Badge tone="neutral"><Lock className="size-3" aria-hidden /> Not in your plan</Badge></span>}{i.blockedByConsole && <Badge tone="warning">Not allowed by Console Admin</Badge>}{on[i.key] !== initial[i.key] && <Badge tone="accent">Changed</Badge>}</div>
                       <div className="text-xs text-fg-muted">{i.description}</div>
+                      {i.path && <div className="mt-0.5 text-[0.6875rem] text-fg-subtle" data-testid={`perm-path-${i.key}`}><span className="font-medium">Where:</span> {i.path}</div>}
                       {(opens[i.key]?.length ?? 0) > 0 && <div className="mt-0.5 break-words text-[0.6875rem] text-fg-subtle" data-testid={`perm-opens-${i.key}`}><span className="font-medium">{on[i.key] ? 'Shows in their menu:' : 'Would show:'}</span> {opens[i.key]!.slice(0, 4).join(', ')}{opens[i.key]!.length > 4 ? ` and ${opens[i.key]!.length - 4} more` : ''}</div>}
                     </div>
-                    <Switch checked={Boolean(on[i.key])} disabled={!editable(i) || pending} label={i.label} testId={`perm-switch-${i.key}`}
-                      onChange={(v) => { setOn((x) => ({ ...x, [i.key]: v })); setTemplate('custom'); }} />
+                    <span title={i.notInPlan ? NOT_IN_PLAN_MESSAGE : i.locked ? 'Always on' : undefined}>
+                      <Switch checked={Boolean(on[i.key])} disabled={!editable(i) || pending} label={i.notInPlan ? `${i.label} (${NOT_IN_PLAN_MESSAGE})` : i.label} testId={`perm-switch-${i.key}`}
+                        onChange={(v) => { setOn((x) => ({ ...x, [i.key]: v })); setTemplate('custom'); }} />
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -164,7 +173,7 @@ export function PermissionsEditor({ view, canEdit, embedded = false, opens = {} 
               <Button size="sm" variant="ghost" disabled={pending} onClick={() => saveTemplate(false)} data-testid="perm-save-template">Save as {view.level === 'hr' ? 'Default HR' : 'Default Employee'} template</Button>
               <Button size="sm" variant="ghost" disabled={pending} onClick={() => { if (confirm('Reset the default template to the SampCrew defaults? Existing workspaces keep their switches.')) saveTemplate(true); }}>Reset template</Button>
               <Button size="sm" variant="secondary" disabled={pending} onClick={() => { applyTemplate(defaultKey); }} data-testid="perm-reset">Reset to Default</Button>
-              <Button size="sm" disabled={!dirty && !template} loading={pending} onClick={save} data-testid="perm-save">Save Changes</Button>
+              <Button size="sm" disabled={!dirty && template === (view.template ?? undefined)} loading={pending} onClick={save} data-testid="perm-save">Save Changes</Button>
             </span>
           </div>
         </div>

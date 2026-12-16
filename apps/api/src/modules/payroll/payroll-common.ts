@@ -2,6 +2,7 @@ import { leaveMath, payrollEngine, startingNotice, startingStatutory, type Statu
 import type { TenantTx } from '../../platform/database/mongo.service';
 import { Errors } from '../../platform/http/errors';
 import { weeklyOffOverride } from '../attendance/weekly-off-rules';
+import { leaveDayOverride, loadScheduleRules, personSchedule } from '../attendance/work-schedule-rules';
 
 export type StatutorySettings = payrollEngine.AnyStatutory;
 
@@ -57,8 +58,13 @@ export function startingFor(le: { country_code: string; currency: string; fiscal
   return { countryCode: le.country_code, pack: s.pack, settings: s.settings, notice: startingNotice(le.country_code, s.pack, le.currency) };
 }
 
-/** The holiday calendar for an employee: their location's, else their legal entity's, else the workspace default. */
-export async function calendarFor(tx: TenantTx, legalEntityId: string | null, locationId: string | null, hrWorkspaceId: string | null = null): Promise<WorkCalendar> {
+/**
+ * The holiday calendar for an employee: their location's, else their legal entity's, else the workspace default.
+ * Issue #174 (16 December 2026): with the employee's id, the days marked on the Holiday calendar page (work schedule
+ * entries) count too, exactly as attendance and leave read them: a holiday marked there is a holiday, a working day
+ * marked there is worked even when a holiday list has it.
+ */
+export async function calendarFor(tx: TenantTx, legalEntityId: string | null, locationId: string | null, hrWorkspaceId: string | null = null, employeeId: string | null = null): Promise<WorkCalendar> {
   const candidates = await tx.collection('holiday_calendars').find({
     $or: [...(locationId ? [{ location_id: locationId }] : []), ...(legalEntityId ? [{ location_id: null, legal_entity_id: legalEntityId }] : []), { is_default: true }],
   });
@@ -66,9 +72,22 @@ export async function calendarFor(tx: TenantTx, legalEntityId: string | null, lo
   const cal = candidates.sort((a, b) => rank(a) - rank(b))[0];
   const weekdays = cal ? (cal.weekly_offs as number[]).map(Number) : [0, 6];
   const hs = cal ? await tx.collection('holidays').find({ calendar_id: cal.id, is_optional: false }, { projection: { holiday_date: 1 } }) : [];
+  const holidays = new Set(hs.map((h) => h.holiday_date as string));
   // Weekly off settings of the Super Workspace or the HR Workspace (1 December 2026) decide over the calendar's weekdays.
   const override = await weeklyOffOverride(tx, hrWorkspaceId, weekdays);
-  return override ? { weeklyOffs: [], holidays: new Set(hs.map((h) => h.holiday_date as string)), dayOverride: override } : { weeklyOffs: weekdays, holidays: new Set(hs.map((h) => h.holiday_date as string)) };
+  const rules = employeeId ? await loadScheduleRules(tx) : [];
+  if (!rules.length) return override ? { weeklyOffs: [], holidays, dayOverride: override } : { weeklyOffs: weekdays, holidays };
+  const person = { id: employeeId!, hrWorkspaceId };
+  const at = personSchedule(rules, person);
+  const sched = leaveDayOverride(rules, person, holidays);
+  // The list's dates with the Holiday calendar's marks laid over them (a Set, so code that lists holidays still works).
+  const marked = new (class extends Set<string> {
+    override has(d: string) {
+      if (at(d)?.day_type === 'holiday') return true;
+      return super.has(d) && sched(d) !== true;
+    }
+  })(holidays);
+  return { weeklyOffs: override ? [] : weekdays, holidays: marked, dayOverride: (d: string) => sched(d) ?? override?.(d) };
 }
 
 /** Days of [start, end] the person was employed (joining date to last working day). */
@@ -111,7 +130,7 @@ export async function lossOfPay(
 ): Promise<LopResult> {
   const r: LopResult = { total: 0, absent: 0, halfDays: 0, unpaidLeave: 0, missingPunch: 0, source, notes: [] };
   if (to < from) return r;
-  const cal = await calendarFor(tx, e.legal_entity_id, e.location_id, e.hr_workspace_id ?? null);
+  const cal = await calendarFor(tx, e.legal_entity_id, e.location_id, e.hr_workspace_id ?? null, e.id);
   const unpaid = await tx.collection('leave_types').find({ paid: false }, { projection: { name: 1 } });
   const leaves = await tx.collection<{ start_date: string; end_date: string; start_half: 'full' | 'second_half'; end_half: 'full' | 'first_half' }>('leave_requests').find({
     // An unpaid type, or leave that counts as unpaid (applied for on probation or with nothing assigned, 3 Dec 2026).

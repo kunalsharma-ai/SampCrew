@@ -184,7 +184,7 @@ describe('offer letters and the HR "Add new assets" switch', () => {
     it('is on Workspace Permissions under Asset Management, on by default', async () => {
       const view = ok(await api(app, owner).get('/workspace-permissions?level=hr&groupId=central'));
       const cat = (view.categories as { key: string; label: string; items: { key: string; on: boolean; label: string }[] }[]).find((c) => c.key === 'asset_management')!;
-      expect(cat.label).toBe('Asset Management');
+      expect(cat.label).toBe('Assets: company property');
       // Issue #141: view, add, edit, assign and allocation records, each its own switch.
       expect(cat.items.map((i) => [i.key, i.label, i.on])).toEqual([
         ['assets.view', 'View Asset Management', true], ['assets.add', 'Add new assets', true], ['assets.edit', 'Edit and update asset details', true],

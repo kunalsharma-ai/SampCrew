@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { builtInFieldType, fieldSettingsShape, resolveFieldSettings, type ResolvedFieldSettings } from './field-settings';
 
 /**
  * Issue #89 (feedback of 26 November 2026, "Issues Identified in HR Admin and Employee Roles 3"): shared rules for
@@ -84,6 +85,9 @@ const fieldRule = z.object({
   info: z.string().trim().max(500).nullable().default(null),
   /** The field's place on the form (0 first); null keeps the built-in order. */
   order: z.number().int().min(0).max(999).nullable().default(null),
+  // Issues #167 / #173 item 6 (16 December 2026): type, options, default, validation, extra rules and who may view
+  // and edit, all optional (missing: as before).
+  ...fieldSettingsShape,
 });
 export { fieldRule as formFieldRule };
 export type FormFieldRule = z.infer<typeof fieldRule>;
@@ -104,7 +108,7 @@ export type EmployeeFormSettingsInput = z.infer<typeof employeeFormSettingsInput
 
 export interface EmployeeFormSettings extends EmployeeFormSettingsInput {
   /** Every built-in field with its rule as it applies now (defaults filled in). */
-  resolved: { key: EmployeeFormFieldKey; label: string; builtInLabel: string; step: string; locked: boolean; noHide: boolean; visible: boolean; required: boolean; hint: string | null; placeholder: string | null; fallback: string | null; deleted: boolean; info: string | null; order: number }[];
+  resolved: { key: EmployeeFormFieldKey; label: string; builtInLabel: string; step: string; locked: boolean; noHide: boolean; visible: boolean; required: boolean; hint: string | null; placeholder: string | null; fallback: string | null; deleted: boolean; info: string | null; order: number; settings: ResolvedFieldSettings }[];
   updatedAt: string | null;
   updatedBy: string | null;
   canChange: boolean;
@@ -136,6 +140,7 @@ export function resolveEmployeeForm(s: Pick<EmployeeFormSettingsInput, 'fields'>
     return {
       key: f.key, builtInLabel: f.label, label: r?.label || f.label, step: f.step, locked, noHide, visible, required: locked || (visible && (r?.required ?? byDefault)),
       hint: r?.hint ?? null, placeholder: r?.placeholder ?? null, fallback, deleted, info: r?.info ?? null, order: r?.order ?? i,
+      settings: resolveFieldSettings(f.key, r, builtInFieldType(f.key)),
     };
   }));
 }

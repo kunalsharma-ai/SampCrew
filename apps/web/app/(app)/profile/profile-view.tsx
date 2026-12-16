@@ -1,6 +1,6 @@
 'use client';
 import { ACCOUNT_TYPES, BLOOD_GROUPS, indiaIdError, PROOF_DOCUMENTS_MAX, EDUCATION_LEVEL_LABELS, EDUCATION_LEVELS, MARITAL_STATUSES, PROFILE_SECTION_LABELS } from '@crew/contracts';
-import { Alert, Badge, Button, Card, CardHeader, Checkbox, cn, DatePicker, Field, GeoAddressFields, Input, Select, type Tone } from '@crew/ui';
+import { Alert, Badge, Button, Card, CardHeader, Checkbox, cn, DatePicker, Field, FormFieldRules, GeoAddressFields, Input, Select, type Tone } from '@crew/ui';
 import { Camera, Clock, Download, FileUp, Lock, Pencil, Plus, Send, ShieldCheck, Trash2 } from 'lucide-react';
 import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
@@ -298,6 +298,7 @@ export function ProfileView({ profile, tab: initialTab, options }: { profile: Fu
             ['Employment type', label(p.professional.employmentType)], ['Status', label(p.professional.status)], ['Date of joining', day(p.professional.dateOfJoining)],
             ['Confirmation date', day(p.professional.confirmationDate ?? p.professional.probationEndDate)], ['Work email', p.professional.workEmail], ['Grade', p.professional.grade],
             ['Office location', p.professional.location ? <>{p.professional.location.name}{p.professional.location.address && <div className="text-xs font-normal text-fg-muted">{p.professional.location.address}</div>}</> : null],
+            ...((p.professional.workOffices?.length ?? 0) > 1 ? [['Offices you may work from', p.professional.workOffices!.map((o) => o.name).join(', ')] as [string, string]] : []),
             ['Company', p.professional.company ? <>{p.professional.company.name}{p.professional.company.address && <div className="text-xs font-normal text-fg-muted">{p.professional.company.address}</div>}</> : null],
             ['Shift', p.professional.shift ? `${p.professional.shift.name} (${p.professional.shift.start} to ${p.professional.shift.end})` : 'Standard hours'],
             ['Working days', p.professional.workingDays.join(', ')],
@@ -551,7 +552,7 @@ type FormProps<T> = { value: T; pending: boolean; self: boolean; onCancel: () =>
 
 function FormFooter({ pending, self, onCancel, onSave, disabled }: { pending: boolean; self: boolean; onCancel: () => void; onSave: () => void; disabled?: boolean }) {
   return (
-    <div className="grid gap-3 border-t border-border pt-4 md:col-span-full">
+    <div className="order-last grid gap-3 border-t border-border pt-4 md:col-span-full">
       {self && <p className="text-xs text-fg-muted">This keeps your changes on this page. Change any other section too, then press <b>Submit to HR</b> once: HR gets one request with everything.</p>}
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={onCancel}>Cancel</Button>
@@ -568,21 +569,23 @@ function PersonalForm({ value, pending, self, onCancel, onSave }: FormProps<Full
   const form = useFormRules('employee_profile');
   const missing = form.rules.filter((r) => r.visible && r.required && r.key in v && !String((v as Record<string, unknown>)[r.key] ?? '').trim()).map((r) => r.label);
   return (
+    <FormFieldRules rules={form.managed}>
     <div className="grid gap-4 px-5 pb-5 md:grid-cols-3">
       {missing.length > 0 && <Alert tone="warning" className="md:col-span-full">Fill in: {missing.join(', ')}.</Alert>}
-      <Field help={form.help('firstName')} style={form.order('firstName')} label={form.label('firstName', 'First name')} required>{(fp) => <Input {...fp} value={v.firstName} maxLength={80} onChange={(e) => set({ firstName: e.target.value })} />}</Field>
+      <Field fieldKey="firstName" help={form.help('firstName')} style={form.order('firstName')} label={form.label('firstName', 'First name')} required>{(fp) => <Input {...fp} value={v.firstName} maxLength={80} onChange={(e) => set({ firstName: e.target.value })} />}</Field>
       <Field label="Middle name">{(fp) => <Input {...fp} value={v.middleName ?? ''} maxLength={80} onChange={(e) => set({ middleName: e.target.value || null })} />}</Field>
-      {form.show('lastName') && <Field help={form.help('lastName')} style={form.order('lastName')} label={form.label('lastName', 'Last name')} required={form.required('lastName')} hint={form.hint('lastName')}>{(fp) => <Input {...fp} placeholder={form.placeholder('lastName')} value={v.lastName} maxLength={80} onChange={(e) => set({ lastName: e.target.value })} />}</Field>}
-      {form.show('preferredName') && <Field help={form.help('preferredName')} style={form.order('preferredName')} label={form.label('preferredName', 'Preferred name')} required={form.required('preferredName')} hint={form.hint('preferredName')}>{(fp) => <Input {...fp} placeholder={form.placeholder('preferredName')} value={v.preferredName ?? ''} maxLength={80} onChange={(e) => set({ preferredName: e.target.value || null })} />}</Field>}
-      {form.show('dateOfBirth') && <Field help={form.help('dateOfBirth')} style={form.order('dateOfBirth')} label={form.label('dateOfBirth', 'Date of birth')} required={form.required('dateOfBirth')} hint={form.hint('dateOfBirth')}>{(fp) => <DatePicker {...fp} value={v.dateOfBirth ?? ''} max={new Date().toISOString().slice(0, 10)} openTo="1995-01-01" onChange={(x) => set({ dateOfBirth: x || null })} calendarLabel="Choose date of birth" />}</Field>}
-      {form.show('gender') && <Field help={form.help('gender')} style={form.order('gender')} label={form.label('gender', 'Gender')} required={form.required('gender')} hint={form.hint('gender')}>{(fp) => <Select {...fp} value={v.gender ?? ''} onChange={(e) => set({ gender: e.target.value || null })}><option value="">Not given</option><option value="female">Female</option><option value="male">Male</option><option value="non_binary">Non-binary</option><option value="undisclosed">Prefer not to say</option></Select>}</Field>}
-      {form.show('phone') && <Field help={form.help('phone')} style={form.order('phone')} label={form.label('phone', 'Personal phone')} required={form.required('phone')} hint={form.hint('phone')}>{(fp) => <Input {...fp} type="tel" value={v.phone ?? ''} maxLength={40} placeholder={form.placeholder('phone', '+91 98200 12345')} onChange={(e) => set({ phone: e.target.value || null })} />}</Field>}
-      {form.show('personalEmail') && <Field help={form.help('personalEmail')} style={form.order('personalEmail')} label={form.label('personalEmail', 'Personal email')} required={form.required('personalEmail')} hint={form.hint('personalEmail')}>{(fp) => <Input {...fp} type="email" placeholder={form.placeholder('personalEmail')} value={v.personalEmail ?? ''} maxLength={254} onChange={(e) => set({ personalEmail: e.target.value || null })} />}</Field>}
+      {form.show('lastName') && <Field fieldKey="lastName" help={form.help('lastName')} style={form.order('lastName')} label={form.label('lastName', 'Last name')} required={form.required('lastName')} hint={form.hint('lastName')}>{(fp) => <Input {...fp} placeholder={form.placeholder('lastName')} value={v.lastName} maxLength={80} onChange={(e) => set({ lastName: e.target.value })} />}</Field>}
+      {form.show('preferredName') && <Field fieldKey="preferredName" help={form.help('preferredName')} style={form.order('preferredName')} label={form.label('preferredName', 'Preferred name')} required={form.required('preferredName')} hint={form.hint('preferredName')}>{(fp) => <Input {...fp} placeholder={form.placeholder('preferredName')} value={v.preferredName ?? ''} maxLength={80} onChange={(e) => set({ preferredName: e.target.value || null })} />}</Field>}
+      {form.show('dateOfBirth') && <Field fieldKey="dateOfBirth" help={form.help('dateOfBirth')} style={form.order('dateOfBirth')} label={form.label('dateOfBirth', 'Date of birth')} required={form.required('dateOfBirth')} hint={form.hint('dateOfBirth')}>{(fp) => <DatePicker {...fp} value={v.dateOfBirth ?? ''} max={new Date().toISOString().slice(0, 10)} openTo="1995-01-01" onChange={(x) => set({ dateOfBirth: x || null })} calendarLabel="Choose date of birth" />}</Field>}
+      {form.show('gender') && <Field fieldKey="gender" help={form.help('gender')} style={form.order('gender')} label={form.label('gender', 'Gender')} required={form.required('gender')} hint={form.hint('gender')}>{(fp) => <Select {...fp} value={v.gender ?? ''} onChange={(e) => set({ gender: e.target.value || null })}><option value="">Not given</option><option value="female">Female</option><option value="male">Male</option><option value="non_binary">Non-binary</option><option value="undisclosed">Prefer not to say</option></Select>}</Field>}
+      {form.show('phone') && <Field fieldKey="phone" help={form.help('phone')} style={form.order('phone')} label={form.label('phone', 'Personal phone')} required={form.required('phone')} hint={form.hint('phone')}>{(fp) => <Input {...fp} type="tel" value={v.phone ?? ''} maxLength={40} placeholder={form.placeholder('phone', '+91 98200 12345')} onChange={(e) => set({ phone: e.target.value || null })} />}</Field>}
+      {form.show('personalEmail') && <Field fieldKey="personalEmail" help={form.help('personalEmail')} style={form.order('personalEmail')} label={form.label('personalEmail', 'Personal email')} required={form.required('personalEmail')} hint={form.hint('personalEmail')}>{(fp) => <Input {...fp} type="email" placeholder={form.placeholder('personalEmail')} value={v.personalEmail ?? ''} maxLength={254} onChange={(e) => set({ personalEmail: e.target.value || null })} />}</Field>}
       <Field label="Nationality">{(fp) => <Input {...fp} value={v.nationality ?? ''} maxLength={60} onChange={(e) => set({ nationality: e.target.value || null })} />}</Field>
       <Field label="Marital status">{(fp) => <Select {...fp} value={v.maritalStatus ?? ''} onChange={(e) => set({ maritalStatus: e.target.value || null })}><option value="">Not given</option>{MARITAL_STATUSES.map((m) => <option key={m} value={m}>{label(m)}</option>)}</Select>}</Field>
       <Field label="Blood group">{(fp) => <Select {...fp} value={v.bloodGroup ?? ''} onChange={(e) => set({ bloodGroup: e.target.value || null })}><option value="">Not given</option>{BLOOD_GROUPS.map((b) => <option key={b} value={b}>{b}</option>)}</Select>}</Field>
       <FormFooter pending={pending} self={self} disabled={missing.length > 0} onCancel={onCancel} onSave={() => onSave(v)} />
     </div>
+    </FormFieldRules>
   );
 }
 

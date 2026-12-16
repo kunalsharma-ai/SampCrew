@@ -188,3 +188,20 @@ describe('geofence', () => {
     expect(geofenceCheck(fence, { lat: 18.6, lon: 73.8567, accuracyM: 5000 }).result).toBe('unknown');
   });
 });
+
+describe('issue #171: a break is not an absence', () => {
+  const punches = [{ at: at('09:00'), direction: 'in' as const }, { at: at('10:30'), direction: 'out' as const, breakOut: true }];
+  it('while out on a break the day stays in progress, not absent for short hours', () => {
+    const r = computeDay({ workDate: D, timeZone: IST, shift: general, dayType: 'working', leave: null, employed: true, now: at('10:45'), punches });
+    expect(r.status).toBe('in_progress');
+    expect(r.lastOut).toBeNull();
+    expect(r.flags).not.toContain('short_hours');
+    expect(r.explanation.join(' ')).toContain('On a break since 10:30');
+  });
+  it('an ordinary early check-out still counts the short hours, and a break left open past the day ends it', () => {
+    const plain = computeDay({ workDate: D, timeZone: IST, shift: general, dayType: 'working', leave: null, employed: true, now: at('10:45'), punches: [punches[0]!, { at: at('10:30'), direction: 'out' }] });
+    expect(plain.status).toBe('absent');
+    const closed = computeDay({ workDate: D, timeZone: IST, shift: general, dayType: 'working', leave: null, employed: true, now: later, punches });
+    expect(closed.status).toBe('absent');
+  });
+});

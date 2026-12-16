@@ -3,6 +3,7 @@ import { CUSTOM_FIELD_ENTITY_LABEL, type CustomFieldDefinition, type CustomField
 import { EMPLOYEE_FORM_FIELDS, formFieldRule, sortByOrder, type FormFieldRule } from './feedback-89';
 import { REQUEST_FORM_PROFILES, type RequestFormKey } from './request-forms';
 import { EXTRA_KEY } from './form-extras';
+import { builtInFieldType, fieldPermissions, fieldExtraRules, fieldValidation, fieldValueProblem, resolveFieldSettings, settingsProblem, type FieldType, type ResolvedFieldSettings } from './field-settings';
 
 /**
  * Form management (issue #91, rebuilt 1 December 2026 for full control): one place to set up every form in SampCrew.
@@ -285,6 +286,11 @@ export const extraFieldInput = z.object({
   hint: z.string().trim().max(200).nullable().default(null),
   info: z.string().trim().max(500).nullable().default(null),
   placeholder: z.string().trim().max(80).nullable().default(null),
+  // Issues #167 / #173 item 6: default, validation, extra rules and permissions (optional; missing: as before).
+  defaultValue: z.string().max(500).nullable().optional(),
+  validation: fieldValidation.optional(),
+  rules: fieldExtraRules.optional(),
+  permissions: fieldPermissions.optional(),
 }).strict().refine((f) => f.type !== 'dropdown' || f.options.length > 0, { message: 'Add at least one choice to a dropdown', path: ['options'] })
   .refine((f) => !f.options.length || new Set(f.options.map((o) => o.toLowerCase())).size === f.options.length, { message: 'Each choice once', path: ['options'] });
 export type ExtraField = z.infer<typeof extraFieldInput>;
@@ -332,6 +338,8 @@ export interface ResolvedFormField {
   fallback: string | null;
   /** The field's place on the form. */
   order: number;
+  /** Type, options, default, validation, extra rules, permissions and fixed key (issues #167, #173), defaults filled in. */
+  settings: ResolvedFieldSettings;
 }
 
 /** Each built-in field's rule with defaults filled in, in the chosen order. Unknown keys are dropped. */
@@ -346,6 +354,7 @@ export function resolveForm(def: Pick<FormDefinition, 'builtIn'>, fields: Record
       key: f.key, builtInLabel: f.label, label: r?.label || f.label, section: f.section, core, locked: !!core, visible, deleted,
       required: !!core || (visible && (r?.required ?? (defaults && f.defaultRequired === true))), hint: r?.hint ?? null, info: r?.info ?? null,
       placeholder: r?.placeholder ?? null, builtInPlaceholder: f.placeholder ?? null, fallback: f.fallback ?? null, order: r?.order ?? i,
+      settings: resolveFieldSettings(f.key, r as never, builtInFieldType(f.key)),
     };
   }));
 }
@@ -359,6 +368,17 @@ export function formRulesError(def: Pick<FormDefinition, 'builtIn'>, fields: Rec
     if (!r) continue;
     if (f.core && (!r.visible || r.deleted || !r.required)) return `${f.label} stays on the form: ${f.core}`;
     if ((!r.visible || r.deleted) && r.required) return `${r.label || f.label} cannot be hidden or deleted and required`;
+    const settings = settingsProblem(k, r, r.label || f.label, { locked: !!f.core, builtInType: builtInFieldType(k) });
+    if (settings) return settings;
+  }
+  return null;
+}
+
+/** Why the settings of a form's added fields cannot be saved, or null. */
+export function extrasSettingsError(extras: readonly ExtraField[]): string | null {
+  for (const f of extras) {
+    const p = settingsProblem(f.key, { validation: f.validation, rules: f.rules, permissions: f.permissions, defaultValue: f.defaultValue, type: EXTRA_TO_FIELD_TYPE[f.type], options: f.type === 'dropdown' ? { choices: f.options } : undefined }, f.label);
+    if (p) return p;
   }
   return null;
 }
@@ -397,10 +417,21 @@ export function extraValuesProblems(extras: readonly ExtraField[], values: Recor
     else if (f.type === 'dropdown' && !f.options.includes(s)) out.push({ path: `formExtras.${f.key}`, message: `${f.label}: choose one of the listed values` });
     else if (f.type === 'yes_no' && !['yes', 'no'].includes(s)) out.push({ path: `formExtras.${f.key}`, message: `${f.label}: choose Yes or No` });
     else if (s.length > 2000) out.push({ path: `formExtras.${f.key}`, message: `${f.label}: at most 2000 characters` });
+    else {
+      const p = fieldValueProblem(extraSettings(f), s, f.label);
+      if (p) out.push({ path: `formExtras.${f.key}`, message: p });
+    }
   }
   return out;
 }
 
+
+const EXTRA_TO_FIELD_TYPE: Record<ExtraFieldType, FieldType> = { short_text: 'text', long_text: 'textarea', number: 'number', date: 'date', dropdown: 'dropdown', yes_no: 'checkbox', email: 'email', phone: 'phone', url: 'text' };
+
+/** An added field's settings in the same shape as a built-in field's (its kind of answer is its type). */
+export function extraSettings(f: ExtraField): ResolvedFieldSettings {
+  return resolveFieldSettings(f.key, { type: EXTRA_TO_FIELD_TYPE[f.type], options: f.type === 'dropdown' ? { choices: f.options } : undefined, defaultValue: f.defaultValue, validation: f.validation, rules: f.rules, permissions: f.permissions });
+}
 
 /** A stored added-field value as people read it on the record. */
 export function extraValueLabel(f: Pick<ExtraField, 'type'>, v: unknown): string {
@@ -424,6 +455,8 @@ export interface FormView {
   updatedBy: string | null;
   /** The Super Workspace, or an HR Workspace it handed Form management to. */
   canChange: boolean;
+  /** The level of the person reading the form, for the fields' view and edit permissions (issue #173). */
+  viewerLevel?: 'super' | 'hr' | 'employee';
 }
 
 export interface FormSummary {
