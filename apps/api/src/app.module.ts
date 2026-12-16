@@ -52,10 +52,7 @@ import { WorkspaceLimitsController } from './modules/workspace-limits/workspace-
 import { CommActivityMailService } from './modules/communication-settings/comm-activity-mail.service';
 import { CommAdminService } from './modules/communication-settings/comm-admin.service';
 import { CommCredentials } from './modules/communication-settings/comm-credentials';
-import { CommMailService } from './modules/communication-settings/comm-mail.service';
-import { CommOAuthService } from './modules/communication-settings/comm-oauth.service';
-import { CommSyncService } from './modules/communication-settings/comm-sync.service';
-import { CommunicationSettingsController, MailController } from './modules/communication-settings/communication-settings.controller';
+import { CommunicationSettingsController } from './modules/communication-settings/communication-settings.controller';
 import { EmailTemplatesController, EmailTemplatesService } from './modules/mail-setup/email-templates';
 import { WorkspacePermissionsController } from './modules/workspace-permissions/workspace-permissions.controller';
 import { WorkspacePermissionsService } from './modules/workspace-permissions/workspace-permissions.service';
@@ -321,7 +318,6 @@ export const CONTROLLERS = [
   HierarchyController,
   WorkspaceLimitsController,
   CommunicationSettingsController,
-  MailController,
   EmailTemplatesController,
   WorkspacePermissionsController,
   AccessSyncController,
@@ -523,11 +519,8 @@ export const CONTROLLERS = [
     HierarchyService,
     WorkspaceLimitsService,
     CommCredentials,
-    CommSyncService,
     CommAdminService,
     CommActivityMailService,
-    CommOAuthService,
-    CommMailService,
     EmailTemplatesService,
     WorkspacePermissionsService,
     AccessSyncService,

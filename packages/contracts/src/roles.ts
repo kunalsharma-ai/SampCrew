@@ -346,8 +346,8 @@ export const SPLIT_PERMISSIONS: Record<string, string> = {
   // Email connections (1 December 2026): whoever could change employee records connects their work mailboxes, while
   // the Super Workspace allows it for their HR Workspace (Workspace Permissions, off until switched on).
   'mail:connect': 'employees:update',
-  // Communication Settings (3 December 2026): HR people get the page; what they may do in it is the Super Workspace's
-  // delegation per HR Workspace (all off until switched on), checked by the module itself.
+  // Mail setup (16 December 2026): the Super Workspace only (checked by the module itself); kept split so older HR
+  // role records still load. HR Workspaces send through what the Super Workspace set up.
   'comms:admin': 'employees:update',
 };
 

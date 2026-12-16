@@ -11,7 +11,7 @@ import { MongoService as DatabaseService, type PlatformTx, type TenantTx } from 
 import { Errors } from '../../platform/http/errors';
 import { PlatformIntegrationsService } from '../../platform/integrations/platform-integrations.service';
 import { logActivity } from './comm-activity';
-import { commActor, requireSuper } from './comm-scope';
+import { requireSuperWorkspace } from './comm-scope';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Doc = Record<string, any>;
@@ -53,7 +53,7 @@ function when(d: Date, tz: string): string {
 const who = (label: string | null | undefined) => (label ? label.replace(/\s*<([^>]+)>\s*$/, ' ($1)') : 'System');
 
 /**
- * Sending rules and the activity log email (10 December 2026, Kunal).
+ * Mail categories and the activity log email (10 December 2026, Kunal).
  *
  * The activity log reads two sources, each from where it stopped last time:
  *  - punches (attendance_events), in arrival order: check-in, check-out, breaks, from every channel;
@@ -90,7 +90,7 @@ export class CommActivityMailService implements OnApplicationBootstrap, OnModule
   // ---------------------------------------------------------------------------------------------------------------
 
   private async superOnly(tx: TenantTx) {
-    requireSuper(await commActor(tx), 'Only the Super Workspace sets the company’s sending rules and the activity log email');
+    await requireSuperWorkspace(tx, 'Only the Super Workspace sets up mail categories and the activity log email');
   }
 
   view(): Promise<CommSendingView> {
@@ -137,7 +137,6 @@ export class CommActivityMailService implements OnApplicationBootstrap, OnModule
       categories,
       company: def ? { id: def.id as string, name: def.name as string, email: def.email as string, health: def.health as CommHealth, status: def.status as CommConnectionStatus } : null,
       platformFallback,
-      forceDefaultSender: Boolean(row?.force_default_sender),
       connections: smtp.filter((s) => s.status === 'active').map((s) => ({ id: s.id as string, name: s.name as string, email: s.email as string, isDefault: Boolean(s.is_default), health: s.health as CommHealth })),
       activityMail: {
         enabled: Boolean(row?.activity_mail_enabled),
@@ -177,7 +176,7 @@ export class CommActivityMailService implements OnApplicationBootstrap, OnModule
       const before = await tx.collection('comm_settings').findOne({});
       const me = requestContext.tenantActor();
       const set: Doc = {
-        force_default_sender: input.forceDefaultSender, category_routes: routes,
+        category_routes: routes,
         activity_mail_enabled: a.enabled, activity_mail_to: a.to || null, activity_mail_smtp_id: a.smtpConnectionId,
         activity_mail_mode: a.mode, activity_mail_every_min: a.everyMinutes,
         activity_mail_categories: ACTIVITY_MAIL_CATEGORIES.filter((c) => a.categories.includes(c)),
@@ -188,16 +187,15 @@ export class CommActivityMailService implements OnApplicationBootstrap, OnModule
       if (before) await tx.collection('comm_settings').updateOne({ id: before.id }, { $set: set });
       else await tx.collection('comm_settings').insert({ tenant_id: tx.tenantId, ...set });
       const changes: string[] = [];
-      if (Boolean(before?.force_default_sender) !== input.forceDefaultSender) changes.push(input.forceDefaultSender ? 'every email now goes out from the company connection' : 'people’s own sending accounts are used again');
       if (Boolean(before?.activity_mail_enabled) !== a.enabled) changes.push(a.enabled ? `activity log email switched on (${a.to})` : 'activity log email switched off');
       else if (a.enabled) changes.push(`activity log email settings changed (${a.to})`);
       const beforeRoutes = (before?.category_routes as Record<string, string> | undefined) ?? {};
       for (const cat of EMAIL_CATEGORIES) if ((beforeRoutes[cat] ?? null) !== (routes[cat] ?? null)) changes.push(`${EMAIL_CATEGORY_INFO[cat].label} now go out through ${routes[cat] ? 'their own connection' : 'the company connection'}`);
       await this.audit.record(tx, {
         action: 'comms.sending_rules_changed', resourceType: 'comm_settings', resourceId: (before?.id as string | undefined) ?? null,
-        changes: { forceDefaultSender: input.forceDefaultSender, categoryRoutes: routes, activityMail: { enabled: a.enabled, to: a.to, smtpConnectionId: a.smtpConnectionId, mode: a.mode, everyMinutes: a.everyMinutes, categories: a.categories } },
+        changes: { categoryRoutes: routes, activityMail: { enabled: a.enabled, to: a.to, smtpConnectionId: a.smtpConnectionId, mode: a.mode, everyMinutes: a.everyMinutes, categories: a.categories } },
       });
-      await logActivity(tx, { kind: 'config', event: 'sending_rules_changed', summary: `Sending rules: ${changes.join('; ') || 'saved'}`, actor: { membershipId: me.membershipId, name: me.label } });
+      await logActivity(tx, { kind: 'config', event: 'sending_rules_changed', summary: `Mail categories: ${changes.join('; ') || 'saved'}`, actor: { membershipId: me.membershipId, name: me.label } });
       return this.viewOf(tx);
     });
   }
@@ -220,7 +218,7 @@ export class CommActivityMailService implements OnApplicationBootstrap, OnModule
           `This is a test of the SampCrew activity log email, sent ${when(new Date(), (tenant?.timezone as string | undefined) ?? 'UTC')} by ${who(me.label)}.`,
           '',
           `It went out through ${r.label}.`,
-          row!.activity_mail_enabled ? 'The activity log is switched on: check-ins, check-outs and the other activities you ticked arrive at this address.' : 'The activity log is switched off: switch it on in Communication Settings > Sending rules to start receiving activities.',
+          row!.activity_mail_enabled ? 'The activity log is switched on: check-ins, check-outs and the other activities you ticked arrive at this address.' : 'The activity log is switched off: switch it on in Mail setup > Mail categories to start receiving activities.',
         ].join('\n'),
       });
       return { queued: true as const, to, route: r.label };
@@ -241,14 +239,14 @@ export class CommActivityMailService implements OnApplicationBootstrap, OnModule
   private async route(tx: TenantTx | PlatformTx, tenantId: string, row: Doc): Promise<{ smtpId: string | null; label: string } | { problem: string }> {
     if (row.activity_mail_smtp_id) {
       const s = await tx.collection('comm_smtp_connections').findOne({ tenant_id: tenantId, id: row.activity_mail_smtp_id });
-      if (!s) return { problem: 'The SMTP connection chosen for the activity log was deleted. Pick another in Communication Settings > Sending rules.' };
+      if (!s) return { problem: 'The SMTP connection chosen for the activity log was deleted. Pick another in Mail setup > Mail categories.' };
       if (s.status !== 'active') return { problem: `The SMTP connection "${s.name as string}" chosen for the activity log is switched off.` };
       return { smtpId: s.id as string, label: `${s.name as string} (${s.email as string})` };
     }
     const def = await tx.collection('comm_smtp_connections').findOne({ tenant_id: tenantId, is_default: true, status: 'active' });
     if (def) return { smtpId: def.id as string, label: `the company connection, ${def.name as string} (${def.email as string})` };
     if (await this.platform.email()) return { smtpId: null, label: 'SampCrew’s own email server' };
-    return { problem: 'No SMTP connection can send the activity log: add one in Communication Settings > SMTP Management and make it the default, or pick one for the log.' };
+    return { problem: 'No SMTP connection can send the activity log: add one in Mail setup > SMTP connections (the first one becomes the company connection), or pick one for the log.' };
   }
 
   /**
@@ -330,7 +328,7 @@ export class CommActivityMailService implements OnApplicationBootstrap, OnModule
               '',
               ...shown.flatMap((it) => [`• ${it.lines[0]}`, ...it.lines.slice(1).map((l) => `   ${l}`)]),
               ...(items.length > shown.length ? ['', `…and ${items.length - shown.length} more. Choose fewer kinds of activity or a shorter interval to see every line.`] : []),
-              '', '--', `SampCrew activity log, sent through ${r.label}. Change it in Communication Settings > Sending rules.`,
+              '', '--', `SampCrew activity log, sent through ${r.label}. Change it in Mail setup > Mail categories.`,
             ].join('\n');
             await tx.collection('email_messages').insert({ ...base, template: 'comm.activity_log.digest', subject: `[Activity log] ${company}: ${items.length} ${items.length === 1 ? 'activity' : 'activities'} (${from} to ${until})`, text_body: body });
             emails = 1;
@@ -338,7 +336,7 @@ export class CommActivityMailService implements OnApplicationBootstrap, OnModule
             for (const it of items) {
               await tx.collection('email_messages').insert({
                 ...base, template: 'comm.activity_log', subject: `[Activity log] ${it.title}`,
-                text_body: [...it.lines, '', '--', `SampCrew activity log of ${company}, sent through ${r.label}. Change it in Communication Settings > Sending rules.`].join('\n'),
+                text_body: [...it.lines, '', '--', `SampCrew activity log of ${company}, sent through ${r.label}. Change it in Mail setup > Mail categories.`].join('\n'),
               });
             }
             emails = items.length;

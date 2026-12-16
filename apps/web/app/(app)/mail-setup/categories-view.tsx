@@ -14,16 +14,16 @@ const INTERVAL_LABEL: Record<number, string> = { 15: 'Every 15 minutes', 30: 'Ev
 const STATUS_TONE: Record<string, 'success' | 'danger' | 'neutral' | 'warning'> = { sent: 'success', failed: 'danger', skipped: 'warning', queued: 'neutral' };
 
 /**
- * Sending rules (10 December 2026, Kunal): the company connection every workspace sends from, the SMTP connection of
- * each email category (acknowledgements, announcements, employee emails...), and the activity log email that copies
- * check-ins, check-outs, leave and requests to one address. Super Workspace only (the API refuses everyone else).
+ * Mail categories (10 December 2026, Kunal; Mail setup 16 December 2026): the company connection every workspace sends
+ * from, the SMTP connection of each mail category (notifications, newsletters, payslips...), and the activity log
+ * email that copies check-ins, check-outs, leave and requests to one address. Super Workspace only (the API refuses
+ * everyone else).
  */
-export function SendingTab({ data }: { data: CommSendingView }) {
+export function CategoriesTab({ data }: { data: CommSendingView }) {
   const router = useRouter();
   const [busy, start] = useTransition();
   const [note, setNote] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [force, setForce] = useState(data.forceDefaultSender);
   const [routes, setRoutes] = useState<Record<string, string>>(() => Object.fromEntries(data.categories.map((c) => [c.key, c.smtpConnectionId ?? ''])));
   const a = data.activityMail;
   const [log, setLog] = useState({ enabled: a.enabled, to: a.to, smtpConnectionId: a.smtpConnectionId ?? '', mode: a.mode, everyMinutes: a.everyMinutes, categories: a.categories });
@@ -33,7 +33,6 @@ export function SendingTab({ data }: { data: CommSendingView }) {
     setNote(null);
     setErrors({});
     const r = await saveSendingAction({
-      forceDefaultSender: force,
       categoryRoutes: Object.fromEntries(Object.entries(routes).map(([k, v]) => [k, v || null])),
       activityMail: { ...log, smtpConnectionId: log.smtpConnectionId || null },
     });
@@ -42,7 +41,7 @@ export function SendingTab({ data }: { data: CommSendingView }) {
       setNote({ tone: 'danger', text: r.message ?? 'Not saved.' });
       return;
     }
-    setNote({ tone: 'success', text: log.enabled && !a.enabled ? 'Saved. The activity log starts now: new check-ins, check-outs and the other activities you ticked go to the log address.' : 'Sending rules saved.' });
+    setNote({ tone: 'success', text: log.enabled && !a.enabled ? 'Saved. The activity log starts now: new check-ins, check-outs and the other activities you ticked go to the log address.' : 'Mail categories saved.' });
     router.refresh();
   });
   const test = () => start(async () => {
@@ -57,7 +56,7 @@ export function SendingTab({ data }: { data: CommSendingView }) {
   return (
     <div className="space-y-5" data-testid="comm-sending">
       <Card>
-        <CardHeader title="Company connection" description="The SMTP connection every workspace’s email goes out from, unless a category below has its own. Choose it with “Make default” in SMTP Management." />
+        <CardHeader title="Company connection" description="The SMTP connection every workspace’s email goes out from, unless a category below has its own. Change it with “Make company connection” on the SMTP connections tab." />
         <CardBody className="space-y-3">
           {data.company ? (
             <p className="flex flex-wrap items-center gap-2 text-sm" data-testid="sending-company">
@@ -68,19 +67,15 @@ export function SendingTab({ data }: { data: CommSendingView }) {
             </p>
           ) : (
             <Alert tone="warning" title="No company connection yet">
-              {data.platformFallback ? 'Emails go out from SampCrew’s own email server for now.' : 'Nothing can send email yet.'} Add an SMTP connection in SMTP Management and press Make default.
+              {data.platformFallback ? 'Emails go out from SampCrew’s own email server for now.' : 'Nothing can send email yet.'} Add an SMTP connection on the SMTP connections tab: the first one becomes the company connection.
             </Alert>
           )}
-          <div className="flex items-start gap-3">
-            <Switch checked={force} onChange={setForce} testId="sending-force" label="Send every email from the company connection" />
-            <p className="text-sm"><span className="font-medium">Send every email from the company connection.</span> <span className="text-fg-muted">People’s own sending accounts are not used for app emails.</span></p>
-          </div>
-          <p className="text-[0.8125rem] text-fg-muted">An email someone writes on the Email page still goes out from that mailbox, because they chose it.</p>
+          <p className="text-[0.8125rem] text-fg-muted">Nobody in SampCrew has a mailbox of their own: every email, also one an employee sends to their manager or HR, goes out through these connections.</p>
         </CardBody>
       </Card>
 
       <Card>
-        <CardHeader title="Email categories" description="Every email SampCrew sends falls in one category. Pick the connection each category goes out from, for example one common address for all acknowledgements." />
+        <CardHeader title="Mail categories" description="Every email SampCrew sends falls in one category. Pick the SMTP connection each category goes out from, for example newsletters@ for announcements and newsletters, and noreply@ for notifications." />
         <CardBody>
           <ul className="divide-y divide-border">
             {data.categories.map((c) => (
@@ -177,7 +172,7 @@ export function SendingTab({ data }: { data: CommSendingView }) {
       </Card>
 
       <div className="flex flex-wrap items-center gap-3">
-        <Button onClick={save} disabled={busy} data-testid="sending-save"><Save className="size-4" aria-hidden /> Save sending rules</Button>
+        <Button onClick={save} disabled={busy} data-testid="sending-save"><Save className="size-4" aria-hidden /> Save mail categories</Button>
         <Button variant="secondary" onClick={test} disabled={busy || !a.to} data-testid="activity-test"><Send className="size-4" aria-hidden /> Send a test to the log address</Button>
         {note && <p role="status" data-testid="comm-note" data-tone={note.tone} className={note.tone === 'danger' ? 'text-sm text-danger' : 'text-sm text-success'}><Mail className="mr-1 inline size-4" aria-hidden />{note.text}</p>}
       </div>

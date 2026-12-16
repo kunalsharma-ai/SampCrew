@@ -1,9 +1,8 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { explainMailError, type CommOAuthProvider, type CommProblem, type MailProviderKey } from '@crew/contracts';
-import type { ImapFlowOptions } from 'imapflow';
 import type SMTPTransport from 'nodemailer/lib/smtp-transport';
 import { decryptField, encryptField } from '../../platform/auth/crypto';
 import { APP_CONFIG, type AppConfig } from '../../platform/config/config';
@@ -65,13 +64,6 @@ export function classifyMailError(raw: string, provider: MailProviderKey): CommP
   return { code, title: p.title, fix: p.fix.replace(/press Connect/gi, 'press Test').replace(/"Mail server"/g, 'the connection settings') };
 }
 
-/** IMAP servers answer differently from SMTP: turn imapflow's errors into the same plain words. */
-export function imapErrorText(e: unknown): string {
-  const err = e as { message?: string; responseText?: string; authenticationFailed?: boolean; code?: string; serverResponseCode?: string };
-  if (err.authenticationFailed) return `Invalid login: ${err.responseText ?? err.message ?? 'authentication failed'}`;
-  return [err.code, err.serverResponseCode, err.responseText, err.message].filter(Boolean).join(' ').slice(0, 500) || 'IMAP error';
-}
-
 /**
  * Resolves the server name once and connects to that address (keeping the name for the TLS certificate check), so a
  * company's settings cannot reach into the installation's private network, also not by changing DNS later.
@@ -84,7 +76,7 @@ export async function resolveServer(host: string, allowPrivate: boolean): Promis
 
 /**
  * Sign-ins of the central connections: decrypts a password only to connect, refreshes OAuth access tokens (kept in
- * memory until a minute before they expire, never stored), and builds nodemailer / imapflow options.
+ * memory until a minute before they expire, never stored), and builds nodemailer options.
  */
 @Injectable()
 export class CommCredentials {
@@ -137,7 +129,7 @@ export class CommCredentials {
   }
 
   /** A valid access token for an OAuth connection; a rotated refresh token is saved back (encrypted). */
-  async accessToken(table: 'comm_smtp_connections' | 'comm_imap_connections', row: Doc): Promise<string> {
+  async accessToken(table: 'comm_smtp_connections', row: Doc): Promise<string> {
     const s = this.secrets(row);
     if (!s.refreshToken || !row.oauth_provider) throw new OAuthExpiredError('OAuthExpired: no sign-in saved');
     const hash = createHash('sha256').update(s.refreshToken).digest('hex').slice(0, 16);
@@ -171,26 +163,5 @@ export class CommCredentials {
     const password = plainPassword ?? this.secrets(row).password;
     if (!password && !row.username) return base;
     return { ...base, auth: { user, pass: password ?? '' } };
-  }
-
-  /** imapflow options for a saved IMAP connection (or unsaved settings with a password, for a test). */
-  async imapOptions(row: Doc, plainPassword?: string): Promise<ImapFlowOptions> {
-    const { address, servername } = await resolveServer(row.host as string, this.allowPrivate);
-    const security = row.security as 'tls' | 'starttls' | 'none';
-    const user = (row.username as string) || (row.email as string);
-    const auth = row.auth_method === 'oauth2'
-      ? { user, accessToken: await this.accessToken('comm_imap_connections', row) }
-      : { user, pass: plainPassword ?? this.secrets(row).password ?? '' };
-    return {
-      host: address, port: row.port as number, secure: security === 'tls', doSTARTTLS: security === 'starttls' ? true : security === 'none' ? false : undefined,
-      tls: servername ? { servername } : {}, auth, logger: false, connectionTimeout: 15_000, greetingTimeout: 15_000, socketTimeout: 60_000,
-      emitLogs: false, disableAutoIdle: true,
-    } as ImapFlowOptions;
-  }
-
-  /** PKCE verifier and challenge for an OAuth sign-in. */
-  static pkce() {
-    const verifier = randomBytes(32).toString('base64url');
-    return { verifier, challenge: createHash('sha256').update(verifier).digest('base64url') };
   }
 }

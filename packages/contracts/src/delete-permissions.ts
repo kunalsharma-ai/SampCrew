@@ -320,11 +320,8 @@ export const WORKSPACE_DELETE_ACTIONS: readonly DeleteAction[] = [
   d('workspace/reward-rules/*', 'settings', 'Reward rule'),
   d('approvals/categories/*', 'settings', 'Approval category'),
   p('automation/workflows/*/archive', 'settings', 'Automation workflow (archive)'),
-  // Communication Settings: deleting a connection or an email account erases its saved sign-in (password or token)
+  // Mail setup: deleting an SMTP connection erases its saved sign-in (password or token)
   d('communication-settings/smtp/*', 'settings', 'SMTP connection'),
-  d('communication-settings/imap/*', 'settings', 'IMAP connection'),
-  d('communication-settings/accounts/*', 'settings', 'Email account'),
-  d('communication-settings/oauth-apps/*', 'settings', 'OAuth app keys'),
   // personal
   d('me/views/*', 'personal', 'Saved view'),
   d('iq/conversations/*', 'personal', 'AI conversation'),

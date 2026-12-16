@@ -70,7 +70,6 @@ describe('Activity log email and the company sending connection', () => {
   };
   const punch = (who: string, direction: 'in' | 'out') => as(who).post('/attendance/punch').send({ direction, source: 'web', clientEventId: `test-${randomUUID()}` });
   const settings = (over: Record<string, unknown> = {}) => ({
-    forceDefaultSender: false,
     activityMail: { enabled: true, to: LOG_INBOX, smtpConnectionId: conn.log, mode: 'instant', everyMinutes: 15, categories: ['attendance', 'leave', 'requests', 'people'], ...over },
   });
 
@@ -110,7 +109,6 @@ describe('Activity log email and the company sending connection', () => {
   it('shows the company connection, and only the Super Workspace may set the rules', async () => {
     const view = ok(await as('super').get('/communication-settings/sending'));
     expect(view.company).toMatchObject({ id: conn.company, email: COMPANY });
-    expect(view.forceDefaultSender).toBe(false);
     expect(view.activityMail).toMatchObject({ enabled: false, to: '', categories: ['attendance', 'leave', 'requests', 'people'] });
     expect(view.connections.map((c: any) => c.id).sort()).toEqual([conn.company, conn.log, conn.own, conn.ack].sort());
     expect(view.categories.map((c: any) => c.key)).toEqual(['acknowledgements', 'announcements', 'employee', 'payroll', 'recruitment', 'account', 'other']);
@@ -211,34 +209,28 @@ describe('Activity log email and the company sending connection', () => {
     for (const m of log) expect(m.from).toBe(COMPANY);
   });
 
-  it('with "every email from the company connection" on, a person’s own sending account is not used', async () => {
-    const account = ok(await as('super').post('/communication-settings/accounts').send({ email: OWN, displayName: 'Asha', smtpConnectionId: conn.own, imapConnectionId: null, sharing: 'private' }), 201);
-    ok(await as('super').put(`/communication-settings/accounts/${account.id}/access/${people.asha!.membershipId}`).send({ permissions: ['send', 'compose'], readOnly: false, isDefaultSender: true }));
+  it('a person’s own email goes out from the company connection: nobody has a sending account of their own (Mail setup)', async () => {
     const own = await pool.insert('email_messages', { tenant_id: t.id, to_email: 'manager@ext.example', subject: 'Approved WFH', text_body: 'For the records', template: 'request.confirmation.wfh', sender_membership_id: people.asha!.membershipId });
-    await deliver();
-    expect(await pool.one('email_messages', { id: own.id })).toMatchObject({ status: 'sent', sent_via: 'own_mailbox', sent_from: OWN });
-
-    ok(await as('super').put('/communication-settings/sending').send({ ...settings(), forceDefaultSender: true }));
-    expect(ok(await as('super').get('/communication-settings/sending')).forceDefaultSender).toBe(true);
-    const forced = await pool.insert('email_messages', { tenant_id: t.id, to_email: 'manager@ext.example', subject: 'Approved WFH again', text_body: 'For the records', template: 'request.confirmation.wfh', sender_membership_id: people.asha!.membershipId });
+    // An email written on the old Email page and still queued: no mailbox sends it any more, the company connection does.
+    const old = await pool.insert('email_messages', { tenant_id: t.id, to_email: 'client@ext.example', subject: 'From the old Email page', text_body: 'Hi', template: 'comm.new', comm_account_id: randomUUID() });
     const mails = await deliver();
-    expect(await pool.one('email_messages', { id: forced.id })).toMatchObject({ status: 'sent', sent_via: 'company' });
+    expect(await pool.one('email_messages', { id: own.id })).toMatchObject({ status: 'sent', sent_via: 'company', sent_from: expect.stringContaining(COMPANY) });
+    expect(await pool.one('email_messages', { id: old.id })).toMatchObject({ status: 'sent', sent_via: 'company' });
     expect(mails.find((m) => m.to.includes('manager@ext.example'))).toMatchObject({ from: COMPANY });
-    expect(await pool.count('audit_events', { tenant_id: t.id, action: 'comms.sending_rules_changed' })).toBeGreaterThanOrEqual(4);
+    // The old "send every email from the company connection" switch is gone: it is always so.
+    expect((await as('super').put('/communication-settings/sending').send({ ...settings(), forceDefaultSender: true })).status).toBe(422);
   });
 
   it('sends each email category through the connection chosen for it: acknowledgements from one common address', async () => {
-    ok(await as('super').put('/communication-settings/sending').send({ ...settings(), forceDefaultSender: false, categoryRoutes: { acknowledgements: conn.ack } }));
+    ok(await as('super').put('/communication-settings/sending').send({ ...settings(), categoryRoutes: { acknowledgements: conn.ack } }));
     const ack = await pool.insert('email_messages', { tenant_id: t.id, to_email: 'manager@ext.example', subject: 'Approved leave record', text_body: 'For the records', template: 'request.confirmation.leave', sender_membership_id: people.asha!.membershipId });
     const careers = await pool.insert('email_messages', { tenant_id: t.id, to_email: 'candidate@ext.example', subject: 'We received your application', text_body: 'Thanks', template: 'career.received' });
     const notice = await pool.insert('email_messages', { tenant_id: t.id, to_email: 'asha@ext.example', subject: 'Leave cancelled', text_body: 'Your leave was cancelled', template: 'leave.cancelled' });
-    const mailbox = await pool.insert('email_messages', { tenant_id: t.id, to_email: 'client@ext.example', subject: 'From the Email page', text_body: 'Hi', template: 'comm.new', comm_account_id: (await pool.one('comm_accounts', { tenant_id: t.id, email: OWN }))!.id });
     const mails = await deliver();
-    // The category route wins over the person's own account; the person's mailbox on the Email page is never rerouted.
+    // The category route wins over the company connection, also for a person's own email.
     expect(await pool.one('email_messages', { id: ack.id })).toMatchObject({ status: 'sent', sent_via: 'connection', sent_from: ACK });
     expect(await pool.one('email_messages', { id: careers.id })).toMatchObject({ status: 'sent', sent_via: 'connection', sent_from: ACK });
     expect(await pool.one('email_messages', { id: notice.id })).toMatchObject({ status: 'sent', sent_via: 'company', sent_from: expect.stringContaining(COMPANY) });
-    expect(await pool.one('email_messages', { id: mailbox.id })).toMatchObject({ status: 'sent', sent_via: 'account', sent_from: OWN });
     expect(mails.find((m) => m.to.includes('candidate@ext.example'))).toMatchObject({ from: ACK, user: ACK });
 
     // The list shows each email type under its category, with counts.
@@ -248,6 +240,10 @@ describe('Activity log email and the company sending connection', () => {
     expect(acks.types.map((x: any) => x.template)).toEqual(expect.arrayContaining(['request.confirmation.leave', 'career.received', 'request.confirmation.wfh']));
     expect(view.categories.find((c: any) => c.key === 'employee').types.map((x: any) => x.template)).toContain('leave.cancelled');
     expect(view.categories.flatMap((c: any) => c.types.map((x: any) => x.template))).not.toContain('comm.new');
+    // The SMTP list says which categories each connection sends.
+    const list = ok(await as('super').get('/communication-settings/smtp')) as any[];
+    expect(list.find((c) => c.id === conn.ack)).toMatchObject({ categories: ['acknowledgements'], isDefault: false });
+    expect(list.find((c) => c.id === conn.company)).toMatchObject({ categories: [], isDefault: true });
 
     // A switched-off category connection is skipped: the company connection sends instead.
     ok(await as('super').post(`/communication-settings/smtp/${conn.ack}/status`).send({ status: 'disabled' }));
