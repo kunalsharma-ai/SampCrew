@@ -1,5 +1,5 @@
 /**
- * Sending rules and the activity log email (10 December 2026, Kunal), end to end on the demo company.
+ * Mail categories and the activity log email (10 December 2026, Kunal; Mail setup 16 December 2026), end to end on the demo company.
  *
  *   pnpm build && pnpm db:reset        # demo workspace (CREW_SEED_DEMO=true)
  *   start the API with INTEGRATIONS_ALLOW_PRIVATE_URLS=true (it signs in to the stand-in SMTP server here) and the
@@ -7,7 +7,7 @@
  *
  * A stand-in SMTP server on 127.0.0.1 catches every email the API really sends.
  * 1. The Super Workspace adds three SMTP connections (company, activity log, acknowledgements) and makes one default.
- * 2. Communication Settings > Sending rules: the company connection shows; the activity log email is switched on for
+ * 2. Mail setup > Mail categories: the company connection shows; the activity log email is switched on for
  *    activity-log@ through its own connection; acknowledgements go out from their own common address. Saved.
  * 3. "Send a test" arrives at the log address from the log connection.
  * 4. Arjun checks in and checks out (Web Portal API). Both arrive at the log address as their own emails, from the
@@ -122,13 +122,13 @@ async function setSwitch(loc, on) {
     assert((await owner('POST', `/communication-settings/smtp/${company}/default`, {})).status < 300, 'make default');
     ok('three SMTP connections added; Company mail is the company connection');
 
-    // 2. Sending rules in the Web Portal.
+    // 2. Mail categories in the Web Portal.
     const page = current = await signIn(b, 'owner@demo.crew.local');
-    await page.goto(BASE + '/communication-settings');
-    await page.locator('[data-testid=comm-tab-sending]').click();
+    await page.goto(BASE + '/mail-setup');
+    await page.locator('[data-testid=mail-tab-categories]').click();
     await page.locator('[data-testid=comm-sending]').waitFor();
     await page.locator('[data-testid=sending-company]').getByText(COMPANY).waitFor();
-    ok('Sending rules shows the company connection');
+    ok('Mail categories shows the company connection');
     await page.locator('[data-testid=sending-route-acknowledgements]').selectOption({ label: `Acknowledgements (${ACK})` });
     await setSwitch(page.locator('[data-testid=activity-enabled]'), true);
     await page.locator('[data-testid=activity-to]').fill(LOG_INBOX);
@@ -170,11 +170,11 @@ async function setSwitch(loc, on) {
     // 5. HR Workspace: no tab, and the API refuses.
     const hr = await apiAs('hr.admin@demo.crew.local');
     assert((await hr('GET', '/communication-settings/sending')).status === 403, 'HR Workspace refused');
-    ok('HR Workspace may not change the sending rules');
+    ok('HR Workspace may not change the mail categories');
 
     // 6. Phone width.
     const phone = current = await signIn(b, 'owner@demo.crew.local', { width: 390, height: 844 });
-    await phone.goto(BASE + '/communication-settings?tab=sending');
+    await phone.goto(BASE + '/mail-setup?tab=categories');
     await phone.locator('[data-testid=comm-sending]').waitFor();
     await phone.waitForLoadState('networkidle');
     assert(!(await phone.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), 'no sideways scrolling on a phone');

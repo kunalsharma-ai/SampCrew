@@ -35,12 +35,18 @@ function movedTo(pathname: string, q: URLSearchParams): string | null {
   if (pathname === '/settings/employee-form') return '/settings/forms?form=add_employee';
   if (pathname === '/settings/custom-fields') return `/settings/forms?form=${CUSTOM_FIELD_FORM[q.get('entity') ?? ''] ?? 'employee_profile'}`;
   if (pathname === '/employees/import') return '/imports/new?type=employees';
-  // Email setup and Email connections became Communication Settings (3 December 2026).
-  if (pathname === '/email-connections') return '/communication-settings?tab=accounts';
-  if (pathname === '/settings/email') {
+  // Email setup, Email connections (until 3 December 2026), Communication Settings and the Email page (until 16 December
+  // 2026) became Mail setup: SMTP only, no mailboxes.
+  if (pathname === '/settings/email' || pathname === '/communication-settings/connect') {
     const preset = q.get('preset');
-    return preset ? `/communication-settings/connect?preset=${encodeURIComponent(preset)}` : '/communication-settings';
+    return preset ? `/mail-setup?tab=smtp&preset=${encodeURIComponent(preset)}` : '/mail-setup';
   }
+  if (pathname === '/communication-settings') {
+    const tab = q.get('tab');
+    return tab === 'sending' ? '/mail-setup?tab=categories' : tab === 'activity' ? '/mail-setup?tab=delivery' : '/mail-setup';
+  }
+  if (pathname === '/email-connections' || pathname.startsWith('/communication-settings/')) return '/mail-setup';
+  if (pathname === '/mail' || pathname.startsWith('/mail/') || pathname.startsWith('/mail-files/')) return '/communication/emails';
   return null;
 }
 

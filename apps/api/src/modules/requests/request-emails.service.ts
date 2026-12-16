@@ -137,10 +137,7 @@ export class RequestEmailsService {
         request: view, draft, to, cc,
         // Suggested people: approvers of this request, the manager and HR (the directory has everyone else).
         suggested: [...(await this.requests.peopleOf(tx, [...view.approvers.map((a) => a.membershipId), c.manager, ...c.hr.slice(0, 3)])).values()],
-        mailReady: await this.mailer.isConfigured(actor.tenantId, actor.membershipId),
-        // With a connected work mailbox (Email connections), the email goes out from the person's own address.
-        // Not when the Super Workspace sends every email from the company connection.
-        sendsFrom: (await this.mailer.everyEmailFromCompany(actor.tenantId)) ? null : ((await this.mailer.senderAccountOf(actor.tenantId, actor.membershipId))?.account.email as string | undefined) ?? null,
+        mailReady: await this.mailer.isConfigured(actor.tenantId),
         history: await this.viewsOf(tx, history),
       };
     });

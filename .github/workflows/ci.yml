@@ -351,16 +351,16 @@ jobs:
           INTEGRATIONS_ALLOW_PRIVATE_URLS=true node apps/api/dist/main.js > api.log 2>&1 &
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
           pnpm e2e:enterprise
-      - name: Communication Settings end-to-end flow (local stand-in SMTP and IMAP servers, no real mailbox)
-        # e2e/communication-settings-flow.cjs runs an SMTP and an IMAP server on 127.0.0.1 for a shared sales@ mailbox;
-        # the API signs in to them only with INTEGRATIONS_ALLOW_PRIVATE_URLS (refused outside local and test).
+      - name: Mail setup end-to-end flow (local stand-in SMTP server, no real mailbox)
+        # e2e/mail-setup-flow.cjs runs an SMTP server on 127.0.0.1 for the company's notifications@ and newsletters@
+        # connections; the API signs in to it only with INTEGRATIONS_ALLOW_PRIVATE_URLS (refused outside local and test).
         run: |
           pkill -f "dist/main.js" || true
           pnpm db:reset
           INTEGRATIONS_ALLOW_PRIVATE_URLS=true node apps/api/dist/main.js > api.log 2>&1 &
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
-          pnpm e2e:communication-settings
-      - name: Activity log email and sending rules end-to-end flow (local stand-in SMTP server, no real mailbox)
+          pnpm e2e:mail-setup
+      - name: Activity log email and mail categories end-to-end flow (local stand-in SMTP server, no real mailbox)
         # e2e/activity-log-email-flow.cjs catches every email the API sends on 127.0.0.1: the test email, then Arjun's
         # check-in and check-out arriving at the log address through the log's own SMTP connection.
         run: |

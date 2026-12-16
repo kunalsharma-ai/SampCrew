@@ -94,7 +94,7 @@ export const ADMIN_AREAS: readonly AdminAreaDef[] = [
   {
     key: 'email_templates', title: 'Email templates', group: 'design', features: [], href: '/settings/email-templates',
     description: 'Redesign the emails SampCrew sends: the company layout and each kind of email (account, notices, recruitment, communication).',
-    links: [{ label: 'Communication Settings', href: '/communication-settings' }],
+    links: [{ label: 'Mail setup', href: '/mail-setup' }],
     hrSwitch: ADMIN_SWITCHES.emailTemplates,
   },
   {

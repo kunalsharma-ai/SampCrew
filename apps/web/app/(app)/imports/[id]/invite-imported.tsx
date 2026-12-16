@@ -80,7 +80,7 @@ export function InviteImported({ jobId, onboardingOptions }: { jobId: string; on
         {!pending && result && (result.ok && result.data ? (
           <div data-testid="invite-result"><Alert tone={result.data.failed ? 'warning' : 'success'} title={inviteResultTitle(result.data)}>
             <p>Import and invitations completed{result.data.finishedAt ? ` at ${new Date(result.data.finishedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}.{result.data.sent > 0 && result.data.mailReady ? ' Each person gets their email within a few minutes; the profile shows whether it was delivered.' : ''}</p>
-            {!result.data.mailReady && <p>Email is not set up for your company yet: the emails wait until it is. Set it up in Settings &gt; Communication Settings.</p>}
+            {!result.data.mailReady && <p>Email is not set up for your company yet: the emails wait until it is. Set it up in Settings &gt; Mail setup.</p>}
             {result.data.results.filter((x) => !x.ok).length > 0 && <ul className="mt-1 list-disc pl-5">{result.data.results.filter((x) => !x.ok).map((x) => <li key={x.employeeId}><strong>{x.name ?? 'Someone'}</strong>: {x.message}</li>)}</ul>}
           </Alert></div>
         ) : <div data-testid="invite-result"><Alert tone="danger" title="Invitations not sent">{result.ok ? 'Nothing was sent' : result.message}</Alert></div>)}

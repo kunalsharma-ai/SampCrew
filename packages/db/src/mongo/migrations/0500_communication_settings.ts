@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { detectMailProvider, MAIL_PERMISSIONS } from '@crew/contracts';
+import { detectMailProvider } from '@crew/contracts';
 import type { Document } from 'mongodb';
 import type { MongoMigration } from '../migrator';
 
@@ -25,6 +25,9 @@ import type { MongoMigration } from '../migrator';
  *  - Permission comms:admin is added to the Super Workspace and HR Workspace system roles.
  * Safe to run again: every record carries migrated_from and is skipped when it exists.
  */
+/** The mailbox permissions of 3 December 2026 (mailboxes were removed on 16 December 2026, see 0640_smtp_only). */
+const MAIL_PERMISSIONS_0500 = ['view_inbox', 'read', 'send', 'reply', 'reply_all', 'forward', 'compose', 'edit_drafts', 'delete', 'download_attachments', 'manage_folders', 'view_sent', 'view_tracking'];
+
 export const m0500CommunicationSettings: MongoMigration = {
   name: '0500_communication_settings',
   up: async (db) => {
@@ -111,7 +114,7 @@ export const m0500CommunicationSettings: MongoMigration = {
         await access.updateOne(
           { tenant_id: tenantId, account_id: accountId, membership_id: e.membership_id },
           { $setOnInsert: {
-            _id: randomUUID() as never, permissions: MAIL_PERMISSIONS.filter((p) => p !== 'manage_smtp' && p !== 'manage_imap'), read_only: false, is_default_sender: true,
+            _id: randomUUID() as never, permissions: MAIL_PERMISSIONS_0500, read_only: false, is_default_sender: true,
             status: 'active', granted_by: row.connected_by ?? null, granted_by_name: row.connected_by_name ?? null, created_at: now, updated_at: now,
           } },
           { upsert: true },

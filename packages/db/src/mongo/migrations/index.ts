@@ -52,6 +52,7 @@ import { m0610PunchChannel } from './0610_punch_channel';
 import { m0620ConfirmationReminders } from './0620_confirmation_reminders';
 import { m0620ProfileProofs } from './0620_profile_proofs';
 import { m0630ActivityLogEmail } from './0630_activity_log_email';
+import { m0640SmtpOnly } from './0640_smtp_only';
 
 /** Every MongoDB migration, in order. Append new ones; never edit or reorder one that has shipped. */
 export const MONGO_MIGRATIONS: MongoMigration[] = [
@@ -108,4 +109,5 @@ export const MONGO_MIGRATIONS: MongoMigration[] = [
   m0620ConfirmationReminders,
   m0620ProfileProofs,
   m0630ActivityLogEmail,
+  m0640SmtpOnly,
 ];
