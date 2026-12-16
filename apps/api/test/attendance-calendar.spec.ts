@@ -131,7 +131,8 @@ describe('attendance calendar, weekly offs and location updates', () => {
     await punch('e1', wed, '14:45', 'in');
     await punch('e1', wed, '16:00', 'out');
     await recompute('e1');
-    const cal = ok(await api(app, tokens.e1!).get(`/attendance/calendar?month=${W.slice(0, 7)}`));
+    // The month of Tuesday: when the week starts on the last day of a month, Monday is in the month before.
+    const cal = ok(await api(app, tokens.e1!).get(`/attendance/calendar?month=${tue.slice(0, 7)}`));
     expect(cal.weeklyOff).toMatchObject({ description: 'Monday and the 2nd and 4th Saturday', source: 'hr_workspace' });
     const cell = (d: string) => cal.days.find((x: Any) => x.date === d);
     if (cell(W)) expect(cell(W)).toMatchObject({ tone: 'weekly_off', off: { kind: 'weekly_off', name: 'Weekly off' } });
@@ -144,7 +145,7 @@ describe('attendance calendar, weekly offs and location updates', () => {
     if (cell(thu)) expect(cell(thu).tone).toBe('absent');
     expect(cal.summary.breakCount).toBeGreaterThanOrEqual(1);
     // HR sees the same month; someone else's Employee Workspace does not.
-    const other = ok(await api(app, hr).get(`/attendance/calendar?month=${W.slice(0, 7)}&employeeId=${ids.e1}`));
+    const other = ok(await api(app, hr).get(`/attendance/calendar?month=${tue.slice(0, 7)}&employeeId=${ids.e1}`));
     expect(other.days.length).toBe(cal.days.length);
     expect((await api(app, tokens.c1!).get(`/attendance/calendar?employeeId=${ids.e1}`)).status).toBe(404);
     // The team month for the Super Workspace.
