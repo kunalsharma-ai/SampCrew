@@ -49,6 +49,8 @@ export interface EnginePunch {
   at: number; // epoch ms
   direction: Direction;
   outsideGeofence?: boolean;
+  /** An "out" taken as a break (Take a break), not the end of the day (issue #171). */
+  breakOut?: boolean;
 }
 
 export interface DayInput {
@@ -168,8 +170,13 @@ export function computeDay(input: DayInput): DayResult {
     }
   }
 
+  // Out on a break right now (issue #171): the last punch is a break "out" and the day is still going, so the person
+  // is at work and coming back. The day stays in progress instead of turning absent for short hours.
+  const lastPunch = punches[punches.length - 1];
+  const onBreak = open === null && stillGoing && intervals.length > 0 && Boolean(lastPunch?.breakOut) && lastPunch?.direction !== 'in';
+  if (onBreak) explanation.push(`On a break since ${clock(lastPunch!.at)}.`);
   const firstIn = intervals[0]?.[0] ?? null;
-  const lastOut = !(open !== null && stillGoing) ? (intervals[intervals.length - 1]?.[1] ?? null) : null;
+  const lastOut = !(open !== null && stillGoing) && !onBreak ? (intervals[intervals.length - 1]?.[1] ?? null) : null;
   let worked = intervals.reduce((t, [a, b]) => t + mins(b - a), 0);
   let breaks = 0;
   for (let i = 1; i < intervals.length; i++) breaks += mins(intervals[i]![0] - intervals[i - 1]![1]);
@@ -192,7 +199,7 @@ export function computeDay(input: DayInput): DayResult {
   const halfMin = s?.halfDayMinutes ?? 240;
   const fullMin = s?.fullDayMinutes ?? 480;
   // Only once the person has worked more than a half day plus the break, so a half day is not cut short by it.
-  if (s && s.breakMinutes > 0 && breaks < s.breakMinutes && worked >= halfMin + s.breakMinutes) {
+  if (s && !onBreak && s.breakMinutes > 0 && breaks < s.breakMinutes && worked >= halfMin + s.breakMinutes) {
     const deduct = Math.min(s.breakMinutes - breaks, worked);
     worked -= deduct;
     breaks += deduct;
@@ -229,7 +236,7 @@ export function computeDay(input: DayInput): DayResult {
 
   // 6. Overtime: everything on a day off, or time beyond the scheduled shift (minus its break) on a working day.
   let overtime = 0;
-  if (s?.overtimeEnabled && !(open !== null && stillGoing)) {
+  if (s?.overtimeEnabled && !(open !== null && stillGoing) && !onBreak) {
     const scheduled = isOff ? 0 : shiftLength(s) - s.breakMinutes;
     const extra = worked - scheduled;
     if (extra >= Math.max(1, s.overtimeMinMinutes)) {
@@ -248,7 +255,7 @@ export function computeDay(input: DayInput): DayResult {
     flags.add('off_day_work');
     status = input.dayType === 'holiday' ? 'holiday' : 'weekly_off';
     explanation.push(`Worked ${worked} minutes on a ${input.dayType === 'holiday' ? 'holiday' : 'weekly off'}.`);
-  } else if (open !== null && stillGoing) {
+  } else if ((open !== null && stillGoing) || (onBreak && !incomplete)) {
     status = 'in_progress';
   } else if (!intervals.length && !orphanOut && !incomplete) {
     if (stillGoing) {

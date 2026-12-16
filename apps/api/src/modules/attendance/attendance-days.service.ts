@@ -400,7 +400,7 @@ export class AttendanceDaysService {
       const remoteToday = remote.get(d) ?? (day.wfh === 'auto_present' ? 'full' : null);
       const r = computeDay({
         workDate: d, timeZone: e.tz, shift: day.shift ? toRule(day.shift) : null, dayType: day.dayType, leave: leave.get(d) ?? null, remote: remoteToday,
-        punches: punches.map((p) => ({ at: p.captured_at.getTime(), direction: p.direction, outsideGeofence: p.geofence_result === 'outside' })),
+        punches: punches.map((p) => ({ at: p.captured_at.getTime(), direction: p.direction, outsideGeofence: p.geofence_result === 'outside', breakOut: p.direction === 'out' && p.purpose === 'break' })),
         now, employed,
       });
       if (day.holidayName && r.explanation[0] === 'Holiday.') r.explanation[0] = `Holiday: ${day.holidayName}.`;

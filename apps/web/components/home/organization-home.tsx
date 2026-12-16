@@ -149,6 +149,8 @@ export function OrganizationHomeView({ o, trend, trendDays, actions, leave }: { 
         <StatCard label="Late" value={v.late} level={v.late ? 'attention' : 'normal'} href="/attendance/team?filter=late" icon={<AlarmClock className="size-4" />} testId="org-late" color="#d97706" emoji="😟" />
         <StatCard label="Missing punch" value={v.missingPunch} level={v.missingPunch ? 'warning' : 'normal'} href="/attendance/team?status=missing_punch" icon={<TriangleAlert className="size-4" />} testId="org-missing" color="#ea580c" emoji="🤔" />
       </section>
+      {/* Quick actions are one compact row, above Requires attention and Attendance trends (issue #172). */}
+      <QuickActionsCard actions={actions} title="Super Workspace quick actions" />
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
         <ActionCenter actions={o.alerts} title="Requires attention" description={o.alerts.length ? `${o.alerts.length} across your HR Workspaces · ${ATTENTION_LABEL.warning} items first` : 'Every HR Workspace is on track.'} testId="org-alerts" />
         <TrendCard trend={trend} days={trendDays} base="/?view=organization" title="Attendance trends" />
@@ -175,8 +177,6 @@ export function OrganizationHomeView({ o, trend, trendDays, actions, leave }: { 
           </Card>
         </div>
       </div>
-      {/* Notifications live behind the bell and on their own page (issue #86); quick actions are one compact row. */}
-      <QuickActionsCard actions={actions} title="Super Workspace quick actions" />
       <p className="text-[0.6875rem] text-fg-subtle" suppressHydrationWarning><GraduationCap className="mr-1 inline size-3" aria-hidden />{v.activeLearning} learning assignments open · {v.pendingActions} pending HR actions · updated {relative(o.generatedAt)}</p>
     </section>
   );

@@ -198,11 +198,14 @@ function MemberCard({ m, tz, index }: { m: TeamMemberView; tz: string; index: nu
           {m.leave && <span className="rounded-full px-1.5 py-0.5 text-[0.625rem] font-bold text-white" style={{ background: m.leave.color ?? '#9333ea' }} data-testid="team-member-leave">🌴 {m.leave.code}{m.halfDay ? ' · half day' : ''}</span>}
           {m.status === 'wfh' && <span className="rounded-full bg-blue-500/12 px-1.5 py-0.5 text-[0.625rem] font-bold text-blue-700 dark:text-blue-300">🏡 WFH</span>}
         </p>
-        <dl className="mt-2 grid grid-cols-3 gap-1.5 text-[0.6875rem]" data-testid="team-member-day">
-          <div className="rounded-lg bg-bg-subtle/70 px-1.5 py-1"><dt className="text-fg-subtle">Check in</dt><dd className="font-semibold tabular text-fg" data-testid="team-member-in">{inAt ?? '—'}</dd></div>
-          <div className="rounded-lg bg-bg-subtle/70 px-1.5 py-1"><dt className="text-fg-subtle">{breakAt ? 'Break since' : 'Breaks'}</dt><dd className="font-semibold tabular text-fg" data-testid="team-member-break">{breakAt ?? (m.breaks ? `${m.breaks} · ${mins(m.breakMinutes)}` : '—')}</dd></div>
-          <div className="rounded-lg bg-bg-subtle/70 px-1.5 py-1"><dt className="text-fg-subtle">Check out</dt><dd className="font-semibold tabular text-fg" data-testid="team-member-out">{outAt ?? '—'}</dd></div>
-        </dl>
+        {/* Issue #171: no check-in or check-out times for colleagues; a person sees only their own. */}
+        {m.isMe ? (
+          <dl className="mt-2 grid grid-cols-3 gap-1.5 text-[0.6875rem]" data-testid="team-member-day">
+            <div className="rounded-lg bg-bg-subtle/70 px-1.5 py-1"><dt className="text-fg-subtle">Check in</dt><dd className="font-semibold tabular text-fg" data-testid="team-member-in">{inAt ?? '—'}</dd></div>
+            <div className="rounded-lg bg-bg-subtle/70 px-1.5 py-1"><dt className="text-fg-subtle">{breakAt ? 'Break since' : 'Breaks'}</dt><dd className="font-semibold tabular text-fg" data-testid="team-member-break">{breakAt ?? (m.breaks ? `${m.breaks} · ${mins(m.breakMinutes)}` : '—')}</dd></div>
+            <div className="rounded-lg bg-bg-subtle/70 px-1.5 py-1"><dt className="text-fg-subtle">Check out</dt><dd className="font-semibold tabular text-fg" data-testid="team-member-out">{outAt ?? '—'}</dd></div>
+          </dl>
+        ) : null}
         <p className="mt-1.5 truncate text-[0.6875rem] text-fg-muted" data-testid="team-member-detail">{m.detail}</p>
       </div>
     </li>
@@ -238,8 +241,8 @@ const GROUPS: { key: TeamGroup; label: string; emoji: string; hint: string }[] =
 ];
 
 /**
- * Team Status (30 November 2026, Kunal's spec). Employee Workspace, and HR in My Day, see their own department: every
- * colleague's name, designation, check-in time, breaks, check-out, WFH, late and leave. HR and Super Workspace see a
+ * Team Status (30 November 2026, Kunal's spec; issue #171). Employee Workspace, and HR in My Day, see their own department
+ * only: every colleague's name, designation, status, WFH and leave, but no check-in or check-out times (only their own). HR and Super Workspace see a
  * card per department in its own colours; opening one lists its people in sections by status. The Super Workspace also
  * splits people into HR Workspaces and Employee Workspaces. The page updates live.
  */
@@ -286,7 +289,7 @@ export default async function TeamStatusPage({ searchParams }: { searchParams: P
               <span aria-hidden className="md-float inline-block" style={{ filter: 'drop-shadow(0 6px 8px rgba(0,0,0,0.3))' }}>{theme?.emoji ?? '👥'}</span> Team Status
             </h1>
             <p className="mt-1 max-w-xl text-[0.875rem] text-white">
-              {org && !openDept ? 'Who is in, on a break, working from home, on leave or not in yet, department by department.' : `Everyone in ${openDept?.name ?? 'your department'} today: check-in times, breaks, leave and who came in late.`}
+              {org && !openDept ? 'Who is in, on a break, working from home, on leave or not in yet, department by department.' : `Everyone in ${openDept?.name ?? 'your department'} today: who is in, on a break, working from home or on leave.`}
             </p>
           </div>
           <div className="flex items-center gap-3">

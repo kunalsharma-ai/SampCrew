@@ -72,7 +72,9 @@ export class TeamStatusService {
         // An Employee Workspace (and HR in My Day) sees its own department (everyone in it, whatever their level).
         myEmployee = (viewer.employeeId ? await tx.collection('employees').findOne({ id: viewer.employeeId }, { projection: { current_department_id: 1 } }) : null) ?? null;
         if (!myEmployee) throw Errors.forbidden('Team Status needs an employee record. Ask HR to link your login.');
-        scope = { current_department_id: myEmployee.current_department_id ?? null };
+        // Issue #171: only the person's own department. Someone without a department sees only themselves, never
+        // everybody else who has no department either.
+        scope = myEmployee.current_department_id ? { current_department_id: myEmployee.current_department_id } : { id: viewer.employeeId };
         orgScope = 'department';
       } else {
         // HR and Super Workspace: everyone they may see in attendance.
@@ -132,8 +134,11 @@ export class TeamStatusService {
       const tags = await roleTagsFor(tx, people.map((e) => e.id));
       const designations = new Map((await tx.collection('designations').find({ id: { $in: [...new Set(people.map((e) => e.current_designation_id).filter(Boolean))] } }, { projection: { name: 1 } })).map((d) => [d.id as string, d.name as string]));
 
-      // Kunal, 30 November 2026: colleagues see when each other checked in, so times show at every level.
-      const showsTimes = true;
+      // Issue #171 (12 December 2026, replaces the 30 November rule): Team Status shows who is in, on a break, on leave
+      // and so on, but not anyone's check-in or check-out times. A person still sees their own times. HR and Super
+      // Workspace keep the late and early flags (they manage attendance); an Employee Workspace sees statuses only.
+      const showsTimes = false;
+      const showsFlags = !ownOnly && viewer.level !== 'employee';
       const iso = (ms: number | null) => (ms ? new Date(ms).toISOString() : null);
       const members: TeamMemberView[] = people.map((e) => {
         const day = days.get(e.id);
@@ -161,10 +166,10 @@ export class TeamStatusService {
           detail: times ? r.detail + (r.checkedInAt && r.status !== 'checked_out' ? ` · since ${clockOf(r.since ?? r.checkedInAt, tz)}` : '') : TEAM_STATUS_META[r.status].label,
           checkedInAt: times && r.checkedInAt ? new Date(r.checkedInAt).toISOString() : null,
           since: times && r.since ? new Date(r.since).toISOString() : null,
-          late: times ? r.late : false,
-          lateMinutes: times ? r.lateMinutes : 0,
+          late: times || showsFlags ? r.late : false,
+          lateMinutes: times || showsFlags ? r.lateMinutes : 0,
           checkedOutAt: times ? iso(r.checkedOutAt) : null,
-          earlyOutMinutes: times ? r.earlyOutMinutes : 0,
+          earlyOutMinutes: times || showsFlags ? r.earlyOutMinutes : 0,
           breaks: r.breaks,
           breakMinutes: r.breakMinutes,
           breakStartedAt: times ? iso(r.breakStartedAt) : null,

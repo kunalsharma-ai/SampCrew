@@ -236,6 +236,8 @@ export const NAV: NavGroup[] = [
           { href: '/attendance/team', label: 'Team attendance', icon: 'users-round', permission: 'attendance:approve', feature: 'attendance_basic', adminOnly: true },
           { href: '/attendance/schedule', label: 'Work schedule & holidays', icon: 'calendar', permission: 'shifts:manage', feature: 'attendance_basic', adminOnly: true },
           { href: '/attendance/late', label: 'Late coming & penalties', icon: 'alarm-clock', permission: 'attendance:approve', feature: 'attendance_basic', adminOnly: true },
+          // Issue #172: Weekly off next to the other attendance pages (it lives on the Holiday calendar's Weekly off tab).
+          { href: '/attendance/weekly-off', label: 'Weekly off', icon: 'calendar', permission: 'attendance:read', feature: 'attendance_basic', adminOnly: true },
         ],
       },
       { href: '/shifts', label: 'Shifts', icon: 'calendar-clock', permission: 'shifts:read', feature: 'shift_scheduling' },
