@@ -49,7 +49,7 @@ export function SendOfferDialog({ letter, onClose, onSent }: { letter: OfferLett
           <Alert tone={done.mailReady ? 'success' : 'warning'}>
             {done.mailReady
               ? `The email is on its way to ${done.letter.sends[0]?.to.join(' and ')}, with the offer letter attached.`
-              : 'Email is not set up for your company yet (Communication Settings), so the email was kept but not sent. Hand over the letter and the details below yourself, or send again once email is set up.'}
+              : 'Email is not set up for your company yet (Mail setup), so the email was kept but not sent. Hand over the letter and the details below yourself, or send again once email is set up.'}
           </Alert>
           {done.password && !done.mailReady && <p className="text-sm">Temporary password: <code className="rounded bg-bg-subtle px-2 py-1 font-mono">{done.password}</code></p>}
           <p className="text-xs text-fg-muted">The letter is final now. Its delivery shows on the letter under Offer letters.</p>

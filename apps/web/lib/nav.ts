@@ -70,9 +70,9 @@ const SETTINGS: NavItem = {
       { href: '/settings/mobile-app', label: 'Mobile app', icon: 'smartphone', permission: 'mobileapp:manage', superOnly: true },
       { href: '/settings/mobile-users', label: 'Mobile app users', icon: 'users', permission: 'mobileapp:manage', superOnly: true, keywords: 'phone app users online using now active last login last seen sign in device android iphone version notifications push' },
       { href: '/settings/notifications/organisation', label: 'Notification policy', icon: 'bell', superOnly: true },
-      // Communication Settings (3 December 2026) replaces Email setup and Email connections: every SMTP and IMAP connection,
-      // email account, workspace allocation and permission in one place. HR Workspaces see only what was handed to them.
-      { href: '/communication-settings', label: 'Communication Settings', icon: 'mail-check', permission: 'comms:admin', keywords: 'communication settings smtp imap email server outgoing incoming mailbox connect gmail outlook google microsoft oauth email accounts allocation permissions health diagnostics activity log default sender invitation verification password reset' },
+      // Mail setup (16 December 2026, Kunal) replaces Communication Settings: SMTP only, no personal mailboxes. The Super
+      // Workspace sets up the SMTP connections and picks the connection of each mail category.
+      { href: '/mail-setup', label: 'Mail setup', icon: 'mail-check', permission: 'comms:admin', superOnly: true, keywords: 'mail setup email smtp server sending outgoing notifications newsletters categories company connection default sender activity log delivery communication settings gmail outlook microsoft 365 zoho sendgrid ses' },
       { href: '/settings/email-templates', label: 'Email templates', icon: 'mail', permission: 'mail:configure', keywords: 'email template html design branding import company layout' },
       { href: '/settings/support', label: 'Support access', icon: 'life-buoy', permission: 'tenant:read' },
       // People and organization
@@ -142,8 +142,6 @@ export const NAV: NavGroup[] = [
       // My Approvals is one menu entry and one page with every approval (1 December 2026, Kunal): requests and leave,
       // expenses, documents, profile updates, payroll and the rest, with no sub-entries. Its count is the larger of the
       // two waiting counts (requests are in the general approvals inbox too).
-      // Email (3 December 2026): the mailboxes Communication Settings shared with this person, with only the actions allowed.
-      { href: '/mail', label: 'Email', icon: 'mail', keywords: 'email inbox mail read reply forward compose drafts sent folders attachments mailbox' },
       { href: '/requests/approvals', label: 'My Approvals', icon: 'inbox', countHrefs: ['/requests/approvals', '/approvals'], keywords: 'approve reject request changes pending my approval approved rejected email approved request leave expenses documents profile updates payroll approvals' },
       {
         // Leave Management is one page for the person's own leave; applying goes through Requests.

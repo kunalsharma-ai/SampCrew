@@ -1,5 +1,8 @@
 # Communication Settings: central SMTP and IMAP management
 
+> **Replaced on 16 December 2026 by [Mail setup](mail-setup.md)** (SMTP only, Super Workspace only, no mailboxes).
+> This page describes what existed from 3 to 16 December 2026.
+
 Kunal's 3 December 2026 specification ("Centralized SMTP & IMAP Management System"). One section, **Communication
 Settings** (`/communication-settings`), replaces Settings > Email setup and Email connections. It is separate from
 API & Integrations. Their records move across in migration `0500_communication_settings`, and the old addresses redirect.
