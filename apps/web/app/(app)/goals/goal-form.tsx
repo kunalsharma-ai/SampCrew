@@ -111,7 +111,7 @@ export function GoalDialog({ open, onClose, goal, alignable, people }: {
             </Select>
           )}
         </Field>
-        <FormExtraInputs extras={rules.extras} values={extra} onChange={setExtra} errors={fe} className="col-span-2 grid gap-4 sm:grid-cols-2" />
+        <FormExtraInputs extras={rules.extras} level={rules.view?.viewerLevel} values={extra} onChange={setExtra} errors={fe} className="col-span-2 grid gap-4 sm:grid-cols-2" />
         </FormFieldRules>
 
         <div className="col-span-2 grid gap-2">

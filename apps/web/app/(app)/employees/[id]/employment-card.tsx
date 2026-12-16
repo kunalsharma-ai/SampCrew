@@ -189,7 +189,7 @@ export function EmploymentEditButton({ e, people, options = NO_OPTIONS, extras =
               <Field fieldKey="confirmationDate" label="Confirmed on" error={errors.confirmationDate}
                 hint="On probation until this date, then permanent. A future date changes their status on the day.">{(p) => <DatePicker {...p} value={f.confirmationDate} onChange={set('confirmationDate')} min={f.dateOfJoining || undefined} calendarLabel="Choose the confirmation date" data-testid="employment-confirmed" />}</Field>
             </div>
-            <FormExtraInputs extras={form.extras} values={extra} onChange={setExtra} errors={errors} />
+            <FormExtraInputs extras={form.extras} level={form.view?.viewerLevel} values={extra} onChange={setExtra} errors={errors} />
             <Field fieldKey="reason" label="Reason" required error={errors.reason} hint="For example: new reporting manager after the team change, or joining date imported as 04/05 instead of 05/04">{(p) => <Input {...p} value={f.reason} onChange={(ev) => set('reason')(ev.target.value)} maxLength={500} data-testid="employment-reason" />}</Field>
             <p className="text-xs text-fg-subtle">
               Name, contact details and date of birth: Edit under Personal and contact details. Address, emergency contact and education:{' '}

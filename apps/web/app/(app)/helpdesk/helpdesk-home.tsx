@@ -143,7 +143,7 @@ export function HelpdeskHome({ categories, cases, articles, showAll }: { categor
             <Field fieldKey="priority" label="How urgent is it?">
               {(p) => <Select {...p} name="priority" value={priority} onChange={(e) => setPriority(e.target.value)}>{Object.entries(PRIORITY).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>}
             </Field>
-            <FormExtraInputs extras={rules.extras} values={extra} onChange={setExtra} errors={fe} className="grid gap-4" />
+            <FormExtraInputs extras={rules.extras} level={rules.view?.viewerLevel} values={extra} onChange={setExtra} errors={fe} className="grid gap-4" />
             </FormFieldRules>
             <Button type="submit" loading={pending}>Send to HR</Button>
           </form>

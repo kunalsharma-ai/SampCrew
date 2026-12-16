@@ -200,7 +200,7 @@ export function RequestForm({ options, categories, initial, today, fromCard = fa
               {(a) => <Textarea rows={2} maxLength={500} value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder={wants('remarks')!.placeholder} data-testid="remarks" {...a} />}
             </Field>
           )}
-          <FormExtraInputs extras={form.extras} values={extra} onChange={setExtra} errors={fieldErrors} className="mt-4 grid gap-4 sm:grid-cols-2" />
+          <FormExtraInputs extras={form.extras} level={form.view?.viewerLevel} values={extra} onChange={setExtra} errors={fieldErrors} className="mt-4 grid gap-4 sm:grid-cols-2" />
           </FormFieldRules>
           <div className="mt-4"><Attachments value={docs} onChange={setDocs} mode={cat.attachments} /></div>
         </Step>

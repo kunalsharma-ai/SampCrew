@@ -119,7 +119,7 @@ function LogCaseDialog({ open, onClose, categories }: { open: boolean; onClose: 
         <Field fieldKey="subject" label="Subject" required error={fe.subject}>{(p) => <Input name="subject" required minLength={3} maxLength={200} {...p} />}</Field>
         <Field fieldKey="description" label="What they asked" required error={fe.description}>{(p) => <Textarea name="description" rows={4} required minLength={10} maxLength={5000} {...p} />}</Field>
         <Field fieldKey="priority" label="Priority">{(p) => <Select name="priority" defaultValue="normal" {...p}>{Object.entries(PRIORITY).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>}</Field>
-        <FormExtraInputs extras={rules.extras} values={extra} onChange={setExtra} errors={fe} className="grid gap-4" />
+        <FormExtraInputs extras={rules.extras} level={rules.view?.viewerLevel} values={extra} onChange={setExtra} errors={fe} className="grid gap-4" />
         </FormFieldRules>
       </form>
     </Dialog>

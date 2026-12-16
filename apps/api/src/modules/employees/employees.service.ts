@@ -1,6 +1,6 @@
 import { WorkspaceLimitsService } from '../workspace-limits/workspace-limits.service';
 import { CustomFieldsService } from '../custom-fields/custom-fields.service';
-import { checkFormRules, formRulesOf, formValuesOf, saveFormExtras } from './form-rules';
+import { checkFieldSettings, checkFormRules, formRulesOf, formValuesOf, saveFormExtras } from './form-rules';
 import { ConfirmationsService } from './confirmations.service';
 import { loadEmployeeFilters } from './employee-filters';
 import { uniqueAs } from './unique';
@@ -762,6 +762,8 @@ export class EmployeesService {
       const place = { hrWorkspaceId: await this.formPlaceOf(tx), superWorkspace: await isSuperWorkspace(tx, s.membershipId) };
       // An import shows what its rows miss as warnings in the check and goes ahead (2 December 2026, Kunal).
       if (input.form !== 'import') await checkEmployeeForm(tx, input as unknown as Record<string, unknown>, place);
+      // Issues #167 / #173: each Add Employee field's own settings (type, validation, trim, unique, Edit), imports too.
+      await checkFieldSettings(tx, 'add_employee', input as unknown as Record<string, unknown>, Object.keys(input).filter((k) => (input as Record<string, unknown>)[k] !== undefined));
       if (input.employeeCode) {
         if (await tx.collection('employees').exists({ employee_code: input.employeeCode })) throw Errors.conflict('employee_code_taken', `Employee code ${input.employeeCode} is already used by someone else`);
         return input.employeeCode;
@@ -1527,7 +1529,7 @@ export class EmployeesService {
       }
       if (!keys.length) return before;
       // The Employee profile form as the Super Workspace set it up (issue #91): a required field cannot be emptied.
-      await checkFormRules(tx, 'employee_profile', input as Record<string, unknown>, keys);
+      await checkFormRules(tx, 'employee_profile', input as Record<string, unknown>, keys, { before: before as unknown as Record<string, unknown>, recordId: id });
       // The same rules as the hire form, against what is already on the record.
       if (input.dateOfBirth) {
         const bad = dateOfBirthError(input.dateOfBirth, before.dateOfJoining);
@@ -1579,7 +1581,10 @@ export class EmployeesService {
       const sent = Object.keys(input).filter((k) => k !== 'reason' && k !== 'extras' && input[k as keyof typeof input] !== undefined);
       const off = rules.filter((r) => (!r.visible || r.deleted) && sent.includes(r.key));
       if (off.length) throw Errors.validation(off.map((r) => ({ path: r.key, message: `${r.label} is turned off in Form management (Edit employment details), so it cannot be changed here` })));
-      await checkFormRules(tx, 'employee_employment', input as Record<string, unknown>, sent, input.extras !== undefined ? { extras: input.extras } : {});
+      await checkFormRules(tx, 'employee_employment', input as Record<string, unknown>, sent, {
+        ...(input.extras !== undefined ? { extras: input.extras, extrasBefore: await formValuesOf(tx, 'employee_employment', id) } : {}),
+        before: before as unknown as Record<string, unknown>, recordId: id,
+      });
       const doc = (await tx.collection('employees').findOne({ id }))!;
       const set: Record<string, unknown> = {};
       const changes: Record<string, { from: unknown; to: unknown }> = {};

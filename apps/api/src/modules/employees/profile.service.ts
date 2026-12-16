@@ -45,13 +45,22 @@ import { ApprovalsService } from '../approvals/approvals.service';
 import { EMPLOYEE_FIELDS, employeeAttrs } from './employee-attrs';
 import { accessLevels, displayName, fieldById } from './employee-view';
 import { EmployeesService } from './employees.service';
-import { checkFormRules } from './form-rules';
+import { checkFieldSettings, checkFormRules, hideUnviewable } from './form-rules';
 import { mayManageArea } from '../workspace-control/hand-over';
 import { roleTagsFor } from '../org-hierarchy/role-tags';
 import { checkProfileAddress } from '../geo/geo-data';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Doc = Record<string, any>;
+
+/** Where each Employee profile form field is in the profile view, for fields a level may not view (issue #173 item 6). */
+const PROFILE_FIELD_PATHS: Record<string, string[]> = {
+  lastName: ['sections.personal.lastName'], preferredName: ['sections.personal.preferredName', 'employee.preferredName'], personalEmail: ['sections.personal.personalEmail'],
+  phone: ['sections.personal.phone'], dateOfBirth: ['sections.personal.dateOfBirth'], gender: ['sections.personal.gender'], workEmail: ['professional.workEmail'],
+  designationId: ['professional.designation', 'professional.designationId'], departmentId: ['professional.department', 'professional.departmentId'],
+  managerEmployeeId: ['professional.manager', 'professional.managerEmployeeId', 'professional.managerName'], hrManagerEmployeeId: ['professional.hrManager', 'professional.hrManagerEmployeeId'],
+  locationId: ['professional.location', 'professional.locationId', 'professional.workOffices'], employmentType: ['professional.employmentType'], grade: ['professional.grade'], officePhone: ['professional.officePhone'],
+};
 /** A file shown with a change (an uploaded proof or certificate), opened and previewed through the documents module. */
 type FileRef = { id: string; name: string; fileName: string | null; contentType: string | null };
 /**
@@ -528,7 +537,7 @@ export class ProfileService implements OnModuleInit {
       const last = requests.find((r) => DECIDED.includes(r.status) && Date.now() - new Date(r.decided_at ?? r.created_at).getTime() < 30 * 864e5);
       const draft = self ? await tx.collection('profile_change_requests').findOne({ employee_id: e.id, status: 'draft' }) : null;
       const pendingPhoto = (draft?.photo && !draft.photo.removed ? draft : open?.photo && !open.photo.removed ? open : null) as Doc | null;
-      return {
+      return hideUnviewable(tx, 'employee_profile', {
         roleTags: (await roleTagsFor(tx, [e.id])).get(e.id) ?? [],
         employee: {
           id: e.id, name: displayName(e as never), legalName: [e.first_name, e.middle_name, e.last_name].filter((x) => x && String(x).trim()).join(' '), preferredName: e.preferred_name ?? null, code: e.employee_code, photo: !!e.photo_key, photoUpdatedAt: e.photo_updated_at ?? null,
@@ -552,7 +561,7 @@ export class ProfileService implements OnModuleInit {
           // Role tags: the Super Workspace, or an HR Workspace it handed the Organization Hierarchy to.
           editTags: covers(s, 'employees:update', e) && (await mayManageArea(tx, HIERARCHY_SWITCH)),
         },
-      };
+      }, PROFILE_FIELD_PATHS);
     });
   }
 
@@ -660,6 +669,11 @@ export class ProfileService implements OnModuleInit {
     return this.db.tenant(async (tx) => {
       const { e } = await this.me(tx, true);
       const { data, changes } = await this.sectionChanges(tx, e, section, raw);
+      // Issues #167 / #173 item 6: the person's own details follow the Employee profile form's field settings too.
+      if (section === 'personal' && data && typeof data === 'object') {
+        const before = await this.current(tx, e, 'personal');
+        await checkFieldSettings(tx, 'employee_profile', data as Doc, Object.keys(data as Doc), { before, recordId: e.id });
+      }
       const draft = await this.draftRow(tx, e);
       const all = this.dataOf(draft);
       if (changes.length) all[section] = data;
@@ -816,7 +830,7 @@ export class ProfileService implements OnModuleInit {
       const values: Record<string, unknown> = { ...job, ...plain };
       if ('hrManagerName' in plain && !('hrManagerEmployeeId' in plain)) values.hrManagerEmployeeId = plain.hrManagerName;
       if (plain.hrManagerName) values.hrManagerEmployeeId = plain.hrManagerName;
-      await checkFormRules(tx, 'employee_profile', values, Object.keys(values));
+      await checkFormRules(tx, 'employee_profile', values, Object.keys(values), { before: was, recordId: e.id });
       if (job.managerEmployeeId === e.id) throw Errors.validation([{ path: 'managerEmployeeId', message: 'Someone cannot report to themselves' }]);
       const todayIso = new Date().toISOString().slice(0, 10);
       const effectiveFrom = input.effectiveFrom ?? (e.date_of_joining > todayIso ? e.date_of_joining : todayIso);
