@@ -92,4 +92,19 @@ describe('Issue #173: own-record switches are enforced', () => {
     const row = await pool.one('level_permissions', { tenant_id: pro.id, subject_type: 'hr_workspace', subject_id: 'central' });
     expect(row?.permissions).toMatchObject({ 'salary.view': true, 'leave.approve': false });
   });
+
+  it('item 5: an address cleared in the Delete centre is gone from the employee\'s own profile and their open screens reload', async () => {
+    const m = await addMember(pool, t, { name: 'Asha Address' });
+    const id = ok(await api(app, sup).post('/employees').send({
+      legalEntityId: t.legalEntityId, firstName: 'Asha', lastName: 'Address', dateOfJoining: '2024-01-15', probationMonths: 0, onboardingTemplateId: null, membershipId: m.membershipId,
+      address: { line1: '12 MG Road', city: 'Pune', state: 'Maharashtra', postalCode: '411001', country: 'IN' },
+    }), 201).employee.id;
+    const asha = (await login(app, m.email)).accessToken;
+    expect(ok(await api(app, asha).get('/profile/me')).sections.address.current.line1).toBe('12 MG Road');
+    const r = ok(await api(app, sup).post('/delete-centre/employee-fields/clear').send({ fields: ['address'], employeeIds: [id] }));
+    expect(r.failed, JSON.stringify(r.failed)).toEqual([]);
+    const after = ok(await api(app, asha).get('/profile/me'));
+    expect(after.sections.address).toBeNull();
+    expect(await pool.count('live_events', { tenant_id: t.id, type: 'sync.changed', membership_ids: m.membershipId })).toBeGreaterThan(0);
+  });
 });
