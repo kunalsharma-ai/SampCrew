@@ -75,4 +75,21 @@ describe('Issue #173: own-record switches are enforced', () => {
     expect(r.body.error.code).toBe('own_documents_off');
     ok(await save({ 'profile.documents': true }));
   });
+
+  it('item 4: switches of a module outside the plan are locked off and cannot be switched on', async () => {
+    const pro = await createTenant(pool, { plan: 'professional' });
+    const owner = (await loginWithMfa(app, pool, pro.ownerEmail)).accessToken;
+    const view = ok(await api(app, owner).get('/workspace-permissions?level=hr&groupId=central'));
+    const salary = view.categories.find((c: { key: string }) => c.key === 'salary_management');
+    expect(salary).toMatchObject({ notInPlan: true, moduleOff: false });
+    for (const i of salary.items) expect(i).toMatchObject({ notInPlan: true, on: false });
+    // A module the plan has is not locked, and every switch says where it shows.
+    const leave = view.categories.find((c: { key: string }) => c.key === 'leave_management');
+    expect(leave.notInPlan).toBeUndefined();
+    expect(leave.items.find((i: { key: string }) => i.key === 'leave.approve').path).toBe('My Approvals › Leave › Approve');
+    // Changing one is ignored: it keeps its saved value (its default here), which comes back once the plan has it.
+    ok(await api(app, owner).put('/workspace-permissions').send({ level: 'hr', groupId: 'central', permissions: { 'salary.view': false, 'leave.approve': false } }));
+    const row = await pool.one('level_permissions', { tenant_id: pro.id, subject_type: 'hr_workspace', subject_id: 'central' });
+    expect(row?.permissions).toMatchObject({ 'salary.view': true, 'leave.approve': false });
+  });
 });

@@ -1,14 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import {
   CENTRAL_GROUP, PERMISSION_TEMPLATE_KEYS, PERMISSION_TEMPLATE_LABEL, templatePermissions, workspacePermissionCategories, workspacePermissionItems,
-  workspacePermissionOn, type HrWorkspaceTemplateChoice, type PermissionTemplateKey, type WorkspacePermissionLevel, type WorkspacePermissionsInput,
+  workspacePermissionOn, workspacePermissionPath, type HrWorkspaceTemplateChoice, type PermissionTemplateKey, type WorkspacePermissionLevel, type WorkspacePermissionsInput,
   type WorkspacePermissionsView,
 } from '@crew/contracts';
 import { AuditService } from '../../platform/audit/audit.service';
 import { AuthzService } from '../../platform/authz/authz.service';
 import { hasPermission, type Subject } from '../../platform/authz/policy';
 import { MongoService as DatabaseService, membershipUserNames, type TenantTx } from '../../platform/database/mongo.service';
-import { levelFeatures } from '../../platform/entitlements/entitlements.service';
+import { levelFeatures, loadEntitlements } from '../../platform/entitlements/entitlements.service';
 import { editRevision, guardEdit } from '../access-sync/edit-guard';
 import { Errors } from '../../platform/http/errors';
 import { NotificationService } from '../../platform/notify/notification.service';
@@ -50,6 +50,13 @@ export async function applyHrTemplate(tx: TenantTx, hrWorkspaceId: string, choic
   const permissions = await templateSwitches(tx, 'hr', c);
   await tx.collection('level_permissions').insert({ subject_type: 'hr_workspace', subject_id: hrWorkspaceId, permissions, scope_hr_workspace_ids: null, template: c.template, updated_by_membership_id: membershipId });
   return { template: c.template, permissions };
+}
+
+/** The modules the company's subscription gives (plan, add-ons, deals, Console overrides), for plan locks (issue #173). */
+export async function companyPlanFeatures(tx: TenantTx): Promise<Set<string>> {
+  const e = await loadEntitlements(tx);
+  // A module the company's own administrators switched off is still in the plan: that is "switched off above", not locked.
+  return new Set([...e.features, ...Object.entries(e.blocked).filter(([, why]) => why === 'admin_off').map(([k]) => k)]);
 }
 
 /**
@@ -95,6 +102,9 @@ export class WorkspacePermissionsService {
       const space = spaces.find((w) => w.id === group);
       const levelHas = await levelFeatures(tx, level, space ? (space.id as string) : null);
       const has = (f: string | null) => !f || levelHas.has(f);
+      // Issue #173: modules the company's plan does not have (with add-ons and deals) are locked off on this page.
+      const planHas = await companyPlanFeatures(tx);
+      const inPlan = (f: string | null) => !f || planHas.has(f);
       const templates = allowed === 'all'
         ? await Promise.all(PERMISSION_TEMPLATE_KEYS.filter((k) => k !== 'custom' && (k === 'all' || TEMPLATE_SUBJECT[k as 'hr_default' | 'employee_default'].level === level)).map(async (k) => ({
           key: k, label: PERMISSION_TEMPLATE_LABEL[k], permissions: await templateSwitches(tx, level, { template: k }),
@@ -109,9 +119,13 @@ export class WorkspacePermissionsService {
         updatedAt: row?.updated_at ? new Date(row.updated_at).toISOString() : null, updatedBy: by, template: (row?.template as string | undefined) ?? null,
         rev: await editRevision(tx, `workspace_permissions:${level}:${group}`),
         categories: workspacePermissionCategories(level).map((c) => ({
-          key: c.key, label: c.label, description: c.description, feature: c.feature, moduleOff: !has(c.feature),
+          key: c.key, label: c.label, description: c.description, feature: c.feature, moduleOff: inPlan(c.feature) && !has(c.feature),
+          ...(inPlan(c.feature) ? {} : { notInPlan: true }),
           items: c.items.map((i) => ({
-            key: i.key, label: i.label, description: i.description, on: workspacePermissionOn(i, row?.permissions), default: i.default, locked: Boolean(i.locked),
+            key: i.key, label: i.label, description: i.description, path: workspacePermissionPath(level, c, i),
+            ...(inPlan(c.feature) ? {} : { notInPlan: true }),
+            // Not in the plan: shown off whatever is saved; the saved value comes back when the plan has the module.
+            on: inPlan(c.feature) && workspacePermissionOn(i, row?.permissions), default: i.default, locked: Boolean(i.locked),
             enforced: i.locked ? 'always' as const : i.deleteArea ? 'delete' as const : i.permissions.length ? 'permission' as const : i.routes?.length ? 'route' as const : 'setting' as const,
             ...(i.deleteArea ? { blockedByConsole: consoleDeleteOff.has(i.deleteArea) } : {}),
           })),
@@ -132,6 +146,13 @@ export class WorkspacePermissionsService {
       }
       if (input.level === 'hr' && input.groupId !== CENTRAL_GROUP && !(await tx.collection('hr_workspaces').exists({ id: input.groupId, status: { $ne: 'archived' } }))) throw Errors.notFound('HR Workspace');
       const permissions = clean(input.level, input.permissions);
+      // Issue #173: a switch of a module the plan does not have cannot be changed (it keeps its saved value, so it is
+      // back as it was once the plan has the module).
+      const planHas = await companyPlanFeatures(tx);
+      for (const c of workspacePermissionCategories(input.level)) {
+        if (!c.feature || planHas.has(c.feature)) continue;
+        for (const i of c.items) delete permissions[i.key];
+      }
       await guardEdit(tx, `workspace_permissions:${input.level}:${input.groupId}`, input.rev);
       const before = await tx.collection('level_permissions').findOne({ subject_type: SUBJECT[input.level], subject_id: input.groupId });
       const items = workspacePermissionItems(input.level);
