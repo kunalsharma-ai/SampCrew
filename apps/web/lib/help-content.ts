@@ -1541,10 +1541,16 @@ export const WEB_HELP: HelpContent = {
       how: 'Pick an HR Workspace to see its employees’ menu. Click a tab to see which screen it opens and why. Change sections, permissions or fields on their tabs.',
       where: 'Only the Super Workspace changes these. One person’s own sections are under Employees one by one.',
     },
+    '/workspaces/feature-flow': {
+      title: 'Feature flow',
+      what: 'Every module and page the Console Admin gave your company, and whether it reaches the Super Workspace, the HR Workspaces and the Employee Workspaces. Off shows the one setting in the way and who owns it.',
+      how: 'Click a cell to see every setting on the way. Turn on for a level switches on every setting in the way below the Console at once. Switch off works in one place. Pick an HR Workspace to see it alone.',
+      where: 'Settings owned by the Console Admin, locked ones and your plan can only be changed by SAMPLEDGE. Records are never deleted.',
+    },
     '/workspaces/menu': {
       title: 'Menu management',
       what: 'Which tabs the Employee Workspace and HR Workspace menus show, for everyone at that level.',
-      how: 'Pick Employee Workspace or HR Workspace, switch tabs on or off, check the preview and save. Reset brings back the SampCrew menu.',
+      how: 'Pick Employee Workspace or HR Workspace, switch tabs on or off, rename a tab with the pencil, check the preview and save. Reset brings back the SampCrew menu.',
       where: 'A tab in the menu never gives access: people still need the permission for the page.',
     },
     '/workspaces/fields': {

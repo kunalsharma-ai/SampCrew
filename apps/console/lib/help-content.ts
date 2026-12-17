@@ -210,6 +210,12 @@ export const CONSOLE_HELP: HelpContent = {
       how: 'Filter by status or open one company. A failed delivery is retried on its own with growing gaps; Send again tries now.',
       where: 'The change itself already applies to every request; this shows whether open screens were told.',
     },
+    '/configuration': {
+      title: 'Master Feature & Workspace Configuration',
+      what: 'One company at a time: every module and page, and whether it reaches its Super Workspace, HR Workspaces and Employee Workspaces, with the one setting in the way when it does not.',
+      how: 'Pick a company. Rename or describe a module for every company, lock it so the company cannot change it, switch it for this company only, archive or restore it, or turn it on for one level of the company through every setting below.',
+      where: 'Records are never deleted. Every change is in the audit log and reaches open screens and phones within seconds (Sync status).',
+    },
     '/features': {
       title: 'Feature management',
       what: 'Every module of SampCrew with each of its pages, and whether it is active, switched off or pending for the whole application.',

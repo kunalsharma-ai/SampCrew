@@ -309,33 +309,3 @@ export async function membersWithPart(tx: TenantTx, membershipIds: readonly stri
   }
   return out;
 }
-
-/** Why a page is off for a whole level, for the warning shown before a feature is used for that level (issue #174). */
-export interface LevelReach { on: boolean; why: string | null; fix: string | null; href: string | null }
-
-/**
- * Issue #174: whether a page (FEATURE_PARTS key) reaches the Employee Workspace level and the HR Workspace level as a
- * whole, and if not, where it is switched off. Level-wide: one person can still be different (sections added for them,
- * their HR Workspace's modules).
- */
-export async function levelReach(tx: TenantTx, part: string, permission?: string): Promise<{ employee: LevelReach; hr: LevelReach }> {
-  const company = await loadEntitlements(tx);
-  const module = moduleOfFeature(part);
-  const own = await tx.collection('workspace_modules').findOne({ key: 'workspace' });
-  const has = (list: unknown) => ((list ?? []) as string[]).some((k) => k === part || k === module);
-  const on: LevelReach = { on: true, why: null, fix: null, href: null };
-  if (!company.features.has(part) || !company.features.has(module)) {
-    const off: LevelReach = { on: false, why: 'It is not available to your company (plan or switched off for the whole company).', fix: 'Turn it on for the whole company in Super Workspace Admin › Feature management.', href: '/settings/hr-admin?tab=features' };
-    return { employee: off, hr: off };
-  }
-  const rows = await tx.collection('level_permissions').find({ $or: [{ subject_type: 'employee_workspace', subject_id: 'all' }, { subject_type: 'hr_workspace', subject_id: CENTRAL_GROUP }] }, { projection: { subject_type: 1, permissions: 1 } });
-  const saved = (type: string) => rows.find((r) => r.subject_type === type)?.permissions as Record<string, unknown> | undefined;
-  let employee = on;
-  if (has(own?.employee_level_off)) employee = { on: false, why: 'Feature management switched it off for the Employee Workspace level.', fix: 'Switch it on in Super Workspace Admin › Feature management › Employee Workspace level.', href: '/settings/hr-admin?tab=features' };
-  else if (partsOffFor(effectiveSections(employeeDefaults(own?.employee_default_sections as string[] | null | undefined))).includes(part)) employee = { on: false, why: 'Its section is not in the Employee Workspace sections.', fix: 'Add the section in Workspaces › Employee Workspace rules › Sections.', href: '/workspaces/employee-workspace?tab=sections' };
-  else if (has(own?.employee_level_off_by_hr)) employee = { on: false, why: 'Company-wide HR switched it off for Employee Workspaces.', fix: 'Switch it on again in Employee features.', href: '/employee-features' };
-  else if (permission && workspacePermissionsOff('employee', [saved('employee_workspace')]).permissions.has(permission)) employee = { on: false, why: 'Its switch is off in Workspace Permissions for the Employee Workspace.', fix: 'Switch it on in Settings › Workspace Permissions › Employee Workspace.', href: '/settings/workspace-permissions?level=employee' };
-  let hr = on;
-  if (has(own?.hr_level_off)) hr = { on: false, why: 'Feature management switched it off for the HR Workspace level.', fix: 'Switch it on in Super Workspace Admin › Feature management › HR Workspace level.', href: '/settings/hr-admin?tab=features' };
-  return { employee, hr };
-}

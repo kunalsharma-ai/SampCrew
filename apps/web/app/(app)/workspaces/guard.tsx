@@ -13,9 +13,10 @@ export function superOnly(me: Me) {
 }
 
 /** The tabs across the top of every Workspaces page: the permission centre in five places. */
-export function WorkspacesTabs({ active }: { active: 'overview' | 'hr' | 'employees' | 'employee' | 'menu' | 'fields' }) {
+export function WorkspacesTabs({ active }: { active: 'overview' | 'flow' | 'hr' | 'employees' | 'employee' | 'menu' | 'fields' }) {
   const tabs = [
     { key: 'overview', label: 'Overview', href: '/workspaces' },
+    { key: 'flow', label: 'Feature flow', href: '/workspaces/feature-flow' },
     { key: 'hr', label: 'HR Workspaces', href: '/workspaces/hr' },
     { key: 'employee', label: 'Employee Workspace rules', href: '/workspaces/employee-workspace' },
     { key: 'employees', label: 'Employees one by one', href: '/workspaces/employees' },

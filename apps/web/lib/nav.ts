@@ -546,6 +546,7 @@ export function workspacesNav(me: Me): NavGroup[] {
       label: 'Workspaces',
       items: [
         { href: '/workspaces', label: 'Overview', icon: 'layout-grid' },
+        { href: '/workspaces/feature-flow', label: 'Feature flow', icon: 'workflow', keywords: 'feature flow why switched off enabled not showing reach sync console super hr employee turn on everywhere trace locked' },
         { href: '/workspaces/hr', label: 'HR Workspaces', icon: 'network', keywords: 'hr workspace modules permissions menu given pending not given' },
         { href: '/workspaces/employee-workspace', label: 'Employee Workspace rules', icon: 'toggle-right', keywords: 'employee workspace basics predefined default sections my day permissions fields menu' },
         { href: '/workspaces/employees', label: 'Employees one by one', icon: 'users-round', keywords: 'employee workspaces person sections override login' },

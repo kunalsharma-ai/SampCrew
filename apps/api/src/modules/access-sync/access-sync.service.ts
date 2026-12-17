@@ -28,7 +28,7 @@ export const ACCESS_TENANT_TABLES = [
   'hr_policy_versions',
 ] as const;
 /** Platform-wide settings (no tenant_id): a change reaches every company. */
-export const ACCESS_SHARED_TABLES = ['platform_feature_states', 'plans', 'plan_features', 'addons', 'features'] as const;
+export const ACCESS_SHARED_TABLES = ['platform_feature_states', 'platform_feature_labels', 'plans', 'plan_features', 'addons', 'features'] as const;
 /** Watched only to notice a company being created (or removed): its first settings are its setup, not a change. */
 const COMPANY_TABLE = 'tenants';
 const WATCHED = new Set<string>([...ACCESS_TENANT_TABLES, ...ACCESS_SHARED_TABLES, COMPANY_TABLE]);
