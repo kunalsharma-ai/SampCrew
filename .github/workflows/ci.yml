@@ -417,6 +417,14 @@ jobs:
           node apps/api/dist/main.js > api.log 2>&1 &
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login http-get://localhost:3001/login
           pnpm e2e:access
+      - name: Feature flow (Console > Super > HR > Employee board, one switch, menu rename, Console lock)
+        # On a fresh demo workspace; Web Portal and Console are still running.
+        run: |
+          pkill -f "dist/main.js" || true
+          pnpm db:reset
+          node apps/api/dist/main.js > api.log 2>&1 &
+          npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login http-get://localhost:3001/login
+          pnpm e2e:feature-flow-board
       - name: Delete permissions (Console, Super Workspace, HR Workspace) and the password before every delete
         # Enrols console admin MFA, so it needs a fresh database; Web Portal and Console are still running.
         run: |

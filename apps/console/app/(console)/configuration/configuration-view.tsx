@@ -117,7 +117,7 @@ export function ConfigurationView({ view, tenants, canEdit }: { view: View; tena
                 <h3 className="text-sm font-semibold">This company</h3>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm"><Lock className="mr-1 inline size-3.5" aria-hidden />Locked (the company cannot change it)</span>
-                  <Switch checked={current.locked} disabled={!canEdit || pending} label={`Lock ${current.name}`} testId="config-lock"
+                  <Switch checked={trace?.locked ?? current.locked} disabled={!canEdit || pending} label={`Lock ${current.name}`} testId="config-lock"
                     onChange={(v) => go(async () => done(await setLockAction(tenant, current.key, v)))} />
                 </div>
                 <label className="grid gap-1 text-xs text-fg-muted">
