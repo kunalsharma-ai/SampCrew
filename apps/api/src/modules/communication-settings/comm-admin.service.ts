@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
-  detectMailProvider, EMAIL_CATEGORIES, emailCategoryOf, mailFromLine, providerName,
+  detectMailProvider, effectiveSmtpSecurity, EMAIL_CATEGORIES, emailCategoryOf, mailFromLine, providerName,
   type CommActivityPage, type CommCheck, type CommProblem, type CommSmtpInput, type CommSmtpView, type CommTestResult, type EmailCategory, type MailProviderKey,
 } from '@crew/contracts';
 import { createTransport } from 'nodemailer';
@@ -134,7 +134,7 @@ export class CommAdminService {
       // The first connection becomes the company connection: mail starts going out as soon as it is added.
       const first = !(await tx.collection('comm_smtp_connections').findOne({ is_default: true, status: 'active' }, { projection: { id: 1 } }));
       const row = await tx.collection('comm_smtp_connections').insert({
-        name: input.name, email: input.email, display_name: input.displayName, provider: input.provider, host: input.host, port: input.port, security: input.security,
+        name: input.name, email: input.email, display_name: input.displayName, provider: input.provider, host: input.host, port: input.port, security: effectiveSmtpSecurity(input.port, input.security),
         auth_method: 'password', username: input.password ? (input.username || input.email) : input.username, secrets_enc: input.password ? this.creds.seal({ password: input.password }) : '', secret_hint: input.password ? hint(input.password) : null,
         reply_to: input.replyTo, owner_group: 'super', status: 'active', health: 'unknown', is_default: false, created_by: me.membershipId, created_by_name: me.name, updated_by: me.membershipId,
       });
@@ -158,7 +158,7 @@ export class CommAdminService {
       const before = await this.smtpRow(tx, id);
       const old = this.creds.secrets(before);
       const set: Doc = {
-        name: input.name, email: input.email, display_name: input.displayName, provider: input.provider, host: input.host, port: input.port, security: input.security,
+        name: input.name, email: input.email, display_name: input.displayName, provider: input.provider, host: input.host, port: input.port, security: effectiveSmtpSecurity(input.port, input.security),
         reply_to: input.replyTo, updated_by: me.membershipId, health: 'unknown',
       };
       if (before.auth_method !== 'oauth2' || input.password) {

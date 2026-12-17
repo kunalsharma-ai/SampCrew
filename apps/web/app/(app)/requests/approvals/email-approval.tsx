@@ -1,5 +1,5 @@
 'use client';
-import { CONFIRMATION_STATUS_LABELS, type ConfirmationEmailView, type RequestPerson } from '@crew/contracts';
+import { CONFIRMATION_STATUS_LABELS, explainMailError, type ConfirmationEmailView, type RequestPerson } from '@crew/contracts';
 import { Alert, Avatar, Button, Dialog, Input, Textarea, cn } from '@crew/ui';
 import { CheckCircle2, CircleAlert, Clock3, Mail, MailCheck, RotateCw, Search, Send, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -205,7 +205,15 @@ export function EmailApprovalButton({ requestId, latest, size = 'sm', label = 'E
                       <EmailStatusChip status={h.status} />
                       <span className="min-w-0 flex-1 truncate text-fg">To {h.to.map((p) => p.name).join(', ')}{h.cc.length ? `, CC ${h.cc.map((p) => p.name).join(', ')}` : ''}</span>
                       <span className="text-fg-subtle">{new Date(h.sentAt ?? h.createdAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
-                      {h.error && h.status !== 'sent' && <span className="w-full text-[0.6875rem] text-danger">{h.error}</span>}
+                      {h.error && h.status === 'not_sent' && <span className="w-full text-[0.6875rem] text-danger">{h.error}</span>}
+                      {h.error && (h.status === 'sending' || h.status === 'failed') && (
+                        // The mail server's own words (for IT) stay in the tooltip; the line says what happened in plain words.
+                        <span className="w-full text-[0.6875rem] text-danger" title={h.error} data-testid="confirmation-history-error">
+                          {explainMailError(h.error, 'custom').title}.{' '}
+                          {h.status === 'sending' ? 'SampCrew keeps trying for a while; ' : ''}
+                          The Super Workspace can fix it under Mail setup (press Test on the connection).
+                        </span>
+                      )}
                       {h.canRetry && <Button size="sm" variant="secondary" loading={retrying} onClick={() => retry(h.id)} data-testid="retry-confirmation"><RotateCw className="size-3.5" /> Retry</Button>}
                       {h.status === 'sent' && <CheckCircle2 className="size-4 text-success" aria-label="Accepted by the mail server" />}
                     </li>

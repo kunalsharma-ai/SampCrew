@@ -41,8 +41,9 @@ export const MAIL_PROVIDERS: Record<MailProviderKey, MailProvider> = {
     appPasswordUrl: 'https://myaccount.google.com/apppasswords',
   },
   zoho: {
-    key: 'zoho', name: 'Zoho Mail', server: { host: 'smtp.zoho.in', port: 587, security: 'starttls' },
-    passwordHint: 'The Zoho Mail password, or an app-specific password when two-factor sign-in is on.',
+    // Zoho's server for company domains (hr@yourcompany.com hosted on Zoho). Personal @zoho.in addresses use smtp.zoho.in.
+    key: 'zoho', name: 'Zoho Mail', server: { host: 'smtppro.zoho.in', port: 465, security: 'tls' },
+    passwordHint: 'The Zoho Mail password, or an app-specific password when two-factor sign-in is on. IMAP access must be on for the mailbox (Zoho Mail > Settings > Mail Accounts).',
     appPasswordUrl: 'https://accounts.zoho.in/home#security/app_password',
   },
   yahoo: {
@@ -78,7 +79,10 @@ const KNOWN_DOMAINS: Record<string, MailProviderKey> = {
  * (where the domain's mail is delivered). Zoho's region follows its MX host (zoho.com, zoho.eu, zoho.in).
  */
 export function detectMailProvider(email: string, mxHosts: readonly string[] = []): { provider: MailProviderKey; server: MailServer | null } {
-  const known = KNOWN_DOMAINS[emailDomain(email)];
+  const domain = emailDomain(email);
+  const known = KNOWN_DOMAINS[domain];
+  // A personal Zoho address signs in at smtp.zoho.*; company domains on Zoho use smtppro.zoho.*.
+  if (known === 'zoho') return { provider: 'zoho', server: { host: domain.endsWith('.in') ? 'smtp.zoho.in' : 'smtp.zoho.com', port: 465, security: 'tls' } };
   if (known) return { provider: known, server: MAIL_PROVIDERS[known].server };
   const mx = mxHosts.map((h) => h.toLowerCase().replace(/\.$/, ''));
   const has = (re: RegExp) => mx.some((h) => re.test(h));
@@ -87,12 +91,24 @@ export function detectMailProvider(email: string, mxHosts: readonly string[] = [
   const zoho = mx.find((h) => /(^|\.)zoho(mail)?\.(com|eu|in|com\.au|jp)$/.test(h));
   if (zoho) {
     const region = /\.eu$/.test(zoho) ? 'eu' : /\.in$/.test(zoho) ? 'in' : /\.com\.au$/.test(zoho) ? 'com.au' : 'com';
-    return { provider: 'zoho', server: { host: `smtp.zoho.${region}`, port: 587, security: 'starttls' } };
+    return { provider: 'zoho', server: { host: `smtppro.zoho.${region}`, port: 465, security: 'tls' } };
   }
   if (has(/yahoodns\.net$/)) return { provider: 'yahoo', server: MAIL_PROVIDERS.yahoo.server };
   if (has(/secureserver\.net$/)) return { provider: 'godaddy', server: MAIL_PROVIDERS.godaddy.server };
   if (has(/hostinger\.(com|in)$/)) return { provider: 'hostinger', server: MAIL_PROVIDERS.hostinger.server };
   return { provider: 'custom', server: null };
+}
+
+/**
+ * The security that actually works for a port. Port 465 speaks TLS from the first byte (implicit TLS), so connecting
+ * there with STARTTLS (or none) waits for a greeting that never comes ("Greeting never received"). Ports 587, 25 and
+ * 2525 start in plain text and upgrade with STARTTLS, so "SSL/TLS" there fails with "wrong version number". Any other
+ * port keeps what was chosen.
+ */
+export function effectiveSmtpSecurity(port: number, security: MailServer['security']): MailServer['security'] {
+  if (port === 465) return 'tls';
+  if ((port === 587 || port === 25 || port === 2525) && security === 'tls') return 'starttls';
+  return security;
 }
 
 /** What went wrong, in words for a non-technical person, and what to do about it. */
@@ -128,7 +144,10 @@ export function explainMailError(raw: string, provider: MailProviderKey): MailPr
   }
   if (/ENOTFOUND|EAI_AGAIN|getaddrinfo/i.test(m)) return { title: 'SampCrew could not find the mail server', fix: 'Check the server name under "Mail server", or ask your IT team for the outgoing (SMTP) server of your email.' };
   if (/private network address/i.test(m)) return { title: 'This mail server is inside a private network', fix: 'SampCrew connects only to mail servers on the internet. Ask your IT team for the public outgoing (SMTP) server.' };
-  if (/ETIMEDOUT|ECONNREFUSED|ECONNRESET|ESOCKET|Greeting never received|Connection timeout|socket/i.test(m)) {
+  if (/Greeting never received/i.test(m)) {
+    return { title: 'The mail server did not say hello: the port and security do not match', fix: 'Port 465 needs "SSL/TLS"; ports 587 and 25 need "STARTTLS". Correct the security under the connection settings, press Save and then Test. If they already match, the server or a firewall is holding the connection: try the other port.' };
+  }
+  if (/ETIMEDOUT|ECONNREFUSED|ECONNRESET|ESOCKET|Connection timeout|socket/i.test(m)) {
     return { title: 'The mail server did not answer', fix: 'Check the server name and port under "Mail server". If they are right, try again in a few minutes.' };
   }
   if (/certificate|self[- ]signed|CERT_|wrong version number|SSL routines/i.test(m)) {

@@ -1,5 +1,5 @@
 'use client';
-import { EMAIL_CATEGORY_INFO, MAIL_PRESETS, MAIL_PROVIDER_KEYS, MAIL_PROVIDERS, type CommSmtpView, type MailProviderKey } from '@crew/contracts';
+import { EMAIL_CATEGORY_INFO, effectiveSmtpSecurity, MAIL_PRESETS, MAIL_PROVIDER_KEYS, MAIL_PROVIDERS, type CommSmtpView, type MailProviderKey } from '@crew/contracts';
 import { Alert, Badge, Button, Card, CardBody, CardHeader, Dialog, EmptyState, Field, Input, Select, Switch } from '@crew/ui';
 import { KeyRound, Pause, Play, Plus, RefreshCw, Send, Server, Star, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -45,6 +45,9 @@ function SmtpForm({ row, preset, first, onClose }: { row: CommSmtpView | null; p
   const [found, setFound] = useState<string | null>(null);
   const [busy, start] = useTransition();
   const set = (k: keyof FormState) => (v: string | boolean) => setF((x) => ({ ...x, [k]: v }));
+  // Port 465 speaks SSL/TLS from the start and 587/25 use STARTTLS: picking the port picks the matching security, so
+  // the two cannot disagree (465 with STARTTLS ends in "Greeting never received").
+  const setPort = (v: string) => setF((x) => ({ ...x, port: v, security: effectiveSmtpSecurity(Number(v), x.security as 'starttls' | 'tls' | 'none') }));
   const hint = preset && !row ? MAIL_PRESETS[preset]?.hint : null;
   const pickProvider = (p: MailProviderKey) => {
     const s = MAIL_PROVIDERS[p].server;
@@ -87,8 +90,8 @@ function SmtpForm({ row, preset, first, onClose }: { row: CommSmtpView | null; p
         <Field label="Sender name">{(p) => <Input {...p} value={f.displayName} onChange={(e) => set('displayName')(e.target.value)} placeholder="Acme HR" data-testid="smtp-display-name" />}</Field>
         <Field label="SMTP server" error={errors.host}>{(p) => <Input {...p} value={f.host} onChange={(e) => set('host')(e.target.value)} placeholder="smtp.office365.com" data-testid="smtp-host" />}</Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Port" error={errors.port}>{(p) => <Input {...p} inputMode="numeric" value={f.port} onChange={(e) => set('port')(e.target.value)} data-testid="smtp-port" />}</Field>
-          <Field label="Security">
+          <Field label="Port" error={errors.port}>{(p) => <Input {...p} inputMode="numeric" value={f.port} onChange={(e) => setPort(e.target.value)} data-testid="smtp-port" />}</Field>
+          <Field label="Security" hint="465 = SSL/TLS, 587 = STARTTLS">
             {(p) => (
               <Select {...p} value={f.security} onChange={(e) => set('security')(e.target.value)} data-testid="smtp-security">
                 <option value="starttls">STARTTLS</option><option value="tls">SSL/TLS</option><option value="none">None (test servers)</option>
