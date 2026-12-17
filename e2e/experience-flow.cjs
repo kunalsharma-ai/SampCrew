@@ -56,7 +56,12 @@ function leaveDay() {
   // Three weeks out: the demo seeds a pending leave for Arjun 8 to 14 days ahead.
   d.setUTCDate(d.getUTCDate() + 21);
   while ([0, 6].includes(d.getUTCDay())) d.setUTCDate(d.getUTCDate() + 1);
-  if (d.getUTCFullYear() !== new Date().getUTCFullYear()) d.setUTCDate(d.getUTCDate() - 7);
+  if (d.getUTCFullYear() !== new Date().getUTCFullYear()) {
+    // Late December: step back into this year and take that week's Monday. leave-flow (run earlier in CI) leaves
+    // the operator's leave on a Tuesday to Thursday of a late-December week, so a Monday never overlaps it.
+    while (d.getUTCFullYear() !== new Date().getUTCFullYear()) d.setUTCDate(d.getUTCDate() - 7);
+    while (d.getUTCDay() !== 1) d.setUTCDate(d.getUTCDate() - 1);
+  }
   while ([0, 6].includes(d.getUTCDay())) d.setUTCDate(d.getUTCDate() - 1);
   return d.toISOString().slice(0, 10);
 }
