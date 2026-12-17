@@ -94,6 +94,23 @@ the same arguments.
 - `disable` and `set-role` refuse to remove the last active Super admin: `create` or promote another first.
 - Exit code 0 on success, 2 for a usage problem (unknown email, bad role, weak password), 1 for a database error.
 
+### One admin only (`only`)
+
+To make one address the only console admin who can sign in (for example a shared `hr@` address used as the
+username), run it once without `--yes` to see what would change, then again with `--yes`:
+
+```sh
+docker compose run --rm migrate /app/infra/deploy/scripts/admin.sh only --email hr@example.com --name "HR Admin"
+docker compose run --rm migrate /app/infra/deploy/scripts/admin.sh only --email hr@example.com --name "HR Admin" --yes
+```
+
+- The address becomes an active Super admin (created if it does not exist) with a random temporary password, printed
+  once. At the first sign-in it sets up two-step verification (kept if it already had it), then must choose its own
+  password before any console page opens.
+- Every other active console admin is disabled and signed out (`platform.admin_disabled` in Platform audit). Their
+  history is kept; `enable --email <address>` brings one back.
+- Running it again later issues a fresh temporary password and disables anyone added since.
+
 ## 5. Checks
 
 - `GET /api/v1/platform/admins` (Super admins) lists everyone with role, status, two-step state, lockout and whether
