@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { explainMailError, type CommOAuthProvider, type CommProblem, type MailProviderKey } from '@crew/contracts';
+import { effectiveSmtpSecurity, explainMailError, type CommOAuthProvider, type CommProblem, type MailProviderKey } from '@crew/contracts';
 import type SMTPTransport from 'nodemailer/lib/smtp-transport';
 import { decryptField, encryptField } from '../../platform/auth/crypto';
 import { APP_CONFIG, type AppConfig } from '../../platform/config/config';
@@ -56,11 +56,14 @@ export function classifyMailError(raw: string, provider: MailProviderKey): CommP
   if (/OVERQUOTA|quota exceeded|mailbox (is )?full|5\.2\.2|insufficient storage/i.test(m)) {
     return { code: 'quota', title: 'The mailbox is full', fix: 'Delete or archive emails in this mailbox, or ask your email admin for more space.' };
   }
+  if (/SavedPasswordUnreadable/.test(m)) {
+    return { code: 'auth', title: 'The saved password can no longer be read', fix: 'The server’s encryption keys changed after this password was saved. Edit the connection, type the password (or app password) again, press Save and then Test.' };
+  }
   const p = explainMailError(m, provider);
   const code = /password|app password|sign-in|switched off password/i.test(p.title) ? 'auth'
     : /secure connection/i.test(p.title) ? 'tls'
       : /private network/i.test(p.title) ? 'private'
-        : /did not answer|could not find/i.test(p.title) ? 'connection' : 'refused';
+        : /did not answer|did not say hello|could not find/i.test(p.title) ? 'connection' : 'refused';
   return { code, title: p.title, fix: p.fix.replace(/press Connect/gi, 'press Test').replace(/"Mail server"/g, 'the connection settings') };
 }
 
@@ -153,13 +156,20 @@ export class CommCredentials {
   /** nodemailer options for a saved SMTP connection (or unsaved settings with a password, for a test). */
   async smtpOptions(row: Doc, plainPassword?: string): Promise<SMTPTransport.Options> {
     const { address, servername } = await resolveServer(row.host as string, this.allowPrivate);
-    const security = row.security as 'starttls' | 'tls' | 'none';
+    // Port 465 always speaks TLS first and 587/25 always STARTTLS: a mismatch saved in the form would otherwise hang
+    // until "Greeting never received" (465 + STARTTLS) or fail with "wrong version number" (587 + SSL/TLS).
+    const security = effectiveSmtpSecurity(row.port as number, row.security as 'starttls' | 'tls' | 'none');
     const base: SMTPTransport.Options = {
       host: address, port: row.port as number, secure: security === 'tls', requireTLS: security === 'starttls', ignoreTLS: security === 'none',
       tls: servername ? { servername } : {}, connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 30_000,
     };
     const user = (row.username as string) || (row.email as string);
     if (row.auth_method === 'oauth2') return { ...base, auth: { type: 'OAuth2', user, accessToken: await this.accessToken('comm_smtp_connections', row) } };
+    if (plainPassword === undefined && row.secrets_enc && !this.secrets(row).password) {
+      // The saved password cannot be read with this server's encryption keys (keys changed since it was saved).
+      // Signing in with an empty password would come back as a confusing "535 Authentication failed".
+      throw new Error('SavedPasswordUnreadable: the saved password could not be decrypted on this server; type the password again and press Save');
+    }
     const password = plainPassword ?? this.secrets(row).password;
     if (!password && !row.username) return base;
     return { ...base, auth: { user, pass: password ?? '' } };

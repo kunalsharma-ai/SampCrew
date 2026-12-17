@@ -56,8 +56,20 @@ function leaveDay() {
   // Three weeks out: the demo seeds a pending leave for Arjun 8 to 14 days ahead.
   d.setUTCDate(d.getUTCDate() + 21);
   while ([0, 6].includes(d.getUTCDay())) d.setUTCDate(d.getUTCDate() + 1);
-  if (d.getUTCFullYear() !== new Date().getUTCFullYear()) d.setUTCDate(d.getUTCDate() - 7);
-  while ([0, 6].includes(d.getUTCDay())) d.setUTCDate(d.getUTCDate() - 1);
+  if (d.getUTCFullYear() !== new Date().getUTCFullYear()) {
+    // Late December: the latest working day of this year that the operator's other CI leave does not use.
+    // leave-flow takes the first Tuesday 10+ days out and the two days after it; notifications-flow the first
+    // weekday 9+ days out. 25 December is skipped too.
+    const day = (n) => { const x = new Date(); x.setUTCDate(x.getUTCDate() + n); return x; };
+    const iso = (x) => x.toISOString().slice(0, 10);
+    const tue = day(10);
+    while (tue.getUTCDay() !== 2) tue.setUTCDate(tue.getUTCDate() + 1);
+    const n = day(9);
+    while ([0, 6].includes(n.getUTCDay())) n.setUTCDate(n.getUTCDate() + 1);
+    const taken = new Set([iso(n), ...[0, 1, 2].map((k) => iso(new Date(tue.getTime() + k * 86400000)))]);
+    d.setUTCFullYear(new Date().getUTCFullYear(), 11, 31);
+    while ([0, 6].includes(d.getUTCDay()) || taken.has(iso(d)) || iso(d).endsWith('-12-25')) d.setUTCDate(d.getUTCDate() - 1);
+  }
   return d.toISOString().slice(0, 10);
 }
 

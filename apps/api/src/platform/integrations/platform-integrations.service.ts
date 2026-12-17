@@ -2,6 +2,7 @@ import { fetchBrand, type BrandApiKeys } from './company-data';
 import { createHash } from 'node:crypto';
 import { Inject, Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import {
+  effectiveSmtpSecurity,
   INTERNAL_PLATFORM_INTEGRATIONS,
   PAYMENT_GATEWAYS,
   PLATFORM_INTEGRATION_INPUTS,
@@ -523,8 +524,10 @@ function gatewayKeys(provider: PaymentGateway, settings: Values, secrets: Secret
 
 /** nodemailer options for SMTP settings saved in the Console. */
 export function smtpOptions(settings: Values, secrets: Secrets): SMTPTransport.Options {
-  const security = settings.security as 'starttls' | 'tls' | 'none';
+  const security = effectiveSmtpSecurity(settings.port as number, settings.security as 'starttls' | 'tls' | 'none');
   return {
+    // Without these a server that never greets holds the queue for minutes (nodemailer waits 2 minutes to connect).
+    connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 30_000,
     host: settings.host as string,
     port: settings.port as number,
     secure: security === 'tls',
