@@ -90,7 +90,7 @@ export const FEATURE_PARTS = [
   { key: 'engagement.recognition', feature: 'engagement', name: 'Recognition', audience: 'employee', web: ['/recognition'] },
   { key: 'engagement.surveys', feature: 'engagement', name: 'Surveys', audience: 'employee', web: ['/surveys'] },
   { key: 'engagement.survey_results', feature: 'engagement', name: 'Survey results', audience: 'hr', web: ['/surveys/manage'] },
-  { key: 'announcements.read', feature: 'announcements', name: 'Announcements', audience: 'employee', web: ['/announcements'] },
+  { key: 'announcements.read', feature: 'announcements', name: 'Announcements', audience: 'employee', web: ['/announcements'], api: ['announcements'] },
   { key: 'announcements.manage', feature: 'announcements', name: 'Manage announcements', audience: 'hr', web: ['/announcements/manage'], api: ['announcements/manage'] },
   { key: 'helpdesk.communication', feature: 'helpdesk', name: 'Communication and Ask HR', audience: 'employee', web: ['/communication', '/helpdesk'] },
   { key: 'helpdesk.settings', feature: 'helpdesk', name: 'Helpdesk settings', audience: 'admin', web: ['/settings/helpdesk'] },

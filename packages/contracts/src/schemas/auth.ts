@@ -153,6 +153,8 @@ export interface MeResponse {
   /** Menu management (issue #102): tabs the Super Workspace opened to Employee Workspaces, and HR tabs it switched off. */
   menu?: { employeeExtra: string[]; employeeHidden: string[]; hrOff: string[] };
   /** Areas this person may delete in (contracts delete-permissions.ts); every delete there also asks for their password. */
+  /** Names the apps show (17 December 2026): the Console's names, then the company's own menu tab names. */
+  labels?: { byHref: Record<string, string>; byKey: Record<string, string> };
   deleteAreas?: string[];
 }
 

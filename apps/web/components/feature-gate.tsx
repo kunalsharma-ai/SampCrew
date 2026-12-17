@@ -16,13 +16,14 @@ const WHY: Record<string, string> = {
   hr_member_off: 'It is not given to you.',
   member_blocked: 'It is not given to you.',
   channel_off: 'It is switched off in this app.',
+  module_off: 'Its module is switched off.',
 };
 
 /**
  * Feature management on direct URLs: a page whose part (FEATURE_PARTS) is switched off at any level shows why instead
  * of its content, also when its address is typed in. The server refuses the page's own data routes as well.
  */
-export function FeatureGate({ me, pathname, children }: { me: Pick<Me, 'features' | 'featureBlocks'>; pathname: string; children: ReactNode }) {
+export function FeatureGate({ me, pathname, children }: { me: Pick<Me, 'features' | 'featureBlocks' | 'labels'>; pathname: string; children: ReactNode }) {
   const part = partForWebPath(pathname);
   if (!part || me.features.includes(part.key)) return <>{children}</>;
   // A whole module that is unavailable is explained by the page itself (switched-off and upgrade messages); here only
@@ -35,7 +36,7 @@ export function FeatureGate({ me, pathname, children }: { me: Pick<Me, 'features
     <div data-testid="feature-off" className="py-10">
       <EmptyState
         icon={<ToggleLeft className="size-6" aria-hidden />}
-        title={`${part.name} is switched off`}
+        title={`${me.labels?.byKey[part.key] ?? part.name} is switched off`}
         description={`${WHY[reason] ?? 'It is not available to you.'} Nothing was deleted; it comes back when it is switched on again.`}
         action={<Link href="/" className="text-sm font-medium text-accent hover:underline">Go to Home</Link>}
       />

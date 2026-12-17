@@ -22,7 +22,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const me = await loadSession<Me>('/me');
   const handlesHelpdesk = Boolean(me.permissions['helpdesk:manage']) && me.features.includes('helpdesk');
   const chatsOn = me.features.includes('helpdesk') && Boolean(me.permissions['helpdesk:use']);
-  const newsOn = me.features.includes('announcements') && Boolean(me.permissions['announcements:read']);
+  const newsOn = me.features.includes('announcements.read') && Boolean(me.permissions['announcements:read']);
   // Everything the shell needs is fetched together, so each page waits for one round of requests.
   const [notifications, prefs, inbox, cookieAppearance, helpdesk, notificationPrefs, taskCounts, chats, news, noticeSummary, requestSummary, roleTags] = await Promise.all([
     loadOptional<Notifications & { items: NotificationView[] }>('/notifications?limit=15'),

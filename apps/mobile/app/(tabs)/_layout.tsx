@@ -33,7 +33,7 @@ export default function TabsLayout() {
   // Five tabs on a 320-400 pt phone: a slightly smaller label, and on the smallest phones a shorter word, never "Attenda...".
   const narrow = width < 360;
   const smallText = width < 400;
-  const { can, queue } = useSession();
+  const { can, queue, me } = useSession();
   const { app } = useMobileApp();
   const badges = useBadges();
   const tabs = (app?.tabs ?? []).filter((k) => TAB_SCREEN[k]);
@@ -50,18 +50,23 @@ export default function TabsLayout() {
     }
     return c;
   };
+  // Feature flow (17 December 2026): a tab the company renamed shows its own name (full name in the header too).
+  const named = (module: string, fallback: string) => {
+    const route = app?.modules.find((m) => m.key === module)?.route;
+    return (route && me?.labels?.byHref[route]) || fallback;
+  };
   const shown = (module: string) => (tabs.includes(module) ? undefined : null);
   const badge = (n: number) => (n > 0 ? (n > 99 ? '99+' : n) : undefined);
 
   const screens: Record<string, ReactElement> = {
-    attendance: <Tabs.Screen name="attendance" options={{ title: TAB_LABEL.attendance, tabBarLabel: narrow ? TAB_SHORT.attendance : TAB_LABEL.attendance, tabBarAccessibilityLabel: TAB_LABEL.attendance, ...screenHelp('attendance', { theme: true, actions: true }), href: shown('attendance'), tabBarIcon: glyph('time'), tabBarBadge: badge(queue.pending.length) }} />,
-    leave: <Tabs.Screen name="leave" options={{ title: TAB_LABEL.leave, ...screenHelp('leave', { theme: true, actions: true }), href: shown('leave'), tabBarIcon: glyph('sunny') }} />,
-    chat: <Tabs.Screen name="chat" options={{ title: TAB_LABEL.chat, ...screenHelp('chat', { theme: true, actions: true }), href: shown('chat'), tabBarIcon: glyph('chatbubbles'), tabBarBadge: badge(badges.chat) }} />,
-    email: <Tabs.Screen name="email" options={{ title: TAB_LABEL.email, ...screenHelp('email', { theme: true, actions: true }), href: shown('email'), tabBarIcon: glyph('mail') }} />,
-    documents: <Tabs.Screen name="documents" options={{ title: TAB_LABEL.documents, tabBarLabel: narrow ? TAB_SHORT.documents : TAB_LABEL.documents, tabBarAccessibilityLabel: TAB_LABEL.documents, ...screenHelp('documents', { theme: true, actions: true }), href: shown('documents'), tabBarIcon: glyph('document-text') }} />,
-    learning: <Tabs.Screen name="learning" options={{ title: TAB_LABEL.learning, tabBarLabel: narrow ? TAB_SHORT.learning : TAB_LABEL.learning, tabBarAccessibilityLabel: TAB_LABEL.learning, ...screenHelp('learning', { theme: true, actions: true }), href: shown('learning'), tabBarIcon: glyph('school') }} />,
+    attendance: <Tabs.Screen name="attendance" options={{ title: named('attendance', TAB_LABEL.attendance!), tabBarLabel: named('attendance', narrow ? TAB_SHORT.attendance! : TAB_LABEL.attendance!), tabBarAccessibilityLabel: named('attendance', TAB_LABEL.attendance!), ...screenHelp('attendance', { theme: true, actions: true }), href: shown('attendance'), tabBarIcon: glyph('time'), tabBarBadge: badge(queue.pending.length) }} />,
+    leave: <Tabs.Screen name="leave" options={{ title: named('leave', TAB_LABEL.leave!), ...screenHelp('leave', { theme: true, actions: true }), href: shown('leave'), tabBarIcon: glyph('sunny') }} />,
+    chat: <Tabs.Screen name="chat" options={{ title: named('chat', TAB_LABEL.chat!), ...screenHelp('chat', { theme: true, actions: true }), href: shown('chat'), tabBarIcon: glyph('chatbubbles'), tabBarBadge: badge(badges.chat) }} />,
+    email: <Tabs.Screen name="email" options={{ title: named('email', TAB_LABEL.email!), ...screenHelp('email', { theme: true, actions: true }), href: shown('email'), tabBarIcon: glyph('mail') }} />,
+    documents: <Tabs.Screen name="documents" options={{ title: named('documents', TAB_LABEL.documents!), tabBarLabel: named('documents', narrow ? TAB_SHORT.documents! : TAB_LABEL.documents!), tabBarAccessibilityLabel: named('documents', TAB_LABEL.documents!), ...screenHelp('documents', { theme: true, actions: true }), href: shown('documents'), tabBarIcon: glyph('document-text') }} />,
+    learning: <Tabs.Screen name="learning" options={{ title: named('learning', TAB_LABEL.learning!), tabBarLabel: named('learning', narrow ? TAB_SHORT.learning! : TAB_LABEL.learning!), tabBarAccessibilityLabel: named('learning', TAB_LABEL.learning!), ...screenHelp('learning', { theme: true, actions: true }), href: shown('learning'), tabBarIcon: glyph('school') }} />,
     help: <Tabs.Screen name="helpdesk" options={{ title: handler ? 'HR helpdesk' : 'Ask HR', ...screenHelp('helpdesk', { theme: true, actions: true }), href: shown('help'), tabBarIcon: glyph('help-buoy') }} />,
-    profile: <Tabs.Screen name="me" options={{ title: TAB_LABEL.profile, ...screenHelp('me', { theme: true, actions: true }), href: shown('profile'), tabBarIcon: glyph('person-circle') }} />,
+    profile: <Tabs.Screen name="me" options={{ title: named('profile', TAB_LABEL.profile!), ...screenHelp('me', { theme: true, actions: true }), href: shown('profile'), tabBarIcon: glyph('person-circle') }} />,
   };
   // Tabs keep the order of their screens: the configured ones first (in the configured order), then the hidden ones.
   const order = [...tabs, ...Object.keys(screens).filter((k) => !tabs.includes(k))];

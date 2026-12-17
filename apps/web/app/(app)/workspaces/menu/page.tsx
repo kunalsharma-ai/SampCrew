@@ -17,14 +17,14 @@ export default async function MenuManagementPage({ searchParams }: { searchParam
   const me = await load<Me>('/me');
   const blocked = superOnly(me);
   if (blocked) return blocked;
-  const [view, sp] = await Promise.all([load<WorkspaceMenuView>('/workspace-control/menu'), searchParams]);
+  const [view, sp, names] = await Promise.all([load<WorkspaceMenuView>('/workspace-control/menu'), searchParams, load<{ labels: Record<string, string> }>('/access/flow/menu-labels')]);
   const catalogue = menuCatalogue();
   return (
     <div className="crew-workspaces">
       <PageHeader eyebrow="Super Workspace" title="Menu management"
-        description="Choose the menu tabs every Employee Workspace and every HR Workspace sees. A tab only shows to people whose access and plan allow it: switching it on opens the menu entry, it never gives extra access." />
+        description="Choose the menu tabs every Employee Workspace and every HR Workspace sees, and rename any tab with the pencil (your company only). A tab only shows to people whose access and plan allow it: switching it on opens the menu entry, it never gives extra access." />
       <WorkspacesTabs active="menu" />
-      <MenuEditor view={view} employeeTabs={catalogue.employee} hrTabs={catalogue.hr} level={sp.level === 'hr' ? 'hr' : 'employee'} />
+      <MenuEditor view={view} employeeTabs={catalogue.employee} hrTabs={catalogue.hr} level={sp.level === 'hr' ? 'hr' : 'employee'} labels={names.labels} />
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { FeatureFlowService } from '../access-sync/feature-flow.service';
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { DELETE_CONFIRMATION_TTL_MS, SESSION_HOURS, effectiveSections, employeeDefaults, workspaceMenuOf, type LoginResponse, type MeResponse, type SignupRequest, type TokenPair } from '@crew/contracts';
 import { ConsoleSettingsService } from '../console/console-settings.service';
@@ -430,7 +431,8 @@ export class AuthService {
       const sections = effectiveSections(employeeDefaults(company?.employee_default_sections as string[] | null | undefined), (mine?.added_sections ?? []) as string[], (mine?.removed_sections ?? []) as string[]);
       // Menu management (issue #102): the tabs the Super Workspace opened to Employee Workspaces or closed to HR Workspaces.
       const menu = workspaceMenuOf(company);
-      return { user, tenant, membership, roles, subject, ent, employee, levels, candidateCrm, careerEnquiry, sections, menu, locationTracking: ((workMode?.location_tracking as string | undefined) ?? 'punch') as 'off' | 'punch' | 'real_time', disabledPermissions: (controls?.disabled_permissions as string[]) ?? [] };
+      const labels = await FeatureFlowService.labelsIn(tx);
+      return { labels, user, tenant, membership, roles, subject, ent, employee, levels, candidateCrm, careerEnquiry, sections, menu, locationTracking: ((workMode?.location_tracking as string | undefined) ?? 'punch') as 'off' | 'punch' | 'real_time', disabledPermissions: (controls?.disabled_permissions as string[]) ?? [] };
     });
     // Workspace switcher: only this user's own active workspaces.
     const { tenants, located } = await this.db.platform(async (tx) => {
@@ -461,6 +463,7 @@ export class AuthService {
       careerEnquiry: data.careerEnquiry,
       sections: data.sections,
       menu: data.menu,
+      labels: data.labels,
       deleteAreas: [...(data.subject.deleteAreas ?? [])].sort(),
     };
   }

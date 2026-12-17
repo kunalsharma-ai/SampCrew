@@ -21,6 +21,7 @@ const NAV: (Omit<NavGroup, 'items'> & { items: (NavGroup['items'][number] & { ca
     { href: '/clients', label: 'Clients', icon: 'briefcase', cap: 'tenants:read' },
     { href: '/tenants', label: 'Super Workspaces', icon: 'building', cap: 'tenants:read' },
     { href: '/users', label: 'All users', icon: 'users', cap: 'access:manage' },
+    { href: '/configuration', label: 'Master configuration', icon: 'workflow', cap: 'tenants:read' },
     { href: '/features', label: 'Feature management', icon: 'toggle', cap: 'tenants:read' },
     { href: '/sync', label: 'Sync status', icon: 'refresh', cap: 'tenants:read' },
     { href: '/devices', label: 'Attendance machines', icon: 'fingerprint', cap: 'tenants:read' },

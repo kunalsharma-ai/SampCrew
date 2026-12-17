@@ -22,6 +22,7 @@ import { photoUrl } from '@/lib/photo';
 import { WEB_HELP } from '@/lib/help-content';
 import { signalVisit } from '@/lib/shell-signal';
 import { ICONS } from '@/lib/icons';
+import { applyMenuLabels } from '@crew/contracts';
 import { accountLinks, closedTab, flatNav, isAdminLevel, hrWorkspaceNav, inWorkspaces, myDayNav, superWorkspaceNav, workspacesNav, type HomeViewKey, type NavGroup, type NavItem, type QuickAction, type WorkspaceContext, type WorkspaceMode } from '@/lib/nav';
 import type { Me, Notification } from '@/lib/types';
 import { paletteSearchAction, recordSessionLocationAction, resetAppearanceAction, saveAppearanceAction, saveFavouritesAction, syncAppearanceCookieAction } from './experience-actions';
@@ -173,12 +174,16 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
   // In the Super Workspace (its Organization or its Workspaces), never in an HR Workspace or its My Day.
   const inSuper = context === 'super' && Boolean(me.levels?.super) && workView !== 'myday';
   const nav = useMemo(() => {
-    if (workView === 'myday') return myDayNav(fullNav, me);
-    if (superWorkspaces) return workspacesNav(me);
-    if (context === 'hr' && workView === 'workforce') return hrWorkspaceNav(fullNav, me);
-    // The Super Workspace is the client's super admin (1 December 2026): no pages about its own work in its menu.
-    if (inSuper) return superWorkspaceNav(fullNav);
-    return fullNav;
+    const pick = () => {
+      if (workView === 'myday') return myDayNav(fullNav, me);
+      if (superWorkspaces) return workspacesNav(me);
+      if (context === 'hr' && workView === 'workforce') return hrWorkspaceNav(fullNav, me);
+      // The Super Workspace is the client's super admin (1 December 2026): no pages about its own work in its menu.
+      if (inSuper) return superWorkspaceNav(fullNav);
+      return fullNav;
+    };
+    // Feature flow (17 December 2026): the Console's names and the company's own menu tab names.
+    return pick().map((g) => ({ ...g, items: applyMenuLabels(g.items, me.labels) }));
   }, [workView, fullNav, me, superWorkspaces, context, inSuper]);
   const ws = useWorkspaceSwitch({ context, workView, savedView, onWorkView: setWorkView, onContext: setContext });
   const currentMode = modes.find((m) => m.key === ws.current);

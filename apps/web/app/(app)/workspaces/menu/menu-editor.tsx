@@ -1,12 +1,12 @@
 'use client';
 import type { WorkspaceMenuView } from '@crew/contracts';
-import { Alert, Badge, Button, cn, Switch } from '@crew/ui';
-import { Eye, LayoutList, Network, UsersRound } from 'lucide-react';
+import { Alert, Badge, Button, cn, Input, Switch } from '@crew/ui';
+import { Eye, LayoutList, Network, Pencil, UsersRound } from 'lucide-react';
 import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
 import type { MenuTabRow } from '@/lib/nav';
-import { setMenuAction } from '../actions';
+import { setMenuAction, setMenuLabelsAction } from '../actions';
 
 type Flash = { tone: 'success' | 'danger'; text: string } | null;
 const sorted = (xs: Iterable<string>) => [...new Set(xs)].sort();
@@ -23,7 +23,7 @@ function groupsOf(rows: MenuTabRow[]): [string, MenuTabRow[]][] {
  * itself is given in Features & permissions), other tabs are opened to every Employee Workspace. HR Workspace: every
  * tab of the HR view is on until switched off. A preview shows the menu as it will look.
  */
-export function MenuEditor({ view, employeeTabs, hrTabs, level: start }: { view: WorkspaceMenuView; employeeTabs: MenuTabRow[]; hrTabs: MenuTabRow[]; level: 'employee' | 'hr' }) {
+export function MenuEditor({ view, employeeTabs, hrTabs, level: start, labels: savedLabels = {} }: { view: WorkspaceMenuView; employeeTabs: MenuTabRow[]; hrTabs: MenuTabRow[]; level: 'employee' | 'hr'; labels?: Record<string, string> }) {
   const router = useRouter();
   const [pending, run] = useTransition();
   const [flash, setFlash] = useState<Flash>(null);
@@ -32,7 +32,12 @@ export function MenuEditor({ view, employeeTabs, hrTabs, level: start }: { view:
   const [hidden, setHidden] = useState(() => new Set(view.employeeHidden));
   const [hrOff, setHrOff] = useState(() => new Set(view.hrOff));
   const given = useMemo(() => new Set(view.employeeSections), [view.employeeSections]);
-  const changed = sorted(extra).join() !== sorted(view.employeeExtra).join() || sorted(hidden).join() !== sorted(view.employeeHidden).join() || sorted(hrOff).join() !== sorted(view.hrOff).join();
+  // Feature flow (17 December 2026): the company's own tab names (every menu of the company, web and phone).
+  const [names, setNames] = useState<Record<string, string>>(savedLabels);
+  const [editing, setEditing] = useState<string | null>(null);
+  const namesChanged = JSON.stringify(Object.entries(names).filter(([, v]) => v.trim()).sort()) !== JSON.stringify(Object.entries(savedLabels).sort());
+  const nameOf = (r: MenuTabRow) => names[r.href]?.trim() || r.label;
+  const menuChanged = sorted(extra).join() !== sorted(view.employeeExtra).join() || sorted(hidden).join() !== sorted(view.employeeHidden).join() || sorted(hrOff).join() !== sorted(view.hrOff).join();
 
   const employeeOn = (r: MenuTabRow) => (r.section ? given.has(r.section) && (r.basic || !hidden.has(r.href)) : extra.has(r.href));
   const toggleEmployee = (r: MenuTabRow, on: boolean) => {
@@ -40,7 +45,16 @@ export function MenuEditor({ view, employeeTabs, hrTabs, level: start }: { view:
     else setExtra((x) => { const n = new Set(x); if (on) n.add(r.href); else n.delete(r.href); return n; });
   };
   const toggleHr = (r: MenuTabRow, on: boolean) => setHrOff((x) => { const n = new Set(x); if (on) n.delete(r.href); else n.add(r.href); return n; });
+  const changed = menuChanged || namesChanged;
   const save = (resetHidden = false) => run(async () => {
+    if (namesChanged) {
+      const all: Record<string, string> = {};
+      for (const k of new Set([...Object.keys(savedLabels), ...Object.keys(names)])) all[k] = names[k]?.trim() ?? '';
+      const n = await setMenuLabelsAction(all);
+      setFlash(n.ok ? { tone: 'success', text: n.message ?? 'Saved.' } : { tone: 'danger', text: n.message });
+      if (!n.ok) return;
+      if (!menuChanged && !resetHidden) { router.refresh(); return; }
+    }
     const r = await setMenuAction({ employeeExtra: sorted(extra), employeeHidden: resetHidden ? null : sorted(hidden), hrOff: sorted(hrOff) });
     setFlash(r.ok ? { tone: 'success', text: r.message ?? 'Saved.' } : { tone: 'danger', text: r.message });
     if (r.ok && r.data) { setExtra(new Set(r.data.employeeExtra)); setHidden(new Set(r.data.employeeHidden)); setHrOff(new Set(r.data.hrOff)); }
@@ -60,7 +74,18 @@ export function MenuEditor({ view, employeeTabs, hrTabs, level: start }: { view:
       <div key={r.href} className={cn('flex items-center gap-3 rounded-lg border p-3 transition-colors', on ? 'border-accent/30 bg-accent-subtle/40' : 'border-border bg-bg')} data-testid={`menu-tab-${level}-${r.href}`} data-on={on ? 'true' : 'false'}>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[0.8125rem] font-medium break-words">{r.label}</span>
+            {editing === r.href ? (
+              <Input autoFocus className="h-8 max-w-[14rem] text-[0.8125rem]" maxLength={40} value={names[r.href] ?? ''} placeholder={r.label} aria-label={`New name for ${r.label}`}
+                data-testid={`menu-name-${r.href}`} onChange={(e) => setNames((n) => ({ ...n, [r.href]: e.target.value }))} onBlur={() => setEditing(null)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Escape') setEditing(null); }} />
+            ) : (
+              <span className="text-[0.8125rem] font-medium break-words">{nameOf(r)}</span>
+            )}
+            {editing !== r.href && (
+              <button type="button" className="rounded p-1 text-fg-subtle hover:bg-bg-subtle hover:text-fg" onClick={() => setEditing(r.href)} aria-label={`Rename ${nameOf(r)}`} data-testid={`menu-rename-${r.href}`}>
+                <Pencil className="size-3.5" aria-hidden />
+              </button>
+            )}
+            {names[r.href]?.trim() && editing !== r.href && <Badge tone="info">Renamed</Badge>}
             {r.basic && <Badge tone="neutral">Always on</Badge>}
             {notGiven && <Badge tone="warning">Not given</Badge>}
           </div>
@@ -114,7 +139,7 @@ export function MenuEditor({ view, employeeTabs, hrTabs, level: start }: { view:
             <li><p className="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-subtle">Main</p><p className="flex items-center gap-1.5 py-0.5 text-[0.8125rem]"><LayoutList className="size-3.5 text-fg-subtle" aria-hidden />{level === 'employee' ? 'My Day' : 'Dashboard'}</p></li>
             {preview.map(([g, items]) => (
               <li key={g}><p className="text-[0.625rem] font-semibold uppercase tracking-wider text-fg-subtle">{g}</p>
-                {items.map((i) => <p key={i.href} className="truncate py-0.5 text-[0.8125rem]" data-testid="menu-preview-item">{i.label}</p>)}
+                {items.map((i) => <p key={i.href} className="truncate py-0.5 text-[0.8125rem]" data-testid="menu-preview-item">{nameOf(i)}</p>)}
               </li>
             ))}
           </ol>

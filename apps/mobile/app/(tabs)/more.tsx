@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useBadges } from '../../src/lib/badges';
 import { useMobileApp } from '../../src/lib/mobile-app';
+import { useSession } from '../../src/lib/session';
 import { Card, fmt, Notice, Screen, Text } from '../../src/ui';
 import { EmptyState, IconRow, MODULE_TONE, Section, SkeletonCard } from '../../src/ui/kit';
 
@@ -9,6 +10,8 @@ export default function More() {
   const router = useRouter();
   const { app, stale, refresh } = useMobileApp();
   const badges = useBadges();
+  // Feature flow (17 December 2026): the company's own names for its menu (set by its Super Workspace or the Console).
+  const labels = useSession().me?.labels;
   const modules = app ? app.more.map((k) => app.modules.find((m) => m.key === k)).filter((m): m is NonNullable<typeof m> => !!m) : [];
   const badgeOf = (key: string) => (key === 'chat' ? badges.chat : key === 'notifications' ? badges.notifications : 0);
 
@@ -29,7 +32,7 @@ export default function More() {
                 testID={`more-${m.key}`}
                 icon={m.icon}
                 tone={MODULE_TONE[m.key]}
-                title={m.name}
+                title={labels?.byHref[m.route] ?? m.name}
                 subtitle={m.description}
                 badge={badgeOf(m.key)}
                 onPress={() => router.push(m.route as never)}

@@ -53,6 +53,7 @@ import { m0620ConfirmationReminders } from './0620_confirmation_reminders';
 import { m0620ProfileProofs } from './0620_profile_proofs';
 import { m0630ActivityLogEmail } from './0630_activity_log_email';
 import { m0640SmtpOnly } from './0640_smtp_only';
+import { m0650FeatureFlow } from './0650_feature_flow';
 
 /** Every MongoDB migration, in order. Append new ones; never edit or reorder one that has shipped. */
 export const MONGO_MIGRATIONS: MongoMigration[] = [
@@ -110,4 +111,5 @@ export const MONGO_MIGRATIONS: MongoMigration[] = [
   m0620ProfileProofs,
   m0630ActivityLogEmail,
   m0640SmtpOnly,
+  m0650FeatureFlow,
 ];

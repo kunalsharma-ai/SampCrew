@@ -20,6 +20,8 @@ import { AuthzService } from '../../platform/authz/authz.service';
 import type { Subject } from '../../platform/authz/policy';
 import { MongoService as DatabaseService, type TenantTx } from '../../platform/database/mongo.service';
 import { loadEntitlements, type Entitlements } from '../../platform/entitlements/entitlements.service';
+import { switchFlow } from '../../platform/entitlements/feature-flow';
+import { requestContext } from '../../platform/context/request-context';
 import { Errors } from '../../platform/http/errors';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -67,6 +69,7 @@ export class FeatureLevelsService {
     return this.db.tenant(async (tx) => {
       await this.authz.require('modules:manage', undefined, tx);
       await guardEdit(tx, 'feature_levels', rev);
+      await this.refuseLocked(tx, changes.map((c) => c.key));
       const e = await loadEntitlements(tx);
       const row = (await tx.collection('workspace_modules').findOne({ key: 'workspace' })) ?? ({} as Doc);
       const lists = {
@@ -95,13 +98,26 @@ export class FeatureLevelsService {
       const after = Object.fromEntries(Object.entries(lists).map(([k, v]) => [k, [...v].sort()]));
       const fields = { disabled_features: after.company, hr_level_off: after.hr, employee_level_off: after.employee, employee_level_off_by_hr: after.employeeByHr };
       await tx.collection('workspace_modules').upsert({ key: 'workspace' }, { key: 'workspace', ...fields }, { $set: fields });
+      // Feature flow (17 December 2026): switching a feature on for a level turns it on through every setting below it
+      // (Employee Workspace sections, HR Workspace modules and their employee switches, Workspace Permissions, Menu
+      // management), so "on" here always means the level can open it.
+      const flowed: string[] = [];
+      for (const c of changes) if (c.enabled && c.target !== 'company') flowed.push(...(await switchFlow(tx, { key: c.key, level: c.target, on: true }, requestContext.tenantActor().membershipId)));
       const diff: Record<string, { from: string[]; to: string[] }> = {};
       for (const k of Object.keys(after)) if (JSON.stringify(before[k]) !== JSON.stringify(after[k])) diff[k] = { from: before[k]!, to: after[k]! };
       if (Object.keys(diff).length) {
-        await this.audit.record(tx, { action: 'workspace.features_changed', resourceType: 'workspace_modules', resourceId: null, changes: diff, metadata: { level: 'super', switches: changes } });
+        await this.audit.record(tx, { action: 'workspace.features_changed', resourceType: 'workspace_modules', resourceId: null, changes: diff, metadata: { level: 'super', switches: changes, flowed } });
       }
       return this.matrixRows(tx);
     });
+  }
+
+  /** Console locks (17 December 2026): a module or page the Console locked for the company is not changed below it. */
+  private async refuseLocked(tx: TenantTx, keys: string[]) {
+    const sub = await tx.collection('subscriptions').findOne({}, { projection: { feature_locks: 1 } });
+    const locks = new Set((sub?.feature_locks ?? []) as string[]);
+    const hit = keys.find((k) => [...ancestorsOf(k), k].some((x) => locks.has(x)));
+    if (hit) throw Errors.forbiddenCode('feature_locked', `${this.nameOf(hit)} is locked by the Console Admin for your company, so it cannot be changed here.`, { key: hit });
   }
 
   private nameOf(key: string) {
@@ -186,6 +202,7 @@ export class FeatureLevelsService {
         throw scope === 'central' ? Errors.forbidden() : Errors.notFound('HR Workspace');
       }
       await guardEdit(tx, `employee_features:${scope}`, rev);
+      await this.refuseLocked(tx, changes.map((c) => c.key));
       const rows = new Map((await this.employeeRows(tx, scope)).map((r) => [r.key, r]));
       const w = scope === 'central' ? null : await tx.collection('hr_workspaces').findOne({ id: scope });
       const doc = scope === 'central' ? await tx.collection('workspace_modules').findOne({ key: 'workspace' }) : w;

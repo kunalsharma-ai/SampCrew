@@ -7870,6 +7870,29 @@ export const TABLES: Record<string, TableSpec> = {
     ],
     checks: [],
   },
+  platform_feature_labels: {
+    // Console > Master configuration (17 December 2026): SAMPLEDGE's own name and description for a module or page
+    // (FEATURE_PARTS), shown in every company unless its Super Workspace renamed the menu tab, and whether it is archived
+    // (off for everyone and out of the lists until restored; records are kept). A key missing here uses SampCrew's name.
+    access: "shared", grants: ["select"], touch: true,
+    columns: {
+      archived: {"default": false, "required": true, "type": "bool"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      description: {"type": "string"},
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      key: {"required": true, "type": "string"},
+      name: {"type": "string"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_by: {"type": "string"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "platform_feature_labels_pkey", "primary": true},
+      {"cols": [{"col": "key"}], "name": "platform_feature_labels_key"},
+    ],
+    fks: [],
+    indexes: [],
+    checks: [],
+  },
   password_resets: {
     // "Forgot password" by email, for every level: a person in a workspace (Super, HR or Employee Workspace, web or
     // phone) or a SAMPLEDGE Console admin. One row per request, kept as the record the Console (all of them) and each
@@ -9288,6 +9311,9 @@ export const TABLES: Record<string, TableSpec> = {
       // A contract with this workspace: { unitPrice, discountPercent, features, endsOn, partner, note } (see dealInput).
       deal: {"type": "json"},
       feature_overrides: {"default": {"json": {}}, "required": true, "type": "json"},
+      // Feature flow (17 December 2026): modules and pages the Console locked for this company. The Super Workspace (and
+      // HR Workspace) cannot switch a locked one on or off at any level; only the Console changes it.
+      feature_locks: {"type": "string[]"},
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
       // Unpaid past the grace period: the workspace is read-only until it pays.
       locked_at: {"type": "timestamp"},
@@ -9991,6 +10017,11 @@ export const TABLES: Record<string, TableSpec> = {
       dashboard_design: {"type": "json"},
       dashboard_design_by_membership_id: {"type": "uuid"},
       dashboard_design_at: {"type": "timestamp"},
+      // Feature flow (17 December 2026): the company's own names for menu tabs, { "<web address>": "<label>" }. Only the
+      // Super Workspace sets them; they change its own company's menus (web and phone), never another company's.
+      menu_labels: {"type": "json"},
+      menu_labels_by_membership_id: {"type": "uuid"},
+      menu_labels_at: {"type": "timestamp"},
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
       key: {"default": "workspace", "enum": ["workspace"], "required": true, "type": "string"},
       tenant_id: {"required": true, "type": "uuid"},

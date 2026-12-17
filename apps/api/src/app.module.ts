@@ -58,6 +58,8 @@ import { WorkspacePermissionsController } from './modules/workspace-permissions/
 import { WorkspacePermissionsService } from './modules/workspace-permissions/workspace-permissions.service';
 import { AccessSyncController, PlatformAccessSyncController } from './modules/access-sync/access-sync.controller';
 import { AccessSyncService } from './modules/access-sync/access-sync.service';
+import { FeatureFlowController, PlatformConfigurationController } from './modules/access-sync/feature-flow.controller';
+import { FeatureFlowService } from './modules/access-sync/feature-flow.service';
 import { WorkspaceControlController } from './modules/workspace-control/workspace-control.controller';
 import { WorkspaceControlService } from './modules/workspace-control/workspace-control.service';
 import { AdminCentreController, AdminCentreService } from './modules/workspace-control/admin-centre';
@@ -322,6 +324,8 @@ export const CONTROLLERS = [
   WorkspacePermissionsController,
   AccessSyncController,
   PlatformAccessSyncController,
+  FeatureFlowController,
+  PlatformConfigurationController,
   WorkspaceControlController,
   AdminCentreController,
   OrgHierarchyController,
@@ -524,6 +528,7 @@ export const CONTROLLERS = [
     EmailTemplatesService,
     WorkspacePermissionsService,
     AccessSyncService,
+    FeatureFlowService,
     WorkspaceControlService,
     AdminCentreService,
     OrgHierarchyService,
