@@ -1,5 +1,5 @@
 'use client';
-import { unverifiedReason } from '@crew/contracts';
+import { readingSentence, unverifiedReason } from '@crew/contracts';
 import { Alert, Button, cn } from '@crew/ui';
 import { Building2, Home, LocateFixed, LogIn, LogOut, MapPin, Repeat, ShieldCheck, ShieldQuestion, Sparkles } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -89,13 +89,16 @@ export function WorkModeStatusCard({ today: rendered }: { today: AttendanceToday
     const r = await checkpointAction(where);
     if (!r.ok) { setNotice({ tone: 'danger', text: r.message }); return; }
     const { zone: z, settled, location } = r.data!;
-    const at = `${location.latitude.toFixed(6)}, ${location.longitude.toFixed(6)}${location.accuracyM ? ` (within about ${location.accuracyM} m)` : ''}`;
+    // Issue #183: the coordinates, the distance from the nearest office and the reading's accuracy are three separate
+    // facts ("within about 1323 m" used to read like a distance from the office).
+    const at = `${location.latitude.toFixed(6)}, ${location.longitude.toFixed(6)}`;
+    const detail = readingSentence(z, location.accuracyM);
     const where2 = z.zone === 'office' ? `You are at ${z.place?.name ?? 'the office'}.` : z.zone === 'remote' ? `You are away from the office (${labels.remote}).` : '';
     setNotice({
       tone: z.zone === 'unverified' ? 'warning' : 'success',
       text: z.zone === 'unverified'
-        ? unverifiedReason(z.verification, { accuracyM: where.accuracyM ?? null, maxAccuracyM: wm.maxAccuracyM ?? null })
-        : `Location updated and applied: ${at}. ${where2}${settled ? ` ${settled === 1 ? 'Your earlier reading' : `${settled} earlier readings`} now count${settled === 1 ? 's' : ''} here, so today no longer waits for verification.` : ''}`,
+        ? `${z.verification === 'poor_accuracy' ? 'Your location was saved, but it is too vague to tell whether you are at the office or away, so nothing was changed. ' : ''}${detail ? `${detail} ` : ''}${unverifiedReason(z.verification, { accuracyM: where.accuracyM ?? null, maxAccuracyM: wm.maxAccuracyM ?? null })}`
+        : `Location updated and applied: ${at}. ${where2}${detail ? ` ${detail}` : ''}${settled ? ` ${settled === 1 ? 'Your earlier reading' : `${settled} earlier readings`} now count${settled === 1 ? 's' : ''} here, so today no longer waits for verification.` : ''}`,
     });
     router.refresh();
   });

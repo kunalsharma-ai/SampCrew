@@ -5,6 +5,7 @@ import {
   DEFAULT_WORK_MODE_LABELS,
   DEFAULT_WORK_MODE_SETTINGS,
   classifyWorkMode,
+  resolveOwnUpdate,
   resolveZone,
   workModeLabel,
   zonedTime,
@@ -365,7 +366,9 @@ export class WorkModeService implements OnModuleInit {
       if (st && z.zone === 'unverified') return { at: p.captured_at.getTime(), direction: p.direction, zone: st.settled_zone, place: st.settled_place_name ?? null } as ModePunch;
       return { at: p.captured_at.getTime(), direction: p.direction, zone: wfhZone(z.zone), place: z.place } as ModePunch;
     });
-    const checkpoints: ModeCheckpoint[] = dayLocs.filter((c) => c.kind === 'checkpoint').map((c) => ({
+    // Issue #183: an update too vague to tell office from away says nothing about where the person was, so it never
+    // overrides the day's other readings (it is kept for the day's history).
+    const checkpoints: ModeCheckpoint[] = dayLocs.filter((c) => c.kind === 'checkpoint' && !(c.verification === 'poor_accuracy' && !c.settled_zone)).map((c) => ({
       at: (c.captured_at as Date).getTime(),
       zone: c.settled_zone ?? wfhZone(c.zone === 'neutral' ? 'unverified' : c.zone),
       place: c.settled_zone ? c.settled_place_name ?? null : c.place_name ?? null,
@@ -510,8 +513,10 @@ export class WorkModeService implements OnModuleInit {
         throw Errors.badRequest('location_not_read', why);
       }
       const fix = { lat: input.latitude, lon: input.longitude, accuracyM: input.accuracyM ?? null, mock: input.mockLocation === true };
-      // The person's own update: decided by where the reading is, whatever the accuracy (a fake location never counts).
-      const zone = resolveZone(fix, await this.placesFor(tx, e, settings), { maxAccuracyM: Number.MAX_SAFE_INTEGER, status: input.locationStatus });
+      // The person's own update (issue #183): a reading centred inside an office is taken as given, however vague; one
+      // centred outside is only "away" when it is accurate enough or certainly outside, otherwise it stays unverified
+      // instead of settling the day as Work From Home. A fake location never counts.
+      const zone = resolveOwnUpdate(fix, await this.placesFor(tx, e, settings), { maxAccuracyM: settings.maxAccuracyM, status: input.locationStatus });
       const row = await tx.collection('attendance_locations').insert({
         employee_id: e.id, event_id: null, kind: 'checkpoint', source: input.source ?? 'web', captured_at: new Date(now),
         latitude: fix.lat, longitude: fix.lon, accuracy_m: fix.accuracyM,

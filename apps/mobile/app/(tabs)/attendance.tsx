@@ -7,7 +7,7 @@ import { useMobileApp } from '../../src/lib/mobile-app';
 import { useSession } from '../../src/lib/session';
 import { dayStatus, riskFlag, syncReason } from '../../src/lib/labels';
 import type { Today } from '../../src/lib/types';
-import { dashboardName } from '@crew/contracts';
+import { dashboardName, readingSentence, type ZoneResult } from '@crew/contracts';
 import { Badge, Button, Card, CardTitle, Empty, fmt, ListItem, Notice, Screen, Text, Tile, TileGrid, Title, useLoad, useReloadOnFocus } from '../../src/ui';
 import { Icon, IconRow, ModuleGate } from '../../src/ui/kit';
 import { View } from 'react-native';
@@ -52,10 +52,13 @@ function Attendance() {
         setResult({ tone: 'warn', text: 'Your phone did not give a location. Turn on location for SampCrew and press Update my location again.' });
         return;
       }
-      const r = await api.post<{ zone: { zone: string; place: { name: string } | null }; settled: number }>('/attendance/work-mode/checkpoint', { source: 'mobile', locationStatus: status, latitude: fix.latitude, longitude: fix.longitude, accuracyM: fix.accuracyM, mockLocation: fix.mockLocation });
+      const r = await api.post<{ zone: Pick<ZoneResult, 'zone' | 'verification' | 'nearest'> & { place: { name: string } | null }; settled: number }>('/attendance/work-mode/checkpoint', { source: 'mobile', locationStatus: status, latitude: fix.latitude, longitude: fix.longitude, accuracyM: fix.accuracyM, mockLocation: fix.mockLocation });
       const z = r.zone;
-      const where = z.zone === 'office' ? `at ${z.place?.name ?? 'the office'}` : z.zone === 'remote' ? 'away from the office' : 'location not verified';
-      setResult({ tone: z.zone === 'unverified' ? 'warn' : 'ok', text: `Location updated: ${fix.latitude.toFixed(6)}, ${fix.longitude.toFixed(6)} (${where}).${r.settled ? ` ${r.settled} earlier reading${r.settled === 1 ? '' : 's'} now count${r.settled === 1 ? 's' : ''} here.` : ''}` });
+      // Issue #183: distance from the nearest office and the reading's accuracy are told apart; a reading too vague to
+      // decide says so instead of "away from the office".
+      const where = z.zone === 'office' ? `at ${z.place?.name ?? 'the office'}` : z.zone === 'remote' ? 'away from the office' : z.verification === 'poor_accuracy' ? 'too vague to tell office from away' : 'location not verified';
+      const detail = readingSentence(z, fix.accuracyM ?? null);
+      setResult({ tone: z.zone === 'unverified' ? 'warn' : 'ok', text: `Location updated: ${fix.latitude.toFixed(6)}, ${fix.longitude.toFixed(6)} (${where}).${detail ? ` ${detail}` : ''}${r.settled ? ` ${r.settled} earlier reading${r.settled === 1 ? '' : 's'} now count${r.settled === 1 ? 's' : ''} here.` : ''}${z.verification === 'poor_accuracy' ? ' Move near a window or turn on Wi-Fi and press Update my location again.' : ''}` });
       await reload();
     } catch (e) {
       setResult({ tone: 'danger', text: e instanceof Error ? e.message : 'Could not update your location.' });

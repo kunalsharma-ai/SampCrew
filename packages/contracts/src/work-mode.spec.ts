@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyWorkMode, resolveZone, workModeLabel, workModeSettingsInput, DEFAULT_WORK_MODE_SETTINGS, type ClassifyInput, type ModePunch, type WorkPlace } from './work-mode';
+import { classifyWorkMode, readingSentence, resolveOwnUpdate, resolveZone, workModeLabel, workModeSettingsInput, DEFAULT_WORK_MODE_SETTINGS, type ClassifyInput, type ModePunch, type WorkPlace } from './work-mode';
 import { fromLocal, hhmm } from './zoned-time';
 
 const IST = 'Asia/Kolkata';
@@ -15,6 +15,54 @@ const run = (punches: [string, 'in' | 'out', ModePunch['zone'], string?][], over
 
 const office: WorkPlace = { id: 'o1', name: 'Pune Office', kind: 'office', lat: 18.5204, lon: 73.8567, radiusM: 200, countsAs: 'office' };
 const client: WorkPlace = { id: 's1', name: 'Client HQ', kind: 'site', lat: 18.6, lon: 73.9, radiusM: 150, countsAs: 'office' };
+
+describe('issue #183: office geofence, accuracy and Update my location', () => {
+  // The issue's example: Head Office and Mangolpur saved at the same point, 500 m areas; the reading 1.1 km away with
+  // the browser saying it is accurate to 1323 m.
+  const head: WorkPlace = { id: 'h', name: 'Head Office', kind: 'office', lat: 28.69368, lon: 77.10199, radiusM: 500, countsAs: 'office' };
+  const mangolpur: WorkPlace = { ...head, id: 'm', name: 'Mangolpur' };
+  const reading = { lat: 28.691476, lon: 77.09097 };
+  const opts = { maxAccuracyM: 150 };
+
+  it('measures the distance with haversine in metres, latitude first (not swapped)', () => {
+    const z = resolveZone({ ...reading, accuracyM: 10 }, [head], opts);
+    expect(z.distanceM).toBeGreaterThan(1080);
+    expect(z.distanceM).toBeLessThan(1130);
+    // Swapped latitude and longitude would put the reading thousands of kilometres away.
+    expect(resolveZone({ lat: reading.lon, lon: reading.lat, accuracyM: 10 }, [head], opts).distanceM).toBeGreaterThan(1_000_000);
+    expect(z.nearest).toMatchObject({ name: 'Head Office', radiusM: 500 });
+  });
+
+  it('inside the area is office, just outside is away, with a precise reading', () => {
+    // About 440 m north of the office: inside 500 m.
+    expect(resolveZone({ lat: 28.6977, lon: 77.10199, accuracyM: 20 }, [head], opts)).toMatchObject({ zone: 'office', place: { name: 'Head Office' } });
+    // About 560 m north: just outside.
+    expect(resolveZone({ lat: 28.6987, lon: 77.10199, accuracyM: 20 }, [head], opts)).toMatchObject({ zone: 'remote', verification: 'verified', place: null });
+  });
+
+  it('a large accuracy circle that overlaps the area is too vague to decide, for punches and for the person\'s own update', () => {
+    const vague = { ...reading, accuracyM: 1323 };
+    expect(resolveZone(vague, [head, mangolpur], opts)).toMatchObject({ zone: 'unverified', verification: 'poor_accuracy' });
+    // Before the fix the update was judged with no accuracy limit and came out "away" (Work From Home).
+    expect(resolveZone(vague, [head, mangolpur], { maxAccuracyM: Number.MAX_SAFE_INTEGER })).toMatchObject({ zone: 'remote' });
+    expect(resolveOwnUpdate(vague, [head, mangolpur], opts)).toMatchObject({ zone: 'unverified', verification: 'poor_accuracy' });
+    // Far enough that even the whole circle is outside: away, however vague.
+    expect(resolveOwnUpdate({ lat: 28.75, lon: 77.10199, accuracyM: 1323 }, [head], opts)).toMatchObject({ zone: 'remote', verification: 'verified' });
+    // Centred inside the area: the person's own vague update still counts as office (1 December 2026 rule).
+    expect(resolveOwnUpdate({ lat: head.lat, lon: head.lon, accuracyM: 4000 }, [head], opts)).toMatchObject({ zone: 'office', place: { name: 'Head Office' } });
+  });
+
+  it('every office the person may use is checked, and the message names the nearest one', () => {
+    const far: WorkPlace = { id: 'f', name: 'Gurugram', kind: 'office', lat: 28.4595, lon: 77.0266, radiusM: 300, countsAs: 'office' };
+    expect(resolveZone({ lat: 28.4597, lon: 77.0267, accuracyM: 30 }, [head, far], opts)).toMatchObject({ zone: 'office', place: { name: 'Gurugram' } });
+    const z = resolveZone({ ...reading, accuracyM: 1323 }, [far, head], opts);
+    expect(z.nearest?.name).toBe('Head Office');
+    const text = readingSentence(z, 1323);
+    expect(text).toContain('The nearest office, Head Office, is about 1.1 km away (its area is 500 m).');
+    expect(text).toContain("Your device's reading is accurate to about 1.3 km.");
+    expect(readingSentence(resolveZone({ lat: head.lat, lon: head.lon, accuracyM: 12 }, [head], opts), 12)).toContain('You are inside the Head Office area');
+  });
+});
 
 describe('where a punch was', () => {
   it('inside an office geofence is office; outside every place is remote', () => {
