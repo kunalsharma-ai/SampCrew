@@ -246,5 +246,40 @@ describe('Console admins', () => {
       expect((await recovery(['unlock', '--email', `nobody.${stamp}@sampledge.test`])).code).toBe(2);
       expect((await recovery(['explode'])).code).toBe(2);
     });
+
+    it('"only" previews first, then makes one address the only admin who can sign in, with a password to replace', async () => {
+      const other = await seedAdmin('super_admin', 'other');
+      const activeBefore = (await pool.find('platform_admins', { status: 'active' })).map((a) => a.id as string);
+      const email = `hr.${stamp}@frequentresearch.test`;
+      try {
+        const preview = await recovery(['only', '--email', email]);
+        expect(preview.code).toBe(0);
+        expect(preview.out).toContain('Nothing was changed');
+        expect(preview.out).toContain(other.email);
+        expect(await pool.one('platform_admins', { email })).toBeFalsy();
+        expect((await pool.one('platform_admins', { id: other.id }))!.status).toBe('active');
+
+        const done = await recovery(['only', '--email', email, '--name', 'HR Admin', '--yes']);
+        expect(done.code).toBe(0);
+        const temp = /Temporary password \(shown once[^:]*\): (\S+)/.exec(done.out)?.[1];
+        expect(temp).toBeTruthy();
+        const row = await pool.one('platform_admins', { email });
+        expect(row).toMatchObject({ role: 'super_admin', status: 'active', must_change_password: true });
+        expect(await pool.find('platform_admins', { status: 'active' })).toHaveLength(1);
+        expect((await api(app).post('/platform/auth/login').send({ email: other.email, password: PASSWORD })).status).not.toBe(200);
+        const first = await signIn(email, temp!);
+        expect(first.body.passwordChangeRequired).toBe(true);
+        expect(await pool.one('audit_events', { action: 'platform.admin_disabled', resource_id: other.id })).toMatchObject({ metadata: { via: 'recovery_command' } });
+
+        // Again on an existing admin: a fresh temporary password, still the only one.
+        const again = await recovery(['only', '--email', email, '--yes']);
+        expect(again.code).toBe(0);
+        expect(again.out).toContain('No other console admin was active');
+        expect((await pool.one('platform_admins', { email }))!.must_change_password).toBe(true);
+      } finally {
+        await pool.update('platform_admins', { id: { $in: activeBefore } }, { $set: { status: 'active' } });
+        await pool.update('platform_admins', { email }, { $set: { status: 'disabled' } });
+      }
+    });
   });
 });

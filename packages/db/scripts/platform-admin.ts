@@ -11,6 +11,8 @@
  *   pnpm db:admin set-role --email ops@sampledge.com --role support
  *   pnpm db:admin disable --email ops@sampledge.com
  *   pnpm db:admin enable --email ops@sampledge.com
+ *   pnpm db:admin only --email hr@example.com [--name "Full Name"]          (preview: who would be switched off)
+ *   pnpm db:admin only --email hr@example.com [--name "Full Name"] --yes    (make it the only admin who can sign in)
  *
  * In production (infra/deploy):  docker compose run --rm migrate /app/infra/deploy/scripts/admin.sh <command> ...
  *
@@ -27,7 +29,9 @@ import type { ClientSession, Db, MongoClient } from 'mongodb';
 import { appendAuditEvent, linkAuditChain, Table } from '../src/mongo';
 import { connect } from './env';
 
-const COMMANDS = ['list', 'create', 'reset-password', 'reset-mfa', 'unlock', 'set-role', 'disable', 'enable'] as const;
+const COMMANDS = ['list', 'create', 'reset-password', 'reset-mfa', 'unlock', 'set-role', 'disable', 'enable', 'only'] as const;
+/** Flags that take no value. */
+const SWITCHES = new Set(['yes']);
 type Command = (typeof COMMANDS)[number];
 
 interface AdminDoc {
@@ -47,6 +51,10 @@ function parseArgs(argv: string[]) {
     const a = rest[i]!;
     if (!a.startsWith('--')) throw new UsageError(`Unexpected argument "${a}"`);
     const [k, inline] = a.slice(2).split('=', 2);
+    if (SWITCHES.has(k!) && inline === undefined) {
+      flags[k!] = 'true';
+      continue;
+    }
     const v = inline ?? rest[++i];
     if (v === undefined || v.startsWith('--')) throw new UsageError(`--${k} needs a value`);
     flags[k!] = v;
@@ -139,6 +147,54 @@ export async function run(argv: string[], ctx: { client: MongoClient; db: Db; pr
         return;
       }
 
+      if (command === 'only') {
+        // One console admin and nobody else: this address becomes an active Super admin with a temporary password it
+        // must replace at the next sign-in, and every other active admin is disabled and signed out. Without --yes it
+        // only prints what would change. Disabled admins keep their history; `enable` brings one back.
+        const existing = await admins.findOne({ email: address });
+        const others = await admins.find({ status: 'active', email: { $ne: address } }, { sort: { email: 1 } });
+        if (flags.yes !== 'true') {
+          printed.push(
+            existing
+              ? `${address} would get a new temporary password (must be replaced at the next sign-in), the Super admin role and active status. Two-step verification is kept.`
+              : `${address} would be created as a Super admin with a temporary password (must be replaced at the next sign-in).`,
+            others.length ? `These ${others.length} console admin(s) would be disabled and signed out:` : 'No other console admin is active, nobody would be disabled.',
+            ...others.map((o) => `  ${o.email} (${o.role})`),
+            'Nothing was changed. Run the same command again with --yes to do it.',
+          );
+          return;
+        }
+        const pw = chosenPassword();
+        const passwordHash = await hashPassword(pw.value);
+        let id: string;
+        if (existing) {
+          id = existing.id;
+          await admins.updateOne({ id }, { $set: { role: 'super_admin', status: 'active', password_hash: passwordHash, must_change_password: true, failed_login_count: 0, locked_until: null } });
+          await signOut(db, session, id);
+          await audit('platform.admin_password_reset', id, { role: 'super_admin', status: 'active' });
+        } else {
+          const fullName = flags.name?.trim() || address.split('@')[0]!;
+          const row = await admins.insert({ email: address, full_name: fullName, role: 'super_admin', password_hash: passwordHash, must_change_password: true });
+          id = row.id;
+          await audit('platform.admin_created', id, { role: 'super_admin' });
+        }
+        for (const o of others) {
+          await admins.updateOne({ id: o.id }, { $set: { status: 'disabled' } });
+          await signOut(db, session, o.id);
+          await appendAuditEvent(db, session, {
+            tenant_id: null, actor_type: 'system', actor_id: null, actor_label: label, action: 'platform.admin_disabled', resource_type: 'platform_admin', resource_id: o.id,
+            changes: { email: o.email, status: 'disabled', only_admin: address }, metadata: { via: 'recovery_command' }, ip: null, user_agent: null, request_id: null,
+          });
+        }
+        printed.push(
+          `${address} is now the only console admin who can sign in (Super admin).`,
+          others.length ? `Disabled and signed out: ${others.map((o) => o.email).join(', ')}. Bring one back with: enable --email <address>` : 'No other console admin was active.',
+          ...passwordLines(pw),
+          existing?.mfa_enabled ? 'Two-step verification is kept: use the same authenticator app.' : 'Two-step verification is set up at the first sign-in (scan the QR code with an authenticator app).',
+        );
+        return;
+      }
+
       const target = await admins.findOne({ email: address });
       if (!target) throw new UsageError(`No console admin with email ${address} (run list)`);
 
@@ -202,9 +258,10 @@ async function signOut(db: Db, session: ClientSession, adminId: string) {
   await new Table(db, 'platform_sessions', session, { scope: null }).update({ admin_id: adminId, revoked_at: null }, { $set: { revoked_at: new Date() } });
 }
 
-const USAGE = `Usage: pnpm db:admin <command> [--email <address>] [--name "<full name>"] [--role <role>]
+const USAGE = `Usage: pnpm db:admin <command> [--email <address>] [--name "<full name>"] [--role <role>] [--yes]
 Commands: ${COMMANDS.join(', ')}
-Roles: ${PLATFORM_ROLES.join(', ')} (create defaults to super_admin)`;
+Roles: ${PLATFORM_ROLES.join(', ')} (create defaults to super_admin)
+only --email <address>: preview making that address the only console admin who can sign in; add --yes to do it`;
 
 async function main() {
   const argv = process.argv.slice(2);
