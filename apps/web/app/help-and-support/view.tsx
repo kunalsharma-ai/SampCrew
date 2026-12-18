@@ -4,6 +4,7 @@ import { HelpBody } from '@crew/ui';
 import { ArrowRight, ChevronDown, KeyRound, LifeBuoy, LogIn, MessageSquarePlus, Search, Sparkles, X } from 'lucide-react';
 import Link from '@/components/app-link';
 import { useMemo, useState, type CSSProperties } from 'react';
+import { onSectionLinkClick } from '@/lib/scroll-to-section';
 import { HelpLineIcon } from './icons';
 import { toneFor } from './tones';
 
@@ -55,10 +56,10 @@ export function SupportView({ home }: { home: PublicHelpHome }) {
             <span className="hidden rounded-full bg-accent-subtle px-2 py-0.5 text-[11px] font-semibold text-accent sm:inline">Help & Support</span>
           </Link>
           <nav className="ml-auto hidden items-center gap-5 text-sm font-medium text-fg-muted md:flex" aria-label="Sections">
-            <a href="#features" className="hover:text-fg">Features</a>
-            <a href="#offerings" className="hover:text-fg">What we offer</a>
-            <a href="#faqs" className="hover:text-fg">FAQs</a>
-            <a href="#guides" className="hover:text-fg">Guides</a>
+            <a href="#features" onClick={onSectionLinkClick} className="hover:text-fg">Features</a>
+            <a href="#offerings" onClick={onSectionLinkClick} className="hover:text-fg">What we offer</a>
+            <a href="#faqs" onClick={onSectionLinkClick} className="hover:text-fg">FAQs</a>
+            <a href="#guides" onClick={onSectionLinkClick} className="hover:text-fg">Guides</a>
           </nav>
           <Link href="/login" className="hs-btn ml-auto md:ml-2" data-testid="public-help-sign-in"><LogIn className="size-4" aria-hidden />Sign in</Link>
         </div>
@@ -124,7 +125,7 @@ export function SupportView({ home }: { home: PublicHelpHome }) {
             <h2 id="hs-topics" className="sr-only">Topics</h2>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               {home.categories.map((c) => (
-                <a key={c.key} href={c.key === 'our-features' ? '#features' : c.key === 'about-sampcrew' ? '#offerings' : '#faqs'} onClick={() => { if (faqCats.some(([k]) => k === c.key)) setFaqCat(c.key); }} className="hs-card hs-topic" data-testid="public-help-topic">
+                <a key={c.key} href={c.key === 'our-features' ? '#features' : c.key === 'about-sampcrew' ? '#offerings' : '#faqs'} onClick={(e) => onSectionLinkClick(e, () => { if (faqCats.some(([k]) => k === c.key)) setFaqCat(c.key); })} className="hs-card hs-topic" data-testid="public-help-topic">
                   <span className="hs-icon" style={tile(c.key)}><HelpLineIcon icon={c.icon} className="size-5" /></span>
                   <span className="font-semibold">{c.name}</span>
                   <span className="text-xs text-fg-muted">{c.description}</span>
