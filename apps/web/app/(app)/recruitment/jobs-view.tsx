@@ -1,29 +1,16 @@
 'use client';
-import { useCreateParam } from '@/lib/use-create-param';
-import { Badge, Button, Card, CardHeader, EmptyState, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
-import { Plus } from 'lucide-react';
+import { Badge, Card, CardHeader, EmptyState, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import Link from '@/components/app-link';
-import { useRouter } from 'next/navigation';
-import { useState } from 'react';
-import { ResourceDialog } from '@/components/resource-form';
 import type { Requisition } from '@/lib/types';
-import { saveRequisitionAction } from './actions';
 import { range, REQ_STATUS, REQ_TONE, WORK_MODE } from './labels';
-import { requisitionFields, type RequisitionRefs } from './requisition-form';
-
-/** Starting values another page may pass, such as a draft from SampCrew IQ. */
-const PREFILL = ['title', 'description'] as const;
 
 const FILTERS = [
   { status: '', label: 'All' }, { status: 'open', label: 'Open' }, { status: 'pending_approval', label: 'Awaiting approval' },
   { status: 'draft', label: 'Drafts' }, { status: 'on_hold', label: 'On hold' }, { status: 'filled', label: 'Filled' }, { status: 'closed', label: 'Closed' },
 ];
 
-export function JobsView({ reqs, filter, canCreate, refs, defaults }: {
-  reqs: Requisition[]; filter: { status: string; scope: 'all' | 'mine' }; canCreate: boolean; refs: RequisitionRefs; defaults: { currency: string; membershipId: string };
-}) {
-  const router = useRouter();
-  const [open, setOpen, prefill] = useCreateParam('requisition', PREFILL);
+/** The Jobs list. Jobs are opened, edited and managed from here, but not created (issues #177 / #184). */
+export function JobsView({ reqs, filter }: { reqs: Requisition[]; filter: { status: string; scope: 'all' | 'mine' } }) {
   const href = (status: string, scope = filter.scope) => {
     const q = new URLSearchParams();
     if (status) q.set('status', status);
@@ -42,7 +29,7 @@ export function JobsView({ reqs, filter, canCreate, refs, defaults }: {
         </Link>
       </div>
       <Card>
-        <CardHeader title="Job requisitions" action={canCreate && refs.departments.length > 0 && <Button size="sm" onClick={() => setOpen(true)}><Plus className="size-3.5" /> New requisition</Button>} />
+        <CardHeader title="Job requisitions" />
         {reqs.length ? (
           <Table>
             <THead><tr><TH>Job</TH><TH>Department</TH><TH>Hiring manager</TH><TH>Status</TH><TH>Openings</TH><TH>Candidates</TH><TH>Budget</TH></tr></THead>
@@ -64,28 +51,9 @@ export function JobsView({ reqs, filter, canCreate, refs, defaults }: {
             </TBody>
           </Table>
         ) : (
-          <EmptyState title={filter.status ? 'No jobs with this status' : 'No requisitions yet'} description={canCreate ? 'Raise a requisition for a role you need. HR approves it, then you can open it, post it and start adding candidates.' : 'Requisitions you are involved in appear here.'} />
+          <EmptyState title={filter.status ? 'No jobs with this status' : 'No requisitions yet'} description="Requisitions you are involved in appear here." />
         )}
       </Card>
-      <ResourceDialog
-        open={open}
-        onClose={() => setOpen(false)}
-        title="New requisition"
-        description="Saved as a draft. Submit it for approval from the job page."
-        fields={requisitionFields(refs)}
-        initial={{
-          currency: defaults.currency, headcount: 1, employmentType: 'full_time', workMode: 'onsite', legalEntityId: refs.entities[0]?.id, departmentId: refs.departments[0]?.id,
-          hiringManagerMembershipId: refs.people.some((p) => p.membershipId === defaults.membershipId) ? defaults.membershipId : refs.people[0]?.membershipId,
-          scorecard: 'Role skills\nProblem solving\nCommunication\nTeam fit',
-          ...prefill,
-        }}
-        submitLabel="Save draft"
-        onSubmit={async (v) => {
-          const r = await saveRequisitionAction(null, v);
-          if (r.ok && r.data) router.push(`/recruitment/jobs/${(r.data as { id: string }).id}`);
-          return r;
-        }}
-      />
     </div>
   );
 }

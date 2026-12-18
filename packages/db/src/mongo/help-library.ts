@@ -446,7 +446,7 @@ export const HELP_LIBRARY_ARTICLES: LibArticle[] = [
 
   // ============================================================================================ Recruitment
   tutorial('recruitment', 'hire-end-to-end', 'Hire someone from job requisition to offer', 'The full hiring flow in SampCrew.', [
-    ['Create a job requisition', 'Jobs > Create job requisition. Give the role, headcount, skills and pay range.', '/recruitment?create=requisition'],
+    ['Open the job', 'Recruitment > Jobs lists the job requisitions you can see. Open one to check its role, headcount, skills and pay range.', '/recruitment'],
     ['Get it approved', 'Send it for approval; approvers decide it in Approvals.'],
     ['Publish the job', 'Publish it to your career site and share the link.'],
     ['Add candidates', 'Candidates apply online, or add them yourself or in bulk.', '/recruitment/candidates'],

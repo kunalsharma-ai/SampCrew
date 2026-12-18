@@ -349,7 +349,7 @@ export function quickActions(me: Me): QuickAction[] {
   // Issue #134: HR (and the Super Workspace) start a bulk import straight from the dashboard.
   if (has('employees:create') && has('imports:run', 'data_import')) out.push({ key: 'import-employees', label: 'Import employees in bulk', href: '/employees?import=1', icon: 'upload', keywords: 'bulk upload excel csv import many employees template' });
   if (has('users:invite')) out.push({ key: 'invite', label: 'Invite a colleague', href: '/people?create=invite', icon: 'users', keywords: 'login access' });
-  if (has('requisitions:create', 'recruitment')) out.push({ key: 'requisition', label: 'Create job requisition', href: '/recruitment?create=requisition', icon: 'briefcase', keywords: 'job opening hiring position' });
+  // Issues #177 / #184: jobs are not created from the app, so there is no "Create job requisition" action.
   if (has('bids:manage', 'staffing_bids')) out.push({ key: 'bid', label: 'Create staffing bid', href: '/staffing/bids/new?mode=quick', icon: 'handshake', keywords: 'proposal quote client staffing rate margin' });
   // The Super Workspace manages requests and leave; it does not raise them (1 December 2026).
   const raises = !me.levels?.super || Boolean(me.levels?.companyHr || me.levels?.hrWorkspaces?.length);
