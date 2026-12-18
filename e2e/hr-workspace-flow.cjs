@@ -313,7 +313,13 @@ async function run(b) {
   // The old address leads to Data import, which checks every row before anything is saved.
   await hr.goto(BASE + '/employees/import');
   await hr.waitForURL(/\/imports\/new\?type=employees/, { timeout: 15000 }).catch((e) => fail(hr, e));
-  await hr.getByTestId('import-file').setInputFiles(csv);
+  // The file input's onChange only exists once the page has hydrated; a file set before that is lost and Upload stays
+  // off (main e2e 18 December 2026). Attach until the "File attached" card shows, as data-import-flow waits for it.
+  for (let i = 0; i < 5; i++) {
+    await hr.getByTestId('import-file').setInputFiles(csv);
+    if (await hr.getByTestId('attached-file').waitFor({ timeout: 4000 }).then(() => true, () => false)) break;
+  }
+  await hr.getByTestId('attached-file').waitFor({ timeout: 4000 }).catch((e) => fail(hr, e));
   await hr.getByRole('button', { name: 'Upload and match columns' }).click();
   await hr.getByTestId('missing-columns-continue').click({ timeout: 20000 }).catch((e) => fail(hr, e));
   await hr.waitForURL(/\/imports\/[0-9a-f-]{36}$/, { timeout: 20000 }).catch((e) => fail(hr, e));
