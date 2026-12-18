@@ -1,6 +1,6 @@
 'use client';
 import {
-  FIELD_ROLE_LABEL, FIELD_TYPE_BADGE, FIELD_TYPE_LABEL, FIELD_TYPES, fieldValueProblem, MAX_PATTERN_LENGTH, patternProblem, resolveFieldSettings, settingsWarnings, VALIDATION_PRESETS,
+  FIELD_ROLE_LABEL, FIELD_TYPE_BADGE, FIELD_TYPE_LABEL, FIELD_TYPES, fieldValueProblem, MAX_PATTERN_LENGTH, patternProblem, resolveFieldSettings, settingsWarnings,
   type FieldRole, type FieldType, type ResolvedFieldSettings,
 } from '@crew/contracts';
 import { Alert, Badge, Button, Checkbox, cn, Field, Input, Select } from '@crew/ui';
@@ -156,14 +156,6 @@ export function SettingsEditor({ id, label, value, builtInType, locked, edit, ty
 
       <section className="grid gap-3 rounded-lg border border-border p-3" aria-label="Validation">
         <h3 className="text-[0.8125rem] font-semibold text-fg">Validation <span className="font-normal text-fg-subtle">(optional)</span></h3>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick presets">
-          {VALIDATION_PRESETS.map((p) => (
-            <button key={p.key} type="button" disabled={!edit} onClick={() => val({ pattern: p.pattern, message: p.message })} data-testid={`preset-${p.key}`}
-              className={cn('rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors disabled:opacity-50', s.validation.pattern === p.pattern ? 'border-accent bg-accent-subtle text-accent' : 'border-border text-fg-muted hover:border-accent hover:text-accent')}>
-              {p.label}
-            </button>
-          ))}
-        </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Regex pattern" error={patternBad ?? undefined} hint={`At most ${MAX_PATTERN_LENGTH} characters, such as ^[A-Z]{5}[0-9]{4}[A-Z]$`} className="sm:col-span-2">
             {(p) => <Input {...p} className="font-mono" maxLength={MAX_PATTERN_LENGTH} disabled={!edit} value={s.validation.pattern ?? ''} onChange={(e) => val({ pattern: e.target.value || null })} data-testid="field-pattern" />}

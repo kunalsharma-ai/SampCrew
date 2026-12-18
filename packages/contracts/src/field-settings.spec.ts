@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { fieldValueProblem, patternProblem, resolveFieldSettings, settingsInputOf, settingsProblem, VALIDATION_PRESETS } from './field-settings';
+import { fieldValueProblem, patternProblem, resolveFieldSettings, settingsInputOf, settingsProblem } from './field-settings';
+
+/** Patterns admins commonly type in by hand (the preset chips were removed in issue #182). */
+const SAMPLE_PATTERNS = {
+  email: '^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$',
+  phone_in: '^(\\+91[\\s-]?)?[6-9]\\d{9}$',
+  pincode: '^[1-9][0-9]{5}$',
+  pan: '^[A-Z]{5}[0-9]{4}[A-Z]$',
+  letters: "^[A-Za-z][A-Za-z\\s'.-]*$",
+} as const;
 
 describe('field settings (issues #167, #173 item 6)', () => {
   it('missing settings mean "as before": text, no checks, everyone may view and edit, key from the identifier', () => {
@@ -9,15 +18,15 @@ describe('field settings (issues #167, #173 item 6)', () => {
     expect(fieldValueProblem(s, 'anything at all', 'X')).toBeNull();
   });
 
-  it('refuses slow, broken or too long patterns and accepts the presets', () => {
+  it('refuses slow, broken or too long patterns and accepts common hand-typed patterns', () => {
     for (const p of ['(a+)+', '(\\w*)*$', '(a|aa)*', '([a-z]+){2,}', '(x+)+y', '(a)\\1']) expect(patternProblem(p), p).not.toBeNull();
     expect(patternProblem('[a-')).toContain('Invalid regex');
     expect(patternProblem('a'.repeat(201))).toContain('200');
-    for (const p of VALIDATION_PRESETS) expect(patternProblem(p.pattern), p.key).toBeNull();
+    for (const [key, pattern] of Object.entries(SAMPLE_PATTERNS)) expect(patternProblem(pattern), key).toBeNull();
   });
 
-  it('presets pass and fail the right values', () => {
-    const check = (key: string, v: string) => fieldValueProblem(resolveFieldSettings('f', { validation: { pattern: VALIDATION_PRESETS.find((p) => p.key === key)!.pattern } }), v, 'F');
+  it('hand-typed patterns pass and fail the right values', () => {
+    const check = (key: keyof typeof SAMPLE_PATTERNS, v: string) => fieldValueProblem(resolveFieldSettings('f', { validation: { pattern: SAMPLE_PATTERNS[key] } }), v, 'F');
     expect(check('pan', 'ABCDE1234F')).toBeNull();
     expect(check('pan', 'abcde1234f')).not.toBeNull();
     expect(check('pincode', '411001')).toBeNull();
