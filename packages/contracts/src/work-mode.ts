@@ -95,6 +95,11 @@ export interface ZoneResult {
   place: { id: string; name: string; kind: 'office' | 'site' } | null;
   /** Metres to the nearest place (rounded), when there was a reading. */
   distanceM: number | null;
+  /**
+   * Issue #183: the nearest office (or place counting as office) to the reading's centre, with its radius, so a message
+   * can say how far away the person was, separately from how accurate the reading was. Null without a reading or places.
+   */
+  nearest?: { name: string; kind: 'office' | 'site'; radiusM: number; distanceM: number } | null;
 }
 
 /**
@@ -118,15 +123,62 @@ export function resolveZone(
     .sort((a, b) => (a.d - a.p.radiusM) - (b.d - b.p.radiusM));
   const nearest = ranked[0];
   const distanceM = nearest ? Math.round(nearest.d) : null;
+  const officeLike = ranked.filter((x) => x.p.countsAs === 'office');
+  const closest = [...(officeLike.length ? officeLike : ranked)].sort((a, b) => a.d - b.d)[0];
+  const near = closest ? { name: closest.p.name, kind: closest.p.kind, radiusM: closest.p.radiusM, distanceM: Math.round(closest.d) } : null;
   const surelyInside = ranked.find((x) => x.d + acc <= x.p.radiusM);
   const insideWithin = acc <= opts.maxAccuracyM ? ranked.find((x) => x.d - Math.min(acc, x.p.radiusM) <= x.p.radiusM) : undefined;
   const hit = surelyInside ?? insideWithin;
   if (hit) {
-    return { zone: hit.p.countsAs === 'office' ? 'office' : 'remote', verification: 'verified', place: { id: hit.p.id, name: hit.p.name, kind: hit.p.kind }, distanceM: Math.round(hit.d) };
+    return { zone: hit.p.countsAs === 'office' ? 'office' : 'remote', verification: 'verified', place: { id: hit.p.id, name: hit.p.name, kind: hit.p.kind }, distanceM: Math.round(hit.d), nearest: near };
   }
   const surelyOutside = ranked.every((x) => x.d - acc > x.p.radiusM);
-  if (surelyOutside || acc <= opts.maxAccuracyM) return { zone: 'remote', verification: 'verified', place: null, distanceM };
-  return { zone: 'unverified', verification: 'poor_accuracy', place: null, distanceM };
+  if (surelyOutside || acc <= opts.maxAccuracyM) return { zone: 'remote', verification: 'verified', place: null, distanceM, nearest: near };
+  return { zone: 'unverified', verification: 'poor_accuracy', place: null, distanceM, nearest: near };
+}
+
+/**
+ * The person's own "Update my location" (1 December 2026, issue #183). A reading whose centre is inside a geofence is
+ * taken as the person says, however vague, so a laptop's rough reading at the office still settles the day. A reading
+ * whose centre is outside is only called "away" when it is accurate enough (maxAccuracyM) or its whole accuracy circle
+ * is outside every geofence. Otherwise it could be either: it stays unverified ("Location too vague") instead of
+ * confidently calling the person away and settling the day's other readings as Work From Home.
+ */
+export function resolveOwnUpdate(
+  fix: { lat: number; lon: number; accuracyM?: number | null; mock?: boolean },
+  places: WorkPlace[],
+  opts: { maxAccuracyM: number; status?: LocationStatus },
+): ZoneResult {
+  const strict = resolveZone(fix, places, opts);
+  if (strict.zone !== 'unverified' || strict.verification !== 'poor_accuracy') return strict;
+  const centreInside = places
+    .map((p) => ({ p, d: distanceMetres(p.lat, p.lon, fix.lat, fix.lon) }))
+    .filter((x) => x.d <= x.p.radiusM)
+    .sort((a, b) => (a.d - a.p.radiusM) - (b.d - b.p.radiusM))[0];
+  if (!centreInside) return strict;
+  return {
+    zone: centreInside.p.countsAs === 'office' ? 'office' : 'remote', verification: 'verified',
+    place: { id: centreInside.p.id, name: centreInside.p.name, kind: centreInside.p.kind }, distanceM: Math.round(centreInside.d), nearest: strict.nearest ?? null,
+  };
+}
+
+/** "about 1.1 km" or "about 320 m". */
+export function roughDistance(m: number): string {
+  return m >= 1000 ? `about ${(m / 1000).toFixed(1)} km` : `about ${Math.round(m)} m`;
+}
+
+/**
+ * Issue #183: what a location reading means, with the distance from the nearest office and the reading's accuracy as
+ * two separate facts (the accuracy is how vague the device was, not how far the person was from the office).
+ */
+export function readingSentence(zone: Pick<ZoneResult, 'nearest'>, accuracyM: number | null | undefined): string {
+  const parts: string[] = [];
+  const n = zone.nearest;
+  if (n) parts.push(n.distanceM <= n.radiusM
+    ? `You are inside the ${n.name} area (${roughDistance(n.distanceM)} from it; the area is ${n.radiusM} m).`
+    : `The nearest office, ${n.name}, is ${roughDistance(n.distanceM)} away (its area is ${n.radiusM} m).`);
+  if (accuracyM) parts.push(`Your device's reading is accurate to ${roughDistance(accuracyM)}.`);
+  return parts.join(' ');
 }
 
 // ---------------------------------------------------------------------------------------------------------------

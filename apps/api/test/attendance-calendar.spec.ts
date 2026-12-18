@@ -184,5 +184,12 @@ describe('attendance calendar, weekly offs and location updates', () => {
     const row = rows[1] as string[];
     expect(String(row[header.indexOf('Location Update GPS')])).toContain('18.520400, 73.856700');
     expect(String(row[header.indexOf('Map')])).toContain('https://www.google.com/maps?q=18.520400,73.856700');
+    // Issue #183: a reading about 1 km away whose accuracy circle (1323 m) still reaches the office is too vague to
+    // call the person away. It is saved as unverified, settles nothing, and the day stays at the office.
+    const vague = ok(await api(app, tokens.c1!).post('/attendance/work-mode/checkpoint').send({ latitude: PUNE.latitude + 0.009, longitude: PUNE.longitude, accuracyM: 1323 }), 201);
+    expect(vague.zone).toMatchObject({ zone: 'unverified', verification: 'poor_accuracy', nearest: { name: 'Pune Office', radiusM: 200 } });
+    expect(vague.zone.nearest.distanceM).toBeGreaterThan(950);
+    expect(vague.settled).toBe(0);
+    expect(ok(await api(app, tokens.c1!).get('/attendance/today')).workMode.state).toBe('office');
   });
 });

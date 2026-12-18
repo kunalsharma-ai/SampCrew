@@ -735,7 +735,7 @@ export const WEB_HELP: HelpContent = {
     '/recruitment': {
       title: 'Recruitment',
       what: 'Job requisitions, from approval to hire.',
-      how: 'Create a job requisition, send it for approval, then publish it and manage its pipeline.',
+      how: 'Open a job requisition, send it for approval, then publish it and manage its pipeline. Jobs are not created from here.',
       where: 'For recruiters and hiring managers.',
     },
     '/recruitment/jobs/[id]': {

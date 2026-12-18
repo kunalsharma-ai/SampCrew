@@ -1,5 +1,6 @@
 'use server';
 import { revalidatePath } from 'next/cache';
+import type { ZoneResult } from '@crew/contracts';
 import { act, api } from '@/lib/api';
 
 /** Server actions for office / home / hybrid attendance. The API checks every permission and audits every change. */
@@ -10,7 +11,7 @@ const refresh = (...paths: string[]) => {
 
 export async function checkpointAction(body: { latitude?: number; longitude?: number; accuracyM?: number; locationStatus?: string }) {
   const r = await act(() => api<{
-    zone: { zone: string; place: { name: string } | null; verification: string; distanceM: number | null };
+    zone: { zone: string; place: { name: string } | null; verification: string; distanceM: number | null; nearest?: ZoneResult['nearest'] };
     settled: number;
     location: { latitude: number; longitude: number; accuracyM: number | null; at: string };
   }>('/attendance/work-mode/checkpoint', { method: 'POST', body }));

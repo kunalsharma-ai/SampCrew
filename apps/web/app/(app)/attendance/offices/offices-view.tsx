@@ -32,10 +32,21 @@ export function OfficesView({ data }: { data: PlacesData }) {
     ...data.sites.filter((s) => s.active).map((s) => ({ lat: s.latitude, lon: s.longitude, radiusM: s.radiusM, tone: s.countsAs === 'office' ? 'ember' as const : 'success' as const, label: s.name })),
   ];
   const first = configured[0];
+  // Issue #183: offices saved at exactly the same position (a new office kept the first office's pin) are named, so
+  // the one in the wrong place can be moved.
+  const samePlace = [...configured.reduce((m, o) => {
+    const k = `${o.latitude!.toFixed(5)},${o.longitude!.toFixed(5)}`;
+    return m.set(k, [...(m.get(k) ?? []), o.name]);
+  }, new Map<string, string[]>()).values()].filter((names) => names.length > 1);
   return (
     <div className="grid gap-6" data-testid="offices-view">
       {!data.settings.enabled && <Alert tone="info">Office and home attendance is switched off. Turn it on in the work-mode settings to classify days.</Alert>}
       {configured.length === 0 && <Alert tone="warning" title="No office has a location yet">Until an office has a location and a radius, every check-in counts as away from the office or waits for verification. Set one below.</Alert>}
+      {samePlace.map((names) => (
+        <Alert key={names.join()} tone="warning" title="Offices at the same position" data-testid="offices-same-place">
+          {names.join(' and ')} are saved at exactly the same position, so a check-in near one counts for both. If they are different places, open each one and move its pin.
+        </Alert>
+      ))}
       <Card>
         <CardHeader title="Map" description="Blue: offices. Orange: approved sites that count as office. Green: approved sites that count as home." />
         <div className="px-5 pb-5">
@@ -99,13 +110,16 @@ export function OfficesView({ data }: { data: PlacesData }) {
 }
 
 /** Latitude, longitude and radius, set by clicking the map, typing, or the browser's current location. */
-function PlaceEditor({ lat, lon, radius, onChange }: { lat: number | null; lon: number | null; radius: number; onChange: (v: { lat: number | null; lon: number | null; radius: number }) => void }) {
+function PlaceEditor({ lat, lon, radius, near, onChange }: { lat: number | null; lon: number | null; radius: number; near?: { lat: number; lon: number } | null; onChange: (v: { lat: number | null; lon: number | null; radius: number }) => void }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const center = lat !== null && lon !== null ? { lat, lon } : DEFAULT_CENTER;
+  // Issue #183: a new place only starts the map near an existing office; its own position stays empty until it is
+  // picked, typed or read, so a new office is never saved silently on top of another one.
+  const center = lat !== null && lon !== null ? { lat, lon } : near ?? DEFAULT_CENTER;
   return (
     <div className="grid gap-3">
-      <GeoMap center={center} zoom={lat !== null ? 16 : 4} height={280} circles={lat !== null && lon !== null ? [{ lat, lon, radiusM: radius }] : []} onPick={(a, b) => onChange({ lat: a, lon: b, radius })} />
+      {lat === null && near && <p className="text-[0.8125rem] text-fg-muted" data-testid="place-not-set">Not placed yet: click the map at the new place, type its position or use where you are now.</p>}
+      <GeoMap center={center} zoom={lat !== null ? 16 : near ? 13 : 4} height={280} circles={lat !== null && lon !== null ? [{ lat, lon, radiusM: radius }] : []} onPick={(a, b) => onChange({ lat: a, lon: b, radius })} />
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label="Latitude">{(f) => <Input {...f} type="number" step="0.000001" min={-90} max={90} value={lat ?? ''} onChange={(e) => onChange({ lat: e.target.value === '' ? null : Number(e.target.value), lon, radius })} required data-testid="place-lat" />}</Field>
         <Field label="Longitude">{(f) => <Input {...f} type="number" step="0.000001" min={-180} max={180} value={lon ?? ''} onChange={(e) => onChange({ lat, lon: e.target.value === '' ? null : Number(e.target.value), radius })} required data-testid="place-lon" />}</Field>
@@ -137,7 +151,8 @@ function OfficeDialog({ office, entities, near, onClose }: { office: Office | nu
   const entityCountry = entities.find((x) => x.id === entity)?.countryCode ?? '';
   const [address, setAddress] = useState(office?.addressLine ?? '');
   const [active, setActive] = useState(office ? office.active || !office.configured : true);
-  const [v, setV] = useState({ lat: office?.latitude ?? near?.latitude ?? null, lon: office?.longitude ?? near?.longitude ?? null, radius: office?.radiusM ?? 200 });
+  const [v, setV] = useState({ lat: office?.latitude ?? null, lon: office?.longitude ?? null, radius: office?.radiusM ?? 200 });
+  const nearAt = !office && near?.latitude != null && near.longitude != null ? { lat: near.latitude, lon: near.longitude } : null;
   const save = () => start(async () => {
     setError(null);
     if (v.lat === null || v.lon === null) { setError('Set the office position on the map or type it.'); return; }
@@ -161,7 +176,7 @@ function OfficeDialog({ office, entities, near, onClose }: { office: Office | nu
           </div>
         )}
         <Field label="Address">{(f) => <Input {...f} value={address} onChange={(e) => setAddress(e.target.value)} maxLength={300} placeholder="Street, area" />}</Field>
-        <PlaceEditor lat={v.lat} lon={v.lon} radius={v.radius} onChange={setV} />
+        <PlaceEditor lat={v.lat} lon={v.lon} radius={v.radius} near={nearAt} onChange={setV} />
         {office && <SwitchRow checked={active} onChange={setActive} label="Use this office for office / home attendance" />}
       </div>
     </Dialog>
@@ -173,7 +188,8 @@ function SiteDialog({ site, near, onClose }: { site: Site | null; near?: Office;
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [f, setF] = useState({ name: site?.name ?? '', kind: site?.kind ?? 'client_site', addressLine: site?.addressLine ?? '', countsAs: site?.countsAs ?? 'office', everyone: site?.everyone ?? false, active: site?.active ?? true });
-  const [v, setV] = useState({ lat: site?.latitude ?? near?.latitude ?? null, lon: site?.longitude ?? near?.longitude ?? null, radius: site?.radiusM ?? 150 });
+  const [v, setV] = useState({ lat: site?.latitude ?? null, lon: site?.longitude ?? null, radius: site?.radiusM ?? 150 });
+  const nearAt = !site && near?.latitude != null && near.longitude != null ? { lat: near.latitude, lon: near.longitude } : null;
   const save = () => start(async () => {
     setError(null);
     if (v.lat === null || v.lon === null) { setError('Set the site position on the map or type it.'); return; }
@@ -195,7 +211,7 @@ function SiteDialog({ site, near, onClose }: { site: Site | null; near?: Office;
           <Field label="Counts as">{(p) => <Select {...p} value={f.countsAs} onChange={(e) => setF({ ...f, countsAs: e.target.value as 'office' })}><option value="office">Office attendance</option><option value="remote">Home / remote attendance</option></Select>}</Field>
           <Field label="Address">{(p) => <Input {...p} value={f.addressLine} onChange={(e) => setF({ ...f, addressLine: e.target.value })} maxLength={300} />}</Field>
         </div>
-        <PlaceEditor lat={v.lat} lon={v.lon} radius={v.radius} onChange={setV} />
+        <PlaceEditor lat={v.lat} lon={v.lon} radius={v.radius} near={nearAt} onChange={setV} />
         <SwitchRow checked={f.everyone} onChange={(x) => setF({ ...f, everyone: x })} label="Everyone may use this site (otherwise only assigned people)" />
         <SwitchRow checked={f.active} onChange={(x) => setF({ ...f, active: x })} label="In use" />
       </div>

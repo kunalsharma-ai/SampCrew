@@ -24,15 +24,6 @@ export const FIELD_TYPE_BADGE: Record<FieldType, string> = {
 export const MAX_PATTERN_LENGTH = 200;
 export const MAX_CHECKED_VALUE_LENGTH = 1000;
 
-/** Ready-made patterns: clicking one fills in the pattern and its message, which can then be edited. */
-export const VALIDATION_PRESETS = [
-  { key: 'email', label: 'Email', pattern: '^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$', message: 'Enter a valid email address, such as name@company.com.' },
-  { key: 'phone_in', label: 'Phone (IN)', pattern: '^(\\+91[\\s-]?)?[6-9]\\d{9}$', message: 'Enter a 10-digit Indian mobile number, optionally starting with +91.' },
-  { key: 'pincode', label: 'Pincode', pattern: '^[1-9][0-9]{5}$', message: 'Enter a 6-digit PIN code.' },
-  { key: 'pan', label: 'PAN', pattern: '^[A-Z]{5}[0-9]{4}[A-Z]$', message: 'Enter a valid PAN, such as ABCDE1234F.' },
-  { key: 'letters', label: 'Only letters', pattern: "^[A-Za-z][A-Za-z\\s'.-]*$", message: 'Use letters only (spaces, hyphens and apostrophes are fine).' },
-] as const;
-
 /**
  * Why a pattern cannot be saved, or null. It must compile, be at most MAX_PATTERN_LENGTH characters, and must not
  * repeat a group that itself repeats (such as (a+)+ or (\w*)*) or a repeated group of alternatives, which can take
