@@ -157,6 +157,9 @@ const pageBg = (p) => p.evaluate(() => getComputedStyle(document.body).backgroun
         await ws.getByRole('radio', { name: 'Dark' }).click();
         await waitAttr(w, 'data-theme', 'dark');
         await waitAttr(w, 'data-preset', 'workspace');
+        // Wait for Dark to be saved before reloading (as the Employee Workspace step does), or the reload can beat the save.
+        for (let i = 0; i < 20 && (await api(t, 'GET', '/me/preferences')).body.appearance.mode !== 'dark'; i++) await sleep(250);
+        expect((await api(t, 'GET', '/me/preferences')).body.appearance.mode === 'dark', `${email}: Dark is saved`);
         await w.reload();
         await waitAttr(w, 'data-theme', 'dark');
         expect((await checked(w)) === 'dark', `${email}: Dark is still chosen after a reload`);
