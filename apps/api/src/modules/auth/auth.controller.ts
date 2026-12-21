@@ -253,7 +253,7 @@ export class MeController {
 
   @Post('mfa/setup')
   @AllowWithoutMfa()
-  @Doc({ summary: 'Start authenticator-app enrolment; returns the secret and otpauth URI for a QR code' })
+  @Doc({ summary: 'Start turning on two-step sign-in (optional); returns the secret and otpauth URI for a QR code' })
   mfaSetup() {
     return this.auth.mfaSetup();
   }
@@ -264,6 +264,15 @@ export class MeController {
   @Doc({ summary: 'Confirm enrolment with a first code; returns an MFA-verified session', body: mfaEnableRequest })
   mfaEnable(@Body(new ZodPipe(mfaEnableRequest)) body: z.infer<typeof mfaEnableRequest>) {
     return this.auth.mfaEnable(body.code);
+  }
+
+  @Post('mfa/disable')
+  @AllowWithoutMfa()
+  @HttpCode(200)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Doc({ summary: 'Turn two-step sign-in off again with your password (Settings > Security)', body: deleteConfirmationInput })
+  mfaDisable(@Body(new ZodPipe(deleteConfirmationInput)) body: z.infer<typeof deleteConfirmationInput>) {
+    return this.auth.mfaDisable(body.password);
   }
 
   @Post('mfa/verify')

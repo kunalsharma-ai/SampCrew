@@ -1454,7 +1454,7 @@
         "tags": [
           "Me"
         ],
-        "summary": "Start authenticator-app enrolment; returns the secret and otpauth URI for a QR code",
+        "summary": "Start turning on two-step sign-in (optional); returns the secret and otpauth URI for a QR code",
         "operationId": "Me_mfaSetup",
         "security": [
           {
@@ -1506,6 +1506,57 @@
                 "required": [
                   "code"
                 ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/mfa/disable": {
+      "post": {
+        "tags": [
+          "Me"
+        ],
+        "summary": "Turn two-step sign-in off again with your password (Settings > Security)",
+        "operationId": "Me_mfaDisable",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "password"
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -105145,7 +105196,7 @@
         "tags": [
           "PlatformAuth"
         ],
-        "summary": "SAMPLEDGE staff sign-in with email and password (Remember me keeps the Console signed in for the day)",
+        "summary": "SAMPLEDGE staff sign-in with email and password (Remember me keeps the Console signed in for the day); answers mfa_required when the admin turned on two-step sign-in",
         "operationId": "PlatformAuth_login",
         "security": [],
         "requestBody": {
@@ -105308,7 +105359,7 @@
         "tags": [
           "Platform: Auth"
         ],
-        "summary": "Start MFA enrolment (mandatory for console access)",
+        "summary": "Start turning on two-step sign-in (optional, Console > Settings)",
         "description": "SAMPLEDGE platform realm (console token, MFA required).",
         "operationId": "PlatformAuth_mfaSetup",
         "security": [
@@ -105362,6 +105413,58 @@
                 "required": [
                   "code"
                 ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/auth/mfa/disable": {
+      "post": {
+        "tags": [
+          "Platform: Auth"
+        ],
+        "summary": "Turn two-step sign-in off again with your password",
+        "description": "SAMPLEDGE platform realm (console token, MFA required).",
+        "operationId": "PlatformAuth_mfaDisable",
+        "security": [
+          {
+            "platformBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "password"
+                ],
+                "additionalProperties": false
               }
             }
           }

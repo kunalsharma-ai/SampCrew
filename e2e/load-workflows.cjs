@@ -20,7 +20,6 @@
  */
 const { writeFileSync } = require('node:fs');
 const os = require('node:os');
-const { authenticator } = require('otplib');
 
 const API = (process.env.CREW_API_URL ?? 'http://localhost:4000') + '/api/v1';
 const PASSWORD = process.env.CREW_DEMO_PASSWORD;
@@ -80,15 +79,11 @@ async function login(email) {
   return j.accessToken;
 }
 
-/** Payroll needs two-step verification: enrol an authenticator for the demo payroll lead, as the Security page does. */
+/** Payroll sign-in. Two-step sign-in is optional (21 December 2026), so the password session is enough. */
 async function loginWithMfa(email) {
   const first = await call('sign in', 'POST', '/auth/login', null, { email, password: PASSWORD });
-  if (first.status === 'ok') {
-    const setup = await call('mfa setup', 'POST', '/me/mfa/setup', first.accessToken);
-    const enabled = await call('mfa enable', 'POST', '/me/mfa/enable', first.accessToken, { code: authenticator.generate(setup.secret) });
-    return enabled.accessToken;
-  }
-  throw new Error(`${email} already has two-step verification; run on a fresh database (pnpm db:reset)`);
+  if (first.status === 'ok') return first.accessToken;
+  throw new Error(`${email} cannot sign in (${first.status}); run on a fresh database (pnpm db:reset)`);
 }
 
 async function pool(items, n, fn) {

@@ -151,9 +151,9 @@ export class PlatformAuthController {
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post('login')
   @HttpCode(200)
-  @Doc({ summary: 'SAMPLEDGE staff sign-in with email and password (Remember me keeps the Console signed in for the day)', body: platformLoginRequest })
+  @Doc({ summary: 'SAMPLEDGE staff sign-in with email and password (Remember me keeps the Console signed in for the day); answers mfa_required when the admin turned on two-step sign-in', body: platformLoginRequest })
   login(@Body(new ZodPipe(platformLoginRequest)) body: z.infer<typeof platformLoginRequest>) {
-    return this.auth.login(body.email, body.password, body.remember);
+    return this.auth.login(body.email, body.password, body.remember, body.code);
   }
 
   @Public()
@@ -184,7 +184,7 @@ export class PlatformAuthController {
   @PlatformRealm()
   @AllowWithoutMfa()
   @Post('mfa/setup')
-  @Doc({ summary: 'Start MFA enrolment (mandatory for console access)' })
+  @Doc({ summary: 'Start turning on two-step sign-in (optional, Console > Settings)' })
   mfaSetup() {
     return this.auth.mfaSetup();
   }
@@ -196,6 +196,16 @@ export class PlatformAuthController {
   @Doc({ summary: 'Confirm MFA enrolment and get an MFA-verified console session', body: mfaEnableRequest })
   mfaEnable(@Body(new ZodPipe(mfaEnableRequest)) body: z.infer<typeof mfaEnableRequest>) {
     return this.auth.mfaEnable(body.code);
+  }
+
+  @PlatformRealm()
+  @AllowWithoutMfa()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post('mfa/disable')
+  @HttpCode(200)
+  @Doc({ summary: 'Turn two-step sign-in off again with your password', body: deleteConfirmationInput })
+  mfaDisable(@Body(new ZodPipe(deleteConfirmationInput)) body: z.infer<typeof deleteConfirmationInput>) {
+    return this.auth.mfaDisable(body.password);
   }
 
   @PlatformRealm()

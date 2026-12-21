@@ -18,13 +18,14 @@ export async function loginAction(input: { email: string; password: string; code
   return { ok: true as const, data: { step: 'done' as 'done' | 'enrol' } };
 }
 
-/** First-run setup: creates the first Super admin with the setup code, then signs them in (two-step setup follows). */
-export async function firstAdminAction(input: { setupCode: string; fullName: string; email: string; password: string }) {
+/** First-run setup: creates the first Super admin with the setup code, then signs them in (no authenticator needed). */
+export async function firstAdminAction(input: { setupCode: string; fullName: string; email: string; password: string; remember?: boolean }) {
   const problem = await sessionCookieProblem();
   if (problem) return { ok: false as const, code: 'insecure_address', message: problem };
-  const r = await act(() => api<{ email: string }>('/platform/setup/first-admin', { method: 'POST', body: input, auth: false }));
+  const { remember, ...body } = input;
+  const r = await act(() => api<{ email: string }>('/platform/setup/first-admin', { method: 'POST', body, auth: false }));
   if (!r.ok) return r;
-  return loginAction({ email: r.data!.email, password: input.password });
+  return loginAction({ email: r.data!.email, password: input.password, remember: remember !== false });
 }
 
 export async function mfaSetupAction() {
@@ -34,11 +35,17 @@ export async function mfaSetupAction() {
   });
 }
 
+/** Turns on two-step sign-in (optional, Console > Settings): the first code proves the app works; the session is renewed. */
 export async function mfaEnableAction(code: string) {
   const r = await act(() => api<TokenPair>('/platform/auth/mfa/enable', { method: 'POST', body: { code } }));
   if (!r.ok) return r;
   await setSession(r.data!);
-  redirect('/');
+  return { ok: true as const };
+}
+
+/** Turns two-step sign-in off again with the admin's own password. */
+export async function mfaDisableAction(password: string) {
+  return act(() => api<{ twoStepLogin: false }>('/platform/auth/mfa/disable', { method: 'POST', body: { password } }));
 }
 
 export async function changePasswordAction(input: { currentPassword: string; newPassword: string }) {

@@ -622,7 +622,7 @@ export class PlatformService {
   admins() {
     return this.db.platform(async (tx) =>
       (await tx.collection('platform_admins').find({}, { sort: { email: 1 } })).map((a) => ({
-        id: a.id, email: a.email, fullName: a.full_name, role: a.role, mfaEnabled: a.mfa_enabled, status: a.status, lastLoginAt: a.last_login_at ?? null,
+        id: a.id, email: a.email, fullName: a.full_name, role: a.role, mfaEnabled: a.two_step_login === true, status: a.status, lastLoginAt: a.last_login_at ?? null,
         mustChangePassword: a.must_change_password === true, locked: !!a.locked_until && (a.locked_until as Date) > new Date(),
       })),
     );
@@ -708,7 +708,7 @@ export class PlatformService {
       const admins = tx.collection<AdminRecord>('platform_admins');
       const target = await admins.findOne({ id });
       if (!target) throw Errors.notFound('Admin');
-      await admins.updateOne({ id }, { $set: { mfa_enabled: false, mfa_secret_enc: null, failed_login_count: 0, locked_until: null } });
+      await admins.updateOne({ id }, { $set: { mfa_enabled: false, two_step_login: false, mfa_secret_enc: null, failed_login_count: 0, locked_until: null } });
       await this.revokeSessions(tx, id);
       await this.audit.record(tx, { tenantId: null, action: 'platform.admin_mfa_reset', resourceType: 'platform_admin', resourceId: id, changes: { email: target.email } });
       return { ok: true };
@@ -744,7 +744,7 @@ export class PlatformService {
   }
 
   private adminView(a: AdminRecord) {
-    return { id: a.id, email: a.email, fullName: a.full_name, role: a.role, status: a.status, mfaEnabled: a.mfa_enabled };
+    return { id: a.id, email: a.email, fullName: a.full_name, role: a.role, status: a.status, mfaEnabled: a.two_step_login === true };
   }
 }
 
@@ -780,7 +780,7 @@ function backupRunView(r: BackupRun) {
   };
 }
 
-interface AdminRecord { id: string; email: string; full_name: string; role: string; status: 'active' | 'disabled'; mfa_enabled: boolean }
+interface AdminRecord { id: string; email: string; full_name: string; role: string; status: 'active' | 'disabled'; mfa_enabled: boolean; two_step_login?: boolean | null }
 
 const DAY = 86_400_000;
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
