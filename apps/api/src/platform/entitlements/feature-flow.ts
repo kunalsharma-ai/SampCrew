@@ -5,6 +5,7 @@ import {
   FEATURE_PARTS,
   SUPER_FIXABLE_GATES,
   ancestorsOf,
+  companyWideForEmployees,
   effectiveSections,
   employeeDefaults,
   flowCatalogue,
@@ -23,9 +24,13 @@ import {
   type FlowGate,
   type FlowGateKey,
   type FlowLevel,
+  type PersonFlowTrace,
 } from '@crew/contracts';
+import { loadSubject } from '../authz/authz.service';
+import { hasPermission } from '../authz/policy';
 import type { TenantTx } from '../database/mongo.service';
-import { loadEntitlements, type Entitlements } from './entitlements.service';
+import { Errors } from '../http/errors';
+import { applyHierarchy, loadEntitlements, workLevelOf, type Entitlements } from './entitlements.service';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Doc = Record<string, any>;
@@ -122,7 +127,8 @@ export function traceGates(ctx: FlowContext, key: string, level: FlowLevel): Flo
   const kept = has(ctx.controls?.non_delegable_features, [module]);
   if (ctx.space) {
     gate('console_kept', !kept, 'The Console keeps this module at company level: it never reaches an HR Workspace.', null);
-    gate('hr_modules', has(ctx.space.features, [module]), `${ctx.space.name as string} was not given this module.`, `/workspaces/hr/${ctx.space.id as string}?tab=modules`);
+    // Issue #190: company news reaches Employee Workspace people whatever their HR Workspace holds.
+    gate('hr_modules', has(ctx.space.features, [module]) || (level === 'employee' && companyWideForEmployees(key)), `${ctx.space.name as string} was not given this module.`, `/workspaces/hr/${ctx.space.id as string}?tab=modules`);
   }
   if (level === 'employee') {
     const pages = pagesOf(key);
@@ -273,4 +279,58 @@ const reachOf = (ctx: FlowContext, part: string, level: 'hr' | 'employee'): Leve
 export async function levelReach(tx: TenantTx, part: string): Promise<{ employee: LevelReach; hr: LevelReach }> {
   const ctx = await loadFlowContext(tx);
   return { employee: reachOf(ctx, part, 'employee'), hr: reachOf(ctx, part, 'hr') };
+}
+
+/**
+ * One person's path to a module or page (issue #190). The level gates come from traceGates for the person's level and
+ * their own HR Workspace; then come the settings made for this person alone (their sections, modules withheld from
+ * them) and what their access actually gives them, worked out with the same code that builds their access on every
+ * request (applyHierarchy and loadSubject), so the answer always matches what the person sees.
+ */
+export async function personTraceOf(tx: TenantTx, employeeId: string, key: string): Promise<PersonFlowTrace> {
+  const e = await tx.collection('employees').findOne({ id: employeeId, erased_at: null }, { projection: { first_name: 1, last_name: 1, preferred_name: 1, membership_id: 1, hr_workspace_id: 1 } });
+  if (!e) throw Errors.notFound('Employee');
+  const membershipId = (e.membership_id as string | null) ?? null;
+  if (!membershipId) throw Errors.badRequest('no_login', 'This person has no SampCrew login yet, so nothing reaches them.');
+  const membership = await tx.collection('memberships').findOne({ id: membershipId }, { projection: { user_id: 1, status: 1 } });
+  if (!membership || membership.status !== 'active') throw Errors.badRequest('login_not_active', 'This person\u2019s login is not active, so nothing reaches them.');
+  const level = await workLevelOf(tx, membershipId);
+  const space = level === 'employee' && e.hr_workspace_id ? (e.hr_workspace_id as string) : null;
+  const ctx = await loadFlowContext(tx, space);
+  const gates = traceGates(ctx, key, level);
+  const name = nameOf(ctx, key);
+  const module = moduleOfFeature(key);
+  const add = (k: FlowGateKey, on: boolean, why: string | null, href: string | null) => {
+    const g = flowGate(k);
+    if ((g.levels as readonly FlowLevel[]).includes(level)) gates.push({ key: k, owner: g.owner, label: g.label, on, why: on ? null : why, href });
+  };
+  // What this person actually holds, from the same chain as every request.
+  const features = new Set(ctx.company.features);
+  const blocked: Entitlements['blocked'] = { ...ctx.company.blocked };
+  await applyHierarchy(tx, membershipId, features, blocked, ctx.own);
+  const reaches = (isCoreFeature(module) && key === module) || [...ancestorsOf(key), key].every((k) => features.has(k));
+  const mine = await tx.collection('member_module_assignments').findOne({ membership_id: membershipId }, { projection: { removed_sections: 1, withheld_features: 1 } });
+  if (level === 'employee') {
+    const pages = pagesOf(key);
+    const removed = new Set((mine?.removed_sections ?? []) as string[]);
+    const section = (EMPLOYEE_SECTIONS as readonly EmployeeSection[]).find((s) => s.parts.some((p) => pages.includes(p)));
+    add('person_sections', !(section && removed.has(section.key)), `${section?.label ?? name} was removed from this person\u2019s own sections.`, `/workspaces/employees/${employeeId}`);
+  }
+  const withheld = ((mine?.withheld_features ?? []) as string[]).some((k) => [...ancestorsOf(key), key].includes(k));
+  add('person_modules', !withheld, `${name} was withheld from this person (Employee features of their HR Workspace).`, '/employee-features');
+  const perm = PART_READ_PERMISSION[key];
+  if (perm) {
+    const subject = await loadSubject(tx, membershipId, membership.user_id as string, false);
+    add('person_permission', hasPermission(subject, perm).allowed, `This person\u2019s access does not give ${perm} (Workspace Permissions for their level, or Access levels).`, `/settings/workspace-permissions?level=${level === 'hr' ? 'hr' : 'employee'}`);
+  }
+  // Anything the steps above did not name keeps it away too: say so rather than show every step on.
+  const hard = gates.filter((g) => !g.on && !g.soft);
+  if (!reaches && !hard.length) add('person_modules', false, `${name} does not reach this person (${blocked[key] ?? blocked[module] ?? 'switched off above them'}).`, null);
+  const on = reaches && !gates.some((g) => !g.on && !g.soft);
+  const ws = space ? ctx.spaces.find((w) => w.id === space) : null;
+  const display = `${(e.preferred_name as string | null) || (e.first_name as string)} ${(e.last_name as string | null) ?? ''}`.trim();
+  return {
+    key, name, level, hrWorkspaceId: space, on, locked: locked(ctx, key), fixable: false, gates,
+    person: { employeeId, name: display, level, hrWorkspace: ws ? { id: ws.id as string, name: ws.name as string } : null },
+  };
 }

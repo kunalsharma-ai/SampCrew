@@ -1,4 +1,4 @@
-import { scheduleFor, type ScheduleRule } from '@crew/contracts';
+import { scheduleFor, scheduleMakesWorking, wfhOnly, type ScheduleRule } from '@crew/contracts';
 import type { TenantTx } from '../../platform/database/mongo.service';
 
 /**
@@ -41,9 +41,10 @@ export function leaveDayOverride(rules: readonly ScheduleRule[], person: { id: s
   const at = personSchedule(rules, person);
   return (date: string): boolean | undefined => {
     const r = at(date);
-    if (!r) return undefined;
+    // Work from home alone does not change whether the day is worked (issue #191): the calendar decides.
+    if (!r || wfhOnly(r)) return undefined;
     // A weekday worked every week (weekly off switched off for the person) stays off on a public holiday.
     if (r.day_type === 'working' && r.pattern === 'weekly' && holidays?.has(date)) return false;
-    return r.day_type === 'working' || r.day_type === 'wfh';
+    return scheduleMakesWorking(r);
   };
 }

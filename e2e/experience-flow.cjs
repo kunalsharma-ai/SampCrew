@@ -12,6 +12,7 @@
  * 6. Home widgets are reordered and personal notes autosave; both survive a reload.
  */
 const { chromium } = require('playwright');
+const { leaveFlowTuesday } = require('./leave-flow-day.cjs');
 require('./delete-password.cjs');
 
 const BASE = process.env.WEB_URL ?? 'http://localhost:3000';
@@ -58,12 +59,11 @@ function leaveDay() {
   while ([0, 6].includes(d.getUTCDay())) d.setUTCDate(d.getUTCDate() + 1);
   if (d.getUTCFullYear() !== new Date().getUTCFullYear()) {
     // Late December: the latest working day of this year that the operator's other CI leave does not use.
-    // leave-flow takes the first Tuesday 10+ days out and the two days after it; notifications-flow the first
+    // leave-flow takes its Tuesday (leave-flow-day.cjs) and the two days after it; notifications-flow the first
     // weekday 9+ days out. 25 December is skipped too.
     const day = (n) => { const x = new Date(); x.setUTCDate(x.getUTCDate() + n); return x; };
     const iso = (x) => x.toISOString().slice(0, 10);
-    const tue = day(10);
-    while (tue.getUTCDay() !== 2) tue.setUTCDate(tue.getUTCDate() + 1);
+    const tue = new Date(`${leaveFlowTuesday()}T00:00:00Z`);
     const n = day(9);
     while ([0, 6].includes(n.getUTCDay())) n.setUTCDate(n.getUTCDate() + 1);
     const taken = new Set([iso(n), ...[0, 1, 2].map((k) => iso(new Date(tue.getTime() + k * 86400000)))]);

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { attendanceEngine, zonedTime, type DayResult, type ShiftRule } from '@crew/contracts';
+import { attendanceEngine, scheduleMakesWorking, wfhOnly, zonedTime, type DayResult, type ShiftRule } from '@crew/contracts';
 import type { TenantTx } from '../../platform/database/mongo.service';
 import { displayName } from '../employees/employee-view';
 import { loadScheduleRules, personSchedule } from './work-schedule-rules';
@@ -275,8 +275,14 @@ export class AttendanceDaysService {
       const found = entryOn(d);
       // A weekday someone works every week (a weekly off switched off for them) is still off on a public holiday.
       const entry = found && found.day_type === 'working' && found.pattern === 'weekly' && holidayName ? null : found;
-      if (entry) {
-        const working = entry.day_type === 'working' || entry.day_type === 'wfh';
+      if (entry && wfhOnly(entry)) {
+        // Issue #191: Holiday / weekly off > WFH > office. Work from home marks how a working day is worked; on a day
+        // off (calendar, weekly off or roster) the day stays off.
+        if (day.dayType === 'working') {
+          day = { ...day, source: 'schedule', wfh: entry.wfh_attendance ?? 'check_in', scheduleId: entry.id, scheduleReason: entry.reason };
+        }
+      } else if (entry) {
+        const working = scheduleMakesWorking(entry);
         day = {
           // A working day keeps a rostered shift, else the person's usual one.
           shift: working ? (day.shift ?? fallback) : day.shift,
@@ -293,8 +299,18 @@ export class AttendanceDaysService {
     return out;
   }
 
+  /**
+   * Issue #191: whether the person works from home on this date, so the office geofence does not apply to their
+   * check-in: a work from home day set by HR on a working day, or approved work from home (leave type or request).
+   */
+  async remoteOn(tx: TenantTx, e: EmployeeCtx, date: string): Promise<boolean> {
+    const day = (await this.plan(tx, e, date, date)).get(date);
+    if (day?.wfh && day.dayType === 'working') return true;
+    return (await this.leaveParts(tx, e.id, date, date)).remote.has(date);
+  }
+
   /** Approved leave by day, and approved work from home by day (which counts as present, not as leave). */
-  private async leaveParts(tx: TenantTx, employeeId: string, from: string, to: string) {
+  async leaveParts(tx: TenantTx, employeeId: string, from: string, to: string) {
     const rows = await tx.collection<{ start_date: string; end_date: string; start_half: string; end_half: string; id: string; leave_type_id: string }>('leave_requests').find({
       employee_id: employeeId,
       status: 'approved',

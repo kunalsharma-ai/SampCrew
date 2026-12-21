@@ -21,6 +21,7 @@
  */
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { leaveFlowTuesday } = require('./leave-flow-day.cjs');
 require('./delete-password.cjs');
 const { MongoClient } = require(require.resolve('mongodb', { paths: [path.join(__dirname, '../apps/api')] }));
 const MONGODB_URL = process.env.MONGODB_URL ?? 'mongodb://localhost:27017/crew?replicaSet=rs0';
@@ -56,14 +57,8 @@ async function signIn(b, email) {
 
 const iso = (d) => d.toISOString().slice(0, 10);
 const plus = (day, n) => iso(new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400000));
-/** A Tuesday at least ten days away in the current year, so the day after and the Thursday are working days too. */
-function leaveDay() {
-  const d = new Date();
-  d.setUTCDate(d.getUTCDate() + 10);
-  while (d.getUTCDay() !== 2) d.setUTCDate(d.getUTCDate() + 1);
-  if (d.getUTCFullYear() !== new Date().getUTCFullYear()) throw new Error('Run this test before mid December (leave must fall in the current year)');
-  return iso(d);
-}
+/** A Tuesday at least ten days away (late December: nearer), so the day after and the Thursday are working days too. */
+const leaveDay = () => leaveFlowTuesday();
 const dialogOf = (p) => p.locator('dialog[open]');
 
 async function approve(p, text) {

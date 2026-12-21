@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
-  CENTRAL_GROUP, PERMISSION_TEMPLATE_KEYS, PERMISSION_TEMPLATE_LABEL, templatePermissions, workspacePermissionCategories, workspacePermissionItems,
+  CENTRAL_GROUP, companyWideForEmployees, isCoreFeature, PERMISSION_TEMPLATE_KEYS, PERMISSION_TEMPLATE_LABEL, templatePermissions, workspacePermissionCategories, workspacePermissionItems,
   workspacePermissionOn, workspacePermissionPath, type HrWorkspaceTemplateChoice, type PermissionTemplateKey, type WorkspacePermissionLevel, type WorkspacePermissionsInput,
   type WorkspacePermissionsView,
 } from '@crew/contracts';
@@ -102,6 +102,13 @@ export class WorkspacePermissionsService {
       const space = spaces.find((w) => w.id === group);
       const levelHas = await levelFeatures(tx, level, space ? (space.id as string) : null);
       const has = (f: string | null) => !f || levelHas.has(f);
+      // Issue #190: the HR Workspaces whose employees miss a module because the HR Workspace was not given it.
+      const kept = new Set(((await tx.collection('tenant_access_controls').findOne({}, { projection: { non_delegable_features: 1 } }))?.non_delegable_features ?? []) as string[]);
+      const notGiven = (f: string) => {
+        if (isCoreFeature(f) || companyWideForEmployees(f)) return {};
+        const list = spaces.filter((w) => w.status === 'active' && (!((w.features ?? []) as string[]).includes(f) || kept.has(f))).map((w) => ({ id: w.id as string, name: w.name as string }));
+        return list.length ? { notGivenTo: list } : {};
+      };
       // Issue #173: modules the company's plan does not have (with add-ons and deals) are locked off on this page.
       const planHas = await companyPlanFeatures(tx);
       const inPlan = (f: string | null) => !f || planHas.has(f);
@@ -121,6 +128,7 @@ export class WorkspacePermissionsService {
         categories: workspacePermissionCategories(level).map((c) => ({
           key: c.key, label: c.label, description: c.description, feature: c.feature, moduleOff: inPlan(c.feature) && !has(c.feature),
           ...(inPlan(c.feature) ? {} : { notInPlan: true }),
+          ...(level === 'employee' && c.feature ? notGiven(c.feature) : {}),
           items: c.items.map((i) => ({
             key: i.key, label: i.label, description: i.description, path: workspacePermissionPath(level, c, i),
             ...(inPlan(c.feature) ? {} : { notInPlan: true }),

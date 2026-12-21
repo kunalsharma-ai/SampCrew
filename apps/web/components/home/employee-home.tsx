@@ -166,6 +166,7 @@ export function AttendanceHero({ today: rendered, renderedAt, firstName = '' }: 
                 <span className={cn('size-2 rounded-full bg-white', phase === 'working' && 'animate-pulse')} aria-hidden />{PHASE_LABEL[phase]}
               </span>
               {today.shift ? <span className="text-white/95">{today.shift.name}: {today.shift.start} to {today.shift.end}{today.shift.graceLateMinutes ? `, ${today.shift.graceLateMinutes} min grace` : ''}</span> : <span className="text-white/95">No shift set, 8 hours expected</span>}
+              {today.workFromHome && <span className="rounded-full bg-black/20 px-2 py-0.5 font-semibold" data-testid="my-day-wfh" title={today.workFromHome.reason ?? undefined}>Work from home today{today.workFromHome.autoPresent ? ' · counted present' : ''}</span>}
               {early && <span className="rounded-full bg-black/20 px-2 py-0.5 font-semibold">Left {hm(day!.earlyLeaveMinutes)} early</span>}
               {missing && <span className="rounded-full bg-black/20 px-2 py-0.5 font-semibold">Missing punch</span>}
             </div>

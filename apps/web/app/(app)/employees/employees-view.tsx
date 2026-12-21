@@ -108,7 +108,7 @@ interface Props {
   /** Opened from the dashboard's "Import employees in bulk" quick action (issue #134). */
   openImport?: boolean;
   /** Bulk changes: dated job changes (employees:lifecycle) and custom fields (employees:update). */
-  bulk: { canMove: boolean; canFields: boolean; fields: CustomFieldDefinition[] } | null;
+  bulk: { canMove: boolean; canFields: boolean; canWfh?: boolean; fields: CustomFieldDefinition[] } | null;
   salary?: CompensationSettings | null;
   /** Offer letter templates for Add employee's offer letter (3 December 2026); null hides it. */
   offerTemplates?: OfferTemplateView[] | null;
@@ -200,7 +200,7 @@ export function EmployeesView(props: Props) {
       <Card>
         {props.bulk && picked.size > 0 && (
           <BulkChange ids={[...picked]} onDone={() => setPicked(new Set())} departments={departments} designations={props.designations} locations={props.locations} managers={props.managers}
-            fields={props.bulk.fields} canMove={props.bulk.canMove} canFields={props.bulk.canFields} />
+            fields={props.bulk.fields} canMove={props.bulk.canMove} canFields={props.bulk.canFields} canWfh={props.bulk.canWfh} />
         )}
         <DataTable
           label="Employees"

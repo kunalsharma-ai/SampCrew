@@ -113,6 +113,9 @@ export const PERMISSIONS = [
   { key: 'attendance:correct', module: 'Attendance', description: 'Request attendance corrections', phase: 3, scopes: ALL },
   { key: 'attendance:approve', module: 'Attendance', description: 'Approve corrections and overtime', phase: 3, scopes: ['team', 'department', 'entity', 'tenant'] },
   { key: 'attendance:configure', module: 'Attendance', description: 'Configure attendance policies, geofences and locks', phase: 3, scopes: TENANT_ONLY },
+  // Issue #191: work from home for one person, and for many at once (an HR Workspace needs its switch in Workspace Permissions).
+  { key: 'attendance:wfh:manage', module: 'Attendance', description: 'Assign work from home to one employee (their profile)', phase: 3, scopes: ['team', 'department', 'entity', 'tenant'] },
+  { key: 'attendance:wfh:bulk', module: 'Attendance', description: 'Assign work from home to many employees at once', phase: 3, scopes: ['team', 'department', 'entity', 'tenant'] },
   { key: 'devices:manage', module: 'Attendance', description: 'Manage biometric devices and sync agents', phase: 3, scopes: ['entity', 'tenant'] },
   { key: 'shifts:read', module: 'Scheduling', description: 'View shifts and rosters', phase: 3, scopes: ALL },
   { key: 'shifts:manage', module: 'Scheduling', description: 'Create rosters, assign and swap shifts', phase: 3, scopes: ['team', 'department', 'entity', 'tenant'] },

@@ -190,6 +190,8 @@ import { HolidayCalendarService } from './modules/attendance/holiday-calendar.se
 import { AttendanceCalendarController } from './modules/attendance/attendance-calendar.controller';
 import { AttendanceCalendarService } from './modules/attendance/attendance-calendar.service';
 import { WeeklyOffService } from './modules/attendance/weekly-off.service';
+import { WfhAssignmentsController } from './modules/attendance/wfh-assignments.controller';
+import { WfhAssignmentsService } from './modules/attendance/wfh-assignments.service';
 import { WorkforceService } from './modules/attendance/workforce.service';
 import { DevicesService } from './modules/attendance/devices.service';
 import { ShiftsService } from './modules/attendance/shifts.service';
@@ -369,6 +371,7 @@ export const CONTROLLERS = [
   AttendanceOverviewController,
   WorkModeController,
   WorkSchedulesController,
+  WfhAssignmentsController,
     HolidayCalendarController,
     AttendanceCalendarController,
   KioskController,
@@ -562,6 +565,7 @@ export const CONTROLLERS = [
     HolidayCalendarService,
     AttendanceCalendarService,
     WeeklyOffService,
+    WfhAssignmentsService,
     WorkforceService,
     ShiftsService,
     DevicesService,

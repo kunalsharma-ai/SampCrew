@@ -5,6 +5,7 @@ import { load } from '@/lib/api';
 import type { Me } from '@/lib/types';
 import { superOnly, WorkspacesTabs } from '../guard';
 import { FlowView } from './flow-view';
+import { PersonCheck } from './person-check';
 
 export const metadata: Metadata = { title: 'Feature flow' };
 
@@ -26,6 +27,7 @@ export default async function FeatureFlowPage({ searchParams }: { searchParams: 
         description="Everything the Console Admin gave your company, and whether it reaches each level. Off shows the one setting in the way; open it to see the whole path and turn the feature on for that level everywhere at once." />
       <WorkspacesTabs active="flow" />
       <FlowView view={view} />
+      <PersonCheck rows={view.rows} />
     </div>
   );
 }

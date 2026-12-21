@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
-  TEAM_STATUS_META, TEAM_STATUSES, teamCounts, teamHighlights, teamMemberStatus, zonedTime,
+  scheduleMakesWorking, TEAM_STATUS_META, TEAM_STATUSES, teamCounts, teamHighlights, teamMemberStatus, zonedTime,
   type TeamDepartmentView, type TeamGroup, type TeamMemberView, type TeamPunch, type TeamStatus, type TeamStatusView } from '@crew/contracts';
 import { MongoService as DatabaseService, type TenantTx } from '../../platform/database/mongo.service';
 import { Errors } from '../../platform/http/errors';
@@ -271,7 +271,8 @@ async function holidaysToday(tx: TenantTx, people: readonly Doc[], today: string
     const listName = (() => { const c = listOf(e); return c ? nameOn.get(c.id as string) ?? null : null; })();
     const out = mark?.day_type === 'holiday' ? { dayType: 'holiday' as const, name: mark.reason || listName }
       : mark?.day_type === 'weekly_off' ? { dayType: 'weekly_off' as const, name: null }
-      : mark && (mark.day_type === 'working' || mark.day_type === 'wfh') ? { dayType: undefined, name: null }
+      // Issue #191: work from home alone leaves a holiday a holiday; a special working day (with or without WFH) is worked.
+      : scheduleMakesWorking(mark) ? { dayType: undefined, name: null }
       : { dayType: listName ? 'holiday' as const : undefined, name: listName };
     memo.set(id, out);
     return out;

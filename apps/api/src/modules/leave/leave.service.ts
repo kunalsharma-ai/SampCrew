@@ -7,7 +7,7 @@ import {
   type LeaveAuthority, type LeaveModifyInput, type LeaveQuantityInput, type LeaveRequestInput, type LeaveTypeInput, type LeaveTypeSimpleInput, type LeaveTypeUpdate,
   type LeaveVisibility, type WorkCalendar, COMP_OFF_WINDOW_DAYS, carryForwardDays, creditFor, creditKey, creditLabel, creditPeriod, creditPeriodBounds, creditProblem,
   LEAVE_TYPE_APPROVAL_LABELS, LEAVE_UNPAID_LABELS, type CarryForwardRunInput, type LeaveCreditFrequency, type LeaveTypeApprovalState, type LeaveTypeDecisionInput, type LeaveUnpaidReason,
-  type CompOffEligibleDay, compOffSuggestion, WEEKDAY_NAMES, CENTRAL_GROUP, LEAVE_HR_SWITCHES, type LeaveHrSwitch, type LeaveManageAccess, zonedTime, hoursBetween, confirmationCredit, type CompOffRequestInput, type LeaveStatusRuleInput, type compOffDecisionInput, LEGACY_ROLE_LEVEL,
+  type CompOffEligibleDay, compOffSuggestion, wfhOnly, WEEKDAY_NAMES, CENTRAL_GROUP, LEAVE_HR_SWITCHES, type LeaveHrSwitch, type LeaveManageAccess, zonedTime, hoursBetween, confirmationCredit, type CompOffRequestInput, type LeaveStatusRuleInput, type compOffDecisionInput, LEGACY_ROLE_LEVEL,
 } from '@crew/contracts';
 import type {
   holidayCalendarInput, holidayInput, leaveAdjustmentInput, leaveAdjustmentsQuery, leaveBalanceOverviewQuery, leaveHistoryQuery, leaveReportQuery,
@@ -890,7 +890,9 @@ export class LeaveService implements OnModuleInit {
       const at = personSchedule(await loadScheduleRules(tx, from, to), { id: e.id, hrWorkspaceId: e.hr_workspace_id ?? null });
       const schedule: { date: string; kind: string; label: string }[] = [];
       for (let d = from; d <= to && schedule.length < 400; d = addDays(d, 1)) {
-        const r = at(d);
+        const found = at(d);
+        // Issue #191: work from home on a holiday or weekly off is not shown (the day stays off).
+        const r = found && wfhOnly(found) && (cal.holidays.has(d) || cal.weeklyOffs.includes(new Date(`${d}T00:00:00Z`).getUTCDay()) || cal.dayOverride?.(d) === false) ? null : found;
         if (r) schedule.push({ date: d, kind: r.day_type, label: r.reason });
         else if (!cal.weeklyOffs.length && cal.dayOverride?.(d) === false) schedule.push({ date: d, kind: 'weekly_off', label: 'Weekly off' });
       }
@@ -2316,7 +2318,9 @@ export class LeaveService implements OnModuleInit {
       let holiday: boolean;
       let weeklyOff: boolean;
       // A work schedule entry for the day (issue #93) decides before the calendar.
-      const entry = personSchedule(await loadScheduleRules(tx, input.workDate, input.workDate), { id: e.id, hrWorkspaceId: e.hr_workspace_id ?? null })(input.workDate);
+      const found = personSchedule(await loadScheduleRules(tx, input.workDate, input.workDate), { id: e.id, hrWorkspaceId: e.hr_workspace_id ?? null })(input.workDate);
+      // Work from home alone does not change whether the day is off (issue #191).
+      const entry = found && !wfhOnly(found) ? found : null;
       if (tracked && att) {
         holiday = att.day_type === 'holiday';
         weeklyOff = att.day_type === 'weekly_off';

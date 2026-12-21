@@ -6,6 +6,12 @@ import { MongoService } from '../src/platform/database/mongo.service';
 import { addMember, adminPool, api, createApp, createTenant, login, loginWithMfa, type TestDb, type TestTenant } from './helpers';
 
 const day = (n: number) => new Date(Date.now() + 330 * 60_000 + n * 86_400_000).toISOString().slice(0, 10);
+/** The first Monday-to-Friday on or after day(n): the test workspace has Saturday and Sunday off. */
+const workday = (n: number) => {
+  let d = day(n);
+  while ([0, 6].includes(new Date(`${d}T00:00:00Z`).getUTCDay())) d = day(++n);
+  return d;
+};
 const fieldErrors = (body: { error?: { details?: { path: string; message: string }[] } }) => Object.fromEntries((body.error?.details ?? []).map((d) => [d.path, d.message]));
 
 /**
@@ -85,7 +91,7 @@ describe('Issue #89', () => {
     expect(e.status).toBe('probation');
     const neel = (await login(app, m.email)).accessToken;
     // 3 December 2026 (item 17): applying on probation is allowed, and the leave counts as unpaid.
-    const apply = ok(await api(app, neel).post('/leave/requests').send({ leaveTypeId: el.id, startDate: day(5), endDate: day(5), reason: 'Family function' }), 201);
+    const apply = ok(await api(app, neel).post('/leave/requests').send({ leaveTypeId: el.id, startDate: workday(5), endDate: workday(5), reason: 'Family function' }), 201);
     expect(apply).toMatchObject({ paid: false, unpaidReason: 'probation' });
     ok(await api(app, neel).post(`/leave/requests/${apply.id}/cancel`).send({ reason: 'Not needed' }), 201);
     expect(await pool.count('leave_ledger', { employee_id: e.id, leave_type_id: el.id })).toBe(0);

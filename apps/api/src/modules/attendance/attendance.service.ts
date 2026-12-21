@@ -237,10 +237,10 @@ export class AttendanceService implements OnModuleInit {
       if (input.source === 'web' && !policy.web_punch) throw Errors.forbidden('Punching from the web is turned off for your location. Use the mobile app or a kiosk.');
       if (input.source === 'mobile' && !policy.mobile_punch) throw Errors.forbidden('Punching from the mobile app is turned off for your location.');
 
-      // Geofence.
+      // Geofence. Issue #191: not on a work from home day (set by HR, or approved WFH): the office area does not apply.
       let geofence: 'inside' | 'outside' | 'unknown' | 'not_configured' | 'not_required' = 'not_required';
       let distance: number | null = null;
-      if (policy.geofence_mode !== 'off') {
+      if (policy.geofence_mode !== 'off' && !(await this.days.remoteOn(tx, e, localToday(e.tz)))) {
         if (!e.fence) geofence = 'not_configured';
         else if (input.latitude === undefined || input.longitude === undefined) {
           if (policy.geofence_mode === 'enforce') throw Errors.badRequest('location_required', 'Allow location access to punch: your workplace checks that you are on site.');
@@ -343,7 +343,8 @@ export class AttendanceService implements OnModuleInit {
         }
         let geofence: 'inside' | 'outside' | 'unknown' | 'not_configured' | 'not_required' = 'not_required';
         let distance: number | null = null;
-        if (policy.geofence_mode !== 'off') {
+        // Issue #191: no office area on a work from home day.
+        if (policy.geofence_mode !== 'off' && !(await this.days.remoteOn(tx, e, localDate))) {
           if (!e.fence) geofence = 'not_configured';
           else if (p.latitude === undefined || p.longitude === undefined) {
             if (policy.geofence_mode === 'enforce') {
@@ -645,6 +646,8 @@ export class AttendanceService implements OnModuleInit {
         shift: plan.shift ? { code: plan.shift.code, name: plan.shift.name, start: plan.shift.start_time.slice(0, 5), end: plan.shift.end_time.slice(0, 5), graceLateMinutes: plan.shift.grace_late_minutes } : null,
         dayType: plan.dayType,
         holidayName: plan.holidayName,
+        // Issue #191: a work from home day set by HR (the office geofence does not apply to check-in today).
+        workFromHome: plan.wfh && plan.dayType === 'working' ? { reason: plan.scheduleReason ?? null, autoPresent: plan.wfh === 'auto_present' } : null,
         nextDirection: last && last.direction !== 'out' ? 'out' : 'in',
         // Working, on a break (the last punch was an out for a break) or not checked in.
         state: last && last.direction !== 'out' ? 'working' : last && last.purpose === 'break' ? 'on_break' : last ? 'checked_out' : 'not_started',

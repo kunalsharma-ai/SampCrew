@@ -195,6 +195,8 @@ export interface AttendanceToday {
   shift: { code: string; name: string; start: string; end: string; graceLateMinutes?: number } | null;
   dayType: string;
   holidayName: string | null;
+  /** Issue #191: work from home today, set by HR (no office geofence at check-in). */
+  workFromHome?: { reason: string | null; autoPresent: boolean } | null;
   nextDirection: 'in' | 'out';
   punches: Punch[];
   day: AttendanceDay | null;

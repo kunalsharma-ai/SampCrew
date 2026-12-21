@@ -226,6 +226,14 @@ jobs:
           node apps/api/dist/main.js > api.log 2>&1 &
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
           pnpm e2e:work-schedule
+      - name: Work from home assignments end-to-end flow (issue #191)
+        # On a fresh demo workspace: the flow gives people work from home days, which change attendance in other flows.
+        run: |
+          pkill -f "dist/main.js" || true
+          pnpm db:reset
+          node apps/api/dist/main.js > api.log 2>&1 &
+          npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
+          pnpm e2e:wfh
       - name: Holiday calendar and dashboard greetings end-to-end flow
         # On a fresh demo workspace: the flow marks today and tomorrow as a holiday and changes who may mark days.
         run: |

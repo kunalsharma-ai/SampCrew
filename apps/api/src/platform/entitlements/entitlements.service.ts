@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { ADMIN_ONLY_FEATURES, CENTRAL_GROUP, workspacePermissionsOff, effectiveSections, employeeDefaults, FEATURE_PARTS, partsOffFor, FEATURES, featurePart, type FeaturePart, moduleOfFeature, UNLIMITED, type FeatureBlockReason, type FeatureDefinition } from '@crew/contracts';
+import { ADMIN_ONLY_FEATURES, CENTRAL_GROUP, companyWideForEmployees, workspacePermissionsOff, effectiveSections, employeeDefaults, FEATURE_PARTS, partsOffFor, FEATURES, featurePart, type FeaturePart, moduleOfFeature, UNLIMITED, type FeatureBlockReason, type FeatureDefinition } from '@crew/contracts';
 import { requestContext } from '../context/request-context';
 import { MongoService as DatabaseService, type TenantTx } from '../database/mongo.service';
 import { Errors } from '../http/errors';
@@ -200,7 +200,7 @@ export async function levelFeatures(tx: TenantTx, level: 'hr' | 'employee', hrWo
     const controls = await tx.collection('tenant_access_controls').findOne({}, { projection: { non_delegable_features: 1 } });
     const kept = new Set((controls?.non_delegable_features ?? []) as string[]);
     const given = new Set(((w?.features ?? []) as string[]).filter((k) => !kept.has(k)));
-    for (const k of [...features]) if (!CORE.has(moduleOfFeature(k)) && !given.has(moduleOfFeature(k))) features.delete(k);
+    for (const k of [...features]) if (!CORE.has(moduleOfFeature(k)) && !given.has(moduleOfFeature(k)) && !(level === 'employee' && companyWideForEmployees(k))) features.delete(k);
     if (level === 'employee') drop(w?.employee_off_features);
   } else if (level === 'employee') drop(own?.employee_level_off_by_hr);
   return features;
@@ -264,6 +264,8 @@ export async function applyHierarchy(tx: TenantTx, membershipId: string, feature
     const given = new Set(spaces.flatMap((w) => (w.features ?? []) as string[]).filter((k) => !kept.has(k)));
     for (const key of [...features]) {
       const module = moduleOfFeature(key);
+      // Issue #190: company news (announcements) reaches an Employee Workspace person whatever their HR Workspace holds.
+      if (employeeLevel && companyWideForEmployees(key)) continue;
       if (!CORE.has(module) && !given.has(module)) {
         features.delete(key);
         blocked[key] = 'hr_workspace_off';

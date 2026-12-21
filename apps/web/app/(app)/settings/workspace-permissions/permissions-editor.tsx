@@ -134,6 +134,11 @@ export function PermissionsEditor({ view, canEdit, embedded = false, opens = {} 
               </button>
               {c.notInPlan && <span title={NOT_IN_PLAN_MESSAGE} data-testid={`perm-not-in-plan-${c.key}`}><Badge tone="neutral"><Lock className="size-3" aria-hidden /> Not in your plan</Badge></span>}
               {c.moduleOff && <Badge tone="warning">Module off above: these have no effect</Badge>}
+              {!c.moduleOff && !c.notInPlan && (c.notGivenTo?.length ?? 0) > 0 && (
+                <span title={`Employees of ${c.notGivenTo!.map((w) => w.name).join(', ')} do not get these pages: their HR Workspace was not given this module (Workspaces > HR Workspaces > Modules). Feature flow > Check one person shows the path for anyone.`} data-testid={`perm-not-given-${c.key}`}>
+                  <Badge tone="warning">Not given to {c.notGivenTo!.length === 1 ? c.notGivenTo![0]!.name : `${c.notGivenTo!.length} HR Workspaces`}: their employees miss it</Badge>
+                </span>
+              )}
               {c.key === 'delete_permissions' && <Badge tone="danger">Every delete asks for the person's password</Badge>}
               {canEdit && !c.notInPlan && (
                 <span className="flex gap-1">

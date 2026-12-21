@@ -23,7 +23,8 @@ import { DocumentsTab, JobTab, LeaveTab, OnboardingTab, OverviewTab } from './ta
 import { AssetsTab, type EmployeeAsset, VerificationTab } from './hr-tabs';
 import { CustomFieldsCard, type FieldValue } from '@/components/custom-fields-card';
 import { PersonWeeklyOffCard } from '@/components/person-weekly-off';
-import type { PersonWeeklyOffView } from '@crew/contracts';
+import { PersonWfhCard } from '@/components/person-wfh';
+import type { PersonWeeklyOffView, PersonWfhView } from '@crew/contracts';
 import type { CaseRow } from '../../verification/types';
 
 export const metadata: Metadata = { title: 'Employee' };
@@ -64,7 +65,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
   let content: React.ReactNode;
   if (tab === 'overview') {
     const editEmployment = e.can.update && !e.isSelf;
-    const [summary, skills, registration, shifts, devices, login, fields, pageAccess, pay, paySettings, invitations, weeklyOff, people, designations, departments, locations, entities, employmentExtras] = await Promise.all([
+    const [summary, skills, registration, shifts, devices, login, fields, pageAccess, pay, paySettings, invitations, weeklyOff, wfh, people, designations, departments, locations, entities, employmentExtras] = await Promise.all([
       loadOptional<Summary360>(`/employees/${id}/360`),
       loadOptional<{ skills: EmployeeSkill[]; canEdit: boolean }>(`/employees/${id}/skills`),
       loadOptional<AttendanceRegistration>(`/employees/${id}/attendance-registration`),
@@ -80,6 +81,8 @@ export default async function EmployeePage({ params, searchParams }: { params: P
       !e.isSelf && e.can.update ? loadOptional<{ items: InvitationView[]; mailReady: boolean }>(`/employees/${id}/invitations`) : null,
       // Issue #145: their weekly off (the default and their own exception); HR and the Super Workspace change it here.
       loadOptional<PersonWeeklyOffView>(`/attendance/weekly-off/people/${id}`),
+      // Issue #191: their work from home days, next to the weekly off (HR and the Super Workspace change them here).
+      loadOptional<PersonWfhView>(`/attendance/wfh/employees/${id}`),
       // Issue #149: the people HR can pick as Reports To and HR manager in Edit employment details.
       editEmployment ? loadOptional<Page<Employee>>('/employees?limit=200') : null,
       // Issue #161: the choices of Edit employment details, and the values of fields added to it in Form management.
@@ -101,10 +104,11 @@ export default async function EmployeePage({ params, searchParams }: { params: P
         )}
         <OverviewTab e={e} people={choices} options={employmentOptions} extras={employmentExtras ?? {}} />
         {!e.isSelf && <div className="mt-6"><EmploymentCard e={e} people={choices} options={employmentOptions} extras={employmentExtras ?? {}} /></div>}
-        {(registration || login || weeklyOff || (!e.membershipId && e.can.update)) && (
+        {(registration || login || weeklyOff || wfh || (!e.membershipId && e.can.update)) && (
           <div className="mt-6 grid gap-6 lg:grid-cols-2">
             {registration && <AttendanceCard e={e} reg={registration} shifts={shifts} devices={devices} canEdit={e.can.update} />}
             {weeklyOff && <PersonWeeklyOffCard view={weeklyOff} self={e.isSelf} />}
+            {wfh && <PersonWfhCard view={wfh} self={e.isSelf} />}
             <LoginCard e={e} />
             {login && <LoginControlCard e={e} details={login} />}
             {pageAccess?.pages && <PageAccessCard employeeId={id} view={pageAccess} />}
