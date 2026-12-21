@@ -25,3 +25,4 @@ export * from './components/theme-switch';
 export * from './components/search-select';
 export * from './components/geo-fields';
 export * from './components/feature-flow';
+export * from './components/two-step-sign-in';

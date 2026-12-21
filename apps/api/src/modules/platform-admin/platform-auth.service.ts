@@ -22,6 +22,8 @@ interface AdminRow {
   status: string;
   locked_until: Date | null;
   must_change_password: boolean | null;
+  /** Two-step sign-in the admin turned on themselves in Console > Settings (off by default, Kunal 21 December 2026). */
+  two_step_login?: boolean | null;
 }
 
 /** Authentication for SAMPLEDGE staff. Separate table, signing key and sessions from tenant users. */
@@ -36,7 +38,7 @@ export class PlatformAuthService {
     private readonly consoleNotify: ConsoleNotifyService,
   ) {}
 
-  async login(email: string, password: string, remember = true) {
+  async login(email: string, password: string, remember = true, code?: string) {
     const admin = await this.db.platform((tx) => tx.collection<AdminRow>('platform_admins').findOne({ email }));
     if (admin?.locked_until && admin.locked_until > new Date()) throw Errors.lockedOut(admin.locked_until);
     const ok = await verifyPassword(admin?.password_hash ?? null, password);
@@ -46,7 +48,16 @@ export class PlatformAuthService {
       else await this.db.platform((tx) => this.audit.record(tx, { tenantId: null, action: 'platform.login_failed', resourceType: 'platform_admin', resourceId: null, metadata: { email: email.slice(0, 120), unknownEmail: true } }));
       throw Errors.unauthorized('Email or password is incorrect');
     }
-    // The authenticator is retired (Kunal, 30 November 2026): the Console signs in with email and password only.
+    // Email and password are the whole sign-in unless the admin turned on two-step sign-in in Console > Settings
+    // (Kunal, 21 December 2026: never required at the start, an option to add later). Old enrolments from before
+    // 30 November 2026 (mfa_enabled without two_step_login) are not asked for.
+    if (admin.two_step_login === true && admin.mfa_secret_enc) {
+      if (!code) return { status: 'mfa_required' as const };
+      if (!verifyTotp(decryptField(admin.mfa_secret_enc, this.config.fieldKeys), code)) {
+        await this.failed(admin.id);
+        throw Errors.unauthorized('That code is not right. Check your authenticator app and try again.');
+      }
+    }
     const mfa = true;
     return this.db.platform(async (tx) => {
       await tx.collection('platform_admins').updateOne({ id: admin.id }, { $set: { failed_login_count: 0, locked_until: null, last_login_at: new Date() } });
@@ -112,7 +123,7 @@ export class PlatformAuthService {
     const a = requestContext.platformActor();
     const r = await this.db.platform((tx) => tx.collection<AdminRow>('platform_admins').findOne({ id: a.adminId }));
     const roleName = r ? (await this.db.platform((tx) => tx.collection<{ name: string }>('platform_roles').findOne({ key: r.role })))?.name ?? r.role : null;
-    const row = r ? { id: r.id, email: r.email, fullName: r.full_name, role: r.role, roleName, permissions: [...a.permissions], mfaEnabled: r.mfa_enabled, mustChangePassword: r.must_change_password === true } : undefined;
+    const row = r ? { id: r.id, email: r.email, fullName: r.full_name, role: r.role, roleName, permissions: [...a.permissions], mfaEnabled: r.two_step_login === true, twoStepLogin: r.two_step_login === true, mustChangePassword: r.must_change_password === true } : undefined;
     return { ...row, session: { mfa: a.mfa, id: a.sessionId } };
   }
 
@@ -120,7 +131,7 @@ export class PlatformAuthService {
     const a = requestContext.platformActor();
     return this.db.platform(async (tx) => {
       const admin = (await tx.collection<AdminRow>('platform_admins').findOne({ id: a.adminId }))!;
-      if (admin.mfa_enabled) throw Errors.conflict('mfa_already_enabled', 'MFA is already enabled');
+      if (admin.two_step_login === true) throw Errors.conflict('mfa_already_enabled', 'Two-step sign-in is already on');
       const secret = generateMfaSecret();
       await tx.collection('platform_admins').updateOne({ id: a.adminId }, { $set: { mfa_secret_enc: encryptField(secret, this.config.fieldKeys) } });
       return { secret, otpauthUri: mfaUri(admin.email, secret, 'SampCrew Console (SAMPLEDGE)') };
@@ -133,11 +144,28 @@ export class PlatformAuthService {
       const admin = (await tx.collection<AdminRow>('platform_admins').findOne({ id: a.adminId }))!;
       if (!admin.mfa_secret_enc) throw Errors.badRequest('mfa_not_started', 'Start MFA setup first');
       if (!verifyTotp(decryptField(admin.mfa_secret_enc, this.config.fieldKeys), code)) throw Errors.badRequest('invalid_code', 'That code is not valid');
-      await tx.collection('platform_admins').updateOne({ id: a.adminId }, { $set: { mfa_enabled: true } });
+      await tx.collection('platform_admins').updateOne({ id: a.adminId }, { $set: { mfa_enabled: true, two_step_login: true } });
       await tx.collection('platform_sessions').updateOne({ id: a.sessionId }, { $set: { revoked_at: new Date() } });
       await this.audit.record(tx, { tenantId: null, action: 'platform.mfa_enabled', resourceType: 'platform_admin', resourceId: a.adminId });
       return this.issue(tx, { id: a.adminId, role: admin.role }, true);
     });
+  }
+
+  /** Turns two-step sign-in off again for the signed-in admin; needs their password. Other sessions stay signed in. */
+  async mfaDisable(password: string) {
+    const a = requestContext.platformActor();
+    const admin = await this.db.platform((tx) => tx.collection<AdminRow>('platform_admins').findOne({ id: a.adminId }));
+    if (!admin) throw Errors.unauthorized();
+    if (admin.locked_until && admin.locked_until > new Date()) throw Errors.lockedOut(admin.locked_until);
+    if (!(await verifyPassword(admin.password_hash, password))) {
+      await this.failed(admin.id);
+      throw Errors.badRequest('wrong_password', 'That password is not correct. Two-step sign-in is still on.');
+    }
+    await this.db.platform(async (tx) => {
+      await tx.collection('platform_admins').updateOne({ id: a.adminId }, { $set: { mfa_enabled: false, two_step_login: false, mfa_secret_enc: null, failed_login_count: 0 } });
+      await this.audit.record(tx, { tenantId: null, action: 'platform.mfa_disabled', resourceType: 'platform_admin', resourceId: a.adminId });
+    });
+    return { twoStepLogin: false };
   }
 
   /**

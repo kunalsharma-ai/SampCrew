@@ -13,11 +13,14 @@
  *   pnpm db:admin enable --email ops@sampledge.com
  *   pnpm db:admin only --email hr@example.com [--name "Full Name"]          (preview: who would be switched off)
  *   pnpm db:admin only --email hr@example.com [--name "Full Name"] --yes    (make it the only admin who can sign in)
+ *   pnpm db:admin fresh-start                                                 (preview: what a completely fresh start removes)
+ *   pnpm db:admin fresh-start --yes                                           (remove every console admin; the Console shows the setup page)
+ *   pnpm db:admin fresh-start --email you@example.com [--name "Full Name"] --yes  (remove every console admin, then create you)
  *
  * In production (infra/deploy):  docker compose run --rm migrate /app/infra/deploy/scripts/admin.sh <command> ...
  *
  * create and reset-password print a one-time temporary password (or take CREW_ADMIN_PASSWORD from the environment);
- * the admin must choose their own at the next sign-in and set up two-step verification if it is not on. Every change
+ * the admin must choose their own at the next sign-in. Two-step sign-in is optional (Console > Settings). Every change
  * signs the admin out everywhere and is written to the platform audit trail as done by "recovery command". The last
  * active Super admin cannot be disabled or demoted. MONGODB_URL must reach the SampCrew database.
  */
@@ -29,7 +32,7 @@ import type { ClientSession, Db, MongoClient } from 'mongodb';
 import { appendAuditEvent, linkAuditChain, Table } from '../src/mongo';
 import { connect } from './env';
 
-const COMMANDS = ['list', 'create', 'reset-password', 'reset-mfa', 'unlock', 'set-role', 'disable', 'enable', 'only'] as const;
+const COMMANDS = ['list', 'create', 'reset-password', 'reset-mfa', 'unlock', 'set-role', 'disable', 'enable', 'only', 'fresh-start'] as const;
 /** Flags that take no value. */
 const SWITCHES = new Set(['yes']);
 type Command = (typeof COMMANDS)[number];
@@ -111,12 +114,17 @@ export async function run(argv: string[], ctx: { client: MongoClient; db: Db; pr
     for (const a of rows) {
       const flagsText = [
         a.status === 'disabled' && 'DISABLED',
-        !a.mfa_enabled && 'no two-step verification',
+        a.two_step_login === true && 'two-step sign-in on',
         a.must_change_password && 'temporary password',
         a.locked_until && a.locked_until > new Date() && 'LOCKED',
       ].filter(Boolean).join(', ');
       print(`${a.email.padEnd(36)} ${a.role.padEnd(12)} ${a.full_name}${flagsText ? `  [${flagsText}]` : ''}  last sign-in: ${a.last_login_at?.toISOString() ?? 'never'}`);
     }
+    return;
+  }
+
+  if (command === 'fresh-start') {
+    await freshStart(flags, ctx);
     return;
   }
 
@@ -156,7 +164,7 @@ export async function run(argv: string[], ctx: { client: MongoClient; db: Db; pr
         if (flags.yes !== 'true') {
           printed.push(
             existing
-              ? `${address} would get a new temporary password (must be replaced at the next sign-in), the Super admin role and active status. Two-step verification is kept.`
+              ? `${address} would get a new temporary password (must be replaced at the next sign-in), the Super admin role and active status. Two-step sign-in, if on, is kept.`
               : `${address} would be created as a Super admin with a temporary password (must be replaced at the next sign-in).`,
             others.length ? `These ${others.length} console admin(s) would be disabled and signed out:` : 'No other console admin is active, nobody would be disabled.',
             ...others.map((o) => `  ${o.email} (${o.role})`),
@@ -190,7 +198,7 @@ export async function run(argv: string[], ctx: { client: MongoClient; db: Db; pr
           `${address} is now the only console admin who can sign in (Super admin).`,
           others.length ? `Disabled and signed out: ${others.map((o) => o.email).join(', ')}. Bring one back with: enable --email <address>` : 'No other console admin was active.',
           ...passwordLines(pw),
-          existing?.mfa_enabled ? 'Two-step verification is kept: use the same authenticator app.' : 'Two-step verification is set up at the first sign-in (scan the QR code with an authenticator app).',
+          existing?.two_step_login === true ? 'Two-step sign-in is kept: use the same authenticator app.' : 'No authenticator code is asked for. Two-step sign-in can be turned on later in Console > Settings.',
         );
         return;
       }
@@ -205,10 +213,10 @@ export async function run(argv: string[], ctx: { client: MongoClient; db: Db; pr
         await audit('platform.admin_password_reset', target.id, {});
         printed.push(`Password reset for ${address}. They were signed out everywhere.`, ...passwordLines(pw));
       } else if (command === 'reset-mfa') {
-        await admins.updateOne({ id: target.id }, { $set: { mfa_enabled: false, mfa_secret_enc: null, failed_login_count: 0, locked_until: null } });
+        await admins.updateOne({ id: target.id }, { $set: { mfa_enabled: false, two_step_login: false, mfa_secret_enc: null, failed_login_count: 0, locked_until: null } });
         await signOut(db, session, target.id);
         await audit('platform.admin_mfa_reset', target.id, {});
-        printed.push(`Two-step verification removed for ${address}. They set it up again at their next sign-in.`);
+        printed.push(`Two-step sign-in removed for ${address}. They sign in with email and password, and can turn it on again in Console > Settings.`);
       } else if (command === 'unlock') {
         await admins.updateOne({ id: target.id }, { $set: { failed_login_count: 0, locked_until: null } });
         await audit('platform.admin_unlocked', target.id, {});
@@ -248,6 +256,69 @@ export async function run(argv: string[], ctx: { client: MongoClient; db: Db; pr
   for (const line of printed) print(line);
 }
 
+/**
+ * A completely fresh Console start (Kunal, 21 December 2026): removes every Console admin with their sessions, unread
+ * marks and password-reset links, and the old setup code, so nobody who could sign in before can sign in now. Without
+ * --email the Console shows the first-run setup page (setup code in the API log). With --email that address is
+ * created at once as the only Super admin with a temporary password it replaces at the first sign-in. Companies,
+ * workspaces, Console settings and keys, and the audit trail are kept. Without --yes it only prints what it would do.
+ */
+async function freshStart(flags: Record<string, string>, ctx: { client: MongoClient; db: Db; print: (line: string) => void }) {
+  const { client, db, print } = ctx;
+  const address = flags.email ? email(flags) : null;
+  const label = operator();
+  const admins = await db.collection<AdminDoc>('platform_admins').find({}, { sort: { email: 1 } }).toArray();
+  // Every console session goes, whoever it belonged to; only open ones are worth counting.
+  const sessions = await db.collection('platform_sessions').countDocuments({ revoked_at: null, expires_at: { $gt: new Date() } });
+  const resets = await db.collection('password_resets').countDocuments({ account_kind: 'platform_admin' });
+  if (flags.yes !== 'true') {
+    print(admins.length ? `These ${admins.length} console admin(s) would be removed for good (they can no longer sign in):` : 'There are no console admins to remove.');
+    for (const a of admins) print(`  ${a.email} (${a.role}${a.status === 'disabled' ? ', disabled' : ''})`);
+    print(`Also removed: ${sessions} open console session(s) (everyone is signed out), ${resets} console password-reset link(s), unread marks, the old setup code.`);
+    print('Kept: every company and workspace, their people and data, Console settings and keys, and the audit trail.');
+    print(address
+      ? `Then ${address} would be created as the only Super admin with a temporary password, replaced at the first sign-in.`
+      : 'Then the Console shows the setup page: create your own Super admin there with the setup code from the API log.');
+    print('Nothing was changed. Run the same command again with --yes to do it.');
+    return;
+  }
+  const pw = address ? chosenPassword() : null;
+  const passwordHash = pw ? await hashPassword(pw.value) : null;
+  const session = client.startSession();
+  try {
+    await session.withTransaction(async () => {
+      await db.collection('platform_sessions').deleteMany({}, { session });
+      await db.collection('platform_notification_reads').deleteMany({}, { session });
+      await db.collection('password_resets').deleteMany({ account_kind: 'platform_admin' }, { session });
+      await db.collection('instance_secrets').deleteMany({ key: 'setup_code' }, { session });
+      await db.collection('platform_admins').deleteMany({}, { session });
+      await appendAuditEvent(db, session, {
+        tenant_id: null, actor_type: 'system', actor_id: null, actor_label: label, action: 'platform.admins_fresh_start', resource_type: 'platform_admin', resource_id: null,
+        changes: { removed: admins.map((a) => a.email), created: address }, metadata: { via: 'recovery_command' }, ip: null, user_agent: null, request_id: null,
+      });
+      if (address) {
+        const row = await new Table<AdminDoc>(db, 'platform_admins', session, { scope: null }).insert({
+          email: address, full_name: flags.name?.trim() || address.split('@')[0]!, role: 'super_admin', password_hash: passwordHash!, must_change_password: true,
+        });
+        await appendAuditEvent(db, session, {
+          tenant_id: null, actor_type: 'system', actor_id: null, actor_label: label, action: 'platform.admin_created', resource_type: 'platform_admin', resource_id: row.id,
+          changes: { email: address, role: 'super_admin' }, metadata: { via: 'recovery_command' }, ip: null, user_agent: null, request_id: null,
+        });
+      }
+    });
+  } finally {
+    await session.endSession();
+  }
+  await linkAuditChain(client, db, null);
+  print(admins.length ? `Removed ${admins.length} console admin(s): ${admins.map((a) => a.email).join(', ')}. Everyone was signed out.` : 'There were no console admins.');
+  if (address) {
+    for (const line of [`${address} is now the only console admin (Super admin).`, ...passwordLines(pw!)]) print(line);
+    print('Sign in at the Console with that email. No authenticator code is asked for; turn two-step sign-in on later in Console > Settings if you want it.');
+  } else {
+    print('Open the Console: it shows the setup page. The new setup code is printed in the API log (docker compose logs api | grep "not set up") as soon as the page is opened.');
+  }
+}
+
 function passwordLines(pw: { value: string; generated: boolean }): string[] {
   return pw.generated
     ? [`Temporary password (shown once, share it over a secure channel): ${pw.value}`, 'They must choose a new password at their next sign-in.']
@@ -261,7 +332,8 @@ async function signOut(db: Db, session: ClientSession, adminId: string) {
 const USAGE = `Usage: pnpm db:admin <command> [--email <address>] [--name "<full name>"] [--role <role>] [--yes]
 Commands: ${COMMANDS.join(', ')}
 Roles: ${PLATFORM_ROLES.join(', ')} (create defaults to super_admin)
-only --email <address>: preview making that address the only console admin who can sign in; add --yes to do it`;
+only --email <address>: preview making that address the only console admin who can sign in; add --yes to do it
+fresh-start [--email <address>] [--name "<full name>"]: preview removing every console admin for a fresh start; add --yes to do it`;
 
 async function main() {
   const argv = process.argv.slice(2);

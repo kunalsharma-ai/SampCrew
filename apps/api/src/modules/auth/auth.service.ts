@@ -33,6 +33,8 @@ interface UserRow {
   password_hash: string | null;
   mfa_enabled: boolean;
   mfa_secret_enc: string | null;
+  /** Two-step sign-in the person turned on themselves in Settings > Security (off by default, Kunal 21 December 2026). */
+  two_step_login?: boolean | null;
   status: string;
   locked_until: Date | null;
   must_change_password: boolean;
@@ -106,7 +108,12 @@ export class AuthService {
     }
     await this.db.platform((tx) => tx.collection('users').updateOne({ id: user.id }, { $set: { failed_login_count: 0, locked_until: null } }));
 
-    // The authenticator is retired (Kunal, 30 November 2026): email and password are the whole sign-in, at every level.
+    // Email and password are the whole sign-in unless the person turned on two-step sign-in in Settings > Security
+    // (Kunal, 21 December 2026: never required at the start, an option to add later). Old enrolments from before
+    // 30 November 2026 (mfa_enabled without two_step_login) are not asked for.
+    if (user.two_step_login === true && user.mfa_secret_enc) {
+      return { status: 'mfa_required', mfaToken: await this.tokens.signStep({ sub: user.id, purpose: 'mfa', tenantSlug, mfa: false, client, remember }) };
+    }
     return this.afterPrimaryAuth(user.id, tenantSlug, true, client, remember);
   }
 
@@ -115,7 +122,7 @@ export class AuthService {
       throw Errors.unauthorized('The verification step expired. Sign in again.');
     });
     const user = await this.db.platform((tx) => tx.collection<UserRow>('users').findOne({ id: step.sub }));
-    if (!user?.mfa_secret_enc || !user.mfa_enabled) throw Errors.unauthorized();
+    if (!user?.mfa_secret_enc || user.two_step_login !== true) throw Errors.unauthorized();
     if (user.locked_until && user.locked_until > new Date()) throw Errors.lockedOut(user.locked_until);
     if (!verifyTotp(decryptField(user.mfa_secret_enc, this.config.fieldKeys), code)) {
       await this.recordFailedLogin(user.id);
@@ -445,7 +452,7 @@ export class AuthService {
     return {
       // Someone with an employee record is greeted by that record's name, so a name HR corrects on the profile shows on
       // Home, in the top bar and on the phone at once (the login keeps the name it was created with).
-      user: { id: data.user!.id, email: data.user!.email, fullName: (data.employee?.first_name ? displayName(data.employee as never) : '') || data.user!.full_name, mfaEnabled: data.user!.mfa_enabled },
+      user: { id: data.user!.id, email: data.user!.email, fullName: (data.employee?.first_name ? displayName(data.employee as never) : '') || data.user!.full_name, mfaEnabled: data.user!.two_step_login === true },
       tenant: { id: data.tenant!.id, name: data.tenant!.name, slug: data.tenant!.slug, isDemo: data.tenant!.is_demo, status: data.tenant!.status, timezone: data.tenant!.timezone, currency: data.tenant!.currency, locale: data.tenant!.locale, setupCompletedAt: data.tenant!.setup_completed_at?.toISOString() ?? null, locationTracking: data.locationTracking },
       membership: { id: data.membership!.id, status: data.membership!.status, roles: data.roles },
       permissions: effectivePermissions(data.subject),
@@ -545,7 +552,7 @@ export class AuthService {
     const actor = requestContext.tenantActor();
     return this.db.platform(async (tx) => {
       const user = await tx.collection('users').findOne({ id: actor.userId });
-      if (user!.mfa_enabled) throw Errors.conflict('mfa_already_enabled', 'Multi-factor authentication is already on');
+      if (user!.two_step_login === true) throw Errors.conflict('mfa_already_enabled', 'Two-step sign-in is already on');
       const secret = generateMfaSecret();
       await tx.collection('users').updateOne({ id: actor.userId }, { $set: { mfa_secret_enc: encryptField(secret, this.config.fieldKeys) } });
       return { secret, otpauthUri: mfaUri(user!.email, secret) };
@@ -559,11 +566,22 @@ export class AuthService {
       const user = await tx.collection('users').findOne({ id: actor.userId });
       if (!user?.mfa_secret_enc) throw Errors.badRequest('mfa_not_started', 'Start MFA setup first');
       if (!verifyTotp(decryptField(user.mfa_secret_enc, this.config.fieldKeys), code)) throw Errors.badRequest('invalid_code', 'That code is not valid');
-      await tx.collection('users').updateOne({ id: actor.userId }, { $set: { mfa_enabled: true } });
+      await tx.collection('users').updateOne({ id: actor.userId }, { $set: { mfa_enabled: true, two_step_login: true } });
       await tx.collection('sessions').updateOne({ id: actor.sessionId }, { $set: { revoked_at: new Date(), revoked_reason: 'mfa_upgraded' } });
       await this.audit.record(tx, { tenantId: actor.tenantId, action: 'auth.mfa_enabled', resourceType: 'user', resourceId: actor.userId });
       return this.issueSession(tx, { userId: actor.userId, tenantId: actor.tenantId, membershipId: actor.membershipId, mfa: true, client: actor.client ?? 'web' });
     });
+  }
+
+  /** Turns two-step sign-in off again; needs the person's own password. They stay signed in. */
+  async mfaDisable(password: string): Promise<{ twoStepLogin: false }> {
+    const actor = requestContext.tenantActor();
+    await this.checkOwnPassword(password, { what: 'two-step', failedAction: 'auth.mfa_disable_failed', nothing: 'Two-step sign-in is still on.' });
+    await this.db.platform(async (tx) => {
+      await tx.collection('users').updateOne({ id: actor.userId }, { $set: { mfa_enabled: false, two_step_login: false, mfa_secret_enc: null } });
+      await this.audit.record(tx, { tenantId: actor.tenantId, action: 'auth.mfa_disabled', resourceType: 'user', resourceId: actor.userId });
+    });
+    return { twoStepLogin: false };
   }
 
   /**

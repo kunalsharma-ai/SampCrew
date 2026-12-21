@@ -7951,6 +7951,8 @@ export const TABLES: Record<string, TableSpec> = {
       locked_until: {"type": "timestamp"},
       mfa_enabled: {"default": false, "required": true, "type": "bool"},
       mfa_secret_enc: {"type": "string"},
+      // Two-step sign-in the admin turned on in Console > Settings (optional, off by default; added by 0660).
+      two_step_login: {"default": false, "type": "bool"},
       // Set when another admin (or the recovery command) gave a temporary password: the console asks for a new one.
       must_change_password: {"default": false, "required": true, "type": "bool"},
       password_hash: {"required": true, "type": "string"},
@@ -9692,7 +9694,7 @@ export const TABLES: Record<string, TableSpec> = {
   users: {
     // Reached from a workspace only through TenantTx.users(), which limits it to members and hides secrets.
     access: "users", grants: ["select"],
-    tenantColumns: { select: ["created_at", "email", "full_name", "id", "last_login_at", "mfa_enabled", "status"], update: [] }, touch: true,
+    tenantColumns: { select: ["created_at", "email", "full_name", "id", "last_login_at", "mfa_enabled", "status", "two_step_login"], update: [] }, touch: true,
     columns: {
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       email: {"required": true, "type": "citext"},
@@ -9704,6 +9706,8 @@ export const TABLES: Record<string, TableSpec> = {
       locked_until: {"type": "timestamp"},
       mfa_enabled: {"default": false, "required": true, "type": "bool"},
       mfa_secret_enc: {"type": "string"},
+      // Two-step sign-in the person turned on in Settings > Security (optional, off by default; added by 0660).
+      two_step_login: {"default": false, "type": "bool"},
       must_change_password: {"default": false, "required": true, "type": "bool"},
       password_hash: {"type": "string"},
       status: {"default": "active", "enum": ["active", "locked", "disabled"], "required": true, "type": "string"},

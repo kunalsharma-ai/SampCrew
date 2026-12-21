@@ -37,8 +37,10 @@ const watch = (p) => {
   const admin = await (await browser.newContext({ viewport: { width: 1360, height: 900 } })).newPage();
   watch(admin);
 
-  // Sign in; a fresh admin is sent to mandatory MFA enrolment and cannot reach any console page first.
+  // Sign in with email and password only (Remember me and Forgot password are on the page).
   await admin.goto(`${CONSOLE}/login`);
+  await admin.getByTestId('remember-me-box').waitFor();
+  await admin.getByTestId('forgot-password-link').waitFor();
   await admin.fill('input[name=email]', ADMIN_EMAIL);
   await admin.fill('input[name=password]', ADMIN_PASSWORD);
   await admin.click('button[type=submit]');
@@ -65,6 +67,12 @@ const watch = (p) => {
   ok('Console bell shows new system alerts, marks the menu tabs, and Mark all seen sticks');
   await shot(admin, 'console-overview');
   ok('MFA enrolled, the command center loads with alerts and activity and no employee details');
+
+  // Two-step sign-in is an option (Kunal, 21 December 2026): off by default, switched on in Console > Settings.
+  await admin.goto(`${CONSOLE}/settings`);
+  await admin.getByTestId('two-step-card').waitFor();
+  if ((await admin.getByTestId('two-step-switch').getAttribute('aria-checked')) !== 'false') throw new Error('two-step sign-in should be off by default');
+  ok('Console > Settings offers two-step sign-in as an option, off by default');
 
   for (const path of ['/tenants', '/clients', '/clients/new', '/notifications', '/notifications?tab=preferences', '/reports', '/plans', '/billing?tab=refunds', '/statutory-packs', '/integrations', '/health', '/audit', '/security', '/roles', '/settings', '/admins']) {
     const r = await admin.goto(CONSOLE + path);

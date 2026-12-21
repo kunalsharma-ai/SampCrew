@@ -20,11 +20,11 @@ function newCode(): string {
  * First-run setup of a new installation, so the first SAMPLEDGE Super admin needs no password in the server's
  * settings file. While no Console admin exists, the API keeps a one-time setup code in the database (instance_secrets,
  * encrypted) and prints it in its log on every start. Whoever runs the server reads it there, opens the Console, which
- * shows the setup page instead of sign-in, and creates the first Super admin with it; two-step verification is then
- * set up at the first sign-in like for every admin. The code is deleted at once and the page is gone for good.
+ * shows the setup page instead of sign-in, and creates the first Super admin with it. The code is deleted at once and the page is gone for good.
  *
  * The code is 15 random characters (75 bits) and the endpoint allows 5 tries a minute, so it cannot be guessed; the
- * Console is also only reachable from the addresses in CONSOLE_ALLOWED_IPS. (CREW_BOOTSTRAP_ADMIN_EMAIL/_PASSWORD
+ * Console is also only reachable from the addresses in CONSOLE_ALLOWED_IPS. Two-step sign-in is optional and is
+ * turned on later in Console > Settings (Kunal, 21 December 2026). (CREW_BOOTSTRAP_ADMIN_EMAIL/_PASSWORD
  * still work for automated installs and tests: `pnpm db:seed` creates that admin before anyone opens the Console.)
  */
 @Injectable()
@@ -40,12 +40,24 @@ export class FirstRunService implements OnApplicationBootstrap {
   async onApplicationBootstrap() {
     const code = await this.setupCode();
     if (code) {
+      this.printed.add(code);
       this.log.warn(`SampCrew is not set up yet. Open the Super Admin Console and create the first Super admin with this one-time setup code: ${code}`);
     }
   }
 
+  /** Setup codes already printed by this API process, so a fresh start without a restart prints the new one once. */
+  private readonly printed = new Set<string>();
+
   async status(): Promise<{ needsFirstAdmin: boolean }> {
-    return { needsFirstAdmin: !(await this.hasAdmin()) };
+    if (await this.hasAdmin()) return { needsFirstAdmin: false };
+    // Every Console admin was removed while the API kept running (recovery command `fresh-start`): make the new
+    // setup code now and print it, so the setup page works without restarting the API.
+    const code = await this.setupCode().catch(() => null);
+    if (code && !this.printed.has(code)) {
+      this.printed.add(code);
+      this.log.warn(`SampCrew is not set up yet. Open the Super Admin Console and create the first Super admin with this one-time setup code: ${code}`);
+    }
+    return { needsFirstAdmin: true };
   }
 
   /** The setup code while no admin exists (creating it the first time), else null. */

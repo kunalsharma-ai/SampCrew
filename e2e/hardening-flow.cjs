@@ -29,7 +29,6 @@ const http = require('node:http');
 const path = require('node:path');
 const { chromium } = require('playwright');
 require('./delete-password.cjs');
-const { authenticator } = require('otplib');
 const samlStub = require('./saml-stub.cjs');
 
 const BASE = process.env.WEB_URL ?? 'http://localhost:3000';
@@ -128,8 +127,8 @@ const post = (url, body) => fetch(url, { method: 'POST', body: JSON.stringify(bo
     // 1. Enterprise plan, then the owner connects a SAML provider.
     const login = await api(null, 'POST', '/platform/auth/login', { email: ADMIN_EMAIL, password: ADMIN_PASSWORD });
     expect(login.body?.status === 'ok', `console admin signs in (${login.status})`);
-    const setup = await api(login.body.accessToken, 'POST', '/platform/auth/mfa/setup');
-    const staff = (await api(login.body.accessToken, 'POST', '/platform/auth/mfa/enable', { code: authenticator.generate(setup.body.secret) })).body.accessToken;
+    // Two-step sign-in is optional (21 December 2026): the password session is enough.
+    const staff = login.body.accessToken;
     const tenants = await api(staff, 'GET', '/platform/tenants');
     const demo = (Array.isArray(tenants.body) ? tenants.body : tenants.body.items).find((t) => t.slug === 'demo-northwind');
     expect((await api(staff, 'PUT', `/platform/tenants/${demo.id}/subscription`, { planKey: 'enterprise' })).status === 200, 'plan change');

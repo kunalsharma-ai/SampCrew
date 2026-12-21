@@ -1,9 +1,9 @@
 'use client';
-import { Alert, Badge, Button, Card, CardBody, CardHeader, Field, Input, PasswordInput } from '@crew/ui';
-import { Laptop, ShieldCheck, Smartphone } from 'lucide-react';
+import { Alert, Badge, Button, Card, CardBody, CardHeader, Field, PasswordInput, TwoStepSignIn } from '@crew/ui';
+import { Laptop, Smartphone } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
-import { changePasswordAction, revokeSessionAction } from '../actions';
+import { changePasswordAction, mfaDisableAction, mfaEnableAction, mfaSetupAction, revokeSessionAction } from '../actions';
 
 export function SecurityView({ mfaEnabled, sessionMfa, sessions }: { mfaEnabled: boolean; sessionMfa: boolean; sessions: { id: string; client: string; ip: string | null; userAgent: string | null; createdAt: string; current: boolean }[] }) {
   const router = useRouter();
@@ -37,6 +37,9 @@ export function SecurityView({ mfaEnabled, sessionMfa, sessions }: { mfaEnabled:
           </form>
         </CardBody>
       </Card>
+
+      {/* Optional at every level (Kunal, 21 December 2026): off until the person turns it on here. */}
+      <TwoStepSignIn enabled={mfaEnabled} setup={mfaSetupAction} enable={mfaEnableAction} disable={mfaDisableAction} onChanged={() => router.refresh()} where="SampCrew (web and phone app)" />
 
       <Card className="lg:col-span-2">
         <CardHeader title="Where you're signed in" description="Sessions in this workspace. Sign out any you don't recognise." />

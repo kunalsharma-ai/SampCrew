@@ -26,7 +26,6 @@
 const { readFileSync } = require('node:fs');
 const { chromium } = require('playwright');
 require('./delete-password.cjs');
-const { authenticator } = require('otplib');
 const stub = require('./oidc-stub.cjs');
 
 const BASE = process.env.WEB_URL ?? 'http://localhost:3000';
@@ -109,12 +108,10 @@ const tamper = (idp, t) => fetch(`${idp.issuer}/__tamper`, { method: 'POST', bod
   const b = await chromium.launch();
   let current;
   try {
-    // 1. Enterprise plan, set by SAMPLEDGE staff in the console (the console admin must enrol MFA first).
+    // 1. Enterprise plan, set by SAMPLEDGE staff in the console (two-step sign-in is optional: none needed).
     const login = await api(null, 'POST', '/platform/auth/login', { email: ADMIN_EMAIL, password: ADMIN_PASSWORD });
     expect(login.body?.status === 'ok', `console admin signs in (${login.status} ${JSON.stringify(login.body)})`);
-    const setup = await api(login.body.accessToken, 'POST', '/platform/auth/mfa/setup');
-    const enabled = await api(login.body.accessToken, 'POST', '/platform/auth/mfa/enable', { code: authenticator.generate(setup.body.secret) });
-    const staff = enabled.body.accessToken;
+    const staff = login.body.accessToken;
     const tenants = await api(staff, 'GET', '/platform/tenants');
     const demo = (Array.isArray(tenants.body) ? tenants.body : tenants.body.items).find((t) => t.slug === 'demo-northwind');
     const plan = await api(staff, 'PUT', `/platform/tenants/${demo.id}/subscription`, { planKey: 'enterprise' });

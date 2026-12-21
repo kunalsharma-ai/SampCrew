@@ -18,6 +18,13 @@ export async function mfaEnableAction(code: string) {
   return r.ok ? { ok: true as const } : r;
 }
 
+/** Turns two-step sign-in off again with the person's own password (Settings > Security). */
+export async function mfaDisableAction(password: string) {
+  const r = await act(() => api<{ twoStepLogin: false }>('/me/mfa/disable', { method: 'POST', body: { password } }));
+  revalidatePath('/settings/security');
+  return r;
+}
+
 /** Verifies the current session with an authenticator code, so actions that need MFA go through without signing out. */
 export async function mfaStepUpAction(code: string) {
   const r = await act(() => api<TokenPair>('/me/mfa/verify', { method: 'POST', body: { code } }));

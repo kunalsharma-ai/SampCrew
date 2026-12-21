@@ -74,7 +74,7 @@ export class TenantControlService {
         active: joined.filter((m) => m.status === 'active').length,
         invited: joined.filter((m) => m.status === 'invited').length,
         suspended: joined.filter((m) => m.status === 'suspended').length,
-        withMfa: joined.filter((m) => users.get(m.user_id)!.mfa_enabled).length,
+        withMfa: joined.filter((m) => users.get(m.user_id)!.two_step_login === true).length,
         signedIn30d: joined.filter((m) => ((users.get(m.user_id)!.last_login_at as Date | null)?.getTime() ?? 0) > monthAgo).length,
       };
       const rows = (q.status ? joined.filter((m) => m.status === q.status) : joined).sort((a, b) =>
@@ -102,7 +102,7 @@ export class TenantControlService {
         return {
           membershipId: m.id, userId: u.id, fullName: u.full_name, email: u.email, status: m.status, accountStatus: u.status,
           roles: assignments.filter((a) => a.membership_id === m.id).map((a) => roleNames.get(a.role_id)).filter((n): n is string => !!n).sort(cmp),
-          blockedFeatures: access.get(m.id) ?? [], mfaEnabled: !!u.mfa_enabled, lastLoginAt: u.last_login_at ?? null,
+          blockedFeatures: access.get(m.id) ?? [], mfaEnabled: u.two_step_login === true, lastLoginAt: u.last_login_at ?? null,
           mustChangePassword: !!u.must_change_password, lockedUntil: u.locked_until && u.locked_until > now ? u.locked_until : null,
           invitedAt: sent.length ? new Date(Math.max(...sent)) : null, joinedAt: m.joined_at ?? null,
           liveSessions: { web: mine.filter((x) => x.client === 'web').length, mobile: mine.filter((x) => x.client === 'mobile').length },
@@ -125,7 +125,7 @@ export class TenantControlService {
       const memberships = tx.collection<{ id: string; user_id: string; status: string }>('memberships');
       if (!(await memberships.lock({ id: membershipId, tenant_id: tenantId }))) throw Errors.notFound('Member');
       const mem = (await memberships.findOne({ id: membershipId, tenant_id: tenantId }))!;
-      const users = tx.collection<{ status: string; mfa_enabled: boolean; locked_until: Date | null }>('users');
+      const users = tx.collection<{ status: string; mfa_enabled: boolean; two_step_login?: boolean | null; locked_until: Date | null }>('users');
       const user = await tx.collection<{ email: string; full_name: string }>('users').findOne({ id: mem.user_id });
       if (!user) throw Errors.notFound('Member');
       const ownerRoles = await tx.collection('roles').distinct<string>('id', { tenant_id: tenantId, key: 'super_workspace', is_system: true });
@@ -152,9 +152,9 @@ export class TenantControlService {
           break;
         case 'reset_mfa': {
           const u = await users.findOne({ id: m.user_id });
-          if (!u?.mfa_enabled) throw Errors.badRequest('mfa_not_enabled', 'This person has not set up two-step verification.');
+          if (!u?.mfa_enabled && !u?.two_step_login) throw Errors.badRequest('mfa_not_enabled', 'This person has not set up two-step verification.');
           // The authenticator belongs to the account, which can be in several workspaces, so every session ends.
-          await users.updateOne({ id: m.user_id }, { $set: { mfa_enabled: false, mfa_secret_enc: null } });
+          await users.updateOne({ id: m.user_id }, { $set: { mfa_enabled: false, two_step_login: false, mfa_secret_enc: null } });
           detail = { sessionsEnded: await this.endSessions(tx, m.user_id, null, 'mfa_reset_by_sampledge') };
           break;
         }
