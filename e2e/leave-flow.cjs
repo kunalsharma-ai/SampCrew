@@ -56,13 +56,20 @@ async function signIn(b, email) {
 
 const iso = (d) => d.toISOString().slice(0, 10);
 const plus = (day, n) => iso(new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400000));
-/** A Tuesday at least ten days away in the current year, so the day after and the Thursday are working days too. */
+/**
+ * A Tuesday at least ten days away in the current year, so the day after and the Thursday are working days too. In
+ * the last days of December it takes the nearest Tuesday at least two days away that is still this year.
+ */
 function leaveDay() {
-  const d = new Date();
-  d.setUTCDate(d.getUTCDate() + 10);
-  while (d.getUTCDay() !== 2) d.setUTCDate(d.getUTCDate() + 1);
-  if (d.getUTCFullYear() !== new Date().getUTCFullYear()) throw new Error('Run this test before mid December (leave must fall in the current year)');
-  return iso(d);
+  const year = new Date().getUTCFullYear();
+  for (const ahead of [10, 2]) {
+    const d = new Date();
+    d.setUTCDate(d.getUTCDate() + ahead);
+    while (d.getUTCDay() !== 2) d.setUTCDate(d.getUTCDate() + 1);
+    // The Thursday after must still be this year (the flow books it too).
+    if (new Date(d.getTime() + 2 * 86400000).getUTCFullYear() === year) return iso(d);
+  }
+  throw new Error('No Tuesday left this year with the Thursday after it (run this test before 27 December)');
 }
 const dialogOf = (p) => p.locator('dialog[open]');
 
