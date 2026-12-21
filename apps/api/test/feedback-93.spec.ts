@@ -271,7 +271,12 @@ describe('Issue #93 schedule rules', () => {
     expect(scheduleFor([weeklyAll], asha, '2026-12-03')).toBeNull();
     const older = rule({ id: 'old', created_at: '2026-10-01T00:00:00Z' });
     const newer = rule({ id: 'new', day_type: 'wfh', created_at: '2026-11-20T00:00:00Z' });
-    expect(scheduleFor([newer, older], asha, '2026-12-10')?.id).toBe('new');
+    // Issue #191: Holiday / weekly off > WFH, whichever is newer (WFH is how a working day is worked).
+    expect(scheduleFor([newer, older], asha, '2026-12-10')?.id).toBe('old');
+    const newerOff = rule({ id: 'off', day_type: 'weekly_off', created_at: '2026-11-25T00:00:00Z' });
+    const work = rule({ id: 'work', day_type: 'working', created_at: '2026-10-01T00:00:00Z' });
+    expect(scheduleFor([newer, newerOff], asha, '2026-12-10')?.id).toBe('off');
+    expect(scheduleFor([newer, work], asha, '2026-12-10')?.id).toBe('new');
   });
 
   it("limits an HR Workspace's entry to its people", () => {

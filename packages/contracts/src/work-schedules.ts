@@ -176,6 +176,11 @@ export interface ScheduleRule {
   employee_ids: string[];
   hr_workspace_ids: string[] | null;
   created_at: Date | string;
+  /**
+   * Set by scheduleFor on a work from home entry when a special working day entry covers the date as well, so the day
+   * is worked (from home) even though the calendar has it off.
+   */
+  on_working_day?: boolean;
 }
 
 const weekdayOf = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay();
@@ -195,16 +200,36 @@ export function scheduleOn(rule: Pick<ScheduleRule, 'pattern' | 'start_date' | '
 const rank = (r: ScheduleRule) => (r.applies_to === 'selected' ? 2 : 0) + (r.pattern === 'dates' ? 1 : 0);
 const time = (r: ScheduleRule) => (r.created_at instanceof Date ? r.created_at.getTime() : Date.parse(r.created_at));
 
-/** The entry that decides this person's day, or null when none applies (most specific, then newest). */
+/**
+ * The entry that decides this person's day, or null when none applies (most specific, then newest).
+ *
+ * Issue #191 (21 December 2026): Holiday / weekly off / approved leave > work from home > office. Work from home is how
+ * a working day is worked, never whether it is worked: a holiday or weekly off entry wins over any WFH entry, and a WFH
+ * entry is returned only for a day that is not taken off by an entry. On a day the calendar has off, a WFH entry alone
+ * keeps the day off (callers check scheduleMakesWorking); with a special working day entry as well, the day is worked
+ * from home (on_working_day). Approved leave is applied by the attendance engine after this, so it wins over WFH too.
+ */
 export function scheduleFor(rules: readonly ScheduleRule[], person: { id: string; hrWorkspaceId: string | null }, date: string): ScheduleRule | null {
-  let best: ScheduleRule | null = null;
+  let other: ScheduleRule | null = null;
+  let home: ScheduleRule | null = null;
+  const better = (r: ScheduleRule, best: ScheduleRule | null) => !best || rank(r) > rank(best) || (rank(r) === rank(best) && time(r) > time(best));
   for (const r of rules) {
     // A company event never changes the day (it is shown, not scheduled).
     if (r.day_type === 'event' || !scheduleOn(r, date) || !scheduleCovers(r, person)) continue;
-    if (!best || rank(r) > rank(best) || (rank(r) === rank(best) && time(r) > time(best))) best = r;
+    if (r.day_type === 'wfh') { if (better(r, home)) home = r; } else if (better(r, other)) other = r;
   }
-  return best;
+  if (other && other.day_type !== 'working') return other;
+  if (home) return other ? { ...home, on_working_day: true } : home;
+  return other;
 }
+
+/** Whether the entry makes the day a working day: a special working day, or WFH on one (WFH alone changes nothing). */
+export function scheduleMakesWorking(rule: Pick<ScheduleRule, 'day_type' | 'on_working_day'> | null | undefined): boolean {
+  return !!rule && (rule.day_type === 'working' || (rule.day_type === 'wfh' && rule.on_working_day === true));
+}
+
+/** A WFH entry that only says how a day is worked (no special working day with it): the calendar decides the day. */
+export const wfhOnly = (rule: Pick<ScheduleRule, 'day_type' | 'on_working_day'> | null | undefined): boolean => !!rule && rule.day_type === 'wfh' && !rule.on_working_day;
 
 /**
  * A person's day from their base calendar (holiday calendar and weekly offs) and the schedule entries. Used by the
@@ -214,13 +239,14 @@ export function plannedDay(
   base: { dayType: 'working' | 'weekly_off' | 'holiday'; holidayName: string | null; fromCalendar: boolean },
   rule: ScheduleRule | null,
 ): Omit<ScheduleCalendarDay, 'date'> {
-  if (!rule || rule.day_type === 'event') {
+  // Issue #191: WFH alone on a holiday or weekly off leaves the day off.
+  if (!rule || rule.day_type === 'event' || (wfhOnly(rule) && base.dayType !== 'working')) {
     return {
       kind: base.dayType, source: base.dayType === 'holiday' ? 'calendar' : base.dayType === 'weekly_off' ? 'weekly' : 'none',
       label: base.holidayName, scheduleId: null, wfhAttendance: null, special: false,
     };
   }
-  const special = rule.day_type === 'working' && base.dayType !== 'working';
+  const special = scheduleMakesWorking(rule) && base.dayType !== 'working';
   return {
     kind: rule.day_type === 'working' ? 'working' : (rule.day_type as Exclude<ScheduleDayType, 'working' | 'event'>),
     source: 'schedule', label: rule.reason, scheduleId: rule.id,

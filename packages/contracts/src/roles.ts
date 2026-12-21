@@ -269,6 +269,8 @@ export const SYSTEM_ROLES: readonly RoleTemplate[] = [
       'org:read': 'tenant', 'users:read': 'tenant', 'employees:read': 'tenant', 'employees:export': 'tenant',
       'attendance:read': 'tenant', 'attendance:correct': 'tenant', 'attendance:approve': 'tenant', 'attendance:configure': 'tenant',
       'devices:manage': 'tenant', 'shifts:read': 'tenant', 'shifts:manage': 'tenant',
+      // Issue #191: work from home for one person and in bulk (an HR Workspace still needs its Workspace Permissions switch).
+      'attendance:wfh:manage': 'tenant', 'attendance:wfh:bulk': 'tenant',
     },
   },
   {

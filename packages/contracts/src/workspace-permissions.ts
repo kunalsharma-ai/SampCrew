@@ -120,6 +120,9 @@ const HR_CURATED: WorkspacePermissionCategory[] = [
       item('attendance.edit', 'Mark and edit attendance', 'Mark attendance and correct attendance records.', ['attendance:correct']),
       item('attendance.approve', 'Approve attendance corrections', 'Approve correction and overtime requests.', ['attendance:approve']),
       item('attendance.manage', 'Manage attendance records and settings', 'Attendance policies, geofences, locks and devices.', ['attendance:configure', 'devices:manage']),
+      // Issue #191: off until the Super Workspace gives it (the Super Workspace always has it).
+      item('attendance.wfh_manage', 'Assign work from home', 'Set the work from home days of one employee this HR Workspace looks after: recurring weekdays or a date range (Employees > a person > Work from home).', ['attendance:wfh:manage'], { default: false }),
+      item('attendance.wfh_bulk', 'Assign work from home in bulk', 'Set, replace or remove work from home for many employees at once, with a preview first (Employees > choose people > Work from home).', ['attendance:wfh:bulk'], { default: false }),
       ...attendanceFlags(HR_LEVEL_PERMISSIONS),
     ],
   },
@@ -451,6 +454,8 @@ export const WORKSPACE_PERMISSION_PATHS: Record<WorkspacePermissionLevel, Record
     'attendance.view_employees': 'Attendance › Employee Workspace attendance',
     'attendance.view_other_hr': 'Attendance › HR Workspace attendance',
     'attendance.org_totals': 'Attendance › Organisation totals',
+    'attendance.wfh_manage': 'Employees › an employee › Work from home',
+    'attendance.wfh_bulk': 'Employees › choose people › Work from home',
     'attendance.export': 'Attendance › Export',
     'attendance.export_own': 'Attendance › Export my attendance (Employee Workspace)',
     'assets.view': 'Assets › Inventory',

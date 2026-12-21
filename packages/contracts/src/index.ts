@@ -118,6 +118,7 @@ export * from './team-status';
 export * from './my-day-greeting';
 export * from './career-enquiry';
 export * from './work-schedules';
+export * from './wfh-assignments';
 export * from './holiday-calendar';
 export * from './attendance-calendar';
 export * from './integration-hub';
