@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, Post, Put, Query } from '@nestjs/common';
-import { companyFeatureInput, featureLabelInput, featureLockInput, flowQuery, flowSwitchInput, menuLabelsInput } from '@crew/contracts';
+import { companyFeatureInput, featureLabelInput, featureLockInput, flowQuery, flowSwitchInput, menuLabelsInput, personFlowQuery } from '@crew/contracts';
 import { z } from 'zod';
 import { PlatformRealm, RequirePermission } from '../../platform/authz/decorators';
 import { UuidPipe, ZodPipe } from '../../platform/http/zod';
@@ -27,6 +27,13 @@ export class FeatureFlowController {
   @Doc({ summary: 'Every setting a module or page passes on its way to a level, in order, with who owns it and where it is changed', query: flowQuery })
   trace(@Query(new ZodPipe(flowQuery)) q: z.infer<typeof flowQuery>) {
     return this.flow.trace(q.key ?? '', q.level ?? 'employee', q.hrWorkspaceId);
+  }
+
+  @Get('person')
+  @RequirePermission('hierarchy:read')
+  @Doc({ summary: 'Issue #190: one person\u2019s path to a module or page: the level settings as they meet them, what was set for them alone and what their access gives', query: personFlowQuery })
+  person(@Query(new ZodPipe(personFlowQuery)) q: z.infer<typeof personFlowQuery>) {
+    return this.flow.personTrace(q.employeeId, q.key);
   }
 
   @Post('switch')

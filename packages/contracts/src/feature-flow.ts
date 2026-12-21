@@ -39,6 +39,10 @@ export const FLOW_GATES = [
   { key: 'hr_employee', owner: 'hr', label: 'HR Workspace: switched off for employees', levels: ['employee'] },
   { key: 'super_permission', owner: 'super', label: 'Workspace Permissions', levels: ['hr', 'employee'] },
   { key: 'super_menu', owner: 'super', label: 'Menu management', levels: ['hr', 'employee'] },
+  // One person (issue #190): what was set for this person alone, and what their access gives them.
+  { key: 'person_sections', owner: 'super', label: 'This person: their sections', levels: ['employee'] },
+  { key: 'person_modules', owner: 'hr', label: 'This person: modules withheld', levels: ['hr', 'employee'] },
+  { key: 'person_permission', owner: 'super', label: 'This person: their access', levels: ['hr', 'employee'] },
 ] as const satisfies readonly { key: string; owner: FlowOwner; label: string; levels: readonly FlowLevel[] }[];
 export type FlowGateKey = (typeof FLOW_GATES)[number]['key'];
 export const flowGate = (key: FlowGateKey) => FLOW_GATES.find((g) => g.key === key)!;
@@ -99,6 +103,16 @@ export interface FeatureFlowTrace {
   fixable: boolean;
   gates: FlowGate[];
 }
+
+/**
+ * One person's path (issue #190): the level's gates as the person meets them (their own HR Workspace, their level),
+ * then what was set for them alone and what their access gives, and whether the page is in their menu at the end.
+ */
+export interface PersonFlowTrace extends FeatureFlowTrace {
+  person: { employeeId: string; name: string; level: FlowLevel; hrWorkspace: { id: string; name: string } | null };
+}
+
+export const personFlowQuery = z.object({ employeeId: z.uuid(), key: z.string().min(1).max(80) }).strict();
 
 /** Turn a module or page on or off for a level (and, for HR Workspace, one or every HR Workspace). */
 export const flowSwitchInput = z.object({

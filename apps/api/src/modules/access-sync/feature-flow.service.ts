@@ -17,7 +17,7 @@ import {
 import { AuditService } from '../../platform/audit/audit.service';
 import { requestContext } from '../../platform/context/request-context';
 import { MongoService as DatabaseService, type PlatformTx, type TenantTx } from '../../platform/database/mongo.service';
-import { flowRowsOf, loadFlowContext, nameOf, switchFlow, traceOf } from '../../platform/entitlements/feature-flow';
+import { flowRowsOf, loadFlowContext, nameOf, personTraceOf, switchFlow, traceOf } from '../../platform/entitlements/feature-flow';
 import { Errors } from '../../platform/http/errors';
 import { isSuperWorkspace } from '../communication/identity';
 
@@ -51,6 +51,15 @@ export class FeatureFlowService {
   trace(key: string, level: FlowSwitchInput['level'], hrWorkspaceId?: string | null) {
     this.known(key);
     return this.db.tenant(async (tx) => traceOf(await this.contextIn(tx, hrWorkspaceId ?? null), key, level));
+  }
+
+  /** Issue #190: one person's path to a module or page, with what was set for them alone (Super Workspace only). */
+  personTrace(employeeId: string, key: string) {
+    this.known(key);
+    return this.db.tenant(async (tx) => {
+      if (!(await isSuperWorkspace(tx, requestContext.tenantActor().membershipId))) throw Errors.forbidden('Only the Super Workspace checks one person\u2019s path.');
+      return personTraceOf(tx, employeeId, key);
+    });
   }
 
   /** The Super Workspace's flow switch. Refused for a Console lock, and when the Console or the plan keeps it off. */

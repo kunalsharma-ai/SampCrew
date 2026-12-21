@@ -151,6 +151,20 @@ export const PERMISSION_MODULE_FEATURE: Record<string, BooleanFeatureKey> = {
  */
 export const ADMIN_ONLY_FEATURES: ReadonlySet<string> = new Set(['data_import']);
 
+/**
+ * Issue #190 (21 December 2026): company news reaches every Employee Workspace person. An employee placed in an HR
+ * Workspace gets only the modules that HR Workspace holds, but reading announcements is not one of them: the sender
+ * picks the audience, and the HR Workspace's modules decide only whether it may publish (announcements.manage). These
+ * pages (and their module, so the page has a module to live in) stay for Employee Workspace people whatever their HR
+ * Workspace holds. The plan, the Console, Feature management for the Employee Workspace level, the sections, the
+ * Workspace Permissions switch and what the HR Workspace switched off for its employees still apply.
+ */
+export const COMPANY_WIDE_EMPLOYEE_PAGES: ReadonlySet<string> = new Set(['announcements.read']);
+/** The modules of COMPANY_WIDE_EMPLOYEE_PAGES. */
+export const COMPANY_WIDE_EMPLOYEE_MODULES: ReadonlySet<string> = new Set([...COMPANY_WIDE_EMPLOYEE_PAGES].map((k) => k.split('.')[0]!));
+/** Whether an Employee Workspace person keeps this key (module or page) whatever their HR Workspace holds. */
+export const companyWideForEmployees = (key: string) => COMPANY_WIDE_EMPLOYEE_PAGES.has(key) || COMPANY_WIDE_EMPLOYEE_MODULES.has(key);
+
 export const BOOLEAN_FEATURES = FEATURES.filter((f) => f.kind === 'boolean') as readonly Extract<(typeof FEATURES)[number], { kind: 'boolean' }>[];
 
 export function isCoreFeature(key: string): boolean {

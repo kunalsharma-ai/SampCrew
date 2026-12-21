@@ -391,6 +391,11 @@ export interface WorkspacePermissionsView {
     moduleOff: boolean;
     /** Issue #173: the module is not in the company's plan. Its switches are shown off and locked until the plan has it. */
     notInPlan?: boolean;
+    /**
+     * Issue #190, Employee Workspace only: HR Workspaces not given this module. Their employees do not get these pages
+     * whatever the switches say (company news, Announcements, reaches them anyway).
+     */
+    notGivenTo?: { id: string; name: string }[];
     items: {
       key: string; label: string; description: string; on: boolean; default: boolean; locked: boolean; enforced: 'permission' | 'route' | 'setting' | 'always' | 'delete';
       /** Delete permissions only: the Console Admin has not allowed the company to delete in this area, so it stays off. */

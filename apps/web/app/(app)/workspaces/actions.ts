@@ -1,5 +1,5 @@
 'use server';
-import type { WorkspaceMenuInput, WorkspaceMenuView, EmployeeDefaultsView, EmployeeWorkspaceDetail, FeatureFlowTrace, FeatureFlowView, FieldRulesView, FieldState, FlowLevel, FlowSwitchResult, HrWorkspaceControlDetail } from '@crew/contracts';
+import type { WorkspaceMenuInput, WorkspaceMenuView, EmployeeDefaultsView, EmployeeWorkspaceDetail, EmployeeWorkspaceRow, FeatureFlowTrace, PersonFlowTrace, FeatureFlowView, FieldRulesView, FieldState, FlowLevel, FlowSwitchResult, HrWorkspaceControlDetail } from '@crew/contracts';
 import { revalidatePath } from 'next/cache';
 import { act, api } from '@/lib/api';
 
@@ -56,6 +56,17 @@ export async function flowViewAction(hrWorkspaceId: string | null) {
 export async function flowTraceAction(key: string, level: FlowLevel, hrWorkspaceId: string | null) {
   const q = new URLSearchParams({ key, level, ...(hrWorkspaceId ? { hrWorkspaceId } : {}) });
   return act(() => api<FeatureFlowTrace>(`/access/flow/trace?${q}`));
+}
+
+/** Issue #190: people to check one person's path for (search by name or code). */
+export async function flowPeopleAction(q: string) {
+  const p = new URLSearchParams({ limit: '20', ...(q.trim() ? { q: q.trim() } : {}) });
+  return act(() => api<{ items: EmployeeWorkspaceRow[] }>(`/workspace-control/employees?${p}`));
+}
+
+/** Issue #190: one person's path to a module or page, with what was set for them alone. */
+export async function personFlowAction(employeeId: string, key: string) {
+  return act(() => api<PersonFlowTrace>(`/access/flow/person?${new URLSearchParams({ employeeId, key })}`));
 }
 
 /** One switch: on through every setting below the Console, or off in one place. */
