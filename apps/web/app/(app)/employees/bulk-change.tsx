@@ -1,11 +1,12 @@
 'use client';
 import type { CustomFieldDefinition, EmployeeBulkInput, EmployeeBulkResult } from '@crew/contracts';
 import { Alert, Button, DatePicker, Dialog, Field, Input, Select } from '@crew/ui';
-import { Layers } from 'lucide-react';
+import { House, Layers } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import type { Department, Designation, Employee, Location } from '@/lib/types';
 import { bulkChangeEmployeesAction } from './actions';
+import { BulkWfh } from './bulk-wfh';
 
 type Action = EmployeeBulkInput['action'];
 const ACTIONS: { key: Action; label: string }[] = [
@@ -21,13 +22,16 @@ const today = () => new Date().toISOString().slice(0, 10);
  * The bar shown when employees are picked in the list: one change for all of them. Each person is changed on their
  * own, with the same checks as one at a time, and the result lists anyone who could not be changed and why.
  */
-export function BulkChange({ ids, onDone, departments, designations, locations, managers, fields, canMove, canFields }: {
+export function BulkChange({ ids, onDone, departments, designations, locations, managers, fields, canMove, canFields, canWfh = false }: {
   ids: string[]; onDone: () => void; departments: Department[]; designations: Designation[]; locations: Location[]; managers: Employee[];
   fields: CustomFieldDefinition[]; canMove: boolean; canFields: boolean;
+  /** Issue #191: work from home for the chosen people (Super Workspace, or HR with "Assign work from home in bulk"). */
+  canWfh?: boolean;
 }) {
   const router = useRouter();
   const actions = ACTIONS.filter((a) => (a.key === 'custom_field' ? canFields && fields.length > 0 : canMove));
   const [open, setOpen] = useState(false);
+  const [wfhOpen, setWfhOpen] = useState(false);
   const [action, setAction] = useState<Action>(actions[0]?.key ?? 'department');
   const [target, setTarget] = useState('');
   const [field, setField] = useState(fields[0]?.key ?? '');
@@ -37,7 +41,7 @@ export function BulkChange({ ids, onDone, departments, designations, locations, 
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<EmployeeBulkResult | null>(null);
   const [pending, start] = useTransition();
-  if (!actions.length) return null;
+  if (!actions.length && !canWfh) return null;
   const def = fields.find((f) => f.key === field);
 
   const apply = () => start(async () => {
@@ -64,9 +68,11 @@ export function BulkChange({ ids, onDone, departments, designations, locations, 
     <>
       <div className="flex flex-wrap items-center gap-3 border-b border-border bg-accent-subtle/40 px-5 py-2.5 text-[0.8125rem]" data-testid="bulk-bar">
         <span className="font-medium">{ids.length} chosen</span>
-        <Button size="sm" onClick={() => setOpen(true)}><Layers className="size-3.5" aria-hidden /> Change them together</Button>
+        {actions.length > 0 && <Button size="sm" onClick={() => setOpen(true)}><Layers className="size-3.5" aria-hidden /> Change them together</Button>}
+        {canWfh && <Button size="sm" variant="secondary" onClick={() => setWfhOpen(true)} data-testid="bulk-wfh"><House className="size-3.5" aria-hidden /> Work from home</Button>}
         <Button size="sm" variant="ghost" onClick={onDone}>Clear</Button>
       </div>
+      {canWfh && <BulkWfh ids={ids} open={wfhOpen} onClose={() => setWfhOpen(false)} onDone={onDone} />}
       <Dialog open={open} onClose={close} title={`Change ${ids.length} ${ids.length === 1 ? 'person' : 'people'}`}
         description="Each person is changed on their own, with the same checks as one at a time. Job changes are dated and kept in each person’s history."
         footer={result ? <Button onClick={close}>Done</Button> : <><Button variant="secondary" onClick={close}>Cancel</Button><Button onClick={apply} loading={pending} data-testid="bulk-apply">Apply to {ids.length}</Button></>}>

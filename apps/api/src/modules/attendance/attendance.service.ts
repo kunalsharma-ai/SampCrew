@@ -646,6 +646,8 @@ export class AttendanceService implements OnModuleInit {
         shift: plan.shift ? { code: plan.shift.code, name: plan.shift.name, start: plan.shift.start_time.slice(0, 5), end: plan.shift.end_time.slice(0, 5), graceLateMinutes: plan.shift.grace_late_minutes } : null,
         dayType: plan.dayType,
         holidayName: plan.holidayName,
+        // Issue #191: a work from home day set by HR (the office geofence does not apply to check-in today).
+        workFromHome: plan.wfh && plan.dayType === 'working' ? { reason: plan.scheduleReason ?? null, autoPresent: plan.wfh === 'auto_present' } : null,
         nextDirection: last && last.direction !== 'out' ? 'out' : 'in',
         // Working, on a break (the last punch was an out for a break) or not checked in.
         state: last && last.direction !== 'out' ? 'working' : last && last.purpose === 'break' ? 'on_break' : last ? 'checked_out' : 'not_started',

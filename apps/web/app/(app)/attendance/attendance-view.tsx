@@ -70,11 +70,11 @@ function ClassicTodayCard({ today: rendered }: { today: AttendanceToday }) {
     <Card>
       <CardHeader
         title={`Today, ${dayLabel(today.date)}`}
-        description={
+        description={(
           today.holidayName ? `Holiday: ${today.holidayName}` :
           today.shift ? `${today.shift.name} (${today.shift.code}) ${today.shift.start} to ${today.shift.end}${offDay ? ', but today is a day off' : ''}` :
           offDay ? 'Day off' : 'No shift assigned'
-        }
+        ) + (today.workFromHome ? ' · Work from home today' : '')}
         action={today.day && <StatusPill status={today.day.status} />}
       />
       <CardBody className="grid gap-4">

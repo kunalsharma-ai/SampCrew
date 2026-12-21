@@ -1,9 +1,10 @@
-import type { HolidayCalendarView, PersonWeeklyOffView } from '@crew/contracts';
+import type { HolidayCalendarView, PersonWeeklyOffView, PersonWfhView } from '@crew/contracts';
 import { Alert, PageHeader, cn } from '@crew/ui';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from '@/components/app-link';
 import { PersonWeeklyOffCard } from '@/components/person-weekly-off';
+import { PersonWfhCard } from '@/components/person-wfh';
 import { loadOptional } from '@/lib/api';
 import { can } from '@/lib/nav';
 import type { HolidayCalendar as HolidayList, LegalEntity, Location, Me } from '@/lib/types';
@@ -34,10 +35,12 @@ export default async function HolidaysPage({ searchParams }: { searchParams: Pro
   const [lists, entities, locations] = tab === 'lists'
     ? await Promise.all([loadOptional<HolidayList[]>('/leave/calendars'), loadOptional<LegalEntity[]>('/org/legal-entities'), loadOptional<Location[]>('/org/locations')])
     : [null, null, null];
-  const [view, weekly, mine] = await Promise.all([
+  const [view, weekly, mine, myWfh] = await Promise.all([
     tab === 'calendar' ? loadOptional<HolidayCalendarView>(`/holiday-calendar${year ? `?year=${year}` : ''}`) : null,
     tab === 'weekly-off' ? loadOptional<WeeklyOffData & { exceptions: PersonWeeklyOffView[] }>('/attendance/weekly-off?people=1') : null,
     tab === 'weekly-off' ? loadOptional<PersonWeeklyOffView | null>('/attendance/weekly-off/mine') : null,
+    // Issue #191: their own work from home days, read only, next to their weekly off.
+    tab === 'weekly-off' ? loadOptional<PersonWfhView | null>('/attendance/wfh/mine') : null,
   ]);
   const y = view?.year ?? year ?? new Date().getUTCFullYear();
   // Who manages weekly offs: the Super Workspace, and HR Workspaces (even while the Super Workspace has stopped them).
@@ -68,7 +71,12 @@ export default async function HolidaysPage({ searchParams }: { searchParams: Pro
       {tab === 'lists' && (lists ? <HolidayListsView calendars={lists} entities={entities ?? []} locations={locations ?? []} /> : <Alert tone="danger" title="The holiday lists could not be loaded">Try again in a moment.</Alert>)}
       {tab === 'weekly-off' && (
         <div className="grid gap-6">
-          {mine && <div className="max-w-xl"><PersonWeeklyOffCard view={mine} self /></div>}
+          {(mine || myWfh) && (
+            <div className="grid gap-6 lg:grid-cols-2">
+              {mine && <PersonWeeklyOffCard view={mine} self />}
+              {myWfh && <PersonWfhCard view={myWfh} self />}
+            </div>
+          )}
           {manages && weekly && <WeeklyOffView data={weekly} timeZone="UTC" />}
           {manages && weekly && <WeeklyOffPeople people={weekly.exceptions} />}
           {!weekly && !mine && <Alert tone="danger" title="The weekly off could not be loaded">Try again in a moment.</Alert>}

@@ -107,6 +107,8 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
   const beyondOwn = (perm: string) => !!me.permissions[perm] && me.permissions[perm] !== 'own';
   const canMove = beyondOwn('employees:lifecycle');
   const canFields = beyondOwn('employees:update');
+  // Issue #191: work from home for the chosen people (the Super Workspace, or HR with "Assign work from home in bulk").
+  const canWfh = beyondOwn('attendance:wfh:bulk') && me.features.includes('attendance_basic');
   const employeeFields = canFields || canHire ? ((await loadOptional<CustomFieldDefinition[]>('/custom-fields?entity=employee')) ?? []).filter((f) => f.enabled && !f.archivedAt) : [];
   const bulkFields = canFields ? employeeFields.filter((f) => BULK_TYPES.includes(f.type)) : [];
   // Custom employee fields set up in Form management show on Add Employee too (issue #91); files are added on the profile.
@@ -162,7 +164,7 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
         drafts={drafts ?? []}
         structures={(structures ?? []).filter((s) => !s.archivedAt)}
         canHire={canHire}
-        bulk={canMove || canFields ? { canMove, canFields, fields: bulkFields } : null}
+        bulk={canMove || canFields || canWfh ? { canMove, canFields, canWfh, fields: bulkFields } : null}
         canPay={canPay}
         canDocs={canDocs}
         shifts={shifts}

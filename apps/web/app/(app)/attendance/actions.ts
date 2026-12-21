@@ -1,5 +1,6 @@
 'use server';
 import { revalidatePath } from 'next/cache';
+import type { PersonWfhView, WfhBulkInput, WfhBulkResult } from '@crew/contracts';
 import { act, api } from '@/lib/api';
 
 /** Form selects send "true"/"false" and numbers as strings; turn them into JSON types. */
@@ -208,5 +209,33 @@ export async function saveWeeklyOffAction(body: { scope: 'company' | 'hr_workspa
 export async function savePersonWeeklyOffAction(employeeId: string, body: { offDays: number[] | null; effectiveFrom: string; note?: string }) {
   const r = await act(() => api<{ description: string; followsDefault: boolean }>(`/attendance/weekly-off/people/${employeeId}`, { method: 'PUT', body }), 'Weekly off saved. Their attendance follows it from the start date.');
   refresh(`/employees/${employeeId}`, '/holidays', '/');
+  return r;
+}
+
+/** Issue #191: a person's recurring work from home weekdays from a date (none: ends them from that date). */
+export async function setWfhWeeklyAction(employeeId: string, body: { weekdays: number[]; effectiveFrom: string; reason?: string; wfhAttendance?: 'check_in' | 'auto_present' }) {
+  const r = await act(() => api<PersonWfhView>(`/attendance/wfh/employees/${employeeId}/weekly`, { method: 'PUT', body }), 'Work from home saved. Their attendance follows it from the start date.');
+  refresh(`/employees/${employeeId}`, '/team-status', '/');
+  return r;
+}
+
+/** Issue #191: a date range of work from home for one person, with a reason. */
+export async function addWfhRangeAction(employeeId: string, body: { startDate: string; endDate: string; reason: string; wfhAttendance?: 'check_in' | 'auto_present' }) {
+  const r = await act(() => api<PersonWfhView>(`/attendance/wfh/employees/${employeeId}/ranges`, { method: 'POST', body }), 'Work from home dates added.');
+  refresh(`/employees/${employeeId}`, '/team-status', '/');
+  return r;
+}
+
+/** Issue #191: ends one work from home entry from today (one that has not started is removed). */
+export async function endWfhAction(employeeId: string, entryId: string) {
+  const r = await act(() => api<PersonWfhView>(`/attendance/wfh/employees/${employeeId}/entries/${entryId}/end`, { method: 'POST' }), 'Work from home ended.');
+  refresh(`/employees/${employeeId}`, '/team-status', '/');
+  return r;
+}
+
+/** Issue #191: work from home for many people at once; dryRun gives the preview without changing anything. */
+export async function bulkWfhAction(body: WfhBulkInput) {
+  const r = await act(() => api<WfhBulkResult>('/attendance/wfh/bulk', { method: 'POST', body }), body.dryRun === false ? 'Work from home saved for the people listed.' : undefined);
+  if (body.dryRun === false) refresh('/employees', '/team-status', '/');
   return r;
 }
