@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { promisify } from 'node:util';
 import type { INestApplication } from '@nestjs/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { hashPassword } from '../src/platform/auth/crypto';
+import { encryptField, hashPassword } from '../src/platform/auth/crypto';
 import { currentTotp } from '../src/platform/auth/mfa';
 import { FirstRunService } from '../src/modules/platform-admin/first-run.service';
 import { adminPool, api, createApp, createTenant, PASSWORD, type TestDb } from './helpers';
@@ -129,6 +129,29 @@ describe('Fresh Console start and optional two-step sign-in', () => {
     } finally {
       await db.collection('platform_admins').deleteMany({});
       if (saved.length) await db.collection('platform_admins').insertMany(saved);
+    }
+  });
+  it('all data deleted by hand: a setup code left from a lost key is replaced, so the setup page still works', async () => {
+    const db = await pool.database();
+    const saved = await db.collection('platform_admins').find({}).toArray();
+    const savedCode = await db.collection('instance_secrets').findOne({ key: 'setup_code' });
+    try {
+      await db.collection('platform_admins').deleteMany({});
+      await db.collection('instance_secrets').deleteMany({ key: 'setup_code' });
+      // Encrypted with a key this installation does not have (the old key ring went with the deleted data).
+      const otherRing = Buffer.alloc(32, 7).toString('base64');
+      await pool.insert('instance_secrets', { key: 'setup_code', value_enc: encryptField('AAAAA-BBBBB-CCCCC', otherRing), origin: 'generated' });
+      expect((await api(app).get('/platform/setup')).body).toEqual({ needsFirstAdmin: true });
+      const code = await app.get(FirstRunService).setupCode();
+      expect(code).toMatch(/^[A-Z2-9]{5}-[A-Z2-9]{5}-[A-Z2-9]{5}$/);
+      expect(code).not.toBe('AAAAA-BBBBB-CCCCC');
+      const created = await api(app).post('/platform/setup/first-admin').send({ setupCode: code, fullName: 'Kunal', email: `wiped.${stamp}@sampledge.test`, password: 'Fresh-Start-Console-2026' });
+      expect(created.status).toBe(201);
+    } finally {
+      await db.collection('platform_admins').deleteMany({});
+      if (saved.length) await db.collection('platform_admins').insertMany(saved);
+      await db.collection('instance_secrets').deleteMany({ key: 'setup_code' });
+      if (savedCode) await db.collection('instance_secrets').insertOne(savedCode);
     }
   });
 });

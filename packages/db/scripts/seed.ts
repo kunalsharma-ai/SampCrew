@@ -40,6 +40,9 @@ async function main() {
           await session.endSession();
         }
         console.log(`Bootstrapped platform super admin ${email}. Sign in with the email and password (no authenticator).`);
+        console.log('The Console setup page will NOT show, because CREW_BOOTSTRAP_ADMIN_EMAIL/_PASSWORD are set. For the setup page, empty both in .env and run the recovery command fresh-start --yes.');
+      } else {
+        console.log('CREW_BOOTSTRAP_ADMIN_EMAIL is set but a Console admin already exists, so nothing was created.');
       }
     }
 
