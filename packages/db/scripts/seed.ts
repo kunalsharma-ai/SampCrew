@@ -25,7 +25,12 @@ async function main() {
     const email = process.env.CREW_BOOTSTRAP_ADMIN_EMAIL;
     const password = process.env.CREW_BOOTSTRAP_ADMIN_PASSWORD;
     const production = process.env.CREW_ENV === 'production';
-    if (email && password) {
+    // Production installs get their first Super admin only from the Console setup page (Kunal, 21 December 2026).
+    // A bootstrap admin left in a server's .env was created again by every migrate run after the data was deleted,
+    // so the setup page never showed. CREW_BOOTSTRAP_ADMIN_IN_PRODUCTION=true keeps it for unattended installs.
+    if (email && password && production && process.env.CREW_BOOTSTRAP_ADMIN_IN_PRODUCTION !== 'true') {
+      console.log('CREW_BOOTSTRAP_ADMIN_EMAIL/_PASSWORD are ignored in production: create the first Super admin on the Console setup page with the code from the API log. Delete those two lines from .env.');
+    } else if (email && password) {
       if (production && (password.length < 14 || /change-?me|example|password/i.test(password))) {
         throw new Error('CREW_BOOTSTRAP_ADMIN_PASSWORD must be at least 14 characters and not a template value in production');
       }

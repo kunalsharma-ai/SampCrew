@@ -52,7 +52,7 @@ export class FirstRunService implements OnApplicationBootstrap {
     this.log.log(
       `Console setup page is off: ${admins.length === 5 ? '5 or more' : admins.length} Console admin(s) exist (${admins.map((a) => a.email).join(', ')}). ` +
       (fromEnv
-        ? `${bootstrap} comes from CREW_BOOTSTRAP_ADMIN_EMAIL in the server's .env and is created again by every migrate run; empty CREW_BOOTSTRAP_ADMIN_EMAIL and CREW_BOOTSTRAP_ADMIN_PASSWORD, then run the recovery command fresh-start --yes, for the setup page.`
+        ? `${bootstrap} was created from CREW_BOOTSTRAP_ADMIN_EMAIL in the server's .env; delete CREW_BOOTSTRAP_ADMIN_EMAIL and CREW_BOOTSTRAP_ADMIN_PASSWORD there, then run the recovery command fresh-start --yes, for the setup page.`
         : 'Sign in with one of them, or run the recovery command fresh-start --yes to remove them all and get the setup page.'),
     );
   }
