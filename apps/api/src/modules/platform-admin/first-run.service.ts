@@ -42,7 +42,19 @@ export class FirstRunService implements OnApplicationBootstrap {
     if (code) {
       this.printed.add(code);
       this.log.warn(`SampCrew is not set up yet. Open the Super Admin Console and create the first Super admin with this one-time setup code: ${code}`);
+      return;
     }
+    // Say why there is no setup page, so "the setup page is not showing" is answered by the log itself.
+    const admins = await this.db.platform((tx) => tx.collection<{ email: string; full_name: string }>('platform_admins').find({}, { limit: 5 })).catch(() => []);
+    if (!admins.length) return;
+    const bootstrap = process.env.CREW_BOOTSTRAP_ADMIN_EMAIL?.toLowerCase();
+    const fromEnv = bootstrap && admins.some((a) => a.email === bootstrap);
+    this.log.log(
+      `Console setup page is off: ${admins.length === 5 ? '5 or more' : admins.length} Console admin(s) exist (${admins.map((a) => a.email).join(', ')}). ` +
+      (fromEnv
+        ? `${bootstrap} comes from CREW_BOOTSTRAP_ADMIN_EMAIL in the server's .env and is created again by every migrate run; empty CREW_BOOTSTRAP_ADMIN_EMAIL and CREW_BOOTSTRAP_ADMIN_PASSWORD, then run the recovery command fresh-start --yes, for the setup page.`
+        : 'Sign in with one of them, or run the recovery command fresh-start --yes to remove them all and get the setup page.'),
+    );
   }
 
   /** Setup codes already printed by this API process, so a fresh start without a restart prints the new one once. */
@@ -65,7 +77,16 @@ export class FirstRunService implements OnApplicationBootstrap {
     if (await this.hasAdmin()) return null;
     const readOrCreate = () => this.db.platform(async (tx) => {
       const secrets = tx.collection<{ key: string; value_enc: string }>('instance_secrets');
-      const row = (await secrets.findOne({ key: 'setup_code' })) ?? (await secrets.insert({ key: 'setup_code', value_enc: encryptField(newCode(), this.config.fieldKeys), origin: 'generated' }));
+      const saved = await secrets.findOne({ key: 'setup_code' });
+      if (saved) {
+        try {
+          return decryptField(saved.value_enc, this.config.fieldKeys);
+        } catch {
+          // Written with a key this installation no longer has (database emptied by hand): replace it.
+          await secrets.deleteOne({ key: 'setup_code' });
+        }
+      }
+      const row = await secrets.insert({ key: 'setup_code', value_enc: encryptField(newCode(), this.config.fieldKeys), origin: 'generated' });
       return decryptField(row.value_enc, this.config.fieldKeys);
     });
     // Two API servers starting together: the second one's insert fails, and it reads the first one's code.

@@ -31,6 +31,12 @@ export async function loadInstanceSecrets(config: AppConfig, log: (message: stri
       for (const c of ENCRYPTED_COLUMNS) if (await db.collection(c.table).findOne({ [c.column]: { $nin: ['', null] } }, { projection: { _id: 1 } })) return true;
       return false;
     };
+    // A database emptied by hand while the API kept running can end up holding just the first-run setup code,
+    // encrypted with a key that went with the rest. The code is disposable (a new one is made and printed), so it must
+    // not stop the API from starting with "holds encrypted values but no encryption key".
+    if (!(await db.collection('field_keys').findOne({ key: 'ring' }, { projection: { _id: 1 } }))) {
+      await db.collection('instance_secrets').deleteOne({ key: 'setup_code' });
+    }
     config.fieldKeys = ringString(await loadFieldKeys(db, { env: process.env, hasEncryptedData, log }));
     const coll = db.collection<SecretDoc>('instance_secrets');
     const values = {} as Record<SecretKey, string>;
