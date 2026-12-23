@@ -67,7 +67,7 @@ export function HelpMarkdownEditor({
   };
   const tool = 'inline-flex size-7 items-center justify-center rounded-md text-fg-muted hover:bg-bg-subtle hover:text-fg disabled:opacity-40';
   return (
-    <div className="rounded-lg border border-border" data-testid={testId}>
+    <div className="rounded-lg border border-border" data-testid={`${testId}-editor`}>
       <div className="flex flex-wrap items-center gap-0.5 border-b border-border bg-bg-subtle/50 px-1.5 py-1" role="toolbar" aria-label="Formatting">
         <button type="button" className={tool} title="Heading" aria-label="Heading" onClick={() => block('## Heading')} disabled={preview}>
           <Heading2 className="size-4" />
@@ -139,7 +139,7 @@ export function HelpMarkdownEditor({
           onChange={(e) => onChange(e.target.value)}
           rows={rows}
           className="rounded-none border-0 font-mono text-[13px] focus-visible:ring-0"
-          data-testid={`${testId}-text`}
+          data-testid={testId}
         />
       )}
       {note && <p className="border-t border-border px-3 py-1.5 text-xs text-fg-muted">{note}</p>}

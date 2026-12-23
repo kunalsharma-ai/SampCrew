@@ -87,7 +87,7 @@ async function run(b, adminEmail, adminPassword, stamp) {
     await home.waitFor();
     assert((await home.getAttribute('data-level')) === 'employee', 'employee help home is not the Employee Workspace level');
     await emp.getByTestId('help-hero').getByText('Employee Workspace').waitFor();
-    for (const id of ['quick-guides', 'quick-faqs', 'quick-tutorials', 'quick-raise']) await emp.getByTestId(id).waitFor();
+    for (const id of ['card-getting-started', 'quick-guides', 'quick-faqs', 'card-troubleshooting', 'card-videos', 'card-whats-new', 'quick-raise', 'card-my-requests']) await emp.getByTestId(id).waitFor();
     assert((await emp.getByTestId('quick-inbox').count()) === 0, 'an Employee Workspace sees the queries inbox');
     assert((await emp.getByTestId('help-quickstart').count()) === 1, 'the employee should see one quick start (their own)');
     assert((await emp.getByTestId('help-category').count()) >= 6, 'too few help categories for the employee');
