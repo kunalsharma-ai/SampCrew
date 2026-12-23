@@ -7983,7 +7983,7 @@ export const TABLES: Record<string, TableSpec> = {
       enabled: {"default": false, "required": true, "type": "bool"},
       // Every value lives only here (never in the server's environment); secrets_enc is encrypted with the field key.
       imported_from: {"type": "string[]"},
-      key: {"enum": ["ai", "email", "push", "scanning", "mobile_sso", "razorpay", "stripe", "backups", "company_data"], "required": true, "type": "string"},
+      key: {"enum": ["ai", "email", "push", "scanning", "mobile_sso", "razorpay", "stripe", "backups", "company_data", "sam_connect"], "required": true, "type": "string"},
       last_test_at: {"type": "timestamp"},
       last_test_detail: {"type": "string"},
       last_test_hash: {"type": "string"},
@@ -8003,6 +8003,106 @@ export const TABLES: Record<string, TableSpec> = {
       {"cols": ["updated_by_admin_id"], "onDelete": "set_null", "ref": "platform_admins", "refCols": ["id"]},
     ],
     indexes: [],
+    checks: [],
+  },
+  sam_connect_orgs: {
+    // Sam Connect (SampConnect) provisioning, one row per company (Super Workspace). SampCrew makes the company's
+    // SampConnect organization and keeps every login's account in step through SampConnect's partner API. dirty_at:
+    // something changed (a login added, suspended, renamed, a level changed) and the company must be synced again;
+    // next_attempt_at: when the worker may take it (also its lease, and the back-off after a failure). module_key_enc
+    // holds the launch key SampConnect returned once, encrypted with the field key. Never any message. Added by 0670.
+    access: "platform", grants: [], touch: true,
+    columns: {
+      attempts: {"default": 0, "required": true, "type": "int"},
+      connect_slug: {"type": "string"},
+      connect_tenant_id: {"type": "string"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      // Console switched Sam Connect off for this company: its accounts are deactivated, never deleted.
+      disabled: {"default": false, "required": true, "type": "bool"},
+      dirty_at: {"type": "timestamp"},
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      last_error: {"type": "string"},
+      last_success_at: {"type": "timestamp"},
+      last_sync_at: {"type": "timestamp"},
+      module_key_enc: {"type": "string"},
+      next_attempt_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      people: {"default": {"json": {}}, "required": true, "type": "json"},
+      status: {"default": "pending", "enum": ["pending", "synced", "attention", "failed", "not_configured", "disabled"], "required": true, "type": "string"},
+      tenant_id: {"required": true, "type": "uuid"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "sam_connect_orgs_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}], "name": "sam_connect_orgs_tenant"},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+    ],
+    indexes: [
+      {"cols": [{"col": "next_attempt_at"}], "name": "sam_connect_orgs_due"},
+    ],
+    checks: [],
+  },
+  sam_connect_people: {
+    // One row per SampCrew login (membership) SampCrew gave a Sam Connect account: its SampConnect user id, the
+    // level it was given, and a hash of what was last sent (name, email, title, role, status), so only changes are
+    // sent again. A login that left keeps its row as "deactivated": SampConnect never deletes the account or its
+    // messages. Added by 0670.
+    access: "platform", grants: [], touch: true,
+    columns: {
+      connect_user_id: {"type": "string"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      email: {"type": "citext"},
+      hash: {"type": "string"},
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      last_error: {"type": "string"},
+      level: {"default": "employee", "enum": ["super", "hr", "employee"], "required": true, "type": "string"},
+      membership_id: {"required": true, "type": "uuid"},
+      name: {"type": "string"},
+      outcome: {"type": "string"},
+      status: {"default": "pending", "enum": ["synced", "failed", "deactivated", "pending"], "required": true, "type": "string"},
+      synced_at: {"type": "timestamp"},
+      tenant_id: {"required": true, "type": "uuid"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      user_id: {"required": true, "type": "uuid"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "sam_connect_people_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}, {"col": "membership_id"}], "name": "sam_connect_people_membership"},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+    ],
+    indexes: [
+      {"cols": [{"col": "tenant_id"}, {"col": "status"}], "name": "sam_connect_people_status"},
+      {"cols": [{"col": "tenant_id"}, {"col": "user_id"}], "name": "sam_connect_people_user"},
+    ],
+    checks: [],
+  },
+  sam_connect_events: {
+    // Sam Connect provisioning history for Console > Sam Connect: each organization and people call, connection test,
+    // launch failure and sign-out, with counts and the error in plain words. Never a message. Added by 0670.
+    access: "platform", grants: [],
+    columns: {
+      counts: {"type": "json"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      detail: {"required": true, "type": "string"},
+      duration_ms: {"type": "int"},
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      kind: {"required": true, "type": "string"},
+      ok: {"required": true, "type": "bool"},
+      tenant_id: {"type": "uuid"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "sam_connect_events_pkey", "primary": true},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+    ],
+    indexes: [
+      {"cols": [{"col": "created_at", "desc": true}], "name": "sam_connect_events_time"},
+      {"cols": [{"col": "tenant_id"}, {"col": "created_at", "desc": true}], "name": "sam_connect_events_tenant"},
+    ],
     checks: [],
   },
   platform_sessions: {

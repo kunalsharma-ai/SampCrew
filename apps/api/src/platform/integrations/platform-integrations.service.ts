@@ -26,6 +26,7 @@ import { MongoService as DatabaseService } from '../database/mongo.service';
 import { Errors } from '../http/errors';
 import { pingClamd } from '../storage/malware-scan';
 import { probeBackupStorage } from './backup-storage-probe';
+import { probeSamConnect } from './sam-connect-probe';
 import { legacyIntegrations } from './legacy-environment';
 
 type Values = Record<string, unknown>;
@@ -209,6 +210,12 @@ export class PlatformIntegrationsService implements OnApplicationBootstrap {
     return r.enabled && r.secrets.apiKey ? { apiKey: r.secrets.apiKey, baseUrl: (r.settings.baseUrl as string) || null } : null;
   }
 
+  /** Sam Connect's address and SampCrew's partner key when it is switched on, else null. */
+  async samConnect(): Promise<{ url: string; partnerKey: string; hash: string } | null> {
+    const r = await this.resolve('sam_connect');
+    return r.enabled && r.secrets.partnerKey && r.settings.url ? { url: String(r.settings.url).replace(/\/+$/, ''), partnerKey: r.secrets.partnerKey, hash: r.hash } : null;
+  }
+
   /** For a workspace's Settings > Integrations: which installation-wide services are on. No settings, no secrets. */
   async workspaceStatus(): Promise<PlatformServiceStatus[]> {
     const on: Record<Exclude<PlatformIntegrationKey, 'backups' | 'company_data'>, boolean> = {
@@ -219,6 +226,7 @@ export class PlatformIntegrationsService implements OnApplicationBootstrap {
       mobile_sso: (await this.mobileSsoRedirects()).length > 0,
       razorpay: Boolean(await this.gateway('razorpay')),
       stripe: Boolean(await this.gateway('stripe')),
+      sam_connect: Boolean(await this.samConnect()),
     };
     return PLATFORM_INTEGRATIONS.filter((d) => !INTERNAL_PLATFORM_INTEGRATIONS.includes(d.key)).map((d) => ({ key: d.key, name: d.name, description: d.description, on: on[d.key as keyof typeof on], whenOff: d.whenOff }));
   }
@@ -411,6 +419,8 @@ export class PlatformIntegrationsService implements OnApplicationBootstrap {
         const found = await fetchBrand({ apiKey: secrets.apiKey ?? '', baseUrl: (settings.baseUrl as string) || null }, 'brandfetch.com');
         return `Brandfetch answered: found ${found.name ?? 'brandfetch.com'}`;
       }
+      case 'sam_connect':
+        return probeSamConnect(String(settings.url), secrets.partnerKey ?? '', this.config.INTEGRATIONS_ALLOW_PRIVATE_URLS === 'true', new URL(this.config.WEB_PUBLIC_URL).origin);
     }
   }
 
@@ -448,7 +458,7 @@ export class PlatformIntegrationsService implements OnApplicationBootstrap {
     }
     // A saved secret is only reused for the server it was saved for: pointing the key or password at a different
     // address needs it typed again, so a changed address cannot be used to send the saved secret somewhere else.
-    const destination = (v: Values) => (key === 'ai' || key === 'stripe' || key === 'company_data' ? [v.baseUrl ?? ''] : key === 'razorpay' ? [v.baseUrl ?? '', v.keyId ?? ''] : key === 'email' ? [v.host, v.port, v.username ?? '']
+    const destination = (v: Values) => (key === 'ai' || key === 'stripe' || key === 'company_data' ? [v.baseUrl ?? ''] : key === 'sam_connect' ? [v.url ?? ''] : key === 'razorpay' ? [v.baseUrl ?? '', v.keyId ?? ''] : key === 'email' ? [v.host, v.port, v.username ?? '']
       : key === 'backups' ? [v.provider, v.endpoint ?? '', v.bucket ?? '', v.accessKeyId ?? '', v.account ?? '', v.host ?? '', v.port ?? '', v.user ?? ''] : []);
     if (JSON.stringify(destination(settings)) !== JSON.stringify(destination(current.settings))) {
       for (const k of PLATFORM_INTEGRATION_SECRETS[key]) {
@@ -472,6 +482,8 @@ export class PlatformIntegrationsService implements OnApplicationBootstrap {
     if (key === 'email' && settings.username && !secrets.password) throw Errors.validation([{ path: 'password', message: 'Enter the password or API key for this user name' }]);
     if (key === 'razorpay' && !secrets.keySecret) throw Errors.validation([{ path: 'keySecret', message: 'Paste the Razorpay key secret' }]);
     if (key === 'stripe' && !secrets.secretKey) throw Errors.validation([{ path: 'secretKey', message: 'Paste the Stripe secret key' }]);
+    if (key === 'sam_connect' && !secrets.partnerKey) throw Errors.validation([{ path: 'partnerKey', message: 'Paste the SampCrew key from SampConnect' }]);
+    if (key === 'sam_connect' && secrets.partnerKey && !secrets.partnerKey.startsWith('pk_sampcrew_')) throw Errors.validation([{ path: 'partnerKey', message: 'SampCrew keys start with pk_sampcrew_ (make one in SampConnect Console > Partner links > SampCrew link)' }]);
     if (key === 'stripe' && secrets.secretKey && !/^(sk|rk)_(test|live)_/.test(secrets.secretKey)) throw Errors.validation([{ path: 'secretKey', message: 'Stripe secret keys start with sk_live_, sk_test_, rk_live_ or rk_test_' }]);
     if (key === 'backups') {
       if (settings.provider === 's3' && !secrets.secretAccessKey) throw Errors.validation([{ path: 'secretAccessKey', message: 'Paste the secret access key' }]);
@@ -496,6 +508,7 @@ export class PlatformIntegrationsService implements OnApplicationBootstrap {
     if (key === 'email' && settings.security === 'none') throw Errors.validation([{ path: 'security', message: 'Use STARTTLS or TLS: the password and email would otherwise cross the network unencrypted' }]);
     if (key === 'mobile_sso' && (settings.redirects as string[]).some((r) => /^http:/i.test(r))) throw Errors.validation([{ path: 'redirects', message: 'Plain http:// addresses are for local development only' }]);
     if (key === 'backups' && settings.endpoint && !String(settings.endpoint).startsWith('https://')) throw Errors.validation([{ path: 'endpoint', message: 'Use an https:// address' }]);
+    if (key === 'sam_connect' && !String(settings.url).startsWith('https://')) throw Errors.validation([{ path: 'url', message: 'Use an https:// address' }]);
   }
 
   private fromRow(row: Pick<Row, 'key' | 'enabled' | 'settings' | 'secrets_enc' | 'config_hash'>): ResolvedIntegration {
@@ -510,7 +523,7 @@ function builtInDefault(key: PlatformIntegrationKey): ResolvedIntegration {
   return { key, source: key === 'mobile_sso' ? 'default' : 'none', enabled: key === 'mobile_sso', settings, secrets: {}, hash: hashOf(settings, {}) };
 }
 
-const SECRET_LABEL: Record<string, string> = { apiKey: 'API key', keySecret: 'key secret', secretKey: 'secret key', webhookSecret: 'webhook secret', secretAccessKey: 'secret access key', accountKey: 'account key', privateKey: 'private key' };
+const SECRET_LABEL: Record<string, string> = { apiKey: 'API key', keySecret: 'key secret', secretKey: 'secret key', webhookSecret: 'webhook secret', secretAccessKey: 'secret access key', accountKey: 'account key', privateKey: 'private key', partnerKey: 'SampCrew key' };
 
 function gatewayKeys(provider: PaymentGateway, settings: Values, secrets: Secrets): GatewayKeys {
   return {

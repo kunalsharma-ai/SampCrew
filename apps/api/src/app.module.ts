@@ -240,6 +240,8 @@ import { AssistantService } from './modules/ai/assistant.service';
 import { AutomationController } from './modules/automation/automation.controller';
 import { IntegrationsController } from './modules/integrations/integrations.controller';
 import { IntegrationHubController, IntegrationInboundController, IntegrationUseController, PlatformIntegrationCatalogueController } from './modules/integration-hub/hub.controller';
+import { PlatformSamConnectController, PublicSamConnectController, SamConnectController } from './modules/sam-connect/sam-connect.controller';
+import { SamConnectService as SamConnectProvisioning } from './modules/sam-connect/sam-connect.service';
 import { HubAccessService } from './modules/integration-hub/hub-access.service';
 import { HubConsoleService } from './modules/integration-hub/hub-console.service';
 import { HubService } from './modules/integration-hub/hub.service';
@@ -418,6 +420,9 @@ export const CONTROLLERS = [
   IntegrationUseController,
   IntegrationInboundController,
   PlatformIntegrationCatalogueController,
+  SamConnectController,
+  PublicSamConnectController,
+  PlatformSamConnectController,
   IdentityController,
   ScimController,
   PrivacyController,
@@ -491,6 +496,7 @@ export const CONTROLLERS = [
     HubService,
     HubConsoleService,
     SampConnectService,
+    SamConnectProvisioning,
     FirstRunService,
     MailerService,
     StorageService,

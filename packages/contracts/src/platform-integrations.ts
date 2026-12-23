@@ -9,7 +9,7 @@ import { z } from 'zod';
  * Workspace-level integrations (Slack, webhooks, API keys, single sign-on) stay in each workspace's own
  * Settings > Integrations in the Web Portal.
  */
-export const PLATFORM_INTEGRATION_KEYS = ['ai', 'email', 'push', 'scanning', 'mobile_sso', 'razorpay', 'stripe', 'backups', 'company_data'] as const;
+export const PLATFORM_INTEGRATION_KEYS = ['ai', 'email', 'push', 'scanning', 'mobile_sso', 'razorpay', 'stripe', 'backups', 'company_data', 'sam_connect'] as const;
 /** The integrations that collect payments for SampCrew subscriptions. */
 export const PAYMENT_GATEWAYS = ['razorpay', 'stripe'] as const;
 export type PaymentGateway = (typeof PAYMENT_GATEWAYS)[number];
@@ -170,6 +170,20 @@ export const companyDataIntegrationInput = z.object({
   baseUrl: z.union([z.literal(''), z.string().trim().url().max(300)]).optional(),
 }).strict();
 
+/**
+ * Sam Connect (SampConnect), Sampledge's communication platform, which replaces SampCrew Chat (23 December 2026). The
+ * partner key (pk_sampcrew_...) is made in the SampConnect Console under Partner links > SampCrew link. With it SampCrew
+ * creates each company's SampConnect organization and every login's account by itself, and opens SampConnect for
+ * people already signed in. SampCrew never reads messages.
+ */
+export const samConnectIntegrationInput = z.object({
+  enabled: z.boolean(),
+  /** SampConnect's web address, e.g. https://connect.yourcompany.com (its API answers under /api). */
+  url: z.string().trim().url().max(300).regex(/^https?:\/\/[^/\s?#]+\/?$/, 'Enter only the address, like https://connect.yourcompany.com').transform((u) => u.replace(/\/+$/, '')),
+  /** Leave empty to keep the key already saved. */
+  partnerKey: optionalSecret,
+}).strict();
+
 export const PLATFORM_INTEGRATION_INPUTS = {
   ai: aiIntegrationInput,
   email: emailIntegrationInput,
@@ -180,6 +194,7 @@ export const PLATFORM_INTEGRATION_INPUTS = {
   stripe: stripeIntegrationInput,
   backups: backupsIntegrationInput,
   company_data: companyDataIntegrationInput,
+  sam_connect: samConnectIntegrationInput,
 } as const;
 
 export type PlatformIntegrationInput<K extends PlatformIntegrationKey = PlatformIntegrationKey> = z.infer<(typeof PLATFORM_INTEGRATION_INPUTS)[K]>;
@@ -204,6 +219,7 @@ export const PLATFORM_INTEGRATION_SECRETS: Record<PlatformIntegrationKey, readon
   stripe: ['secretKey', 'webhookSecret'],
   backups: ['secretAccessKey', 'accountKey', 'privateKey', 'password', 'alertWebhook'],
   company_data: ['apiKey'],
+  sam_connect: ['partnerKey'],
 };
 
 export interface PlatformIntegrationStep { title: string; body: string; link?: { label: string; href: string } }
@@ -341,6 +357,19 @@ export const PLATFORM_INTEGRATIONS: readonly PlatformIntegrationDef[] = [
     steps: [
       { title: 'Create a Brand API key', body: 'Sign up at Brandfetch, open the developer dashboard and copy your Brand API key.', link: { label: 'Open Brandfetch developers', href: 'https://developers.brandfetch.com/' } },
       { title: 'Paste the key, test, then switch on', body: 'Test connection looks up brandfetch.com with the key. Once it passes, switch it on and save. In a client\'s profile, Fetch company details then shows what was found for its website, for you to accept field by field.' },
+    ],
+  },
+  {
+    key: 'sam_connect',
+    name: 'Sam Connect',
+    category: 'Messaging',
+    description: 'Sampledge\'s communication app (chat, calls, meetings, calendar, Network, posts, Knowledge Hub, notes and more) in place of SampCrew Chat. Every company gets its SampConnect organization and every Super, HR and Employee Workspace login its account automatically, and opens it from SampCrew already signed in. SampCrew never reads messages.',
+    whenOff: 'Nobody is given a Sam Connect account and SampCrew Chat stays in use.',
+    legacyVariables: [],
+    steps: [
+      { title: 'Make the SampCrew key in SampConnect', body: 'In the SampConnect Console open Partner links > SampCrew link and press Make the SampCrew key (it starts pk_sampcrew_ and is shown once). Under SampCrew addresses list this Web Portal\'s address, so SampConnect may open inside SampCrew.' },
+      { title: 'Paste the address and the key', body: 'Enter SampConnect\'s web address (for example https://connect.yourcompany.com) and paste the key below.' },
+      { title: 'Test, then switch on', body: 'Test connection checks the key with SampConnect. Once it is on, SampCrew creates every company\'s organization and accounts within a minute and keeps them in step; Console > Sam Connect shows the progress. SampCrew Chat becomes read-only for each company as soon as its accounts are ready.' },
     ],
   },
 ];

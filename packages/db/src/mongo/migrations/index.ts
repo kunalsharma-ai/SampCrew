@@ -55,6 +55,7 @@ import { m0630ActivityLogEmail } from './0630_activity_log_email';
 import { m0640SmtpOnly } from './0640_smtp_only';
 import { m0650FeatureFlow } from './0650_feature_flow';
 import { m0660OptionalTwoStep } from './0660_optional_two_step';
+import { m0670SamConnect } from './0670_sam_connect';
 
 /** Every MongoDB migration, in order. Append new ones; never edit or reorder one that has shipped. */
 export const MONGO_MIGRATIONS: MongoMigration[] = [
@@ -114,4 +115,5 @@ export const MONGO_MIGRATIONS: MongoMigration[] = [
   m0640SmtpOnly,
   m0650FeatureFlow,
   m0660OptionalTwoStep,
+  m0670SamConnect,
 ];

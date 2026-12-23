@@ -26,8 +26,11 @@ import { z } from 'zod';
 import { Public, RequireFeature, RequirePermission } from '../../platform/authz/decorators';
 import { contentDisposition } from '../../platform/http/content-disposition';
 import { UuidPipe, ZodPipe } from '../../platform/http/zod';
+import { requestContext } from '../../platform/context/request-context';
+import { Errors } from '../../platform/http/errors';
 import { Doc } from '../../platform/openapi/openapi';
 import type { UploadedFile } from '../documents/documents.service';
+import { SamConnectService } from '../sam-connect/sam-connect.service';
 import { ChatService } from './chat.service';
 import { CommunicationService } from './communication.service';
 import { CommEmailService } from './email.service';
@@ -51,7 +54,18 @@ export class CommunicationController {
     private readonly emails: CommEmailService,
     private readonly comm: CommunicationService,
     private readonly files: CommFilesService,
+    private readonly sam: SamConnectService,
   ) {}
+
+  /**
+   * Once a company's Sam Connect accounts are ready, SampCrew Chat only shows the conversations it already had: new
+   * conversations, messages, edits and reactions happen in Sam Connect (23 December 2026). Nothing is deleted.
+   */
+  private async writable() {
+    if (await this.sam.readyFor(requestContext.tenantActor().tenantId)) {
+      throw Errors.conflict('chat_moved', 'SampCrew Chat is read-only now: chat in Sam Connect (the Sam Connect icon at the top of every page). Your old conversations stay here to read.');
+    }
+  }
 
   // Chat ---------------------------------------------------------------------------------------------------
 
@@ -72,7 +86,8 @@ export class CommunicationController {
   @Post('conversations')
   @RequirePermission('helpdesk:use')
   @Doc({ summary: 'Start a conversation: direct, group, department (HR) or with the HR team; returns an existing direct or HR conversation', body: conversationInput })
-  open(@Body(new ZodPipe(conversationInput)) body: ConversationInput) {
+  async open(@Body(new ZodPipe(conversationInput)) body: ConversationInput) {
+    await this.writable();
     return this.chat.open(body);
   }
 
@@ -86,7 +101,8 @@ export class CommunicationController {
   @Post('conversations/:id/messages')
   @RequirePermission('helpdesk:use')
   @Doc({ summary: 'Send a message (text and up to 5 uploaded files); a repeated clientId returns the first message', body: chatMessageInput })
-  send(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(chatMessageInput)) body: ChatMessageInput) {
+  async send(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(chatMessageInput)) body: ChatMessageInput) {
+    await this.writable();
     return this.chat.send(id, body);
   }
 
@@ -100,7 +116,8 @@ export class CommunicationController {
   @Patch('conversations/:id/messages/:messageId')
   @RequirePermission('helpdesk:use')
   @Doc({ summary: 'Edit your own message (for 15 minutes after sending); it shows as Edited', body: chatEditInput })
-  editMessage(@Param('id', UuidPipe) id: string, @Param('messageId', UuidPipe) messageId: string, @Body(new ZodPipe(chatEditInput)) body: ChatEditInput) {
+  async editMessage(@Param('id', UuidPipe) id: string, @Param('messageId', UuidPipe) messageId: string, @Body(new ZodPipe(chatEditInput)) body: ChatEditInput) {
+    await this.writable();
     return this.chat.editMessage(id, messageId, body);
   }
 
@@ -108,14 +125,16 @@ export class CommunicationController {
   @HttpCode(200)
   @RequirePermission('helpdesk:use')
   @Doc({ summary: 'Undo deleting a message (for 30 seconds, by the person who deleted it)' })
-  restoreMessage(@Param('id', UuidPipe) id: string, @Param('messageId', UuidPipe) messageId: string) {
+  async restoreMessage(@Param('id', UuidPipe) id: string, @Param('messageId', UuidPipe) messageId: string) {
+    await this.writable();
     return this.chat.restoreMessage(id, messageId);
   }
 
   @Put('conversations/:id/messages/:messageId/reactions')
   @RequirePermission('helpdesk:use')
   @Doc({ summary: 'Add your emoji reaction to a message, or take it away when you already reacted with it', body: chatReactionInput })
-  react(@Param('id', UuidPipe) id: string, @Param('messageId', UuidPipe) messageId: string, @Body(new ZodPipe(chatReactionInput)) body: ChatReactionInput) {
+  async react(@Param('id', UuidPipe) id: string, @Param('messageId', UuidPipe) messageId: string, @Body(new ZodPipe(chatReactionInput)) body: ChatReactionInput) {
+    await this.writable();
     return this.chat.react(id, messageId, body);
   }
 
@@ -138,7 +157,8 @@ export class CommunicationController {
   @Put('conversations/:id')
   @RequirePermission('helpdesk:use')
   @Doc({ summary: 'Rename a group or department conversation, or add and remove group members (its owner)', body: manageInput })
-  manage(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(manageInput)) body: z.infer<typeof manageInput>) {
+  async manage(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(manageInput)) body: z.infer<typeof manageInput>) {
+    await this.writable();
     return this.chat.manage(id, body);
   }
 
@@ -275,7 +295,8 @@ export class CommunicationController {
   @Post('groups/:id/chat')
   @RequirePermission('helpdesk:manage')
   @Doc({ summary: "Open the group's chat (made with the group's members the first time)" })
-  groupChat(@Param('id', UuidPipe) id: string) {
+  async groupChat(@Param('id', UuidPipe) id: string) {
+    await this.writable();
     return this.chat.groupChat(id);
   }
 

@@ -69,6 +69,7 @@ export * from './safe-path';
 export * from './csp';
 export * from './web-session';
 export * from './platform-integrations';
+export * from './sam-connect';
 export * from './mail-setup';
 export * from './overview';
 export * from './setup';
