@@ -1,5 +1,5 @@
 'use client';
-import { SAM_CONNECT_OPEN_EVENT, isSamConnectCall, isSamConnectUnread, type SamConnectStatusView } from '@crew/contracts';
+import { SAM_CONNECT_OPEN_EVENT, isSamConnectCall, type SamConnectStatusView } from '@crew/contracts';
 import { cn } from '@crew/ui';
 import { ChevronDown, ExternalLink, Loader2, Maximize2, MessagesSquare, Minimize2, PhoneIncoming, RefreshCw, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -40,7 +40,6 @@ export function SamConnect({ status }: { status: SamConnectStatusView }) {
   const [src, setSrc] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [unread, setUnread] = useState(0);
   const [ringing, setRinging] = useState<{ caller: string; media: 'audio' | 'video' } | null>(null);
   const busy = useRef(false);
   const origin = status.origin;
@@ -86,17 +85,14 @@ export function SamConnect({ status }: { status: SamConnectStatusView }) {
     if (open && !src && !busy.current) void load();
   }, [open, src, load]);
 
-  // Only SampConnect's own address is listened to, and only for the count and the ringing signal.
+  // Only SampConnect's own address is listened to. Its ring signal is used inside the open panel only: it can
+  // come from people outside the company, so it never sets the launcher's badge or ring, or opens the panel.
   useEffect(() => {
     if (!origin) return;
     const on = (e: MessageEvent) => {
       if (e.origin !== origin) return;
-      if (isSamConnectUnread(e.data)) setUnread(Math.max(0, e.data.count));
-      else if (isSamConnectCall(e.data)) {
-        if (e.data.ringing) {
-          setRinging({ caller: e.data.caller.slice(0, 80), media: e.data.media });
-          setOpen(true);
-        } else setRinging(null);
+      if (isSamConnectCall(e.data)) {
+        setRinging(e.data.ringing ? { caller: e.data.caller.slice(0, 80), media: e.data.media } : null);
       }
     };
     window.addEventListener('message', on);
@@ -139,7 +135,6 @@ export function SamConnect({ status }: { status: SamConnectStatusView }) {
   const close = () => {
     setOpen(false);
     setSrc(null);
-    setUnread(0);
     setRinging(null);
     setError(null);
   };
@@ -157,9 +152,9 @@ export function SamConnect({ status }: { status: SamConnectStatusView }) {
   const [host, setHost] = useState<HTMLElement | null>(null);
   useEffect(() => setHost(document.body), []);
 
-  // The count: colleagues' unread messages (checked by SampCrew's API); while the workplace view runs, its own count.
-  const shownUnread = running ? Math.max(unread, workplaceUnread) : workplaceUnread;
-  const call = ringing ?? (workplaceCall ? { caller: workplaceCall.caller.name, media: workplaceCall.media } : null);
+  // The launcher shows only what SampCrew's API checked: messages and calls from the company's own people.
+  const shownUnread = workplaceUnread;
+  const call = workplaceCall ? { caller: workplaceCall.caller.name, media: workplaceCall.media } : null;
   const count = shownUnread > 99 ? '99+' : String(shownUnread);
   const label = call ? `SampConnect, ${call.media === 'video' ? 'video' : 'voice'} call from ${call.caller}` : shownUnread ? `SampConnect, ${count} unread from colleagues` : 'Open SampConnect';
   const button = (
@@ -228,9 +223,9 @@ export function SamConnect({ status }: { status: SamConnectStatusView }) {
           {ringing ? (
             `${ringing.media === 'video' ? 'Video' : 'Voice'} call from ${ringing.caller}`
           ) : (
-            <>
-              SampConnect <span className="font-normal text-fg-muted">· Workplace</span>
-            </>
+            <span title="Workplace view: your company only. Personal SampConnect opens with Open full SampConnect.">
+              SampConnect{size === 'large' && <span className="font-normal text-fg-muted"> · Workplace</span>}
+            </span>
           )}
         </h2>
         {status.fullApp && (
