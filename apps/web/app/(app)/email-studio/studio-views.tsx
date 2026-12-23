@@ -49,6 +49,7 @@ import {
   type MessageStatus,
 } from './actions';
 import { LabeledSwitch } from './labeled-switch';
+import { useDeleteRetry } from '@/components/delete-guard';
 
 type Note = { tone: 'success' | 'danger' | 'info'; text: string } | null;
 export function NoteLine({ note }: { note: Note }) {
@@ -455,9 +456,10 @@ export function AutomationTab({ rules, library }: { rules: StudioRuleView[]; lib
       setNote(r.ok ? { tone: 'success', text: rule.enabled ? 'Rule paused.' : 'Rule switched on.' } : noteOf(r));
       router.refresh();
     });
+  const retryDelete = useDeleteRetry();
   const remove = (rule: StudioRuleView) =>
     start(async () => {
-      const r = await deleteRuleAction(rule.id);
+      const r = await retryDelete(() => deleteRuleAction(rule.id), 'this automation rule');
       setNote(noteOf(r));
       router.refresh();
     });
@@ -786,9 +788,10 @@ export function BrandingTab({ data }: { data: StudioBrandingView }) {
         router.refresh();
       } else setNote(noteOf(r));
     });
+  const retryDelete = useDeleteRetry();
   const remove = (id: string) =>
     start(async () => {
-      const r = await deleteAssetAction(id);
+      const r = await retryDelete(() => deleteAssetAction(id), 'this picture');
       setNote(noteOf(r));
       router.refresh();
     });

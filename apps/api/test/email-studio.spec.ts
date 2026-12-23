@@ -354,6 +354,8 @@ describe('Email Studio', () => {
     expect(img.headers['content-type']).toBe('image/png');
     const art = await api(app).get('/email-links/art/trophy.png');
     expect(art.status).toBe(200);
+    // Deleting asks for the password (the test helper confirms it first); a picture used in the branding is refused.
+    expect((await api(app, tokens.super, { confirmDelete: false }).delete(`/email-studio/assets/${up.id}`)).body.error?.code).toBe('delete_password_required');
     expect((await as('super').delete(`/email-studio/assets/${up.id}`)).status).toBe(409);
     expect((await as('asha').put('/email-studio/branding').send({ companyName: 'Hacked' })).status).toBe(403);
   });
@@ -483,7 +485,9 @@ describe('Email Studio', () => {
     );
     const view = ok(await as('super').get('/email-studio/templates/console:' + (await pool.platform((tx) => tx.collection('platform_email_templates').findOne({ event_key: 'hr.general' })))!.id));
     expect(view).toMatchObject({ scope: 'console', design: 'white_gold', isSystem: true });
-    expect((await as('super').delete('/email-studio/templates/' + view.id)).status).toBe(403);
+    const sys = await as('super').delete('/email-studio/templates/' + view.id);
+    expect(sys.status).toBe(403);
+    expect(sys.body.error?.code).not.toBe('delete_password_required');
     const logs = ok(await con().get(`/platform/email-studio/logs?tenantId=${t.id}`));
     expect(logs.total).toBeGreaterThan(0);
     expect(logs.rows[0].company).toBe(`Tenant ${t.slug}`);

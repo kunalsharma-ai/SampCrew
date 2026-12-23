@@ -33,6 +33,7 @@ import {
 } from '../../actions';
 import { DeliveryList, DesignSwatch, NoteLine } from '../../studio-views';
 import { LabeledSwitch } from '../../labeled-switch';
+import { useDeleteRetry } from '@/components/delete-guard';
 
 type Note = { tone: 'success' | 'danger' | 'info'; text: string } | null;
 type Body = StudioTemplateBody;
@@ -232,6 +233,7 @@ export function TemplateEditor({ template: t, access, images }: { template: Stud
       });
       router.refresh();
     });
+  const retryDelete = useDeleteRetry();
   const simple = (fn: () => Promise<{ ok: boolean; message?: string; data?: unknown }>, after?: (d: unknown) => void) =>
     start(async () => {
       const r = await fn();
@@ -374,7 +376,7 @@ export function TemplateEditor({ template: t, access, images }: { template: Stud
                 variant="ghost"
                 onClick={() =>
                   simple(
-                    () => deleteTemplateAction(t.id),
+                    () => retryDelete(() => deleteTemplateAction(t.id), 'this template'),
                     () => router.push('/email-studio'),
                   )
                 }
