@@ -148,7 +148,7 @@ export interface WorkforceHome {
     pendingProfileUpdates: number;
   };
   learning: { assigned: number; completed: number; inProgress: number; overdue: number; completion: number | null; /** Mean of scored assessments, where courses score them. */ averageScore: number | null; canManage: boolean } | null;
-  communication: { unreadChats: number; awaitingHr: number | null; announcements: { id: string; title: string; publishedAt: string | null; priority: string }[] } | null;
+  communication: { awaitingHr: number | null; announcements: { id: string; title: string; publishedAt: string | null; priority: string }[] } | null;
 }
 
 export interface WorkforceTrend {
@@ -173,8 +173,6 @@ export interface WorkspaceHealth {
   onLeave: number;
   pendingActions: number;
   learningCompletion: number | null;
-  /** Chat messages and announcements in the last 7 days. */
-  communication: number;
   health: 'good' | 'watch' | 'attention';
 }
 
@@ -189,7 +187,7 @@ export interface OrganizationHome {
   workspaces: WorkspaceHealth[];
   alerts: HomeAction[];
   learning: { active: number; assigned: number; completed: number; overdue: number; completion: number | null; byWorkspace: { id: string; name: string; completion: number | null; overdue: number }[] };
-  communication: { unreadChats: number; announcements: { id: string; title: string; publishedAt: string | null; priority: string }[]; recentHrActivity: { at: string; title: string; actor: string | null }[] };
+  communication: { announcements: { id: string; title: string; publishedAt: string | null; priority: string }[]; recentHrActivity: { at: string; title: string; actor: string | null }[] };
   /** Below this attendance rate an HR Workspace is flagged. */
   targetRate: number;
 }

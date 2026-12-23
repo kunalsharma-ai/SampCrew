@@ -71,14 +71,15 @@ describe('mobile app configuration', () => {
     expect(mine.level).toBe('employee');
     expect(mine.levelLabel).toBe('Employee Workspace');
     expect(mine.version).toBe(0);
-    expect(mine.tabs).toEqual(['attendance', 'chat', 'documents']);
-    expect(mine.modules.map((m: { key: string }) => m.key)).toEqual(expect.arrayContaining(['home', 'leave', 'email', 'learning', 'profile', 'sessions']));
+    expect(mine.tabs).toEqual(['attendance', 'sam_connect', 'documents']);
+    expect(mine.modules.map((m: { key: string }) => m.key)).toEqual(expect.arrayContaining(['home', 'leave', 'sam_connect', 'learning', 'profile', 'sessions']));
     expect(mine.modules.find((m: { key: string }) => m.key === 'attendance').features).not.toContain('team');
-    expect(mine.modules.find((m: { key: string }) => m.key === 'email').features).toEqual(['inbox']);
+    expect(mine.modules.find((m: { key: string }) => m.key === 'sam_connect').features).toEqual(['open']);
+    expect(mine.modules.map((m: { key: string }) => m.key)).not.toContain('chat');
     const hr = ok(await as(hrPhone).get('/mobile/app'));
     expect(hr.level).toBe('hr');
     expect(hr.modules.find((m: { key: string }) => m.key === 'attendance').features).toContain('team');
-    expect(hr.modules.find((m: { key: string }) => m.key === 'email').features).toEqual(['inbox', 'compose', 'sent']);
+    expect(hr.modules.find((m: { key: string }) => m.key === 'sam_connect').features).toEqual(['open']);
     const sup = ok(await as(ownerPhone).get('/mobile/app'));
     expect(sup.level).toBe('super');
     expect(sup.widgets.map((w: { key: string }) => w.key)).toContain('attendance.team');
@@ -94,42 +95,42 @@ describe('mobile app configuration', () => {
 
   it('a draft changes nothing on phones until it is published', async () => {
     const d = await draft();
-    d.config.modules.email!.enabled = false;
+    d.config.modules.learning!.enabled = false;
     const saved = ok(await as(owner).put('/mobile-app/draft').send({ config: d.config }));
-    expect(saved.draft.changes).toEqual(['Email hidden']);
+    expect(saved.draft.changes).toEqual(['Learning hidden']);
     expect(saved.stats.status).toBe('draft_pending');
-    expect(ok(await as(empPhone).get('/mobile/app')).modules.map((m: { key: string }) => m.key)).toContain('email');
+    expect(ok(await as(empPhone).get('/mobile/app')).modules.map((m: { key: string }) => m.key)).toContain('learning');
     // The preview shows the draft for a level, read-only.
     const preview = ok(await as(owner).get('/mobile-app/preview?level=employee&source=draft'));
-    expect(preview.modules.map((m: { key: string }) => m.key)).not.toContain('email');
-    expect(ok(await as(owner).get('/mobile-app/preview?level=employee&source=published')).modules.map((m: { key: string }) => m.key)).toContain('email');
+    expect(preview.modules.map((m: { key: string }) => m.key)).not.toContain('learning');
+    expect(ok(await as(owner).get('/mobile-app/preview?level=employee&source=published')).modules.map((m: { key: string }) => m.key)).toContain('learning');
   });
 
-  it('publishing hides Email on phones and closes its API to phones only', async () => {
-    expect(ok(await as(empPhone).get('/communication/emails/inbox'))).toBeDefined();
+  it('publishing hides Learning on phones and closes its API to phones only', async () => {
+    expect(ok(await as(empPhone).get('/learning/assignments'))).toBeDefined();
     const o = ok(await as(owner).get('/mobile-app'));
-    const pub = await as(owner).post('/mobile-app/publish').send({ draftRevision: o.draft.revision, note: 'No email on phones', password: PASSWORD });
-    // Eli just read the inbox on the phone, so hiding Email asks for confirmation first.
+    const pub = await as(owner).post('/mobile-app/publish').send({ draftRevision: o.draft.revision, note: 'No learning on phones', password: PASSWORD });
+    // Eli just opened Learning on the phone, so hiding Learning asks for confirmation first.
     expect(pub.status, JSON.stringify(pub.body)).toBe(409);
     expect(pub.body.code ?? pub.body.error?.code).toBe('modules_in_use');
-    const done = ok(await as(owner).post('/mobile-app/publish').send({ draftRevision: o.draft.revision, note: 'No email on phones', confirmHidingInUse: true, password: PASSWORD }));
+    const done = ok(await as(owner).post('/mobile-app/publish').send({ draftRevision: o.draft.revision, note: 'No learning on phones', confirmHidingInUse: true, password: PASSWORD }));
     expect(done.published.version).toBe(1);
     const mine = ok(await as(empPhone).get('/mobile/app?since=0'));
     expect(mine.unchanged).toBe(false);
     expect(mine.version).toBe(1);
-    expect(mine.modules.map((m: { key: string }) => m.key)).not.toContain('email');
-    expect(mine.quickActions.map((q: { key: string }) => q.key)).not.toContain('email.open');
+    expect(mine.modules.map((m: { key: string }) => m.key)).not.toContain('learning');
+    expect(mine.quickActions.map((q: { key: string }) => q.key)).not.toContain('learning.open');
     expect(ok(await as(empPhone).get('/mobile/app?since=1')).unchanged).toBe(true);
-    const refused = await as(empPhone).get('/communication/emails/inbox');
+    const refused = await as(empPhone).get('/learning/assignments');
     expect(refused.status).toBe(403);
     expect(JSON.stringify(refused.body)).toContain('mobile_module_off');
-    expect((await as(hrPhone).post('/communication/emails/send').send({})).status).toBe(403);
+    expect((await as(hrPhone).get('/learning/courses')).status).toBe(403);
     // Other modules keep working, the Web Portal is not affected, and nothing was deleted.
-    expect(ok(await as(empPhone).get('/communication/conversations'))).toBeDefined();
-    expect(ok(await as(empWeb).get('/communication/emails/inbox'))).toBeDefined();
+    expect(ok(await as(empPhone).get('/announcements'))).toBeDefined();
+    expect(ok(await as(empWeb).get('/learning/assignments'))).toBeDefined();
     expect(ok(await as(empPhone).get('/me')).user.email).toBe(emp.email);
     // Another company's phones follow their own configuration.
-    expect(ok(await as(otherPhone).get('/mobile/app')).modules.map((m: { key: string }) => m.key)).toContain('email');
+    expect(ok(await as(otherPhone).get('/mobile/app')).modules.map((m: { key: string }) => m.key)).toContain('learning');
   });
 
   it('switches features per level, with the server agreeing', async () => {
@@ -162,17 +163,17 @@ describe('mobile app configuration', () => {
   it('keeps every version, who published it and what changed, and restores an old one', async () => {
     const versions = ok(await as(owner).get('/mobile-app/versions')) as unknown as { version: number; changes: string[]; publishedBy: string; note: string }[];
     expect(versions.map((v) => v.version)).toEqual([2, 1]);
-    expect(versions[1]!.changes).toEqual(['Email hidden']);
+    expect(versions[1]!.changes).toEqual(['Learning hidden']);
     expect(versions[1]!.publishedBy).toBe('Owner Person');
     const restored = ok(await as(owner).post('/mobile-app/versions/1/restore').send({ password: PASSWORD }));
     expect(restored.published.version).toBe(3);
     expect(restored.published.changes).toEqual(expect.arrayContaining(['Leave: Cancel a request on']));
     const mine = ok(await as(empPhone).get('/mobile/app'));
     expect(mine.modules.find((m: { key: string }) => m.key === 'leave').features).toContain('cancel');
-    expect(mine.modules.map((m: { key: string }) => m.key)).not.toContain('email');
+    expect(mine.modules.map((m: { key: string }) => m.key)).not.toContain('learning');
     const audit = await pool.find('audit_events', { tenant_id: t.id, action: { $in: ['mobile_app.published', 'mobile_app.restored'] } });
     expect(audit.length).toBe(3);
-    expect(ok(await as(owner).get('/mobile-app/versions/3')).config.modules.email.enabled).toBe(false);
+    expect(ok(await as(owner).get('/mobile-app/versions/3')).config.modules.learning.enabled).toBe(false);
   });
 
   it('records breaks and refuses impossible attendance sequences from the phone', async () => {

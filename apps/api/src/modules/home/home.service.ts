@@ -12,7 +12,6 @@ import { Errors } from '../../platform/http/errors';
 import { ApprovalsService } from '../approvals/approvals.service';
 import { AttendanceAccessService } from '../attendance/attendance-access.service';
 import { AttendanceService } from '../attendance/attendance.service';
-import { ChatService } from '../communication/chat.service';
 import { EMPLOYEE_FIELDS } from '../employees/employee-attrs';
 import { accessLevels, legalName, fieldById } from '../employees/employee-view';
 import { AnnouncementsService } from '../helpdesk/announcements.service';
@@ -86,7 +85,6 @@ export class HomeService {
     private readonly attendance: AttendanceService,
     private readonly approvals: ApprovalsService,
     private readonly announcements: AnnouncementsService,
-    private readonly chat: ChatService,
     private readonly helpdesk: HelpdeskService,
     private readonly tasks: TasksService,
     private readonly attendanceAccess: AttendanceAccessService,
@@ -354,7 +352,7 @@ export class HomeService {
     const month = date.slice(0, 7);
 
     const att = may('attendance_basic', 'attendance:read') ? await this.db.tenant((tx) => this.todayFor(date, ids, tx)) : null;
-    const [data, inbox, chats, desk, news] = await Promise.all([
+    const [data, inbox, desk, news] = await Promise.all([
       this.db.tenant(async (tx) => {
         const list = [...ids];
         const leave = may('leave', 'leave:read') ? await tx.collection('leave_requests').find({ employee_id: { $in: list }, $or: [{ status: 'pending' }, { end_date: { $gte: `${month}-01` }, start_date: { $lte: addDays(date, 14) } }, { status: { $in: ['approved', 'rejected'] }, updated_at: { $gte: new Date(`${month}-01T00:00:00Z`) } }] }, { limit: 3000 }) : null;
@@ -368,7 +366,6 @@ export class HomeService {
         return { leave, types, monthDays, learning, corrections, profileUpdates, missingYesterday, depts };
       }),
       this.approvals.inbox(),
-      features.has('helpdesk') && hasPermission(s, 'helpdesk:use').allowed ? this.chat.unread() : Promise.resolve(null),
       features.has('helpdesk') && hasPermission(s, 'helpdesk:manage').allowed ? this.helpdesk.summary() : Promise.resolve(null),
       features.has('announcements') && hasPermission(s, 'announcements:read').allowed ? this.announcements.feed({}, 3) : Promise.resolve(null),
     ]);
@@ -392,7 +389,7 @@ export class HomeService {
     if (otherApprovals > 0) actions.push({ key: 'approvals', level: 'attention', count: otherApprovals, title: `${plural(otherApprovals, 'other approval')} waiting for you`, detail: null, href: '/requests/approvals', cta: 'Review' });
     if (data.profileUpdates) actions.push({ key: 'profile-updates', level: 'attention', count: data.profileUpdates, title: `${plural(data.profileUpdates, 'profile update')} to check`, detail: null, href: '/profile/updates', cta: 'Review' });
     const awaitingHr = (desk as { queue?: { awaitingHr: number } | null } | null)?.queue?.awaitingHr ?? null;
-    if (awaitingHr) actions.push({ key: 'helpdesk', level: 'attention', count: awaitingHr, title: `${plural(awaitingHr, 'employee question')} waiting for HR`, detail: null, href: '/communication', cta: 'Answer' });
+    if (awaitingHr) actions.push({ key: 'helpdesk', level: 'attention', count: awaitingHr, title: `${plural(awaitingHr, 'employee question')} waiting for HR`, detail: null, href: '/helpdesk/queue', cta: 'Answer' });
 
     let leave: WorkforceHome['leave'] = null;
     if (data.leave) {
@@ -454,8 +451,7 @@ export class HomeService {
         pendingProfileUpdates: data.profileUpdates,
       },
       learning,
-      communication: chats || desk || news ? {
-        unreadChats: chats?.unread ?? 0,
+      communication: desk || news ? {
         awaitingHr,
         announcements: ((news ?? []) as Doc[]).map((a) => ({ id: a.id, title: a.title, publishedAt: iso(a.publishedAt), priority: a.priority ?? 'normal' })),
       } : null,
@@ -517,15 +513,10 @@ export class HomeService {
       const profiles = await tx.collection('profile_change_requests').find({ employee_id: { $in: list }, status: 'pending' }, { projection: { employee_id: 1 } });
       const learning = features.has('learning') ? await tx.collection('course_assignments').find({ employee_id: { $in: list }, status: { $ne: 'cancelled' } }, { projection: { employee_id: 1, status: 1, due_on: 1, course_id: 1 } }) : null;
       const memberOf = new Map(people.filter((p) => p.membership_id).map((p) => [p.membership_id as string, groupOf.get(p.id)!]));
-      const since = new Date(Date.now() - 7 * DAY);
-      const messages = features.has('helpdesk') ? await tx.collection('chat_messages').find({ created_at: { $gte: since }, sender_membership_id: { $in: [...memberOf.keys()] } }, { projection: { sender_membership_id: 1 }, limit: 20000 }) : [];
       const events = await tx.collection('audit_events').find({ resource_type: { $in: ['hr_workspace', 'employee', 'leave_type', 'leave_policy', 'announcement', 'attendance_policy', 'course', 'role_assignment'] } }, { sort: { created_at: -1 }, limit: 8, projection: { action: 1, actor_label: 1, created_at: 1, resource_type: 1 } });
-      return { leave, corrections, profiles, learning, messages, memberOf, events };
+      return { leave, corrections, profiles, learning, memberOf, events };
     });
-    const [chats, news] = await Promise.all([
-      features.has('helpdesk') && hasPermission(s, 'helpdesk:use').allowed ? this.chat.unread() : Promise.resolve(null),
-      features.has('announcements') && hasPermission(s, 'announcements:read').allowed ? this.announcements.feed({}, 3) : Promise.resolve(null),
-    ]);
+    const news = features.has('announcements') && hasPermission(s, 'announcements:read').allowed ? await this.announcements.feed({}, 3) : null;
 
     const groups = [{ id: 'central', name: 'Central group', status: 'active' }, ...spaces.map((w) => ({ id: w.id as string, name: w.name as string, status: w.status as string }))];
     const count = <T extends Doc>(rows: T[], key = 'employee_id') => {
@@ -537,7 +528,6 @@ export class HomeService {
       return m;
     };
     const pending = [count(extra.leave), count(extra.corrections), count(extra.profiles)];
-    const chatBy = count(extra.messages, 'sender_membership_id');
     const workspaces: WorkspaceHealth[] = groups.map((g) => {
       const mine = (att?.rows ?? []).filter((r) => groupOf.get(r.employeeId) === g.id);
       const off = mine.filter((r) => OFF.has(r.status)).length;
@@ -558,7 +548,6 @@ export class HomeService {
         late: mine.filter((r) => r.lateMinutes > 0).length, missingPunch: missing, onLeave,
         pendingActions,
         learningCompletion: extra.learning ? pct(assignments.filter((a) => a.status === 'completed').length, assignments.length) : null,
-        communication: chatBy.get(g.id) ?? 0,
         health,
       };
     }).filter((w) => w.id !== 'central' || w.employees > 0);
@@ -593,7 +582,6 @@ export class HomeService {
         byWorkspace: workspaces.map((w) => ({ id: w.id, name: w.name, completion: w.learningCompletion, overdue: l.filter((a) => groupOf.get(a.employee_id) === w.id && ['assigned', 'in_progress'].includes(a.status) && a.due_on && a.due_on < date).length })),
       },
       communication: {
-        unreadChats: chats?.unread ?? 0,
         announcements: ((news ?? []) as Doc[]).map((a) => ({ id: a.id, title: a.title, publishedAt: iso(a.publishedAt), priority: a.priority ?? 'normal' })),
         recentHrActivity: extra.events.map((e) => ({ at: iso(e.created_at)!, title: humanAction(e.action), actor: actorName(e.actor_label) })),
       },

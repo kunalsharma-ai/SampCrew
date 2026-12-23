@@ -378,6 +378,7 @@ describe('Sam Connect in place of SampCrew Chat: provisioning, launch, read-only
     });
 
     it('bulk: 105 new logins get their accounts in calls of at most 100, each exactly once', async () => {
+      await drain(); // nothing left over from the tests above, so the calls below are only for the new logins
       const added: Who[] = [];
       for (let i = 0; i < 105; i++) added.push(await addMember(pool, t, { name: `Bulk Person ${i}` }));
       await pool.platform((tx) =>
@@ -462,25 +463,12 @@ describe('Sam Connect in place of SampCrew Chat: provisioning, launch, read-only
     });
   });
 
-  describe('SampCrew Chat after the move', () => {
-    it('keeps old conversations readable and refuses new messages with a pointer to Sam Connect', async () => {
-      await sam.consoleSetDisabled(t.id, true);
-      let conv;
-      try {
-        // While Sam Connect is off for the company, chat works as before: make a conversation with a message.
-        conv = ok(await api(app, tok.staff).post('/communication/conversations').send({ kind: 'direct', membershipId: who.hr.membershipId }), 201);
-        ok(await api(app, tok.staff).post(`/communication/conversations/${conv.id}/messages`).send({ clientId: randomUUID(), body: 'Before the move' }), 201);
-      } finally {
-        await sam.consoleSetDisabled(t.id, false);
-      }
-      await dueNow();
-      await drain();
-      const moved = await api(app, tok.staff).post(`/communication/conversations/${conv.id}/messages`).send({ clientId: randomUUID(), body: 'After the move' });
-      expect(moved.status).toBe(409);
-      expect(moved.body.error.code).toBe('chat_moved');
-      expect((await api(app, tok.staff).post('/communication/conversations').send({ kind: 'direct', membershipId: who.hr.membershipId })).status).toBe(409);
-      const read = ok(await api(app, tok.hr).get(`/communication/conversations/${conv.id}`));
-      expect(JSON.stringify(read)).toContain('Before the move');
+  describe('SampCrew Chat is gone', () => {
+    it('chat routes no longer exist, whatever the Sam Connect state, and old chat records are left untouched', async () => {
+      await pool.insert('chat_conversations', { tenant_id: t.id, kind: 'group', title: 'Old group', created_by_membership_id: who.staff.membershipId });
+      expect((await api(app, tok.staff).post('/communication/conversations').send({ kind: 'direct', membershipId: who.hr.membershipId })).status).toBe(404);
+      expect((await api(app, tok.hr).get('/communication/conversations')).status).toBe(404);
+      expect(await pool.count('chat_conversations', { tenant_id: t.id })).toBe(1);
     });
   });
 

@@ -23,8 +23,7 @@ describe('mobile app catalogue', () => {
     expect(mobileRouteFor('leave/requests', 'GET')?.owners).toEqual(['leave.history', 'leave.calendar']);
     expect(mobileRouteFor('leave/requests/0b4c/cancel', 'POST')?.owners).toEqual(['leave.cancel']);
     expect(mobileRouteFor('leave/requests/0b4c', 'GET')?.owners).toEqual(['leave.history', 'leave.calendar']);
-    expect(mobileRouteFor('communication/emails/inbox', 'GET')?.owners).toEqual(['email.inbox']);
-    expect(mobileRouteFor('communication/emails/send', 'POST')?.owners).toEqual(['email.compose']);
+    expect(mobileRouteFor('learning/assignments/0b4c/start', 'POST')?.owners).toEqual(['learning.progress']);
     expect(mobileRouteFor('employees/abc/documents?x=1', 'GET')?.owners).toEqual(['documents.mine']);
     // The person's own photo stays open with the profile, which is always on.
     expect(mobileRouteFor('employees/abc/photo', 'PUT')?.owners).toEqual(['profile']);
@@ -35,11 +34,10 @@ describe('mobile app catalogue', () => {
 });
 
 describe('mobile app configuration', () => {
-  it('starts with every module, Attendance, Chat and Documents in the bar', () => {
+  it('starts with every module, Attendance, Sam Connect and Documents in the bar', () => {
     const app = resolve();
-    expect(app.tabs).toEqual(['attendance', 'chat', 'documents']);
+    expect(app.tabs).toEqual(['attendance', 'sam_connect', 'documents']);
     expect(app.more).toContain('leave');
-    expect(app.more).toContain('email');
     expect(app.quickActions.map((q) => q.key)).toContain('attendance.punch');
     // Approvals is offered on every level: managers in the Employee Workspace approve their team from the phone.
     expect(app.quickActions.map((q) => q.key)).toContain('approvals.open');
@@ -49,17 +47,28 @@ describe('mobile app configuration', () => {
     expect(validateMobileConfig(defaultMobileConfig()).filter((i) => i.severity === 'error')).toEqual([]);
   });
 
-  it('hiding Email removes it, its shortcuts and its routes, and nothing else', () => {
+  it('hiding Learning removes it, its shortcuts and its routes, and nothing else', () => {
     const c = defaultMobileConfig();
-    c.modules.email!.enabled = false;
+    c.modules.learning!.enabled = false;
     const app = resolve(c);
-    expect(app.modules.map((m) => m.key)).not.toContain('email');
-    expect(app.quickActions.map((q) => q.key)).not.toContain('email.open');
-    expect(app.modules.map((m) => m.key)).toContain('learning');
-    expect(mobileRouteAllowed(c, mobileRouteFor('communication/emails/inbox', 'GET')!, 'employee')).toBe(false);
-    expect(mobileRouteAllowed(c, mobileRouteFor('communication/conversations', 'GET')!, 'employee')).toBe(true);
-    // People search is shared with chat, so it stays open while chat is on.
-    expect(mobileRouteAllowed(c, mobileRouteFor('communication/people', 'GET')!, 'employee')).toBe(true);
+    expect(app.modules.map((m) => m.key)).not.toContain('learning');
+    expect(app.quickActions.map((q) => q.key)).not.toContain('learning.open');
+    expect(app.modules.map((m) => m.key)).toContain('documents');
+    expect(mobileRouteAllowed(c, mobileRouteFor('learning/courses', 'GET')!, 'employee')).toBe(false);
+    expect(mobileRouteAllowed(c, mobileRouteFor('announcements', 'GET')!, 'employee')).toBe(true);
+  });
+
+  it('SampCrew Chat and Email are gone: Sam Connect takes their place, and old saved choices for them are dropped', () => {
+    expect(defaultMobileConfig().modules.chat).toBeUndefined();
+    expect(defaultMobileConfig().modules.email).toBeUndefined();
+    const old = defaultMobileConfig() as any;
+    old.modules.chat = { enabled: true, levels: {}, placement: 'tab', order: 1, features: {} };
+    old.quickActions.push({ key: 'chat.open', enabled: true, levels: {} });
+    const n = normalizeMobileConfig(old);
+    expect(n.modules.chat).toBeUndefined();
+    expect(n.quickActions.map((q) => q.key)).not.toContain('chat.open');
+    expect(resolve(n).modules.map((m) => m.key)).toContain('sam_connect');
+    expect(mobileRouteFor('communication/conversations', 'GET')).toBeUndefined();
   });
 
   it('applies levels per module and per feature', () => {
@@ -80,7 +89,6 @@ describe('mobile app configuration', () => {
     const att = app.modules.find((m) => m.key === 'attendance')!;
     expect(att.features).not.toContain('punch');
     expect(att.features).not.toContain('breaks');
-    expect(app.modules.find((m) => m.key === 'email')!.features).toEqual(['inbox']);
     expect(app.modules.map((m) => m.key)).not.toContain('documents');
   });
 
@@ -109,8 +117,8 @@ describe('mobile app configuration', () => {
   it('describes changes in words', () => {
     const a = defaultMobileConfig();
     const b = normalizeMobileConfig(a);
-    b.modules.email!.enabled = false;
+    b.modules.tasks!.enabled = false;
     b.modules.leave!.features.cancel!.enabled = false;
-    expect(describeMobileChanges(a, b)).toEqual(['Leave: Cancel a request off', 'Email hidden']);
+    expect(describeMobileChanges(a, b)).toEqual(['Leave: Cancel a request off', 'Tasks hidden']);
   });
 });

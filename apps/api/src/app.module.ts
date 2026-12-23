@@ -221,7 +221,6 @@ import { EngagementController, GoalsController, LearningController, ReviewsContr
 import { AnnouncementsService } from './modules/helpdesk/announcements.service';
 import { AnnouncementsController, HelpdeskController } from './modules/helpdesk/helpdesk.controller';
 import { HelpdeskService } from './modules/helpdesk/helpdesk.service';
-import { ChatService } from './modules/communication/chat.service';
 import { PlatformSupportChatController, SupportChatController } from './modules/support-chat/support-chat.controller';
 import { SupportChatService } from './modules/support-chat/support-chat.service';
 import { HelpController, PlatformHelpController, PublicHelpController } from './modules/help/help.controller';
@@ -229,7 +228,6 @@ import { HelpContentService } from './modules/help/help-content.service';
 import { HelpQueriesService } from './modules/help/help-queries.service';
 import { CommFilesController, CommunicationController } from './modules/communication/communication.controller';
 import { CommunicationService } from './modules/communication/communication.service';
-import { CommEmailService } from './modules/communication/email.service';
 import { CommFilesService } from './modules/communication/files.service';
 import { MobileAppAdminController, MobileAppController } from './modules/mobile/mobile-app.controller';
 import { MobileController } from './modules/mobile/mobile.controller';
@@ -609,11 +607,9 @@ export const CONTROLLERS = [
     LearningReportsService,
     EngagementService,
     HelpdeskService,
-    ChatService,
     SupportChatService,
     HelpContentService,
     HelpQueriesService,
-    CommEmailService,
     CommFilesService,
     CommunicationService,
     AnnouncementsService,
