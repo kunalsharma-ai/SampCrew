@@ -307,6 +307,7 @@ export const WORKSPACE_DELETE_ACTIONS: readonly DeleteAction[] = [
   d('announcements/templates/*', 'communication', 'Announcement template'),
   p('helpdesk/categories/*/archive', 'communication', 'Helpdesk category (archive)'),
   d('helpdesk/articles/*', 'communication', 'Helpdesk article'),
+  d('help/manage/articles/*', 'communication', "Company help article"),
   // assets
   d('assets/*', 'assets', 'Asset'),
   d('assets/files/*', 'assets', 'Asset file'),
@@ -363,6 +364,8 @@ export const CONSOLE_DELETE_ACTIONS: readonly DeleteAction[] = [
   d('platform/help/manage/categories/*', 'settings', 'Help category'),
   d('platform/help/manage/articles/*', 'settings', 'Help article'),
   d('platform/help/manage/query-categories/*', 'settings', 'Help query category'),
+  d('platform/help/manage/notices/*', 'settings', 'Known issue or maintenance notice'),
+  d('platform/help/manage/walkthroughs/*', 'settings', 'Walkthrough'),
 ];
 
 /** The Console permission a Console Admin needs to delete anything in the Console. */

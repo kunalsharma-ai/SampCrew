@@ -45,6 +45,7 @@ export interface LibArticle {
   /** The card icon of a feature brief or article. */
   icon?: HelpIcon;
   sort: number;
+  trouble?: LibTrouble;
 }
 
 interface Opts {
@@ -57,6 +58,15 @@ interface Opts {
   summary?: string;
   body?: string;
   icon?: HelpIcon;
+  /** Troubleshooting record: symptoms, possible reasons, verified fix / workaround / known unresolved, when to contact support. */
+  trouble?: LibTrouble;
+}
+
+export interface LibTrouble {
+  symptoms: string[];
+  causes: string[];
+  resolution: 'verified' | 'workaround' | 'unresolved';
+  contactWhen: string;
 }
 
 const EVERYONE: HelpAudience[] = ['employee'];
@@ -89,6 +99,7 @@ function make(kind: HelpArticleKind, category: string, slug: string, title: stri
     ...(o.href ? { href: o.href } : {}),
     related: o.related ?? [],
     ...(o.icon ? { icon: o.icon } : {}),
+    ...(o.trouble ? { trouble: o.trouble } : {}),
     sort: order,
   };
 }
@@ -104,6 +115,8 @@ const fix = (category: string, slug: string, title: string, body: string, o: Opt
 const brief = (slug: string, title: string, body: string, icon: HelpIcon, keywords: string[]) => make('feature', 'our-features', slug, title, { body, icon, keywords, audiences: PUBLIC });
 /** A longer public article (offerings, facilities, security). */
 const article = (category: string, slug: string, title: string, icon: HelpIcon, body: string, keywords: string[]) => make('article', category, slug, title, { body, icon, keywords, audiences: PUBLIC });
+/** A signed-in product update (What's New). */
+const news = (category: string, slug: string, title: string, icon: HelpIcon, body: string, keywords: string[]) => make('article', category, slug, title, { body, icon, keywords, audiences: ['employee', 'console'] });
 /** A public FAQ. */
 const pfaq = (category: string, slug: string, title: string, body: string, keywords: string[]) => make('faq', category, slug, title, { body, keywords, audiences: PUBLIC });
 /** A first-day guide for a level. */
@@ -122,34 +135,44 @@ export const HELP_LIBRARY_CATEGORIES: LibCategory[] = [
   cat('getting-started-employee', 'For Employee Workspace', 'Your own attendance, leave, payslips, requests and profile.', 'user', EVERYONE, { parent: 'getting-started' }),
   cat('getting-started-hr', 'For HR Workspace', 'Running the people you look after: records, approvals, attendance and leave.', 'users', HR, { parent: 'getting-started' }),
   cat('getting-started-super', 'For Super Workspace', 'Setting up your company, HR Workspaces, features and billing.', 'building', SUPER, { parent: 'getting-started' }),
-  cat('account', 'Account, sign-in & security', 'Password, two-step verification, sessions, notifications and appearance.', 'shield', EVERYONE),
-  cat('home-approvals', 'Home, approvals & tasks', 'Your dashboard, the approval inbox and tasks from HR or your manager.', 'inbox', EVERYONE),
-  cat('communication', 'Communication & announcements', 'Chat, emails from HR, announcements and Ask HR.', 'messages', EVERYONE),
+  cat('account', 'Account registration & sign-in', 'Your invitation, signing in, password, two-step verification, sessions and appearance.', 'key', EVERYONE),
+  cat('home-approvals', 'Dashboard, navigation & approvals', 'Your dashboard, the menu, the approval inbox and tasks from HR or your manager.', 'home', EVERYONE),
+  cat('communication', 'Communication, SampConnect & email', 'Talking to colleagues and HR in SampConnect, announcements, help requests to HR and email templates.', 'messages', EVERYONE),
+  cat('notifications', 'Notifications & reminders', 'The notification centre, sounds, push, email and what you are reminded about.', 'megaphone', EVERYONE),
   cat('employees', 'Employee management', 'Employee records, hiring, structure, logins and profile updates.', 'users', HR),
-  cat('hr-workspaces', 'HR Workspaces & access levels', 'How Super, HR and Employee Workspaces fit together, and who can do what.', 'network', HR),
+  cat('hr-workspaces', 'Workspace management', 'How Super, HR and Employee Workspaces fit together, and running HR Workspaces.', 'network', HR),
+  cat('hr-management', 'HR management', 'HR policies, requests, profile changes and the HR Workspace admin tools.', 'checklist', HR),
+  cat('roles-permissions', 'User roles & permissions', 'Roles, Workspace Permissions and why someone can or cannot do something.', 'shield', HR),
   cat('feature-management', 'Feature management', 'Switching modules, pages and buttons on or off for each level.', 'toggle', HR),
   cat('attendance', 'Attendance & time', 'Punching in and out, corrections, team attendance, late coming and shifts.', 'clock', EVERYONE, { feature: 'attendance_basic' }),
   cat('attendance-devices', 'Attendance machines & kiosks', 'Biometric and face machines, QR kiosks and geofences.', 'key', HR, { feature: 'attendance_basic', parent: 'attendance' }),
+  cat('work-mode', 'Work from office & work from home', 'Office, home and hybrid work days, location checks and WFH requests.', 'building', EVERYONE, { feature: 'attendance_basic', parent: 'attendance' }),
+  cat('shifts-schedules', 'Shifts & schedules', 'Shifts, rosters, weekly offs, holidays and special working days.', 'calendar', EVERYONE, { feature: 'attendance_basic' }),
   cat('leave', 'Leave management', 'Applying for leave, balances, leave types, policies, allocation and approvals.', 'calendar', EVERYONE, { feature: 'leave' }),
   cat('payroll', 'Payroll & payslips', 'Payslips, salaries, payroll runs and statutory settings.', 'wallet', EVERYONE, { feature: 'payroll' }),
   cat('expenses', 'Expenses', 'Claiming money back for work expenses.', 'receipt', EVERYONE, { feature: 'expenses' }),
   cat('recruitment', 'Recruitment & ATS', 'Job requisitions, candidates, pipelines, interviews and offers.', 'briefcase', EVERYONE, { feature: 'recruitment' }),
   cat('candidate-crm', 'Candidate CRM', 'Your candidate database: profiles, follow-ups, calls, imports and exports.', 'users', HR, { feature: 'recruitment', parent: 'recruitment' }),
   cat('staffing', 'Staffing & bids', 'Pricing staffing proposals, clients, rate cards and templates.', 'handshake', HR, { feature: 'staffing_bids' }),
-  cat('performance', 'Performance & appraisals', 'Goals, reviews, appraisal forms and cycles.', 'target', EVERYONE, { feature: 'performance' }),
+  cat('performance', 'Performance management', 'Goals, reviews, appraisal forms and cycles.', 'target', EVERYONE, { feature: 'performance' }),
+  cat('evaluation', 'Employee evaluation & improvement plans', 'Reviews and scoring, and the real status of Performance Improvement Plans.', 'chart', EVERYONE, { feature: 'performance', parent: 'performance' }),
   cat('learning', 'Learning & development', 'Courses, learning paths, quizzes, assignments and certificates.', 'graduation', EVERYONE, { feature: 'learning' }),
+  cat('training', 'Training management', 'Assigning learning to people and following their progress.', 'checklist', HR, { feature: 'learning', parent: 'learning' }),
   cat('engagement', 'Recognition & surveys', 'Thanking colleagues and answering or running surveys.', 'heart', EVERYONE, { feature: 'engagement' }),
   cat('documents', 'Documents & verification', 'Your documents, document requests and background verification.', 'file', EVERYONE),
   cat('assets', 'Assets', 'Company laptops, phones and other assets: who holds what.', 'laptop', EVERYONE, { feature: 'asset_management' }),
-  cat('onboarding', 'Onboarding', 'Checklists that welcome each new joiner.', 'checklist', HR, { feature: 'onboarding' }),
+  cat('onboarding', 'Employee onboarding', 'Checklists and documents that welcome each new joiner.', 'checklist', HR, { feature: 'onboarding' }),
+  cat('offboarding', 'Employee offboarding', 'Recording a resignation or exit and what happens to access afterwards.', 'user', HR),
   cat('data-import', 'Data import & master data', 'Bringing data in from Excel or CSV, bulk changes and master lists.', 'upload', HR),
-  cat('analytics', 'Analytics, AI & automation', 'HR analytics, Workforce Universe, attrition risk, Automation Studio and AI.', 'chart', HR),
-  cat('compliance', 'Privacy & audit', 'Privacy requests, data retention and the audit trail.', 'scroll', HR),
+  cat('analytics', 'Reports, analytics & AI', 'HR analytics, Workforce Universe, attrition risk, Automation Studio and AI.', 'chart', HR),
+  cat('compliance', 'Security, privacy & audit', 'Privacy requests, data retention, two-step verification policy and the audit trail.', 'scroll', HR),
   cat('workspace-settings', 'Workspace settings & integrations', 'Company settings, custom fields, single sign-on, integrations and email signatures.', 'settings', SUPER),
-  cat('billing', 'Plan & billing', 'Your plan, seats, add-ons, invoices and payments.', 'card', SUPER),
+  cat('billing', 'Subscription & billing', 'Your plan, seats, add-ons, invoices and payments.', 'card', SUPER),
   cat('mobile', 'Mobile app', 'SampCrew on your Android or iPhone.', 'phone', EVERYONE),
-  cat('help-support', 'Help & Support', 'Using this help centre and raising a query.', 'headset', ['employee', 'console']),
-  cat('troubleshooting', 'Troubleshooting', 'Fixes for common errors, access problems and things that do not work as expected.', 'wrench', EVERYONE),
+  cat('help-support', 'Help & Support', 'Using this help centre, walkthroughs, module help and asking a question.', 'headset', ['employee', 'console']),
+  cat('troubleshooting', 'Troubleshooting & technical issues', 'Verified fixes, workarounds and known issues for common problems.', 'wrench', EVERYONE),
+  cat('faqs', 'Frequently asked questions', 'Quick answers to the questions people ask most.', 'book', EVERYONE),
+  cat('whats-new', "New features & product updates", 'What changed in SampCrew, newest first.', 'sparkles', ['employee', 'console']),
   // Console Admin
   cat('console-start', 'Console: getting started', 'Your first day as a Console Admin.', 'rocket', CONSOLE),
   cat('console-companies', 'Companies & subscriptions', 'Workspaces, users, devices and activity of every customer.', 'building', CONSOLE),
@@ -196,7 +219,7 @@ export const HELP_LIBRARY_ARTICLES: LibArticle[] = [
   ], { audiences: SUPER, keywords: ['owner', 'setup', 'company', 'admin'], related: ['what-is-hr-workspace', 'feature-switches-levels', 'import-employees'] }),
   faq('getting-started', 'what-is-sampcrew', 'What is SampCrew and how is it organised?', 'SampCrew is one platform for your whole workforce: people records, attendance, leave, payroll, recruitment, performance, learning, communication and more, on the web and on the phone app.\n\nIt has four levels:\n- Console Admin: the SAMPLEDGE team that runs SampCrew for every company.\n- Super Workspace: the people who run your company account and decide what everyone else may use.\n- HR Workspace: HR teams that look after a group of people (a branch, department or client team), or the whole company.\n- Employee Workspace: every person, for their own attendance, leave, payslips and requests.\n\nWhat you see in the menu follows your level, your permissions and the features your company switched on.', { keywords: ['levels', 'overview', 'about', 'four levels'], related: ['what-is-hr-workspace', 'why-cant-i-see-menu'] }),
   faq('getting-started', 'what-is-my-level', 'How do I know which level I am on?', 'Your level is shown under your name in the avatar menu and in Help & Support (for example "Help for HR Workspace"). It is given by your Super Workspace under Logins & access. Your job title or designation does not change your level.', { keywords: ['access level', 'role', 'my role'] }),
-  faq('getting-started', 'where-is-help', 'Where can I find help while I work?', 'Three places:\n- The "i" icon next to page titles, sections and fields explains what each one is for.\n- Help & Support in the menu (and the ? button at the top) has guides, FAQs, tutorials and troubleshooting for the features you have.\n- Raise a Query, inside Help & Support, when you cannot find an answer.', { keywords: ['info icon', 'help', 'i icon'], href: '/help', related: ['raise-a-query'] }),
+  faq('getting-started', 'where-is-help', 'Where can I find help while I work?', 'Four places:\n- The "i" icon next to page titles, sections and fields explains what each one is for.\n- The help button beside a module opens the articles and FAQs for that module.\n- Help & Support in the menu (and the ? button at the top) has guides, FAQs, tutorials, troubleshooting and walkthroughs for the features you have.\n- Submit a Question, inside Help & Support, when you cannot find an answer.', { keywords: ['info icon', 'help', 'i icon'], href: '/help', related: ['raise-a-query'] }),
 
   // ============================================================================================ Account
   guide('account', 'enable-two-step', 'Turn on two-step verification', 'Protect your account with a code from an authenticator app every time you sign in on a new device.', [
@@ -246,29 +269,65 @@ export const HELP_LIBRARY_ARTICLES: LibArticle[] = [
   ], { audiences: HR, keywords: ['assign', 'task', 'manager task'], href: '/tasks' }),
 
   // ============================================================================================ Communication
-  faq('communication', 'what-is-communication', 'What is Communication?', 'Communication brings together chat with colleagues and the HR team, emails HR sends you, groups, and help requests to HR (Ask HR). HR sees an overview of emails sent and messages waiting for a reply.', { feature: 'helpdesk', permission: 'helpdesk:use', keywords: ['chat', 'messages', 'ask hr', 'email'], href: '/communication' }),
-  guide('communication', 'start-a-chat', 'Start a chat', 'Send a message to a colleague, a group or the HR team.', [
-    ['Open Communication > Chat', 'Your conversations are listed with unread ones first.', '/communication/chat'],
-    ['Press New', 'Search a person by name, level or workspace, or choose a group.'],
-    ['Write and send', 'Press Enter to send (Shift+Enter for a new line). Attach up to 5 files.'],
-    ['Check delivery', 'Your messages show Sent, Delivered and Read.'],
-  ], { feature: 'helpdesk', permission: 'helpdesk:use', keywords: ['chat', 'message', 'dm'], href: '/communication/chat' }),
-  guide('communication', 'send-hr-email', 'Email people from HR', 'Send an email to everyone, departments, designations, groups or chosen people and follow its delivery.', [
-    ['Open Emails', 'Communication > Emails > New email.', '/communication/emails/new'],
-    ['Choose the audience', 'Pick everyone, departments, designations, groups or people. Add Cc or Bcc addresses if needed.'],
-    ['Write it', 'Add the subject, message and attachments. Save a draft to finish later.'],
-    ['Send and track', 'Each person gets their own copy. Open the email later to see who it was delivered to.'],
-  ], { audiences: HR, feature: 'helpdesk', permission: 'helpdesk:manage', keywords: ['email', 'bulk email', 'mail'], href: '/communication/emails' }),
-  faq('communication', 'ask-hr', 'How do I ask HR a question?', 'Use Ask HR in Communication: search the HR help articles first, then choose a category, write your question and send it. HR answers in the conversation and you are notified. For questions about using SampCrew itself, use Raise a Query in Help & Support.', { feature: 'helpdesk', permission: 'helpdesk:use', keywords: ['helpdesk', 'ask hr', 'hr question', 'case'], href: '/helpdesk', related: ['raise-a-query'] }),
+  // SampCrew's own chat and HR emails were removed on 23 December 2026: talking happens in SampConnect.
+  faq('communication', 'what-is-communication', 'How do I talk to colleagues and HR?', 'Conversations happen in SampConnect, the messaging app built into SampCrew. Press the SampConnect button at the bottom right of any page: it opens signed in as you, with your colleagues already there. Inside SampCrew you see the workplace view (chats, groups, calls and meetings with people from your company).\n\nSampCrew no longer has its own chat or HR email screens; old links open SampConnect instead. Announcements, help requests to HR and SampCrew notifications stay in SampCrew.', { keywords: ['chat', 'messages', 'sampconnect', 'talk', 'communication', 'email'], related: ['open-sampconnect', 'ask-hr'] }),
+  guide('communication', 'open-sampconnect', 'Open SampConnect', 'Message a colleague, a group or HR from any page.', [
+    ['Press the SampConnect button', 'It is at the bottom right of every page. The first time, your SampConnect account is made for you (it can take a minute for a new joiner).'],
+    ['Find a person or group', 'Search by name. You see people from your own company.'],
+    ['Write and send', 'Messages, files, calls and meetings all happen in SampConnect.'],
+    ['Open it full size', 'Use Open full SampConnect when your company allows it.'],
+  ], { keywords: ['sampconnect', 'chat', 'launcher', 'message'], related: ['what-is-communication'] }),
+  faq('communication', 'ask-hr', 'How do I ask HR a question?', 'Use Help requests (Ask HR): search the HR help articles first, then choose a category, write your question and send it. HR answers there and you are notified. For questions about using SampCrew itself, use Submit a Question in Help & Support; that conversation continues in SampConnect.', { feature: 'helpdesk', permission: 'helpdesk:use', keywords: ['helpdesk', 'ask hr', 'hr question', 'case'], href: '/helpdesk', related: ['raise-a-query'] }),
   faq('communication', 'read-announcements', 'Where do I read company announcements?', 'Announcements lists news from HR and internal communications, urgent and pinned ones first. Open one to read it and download its files. If it asks you to acknowledge, press I have read this.', { feature: 'announcements', permission: 'announcements:read', keywords: ['news', 'notice', 'acknowledge'], href: '/announcements' }),
   guide('communication', 'publish-announcement', 'Publish an announcement', 'Write, target and publish news to everyone or chosen groups, now or on a schedule.', [
     ['Open Manage announcements', 'Engagement & relations > Manage announcements > New.', '/announcements/manage/new'],
-    ['Choose the audience', 'Everyone, departments, designations, groups or chosen people.'],
+    ['Choose the audience', 'Everyone, departments, designations, audience groups or chosen people.'],
     ['Write it', 'Add a title, formatted text, files, a category and priority. Urgent ones are also emailed.'],
     ['Ask for acknowledgement (optional)', 'Tick it to see who has read and acknowledged.'],
     ['Publish or schedule', 'Publish now or pick a date and time. Follow reads and remind people from the announcement page.'],
   ], { audiences: HR, feature: 'announcements', permission: 'announcements:manage', keywords: ['announcement', 'broadcast', 'schedule'], href: '/announcements/manage' }),
-  faq('communication', 'sampcrew-support-chat', 'How does the Super Workspace contact SampCrew?', 'SampCrew Support (in the Workspace menu) is your company\'s private chat with the SampCrew Console Admin team, for questions, technical issues, account and billing. Only the Super Workspace can use it. You can also raise a query in Help & Support; queries from the Super Workspace go to the same team.', { audiences: SUPER, keywords: ['support', 'contact sampledge', 'console admin'], href: '/support', related: ['raise-a-query'] }),
+  faq('communication', 'email-templates', 'Where are the emails SampCrew sends, and can we change them?', 'SampCrew sends system emails (invitations, password resets, approvals, payslips and more) through your company\'s Mail setup. Settings > Email templates lets your Super Workspace or HR Workspace change the wording of the templates offered there. SampCrew does not send bulk HR emails any more; use Announcements or SampConnect.', { audiences: HR, keywords: ['email template', 'system email', 'mail setup', 'smtp'], href: '/settings/email-templates', related: ['notification-preferences'] }),
+  faq('communication', 'sampcrew-support-chat', 'How does the Super Workspace contact SampCrew?', 'Submit a Question in Help & Support: questions from the Super Workspace go to the SampCrew Console Admin team, and the conversation continues in SampConnect with "SampCrew Support". SampCrew Support (in the Workspace menu) is also available for account and billing matters.', { audiences: SUPER, keywords: ['support', 'contact sampledge', 'console admin'], href: '/help/queries/new', related: ['raise-a-query'] }),
+
+  // ============================================================================================ Notifications
+  faq('notifications', 'notification-centre', 'Where do I see my notifications?', 'The bell at the top shows what needs you: approvals, replies to your questions, announcements, new help articles and notices about SampCrew. Open one to go to the page it is about. The phone app shows the same notifications as push messages.', { keywords: ['bell', 'notifications', 'alerts', 'push'], href: '/notifications', related: ['notification-preferences'] }),
+  guide('notifications', 'notification-preferences', 'Choose how you are notified', 'Turn sounds, push and email on or off for each kind of notification.', [
+    ['Open notification settings', 'Settings > Notifications.', '/settings/notifications'],
+    ['Pick per category', 'For each category choose in-app, push and email. Some security emails always go out.'],
+    ['SampConnect notices', 'The SampConnect card decides which SampConnect notices from colleagues you see inside SampCrew.'],
+  ], { keywords: ['notification settings', 'mute', 'email notifications', 'sound'], href: '/settings/notifications' }),
+
+  // ============================================================================================ Roles & permissions
+  faq('roles-permissions', 'workspace-permissions-explained', 'Who can do what? (roles and Workspace Permissions)', 'What a person can do depends on three things, checked on the server every time:\n- their level: Super Workspace, HR Workspace or Employee Workspace;\n- the roles and Workspace Permissions given to that level (Settings > Workspace permissions);\n- the features switched on for the company and level (Feature management).\nIf a button or page is missing, one of these is off. Your Super Workspace can see and change them.', { audiences: HR, keywords: ['permissions', 'roles', 'access', 'who can'], href: '/settings/workspace-permissions', related: ['why-cant-i-see-menu', 'no-access-page'] }),
+  guide('roles-permissions', 'change-workspace-permissions', 'Change what a level can do', 'Give or take away permissions for HR Workspaces and the Employee Workspace.', [
+    ['Open Workspace permissions', 'Settings > Workspace permissions (Super Workspace).', '/settings/workspace-permissions'],
+    ['Choose the level', 'HR Workspace or Employee Workspace.'],
+    ['Switch permissions', 'Turn each permission on or off. Changes apply at once; people may need to refresh the page.'],
+  ], { audiences: SUPER, keywords: ['workspace permissions', 'grant', 'revoke'], href: '/settings/workspace-permissions' }),
+
+  // ============================================================================================ Work mode, shifts
+  faq('work-mode', 'wfo-wfh-explained', 'How do office, home and hybrid work days work?', 'HR sets each person\'s work mode: work from office, work from home or hybrid. On office days your punch may need to be inside an office geofence; on home days it is recorded as work from home. HR can also mark work-from-home days for everyone or chosen people, and you can ask for one through Requests if your company allows it.', { feature: 'attendance_basic', keywords: ['wfh', 'wfo', 'work from home', 'hybrid', 'office'], href: '/attendance', related: ['punch-refused-location', 'work-schedule'] }),
+  fix('work-mode', 'gps-permission-denied', 'My browser or phone says location permission is denied', 'SampCrew asks for your location only when your company checks where you punch from.', { feature: 'attendance_basic', keywords: ['gps', 'location permission', 'latitude', 'longitude', 'denied'], related: ['punch-refused-location'], steps: [
+    ['Allow location for SampCrew', 'In the browser: the lock icon in the address bar > Location > Allow. On the phone: Settings > Apps > SampCrew > Location > Allow while using.'],
+    ['Turn on precise location', 'Approximate location can place you outside the office geofence.'],
+    ['Reload and punch again', 'Close the page or app fully and open it again.'],
+  ], trouble: { symptoms: ['"Location permission denied" when punching', 'The punch button keeps asking for location'], causes: ['Location blocked for the site or app', 'Location services off on the device', 'Precise location switched off'], resolution: 'verified', contactWhen: 'Contact your HR Workspace if location is allowed and the punch is still refused, so they can check your office geofence.' } }),
+  faq('shifts-schedules', 'shifts-overview', 'Where do I see my shift and schedule?', 'Your shift (start and end time, grace minutes) decides when you are late. Attendance shows today\'s shift, and the schedule shows holidays, weekly offs, work-from-home days and special working days. HR manages shifts under Shifts and the schedule under Attendance > Work schedule.', { feature: 'attendance_basic', keywords: ['shift', 'roster', 'schedule', 'weekly off', 'holiday'], href: '/shifts', related: ['work-schedule'] }),
+
+  // ============================================================================================ Offboarding, evaluation, training
+  faq('offboarding', 'record-exit', 'How do I record an employee leaving?', 'Open the employee and use Record exit: choose resignation or termination, the last working day and a reason. Their access ends after the last working day, and the exit can be withdrawn until then.\n\nStatus: SampCrew records exits and ends access. A full offboarding checklist (handover tasks, exit interview, asset return workflow) is not available yet; use Assets to take back company items.', { audiences: HR, keywords: ['exit', 'resignation', 'termination', 'offboarding', 'last working day'], href: '/employees' }),
+  faq('evaluation', 'pip-status', 'Are Performance Improvement Plans available?', 'Not yet. SampCrew has goals, review cycles, appraisal forms and reward payouts, but no Performance Improvement Plan (PIP) feature. Until it exists, record improvement goals as goals with a due date and follow them in reviews.', { keywords: ['pip', 'performance improvement plan', 'improvement'], href: '/goals', related: [] }),
+  faq('evaluation', 'how-reviews-score', 'How are performance reviews scored?', 'Each review cycle uses an appraisal form with sections and ratings. The person (self review) and their reviewer fill it in; the final score comes from the form\'s ratings. HR sets up forms and cycles under Settings > Appraisals and follows progress under Reviews.', { feature: 'performance', keywords: ['score', 'rating', 'evaluation', 'appraisal'], href: '/reviews' }),
+  faq('training', 'assign-training', 'How do I assign training to people?', 'In Learning, open a course and assign it to people, departments or groups with a due date. People see it under My learning; you follow progress, quiz scores and assignments from the course. Certificates are issued when a course with a certificate is completed.', { audiences: HR, feature: 'learning', keywords: ['assign course', 'training', 'due date', 'certificate'], href: '/learning/manage' }),
+
+  // ============================================================================================ General FAQs
+  faq('faqs', 'sampcrew-levels', 'How is SampCrew organised?', 'SampCrew is an HR platform with four levels: the SampCrew Console (the SampCrew team), a Super Workspace for each company, HR Workspaces for its departments or branches, and the Employee Workspace for everyone. Each level switches features on or off for the levels below it.', { keywords: ['what is', 'sampcrew', 'levels', 'workspaces'] }),
+  faq('faqs', 'which-workspace', 'Which workspace am I in?', 'Your level is shown under your name in the account menu: Super Workspace, HR Workspace or Employee Workspace. Super and HR Workspace people can switch to their own Employee Workspace view from the account menu.', { keywords: ['level', 'workspace', 'switch view'] }),
+  faq('faqs', 'where-to-get-help', 'Where do I get help?', 'Search Help & Support first. Every module also has a small help button beside its title that opens the articles for that module. If you still need help, press Submit a Question: it goes to the level that looks after you, and the conversation continues in SampConnect.', { keywords: ['help', 'support', 'contact'], href: '/help', related: ['raise-a-query'] }),
+
+  // ============================================================================================ What's new
+  news('whats-new', 'whats-new-help-centre', 'New Help & Support centre', 'sparkles', 'Help & Support now has a knowledge base, a Troubleshooting Centre, What\'s New, System status (known issues and maintenance), module help beside each module, first-use walkthroughs, and questions that continue in SampConnect. Your Super Workspace can also publish help for your own company when SampCrew allows it.', ['help', 'knowledge base', 'new']),
+  news('whats-new', 'whats-new-sampconnect', 'SampConnect replaces SampCrew chat', 'messages', 'Chat, calls and meetings now happen in SampConnect, opened from the button at the bottom right of every page. SampCrew\'s own chat and HR email screens were removed; announcements and help requests stay in SampCrew.', ['sampconnect', 'chat', 'new']),
 
   // ============================================================================================ Employees
   guide('employees', 'create-employee', 'Create an employee', 'The Create employee form walks you through personal details, job, pay and access.', [
@@ -608,7 +667,7 @@ export const HELP_LIBRARY_ARTICLES: LibArticle[] = [
 
   // ============================================================================================ Mobile
   faq('mobile', 'install-app', 'How do I get the SampCrew phone app?', 'Install SampCrew from the Play Store or App Store (your company may send you a link), open it and sign in with your work email and password. You can turn on fingerprint or face unlock after the first sign-in.', { keywords: ['android', 'iphone', 'ios', 'install', 'download app'], related: ['quickstart-employee'] }),
-  faq('mobile', 'app-features', 'What can I do in the app?', 'Punch in and out (also offline), apply for and follow leave, read payslips and announcements, approve requests, chat, follow tasks and reach Help & Support with the same guides and queries as on the web. What it shows follows your level and the features your company switched on.', { keywords: ['mobile features', 'app'] }),
+  faq('mobile', 'app-features', 'What can I do in the app?', 'Punch in and out (also offline), apply for and follow leave, read payslips and announcements, approve requests, follow tasks and reach Help & Support with the same guides and queries as on the web. What it shows follows your level and the features your company switched on.', { keywords: ['mobile features', 'app'] }),
   fix('mobile', 'app-stuck-loading', 'The app is stuck on the loading screen', 'Close the app fully and open it again. Check your internet connection. If it still does not open, update the app from the store, then sign in again. Your saved punches are kept and sent once you are back online.', { keywords: ['splash', 'loading', 'app not opening', 'crash'] }),
   fix('mobile', 'offline-punch', 'I punched while offline. Was it saved?', 'Yes. Punches made without a connection are kept on the phone (the Attendance tab shows a badge with how many are waiting) and sent with their original time once you are online.', { feature: 'attendance_basic', keywords: ['offline', 'no internet', 'queue'] }),
 
@@ -618,10 +677,11 @@ export const HELP_LIBRARY_ARTICLES: LibArticle[] = [
     ['Search first', 'Type your question or the error message. Most answers are already here.'],
     ['Press Raise a query', 'Choose a category (or Other), the page or feature it is about, a subject and a description.', '/help/queries/new'],
     ['Attach a screenshot', 'Add up to 5 files if they help explain the problem. Your name and email are filled in from your account.'],
-    ['Submit and follow it', 'You get a ticket ID such as HQ-00012. Follow it under My queries; you are notified of every reply and status change.', '/help/queries'],
+    ['Submit and follow it', 'You get a ticket ID such as HQ-00012. Follow its status under My support requests; you are notified of every reply and status change.', '/help/queries'],
+    ['Continue in SampConnect', 'Once SampConnect is set up for your company, the question becomes a SampConnect conversation with the people who answer it. Press Open in SampConnect on the request. If SampConnect is unavailable, the question is kept and joins SampConnect as soon as it is back.'],
   ], { keywords: ['raise query', 'ticket', 'support request', 'contact', 'other'], href: '/help/queries/new', related: ['where-does-my-query-go', 'query-statuses'] }),
   faq('help-support', 'where-does-my-query-go', 'Who answers my query?', 'Queries go to the level that looks after you:\n- Employee Workspace: the HR Workspace that runs your group (or company-wide HR for the central group).\n- HR Workspace: the Super Workspace.\n- Super Workspace: the SampCrew Console Admin team.\nSome categories (for example product problems) go straight to SampCrew. Whoever handles it can escalate it to the level above.', { keywords: ['who answers', 'routing', 'escalate'], related: ['raise-a-query'] }),
-  faq('help-support', 'query-statuses', 'What do the query statuses mean?', '- Open: received, nobody has picked it up yet.\n- In Progress: someone is working on it.\n- Awaiting User Response: the team replied and needs something from you. Reply to move it on.\n- Resolved: the team thinks it is answered. You can reopen it for a while if it is not.\n- Closed: finished; raise a new query if you need more help.', { keywords: ['status', 'open', 'in progress', 'awaiting', 'resolved', 'closed', 'reopen'], href: '/help/queries' }),
+  faq('help-support', 'query-statuses', 'What do the question statuses mean?', '- Submitted: received, nobody has picked it up yet.\n- Under Review: someone is looking at it.\n- In Progress: someone is working on it.\n- Waiting for Information: the team needs something from you. Reply to move it on.\n- Resolved: the team thinks it is answered. You can reopen it for a while if it is not.\n- Closed: finished; submit a new question if you need more help.', { keywords: ['status', 'submitted', 'under review', 'waiting for information', 'resolved', 'closed'], href: '/help/queries', related: ['raise-a-query', 'reopen-query'] }),
   faq('help-support', 'reopen-query', 'My query was resolved but the problem is back. What can I do?', 'Open it under My queries and press Reopen with a note. You can reopen a resolved query for a number of days set by SampCrew (14 by default). After that, or once it is closed, raise a new query and mention the old ticket ID.', { keywords: ['reopen', 'not fixed', 'resolved'], href: '/help/queries' }),
   tutorial('help-support', 'answer-a-help-query', 'Answer queries in the inbox', 'For HR Workspace and Super Workspace: answer the queries raised by the people you look after.', [
     ['Open the queries inbox', 'Help & Support > Queries inbox. New queries are at the top, with unassigned ones marked.', '/help/inbox'],
@@ -644,6 +704,16 @@ export const HELP_LIBRARY_ARTICLES: LibArticle[] = [
     ['Follow the replies', 'My queries shows every query with its status. A reply marks it Awaiting User Response: answer to move it on.', '/help/queries'],
     ['Close, reopen or rate', 'Close it when sorted, reopen a resolved one within the allowed days, and rate the answer.'],
   ], { feature: 'core_hr.help_queries', keywords: ['raise query', 'ticket', 'follow query', 'practice'], href: '/help/queries', related: ['query-statuses', 'reopen-query'] }),
+  faq('help-support', 'question-in-sampconnect', 'Where do I talk about my question?', 'In SampConnect. Each question gets one private SampConnect conversation with you and the people who answer it (your HR Workspace, Super Workspace or SampCrew Support). Nobody else in your company can see it. Press Open in SampConnect on the request.\n\nWhile SampConnect is being set up or cannot be reached, you can still submit questions and add information here: everything is kept and sent to the conversation, in order and only once, as soon as SampConnect is available. The status, ticket ID and history stay in Help & Support.', { keywords: ['sampconnect', 'conversation', 'reply', 'chat with support'], href: '/help/queries', related: ['raise-a-query', 'query-statuses'] }),
+  faq('help-support', 'module-help', 'What is the help button beside a module?', 'Most modules have a small help button next to their title. It opens the help articles, FAQs and troubleshooting for that module only, with a search, so you do not have to search the whole help centre.', { keywords: ['help icon', 'contextual help', 'module help', 'i button'] }),
+  faq('help-support', 'walkthroughs', 'What are walkthroughs?', 'The first time you open some modules, a short walkthrough points at the main buttons and explains what to do. Skip it any time. You can replay any walkthrough from Help & Support > Walkthroughs.', { keywords: ['walkthrough', 'tour', 'guide me', 'first time'], href: '/help/walkthroughs' }),
+  faq('help-support', 'system-status', 'How do I know if a problem is already being fixed?', 'Help & Support > System status lists known issues the SampCrew team is working on, planned maintenance and recently fixed bugs, with updates. Serious ones also show as a banner at the top of the page.', { keywords: ['known issue', 'maintenance', 'outage', 'status', 'down'], href: '/help/status' }),
+  guide('help-support', 'company-help-content', 'Publish help for your own company', 'Super Workspace: write FAQs and guides for your own people, when SampCrew has allowed it for your company.', [
+    ['Open Help & Support > Company help', 'You see it only when SampCrew has switched it on for your company.', '/help/manage'],
+    ['Write the article', 'Choose a category, the levels it is for (HR Workspace, Employee Workspace or both) and write it. Do not include personal details.'],
+    ['Submit or publish', 'Depending on what SampCrew allowed, it is published at once or sent to SampCrew for approval. You are told when it is approved or sent back.'],
+    ['Change or unpublish', 'You can edit, unpublish or delete your company\'s own articles. SampCrew articles cannot be changed from your workspace.'],
+  ], { audiences: SUPER, keywords: ['company article', 'internal faq', 'publish help', 'organization help'], href: '/help/manage' }),
   faq('help-support', 'tutorial-progress', 'How do tutorials work?', 'Tutorials are step-by-step walkthroughs of important workflows. Each step has a Go to page button that opens the right page, and a tick to mark it done. Your progress is saved, so you can come back later and carry on.', { keywords: ['tutorial', 'walkthrough', 'interactive'] }),
 
   // ============================================================================================ Troubleshooting
@@ -655,6 +725,28 @@ export const HELP_LIBRARY_ARTICLES: LibArticle[] = [
   fix('troubleshooting', 'upload-refused', 'My file upload was refused', 'Files can be up to 10 MB, and must be a PDF, image (PNG, JPEG or WebP), Office document, text or CSV file whose content matches its type. Renaming a file to a different extension makes it fail the check. Reduce the size or export it again as PDF.', { keywords: ['upload failed', 'file too large', 'unsupported type', 'content mismatch'] }),
   fix('troubleshooting', 'mfa-required-error', 'An action fails with "two-step verification required"', 'Sensitive pages (payroll, billing, feature switches) need two-step verification. Turn it on in Security, then try again; you will be asked for the code in place.', { keywords: ['mfa_required', 'mfa required', 'verification required'], related: ['enable-two-step', 'mfa-step-up'] }),
   fix('troubleshooting', 'page-slow-or-error', 'A page shows "Something went wrong"', 'Reload the page. If it keeps happening, note what you were doing and the time, then raise a query with a screenshot. The team can find the error from the time and page.', { keywords: ['error', 'something went wrong', '500', 'crash', 'bug'], related: ['raise-a-query'] }),
+  fix('troubleshooting', 'notifications-not-appearing', 'I do not get notifications', 'Check your notification settings first; most missing notifications are switched off there.', { keywords: ['no notifications', 'push not working', 'email not received'], href: '/settings/notifications', related: ['notification-preferences'], steps: [
+    ['Check Settings > Notifications', 'Make sure in-app, push or email is on for that category.', '/settings/notifications'],
+    ['Allow notifications on the device', 'Browser: allow notifications for the site. Phone: allow notifications for the SampCrew app.'],
+    ['Check the bell', 'Everything also appears in the bell, even when push and email are off.', '/notifications'],
+  ], trouble: { symptoms: ['No push messages on the phone', 'No emails for approvals or replies'], causes: ['The category is switched off in your settings', 'Notifications blocked on the device or browser', 'Your company\'s Mail setup is not working (emails only)'], resolution: 'verified', contactWhen: 'Submit a question if the bell shows the notification but email never arrives for anyone in your company (Mail setup may need fixing).' } }),
+  fix('troubleshooting', 'report-not-downloading', 'An export or report does not download', 'Large exports are prepared first and then downloaded; your browser may also block the file.', { audiences: HR, keywords: ['export', 'excel', 'download', 'report'], steps: [
+    ['Wait for it to finish', 'Big exports show progress; keep the page open until the file is offered.'],
+    ['Allow downloads', 'If the browser blocks it, allow downloads (and pop-ups) for SampCrew and try again.'],
+    ['Narrow it down', 'Choose a shorter date range or fewer people and export again.'],
+  ], trouble: { symptoms: ['Nothing happens after pressing Export', 'The browser shows a blocked download'], causes: ['The browser blocked the download', 'A very large date range'], resolution: 'workaround', contactWhen: 'Submit a question with the page, date range and time if a small export also fails.' } }),
+  fix('troubleshooting', 'video-not-playing', 'A training video does not play', 'Learning videos are streamed from SampCrew or the link the course uses.', { feature: 'learning', keywords: ['video', 'course video', 'not playing', 'learning'], steps: [
+    ['Reload the lesson', 'Close and open the lesson again; a link that expired is renewed.'],
+    ['Try another browser or network', 'Some office networks block video sites used by linked videos.'],
+  ], trouble: { symptoms: ['A black video box', 'The video stops loading'], causes: ['An expired link', 'The network blocks the video host'], resolution: 'workaround', contactWhen: 'Tell the person who runs the course (HR Workspace) if it fails on two networks.' } }),
+  fix('troubleshooting', 'profile-not-updating', 'My profile change does not show', 'Many profile fields need HR approval; the change shows once it is approved.', { keywords: ['profile', 'update', 'pending', 'approval'], href: '/profile', steps: [
+    ['Look for Pending', 'My profile marks fields waiting for approval as pending.', '/profile'],
+    ['Check Requests', 'The change is a profile request; you can follow or withdraw it there.', '/requests'],
+  ], trouble: { symptoms: ['The old value is still shown after saving', 'A field shows Pending'], causes: ['The change is waiting for HR approval', 'HR sent it back with a reason'], resolution: 'verified', contactWhen: 'Ask your HR Workspace (Help requests) if a change stays pending for several days.' } }),
+  fix('troubleshooting', 'leave-not-appearing', 'My leave application does not appear', 'Check My requests and the filters on Leave first.', { feature: 'leave', keywords: ['leave missing', 'leave not showing', 'application'], href: '/leave', related: ['cannot-apply-leave'], steps: [
+    ['Open Leave > My requests', 'Clear any status or date filter.', '/leave'],
+    ['Check for an error after submitting', 'If the form showed an error, the request was not saved; apply again.'],
+  ], trouble: { symptoms: ['The request is not listed after applying'], causes: ['A filter hides it', 'The form refused it (for example not enough balance) and it was not saved'], resolution: 'verified', contactWhen: 'Ask your HR Workspace if it is still missing and you saw a confirmation.' } }),
 
   // ============================================================================================ Console Admin
   quick('console-start', 'quickstart-console', 'Quick start for Console Admin', 'Your first day in the SampCrew Console.', [
@@ -715,13 +807,13 @@ export const HELP_LIBRARY_ARTICLES: LibArticle[] = [
   brief('recruitment-brief', 'Recruitment, ATS & Candidate CRM', 'Job requisitions, a careers page, pipelines you drag candidates through, interviews, offers and a candidate database with follow-ups, imports and exports.', 'briefcase', ['recruitment', 'ats', 'candidates', 'hiring']),
   brief('performance-brief', 'Performance & appraisals', 'Goals, review cycles, appraisal forms and reward payouts, so every review is fair, on time and on record.', 'target', ['performance', 'appraisal', 'goals', 'reviews']),
   brief('learning-brief', 'Learning & development', 'Courses, learning paths, quizzes, assignments and certificates, with progress for each person and team.', 'graduation', ['learning', 'lms', 'courses', 'training']),
-  brief('communication-brief', 'Communication & announcements', 'Chat, announcements, emails from HR and one notification centre with sound, push and email, so nobody misses what matters.', 'messages', ['communication', 'chat', 'announcements', 'notifications']),
+  brief('communication-brief', 'Communication & announcements', 'SampConnect for chat, calls and meetings, plus announcements and one notification centre with sound, push and email, so nobody misses what matters.', 'messages', ['communication', 'chat', 'announcements', 'notifications']),
   brief('documents-brief', 'Documents & verification', 'Collect, approve and store documents with comments and reasons, and run background verification with outside agencies.', 'file', ['documents', 'bgv', 'verification']),
   brief('expenses-assets-brief', 'Expenses & assets', 'Expense claims with receipts and approvals, and a register of every laptop, phone and asset and who holds it.', 'receipt', ['expenses', 'claims', 'assets']),
   brief('engagement-brief', 'Recognition & surveys', 'Thank colleagues in public, run pulse and engagement surveys, and see how your people really feel.', 'heart', ['recognition', 'surveys', 'engagement']),
   brief('analytics-brief', 'Analytics, AI & automation', 'Dashboards for every level, attrition risk, Workforce Universe and Automation Studio, so routine HR work runs by itself.', 'chart', ['analytics', 'ai', 'automation', 'dashboards']),
   brief('levels-brief', 'Four levels, one platform', 'SampCrew Console for the SAMPLEDGE team, a Super Workspace for each company, HR Workspaces for its departments or branches, and an Employee Workspace for everyone. Each level switches features on or off for the levels below it.', 'network', ['levels', 'super workspace', 'hr workspace', 'employee workspace']),
-  brief('mobile-brief', 'SampCrew on your phone', 'The Android and iPhone app has attendance, leave, payslips, approvals, chat and notifications, with the same sign-in as the web.', 'phone', ['mobile', 'app', 'android', 'iphone']),
+  brief('mobile-brief', 'SampCrew on your phone', 'The Android and iPhone app has attendance, leave, payslips, approvals and notifications, with the same sign-in as the web.', 'phone', ['mobile', 'app', 'android', 'iphone']),
 
   // Articles: offerings, facilities, security and getting started.
   article('about-sampcrew', 'sampcrew-overview', 'What is SampCrew?', 'sparkles', 'SampCrew by SAMPLEDGE is one place to run everything about your people: hiring, records, attendance, leave, payroll, performance, learning and communication. People, simplified.\n\nIt is built for companies of every size, from a team of ten to groups with many branches and legal entities.\n\n- One record for every person, shared by every module\n- Four levels (Console, Super Workspace, HR Workspace, Employee Workspace), each seeing exactly what it should\n- The same experience on the web and on Android and iPhone\n- Your data in your own self-hosted database, backed up and audited', ['about', 'what is', 'overview', 'sampledge']),
@@ -739,7 +831,7 @@ export const HELP_LIBRARY_ARTICLES: LibArticle[] = [
   pfaq('signing-in', 'public-light-dark', 'Can I change the colours of the sign-in page?', 'Yes. Use the sun and moon buttons at the top of the sign-in page for light or dark mode, and "Colours" to choose a palette. Your choice is remembered on that device.', ['dark mode', 'light mode', 'theme', 'colours', 'palette']),
   pfaq('about-sampcrew', 'public-who-for', 'Who is SampCrew for?', 'Any company that wants one simple place for its people: start-ups, growing companies and groups with many branches. Super Workspace runs the company, HR Workspaces run departments or branches, and every employee gets their own Employee Workspace.', ['who', 'company size', 'industries']),
   pfaq('about-sampcrew', 'public-levels', 'What are Super Workspace, HR Workspace and Employee Workspace?', 'They are the levels of SampCrew. The Super Workspace controls the whole company and decides which features each HR Workspace has. An HR Workspace looks after the people of its department or branch. The Employee Workspace is your own self-service: attendance, leave, payslips, requests and profile.', ['levels', 'super workspace', 'hr workspace', 'employee workspace']),
-  pfaq('about-sampcrew', 'public-mobile-app', 'Is there a phone app?', 'Yes, SampCrew works on Android and iPhone with the same sign-in. Punch attendance, apply for leave, see payslips, approve requests and chat, with notifications on your phone.', ['mobile app', 'android', 'iphone', 'download']),
+  pfaq('about-sampcrew', 'public-mobile-app', 'Is there a phone app?', 'Yes, SampCrew works on Android and iPhone with the same sign-in. Punch attendance, apply for leave, see payslips, approve requests and get notifications on your phone.', ['mobile app', 'android', 'iphone', 'download']),
   pfaq('plans-support', 'public-free-trial', 'Can we try SampCrew before buying?', 'Yes. Plans and add-ons such as payroll can start with a free trial. Your Super Workspace sees the trial days left in Plan & billing and can upgrade at any time without losing data.', ['trial', 'free', 'demo', 'try']),
   pfaq('plans-support', 'public-billing-questions', 'Who answers billing questions?', 'The SampCrew team. Your Super Workspace raises a query under "Plan & billing" in Help & Support, or uses the support chat with SampCrew. Invoices, including GST invoices, are in Plan & billing.', ['billing', 'invoice', 'payment', 'gst']),
   pfaq('plans-support', 'public-contact-support', 'How do I contact support?', 'Sign in and open Help & Support, then choose Raise a Query. Pick a category, describe the problem and attach a screenshot if it helps. You get a ticket ID and are told about every reply. If you cannot sign in, ask your HR Workspace or use Forgot password.', ['contact', 'support', 'raise query', 'ticket', 'help']),
@@ -770,13 +862,74 @@ export const HELP_QUERY_CATEGORY_SEED: { key: string; label: string; description
   { key: 'payroll', label: 'Payroll, payslips & expenses', description: 'Payslips, salaries, payroll runs and expense claims.', toConsole: false, sort: 50 },
   { key: 'recruitment', label: 'Recruitment & Candidate CRM', description: 'Jobs, candidates, interviews and the CRM.', toConsole: false, sort: 60 },
   { key: 'performance-learning', label: 'Performance & learning', description: 'Goals, appraisals, reviews and courses.', toConsole: false, sort: 70 },
-  { key: 'communication', label: 'Communication & announcements', description: 'Chat, emails, announcements and notifications.', toConsole: false, sort: 80 },
+  { key: 'communication', label: 'Communication & announcements', description: 'SampConnect, announcements and notifications.', toConsole: false, sort: 80 },
   { key: 'mobile', label: 'Mobile app', description: 'Installing, signing in and using the phone app.', toConsole: false, sort: 90 },
   { key: 'access-features', label: 'Access & features', description: 'Missing menus, permissions and feature switches.', toConsole: false, sort: 100 },
   { key: 'billing', label: 'Plan & billing', description: 'Plans, seats, invoices and payments (answered by SampCrew).', toConsole: true, sort: 110 },
   { key: 'bug', label: 'Something is not working (SampCrew product)', description: 'An error or a problem with SampCrew itself (answered by SampCrew).', toConsole: true, sort: 120 },
   { key: 'feedback', label: 'Suggestion or feedback', description: 'An idea to make SampCrew better.', toConsole: false, sort: 130 },
   { key: 'other', label: 'Other', description: 'Anything that does not fit the categories above.', toConsole: false, sort: 10000 },
+];
+
+// ------------------------------------------------------------------------------------------------------ walkthroughs
+
+export interface LibWalkthrough {
+  key: string;
+  title: string;
+  route: string;
+  feature?: string;
+  audiences: ('super' | 'hr' | 'employee')[];
+  steps: { target: string; title: string; body: string }[];
+}
+
+const ALL_LEVELS: LibWalkthrough['audiences'] = ['super', 'hr', 'employee'];
+
+/**
+ * First-use walkthroughs: shown once per person the first time they open the page (and again when the steps change).
+ * A step's target is a data-tour name on the page; a step without one (or whose element is not on the page) shows
+ * as a card in the middle. A Console Admin can change, switch off or add walkthroughs in Help content > Walkthroughs.
+ */
+export const HELP_WALKTHROUGHS: LibWalkthrough[] = [
+  { key: 'help-centre', title: 'Help & Support', route: '/help', audiences: ALL_LEVELS, steps: [
+    { target: 'help-search', title: 'Search first', body: 'Type a question, a feature name or an error message. Suggestions appear as you type.' },
+    { target: 'help-cards', title: 'Browse by need', body: 'Getting started, guides, FAQs, troubleshooting, videos and What\'s New are one click away.' },
+    { target: 'help-ask', title: 'Still stuck?', body: 'Submit a Question. It goes to the people who look after you, and the conversation continues in SampConnect.' },
+  ] },
+  { key: 'leave', title: 'Leave', route: '/leave', feature: 'leave', audiences: ALL_LEVELS, steps: [
+    { target: 'page-title', title: 'Your leave', body: 'Balances for each leave type, your requests and the calendar are on this page.' },
+    { target: 'module-help', title: 'Help for this page', body: 'This button opens the leave articles and FAQs whenever you need them.' },
+    { target: '', title: 'Apply for leave', body: 'Press Apply, choose the type and dates, add a reason and submit. You are notified when it is approved or refused.' },
+  ] },
+  { key: 'attendance', title: 'Attendance', route: '/attendance', feature: 'attendance_basic', audiences: ALL_LEVELS, steps: [
+    { target: 'page-title', title: 'Your attendance', body: 'Clock in when you start work and clock out when you finish. Your days, late marks and corrections are listed here.' },
+    { target: '', title: 'Office or home', body: 'On office days your company may check that you are at an office. Allow location when your browser or phone asks.' },
+    { target: 'module-help', title: 'Something wrong?', body: 'Open help for attendance: location problems, missed punches and corrections are explained there.' },
+  ] },
+  { key: 'requests', title: 'Requests', route: '/requests', audiences: ALL_LEVELS, steps: [
+    { target: 'page-title', title: 'Requests', body: 'Ask HR for letters, profile changes, work from home and more. Each card is one kind of request.' },
+    { target: '', title: 'Follow it', body: 'Your requests show their status. You are notified when someone approves or answers.' },
+  ] },
+  { key: 'learning', title: 'Learning', route: '/learning', feature: 'learning', audiences: ALL_LEVELS, steps: [
+    { target: 'page-title', title: 'Your learning', body: 'Courses assigned to you are here with their due dates. Open one to watch, read, take quizzes and submit assignments.' },
+    { target: '', title: 'Progress is saved', body: 'Leave any time and carry on later. Completed courses can give a certificate.' },
+  ] },
+  { key: 'payslips', title: 'Payslips', route: '/payslips', feature: 'payroll', audiences: ALL_LEVELS, steps: [
+    { target: 'page-title', title: 'Your payslips', body: 'Each month appears once payroll is finalised. Open one to see the details or download the PDF.' },
+  ] },
+  { key: 'employees', title: 'Employees', route: '/employees', audiences: ['super', 'hr'], steps: [
+    { target: 'page-title', title: 'Employee records', body: 'Everyone you look after, with filters for department, location, status and more.' },
+    { target: '', title: 'Add people', body: 'Create one employee with the form, or import many from Excel under Imports.' },
+    { target: 'module-help', title: 'Help for this module', body: 'Guides for hiring, profile changes, logins and exits are one click away.' },
+  ] },
+  { key: 'approvals', title: 'Approvals', route: '/approvals', audiences: ['super', 'hr', 'employee'], steps: [
+    { target: 'page-title', title: 'Waiting for you', body: 'Leave, requests and changes that need your decision. Approve or refuse with a reason; the person is told at once.' },
+  ] },
+  { key: 'announcements', title: 'Announcements', route: '/announcements', feature: 'announcements', audiences: ALL_LEVELS, steps: [
+    { target: 'page-title', title: 'Company news', body: 'Urgent and pinned announcements come first. Some ask you to confirm you have read them.' },
+  ] },
+  { key: 'profile', title: 'My profile', route: '/profile', audiences: ALL_LEVELS, steps: [
+    { target: 'page-title', title: 'Your details', body: 'Check your contact, bank and ID details. Changes HR must approve show as pending until they do.' },
+  ] },
 ];
 
 // ------------------------------------------------------------------------------------------------------ sync
@@ -821,6 +974,7 @@ export async function syncHelpLibraryMongo(tx: SyncTables): Promise<{ categories
       slug: a.slug, category_id: categoryId, kind: a.kind, title: a.title, summary: a.summary, body: a.body, steps: a.steps,
       audiences: a.audiences, feature: a.feature ?? null, permission: a.permission ?? null, keywords: a.keywords, href: a.href ?? null,
       related: a.related, icon: a.icon ?? null, sort: a.sort, status: 'published',
+      troubleshooting: a.kind === 'troubleshooting' ? { symptoms: a.trouble?.symptoms ?? [], causes: a.trouble?.causes ?? [], resolution: a.trouble?.resolution ?? 'verified', contact_when: a.trouble?.contactWhen ?? '' } : null,
     };
     const existing = await arts.findOne({ slug: a.slug });
     if (!existing) {
@@ -830,6 +984,24 @@ export async function syncHelpLibraryMongo(tx: SyncTables): Promise<{ categories
     }
     if (existing.builtin_key !== a.slug || existing.customised_at || existing.deleted_at) continue;
     await arts.updateOne({ id: existing.id }, { $set: fields });
+  }
+  // Built-in articles SampCrew no longer ships (features that were removed) are archived, unless a Console Admin
+  // changed them: they keep their history and can be published again.
+  const shipped = new Set(HELP_LIBRARY_ARTICLES.map((a) => a.slug));
+  for (const old of await arts.find({ builtin_key: { $ne: null }, customised_at: null, deleted_at: null, status: 'published' })) {
+    if (!shipped.has(old.builtin_key)) await arts.updateOne({ id: old.id }, { $set: { status: 'archived', archived_at: new Date() } });
+  }
+  const walks = tx.collection('help_walkthroughs');
+  for (const w of HELP_WALKTHROUGHS) {
+    const fields = { key: w.key, title: w.title, route: w.route, feature: w.feature ?? null, audiences: w.audiences, steps: w.steps };
+    const existing = await walks.findOne({ key: w.key });
+    if (!existing) {
+      await walks.insert({ ...fields, active: true, version: 1, builtin_key: w.key });
+      continue;
+    }
+    if (existing.builtin_key !== w.key || existing.customised_at || existing.deleted_at) continue;
+    const changed = JSON.stringify(existing.steps ?? []) !== JSON.stringify(w.steps);
+    await walks.updateOne({ id: existing.id }, { $set: { ...fields, ...(changed ? { version: ((existing.version as number) ?? 1) + 1 } : {}) } });
   }
   const qcats = tx.collection('help_query_categories');
   for (const q of HELP_QUERY_CATEGORY_SEED) {
@@ -845,7 +1017,7 @@ export async function syncHelpLibraryMongo(tx: SyncTables): Promise<{ categories
   }
   const settings = tx.collection('help_settings');
   if (!(await settings.exists({ key: 'default' }))) {
-    await settings.insert({ key: 'default', attachments: true, reopen_days: 14, escalation: true, welcome: 'Search guides, FAQs and tutorials, or raise a query and we will get back to you.' });
+    await settings.insert({ key: 'default', attachments: true, reopen_days: 14, escalation: true, welcome: 'Explore guides, find answers, resolve common issues, and learn how to make the most of SampCrew.' });
   }
   return out;
 }

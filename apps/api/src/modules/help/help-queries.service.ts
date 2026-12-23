@@ -1,10 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import {
   CONSOLE_TEAM_NAME,
   HELP_AUDIENCE_LABEL,
   HELP_OTHER_CATEGORY,
   HELP_QUERY_STATUS_LABEL,
   HELP_QUERY_STATUSES,
+  HELP_QUERY_TYPE_LABEL,
   HELP_ROUTE_LABEL,
   helpTicketId,
   type HelpAudience,
@@ -15,8 +16,12 @@ import {
   type HelpQueryListQuery,
   type HelpQueryMessageView,
   type HelpQueryStatus,
+  type HelpQueryType,
+  type HelpConnectState,
   type HelpQueryView,
   type HelpReplyInput,
+  type HelpConvertInput,
+  type HelpConvertResult,
   type HelpRoute,
 } from '@crew/contracts';
 import { AuditService } from '../../platform/audit/audit.service';
@@ -31,7 +36,10 @@ import { StorageService } from '../../platform/storage/storage.service';
 import { CommFilesService } from '../communication/files.service';
 import { memberIdentities, superWorkspaceMembers } from '../communication/identity';
 import type { UploadedFile } from '../documents/documents.service';
+import { SamConnectService } from '../sam-connect/sam-connect.service';
+import { HelpConnectService, SUPPORT_AGENT_ID } from './help-connect.service';
 import { HelpContentService } from './help-content.service';
+import { hrHandlers, queryHandlers } from './help-routing';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Doc = Record<string, any>;
@@ -45,6 +53,31 @@ const DAY = 86_400_000;
 /** Web Portal links: the raiser follows a query in My queries, handlers answer it in the inbox. */
 export const myQueryLink = (id: string) => `/help/queries/${id}`;
 export const inboxQueryLink = (id: string) => `/help/inbox/${id}`;
+
+/**
+ * Takes the asker's name, email and phone, the company's name and any other email address or phone number out of a
+ * text, so a question can become a public article without naming anyone. Returns what kinds were found.
+ */
+export function redact(text: string, q: { raiser_name?: string | null; raiser_email?: string | null; raiser_phone?: string | null }, company?: string | null): { text: string; found: string[] } {
+  const found = new Set<string>();
+  let out = text;
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const swap = (re: RegExp, label: string, kind: string) => {
+    const next = out.replace(re, label);
+    if (next !== out) found.add(kind);
+    out = next;
+  };
+  // Emails and phone numbers first, so a name inside an address does not hide the address.
+  swap(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[email]', 'email');
+  swap(/(\+?\d[\d\s().-]{7,}\d)/g, '[phone]', 'phone');
+  if (company && company.trim().length >= 2) swap(new RegExp(esc(company.trim()), 'gi'), '[company]', 'company name');
+  const name = (q.raiser_name ?? '').trim();
+  if (name.length >= 2) {
+    swap(new RegExp(esc(name), 'gi'), '[name]', 'name');
+    for (const part of name.split(/\s+/).filter((p) => p.length >= 3)) swap(new RegExp(`\\b${esc(part)}\\b`, 'gi'), '[name]', 'name');
+  }
+  return { text: out, found: [...found] };
+}
 
 /** What the person looking at a query is to it. */
 interface Role {
@@ -96,28 +129,20 @@ export class HelpQueriesService {
     private readonly files: CommFilesService,
     private readonly storage: StorageService,
     private readonly content: HelpContentService,
+    @Optional() private readonly connect?: HelpConnectService,
+    @Optional() private readonly samConnect?: SamConnectService,
   ) {}
 
   // ------------------------------------------------------------------------------------------- routing
 
   /** Active members on the HR Workspace level who look after this HR Workspace (null: company-wide HR only). */
-  private async hrHandlers(tx: AnyTx, tenantId: string, hrWorkspaceId: string | null): Promise<string[]> {
-    const role = await tx.collection('roles').findOne({ tenant_id: tenantId, is_system: true, key: 'hr_workspace' }, { projection: { _id: 1 } });
-    if (!role) return [];
-    const rows = await tx.collection('role_assignments').find({ tenant_id: tenantId, role_id: role.id }, { projection: { membership_id: 1, constraints: 1 } });
-    const ids = rows.filter((r) => {
-      const named = (r.constraints?.hrWorkspaceIds as string[] | undefined) ?? [];
-      return !named.length || (!!hrWorkspaceId && named.includes(hrWorkspaceId));
-    }).map((r) => r.membership_id as string);
-    if (!ids.length) return [];
-    return tx.collection('memberships').distinct<string>('id', { tenant_id: tenantId, id: { $in: [...new Set(ids)] }, status: 'active' });
+  private hrHandlers(tx: AnyTx, tenantId: string, hrWorkspaceId: string | null): Promise<string[]> {
+    return hrHandlers(tx, tenantId, hrWorkspaceId);
   }
 
   /** Who is told about a new or updated query on the handling side (Console: nobody in the workspace). */
-  private async handlerMembers(tx: AnyTx, q: Doc): Promise<string[]> {
-    if (q.route === 'console') return [];
-    if (q.route === 'super') return superWorkspaceMembers(tx, q.tenant_id);
-    return this.hrHandlers(tx, q.tenant_id, q.hr_workspace_id ?? null);
+  private handlerMembers(tx: AnyTx, q: Doc): Promise<string[]> {
+    return queryHandlers(tx, q);
   }
 
   /** Where a new query goes, from the raiser's level. An employee whose HR team has nobody in it goes to the Super Workspace. */
@@ -157,6 +182,8 @@ export class HelpQueriesService {
       for (const m of mem) memberNames.set(m.id as string, users.get(m.user_id) ?? 'Unnamed');
     }
     // Console Admins' names are for the Console; a workspace sees the team's name.
+    const convIds = rows.map((q) => q.converted_article_id).filter(Boolean);
+    const converted = new Map((convIds.length ? await tx.collection('help_articles').find({ id: { $in: convIds } }, { projection: { title: 1 } }) : []).map((a) => [a.id as string, a.title as string]));
     const admins = new Map((adminIds.length && tx instanceof PlatformTx ? await tx.collection('platform_admins').find({ id: { $in: adminIds } }, { projection: { full_name: 1 } }) : []).map((a) => [a.id as string, a.full_name as string]));
     return rows.map((q) => {
       const r = role(q);
@@ -164,8 +191,9 @@ export class HelpQueriesService {
       const reopenUntil = q.resolved_at ? at(q.resolved_at) + settings.reopenDays * DAY : 0;
       const seen = r.raiser ? at(q.raiser_seen_at) : at(q.handler_seen_at);
       const theirs = r.raiser ? at(q.last_handler_message_at) : at(q.last_raiser_message_at);
+      const type = (q.type as HelpQueryType) ?? 'question';
       return {
-        id: q.id, ticketId: helpTicketId(q.number), number: q.number, subject: q.subject, description: q.description,
+        id: q.id, ticketId: helpTicketId(q.number), number: q.number, type, typeLabel: HELP_QUERY_TYPE_LABEL[type], subject: q.subject, description: q.description,
         category: { key: q.category_key, label: q.category_label }, page: q.page ?? null, feature: q.feature ?? null,
         status, statusLabel: HELP_QUERY_STATUS_LABEL[status], route: q.route, routeLabel: HELP_ROUTE_LABEL[q.route as HelpRoute],
         hrWorkspace: q.hr_workspace_id ? { id: q.hr_workspace_id, name: spaces.get(q.hr_workspace_id) ?? 'HR Workspace' } : null,
@@ -175,6 +203,12 @@ export class HelpQueriesService {
         lastMessageAt: iso(q.last_message_at ?? q.created_at)!, createdAt: iso(q.created_at)!, updatedAt: iso(q.updated_at ?? q.created_at)!, resolvedAt: iso(q.resolved_at),
         unread: theirs > seen,
         rating: (q.rating as number | null) ?? null,
+        connect: {
+          state: q.connect_conversation_id ? 'synced' : ((q.connect_state as HelpConnectState) ?? 'pending'),
+          conversation: !!q.connect_conversation_id,
+          detail: q.connect_conversation_id ? null : ((q.connect_error as string | undefined) ?? null),
+        },
+        convertedTo: q.converted_article_id ? { id: q.converted_article_id, title: converted.get(q.converted_article_id) ?? 'Help article' } : null,
         can: {
           reply: (r.raiser || r.handler) && status !== 'closed',
           reopen: r.raiser && status === 'resolved' && settings.reopenDays > 0 && Date.now() <= reopenUntil,
@@ -236,6 +270,9 @@ export class HelpQueriesService {
     const needle = q.q?.toLowerCase().trim();
     return rows.filter((r) =>
       (!q.status || r.status === q.status)
+      && (!q.type || (r.type ?? 'question') === q.type)
+      && (!q.feature || r.feature === q.feature || String(r.feature ?? '').startsWith(`${q.feature}.`))
+      && (!q.level || r.raiser_level === q.level)
       && (!q.assigned || (q.assigned === 'none' ? !r.assignee_membership_id && !r.assignee_admin_id : (r.assignee_membership_id ?? r.assignee_admin_id) === me))
       && (!needle || [r.subject, r.description, r.raiser_name, r.category_label, helpTicketId(r.number), String(r.number)].some((f) => String(f ?? '').toLowerCase().includes(needle))));
   }
@@ -243,11 +280,21 @@ export class HelpQueriesService {
   // ------------------------------------------------------------------------------------------- messages, events, notices
 
   private async addMessage(tx: AnyTx, q: Doc, m: { kind: 'message' | 'note' | 'event'; body: string; authorKind: 'member' | 'console' | 'system'; membershipId?: string | null; adminId?: string | null; name?: string | null; level?: string | null; workspace?: string | null; fileIds?: string[]; clientId?: string }) {
-    return tx.collection('help_query_messages').insert({
+    const row = await tx.collection('help_query_messages').insert({
       tenant_id: q.tenant_id, query_id: q.id, kind: m.kind, body: m.body, author_kind: m.authorKind,
       author_membership_id: m.membershipId ?? null, author_admin_id: m.adminId ?? null, author_name: m.name ?? null, author_level: m.level ?? null,
       author_workspace: m.workspace ?? null, file_ids: m.fileIds ?? [], client_id: m.clientId ?? null,
     });
+    // Messages and events go on to the SampConnect conversation (the queue sends them once, in order); notes never do.
+    if (m.kind !== 'note') await this.queueConnect(tx, q);
+    return row;
+  }
+
+  /** Something the SampConnect conversation needs (a message, an event, a new member): the queue picks it up now. */
+  private async queueConnect(tx: AnyTx, q: Doc) {
+    if (q.connect_state === 'off' && !q.connect_conversation_id && ['resolved', 'closed'].includes(q.status)) return;
+    await tx.collection('help_queries').updateOne({ id: q.id, tenant_id: q.tenant_id }, { $set: { connect_state: 'pending', connect_next_at: new Date() } });
+    this.connect?.kick();
   }
 
   private async tellRaiser(tx: AnyTx, q: Doc, kind: string, title: string, body?: string) {
@@ -347,7 +394,9 @@ export class HelpQueriesService {
       const now = new Date();
       const q = await tx.collection('help_queries').insert({
         tenant_id: tx.tenantId, number, subject: input.subject, description: input.description, category_key: cat.key, category_label: cat.label,
-        page: input.page, feature: input.feature, article_id: input.articleId, route: route.route, hr_workspace_id: route.hrWorkspaceId, status: 'open',
+        type: input.type, page: input.page, feature: input.feature, article_id: input.articleId, route: route.route, hr_workspace_id: route.hrWorkspaceId, status: 'open',
+        // Its conversation is made in SampConnect by the queue (HelpConnectService), now or as soon as SampConnect is reachable.
+        connect_state: 'pending', connect_attempts: 0, connect_next_at: now, connect_members: [],
         raised_by_membership_id: membershipId, raiser_name: ident?.name ?? 'Unnamed', raiser_level: reach.level, raiser_workspace: ident?.workspace ?? null,
         raiser_email: ident?.email ?? null, raiser_phone: input.contactPhone, file_ids: input.fileIds, client_id: input.clientId ?? null,
         last_message_at: now, last_raiser_message_at: now, raiser_seen_at: now,
@@ -360,7 +409,8 @@ export class HelpQueriesService {
         body: `We sent it to ${route.route === 'hr' ? 'your HR Workspace' : HELP_ROUTE_LABEL[route.route]}. You will be notified of every reply.`, link: myQueryLink(q.id),
         resource: { type: 'help_query', id: q.id },
       });
-      await this.tellHandlers(tx, q, 'help.query_new', `New query ${ticket} from ${q.raiser_name}: ${input.subject}`, preview(input.description), membershipId);
+      await this.tellHandlers(tx, q, 'help.query_new', `New ${HELP_QUERY_TYPE_LABEL[input.type].toLowerCase()} ${ticket} from ${q.raiser_name}: ${input.subject}`, preview(input.description), membershipId);
+      this.connect?.kick();
       return { id: q.id as string, ticketId: ticket, number, created: true, routeLabel: route.route === 'hr' ? 'your HR Workspace' : HELP_ROUTE_LABEL[route.route] };
     });
   }
@@ -424,6 +474,7 @@ export class HelpQueriesService {
         if (dup) return this.detail(tx, q, role, 'web');
       }
       if (q.status === 'closed') throw Errors.conflict('query_closed', 'This query is closed. Raise a new query and mention its ticket ID.');
+      if (q.connect_conversation_id && !input.internal) throw Errors.conflict('reply_in_samconnect', 'This conversation continues in SampConnect: open it from the query to reply.');
       if (input.internal && !role.handler) throw Errors.forbidden('Only the team handling a query can add internal notes');
       if (input.status && !role.handler) throw Errors.forbidden('Only the team handling a query can change its status this way');
       await this.checkFiles(tx, input.fileIds, role.membershipId!);
@@ -566,6 +617,11 @@ export class HelpQueriesService {
     return q;
   }
 
+  /** Help & Support managers (help:manage) may read every company's queries; SampCrew Support only its own. */
+  private async requireManager(_tx: PlatformTx) {
+    if (!requestContext.platformActor().permissions.includes('help:manage')) throw Errors.forbidden('Reading every company\'s queries needs the Help content permission');
+  }
+
   private async adminName(tx: PlatformTx) {
     const a = await tx.collection('platform_admins').findOne({ id: requestContext.platformActor().adminId }, { projection: { full_name: 1 } });
     return (a?.full_name as string) ?? 'Console Admin';
@@ -573,7 +629,10 @@ export class HelpQueriesService {
 
   consoleList(query: HelpQueryListQuery) {
     return this.db.platform(async (tx) => {
-      const filter: Doc = { route: 'console', ...(query.tenantId ? { tenant_id: query.tenantId } : {}) };
+      // Every company's queries (read-only oversight) for Help & Support managers; otherwise SampCrew Support's own.
+      const all = query.scope === 'all';
+      if (all) await this.requireManager(tx);
+      const filter: Doc = { ...(all ? {} : { route: 'console' }), ...(query.tenantId ? { tenant_id: query.tenantId } : {}) };
       if (query.q) {
         const tenants = await tx.collection('tenants').distinct<string>('id', { $or: [{ name: ilike(query.q) }, { slug: ilike(query.q) }] });
         filter.$or = [{ tenant_id: { $in: tenants } }, { subject: ilike(query.q) }, { description: ilike(query.q) }, { raiser_name: ilike(query.q) }, ...(/^(hq-)?\d+$/i.test(query.q.trim()) ? [{ number: Number(query.q.trim().replace(/^hq-/i, '')) }] : [])];
@@ -581,13 +640,109 @@ export class HelpQueriesService {
       const rows = await tx.collection('help_queries').find(filter, { sort: { last_message_at: -1 }, limit: 1000 });
       const role = this.adminRole();
       const settings = await this.content.settingsIn(tx);
-      const items = await this.views(tx, this.filter(rows, { ...query, q: undefined }, role.adminId), () => role, settings);
+      const items = await this.views(tx, this.filter(rows, { ...query, q: undefined }, role.adminId), (q) => (q.route === 'console' ? role : { ...role, handler: false }), settings);
       return { items, counts: this.counts(rows), waiting: rows.filter((q) => q.status === 'open').length };
     });
   }
 
   consoleWaiting() {
     return this.db.platform(async (tx) => ({ waiting: await tx.collection('help_queries').count({ route: 'console', status: 'open' }) }));
+  }
+
+  /**
+   * A query of any company, read-only, for Help & Support managers (reviewing what people ask, converting answers into
+   * articles). Opening one is audited. SampCrew Support's own queries open in full through consoleGet.
+   */
+  consoleView(id: string) {
+    return this.db.platform(async (tx) => {
+      await this.requireManager(tx);
+      const q = await tx.collection('help_queries').findOne({ id });
+      if (!q) throw Errors.notFound('Query');
+      const role = q.route === 'console' ? this.adminRole() : { ...this.adminRole(), handler: false };
+      if (q.route !== 'console') await this.audit.record(tx, { tenantId: q.tenant_id, action: 'help.query_viewed_by_console', resourceType: 'help_query', resourceId: id });
+      // A company's own question reads its people's names inside that company.
+      const detail = q.route === 'console' ? await this.detail(tx, q, { ...role, handler: true }, 'console') : await this.db.tenant((ttx) => this.detail(ttx, q, { ...role, handler: true }, 'console'), { tenantId: q.tenant_id });
+      return { ...detail, can: { ...detail.can, reply: role.handler && detail.can.reply, close: role.handler && detail.can.close, handle: role.handler, escalate: false }, readOnly: !role.handler };
+    });
+  }
+
+  /**
+   * Turns a question into a draft FAQ, article or troubleshooting record for the knowledge base. The asker's name,
+   * email, phone and the company's name are taken out first (replaced by [name], [email], [phone], [company]), and the
+   * draft names the query it came from. It is published only after a Console Admin reviews it in the editor.
+   */
+  consoleConvert(id: string, input: HelpConvertInput): Promise<HelpConvertResult> {
+    return this.db.platform(async (tx) => {
+      await this.requireManager(tx);
+      const q = await tx.collection('help_queries').findOne({ id });
+      if (!q) throw Errors.notFound('Query');
+      if (!(await tx.collection('help_categories').exists({ id: input.categoryId, deleted_at: null }))) throw Errors.badRequest('invalid_category', 'Choose an existing category');
+      const draft = await this.draftFrom(tx, q, input.kind);
+      let slug = draft.slug;
+      for (let n = 2; await tx.collection('help_articles').exists({ slug }); n++) slug = `${draft.slug.slice(0, 70)}-${n}`;
+      const admin = await tx.collection('platform_admins').findOne({ id: requestContext.platformActor().adminId }, { projection: { full_name: 1 } });
+      const row = await tx.collection('help_articles').insert({
+        slug, category_id: input.categoryId, kind: input.kind, title: draft.title, summary: draft.summary, body: draft.body, steps: [], audiences: q.raiser_level ? [q.raiser_level] : ['employee'],
+        feature: q.feature ?? null, keywords: draft.keywords, related: [], status: 'draft', version: 1, author_name: (admin?.full_name as string) ?? 'Console Admin',
+        created_by_admin_id: requestContext.platformActor().adminId, updated_by_admin_id: requestContext.platformActor().adminId, source_query_id: q.id,
+        troubleshooting: input.kind === 'troubleshooting' ? { symptoms: [draft.title], causes: [], resolution: 'workaround', contact_when: '' } : null,
+      });
+      await this.content.revise(tx, row, 'created', { name: (admin?.full_name as string) ?? 'Console Admin', adminId: requestContext.platformActor().adminId }, `Made from query ${helpTicketId(q.number)} (details taken out: ${draft.redacted.join(', ') || 'none found'})`);
+      await tx.collection('help_queries').updateOne({ id, tenant_id: q.tenant_id }, { $set: { converted_article_id: row.id } });
+      await this.audit.record(tx, { tenantId: q.tenant_id, action: 'help.query_converted', resourceType: 'help_query', resourceId: id, changes: { articleId: row.id, kind: input.kind, redacted: draft.redacted } });
+      return { articleId: row.id as string, redacted: draft.redacted };
+    });
+  }
+
+  /** The text of a draft made from a query, with personal and company details taken out. */
+  private async draftFrom(tx: AnyTx, q: Doc, kind: string) {
+    const tenant = await tx.collection('tenants').findOne({ id: q.tenant_id }, { projection: { name: 1 } });
+    const answers = await tx.collection('help_query_messages').find({ tenant_id: q.tenant_id, query_id: q.id, kind: 'message', author_membership_id: { $ne: q.raised_by_membership_id } }, { sort: { created_at: 1 }, limit: 50 });
+    const { text: title, found: f1 } = redact(String(q.subject), q, tenant?.name as string | undefined);
+    const { text: question, found: f2 } = redact(String(q.description), q, tenant?.name as string | undefined);
+    const { text: answer, found: f3 } = redact(answers.map((m) => String(m.body)).join('\n\n'), q, tenant?.name as string | undefined);
+    const body = kind === 'faq'
+      ? (answer || 'Write the answer here.')
+      : `## The question\n\n${question}\n\n## The answer\n\n${answer || 'Write the answer here.'}`;
+    const base = title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'help-answer';
+    return {
+      slug: base, title: title.length >= 3 ? title : `Question ${helpTicketId(q.number)}`, summary: question.slice(0, 280), body,
+      keywords: [q.category_label].filter(Boolean) as string[], redacted: [...new Set([...f1, ...f2, ...f3])],
+    };
+  }
+
+  /** The question's conversation is not there yet (SampConnect not set up, unreachable, or the person is being added). */
+  private connectNotReady(q: Doc) {
+    return Errors.conflict(
+      'connect_pending',
+      q.connect_state === 'off'
+        ? 'This question finished before SampConnect conversations; its history is here.'
+        : `The SampConnect conversation is not ready yet${q.connect_error ? ` (${q.connect_error})` : ''}. Everything written here is kept and sent as soon as it is.`,
+    );
+  }
+
+  /**
+   * Opens the question's SampConnect conversation, signed in as the person asking (the raiser, or someone who answers
+   * it). Somebody who answers but is not in the conversation yet (new to the team) is added first.
+   */
+  async connectLaunch(id: string, view: 'embed' | 'tab') {
+    const actor = requestContext.tenantActor();
+    const q = await this.db.tenant(async (tx) => (await this.visibleQuery(tx, id)).q);
+    if (!q.connect_conversation_id || !this.samConnect) throw this.connectNotReady(q);
+    if (!((q.connect_members as string[]) ?? []).includes(actor.userId)) {
+      await this.db.tenant((tx) => this.queueConnect(tx, q));
+      throw Errors.conflict('connect_joining', 'Adding you to the SampConnect conversation. Try again in a few seconds.');
+    }
+    await this.db.tenant((tx) => this.audit.record(tx, { action: 'help.query_opened_in_sampconnect', resourceType: 'help_query', resourceId: id }));
+    return this.samConnect.launchInto(q.tenant_id, actor.userId, q.connect_conversation_id, view);
+  }
+
+  /** Console Admin team: opens a SampCrew Support question's conversation as the "SampCrew Support" account (audited). */
+  async consoleConnectLaunch(id: string, view: 'embed' | 'tab') {
+    const q = await this.db.platform((tx) => this.consoleQuery(tx, id));
+    if (!q.connect_conversation_id || !this.samConnect) throw this.connectNotReady(q);
+    await this.db.platform((tx) => this.audit.record(tx, { tenantId: q.tenant_id, action: 'help.query_opened_in_sampconnect', resourceType: 'help_query', resourceId: id, changes: { as: SUPPORT_AGENT_ID } }));
+    return this.samConnect.launchInto(q.tenant_id, SUPPORT_AGENT_ID, q.connect_conversation_id, view);
   }
 
   consoleGet(id: string) {

@@ -660,6 +660,34 @@ export class SamConnectService implements OnModuleInit, OnApplicationBootstrap, 
     }
   }
 
+  // ─── Help & Support conversations ─────────────────────────────────────────────────────────────────────────────────
+
+  /** The partner client for Help & Support's queue, or null when SampConnect is not set up. */
+  async partner(): Promise<{ partnerKey: string; http: SamConnectClient } | null> {
+    const c = await this.client();
+    return c ? { partnerKey: c.cfg.partnerKey, http: c.http } : null;
+  }
+
+  /** The company's launch key (null: not made yet or switched off). */
+  async companyKey(tenantId: string): Promise<string | null> {
+    const row = await this.db.platform((tx) => tx.collection('sam_connect_orgs').findOne({ tenant_id: tenantId }));
+    return row && !row.disabled ? this.moduleKey(row) : null;
+  }
+
+  /** Opens SampConnect straight in a conversation, as a given SampConnect account of a company (a person, or the support agent). */
+  async launchInto(tenantId: string, externalUserId: string, conversationId: string, view: 'embed' | 'tab'): Promise<SamConnectLaunch> {
+    const c = await this.client();
+    if (!c) throw Errors.badRequest('sam_connect_off', 'SampConnect is not set up for SampCrew yet.');
+    const key = await this.companyKey(tenantId);
+    if (!key) throw Errors.conflict('sam_connect_not_ready', "The company's SampConnect is not ready yet. Try again in a moment.");
+    try {
+      const t = await c.http.launch(key, externalUserId, view, conversationId);
+      return { url: t.url, expiresAt: t.expiresAt };
+    } catch (e) {
+      throw Errors.badRequest('sam_connect_unreachable', `SampConnect could not be opened: ${(e as Error).message}`);
+    }
+  }
+
   /** Signing out of SampCrew ends the SampConnect sessions SampCrew opened for that person (not their phone app). */
   private async onLoggedOut(e: DomainEvent) {
     const userId = e.payload.userId as string | undefined;

@@ -228,7 +228,7 @@ describe('help centre', () => {
       expect((await as('cleo').get(`/help/queries/${q1}`)).status).toBe(404);
       expect((await as('otto').get(`/help/queries/${q1}`)).status).toBe(404);
       const mine = ok(await as('esha').get('/help/queries'));
-      expect(mine.items[0]).toMatchObject({ ticketId: 'HQ-00001', status: 'open', statusLabel: 'Open', routeLabel: 'HR Workspace', hrWorkspace: { name: 'Mumbai Branch' } });
+      expect(mine.items[0]).toMatchObject({ ticketId: 'HQ-00001', status: 'open', statusLabel: 'Submitted', routeLabel: 'HR Workspace', hrWorkspace: { name: 'Mumbai Branch' } });
       expect(mine.counts).toMatchObject({ all: 1, open: 1 });
       // The attachment: the raiser and the handler may download it, nobody else.
       expect(ok(await as('esha').post(`/help/queries/${q1}/files/${shot.id}/link`), 201).path).toContain('/files/comm/');

@@ -5073,6 +5073,11 @@ export const TABLES: Record<string, TableSpec> = {
       article_id: {"required": true, "type": "uuid"},
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       done_steps: {"default": {"json": []}, "required": true, "type": "int[]"},
+      // "Was this helpful?" No, with what was missing (0680); feedback_reviewed once a Console Admin dealt with it.
+      feedback_at: {"type": "timestamp"},
+      feedback_comment: {"type": "string"},
+      feedback_reviewed: {"default": false, "required": true, "type": "bool"},
+      level: {"enum": ["super", "hr", "employee"], "type": "string"},
       helpful: {"type": "bool"},
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
       last_viewed_at: {"type": "timestamp"},
@@ -5103,7 +5108,33 @@ export const TABLES: Record<string, TableSpec> = {
     // audiences, while its feature is on for the person and they hold its permission.
     access: "shared", grants: ["select"], touch: true,
     columns: {
+      // Help & Support v2 (0680): archived (when), author (Console Admin or the Super Workspace member), featured,
+      // pinned, priority, internal (Console Admin team only), faqs and notes, publish_at for scheduled articles,
+      // published_at, review fields for company articles, target_tenant_ids (only these companies; empty = all),
+      // tenant_id (a company's own article, written by its Super Workspace), troubleshooting and version.
+      archived_at: {"type": "timestamp"},
       audiences: {"default": {"json": []}, "required": true, "type": "string[]"},
+      author_name: {"type": "string"},
+      created_by_admin_id: {"type": "uuid"},
+      created_by_membership_id: {"type": "uuid"},
+      faqs: {"default": {"json": []}, "required": true, "type": "json"},
+      featured: {"default": false, "required": true, "type": "bool"},
+      internal: {"default": false, "required": true, "type": "bool"},
+      notes: {"default": "", "required": true, "type": "string"},
+      notify_on_publish: {"default": false, "required": true, "type": "bool"},
+      pinned: {"default": false, "required": true, "type": "bool"},
+      priority: {"default": "normal", "enum": ["normal", "high", "critical"], "required": true, "type": "string"},
+      publish_at: {"type": "timestamp"},
+      published_at: {"type": "timestamp"},
+      review_note: {"type": "string"},
+      reviewed_by_admin_id: {"type": "uuid"},
+      source_query_id: {"type": "uuid"},
+      submitted_at: {"type": "timestamp"},
+      target_tenant_ids: {"default": {"json": []}, "required": true, "type": "uuid[]"},
+      tenant_id: {"type": "uuid"},
+      troubleshooting: {"type": "json"},
+      updated_by_membership_id: {"type": "uuid"},
+      version: {"default": 1, "required": true, "type": "int"},
       body: {"default": "", "required": true, "type": "string"},
       builtin_key: {"type": "string"},
       category_id: {"required": true, "type": "uuid"},
@@ -5122,7 +5153,7 @@ export const TABLES: Record<string, TableSpec> = {
       related: {"default": {"json": []}, "required": true, "type": "string[]"},
       slug: {"required": true, "type": "string"},
       sort: {"default": 100, "required": true, "type": "int"},
-      status: {"default": "published", "enum": ["published", "draft"], "required": true, "type": "string"},
+      status: {"default": "published", "enum": ["published", "draft", "pending_review", "scheduled", "archived"], "required": true, "type": "string"},
       steps: {"default": {"json": []}, "required": true, "type": "json"},
       summary: {"default": "", "required": true, "type": "string"},
       title: {"required": true, "type": "string"},
@@ -5138,6 +5169,8 @@ export const TABLES: Record<string, TableSpec> = {
       {"cols": ["category_id"], "onDelete": "restrict", "ref": "help_categories", "refCols": ["id"]},
     ],
     indexes: [
+      {"cols": [{"col": "status"}, {"col": "publish_at"}], "name": "help_articles_scheduled", "where": [{"col": "publish_at", "op": "notnull"}]},
+      {"cols": [{"col": "tenant_id"}, {"col": "status"}], "name": "help_articles_by_company", "where": [{"col": "tenant_id", "op": "notnull"}]},
       {"cols": [{"col": "category_id"}, {"col": "sort"}], "name": "help_articles_by_category"},
       {"cols": [{"col": "builtin_key"}], "name": "help_articles_builtin", "where": [{"col": "builtin_key", "op": "notnull"}]},
     ],
@@ -5190,6 +5223,15 @@ export const TABLES: Record<string, TableSpec> = {
       category_key: {"required": true, "type": "string"},
       category_label: {"required": true, "type": "string"},
       client_id: {"type": "string"},
+      // SampConnect conversation (0680): its id there, the state of the queue that sends it (pending until made,
+      // members and messages sent), retries with back-off, and the last error in words.
+      connect_attempts: {"default": 0, "required": true, "type": "int"},
+      connect_conversation_id: {"type": "string"},
+      connect_error: {"type": "string"},
+      connect_members: {"default": {"json": []}, "required": true, "type": "string[]"},
+      connect_next_at: {"type": "timestamp"},
+      connect_state: {"default": "pending", "enum": ["off", "pending", "synced", "failed"], "required": true, "type": "string"},
+      converted_article_id: {"type": "uuid"},
       closed_at: {"type": "timestamp"},
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       description: {"required": true, "type": "string"},
@@ -5217,9 +5259,10 @@ export const TABLES: Record<string, TableSpec> = {
       rating_comment: {"type": "string"},
       resolved_at: {"type": "timestamp"},
       route: {"enum": ["hr", "super", "console"], "required": true, "type": "string"},
-      status: {"default": "open", "enum": ["open", "in_progress", "awaiting_user", "resolved", "closed"], "required": true, "type": "string"},
+      status: {"default": "open", "enum": ["open", "under_review", "in_progress", "awaiting_user", "resolved", "closed"], "required": true, "type": "string"},
       subject: {"required": true, "type": "string"},
       tenant_id: {"required": true, "type": "uuid"},
+      type: {"default": "question", "enum": ["question", "problem", "suggestion", "documentation"], "required": true, "type": "string"},
       updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
     },
     unique: [
@@ -5232,6 +5275,7 @@ export const TABLES: Record<string, TableSpec> = {
       {"cols": ["assignee_membership_id"], "onDelete": "set_null", "ref": "memberships", "refCols": ["id"]},
     ],
     indexes: [
+      {"cols": [{"col": "connect_state"}, {"col": "connect_next_at"}], "name": "help_queries_connect_queue"},
       {"cols": [{"col": "tenant_id"}, {"col": "raised_by_membership_id"}, {"col": "last_message_at", "desc": true}], "name": "help_queries_mine"},
       {"cols": [{"col": "tenant_id"}, {"col": "route"}, {"col": "status"}, {"col": "last_message_at", "desc": true}], "name": "help_queries_inbox"},
       {"cols": [{"col": "route"}, {"col": "last_message_at", "desc": true}], "name": "help_queries_console"},
@@ -5271,7 +5315,7 @@ export const TABLES: Record<string, TableSpec> = {
     // The conversation on a query: messages from the raiser and the handlers, handlers' internal notes (kind note,
     // never shown to the raiser) and events (status changes, assignment, escalation). Author identity is kept as it
     // was when written.
-    access: "tenant", grants: ["insert", "select"],
+    access: "tenant", grants: ["insert", "select", "update"],
     columns: {
       author_admin_id: {"type": "uuid"},
       author_kind: {"enum": ["member", "console", "system"], "required": true, "type": "string"},
@@ -5281,6 +5325,9 @@ export const TABLES: Record<string, TableSpec> = {
       author_workspace: {"type": "string"},
       body: {"required": true, "type": "string"},
       client_id: {"type": "string"},
+      // Sent to the SampConnect conversation (0680): messages written in SampCrew before the conversation existed and
+      // status events are passed on once, in order (connect_sent_at). Internal notes never leave SampCrew.
+      connect_sent_at: {"type": "timestamp"},
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       file_ids: {"default": {"json": []}, "required": true, "type": "uuid[]"},
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
@@ -5321,6 +5368,212 @@ export const TABLES: Record<string, TableSpec> = {
     indexes: [],
     checks: [],
   },
+  help_article_revisions: {
+    // Version history of help articles (0680): a copy of the article after every change, publish, archive, approval
+    // or restore, so any earlier version can be read and restored. Written by the API only.
+    access: "shared", grants: ["select"],
+    columns: {
+      action: {"enum": ["created", "updated", "published", "unpublished", "scheduled", "archived", "restored", "approved", "rejected", "submitted"], "required": true, "type": "string"},
+      article_id: {"required": true, "type": "uuid"},
+      by_admin_id: {"type": "uuid"},
+      by_membership_id: {"type": "uuid"},
+      by_name: {"required": true, "type": "string"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      note: {"type": "string"},
+      snapshot: {"required": true, "type": "json"},
+      status: {"required": true, "type": "string"},
+      tenant_id: {"type": "uuid"},
+      title: {"required": true, "type": "string"},
+      version: {"required": true, "type": "int"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "help_article_revisions_pkey", "primary": true},
+    ],
+    fks: [],
+    indexes: [
+      {"cols": [{"col": "article_id"}, {"col": "created_at", "desc": true}], "name": "help_article_revisions_by_article"},
+    ],
+    checks: [],
+  },
+  help_notices: {
+    // Known Issues & Maintenance (0680): notices from the Console Admin team about the application (an issue being
+    // fixed, planned maintenance, a fixed bug), with their updates. Shown by audience and company (target_tenant_ids,
+    // empty = all) in the help centre, as a banner and on the public page.
+    access: "shared", grants: ["select"], touch: true,
+    columns: {
+      article_slug: {"type": "string"},
+      audiences: {"default": {"json": []}, "required": true, "type": "string[]"},
+      banner: {"default": true, "required": true, "type": "bool"},
+      body: {"default": "", "required": true, "type": "string"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      created_by_admin_id: {"type": "uuid"},
+      deleted_at: {"type": "timestamp"},
+      ends_at: {"type": "timestamp"},
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      kind: {"enum": ["issue", "maintenance", "resolved", "info"], "required": true, "type": "string"},
+      modules: {"default": {"json": []}, "required": true, "type": "string[]"},
+      published: {"default": true, "required": true, "type": "bool"},
+      severity: {"default": "minor", "enum": ["minor", "major", "critical"], "required": true, "type": "string"},
+      starts_at: {"type": "timestamp"},
+      state: {"enum": ["investigating", "identified", "monitoring", "scheduled", "in_progress", "resolved", "completed"], "required": true, "type": "string"},
+      target_tenant_ids: {"default": {"json": []}, "required": true, "type": "uuid[]"},
+      title: {"required": true, "type": "string"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updates: {"default": {"json": []}, "required": true, "type": "json"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "help_notices_pkey", "primary": true},
+    ],
+    fks: [],
+    indexes: [
+      {"cols": [{"col": "published"}, {"col": "updated_at", "desc": true}], "name": "help_notices_live"},
+    ],
+    checks: [],
+  },
+  help_walkthroughs: {
+    // First-use walkthroughs per module (0680): the steps shown the first time someone opens a page. Built-in ones
+    // (builtin_key) come with the catalogue; a Console Admin can change (customised_at), switch off or add them.
+    // version goes up when the steps change, so people see the new walkthrough once.
+    access: "shared", grants: ["select"], touch: true,
+    columns: {
+      active: {"default": true, "required": true, "type": "bool"},
+      audiences: {"default": {"json": []}, "required": true, "type": "string[]"},
+      builtin_key: {"type": "string"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      customised_at: {"type": "timestamp"},
+      deleted_at: {"type": "timestamp"},
+      feature: {"type": "string"},
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      key: {"required": true, "type": "string"},
+      route: {"required": true, "type": "string"},
+      steps: {"default": {"json": []}, "required": true, "type": "json"},
+      title: {"required": true, "type": "string"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      version: {"default": 1, "required": true, "type": "int"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "help_walkthroughs_pkey", "primary": true},
+      {"cols": [{"col": "key"}], "name": "help_walkthroughs_key"},
+    ],
+    fks: [],
+    indexes: [],
+    checks: [],
+  },
+  help_walkthrough_progress: {
+    // Who went through (or closed) which walkthrough version (0680), so it shows only the first time.
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      key: {"required": true, "type": "string"},
+      membership_id: {"required": true, "type": "uuid"},
+      outcome: {"enum": ["completed", "dismissed"], "required": true, "type": "string"},
+      tenant_id: {"required": true, "type": "uuid"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      version: {"required": true, "type": "int"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "help_walkthrough_progress_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}, {"col": "membership_id"}, {"col": "key"}], "name": "help_walkthrough_progress_one"},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+      {"cols": ["membership_id"], "onDelete": "cascade", "ref": "memberships", "refCols": ["id"]},
+    ],
+    indexes: [],
+    checks: [],
+  },
+  help_org_settings: {
+    // What each company's Super Workspace may do with its own help content (0680), set by the Console Admin team:
+    // off, write for approval, or publish directly; and the levels it may publish to. No row = off.
+    access: "shared", grants: ["select"], touch: true,
+    columns: {
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      levels: {"default": {"json": []}, "required": true, "type": "string[]"},
+      publish: {"default": "off", "enum": ["off", "approval", "direct"], "required": true, "type": "string"},
+      tenant_id: {"required": true, "type": "uuid"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_by_admin_id: {"type": "uuid"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "help_org_settings_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}], "name": "help_org_settings_tenant"},
+    ],
+    fks: [],
+    indexes: [],
+    checks: [],
+  },
+  help_searches: {
+    // Help centre searches (0680), for "most searched topics" and searches that found nothing. The words searched
+    // (lower case, trimmed), how many results, and the level; never who searched.
+    access: "tenant", grants: ["insert", "select"],
+    columns: {
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      level: {"enum": ["super", "hr", "employee"], "required": true, "type": "string"},
+      results: {"default": 0, "required": true, "type": "int"},
+      tenant_id: {"required": true, "type": "uuid"},
+      term: {"required": true, "type": "string"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "help_searches_pkey", "primary": true},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+    ],
+    indexes: [
+      {"cols": [{"col": "created_at", "desc": true}], "name": "help_searches_by_date"},
+    ],
+    checks: [],
+  },
+  help_article_daily: {
+    // Article views per day (0680), so analytics can be filtered by date. One row per company, article, day and level.
+    access: "tenant", grants: ["insert", "select", "update"],
+    columns: {
+      article_id: {"required": true, "type": "uuid"},
+      day: {"required": true, "type": "date"},
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      level: {"enum": ["super", "hr", "employee"], "required": true, "type": "string"},
+      tenant_id: {"required": true, "type": "uuid"},
+      views: {"default": 0, "required": true, "type": "int"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "help_article_daily_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}, {"col": "article_id"}, {"col": "day"}, {"col": "level"}], "name": "help_article_daily_one"},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+    ],
+    indexes: [
+      {"cols": [{"col": "day"}], "name": "help_article_daily_by_day"},
+    ],
+    checks: [],
+  },
+  help_media: {
+    // Pictures uploaded for help articles (0680): screenshots and covers. The file is in storage (storage_key); it is
+    // served at /help-media/<id> to anyone with the link, like the article pictures it belongs to.
+    access: "shared", grants: ["select"],
+    columns: {
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      name: {"required": true, "type": "string"},
+      size: {"required": true, "type": "int"},
+      storage_key: {"required": true, "type": "string"},
+      tenant_id: {"type": "uuid"},
+      type: {"required": true, "type": "string"},
+      uploaded_by_admin_id: {"type": "uuid"},
+      uploaded_by_membership_id: {"type": "uuid"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "help_media_pkey", "primary": true},
+    ],
+    fks: [],
+    indexes: [],
+    checks: [],
+  },
+
   helpdesk_articles: {
     access: "tenant", grants: ["delete", "insert", "select", "update"], touch: true,
     columns: {
