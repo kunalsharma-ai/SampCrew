@@ -1,4 +1,4 @@
-import { designLevelOf, welcomeSceneFor, type MemberPreferences, type NotificationPreferences, type NotificationView, type RoleTagDirectory } from '@crew/contracts';
+import { designLevelOf, welcomeSceneFor, type MemberPreferences, type NotificationPreferences, type NotificationView, type RoleTagDirectory, type SamConnectStatusView } from '@crew/contracts';
 import { RoleTagsProvider } from '@/components/person-tags';
 import { RememberWelcome } from '@/components/remember-welcome';
 import { cookies, headers } from 'next/headers';
@@ -24,7 +24,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const chatsOn = me.features.includes('helpdesk') && Boolean(me.permissions['helpdesk:use']);
   const newsOn = me.features.includes('announcements.read') && Boolean(me.permissions['announcements:read']);
   // Everything the shell needs is fetched together, so each page waits for one round of requests.
-  const [notifications, prefs, inbox, cookieAppearance, helpdesk, notificationPrefs, taskCounts, chats, news, noticeSummary, requestSummary, roleTags] = await Promise.all([
+  const [notifications, prefs, inbox, cookieAppearance, helpdesk, notificationPrefs, taskCounts, chats, news, noticeSummary, requestSummary, roleTags, samConnect] = await Promise.all([
     loadOptional<Notifications & { items: NotificationView[] }>('/notifications?limit=15'),
     loadOptional<MemberPreferences>('/me/preferences'),
     loadOptional<unknown[]>('/approvals/inbox'),
@@ -38,6 +38,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     loadOptional<{ pending: number; changesRequested: number; toDecide: number }>('/requests/summary'),
     // Leadership tags for every name on every page, from the one central list.
     loadOptional<RoleTagDirectory>('/org-hierarchy/role-tags'),
+    // Sam Connect in place of SampCrew Chat (23 December 2026): the top bar icon, and whether chat is read-only now.
+    loadOptional<SamConnectStatusView>('/sam-connect/status'),
   ]);
   // Unread notices per category: the menu marks the matching module (Leave, Attendance, Learning ...) with them.
   const byCategory = noticeSummary ? Object.fromEntries(noticeSummary.categories.filter((c) => c.unread > 0).map((c) => [c.category, c.unread])) : null;
@@ -90,7 +92,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <RoleTagsProvider directory={roleTags}>
         <ServerClockStream />
         <DeviceSync />
-        <Shell me={me} nav={nav} workView={switchable ? workView : null} views={views.length > 1 ? views : []} homeView={homeView === 'organization' || homeView === 'workforce' ? homeView : null} context={context} modes={modes} notifications={notifications} prefs={prefs} cookieAppearance={cookieAppearance} counts={counts} quick={quickActions(me)} workflows={workflowActions(me)}>
+        <Shell me={me} nav={nav} workView={switchable ? workView : null} views={views.length > 1 ? views : []} homeView={homeView === 'organization' || homeView === 'workforce' ? homeView : null} context={context} modes={modes} notifications={notifications} prefs={prefs} cookieAppearance={cookieAppearance} counts={counts} quick={quickActions(me)} workflows={workflowActions(me)} samConnect={samConnect}>
           {children}
         </Shell>
         </RoleTagsProvider>

@@ -1,5 +1,5 @@
 'use client';
-import { DEFAULT_APPEARANCE, DELETE_AREAS, isSuperPersonalPage, FEATURE_ACTION_KEYS, NOTIFICATION_NAV, buildTheme, designLevelOf, presetChoices, themeChoiceOf, themeChoicePatch, workspaceLevelLabel, type Appearance, type AppearancePatch, type MemberPreferences, type WorkView, dashboardName } from '@crew/contracts';
+import { DEFAULT_APPEARANCE, DELETE_AREAS, isSuperPersonalPage, FEATURE_ACTION_KEYS, NOTIFICATION_NAV, buildTheme, designLevelOf, presetChoices, themeChoiceOf, themeChoicePatch, workspaceLevelLabel, type Appearance, type AppearancePatch, type MemberPreferences, type WorkView, dashboardName, type SamConnectStatusView } from '@crew/contracts';
 import { PagePending } from '@/components/page-pending';
 import { AutoHelp, Avatar, Badge, CrewLogo, Dialog, HelpProvider, Kbd, ThemeSwitch, cn } from '@crew/ui';
 import {
@@ -27,6 +27,7 @@ import { accountLinks, closedTab, flatNav, isAdminLevel, hrWorkspaceNav, inWorks
 import type { Me, Notification } from '@/lib/types';
 import { paletteSearchAction, recordSessionLocationAction, resetAppearanceAction, saveAppearanceAction, saveFavouritesAction, syncAppearanceCookieAction } from './experience-actions';
 import { ChatWidget } from '@/components/chat-widget';
+import { SamConnect } from '@/components/sam-connect';
 import { FirstLoginTour } from './first-login-tour';
 import { ThemePanel } from './theme-panel';
 import { logoutAction, switchTenantAction } from './shell-actions';
@@ -139,8 +140,10 @@ function useExperienceState(prefs: MemberPreferences | null, cookieAppearance: A
 const isActive = (href: string, pathname: string, allHrefs: string[]) =>
   href === '/' ? pathname === '/' : (pathname === href || pathname.startsWith(`${href}/`)) && !allHrefs.some((h) => h.length > href.length && h.startsWith(`${href}/`) && (pathname === h || pathname.startsWith(`${h}/`)));
 
-export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance, counts, quick, workflows, workView: savedView, views, homeView, context: savedContext, modes, children }: {
+export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance, counts, quick, workflows, workView: savedView, views, homeView, context: savedContext, modes, samConnect, children }: {
   me: Me;
+  /** Sam Connect for this person (null when it is not set up): the top bar icon, and SampCrew Chat read-only. */
+  samConnect?: SamConnectStatusView | null;
   /** The workspace the person is working in (Super or HR), for someone at one of those levels. */
   context: WorkspaceContext | null;
   /** The header switcher's options: each workspace the person holds, and My Day inside it (28 November 2026). */
@@ -183,12 +186,17 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
       return fullNav;
     };
     // Feature flow (17 December 2026): the Console's names and the company's own menu tab names.
-    return pick().map((g) => ({ ...g, items: applyMenuLabels(g.items, me.labels) }));
-  }, [workView, fullNav, me, superWorkspaces, context, inSuper]);
+    // SampCrew Chat keeps its old conversations, emails from HR and groups once chat moved to Sam Connect, so its menu
+    // tab is called Communication then (unless the company named it itself).
+    const moved = Boolean(samConnect?.on && samConnect.chatReadOnly);
+    return pick().map((g) => ({ ...g, items: applyMenuLabels(g.items, me.labels).map((i) => (moved && i.href === '/communication' && i.label === 'SampCrew Chat' ? { ...i, label: 'Communication' } : i)) }));
+  }, [workView, fullNav, me, superWorkspaces, context, inSuper, samConnect]);
   const ws = useWorkspaceSwitch({ context, workView, savedView, onWorkView: setWorkView, onContext: setContext });
   const currentMode = modes.find((m) => m.key === ws.current);
   const [themesOpen, setThemesOpen] = useState(false);
-  const hasChat = me.features.includes('helpdesk') && Boolean(me.permissions['helpdesk:use']);
+  // Once the company's Sam Connect accounts are ready, Sam Connect replaces the chat widget (23 December 2026).
+  const chatMoved = Boolean(samConnect?.on && samConnect.chatReadOnly);
+  const hasChat = !chatMoved && me.features.includes('helpdesk') && Boolean(me.permissions['helpdesk:use']);
   // Employee Workspace people change their theme from the account menu (Appearance), so the top bar stays clear.
   const employeeLevel = !me.levels || (!me.levels.super && !me.levels.companyHr && me.levels.hrWorkspaces.length === 0);
   // No check-in in the Super Workspace (1 December 2026): it manages attendance, it does not punch.
@@ -346,6 +354,7 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
                   live in the sidebar, Create in the search palette, the trial date in the account menu. SampCrew AI was
                   removed (30 November 2026); the bottom-right corner is the chat. */}
               {punchable && <HeaderPunch />}
+              {samConnect?.on && <SamConnect status={samConnect} />}
               {notifications && <span data-tour="notifications" className="contents"><NotificationBell /></span>}
               {/* Every level has Light / Dark / Multicolor right in the header (1 December 2026). The Super and HR
                   Workspaces also keep the full theme menu (palettes, Themes & Templates) on wider screens. */}

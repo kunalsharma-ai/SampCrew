@@ -24,7 +24,7 @@ type ChatFilter = 'all' | 'unread' | 'direct' | 'groups' | 'hr';
 const FILTERS: [ChatFilter, string][] = [['all', 'All'], ['unread', 'Unread'], ['direct', 'Direct'], ['groups', 'Groups'], ['hr', 'HR']];
 const inFilter = (c: ConversationView, f: ChatFilter) => f === 'all' || (f === 'unread' ? c.unread > 0 : f === 'direct' ? c.kind === 'direct' : f === 'groups' ? c.kind === 'group' || c.kind === 'department' : c.kind === 'hr');
 
-export function ChatApp({ list, detail, isHr, departments, startNew, me, support }: {
+export function ChatApp({ list, detail, isHr, departments, startNew, me, support, readOnly = false }: {
   list: ConversationView[];
   detail: ConversationDetail | null;
   isHr: boolean;
@@ -33,11 +33,13 @@ export function ChatApp({ list, detail, isHr, departments, startNew, me, support
   me: string;
   /** Super Workspace only: the pinned SampCrew Support entry, with its unread replies. */
   support?: { unread: number } | null;
+  /** Chat moved to Sam Connect (23 December 2026): old conversations to read, no new ones or new messages. */
+  readOnly?: boolean;
 }) {
   // New messages, read receipts and deletions show without reloading.
   useRefreshOn(['chat.message', 'chat.read', 'chat.updated']);
   const [filter, setFilter] = useState('');
-  const [newOpen, setNewOpen] = useState(startNew);
+  const [newOpen, setNewOpen] = useState(startNew && !readOnly);
   const [hits, setHits] = useState<Awaited<ReturnType<typeof searchMessagesAction>> | null>(null);
   const [searching, startSearch] = useTransition();
   const [kind, setKind] = useState<ChatFilter>('all');
@@ -53,7 +55,7 @@ export function ChatApp({ list, detail, isHr, departments, startNew, me, support
             <Search className="pointer-events-none absolute left-2.5 top-2.5 size-3.5 text-fg-subtle" aria-hidden />
             <Input aria-label="Search conversations and messages" placeholder="Search (Enter for messages)" value={filter} onChange={(e) => { setFilter(e.target.value); setHits(null); }} className="h-8 pl-8" />
           </form>
-          <Button size="sm" onClick={() => setNewOpen(true)} aria-label="New conversation"><Plus className="size-3.5" /> New</Button>
+          {!readOnly && <Button size="sm" onClick={() => setNewOpen(true)} aria-label="New conversation"><Plus className="size-3.5" /> New</Button>}
         </div>
         <div className="flex flex-wrap gap-1 border-b border-border px-3 py-2" role="radiogroup" aria-label="Show conversations">
           {FILTERS.map(([k, label]) => (
@@ -109,9 +111,9 @@ export function ChatApp({ list, detail, isHr, departments, startNew, me, support
           {!shown.length && <li><EmptyState icon={<MessagesSquare className="size-5" />} title={filter ? 'No conversations match' : 'No conversations yet'} description={isHr ? 'Start one with a person, a group or a whole department.' : 'Message a colleague, start a group, or write to HR.'} /></li>}
         </ul>
       </Card>
-      {detail ? <Thread key={detail.conversation.id} d={detail} me={me} /> : (
+      {detail ? <Thread key={detail.conversation.id} d={detail} me={me} readOnly={readOnly} /> : (
         <Card className="hidden min-h-[32rem] items-center justify-center lg:flex">
-          <EmptyState icon={<MessagesSquare className="size-5" />} title="Choose a conversation" description="Or start a new one. Messages arrive here as they are sent." action={<Button size="sm" onClick={() => setNewOpen(true)}><Plus className="size-3.5" /> New conversation</Button>} />
+          <EmptyState icon={<MessagesSquare className="size-5" />} title="Choose a conversation" description={readOnly ? 'Open one of your old conversations to read it.' : 'Or start a new one. Messages arrive here as they are sent.'} action={readOnly ? undefined : <Button size="sm" onClick={() => setNewOpen(true)}><Plus className="size-3.5" /> New conversation</Button>} />
         </Card>
       )}
       <NewConversation open={newOpen} onClose={() => setNewOpen(false)} isHr={isHr} departments={departments} />
@@ -154,7 +156,7 @@ function Files({ files, mine }: { files: CommFile[]; mine: boolean }) {
   );
 }
 
-function Thread({ d, me }: { d: ConversationDetail; me: string }) {
+function Thread({ d, me, readOnly }: { d: ConversationDetail; me: string; readOnly: boolean }) {
   const router = useRouter();
   const c = d.conversation;
   const [sent, setSent] = useState<ChatMessageView[]>([]);
@@ -247,6 +249,9 @@ function Thread({ d, me }: { d: ConversationDetail; me: string }) {
         </ul>
         <div ref={endRef} />
       </div>
+      {readOnly ? (
+        <p className="border-t border-border p-3 text-center text-xs text-fg-muted" data-testid="chat-read-only">This conversation is kept to read. Reply in Sam Connect.</p>
+      ) : (
       <div className="border-t border-border p-3">
         {error && <div className="mb-2"><Alert tone="danger">{error}</Alert></div>}
         {files.length > 0 && (
@@ -265,6 +270,7 @@ function Thread({ d, me }: { d: ConversationDetail; me: string }) {
           <Button size="sm" onClick={send} loading={pending} disabled={uploading || (!text.trim() && !files.length)} aria-label="Send"><Send className="size-4" /></Button>
         </div>
       </div>
+      )}
       {manage && <ManageDialog c={c} onClose={() => setManage(false)} />}
     </Card>
   );

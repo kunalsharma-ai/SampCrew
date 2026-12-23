@@ -24,7 +24,8 @@ const config: NextConfig = {
           { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(self)' }, // geolocation: punch-in location checks,
+          // Permissions-Policy is set per request in middleware.ts: camera, microphone and screen sharing only for Sam
+          // Connect shown inside the portal (its calls), geolocation for punch-in location checks.
         ],
       },
     ];

@@ -87,18 +87,49 @@ async function gate(req: NextRequest) {
 }
 
 /**
+ * Sam Connect's address (Console > Integrations), the one other site the portal shows inside its pages. Asked from the
+ * API at most once a minute; while the API cannot be reached the last answer is kept (none at first: no frame).
+ */
+let samConnect: { origin: string | null; at: number } = { origin: null, at: 0 };
+async function samConnectOrigin(): Promise<string | null> {
+  if (Date.now() - samConnect.at < 60_000) return samConnect.origin;
+  samConnect = { ...samConnect, at: Date.now() };
+  try {
+    const res = await fetch(`${API_URL}/api/v1/public/sam-connect/origin`, { cache: 'no-store', signal: AbortSignal.timeout(2000) });
+    if (res.ok) {
+      const { origin } = (await res.json()) as { origin: string | null };
+      samConnect = { origin: typeof origin === 'string' && /^https?:\/\/[A-Za-z0-9.:-]+$/.test(origin) ? origin : null, at: Date.now() };
+    }
+  } catch {
+    /* keep the last answer */
+  }
+  return samConnect.origin;
+}
+
+/**
+ * Camera, microphone and screen sharing: never for the portal's own pages, only for Sam Connect shown inside them (its
+ * calls and meetings). Location stays the portal's own, for punch-in location checks.
+ */
+function permissionsPolicy(origin: string | null) {
+  const sam = origin ? ` "${origin}"` : '';
+  return `camera=(${sam.trim()}), microphone=(${sam.trim()}), display-capture=(${sam.trim()}), fullscreen=(self${sam}), autoplay=(self${sam}), clipboard-write=(self${sam}), geolocation=(self)`;
+}
+
+/**
  * Every page gets a fresh script nonce and the Content Security Policy that allows only scripts carrying it. Next.js
  * reads the policy from the request headers and puts the nonce on its own scripts; layouts read `x-nonce` for theirs.
  */
 export async function middleware(req: NextRequest) {
   const nonce = cspNonce();
-  const csp = contentSecurityPolicy({ nonce, dev: process.env.NODE_ENV !== 'production', frameAncestors: "'self'" });
+  const sam = await samConnectOrigin();
+  const csp = contentSecurityPolicy({ nonce, dev: process.env.NODE_ENV !== 'production', frameAncestors: "'self'", frameSrc: sam ? [sam] : [] });
   req.headers.set('x-nonce', nonce);
   req.headers.set('content-security-policy', csp);
   // The page that was asked for, so "no access" can send the person back to it after they verify with MFA.
   req.headers.set('x-crew-path', `${req.nextUrl.pathname}${req.nextUrl.search}`.slice(0, 1000));
   const res = await gate(req);
   res.headers.set('content-security-policy', csp);
+  res.headers.set('permissions-policy', permissionsPolicy(sam));
   return res;
 }
 

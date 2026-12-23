@@ -138,3 +138,11 @@ export interface SamConnectUnreadMessage {
 }
 export const isSamConnectUnread = (m: unknown): m is SamConnectUnreadMessage =>
   !!m && typeof m === 'object' && (m as { type?: unknown }).type === 'sampconnect:unread' && Number.isInteger((m as { count?: unknown }).count);
+
+/** SampConnect says a call is ringing (or stopped ringing): SampCrew brings its Sam Connect panel into view. */
+export type SamConnectCallMessage = { type: 'sampconnect:call'; ringing: true; callId: string; caller: string; media: 'audio' | 'video' } | { type: 'sampconnect:call'; ringing: false };
+export const isSamConnectCall = (m: unknown): m is SamConnectCallMessage =>
+  !!m && typeof m === 'object' && (m as { type?: unknown }).type === 'sampconnect:call' && typeof (m as { ringing?: unknown }).ringing === 'boolean';
+
+/** The Web Portal event that opens the Sam Connect panel (from the old chat pages' "Open Sam Connect" buttons). */
+export const SAM_CONNECT_OPEN_EVENT = 'sampcrew:open-sam-connect';
