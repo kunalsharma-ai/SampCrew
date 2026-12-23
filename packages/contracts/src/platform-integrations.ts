@@ -171,7 +171,7 @@ export const companyDataIntegrationInput = z.object({
 }).strict();
 
 /**
- * SampConnect (SampConnect), Sampledge's communication platform, which replaces SampCrew Chat (23 December 2026). The
+ * SampConnect, Sampledge's communication platform, which replaced SampCrew Chat (23 December 2026). The
  * partner key (pk_sampcrew_...) is made in the SampConnect Console under Partner links > SampCrew link. With it SampCrew
  * creates each company's SampConnect organization and every login's account by itself, and opens SampConnect for
  * people already signed in. SampCrew never reads messages.

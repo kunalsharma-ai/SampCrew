@@ -151,7 +151,7 @@ const statusOf = async (p, id) => {
     // The main menu from the spec, and the Settings groups.
     const priya = current = await signIn(b, 'hr.admin@demo.crew.local');
     const nav = priya.getByRole('navigation', { name: 'Main' });
-    for (const label of ['Dashboard', 'Attendance', 'Requests', 'Leave Management', 'My Approvals', 'Employees', 'Reports', 'SampCrew Chat', 'Settings']) {
+    for (const label of ['Dashboard', 'Attendance', 'Requests', 'Leave Management', 'My Approvals', 'Employees', 'Reports', 'Help requests', 'Settings']) {
       assert((await nav.getByText(label, { exact: true }).count()) > 0, `the main menu has no ${label}`);
     }
     assert((await nav.getByText('My Day', { exact: true }).count()) === 0, 'My Day is in the menu');

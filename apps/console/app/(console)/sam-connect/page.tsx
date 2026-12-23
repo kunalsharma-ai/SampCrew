@@ -19,7 +19,7 @@ export default async function SamConnectPage() {
     <>
       <PageHeader
         title="SampConnect"
-        description="SampConnect replaces SampCrew Chat. SampCrew makes each company's SampConnect organization and an account for every Super, HR and Employee Workspace login by itself, and keeps them in step as people join, change level, are suspended or leave. This page shows how far that got. It never shows anyone's conversations."
+        description="SampConnect is the only way people communicate in SampCrew. SampCrew makes each company's SampConnect organization and an account for every Super, HR and Employee Workspace login by itself, and keeps them in step as people join, change level, are suspended or leave. This page shows how far that got. It never shows anyone's conversations."
       />
       <SamConnectView overview={overview} canManage={hasCap(me, 'integrations:manage')} canSeePeople={hasCap(me, 'users:read')} />
     </>

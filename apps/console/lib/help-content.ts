@@ -242,7 +242,7 @@ export const CONSOLE_HELP: HelpContent = {
     },
     '/sam-connect': {
       title: 'SampConnect',
-      what: 'SampConnect replaces SampCrew Chat. SampCrew makes each company\'s SampConnect organization and every Super, HR and Employee Workspace account. Here: whether it answers, progress, failures and history.',
+      what: 'SampConnect is SampCrew\'s only communication. SampCrew makes each company\'s SampConnect organization and every Super, HR and Employee Workspace account. Here: whether it answers, progress, failures and history.',
       how: 'Set it up in Platform services > SampConnect. Sync now retries a company, Switch off deactivates its accounts (never deletes them), People lists accounts. Conversations are never shown.',
       where: 'For Console admins; changing anything needs the integrations permission.',
     },

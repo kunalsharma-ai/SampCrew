@@ -118,14 +118,14 @@ const alertText = (p, re) => p.getByText(re).first().waitFor();
     const ref = (await neha.locator('text=/^HR-\\d{4}$/').first().textContent()).trim();
     ok(`operator saw the suggested article, then raised ${ref}`);
 
-    // 3. HR works the case. HR's menu has Communication (with the count of questions waiting) instead of Ask HR and
+    // 3. HR works the case. HR's menu has Help requests (with the count of questions waiting) instead of Ask HR and
     //    the HR helpdesk, and Ask HR's address takes them to the queue.
     current = hr;
     await hr.goto(BASE + '/');
     const hrNav = hr.getByRole('navigation', { name: 'Main' });
-    await hrNav.getByRole('link', { name: /^SampCrew Chat/ }).waitFor();
+    await hrNav.getByRole('link', { name: /^Help requests/ }).waitFor();
     if (await hrNav.getByRole('link', { name: /^(Ask HR|HR helpdesk)/ }).count()) throw new Error('HR still sees Ask HR or HR helpdesk in the menu');
-    await hrNav.getByRole('link', { name: /^SampCrew Chat/ }).locator('[aria-label$="waiting"]').waitFor();
+    await hrNav.getByRole('link', { name: /^Help requests/ }).locator('[aria-label$="waiting"]').waitFor();
     // The HR dashboard can show the helpdesk panel in more than one place.
     await hr.getByTestId('helpdesk-awaiting').first().waitFor();
     await hr.goto(BASE + '/helpdesk');

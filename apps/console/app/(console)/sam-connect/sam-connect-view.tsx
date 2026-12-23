@@ -73,7 +73,7 @@ export function SamConnectView({ overview: o, canManage, canSeePeople }: { overv
     <div className="grid gap-5" data-testid="console-sam-connect">
       {!o.configured || !o.enabled ? (
         <Alert tone="info" title={o.configured ? 'SampConnect is switched off' : 'SampConnect is not set up yet'}>
-          Nobody gets a SampConnect account and every company keeps SampCrew Chat until it is on. Set it up in <Link href="/integrations" className="font-medium underline">Platform services &gt; SampConnect</Link>: SampConnect&apos;s address and the SampCrew key made in the SampConnect Console.
+          Nobody gets a SampConnect account, and SampCrew has no chat, until it is on. Set it up in <Link href="/integrations" className="font-medium underline">Platform services &gt; SampConnect</Link>: SampConnect&apos;s address and the SampCrew key made in the SampConnect Console.
         </Alert>
       ) : o.health && !o.health.ok ? (
         <Alert tone="danger" title="SampConnect does not answer as expected" data-testid="sam-connect-health">
