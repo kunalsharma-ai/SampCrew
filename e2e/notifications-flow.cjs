@@ -120,8 +120,15 @@ const count = async (p) => {
     await sup.getByTestId('notification-bell').waitFor();
     await sup.waitForTimeout(1500); // the live stream connects
 
-    const day = leaveDay();
-    await op.goto(BASE + `/leave?month=${day.slice(0, 7)}`);
+    const want = leaveDay();
+    await op.goto(BASE + `/leave?month=${want.slice(0, 7)}`);
+    await op.getByTestId('leave-calendar').waitFor();
+    // The day the calendar offers for leave: the wanted one, or (when another flow or a holiday took it, as can happen
+    // in the last days of December) the latest free day after today in that month.
+    const free = await op.getByTestId('leave-calendar').locator('button[data-date]').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-date')));
+    const today = new Date().toISOString().slice(0, 10);
+    const day = free.includes(want) ? want : free.filter((d) => d > today).pop();
+    if (!day) throw new Error(`No free day for a leave request in ${want.slice(0, 7)} (wanted ${want})`);
     await op.getByTestId('leave-calendar').locator(`button[data-date="${day}"]`).click();
     await op.waitForSelector('dialog[open]');
     const cl = await op.$eval('dialog select[name=leaveTypeId]', (s) => [...s.options].find((o) => o.text.startsWith('Casual Leave'))?.value);
