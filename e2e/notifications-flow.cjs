@@ -62,8 +62,16 @@ function leaveDay() {
   const d = new Date();
   d.setUTCDate(d.getUTCDate() + 9);
   while ([0, 6].includes(d.getUTCDay())) d.setUTCDate(d.getUTCDate() + 1);
-  if (d.getUTCFullYear() !== new Date().getUTCFullYear()) throw new Error('Run this test before late December (leave must fall in the current year)');
-  return d.toISOString().slice(0, 10);
+  if (d.getUTCFullYear() === new Date().getUTCFullYear()) return d.toISOString().slice(0, 10);
+  // Late December: a working day near the end of this year instead (the next year has no balance yet). This flow takes
+  // the last one, so the flows that apply leave never pick the same day.
+  const end = new Date(Date.UTC(new Date().getUTCFullYear(), 11, 31));
+  for (let left = 0; ; end.setUTCDate(end.getUTCDate() - 1)) {
+    if ([0, 6].includes(end.getUTCDay())) continue;
+    if (left-- === 0) break;
+  }
+  if (end.getTime() <= Date.now()) throw new Error('No working day left this year for a leave request; run after 1 January');
+  return end.toISOString().slice(0, 10);
 }
 
 const count = async (p) => {
