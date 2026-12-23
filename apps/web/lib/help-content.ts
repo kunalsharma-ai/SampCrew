@@ -118,6 +118,22 @@ export const WEB_HELP: HelpContent = {
       what: 'One help article: the answer, or numbered steps you can tick off as you go.',
       how: 'Use Go to this page or a step\'s Open to jump there, mark steps done (saved for you) and say whether it helped.',
     },
+    '/help/status': {
+      title: 'System status',
+      what: 'Known issues, planned maintenance and recently fixed problems, published by the SampCrew team.',
+      how: 'Current notices come first. Open one for its updates or the article with a workaround.',
+    },
+    '/help/walkthroughs': {
+      title: 'Interactive tutorials',
+      what: 'Short walkthroughs that point at the real buttons on each page.',
+      how: 'Start one, or take it again. They also open by themselves the first time you visit a module.',
+    },
+    '/help/manage': {
+      title: 'Company help content',
+      what: 'Help articles only your company sees, next to SampCrew\'s own.',
+      how: 'Write an article and submit it (SampCrew approves it first when required), unpublish or delete it. SampCrew decides whether your company may write and for which levels.',
+      where: 'Super Workspace only.',
+    },
     '/help/queries': {
       title: 'My Support Requests',
       what: 'The queries you raised, with their ticket IDs and statuses: Submitted, Under Review, In Progress, Waiting for Information, Resolved and Closed. Open one to continue the conversation in SampConnect.',
