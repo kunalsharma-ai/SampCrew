@@ -6,6 +6,7 @@ import { useMobileApp } from '../../src/lib/mobile-app';
 import { useSession } from '../../src/lib/session';
 import { gradient, glow, screenHelp, useTheme } from '../../src/ui';
 import { Icon } from '../../src/ui/kit';
+import { useSamConnectActivity, useSamConnectStatus } from '../../src/lib/sam-connect';
 
 /** Short names for the bottom bar (the full module names are used in More and on Home). */
 const TAB_LABEL: Record<string, string> = {
@@ -32,7 +33,7 @@ export default function TabsLayout() {
   // Five tabs on a 320-400 pt phone: a slightly smaller label, and on the smallest phones a shorter word, never "Attenda...".
   const narrow = width < 360;
   const smallText = width < 400;
-  const { can, queue, me } = useSession();
+  const { can, queue, me, api } = useSession();
   const { app } = useMobileApp();
   const tabs = (app?.tabs ?? []).filter((k) => TAB_SCREEN[k]);
   const handler = can('helpdesk:manage');
@@ -55,11 +56,14 @@ export default function TabsLayout() {
   };
   const shown = (module: string) => (tabs.includes(module) ? undefined : null);
   const badge = (n: number) => (n > 0 ? (n > 99 ? '99+' : n) : undefined);
+  // SampConnect's tab counts colleagues' unread messages and ringing calls (workplace only, never personal SampConnect).
+  const samStatus = useSamConnectStatus(api, tabs.includes('sam_connect'));
+  const samActivity = useSamConnectActivity(api, Boolean(samStatus?.on && samStatus.ready));
 
   const screens: Record<string, ReactElement> = {
     attendance: <Tabs.Screen name="attendance" options={{ title: named('attendance', TAB_LABEL.attendance!), tabBarLabel: named('attendance', narrow ? TAB_SHORT.attendance! : TAB_LABEL.attendance!), tabBarAccessibilityLabel: named('attendance', TAB_LABEL.attendance!), ...screenHelp('attendance', { theme: true, actions: true }), href: shown('attendance'), tabBarIcon: glyph('time'), tabBarBadge: badge(queue.pending.length) }} />,
     leave: <Tabs.Screen name="leave" options={{ title: named('leave', TAB_LABEL.leave!), ...screenHelp('leave', { theme: true, actions: true }), href: shown('leave'), tabBarIcon: glyph('sunny') }} />,
-    sam_connect: <Tabs.Screen name="sam-connect" options={{ title: named('sam_connect', TAB_LABEL.sam_connect!), tabBarLabel: named('sam_connect', narrow ? TAB_SHORT.sam_connect! : TAB_LABEL.sam_connect!), tabBarAccessibilityLabel: named('sam_connect', TAB_LABEL.sam_connect!), ...screenHelp('sam-connect', { theme: true, actions: true }), href: shown('sam_connect'), tabBarIcon: glyph('chatbubbles') }} />,
+    sam_connect: <Tabs.Screen name="sam-connect" options={{ title: named('sam_connect', TAB_LABEL.sam_connect!), tabBarLabel: named('sam_connect', narrow ? TAB_SHORT.sam_connect! : TAB_LABEL.sam_connect!), tabBarAccessibilityLabel: named('sam_connect', TAB_LABEL.sam_connect!), ...screenHelp('sam-connect', { theme: true, actions: true }), href: shown('sam_connect'), tabBarIcon: glyph('chatbubbles'), tabBarBadge: badge((samActivity?.unread ?? 0) + (samActivity?.calls.length ?? 0)) }} />,
     documents: <Tabs.Screen name="documents" options={{ title: named('documents', TAB_LABEL.documents!), tabBarLabel: named('documents', narrow ? TAB_SHORT.documents! : TAB_LABEL.documents!), tabBarAccessibilityLabel: named('documents', TAB_LABEL.documents!), ...screenHelp('documents', { theme: true, actions: true }), href: shown('documents'), tabBarIcon: glyph('document-text') }} />,
     learning: <Tabs.Screen name="learning" options={{ title: named('learning', TAB_LABEL.learning!), tabBarLabel: named('learning', narrow ? TAB_SHORT.learning! : TAB_LABEL.learning!), tabBarAccessibilityLabel: named('learning', TAB_LABEL.learning!), ...screenHelp('learning', { theme: true, actions: true }), href: shown('learning'), tabBarIcon: glyph('school') }} />,
     help: <Tabs.Screen name="helpdesk" options={{ title: handler ? 'HR helpdesk' : 'Ask HR', ...screenHelp('helpdesk', { theme: true, actions: true }), href: shown('help'), tabBarIcon: glyph('help-buoy') }} />,

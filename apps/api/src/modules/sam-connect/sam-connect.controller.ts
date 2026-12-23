@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { samConnectCompanyInput, samConnectEventsQuery, samConnectLaunchInput } from '@crew/contracts';
+import { samConnectCompanyInput, samConnectEventsQuery, samConnectLaunchInput, samConnectMyNoticesInput, samConnectSettingsInput } from '@crew/contracts';
 import { z } from 'zod';
 import { PlatformRealm, Public, RequirePermission } from '../../platform/authz/decorators';
 import { requestContext } from '../../platform/context/request-context';
@@ -35,7 +35,56 @@ export class SamConnectController {
     @Body(new ZodPipe(samConnectLaunchInput))
     body: z.infer<typeof samConnectLaunchInput>,
   ) {
-    return this.sam.launch(body.view);
+    return this.sam.launch(body.view, body.mode ?? (body.view === 'embed' ? 'workplace' : 'full'));
+  }
+
+  @Get('activity')
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @Doc({
+    summary:
+      'My SampConnect workplace notices: unread messages, ringing calls and meetings from colleagues only (checked against SampCrew), after the company rules and my choices. Nothing is stored.',
+  })
+  activity() {
+    return this.sam.activity();
+  }
+
+  @Get('my-notices')
+  @Doc({ summary: 'Which SampConnect notices SampCrew shows me (company rules and my choices)' })
+  myNotices() {
+    return this.sam.myNotices();
+  }
+
+  @Put('my-notices')
+  @Doc({
+    summary: 'Change my SampConnect notices in SampCrew (only where the company leaves the choice to me)',
+    body: samConnectMyNoticesInput,
+  })
+  saveMyNotices(
+    @Body(new ZodPipe(samConnectMyNoticesInput))
+    body: z.infer<typeof samConnectMyNoticesInput>,
+  ) {
+    return this.sam.saveMyNotices(body.prefs);
+  }
+
+  /** Super Workspace: what the company uses in SampConnect, per level, and which notices SampCrew shows. */
+  @Get('company/settings')
+  @RequirePermission('integrations:manage')
+  @Doc({ summary: 'SampConnect workplace switches (within what Console allows) and notice rules for this company' })
+  settings() {
+    return this.sam.settings(requestContext.tenantActor().tenantId);
+  }
+
+  @Put('company/settings')
+  @RequirePermission('integrations:manage')
+  @Doc({
+    summary: 'Save the SampConnect workplace switches and notice rules (anything Console does not allow stays off)',
+    body: samConnectSettingsInput,
+  })
+  saveSettings(
+    @Body(new ZodPipe(samConnectSettingsInput))
+    body: z.infer<typeof samConnectSettingsInput>,
+  ) {
+    return this.sam.saveSettings(requestContext.tenantActor().tenantId, body);
   }
 
   /** Super Workspace: where the company's accounts stand (Settings > Integrations > SampConnect). */
@@ -133,15 +182,16 @@ export class PlatformSamConnectController {
   @PlatformRealm('integrations:manage')
   @Put('companies/:id')
   @Doc({
-    summary: 'Switch SampConnect off for one company (accounts deactivated, never deleted) or on again',
+    summary: 'Switch SampConnect off for one company (accounts deactivated, never deleted) or on again, and choose what its people may use',
     body: samConnectCompanyInput,
   })
-  set(
+  async set(
     @Param('id', UuidPipe) id: string,
     @Body(new ZodPipe(samConnectCompanyInput))
     body: z.infer<typeof samConnectCompanyInput>,
   ) {
-    return this.sam.consoleSetDisabled(id, body.disabled);
+    if (body.allowed) await this.sam.consoleSetAllowed(id, body.allowed);
+    return body.disabled === undefined ? this.sam.company(id) : this.sam.consoleSetDisabled(id, body.disabled);
   }
 
   @PlatformRealm('integrations:manage')

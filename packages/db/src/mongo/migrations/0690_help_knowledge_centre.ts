@@ -15,8 +15,8 @@ import type { MongoMigration } from '../migrator';
  *    closed ones stay out of SampConnect (off), so old finished queries do not open new conversations.
  * Nothing is deleted. Safe to run again.
  */
-export const m0680HelpKnowledgeCentre: MongoMigration = {
-  name: '0680_help_knowledge_centre',
+export const m0690HelpKnowledgeCentre: MongoMigration = {
+  name: '0690_help_knowledge_centre',
   up: async (db) => {
     const arts = db.collection('help_articles');
     await arts.updateMany({ version: { $exists: false } }, { $set: { version: 1 } });

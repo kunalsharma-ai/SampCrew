@@ -20,6 +20,48 @@ export interface ConnectPersonInput {
   /** guest: only sees the conversations it is added to, never billed (the "SampCrew Support" agent). */
   role: 'admin' | 'member' | 'guest';
   status: 'active' | 'deactivated' | 'removed';
+  /** Workplace switches for this person (SampConnect turns them into the person's feature rules). */
+  features?: ConnectFeatures;
+}
+
+/** Workplace switches (SampConnect: PartnerWorkplaceFeatures). */
+export interface ConnectFeatures {
+  chat: boolean;
+  voiceCalls: boolean;
+  videoCalls: boolean;
+  meetings: boolean;
+  fullApp: boolean;
+}
+
+export interface ConnectSender {
+  externalUserId: string;
+  name: string;
+}
+
+/** SampConnect's workplace activity for one person: verified colleagues only (docs/sampcrew-partner.md there). */
+export interface ConnectWorkplaceActivity {
+  generatedAt: string;
+  unread: number;
+  chats: {
+    conversationId: string;
+    kind: 'direct' | 'group' | 'channel';
+    name: string | null;
+    unread: number;
+    muted: boolean;
+    mentioned: boolean;
+    last: { messageId: string; sender: ConnectSender; at: string; preview: string | null };
+  }[];
+  calls: { callId: string; conversationId: string; media: 'audio' | 'video'; caller: ConnectSender; startedAt: string; group: boolean }[];
+  meetings: {
+    meetingId: string;
+    title: string;
+    startsAt: string;
+    endsAt: string;
+    organizer: ConnectSender;
+    response: 'pending' | 'accepted' | 'tentative' | 'declined';
+    status: 'scheduled' | 'cancelled';
+    changedAt: string;
+  }[];
 }
 
 export interface ConnectPersonResult {
@@ -111,6 +153,7 @@ export class SamConnectClient {
       owner: { externalUserId: string; email: string; name: string };
       issueModuleKey: boolean;
       status: 'active' | 'suspended';
+      features?: ConnectFeatures;
     },
   ) {
     return this.call<ConnectOrgResult>('PUT', `/v1/partner/orgs/${encodeURIComponent(externalOrgId)}`, partnerKey, body);
@@ -124,8 +167,19 @@ export class SamConnectClient {
     return this.call<{ ended: number }>('POST', `/v1/partner/orgs/${encodeURIComponent(externalOrgId)}/people/${encodeURIComponent(externalUserId)}/sign-out`, partnerKey);
   }
 
-  launch(moduleKey: string, externalUserId: string, view: 'embed' | 'tab', conversationId?: string) {
-    return this.call<ConnectLaunchTicket>('POST', '/v1/integration/launch', moduleKey, { user: { externalUserId }, view, ...(conversationId ? { conversationId } : {}) }, 10_000);
+  /** workplace: the organization only (no personal Network, games or social); full: the whole app. */
+  launch(moduleKey: string, externalUserId: string, view: 'embed' | 'tab', mode: 'workplace' | 'full', conversationId?: string) {
+    return this.call<ConnectLaunchTicket>('POST', '/v1/integration/launch', moduleKey, { user: { externalUserId }, view, mode, ...(conversationId ? { conversationId } : {}) }, 10_000);
+  }
+
+  activity(partnerKey: string, externalOrgId: string, externalUserId: string, preview: boolean) {
+    return this.call<ConnectWorkplaceActivity>(
+      'GET',
+      `/v1/partner/orgs/${encodeURIComponent(externalOrgId)}/people/${encodeURIComponent(externalUserId)}/workplace-activity${preview ? '?preview=1' : ''}`,
+      partnerKey,
+      undefined,
+      8_000,
+    );
   }
 
   /** Makes (or finds) the one conversation for a reference, and adds members. Nobody is ever removed. */

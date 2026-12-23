@@ -1,10 +1,11 @@
 'use client';
-import { SAM_CONNECT_OPEN_EVENT, isSamConnectCall, isSamConnectUnread, type SamConnectStatusView } from '@crew/contracts';
+import { SAM_CONNECT_OPEN_EVENT, isSamConnectCall, type SamConnectStatusView } from '@crew/contracts';
 import { cn } from '@crew/ui';
 import { ChevronDown, ExternalLink, Loader2, Maximize2, MessagesSquare, Minimize2, PhoneIncoming, RefreshCw, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { samConnectLaunchAction } from '@/app/(app)/sam-connect-actions';
+import { SamConnectNoticeStack, useSamConnectNotices } from './sam-connect-notices';
 
 /** What the frame may use: calls and meetings need the camera, microphone and screen sharing of SampConnect itself. */
 const FRAME_ALLOW = 'camera; microphone; display-capture; autoplay; clipboard-read; clipboard-write; fullscreen; picture-in-picture';
@@ -18,15 +19,20 @@ export function openSamConnect() {
 
 /**
  * SampConnect, the only way to communicate in SampCrew since 23 December 2026: a floating launcher at the bottom right of
- * every page that opens the whole SampConnect app, signed in as the person, in a panel above it, or in its own tab with
- * "Open full SampConnect". There is no second sign-in: the API gives a one-minute, one-use launch address for this
- * person (never a password or a lasting token), and SampConnect itself only allows SampCrew's address to show it.
+ * every page. One SampConnect account, two views (Kunal, 23 December 2026):
  *
- * Quiet until opened (Kunal, 23 December 2026): SampCrew shows no SampConnect notifications. SampConnect is not loaded
- * in the background, so nothing from it (counts, sounds, pop-ups, rings) reaches SampCrew until the person opens it.
- * Once open it behaves as SampConnect does: Minimise keeps it running (calls go on; the launcher then shows its unread
- * count and an incoming call), Close shuts it until it is opened again. SampCrew never sees a message: SampConnect only
- * posts the count and "a call is ringing" to this page, and only messages from SampConnect's address are read.
+ *  - The launcher opens the workplace view in a panel above it: SampConnect signed in as the person, limited by
+ *    SampConnect's server to the company (chats, calls, meetings, files with colleagues; no personal Network, friends,
+ *    games or social).
+ *  - "Open full SampConnect" opens the whole app in its own tab, with the person's own SampConnect settings (when Console,
+ *    the company and the person's level allow it).
+ *
+ * There is no second sign-in: the API gives a one-minute, one-use launch address for this person (never a password or a
+ * lasting token), and SampConnect itself only allows SampCrew's address to show it.
+ *
+ * Notices: only workplace activity from colleagues (useSamConnectNotices) reaches SampCrew, as the launcher's count, a
+ * short notice, a chime and a browser notice, each only where the company and the person allow it. The workplace view is
+ * not loaded until opened; Minimise keeps it running (calls go on), Close shuts it.
  */
 export function SamConnect({ status }: { status: SamConnectStatusView }) {
   const [open, setOpen] = useState(false);
@@ -34,11 +40,13 @@ export function SamConnect({ status }: { status: SamConnectStatusView }) {
   const [src, setSrc] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [unread, setUnread] = useState(0);
   const [ringing, setRinging] = useState<{ caller: string; media: 'audio' | 'video' } | null>(null);
   const busy = useRef(false);
   const origin = status.origin;
   const running = Boolean(src);
+  const { activity, notices, dismiss } = useSamConnectNotices(status, open);
+  const workplaceUnread = activity?.unread ?? 0;
+  const workplaceCall = activity?.calls[0] ?? null;
 
   const setSize = (v: Size) => {
     setSizeState(v);
@@ -77,17 +85,14 @@ export function SamConnect({ status }: { status: SamConnectStatusView }) {
     if (open && !src && !busy.current) void load();
   }, [open, src, load]);
 
-  // Only SampConnect's own address is listened to, and only for the count and the ringing signal.
+  // Only SampConnect's own address is listened to. Its ring signal is used inside the open panel only: it can
+  // come from people outside the company, so it never sets the launcher's badge or ring, or opens the panel.
   useEffect(() => {
     if (!origin) return;
     const on = (e: MessageEvent) => {
       if (e.origin !== origin) return;
-      if (isSamConnectUnread(e.data)) setUnread(Math.max(0, e.data.count));
-      else if (isSamConnectCall(e.data)) {
-        if (e.data.ringing) {
-          setRinging({ caller: e.data.caller.slice(0, 80), media: e.data.media });
-          setOpen(true);
-        } else setRinging(null);
+      if (isSamConnectCall(e.data)) {
+        setRinging(e.data.ringing ? { caller: e.data.caller.slice(0, 80), media: e.data.media } : null);
       }
     };
     window.addEventListener('message', on);
@@ -130,7 +135,6 @@ export function SamConnect({ status }: { status: SamConnectStatusView }) {
   const close = () => {
     setOpen(false);
     setSrc(null);
-    setUnread(0);
     setRinging(null);
     setError(null);
   };
@@ -148,8 +152,11 @@ export function SamConnect({ status }: { status: SamConnectStatusView }) {
   const [host, setHost] = useState<HTMLElement | null>(null);
   useEffect(() => setHost(document.body), []);
 
-  const count = unread > 99 ? '99+' : String(unread);
-  const label = ringing ? `SampConnect, ${ringing.media === 'video' ? 'video' : 'voice'} call from ${ringing.caller}` : running && unread ? `SampConnect, ${count} unread` : 'Open SampConnect';
+  // The launcher shows only what SampCrew's API checked: messages and calls from the company's own people.
+  const shownUnread = workplaceUnread;
+  const call = workplaceCall ? { caller: workplaceCall.caller.name, media: workplaceCall.media } : null;
+  const count = shownUnread > 99 ? '99+' : String(shownUnread);
+  const label = call ? `SampConnect, ${call.media === 'video' ? 'video' : 'voice'} call from ${call.caller}` : shownUnread ? `SampConnect, ${count} unread from colleagues` : 'Open SampConnect';
   const button = (
     <button
       type="button"
@@ -157,14 +164,14 @@ export function SamConnect({ status }: { status: SamConnectStatusView }) {
       className={cn(
         'sc-fab group fixed bottom-4 right-4 z-30 flex items-center gap-3 rounded-full transition-[opacity,transform] duration-200 focus-visible:outline-none sm:bottom-5 sm:right-5',
         'focus-visible:ring-4 focus-visible:ring-fuchsia-400/50 hover:-translate-y-0.5 active:translate-y-0',
-        ringing && 'sc-fab-ringing',
+        call && 'sc-fab-ringing',
         // On a phone the open panel takes the screen and has its own buttons, so the launcher steps aside.
         open && 'max-sm:pointer-events-none max-sm:opacity-0',
       )}
       aria-label={label}
       aria-expanded={open}
       aria-controls="sam-connect-panel"
-      title={ringing ? label : 'SampConnect: chat, calls and meetings'}
+      title={call || shownUnread ? label : 'SampConnect: chat, calls and meetings with colleagues'}
       data-testid="sam-connect-button"
       data-running={running ? 'true' : 'false'}
     >
@@ -176,7 +183,7 @@ export function SamConnect({ status }: { status: SamConnectStatusView }) {
       >
         <span className="min-w-0">
           <span className="block whitespace-nowrap bg-gradient-to-r from-violet-600 via-fuchsia-600 to-orange-500 bg-clip-text text-[0.875rem] font-bold leading-4 text-transparent dark:from-violet-300 dark:via-fuchsia-300 dark:to-orange-300">SampConnect</span>
-          <span className="block whitespace-nowrap text-[0.625rem] font-medium leading-3 text-fg-muted">{ringing ? 'Incoming call' : open ? 'Click to minimise' : 'Chat · Calls · Meet'}</span>
+          <span className="block whitespace-nowrap text-[0.625rem] font-medium leading-3 text-fg-muted">{call ? 'Incoming call' : open ? 'Click to minimise' : shownUnread ? `${count} new from colleagues` : 'Chat · Calls · Meet'}</span>
         </span>
       </span>
       {/* The orb: a turning colour ring, a breathing halo and the icon. */}
@@ -184,14 +191,14 @@ export function SamConnect({ status }: { status: SamConnectStatusView }) {
         <span className="sc-fab-halo absolute -inset-2 rounded-full" />
         <span className="sc-fab-ring absolute inset-0 rounded-full p-[3px] shadow-[0_12px_28px_-8px_rgb(236_72_153/0.6)]" />
         <span className="sc-fab-orb relative grid size-[3.1rem] place-items-center rounded-full text-white ring-2 ring-white/80 dark:ring-black/20">
-          {ringing ? <PhoneIncoming className="size-6" /> : open ? <ChevronDown className="size-6" /> : <MessagesSquare className="size-6" />}
+          {call ? <PhoneIncoming className="size-6" /> : open ? <ChevronDown className="size-6" /> : <MessagesSquare className="size-6" />}
         </span>
-        {running && unread > 0 && (
+        {shownUnread > 0 && (
           <span className="absolute -right-1 -top-1 flex min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[0.6875rem] font-bold leading-5 text-white ring-2 ring-white dark:ring-black/40" data-testid="sam-connect-unread">
             {count}
           </span>
         )}
-        {running && !open && !unread && <span className="absolute bottom-0.5 right-0.5 size-3 rounded-full bg-emerald-500 ring-2 ring-white" title="SampConnect is running" data-testid="sam-connect-live" />}
+        {running && !open && !shownUnread && <span className="absolute bottom-0.5 right-0.5 size-3 rounded-full bg-emerald-500 ring-2 ring-white" title="SampConnect is running" data-testid="sam-connect-live" />}
       </span>
     </button>
   );
@@ -212,16 +219,27 @@ export function SamConnect({ status }: { status: SamConnectStatusView }) {
     >
       <header className="flex h-11 shrink-0 items-center gap-1 border-b border-border px-3">
         <MessagesSquare className="size-4 text-accent" aria-hidden />
-        <h2 className="mr-auto truncate text-sm font-semibold">{ringing ? `${ringing.media === 'video' ? 'Video' : 'Voice'} call from ${ringing.caller}` : 'SampConnect'}</h2>
-        <button
-          type="button"
-          onClick={() => void openFull()}
-          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-accent hover:bg-bg-subtle"
-          data-testid="sam-connect-open-full"
-        >
-          <ExternalLink className="size-3.5" aria-hidden />
-          Open full SampConnect
-        </button>
+        <h2 className="mr-auto min-w-0 truncate text-sm font-semibold">
+          {ringing ? (
+            `${ringing.media === 'video' ? 'Video' : 'Voice'} call from ${ringing.caller}`
+          ) : (
+            <span title="Workplace view: your company only. Personal SampConnect opens with Open full SampConnect.">
+              SampConnect{size === 'large' && <span className="font-normal text-fg-muted"> · Workplace</span>}
+            </span>
+          )}
+        </h2>
+        {status.fullApp && (
+          <button
+            type="button"
+            onClick={() => void openFull()}
+            className="inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium text-accent hover:bg-bg-subtle"
+            title="The whole SampConnect app in its own tab: personal chats, friends, Network and games, with your own SampConnect notifications"
+            data-testid="sam-connect-open-full"
+          >
+            <ExternalLink className="size-3.5" aria-hidden />
+            Open full SampConnect
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setSize(size === 'large' ? 'compact' : 'large')}
@@ -288,6 +306,7 @@ export function SamConnect({ status }: { status: SamConnectStatusView }) {
     <>
       {button}
       {host && createPortal(panel, host)}
+      {host && !open && createPortal(<SamConnectNoticeStack notices={notices} onOpen={() => setOpen(true)} onDismiss={dismiss} />, host)}
     </>
   );
 }

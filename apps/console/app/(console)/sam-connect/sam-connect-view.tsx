@@ -1,13 +1,13 @@
 'use client';
-import { SAM_CONNECT_SYNC_LABEL, type SamConnectCompanyRow, type SamConnectOverview, type SamConnectPersonRow, type SamConnectSyncStatus } from '@crew/contracts';
-import { Alert, Badge, Button, Card, CardBody, CardHeader, Dialog, EmptyState, Table, TBody, TD, TH, THead, TR, cn } from '@crew/ui';
+import { SAM_CONNECT_FEATURES, SAM_CONNECT_FEATURE_LABEL, SAM_CONNECT_SYNC_LABEL, type SamConnectCompanyRow, type SamConnectFeatures, type SamConnectOverview, type SamConnectPersonRow, type SamConnectSyncStatus } from '@crew/contracts';
+import { Alert, Badge, Button, Card, CardBody, CardHeader, Dialog, EmptyState, Switch, Table, TBody, TD, TH, THead, TR, cn } from '@crew/ui';
 import { Activity, Building2, CircleAlert, MessagesSquare, Users } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
 import { LocalTime } from '@/components/local-time';
 import { Tile, TileRow } from '@/components/neon';
-import { companyPeopleAction, setCompanyDisabledAction, syncAllAction, syncCompanyAction } from './actions';
+import { companyPeopleAction, setCompanyAllowedAction, setCompanyDisabledAction, syncAllAction, syncCompanyAction } from './actions';
 
 const TONE: Record<SamConnectSyncStatus, 'success' | 'warning' | 'danger' | 'info' | 'neutral'> = {
   synced: 'success',
@@ -30,6 +30,7 @@ export function SamConnectView({ overview: o, canManage, canSeePeople }: { overv
   const [query, setQuery] = useState('');
   const [people, setPeople] = useState<{ company: SamConnectCompanyRow; rows: SamConnectPersonRow[] | null; error: string | null } | null>(null);
   const [eventsFor, setEventsFor] = useState<string | null>(null);
+  const [features, setFeatures] = useState<{ company: SamConnectCompanyRow; allowed: SamConnectFeatures } | null>(null);
 
   const companies = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -174,6 +175,11 @@ export function SamConnectView({ overview: o, canManage, canSeePeople }: { overv
                       <Button size="sm" variant="ghost" onClick={() => setEventsFor(eventsFor === c.tenantId ? null : c.tenantId)}>
                         {eventsFor === c.tenantId ? 'All history' : 'History'}
                       </Button>
+                      {canManage && (
+                        <Button size="sm" variant="ghost" onClick={() => setFeatures({ company: c, allowed: c.allowed })} data-testid="sam-connect-features">
+                          Features
+                        </Button>
+                      )}
                       {canManage && c.syncStatus !== 'disabled' && (
                         <Button size="sm" variant="secondary" disabled={pending} onClick={() => syncOne(c)} data-testid="sam-connect-sync">
                           Sync now
@@ -248,6 +254,43 @@ export function SamConnectView({ overview: o, canManage, canSeePeople }: { overv
           </CardBody>
         )}
       </Card>
+
+      <Dialog
+        open={!!features}
+        onClose={() => setFeatures(null)}
+        title={features ? `${features.company.name}: what SampConnect allows` : ''}
+        description="What this company's people may use. Its Super Workspace chooses within this for each level. Off here is off for everyone in the company, in SampCrew and in SampConnect."
+      >
+        {features && (
+          <div className="space-y-1" data-testid="sam-connect-allowed">
+            {SAM_CONNECT_FEATURES.map((f) => (
+              <div key={f} className="flex items-center gap-3 py-1.5">
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-medium">{SAM_CONNECT_FEATURE_LABEL[f].name}</div>
+                  <div className="text-xs text-fg-muted">{SAM_CONNECT_FEATURE_LABEL[f].hint}</div>
+                </div>
+                <Switch label={SAM_CONNECT_FEATURE_LABEL[f].name} checked={features.allowed[f]} onChange={(on) => setFeatures({ ...features, allowed: { ...features.allowed, [f]: on } })} testId={`sam-connect-allowed-${f}`} />
+              </div>
+            ))}
+            <div className="flex justify-end gap-2 pt-3">
+              <Button variant="ghost" onClick={() => setFeatures(null)}>
+                Cancel
+              </Button>
+              <Button
+                disabled={pending}
+                onClick={() => {
+                  const f = features;
+                  setFeatures(null);
+                  run(() => setCompanyAllowedAction(f.company.tenantId, f.allowed), 'Saved.');
+                }}
+                data-testid="sam-connect-allowed-save"
+              >
+                Save
+              </Button>
+            </div>
+          </div>
+        )}
+      </Dialog>
 
       <Dialog open={!!people} onClose={() => setPeople(null)} title={people ? `${people.company.name}: SampConnect accounts` : ''} description="Names, levels and where each account stands. Conversations are private to the people in them and are never shown here." size="lg">
         {people?.error ? (
