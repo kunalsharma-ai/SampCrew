@@ -3,6 +3,7 @@ import { SAM_CONNECT_OPEN_EVENT, isSamConnectCall, isSamConnectUnread, type SamC
 import { cn } from '@crew/ui';
 import { ExternalLink, Loader2, Maximize2, MessagesSquare, Minimize2, PhoneIncoming, RefreshCw, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { samConnectLaunchAction } from '@/app/(app)/sam-connect-actions';
 
 /** What the frame may use: calls and meetings need the camera, microphone and screen sharing of SampConnect itself. */
@@ -127,85 +128,121 @@ export function SamConnect({ status }: { status: SamConnectStatusView }) {
     }
   };
 
+  // The panel is placed on the page itself: the top bar's glass effect would otherwise hold it inside the bar.
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  useEffect(() => setHost(document.body), []);
+
   const count = unread > 99 ? '99+' : String(unread);
+  const button = (
+    <button
+      type="button"
+      onClick={() => setOpen((v) => !v)}
+      className={cn('relative rounded-md p-2 text-fg-muted hover:bg-bg-subtle hover:text-fg', open && 'bg-bg-subtle text-fg')}
+      aria-label={unread ? `Sam Connect, ${count} unread` : 'Sam Connect'}
+      aria-expanded={open}
+      aria-controls="sam-connect-panel"
+      title="Sam Connect: chat, calls, meetings and more"
+      data-testid="sam-connect-button"
+    >
+      {ringing ? <PhoneIncoming className="size-4 text-success motion-safe:animate-pulse" /> : <MessagesSquare className="size-4" />}
+      {unread > 0 && (
+        <span aria-hidden className="absolute right-0.5 top-0.5 flex">
+          <span className="crew-badge relative flex min-w-4 items-center justify-center rounded-full px-1 text-[0.625rem] font-semibold leading-4 text-white" data-testid="sam-connect-unread">
+            {count}
+          </span>
+        </span>
+      )}
+    </button>
+  );
+  const panel = (
+    <section
+      id="sam-connect-panel"
+      role="dialog"
+      aria-label="Sam Connect"
+      aria-hidden={!open}
+      data-testid="sam-connect-panel"
+      data-size={size}
+      className={cn(
+        'fixed z-50 flex flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-2xl transition-[opacity,transform] duration-150',
+        size === 'large' ? 'inset-2 sm:inset-x-6 sm:bottom-6 sm:top-16' : 'inset-2 sm:inset-auto sm:bottom-4 sm:right-4 sm:top-16 sm:w-[min(30rem,calc(100vw-2rem))]',
+        open ? 'opacity-100' : 'pointer-events-none invisible translate-y-2 opacity-0',
+      )}
+    >
+      <header className="flex h-11 shrink-0 items-center gap-1 border-b border-border px-3">
+        <MessagesSquare className="size-4 text-accent" aria-hidden />
+        <h2 className="mr-auto truncate text-sm font-semibold">{ringing ? `${ringing.media === 'video' ? 'Video' : 'Voice'} call from ${ringing.caller}` : 'Sam Connect'}</h2>
+        <button
+          type="button"
+          onClick={() => void openFull()}
+          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-accent hover:bg-bg-subtle"
+          data-testid="sam-connect-open-full"
+        >
+          <ExternalLink className="size-3.5" aria-hidden />
+          Open full Sam Connect
+        </button>
+        <button
+          type="button"
+          onClick={() => setSize(size === 'large' ? 'compact' : 'large')}
+          className="rounded-md p-1.5 text-fg-muted hover:bg-bg-subtle hover:text-fg"
+          aria-label={size === 'large' ? 'Make smaller' : 'Make larger'}
+          data-testid="sam-connect-size"
+        >
+          {size === 'large' ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+        </button>
+        <button type="button" onClick={() => setOpen(false)} className="rounded-md p-1.5 text-fg-muted hover:bg-bg-subtle hover:text-fg" aria-label="Close Sam Connect" data-testid="sam-connect-close">
+          <X className="size-4" />
+        </button>
+      </header>
+      <div className="relative min-h-0 flex-1 bg-bg-subtle">
+        {src && (
+          <iframe
+            key={src}
+            src={src}
+            title="Sam Connect"
+            allow={FRAME_ALLOW}
+            referrerPolicy="strict-origin"
+            className="absolute inset-0 size-full border-0 bg-surface"
+            data-testid="sam-connect-frame"
+          />
+        )}
+        {!src && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center text-sm text-fg-muted" data-testid="sam-connect-state">
+            {loading ? (
+              <>
+                <Loader2 className="size-5 animate-spin text-accent" aria-hidden />
+                Opening Sam Connect…
+              </>
+            ) : (
+              <>
+                <p>{error ?? status.reason ?? 'Sam Connect opens here.'}</p>
+                <button
+                  type="button"
+                  onClick={() => void load()}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs font-medium text-fg hover:bg-surface"
+                  data-testid="sam-connect-retry"
+                >
+                  <RefreshCw className="size-3.5" aria-hidden />
+                  Try again
+                </button>
+              </>
+            )}
+          </div>
+        )}
+        {src && error && (
+          <div role="alert" className="absolute inset-x-0 bottom-0 flex items-center gap-2 border-t border-danger/30 bg-danger-subtle px-3 py-2 text-xs text-danger">
+            <span className="mr-auto">{error}</span>
+            <button type="button" onClick={() => void load()} className="font-medium underline">
+              Reload
+            </button>
+          </div>
+        )}
+      </div>
+    </section>
+  );
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className={cn('relative rounded-md p-2 text-fg-muted hover:bg-bg-subtle hover:text-fg', open && 'bg-bg-subtle text-fg')}
-        aria-label={unread ? `Sam Connect, ${count} unread` : 'Sam Connect'}
-        aria-expanded={open}
-        aria-controls="sam-connect-panel"
-        title="Sam Connect: chat, calls, meetings and more"
-        data-testid="sam-connect-button"
-      >
-        {ringing ? <PhoneIncoming className="size-4 text-success motion-safe:animate-pulse" /> : <MessagesSquare className="size-4" />}
-        {unread > 0 && (
-          <span aria-hidden className="absolute right-0.5 top-0.5 flex">
-            <span className="crew-badge relative flex min-w-4 items-center justify-center rounded-full px-1 text-[0.625rem] font-semibold leading-4 text-white" data-testid="sam-connect-unread">
-              {count}
-            </span>
-          </span>
-        )}
-      </button>
-      <section
-        id="sam-connect-panel"
-        role="dialog"
-        aria-label="Sam Connect"
-        aria-hidden={!open}
-        data-testid="sam-connect-panel"
-        data-size={size}
-        className={cn(
-          'fixed z-50 flex flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-2xl transition-[opacity,transform] duration-150',
-          size === 'large' ? 'inset-2 sm:inset-x-6 sm:bottom-6 sm:top-16' : 'inset-2 sm:inset-auto sm:bottom-4 sm:right-4 sm:top-16 sm:w-[min(30rem,calc(100vw-2rem))]',
-          open ? 'opacity-100' : 'pointer-events-none invisible translate-y-2 opacity-0',
-        )}
-      >
-        <header className="flex h-11 shrink-0 items-center gap-1 border-b border-border px-3">
-          <MessagesSquare className="size-4 text-accent" aria-hidden />
-          <h2 className="mr-auto truncate text-sm font-semibold">{ringing ? `${ringing.media === 'video' ? 'Video' : 'Voice'} call from ${ringing.caller}` : 'Sam Connect'}</h2>
-          <button type="button" onClick={() => void openFull()} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-accent hover:bg-bg-subtle" data-testid="sam-connect-open-full">
-            <ExternalLink className="size-3.5" aria-hidden />
-            Open full Sam Connect
-          </button>
-          <button type="button" onClick={() => setSize(size === 'large' ? 'compact' : 'large')} className="rounded-md p-1.5 text-fg-muted hover:bg-bg-subtle hover:text-fg" aria-label={size === 'large' ? 'Make smaller' : 'Make larger'} data-testid="sam-connect-size">
-            {size === 'large' ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
-          </button>
-          <button type="button" onClick={() => setOpen(false)} className="rounded-md p-1.5 text-fg-muted hover:bg-bg-subtle hover:text-fg" aria-label="Close Sam Connect" data-testid="sam-connect-close">
-            <X className="size-4" />
-          </button>
-        </header>
-        <div className="relative min-h-0 flex-1 bg-bg-subtle">
-          {src && <iframe key={src} src={src} title="Sam Connect" allow={FRAME_ALLOW} referrerPolicy="no-referrer" className="absolute inset-0 size-full border-0 bg-surface" data-testid="sam-connect-frame" />}
-          {!src && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center text-sm text-fg-muted" data-testid="sam-connect-state">
-              {loading ? (
-                <>
-                  <Loader2 className="size-5 animate-spin text-accent" aria-hidden />
-                  Opening Sam Connect…
-                </>
-              ) : (
-                <>
-                  <p>{error ?? status.reason ?? 'Sam Connect opens here.'}</p>
-                  <button type="button" onClick={() => void load()} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs font-medium text-fg hover:bg-surface" data-testid="sam-connect-retry">
-                    <RefreshCw className="size-3.5" aria-hidden />
-                    Try again
-                  </button>
-                </>
-              )}
-            </div>
-          )}
-          {src && error && (
-            <div role="alert" className="absolute inset-x-0 bottom-0 flex items-center gap-2 border-t border-danger/30 bg-danger-subtle px-3 py-2 text-xs text-danger">
-              <span className="mr-auto">{error}</span>
-              <button type="button" onClick={() => void load()} className="font-medium underline">
-                Reload
-              </button>
-            </div>
-          )}
-        </div>
-      </section>
+      {button}
+      {host && createPortal(panel, host)}
     </>
   );
 }
@@ -218,7 +255,12 @@ export function ChatMovedBanner() {
       <p className="mr-auto min-w-0 flex-1">
         <span className="font-semibold">Chat has moved to Sam Connect.</span> Your SampCrew Chat conversations stay here to read; new messages, calls and meetings happen in Sam Connect.
       </p>
-      <button type="button" onClick={openSamConnect} className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-accent-fg hover:opacity-90" data-testid="chat-moved-open">
+      <button
+        type="button"
+        onClick={openSamConnect}
+        className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-accent-fg hover:opacity-90"
+        data-testid="chat-moved-open"
+      >
         Open Sam Connect
       </button>
     </div>

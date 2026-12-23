@@ -669,7 +669,8 @@ export class SamConnectService implements OnModuleInit, OnApplicationBootstrap, 
     const person = await this.db.platform((tx) => tx.collection('sam_connect_people').findOne({ tenant_id: e.tenantId, user_id: userId, status: 'synced' }, { projection: { id: 1 } }));
     if (!person) return;
     try {
-      await c.http.signOut(c.cfg.partnerKey, e.tenantId, userId);
+      const r = await c.http.signOut(c.cfg.partnerKey, e.tenantId, userId);
+      await this.event(e.tenantId, 'sign_out', true, `Signed out of SampCrew: ${r.ended} SampConnect session(s) opened from SampCrew ended`);
     } catch (err) {
       // Not retried: the SampConnect session still ends when it expires, and a sign-out is not worth failing an event for.
       await this.event(e.tenantId, 'sign_out', false, `Sign-out not passed on: ${(err as Error).message}`);
