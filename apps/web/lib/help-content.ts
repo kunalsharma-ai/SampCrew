@@ -1152,6 +1152,12 @@ export const WEB_HELP: HelpContent = {
       how: 'Browse the catalogue, press Connect and follow the three steps. Details are tested before anything is saved and keys are encrypted. Then choose which HR Workspaces and whether Employee Workspace may use it.',
       where: 'For the Super Workspace only, with two-step verification.',
     },
+    '/settings/integrations/sam-connect': {
+      title: 'SampConnect',
+      what: 'Your company’s chat, calls and meetings. One SampConnect account, two views: the SampConnect button opens the workplace view (colleagues only); Open full SampConnect opens the whole app.',
+      how: 'Choose what the whole company, HR Workspace and Employee Workspace may use (within what SAMPLEDGE allows), and which SampConnect notices show in SampCrew: each person decides, always on, or off. You never see anyone’s messages here.',
+      where: 'For the Super Workspace. Each person picks their own notices in Notification settings.',
+    },
     '/settings/integrations/connections/[id]': {
       title: 'Integration connection',
       what: 'One connection: its last test, details (secrets show their last characters only), sharing, usage and every call it made.',
@@ -2470,6 +2476,15 @@ export const WEB_HELP: HelpContent = {
     },
     '/settings/ai/activity/[id]': {
       sections: { Details: { what: 'Who asked, the feature, the time and credits used.' } },
+    },
+    '/settings/notifications': {
+      sections: { 'SampConnect notices': { what: 'Which workplace messages, calls and meetings from colleagues show in SampCrew. Personal SampConnect never does.', how: 'A lock means your company decided.' } },
+    },
+    '/settings/integrations/sam-connect': {
+      sections: {
+        'What your people may use': { what: 'Workplace chat, voice and video calls, meetings and Open full SampConnect, for the whole company and for HR and Employee Workspace.', how: 'A lock means SAMPLEDGE has not allowed it for your company.' },
+        'SampConnect notices in SampCrew': { what: 'Which workplace notices from colleagues show in SampCrew.', how: 'Each person decides, Always on (nobody can turn it off) or Off (never shown in SampCrew).' },
+      },
     },
     '/settings/integrations': {
       sections: {

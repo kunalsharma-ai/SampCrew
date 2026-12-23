@@ -71,13 +71,56 @@ them is a separate decision (drop each collection after the export); nothing in 
   at the bottom and beside sticky save bars; the open panel sits above it, never over it; on a phone the panel takes
   the screen and the button steps aside. The "still there?" notice hides it for its moment.
 - Phone app: the same orb at the bottom right of every screen, above the bottom bar, plus the SampConnect tab.
-- **No SampConnect notifications in SampCrew**: SampConnect is not loaded until the person opens it, so no count,
-  sound, pop-up or ring reaches SampCrew before then. Once opened it behaves as SampConnect: **Minimise** keeps it
-  running (calls go on; the button shows its unread count and an incoming call), **Close** shuts it until opened
-  again. SampCrew's bell never gets SampConnect notices.
+- **Superseded the same day by workplace mode (below)**: only workplace notices from colleagues show in SampCrew.
+  The workplace view is still not loaded until the person opens it; **Minimise** keeps it running (calls go on),
+  **Close** shuts it. SampCrew's bell never gets SampConnect notices: they show on the button and above it.
 - Checked at 1440×900, 1024×768, 768×1024 and 390×844: nothing fixed or sticky meets the button, scrolled to the
   bottom nothing sits under it, the open panel does not cover it. Like any floating button it passes over content
   while a page scrolls.
+
+## Workplace mode: one account, two views (Kunal, 23 December 2026)
+
+One SampConnect identity and one SampConnect backend (no second account, chat database, call or meeting system), with
+two application contexts:
+
+| | SampCrew workplace view (the button) | Full SampConnect ("Open full SampConnect") |
+| --- | --- | --- |
+| Workplace chats, calls, meetings, files | Yes | Yes |
+| Personal chats, friends, Network, connection requests, communities, posts, games, streaks | No: SampConnect's server refuses them for this session | Yes |
+| Notices in SampCrew | Workplace only, from colleagues | None in SampCrew; SampConnect's own settings apply there |
+
+- **Server-side context.** The launch code carries the mode; a workplace code makes a SampConnect session marked
+  `workplace` on its device row, and SampConnect's guard refuses Network, games, Brain Arena, streaks, rewards, social
+  publishing and social profile routes for it (SampConnect PR #385, `network-gate.ts`). The workplace session lives in
+  its own sign-in store and device id in the browser, so it never signs the full app out. The phone opens the
+  workplace view in its browser; "Open full SampConnect" is a second button.
+- **Two-way, one history.** Both views read and write the same SampConnect conversations; reading in one clears unread
+  in the other. Personal conversations live in SampConnect Network, a separate tenant the workplace view cannot reach.
+- **Which notices reach SampCrew** (`GET /sam-connect/activity`, polled by the button every 10 s while the page is in
+  front, every minute behind it; the phone tab every 30 s):
+  1. SampConnect answers only with activity from people SampCrew itself linked, still active, not guests:
+     unread messages per chat, calls ringing now, meeting invitations, changes and meetings in the next 24 hours.
+     It never reads the person's Network, so friends, personal chats, games and posts cannot appear.
+  2. SampCrew checks every sender again against its own live records (an active login of this company) and labels them:
+     reporting manager (employee record), HR (HR Workspace or the person's HR manager), Super Workspace, colleague.
+     Anyone else is dropped. Never by name or email.
+  3. The company's rules and the person's choices apply (below). Muted chats in SampConnect stay quiet.
+  Nothing of it is stored in SampCrew (no notification rows, no message text); it is shown and forgotten.
+- **How it shows**: the button's count (colleagues' unread), a short notice above the button for each new message,
+  call or meeting (a call stays with "Answer in SampConnect" while it rings), a soft chime, and a browser notice when
+  SampCrew is in the background. First load after sign-in sets the count without a notice per old message.
+- **Controls**
+  - Console > SampConnect > a company > **Features**: what the company may use (workplace chat, voice calls, video
+    calls, meetings, Open full SampConnect).
+  - Super Workspace > API & Integrations > **SampConnect**: within that, what the whole company, HR Workspace and
+    Employee Workspace may use; and for each notice (direct, group, manager, HR, Super Workspace, voice calls, video
+    calls, meetings, desktop, sound, preview): each person decides, always on, or off.
+  - Each person: Notification settings > **SampConnect notices** (locks show what the company decided).
+  - chat, calls and meetings become SampConnect feature rules for the organization and each person, so SampConnect
+    itself enforces them in every app; Open full SampConnect off makes SampConnect refuse a full launch.
+- **Account linking**: a SampCrew login's SampConnect account is made or linked inside the company's own SampConnect
+  organization (same email there means the same account, never a second one). A personal SampConnect account is joined
+  only when the person proves it with its own sign-in, never because an email matches.
 
 ## Security
 
@@ -159,6 +202,14 @@ there: nothing is rebuilt in SampCrew. Status per module:
 - **SampConnect button on the phone** was type-checked and unit-tested, not tried on a real phone in this change.
 - **External organization policies** live in SampConnect Network; SampCrew adds no extra rules.
 - Per-module functional tests of SampConnect through SampCrew (above) and a real call through the panel.
+- **Workplace notices on the phone as push notifications** (when the SampCrew app is closed). The phone shows them in the
+  SampConnect tab's count and its "Waiting for you" list while the app is open. Push would need SampConnect to call
+  SampCrew on each workplace message (a webhook); not built.
+- **Notice speed**: SampCrew asks every 10 seconds while the page is in front, so a call notice can take up to that
+  long. Inside the open workplace view SampConnect rings at once as before.
+- **Plan-level SampConnect switches**: Console sets them per company, not per subscription plan yet.
+- **Mentions and replies are counted as unread messages**, not as separate notices; HR announcements made in SampCrew
+  stay in SampCrew's own Announcements and bell.
 
 ## Setting it up (production)
 

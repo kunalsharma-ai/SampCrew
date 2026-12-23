@@ -1,5 +1,5 @@
 'use server';
-import type { SamConnectCompanyRow, SamConnectPersonRow } from '@crew/contracts';
+import type { SamConnectCompanyRow, SamConnectFeatures, SamConnectPersonRow } from '@crew/contracts';
 import { revalidatePath } from 'next/cache';
 import { act, api } from '@/lib/api';
 
@@ -24,4 +24,11 @@ export async function setCompanyDisabledAction(tenantId: string, disabled: boole
 /** Who has an account and where each login stands: names, levels and errors only, never a message. */
 export async function companyPeopleAction(tenantId: string) {
   return act(() => api<SamConnectPersonRow[]>(`/platform/sam-connect/companies/${tenantId}/people`));
+}
+
+/** What one company's people may use in SampConnect (its Super Workspace chooses within it). */
+export async function setCompanyAllowedAction(tenantId: string, allowed: SamConnectFeatures) {
+  const r = await act(() => api<SamConnectCompanyRow>(`/platform/sam-connect/companies/${tenantId}`, { method: 'PUT', body: { allowed } }), 'Saved. The company and SampConnect follow within a minute.');
+  revalidatePath('/sam-connect');
+  return r;
 }

@@ -262,7 +262,7 @@ export const TABLES: Record<string, TableSpec> = {
     access: "platform", grants: [],
     columns: {
       key: {"required": true, "type": "string"},
-      settings: {"default": {"json": {}}, "required": true, "type": "json"},
+      settings: {"default": {"json": {}}, "type": "json"},
       updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       updated_by_admin_id: {"type": "uuid"},
     },
@@ -5741,7 +5741,7 @@ export const TABLES: Record<string, TableSpec> = {
       provider: {"required": true, "type": "string"},
       // Last characters of each saved secret, by field.
       secret_hints: {"default": {"json": {}}, "required": true, "type": "json"},
-      settings: {"default": {"json": {}}, "required": true, "type": "json"},
+      settings: {"default": {"json": {}}, "type": "json"},
       // Who inside the company may use it: { hr: off|use|full, hrWorkspaceIds: [...]|null, employee: off|use }.
       share: {"default": {"json": {"hr": "off", "hrWorkspaceIds": null, "employee": "off"}}, "required": true, "type": "json"},
       status: {"default": "active", "enum": ["active", "error", "disconnected", "paused"], "required": true, "type": "string"},
@@ -6327,7 +6327,7 @@ export const TABLES: Record<string, TableSpec> = {
     columns: {
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
       tenant_id: {"required": true, "type": "uuid"},
-      settings: {"default": {"json": {}}, "required": true, "type": "json"},
+      settings: {"default": {"json": {}}, "type": "json"},
       certificate: {"default": {"json": {}}, "required": true, "type": "json"},
       updated_by_membership_id: {"type": "uuid"},
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
@@ -7990,7 +7990,7 @@ export const TABLES: Record<string, TableSpec> = {
       last_test_ok: {"type": "bool"},
       secret_hints: {"default": {"json": {}}, "required": true, "type": "json"},
       secrets_enc: {"default": "", "required": true, "type": "string"},
-      settings: {"default": {"json": {}}, "required": true, "type": "json"},
+      settings: {"default": {"json": {}}, "type": "json"},
       updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       updated_by_admin_id: {"type": "uuid"},
       // Who saved it when no Console admin did: the integrations command or a move from old environment variables.
@@ -8019,6 +8019,11 @@ export const TABLES: Record<string, TableSpec> = {
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       // Console switched SampConnect off for this company: its accounts are deactivated, never deleted.
       disabled: {"default": false, "required": true, "type": "bool"},
+      // Workplace mode: what Console allows this company's people (chat, voiceCalls, videoCalls, meetings, fullApp;
+      // a missing switch is on), and the Super Workspace's own choice within it ({ company, levels: { hr, employee },
+      // notify }: which SampConnect notices SampCrew shows). Switches only, never a message.
+      allowed: {"default": {"json": {}}, "type": "json"},
+      settings: {"default": {"json": {}}, "type": "json"},
       dirty_at: {"type": "timestamp"},
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
       last_error: {"type": "string"},
@@ -8059,6 +8064,8 @@ export const TABLES: Record<string, TableSpec> = {
       level: {"default": "employee", "enum": ["super", "hr", "employee"], "required": true, "type": "string"},
       membership_id: {"required": true, "type": "uuid"},
       name: {"type": "string"},
+      // The person's own choice of SampConnect notices in SampCrew (within the company's rules). Switches only.
+      notify_prefs: {"default": {"json": {}}, "type": "json"},
       outcome: {"type": "string"},
       status: {"default": "pending", "enum": ["synced", "failed", "deactivated", "pending"], "required": true, "type": "string"},
       synced_at: {"type": "timestamp"},
@@ -10902,7 +10909,7 @@ export const TABLES: Record<string, TableSpec> = {
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
       tenant_id: {"required": true, "type": "uuid"},
       form_key: {"required": true, "type": "string"},
-      settings: {"default": {"json": {}}, "required": true, "type": "json"},
+      settings: {"default": {"json": {}}, "type": "json"},
       version: {"default": 1, "required": true, "type": "int"},
       updated_by_membership_id: {"type": "uuid"},
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
@@ -11751,7 +11758,7 @@ export const TABLES: Record<string, TableSpec> = {
     columns: {
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
       tenant_id: {"required": true, "type": "uuid"},
-      settings: {"default": {"json": {}}, "required": true, "type": "json"},
+      settings: {"default": {"json": {}}, "type": "json"},
       seq: {"default": 0, "required": true, "type": "int"},
       rev: {"default": 0, "required": true, "type": "int"},
       updated_by: {"type": "uuid"},
@@ -11916,7 +11923,7 @@ export const TABLES: Record<string, TableSpec> = {
     columns: {
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
       tenant_id: {"required": true, "type": "uuid"},
-      settings: {"default": {"json": {}}, "required": true, "type": "json"},
+      settings: {"default": {"json": {}}, "type": "json"},
       rev: {"default": 0, "required": true, "type": "int"},
       updated_by: {"type": "uuid"},
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},

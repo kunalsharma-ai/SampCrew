@@ -12,6 +12,16 @@ import {
   type SamConnectPersonStatus,
   type SamConnectStatusView,
   type SamConnectSyncStatus,
+  type SamConnectActivityView,
+  type SamConnectFeatures,
+  type SamConnectMyNoticesView,
+  type SamConnectRelation,
+  type SamConnectSettingsView,
+  allSamConnectFeatures,
+  andSamConnectFeatures,
+  samConnectFeaturesOf,
+  samConnectNotifyEffective,
+  samConnectNotifyRulesOf,
 } from '@crew/contracts';
 import { AuditService } from '../../platform/audit/audit.service';
 import { decryptField, encryptField } from '../../platform/auth/crypto';
@@ -23,7 +33,18 @@ import { Errors } from '../../platform/http/errors';
 import { PlatformIntegrationsService } from '../../platform/integrations/platform-integrations.service';
 import { probeSamConnect } from '../../platform/integrations/sam-connect-probe';
 import { accessLevels } from '../employees/employee-view';
-import { CONNECT_PEOPLE_BATCH, ConnectHttpError, type ConnectPersonInput, SamConnectClient } from './sam-connect.client';
+import { CONNECT_PEOPLE_BATCH, ConnectHttpError, type ConnectPersonInput, type ConnectWorkplaceActivity, SamConnectClient } from './sam-connect.client';
+
+/**
+ * What one company's people may use: Console's allowance, the Super Workspace's company choice and, for HR and
+ * Employee Workspace, the choice for their level. A switch nobody set is on.
+ */
+export function samConnectFeaturesFor(row: Doc | undefined | null, level: SamConnectLevel | null): { company: SamConnectFeatures; person: SamConnectFeatures } {
+  const settings = (row?.settings ?? {}) as { company?: unknown; levels?: Record<string, unknown> };
+  const company = andSamConnectFeatures(samConnectFeaturesOf(row?.allowed), samConnectFeaturesOf(settings.company));
+  const person = !level || level === 'super' ? company : andSamConnectFeatures(company, samConnectFeaturesOf(settings.levels?.[level]));
+  return { company, person };
+}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Doc = Record<string, any>;
@@ -273,7 +294,7 @@ export class SamConnectService implements OnModuleInit, OnApplicationBootstrap, 
   }
 
   /** What SampCrew says this company's people should be in SampConnect. */
-  private async desired(tenantId: string, orgActive: boolean, disabled: boolean) {
+  private async desired(tenantId: string, orgActive: boolean, disabled: boolean, row: Doc) {
     return this.db.tenant(
       async (tx) => {
         const tenant = await tx.collection('tenants').findOne({});
@@ -312,11 +333,13 @@ export class SamConnectService implements OnModuleInit, OnApplicationBootstrap, 
             role: level === 'super' ? 'admin' : 'member',
             status: m.status === 'active' && orgActive && !disabled ? 'active' : 'deactivated',
             level,
+            // Workplace switches for this person's level (SampConnect turns them into the person's feature rules).
+            features: samConnectFeaturesFor(row, level).person,
           };
           const d = {
             ...p,
             hash: createHash('sha256')
-              .update(JSON.stringify([p.email, p.name, p.title, p.role, p.status]))
+              .update(JSON.stringify([p.email, p.name, p.title, p.role, p.status, p.features]))
               .digest('hex'),
           };
           people.push(d);
@@ -362,7 +385,7 @@ export class SamConnectService implements OnModuleInit, OnApplicationBootstrap, 
     try {
       const tenantStatus = await this.db.platform((tx) => tx.collection('tenants').findOne({ id: tenantId }, { projection: { status: 1 } }));
       if (!tenantStatus) return finish('failed', { last_error: 'The company no longer exists' }, { clean: true });
-      data = await this.desired(tenantId, tenantStatus.status === 'active', Boolean(row.disabled));
+      data = await this.desired(tenantId, tenantStatus.status === 'active', Boolean(row.disabled), row);
     } catch (e) {
       return failed(`Could not read the company's logins: ${(e as Error).message}`);
     }
@@ -388,6 +411,7 @@ export class SamConnectService implements OnModuleInit, OnApplicationBootstrap, 
         },
         issueModuleKey: !key,
         status: tenant?.status === 'active' && !row.disabled ? 'active' : 'suspended',
+        features: samConnectFeaturesFor(row, null).company,
       });
     } catch (e) {
       return failed(`Organization: ${(e as Error).message}`);
@@ -459,13 +483,14 @@ export class SamConnectService implements OnModuleInit, OnApplicationBootstrap, 
           await c.http.upsertPeople(
             c.cfg.partnerKey,
             tenantId,
-            batch.map(({ externalUserId, email, name, title, role, status }) => ({
+            batch.map(({ externalUserId, email, name, title, role, status, features }) => ({
               externalUserId,
               email,
               name,
               title,
               role,
               status,
+              ...(features ? { features } : {}),
             })),
           )
         ).results;
@@ -589,6 +614,7 @@ export class SamConnectService implements OnModuleInit, OnApplicationBootstrap, 
         origin: null,
         reason: 'SampConnect is not set up for SampCrew yet.',
         chatReadOnly: false,
+        fullApp: false,
       };
     const origin = new URL(cfg.url).origin;
     // One after the other: a transaction runs one command at a time.
@@ -606,6 +632,7 @@ export class SamConnectService implements OnModuleInit, OnApplicationBootstrap, 
         origin,
         reason: 'SampConnect is switched off for your company.',
         chatReadOnly: false,
+        fullApp: false,
       };
     const companyReady = Boolean(row?.module_key_enc);
     const ready = companyReady && person?.status === 'synced';
@@ -616,11 +643,12 @@ export class SamConnectService implements OnModuleInit, OnApplicationBootstrap, 
         : person?.status === 'failed'
           ? `Your SampConnect account could not be made: ${person.last_error ?? 'unknown reason'}. Your Super Workspace or SampCrew support can see why.`
           : 'Your SampConnect account is being made. Try again in a moment.';
-    return { on: true, ready, origin, reason, chatReadOnly: companyReady };
+    const fullApp = samConnectFeaturesFor(row, (person?.level as SamConnectLevel) ?? 'employee').person.fullApp;
+    return { on: true, ready, origin, reason, chatReadOnly: companyReady, fullApp };
   }
 
   /** A one-minute, one-use address that opens SampConnect signed in as the person asking. */
-  async launch(view: 'embed' | 'tab'): Promise<SamConnectLaunch> {
+  async launch(view: 'embed' | 'tab', mode: 'workplace' | 'full' = view === 'embed' ? 'workplace' : 'full'): Promise<SamConnectLaunch> {
     const actor = requestContext.tenantActor();
     const c = await this.client();
     if (!c) throw Errors.badRequest('sam_connect_off', 'SampConnect is not set up for SampCrew yet.');
@@ -634,6 +662,8 @@ export class SamConnectService implements OnModuleInit, OnApplicationBootstrap, 
       ]);
     let [row, person] = await load();
     if (row?.disabled) throw Errors.forbiddenCode('sam_connect_disabled', 'SampConnect is switched off for your company.');
+    if (mode === 'full' && !samConnectFeaturesFor(row, (person?.level as SamConnectLevel) ?? 'employee').person.fullApp)
+      throw Errors.forbiddenCode('sam_connect_full_off', 'Full SampConnect is switched off for you. Your workplace chat still opens here.');
     // Someone added a moment ago, before the worker reached them: make their account now rather than make them wait.
     if (!row?.module_key_enc || person?.status !== 'synced') {
       await this.syncNow(actor.tenantId);
@@ -646,7 +676,7 @@ export class SamConnectService implements OnModuleInit, OnApplicationBootstrap, 
         person?.last_error ? `Your SampConnect account could not be made: ${person.last_error}` : (row?.last_error ?? 'Your SampConnect account is not ready yet. Try again in a moment.'),
       );
     try {
-      const t = await c.http.launch(key, actor.userId, view);
+      const t = await c.http.launch(key, actor.userId, view, mode);
       return { url: t.url, expiresAt: t.expiresAt };
     } catch (e) {
       const detail = (e as Error).message;
@@ -658,6 +688,192 @@ export class SamConnectService implements OnModuleInit, OnApplicationBootstrap, 
       }
       throw Errors.badRequest('sam_connect_unreachable', `SampConnect could not be opened: ${detail}`);
     }
+  }
+
+  // ─── Workplace notices and settings ───────────────────────────────────────────────────────────────────────────────
+
+  private readonly activityCache = new Map<string, { at: number; value: ConnectWorkplaceActivity }>();
+
+  /**
+   * SampConnect workplace notices for the signed-in person. SampConnect answers only with activity from people SampCrew
+   * linked (never the person's personal Network); here every sender is checked again against SampCrew's live records
+   * (an active login of this company), labelled by what they are to the person (reporting manager, HR, Super Workspace,
+   * colleague), and the company's rules and the person's choices are applied. Nothing is stored.
+   */
+  async activity(): Promise<SamConnectActivityView> {
+    const actor = requestContext.tenantActor();
+    const off: SamConnectActivityView = {
+      on: false,
+      unread: 0,
+      chats: [],
+      calls: [],
+      meetings: [],
+      deliver: { desktop: false, sound: false, preview: false },
+      features: allSamConnectFeatures(false),
+      at: new Date().toISOString(),
+    };
+    const c = await this.client();
+    if (!c) return off;
+    const [row, person] = await this.db.platform(async (tx) => [
+      await tx.collection('sam_connect_orgs').findOne({ tenant_id: actor.tenantId }),
+      await tx.collection('sam_connect_people').findOne({ tenant_id: actor.tenantId, membership_id: actor.membershipId }),
+    ]);
+    if (!row?.module_key_enc || row.disabled || person?.status !== 'synced') return off;
+    const features = samConnectFeaturesFor(row, person.level as SamConnectLevel).person;
+    const notice = samConnectNotifyEffective(samConnectNotifyRulesOf(row.settings?.notify), person.notify_prefs);
+    const key = `${actor.tenantId}:${actor.userId}:${notice.preview ? 1 : 0}`;
+    let a = this.activityCache.get(key);
+    if (!a || Date.now() - a.at > 5_000) {
+      try {
+        a = { at: Date.now(), value: await c.http.activity(c.cfg.partnerKey, actor.tenantId, actor.userId, notice.preview) };
+      } catch (e) {
+        this.log.warn(`SampConnect activity not read: ${(e as Error).message}`);
+        return { ...off, on: true, features };
+      }
+      this.activityCache.set(key, a);
+      if (this.activityCache.size > 5_000) this.activityCache.delete(this.activityCache.keys().next().value!);
+    }
+    const act = a.value;
+    const senders = [...new Set([...act.chats.map((x) => x.last.sender.externalUserId), ...act.calls.map((x) => x.caller.externalUserId), ...act.meetings.map((x) => x.organizer.externalUserId)])];
+    const relation = await this.relations(actor.tenantId, actor.membershipId, senders);
+    const who = (s: { externalUserId: string; name: string }) => {
+      const r = relation.get(s.externalUserId);
+      return r ? { name: s.name, relation: r } : null;
+    };
+    const chats = features.chat
+      ? act.chats.flatMap((x) => {
+          const sender = who(x.last.sender);
+          if (!sender || x.muted) return [];
+          const byKind = notice[x.kind === 'direct' ? 'direct' : 'group'];
+          const byPerson = sender.relation !== 'colleague' && notice[sender.relation];
+          if (!byKind && !byPerson) return [];
+          return [
+            {
+              conversationId: x.conversationId,
+              kind: x.kind,
+              name: x.name,
+              unread: x.unread,
+              mentioned: x.mentioned,
+              sender,
+              messageId: x.last.messageId,
+              at: x.last.at,
+              preview: notice.preview ? x.last.preview : null,
+            },
+          ];
+        })
+      : [];
+    const calls = act.calls.flatMap((x) => {
+      const caller = who(x.caller);
+      const allowed = x.media === 'video' ? features.videoCalls && notice.video_call : features.voiceCalls && notice.voice_call;
+      return caller && allowed ? [{ callId: x.callId, media: x.media, caller, startedAt: x.startedAt }] : [];
+    });
+    const meetings =
+      features.meetings && notice.meetings
+        ? act.meetings.flatMap((x) => {
+            const organizer = who(x.organizer);
+            return organizer ? [{ meetingId: x.meetingId, title: x.title, startsAt: x.startsAt, endsAt: x.endsAt, organizer, response: x.response, status: x.status, changedAt: x.changedAt }] : [];
+          })
+        : [];
+    return {
+      on: true,
+      unread: chats.reduce((n, x) => n + x.unread, 0),
+      chats,
+      calls,
+      meetings,
+      deliver: { desktop: notice.desktop, sound: notice.sound, preview: notice.preview },
+      features,
+      at: act.generatedAt,
+    };
+  }
+
+  /**
+   * What each sender is to this person, from SampCrew's own records: only active logins of this company count. The
+   * reporting manager and HR manager come from the person's employee record; HR and Super Workspace from access levels.
+   */
+  private async relations(tenantId: string, membershipId: string, userIds: string[]): Promise<Map<string, SamConnectRelation>> {
+    if (!userIds.length) return new Map();
+    return this.db.tenant(
+      async (tx) => {
+        const members = await tx.collection('memberships').find({ user_id: { $in: userIds }, status: 'active' }, { projection: { user_id: 1 } });
+        const levels = await accessLevels(
+          tx,
+          members.map((m) => m.id),
+        );
+        const me = await tx.collection('employees').findOne({ membership_id: membershipId }, { projection: { current_manager_employee_id: 1, hr_manager_employee_id: 1 } });
+        const bossIds = [me?.current_manager_employee_id, me?.hr_manager_employee_id].filter(Boolean);
+        const bosses = bossIds.length ? await tx.collection('employees').find({ id: { $in: bossIds } }, { projection: { membership_id: 1 } }) : [];
+        const membershipOf = new Map(bosses.map((e) => [e.id as string, e.membership_id as string]));
+        const managerMembership = me?.current_manager_employee_id ? membershipOf.get(me.current_manager_employee_id) : undefined;
+        const hrMembership = me?.hr_manager_employee_id ? membershipOf.get(me.hr_manager_employee_id) : undefined;
+        const out = new Map<string, SamConnectRelation>();
+        for (const m of members) {
+          const level = levels.get(m.id) ?? 'employee';
+          out.set(
+            m.user_id as string,
+            m.id === managerMembership ? 'manager' : m.id === hrMembership || level === 'hr' ? 'hr' : level === 'super' ? 'super' : 'colleague',
+          );
+        }
+        return out;
+      },
+      { tenantId },
+    );
+  }
+
+  /** Super Workspace: what the company uses and which notices SampCrew shows. */
+  async settings(tenantId: string): Promise<SamConnectSettingsView> {
+    const row = await this.db.platform((tx) => tx.collection('sam_connect_orgs').findOne({ tenant_id: tenantId }, { projection: { allowed: 1, settings: 1 } }));
+    const s = (row?.settings ?? {}) as { company?: unknown; levels?: Record<string, unknown>; notify?: unknown };
+    return {
+      allowed: samConnectFeaturesOf(row?.allowed),
+      company: samConnectFeaturesOf(s.company),
+      levels: { hr: samConnectFeaturesOf(s.levels?.hr), employee: samConnectFeaturesOf(s.levels?.employee) },
+      notify: samConnectNotifyRulesOf(s.notify),
+    };
+  }
+
+  async saveSettings(tenantId: string, input: { company: SamConnectFeatures; levels: { hr: SamConnectFeatures; employee: SamConnectFeatures }; notify: Record<string, string> }) {
+    const before = await this.settings(tenantId);
+    await this.db.platform(async (tx) => {
+      const r = await tx.collection('sam_connect_orgs').updateOne({ tenant_id: tenantId }, { $set: { settings: input } });
+      if (!r) throw Errors.conflict('sam_connect_not_ready', "Your company's SampConnect is not set up yet.");
+      await this.audit.record(tx, {
+        tenantId,
+        action: 'sam_connect.settings_changed',
+        resourceType: 'sam_connect',
+        resourceId: tenantId,
+        changes: { before: { company: before.company, levels: before.levels, notify: before.notify }, after: input },
+      });
+    });
+    this.activityCache.clear();
+    await this.markDirty(tenantId, { now: true });
+    void this.tick();
+    return this.settings(tenantId);
+  }
+
+  /** The signed-in person's SampConnect notices in SampCrew. */
+  async myNotices(): Promise<SamConnectMyNoticesView> {
+    const actor = requestContext.tenantActor();
+    const [row, person] = await this.db.platform(async (tx) => [
+      await tx.collection('sam_connect_orgs').findOne({ tenant_id: actor.tenantId }, { projection: { allowed: 1, settings: 1 } }),
+      await tx.collection('sam_connect_people').findOne({ tenant_id: actor.tenantId, membership_id: actor.membershipId }, { projection: { notify_prefs: 1, level: 1 } }),
+    ]);
+    const rules = samConnectNotifyRulesOf(row?.settings?.notify);
+    return {
+      rules,
+      effective: samConnectNotifyEffective(rules, person?.notify_prefs),
+      features: samConnectFeaturesFor(row, (person?.level as SamConnectLevel) ?? 'employee').person,
+    };
+  }
+
+  async saveMyNotices(prefs: Record<string, boolean>): Promise<SamConnectMyNoticesView> {
+    const actor = requestContext.tenantActor();
+    await this.db.platform(async (tx) => {
+      const person = await tx.collection('sam_connect_people').findOne({ tenant_id: actor.tenantId, membership_id: actor.membershipId }, { projection: { notify_prefs: 1 } });
+      if (!person) throw Errors.conflict('sam_connect_not_ready', 'Your SampConnect account is not ready yet.');
+      await tx.collection('sam_connect_people').updateOne({ id: person.id }, { $set: { notify_prefs: { ...(person.notify_prefs ?? {}), ...prefs } } });
+    });
+    for (const k of this.activityCache.keys()) if (k.startsWith(`${actor.tenantId}:${actor.userId}:`)) this.activityCache.delete(k);
+    return this.myNotices();
   }
 
   /** Signing out of SampCrew ends the SampConnect sessions SampCrew opened for that person (not their phone app). */
@@ -697,6 +913,7 @@ export class SamConnectService implements OnModuleInit, OnApplicationBootstrap, 
       lastError: r.last_error ?? null,
       nextAttemptAt: r.dirty_at ? iso(r.next_attempt_at) : null,
       attempts: r.attempts ?? 0,
+      allowed: samConnectFeaturesOf(r.allowed),
     };
   }
 
@@ -853,6 +1070,26 @@ export class SamConnectService implements OnModuleInit, OnApplicationBootstrap, 
     });
     void this.tick();
     return { queued: true };
+  }
+
+  /** Console: what one company's people may use (the Super Workspace chooses within it). */
+  async consoleSetAllowed(tenantId: string, allowed: SamConnectFeatures) {
+    await this.db.platform(async (tx) => {
+      const before = await tx.collection('sam_connect_orgs').findOne({ tenant_id: tenantId }, { projection: { allowed: 1 } });
+      if (!before) throw Errors.notFound('SampConnect organization for this company');
+      await tx.collection('sam_connect_orgs').updateOne({ tenant_id: tenantId }, { $set: { allowed } });
+      await this.audit.record(tx, {
+        tenantId: null,
+        action: 'platform.sam_connect_allowed_changed',
+        resourceType: 'company',
+        resourceId: tenantId,
+        changes: { before: samConnectFeaturesOf(before.allowed), after: allowed },
+      });
+    });
+    this.activityCache.clear();
+    await this.markDirty(tenantId, { now: true });
+    void this.tick();
+    return this.company(tenantId);
   }
 
   /** Console: switch SampConnect off (accounts deactivated, never deleted) or on again for one company. */

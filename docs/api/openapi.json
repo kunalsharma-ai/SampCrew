@@ -101257,8 +101257,434 @@
                       "embed",
                       "tab"
                     ]
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "workplace",
+                      "full"
+                    ]
                   }
                 },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sam-connect/activity": {
+      "get": {
+        "tags": [
+          "SamConnect"
+        ],
+        "summary": "My SampConnect workplace notices: unread messages, ringing calls and meetings from colleagues only (checked against SampCrew), after the company rules and my choices. Nothing is stored.",
+        "operationId": "SamConnect_activity",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sam-connect/my-notices": {
+      "get": {
+        "tags": [
+          "SamConnect"
+        ],
+        "summary": "Which SampConnect notices SampCrew shows me (company rules and my choices)",
+        "operationId": "SamConnect_myNotices",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "SamConnect"
+        ],
+        "summary": "Change my SampConnect notices in SampCrew (only where the company leaves the choice to me)",
+        "operationId": "SamConnect_saveMyNotices",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "prefs": {
+                    "type": "object",
+                    "properties": {
+                      "direct": {
+                        "type": "boolean"
+                      },
+                      "group": {
+                        "type": "boolean"
+                      },
+                      "manager": {
+                        "type": "boolean"
+                      },
+                      "hr": {
+                        "type": "boolean"
+                      },
+                      "super": {
+                        "type": "boolean"
+                      },
+                      "voice_call": {
+                        "type": "boolean"
+                      },
+                      "video_call": {
+                        "type": "boolean"
+                      },
+                      "meetings": {
+                        "type": "boolean"
+                      },
+                      "desktop": {
+                        "type": "boolean"
+                      },
+                      "sound": {
+                        "type": "boolean"
+                      },
+                      "preview": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "prefs"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sam-connect/company/settings": {
+      "get": {
+        "tags": [
+          "SamConnect"
+        ],
+        "summary": "SampConnect workplace switches (within what Console allows) and notice rules for this company",
+        "description": "Requires permission `integrations:manage`.",
+        "operationId": "SamConnect_settings",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "SamConnect"
+        ],
+        "summary": "Save the SampConnect workplace switches and notice rules (anything Console does not allow stays off)",
+        "description": "Requires permission `integrations:manage`.",
+        "operationId": "SamConnect_saveSettings",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "company": {
+                    "type": "object",
+                    "properties": {
+                      "chat": {
+                        "type": "boolean"
+                      },
+                      "voiceCalls": {
+                        "type": "boolean"
+                      },
+                      "videoCalls": {
+                        "type": "boolean"
+                      },
+                      "meetings": {
+                        "type": "boolean"
+                      },
+                      "fullApp": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "chat",
+                      "voiceCalls",
+                      "videoCalls",
+                      "meetings",
+                      "fullApp"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "levels": {
+                    "type": "object",
+                    "properties": {
+                      "hr": {
+                        "type": "object",
+                        "properties": {
+                          "chat": {
+                            "type": "boolean"
+                          },
+                          "voiceCalls": {
+                            "type": "boolean"
+                          },
+                          "videoCalls": {
+                            "type": "boolean"
+                          },
+                          "meetings": {
+                            "type": "boolean"
+                          },
+                          "fullApp": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "chat",
+                          "voiceCalls",
+                          "videoCalls",
+                          "meetings",
+                          "fullApp"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "employee": {
+                        "type": "object",
+                        "properties": {
+                          "chat": {
+                            "type": "boolean"
+                          },
+                          "voiceCalls": {
+                            "type": "boolean"
+                          },
+                          "videoCalls": {
+                            "type": "boolean"
+                          },
+                          "meetings": {
+                            "type": "boolean"
+                          },
+                          "fullApp": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "chat",
+                          "voiceCalls",
+                          "videoCalls",
+                          "meetings",
+                          "fullApp"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "hr",
+                      "employee"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "notify": {
+                    "type": "object",
+                    "properties": {
+                      "direct": {
+                        "type": "string",
+                        "enum": [
+                          "choice",
+                          "always",
+                          "off"
+                        ]
+                      },
+                      "group": {
+                        "type": "string",
+                        "enum": [
+                          "choice",
+                          "always",
+                          "off"
+                        ]
+                      },
+                      "manager": {
+                        "type": "string",
+                        "enum": [
+                          "choice",
+                          "always",
+                          "off"
+                        ]
+                      },
+                      "hr": {
+                        "type": "string",
+                        "enum": [
+                          "choice",
+                          "always",
+                          "off"
+                        ]
+                      },
+                      "super": {
+                        "type": "string",
+                        "enum": [
+                          "choice",
+                          "always",
+                          "off"
+                        ]
+                      },
+                      "voice_call": {
+                        "type": "string",
+                        "enum": [
+                          "choice",
+                          "always",
+                          "off"
+                        ]
+                      },
+                      "video_call": {
+                        "type": "string",
+                        "enum": [
+                          "choice",
+                          "always",
+                          "off"
+                        ]
+                      },
+                      "meetings": {
+                        "type": "string",
+                        "enum": [
+                          "choice",
+                          "always",
+                          "off"
+                        ]
+                      },
+                      "desktop": {
+                        "type": "string",
+                        "enum": [
+                          "choice",
+                          "always",
+                          "off"
+                        ]
+                      },
+                      "sound": {
+                        "type": "string",
+                        "enum": [
+                          "choice",
+                          "always",
+                          "off"
+                        ]
+                      },
+                      "preview": {
+                        "type": "string",
+                        "enum": [
+                          "choice",
+                          "always",
+                          "off"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "direct",
+                      "group",
+                      "manager",
+                      "hr",
+                      "super",
+                      "voice_call",
+                      "video_call",
+                      "meetings",
+                      "desktop",
+                      "sound",
+                      "preview"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "company",
+                  "levels",
+                  "notify"
+                ],
                 "additionalProperties": false
               }
             }
@@ -101541,7 +101967,7 @@
         "tags": [
           "Platform: SamConnect"
         ],
-        "summary": "Switch SampConnect off for one company (accounts deactivated, never deleted) or on again",
+        "summary": "Switch SampConnect off for one company (accounts deactivated, never deleted) or on again, and choose what its people may use",
         "description": "SAMPLEDGE platform realm (console token, MFA required).",
         "operationId": "PlatformSamConnect_set",
         "security": [
@@ -101569,11 +101995,36 @@
                 "properties": {
                   "disabled": {
                     "type": "boolean"
+                  },
+                  "allowed": {
+                    "type": "object",
+                    "properties": {
+                      "chat": {
+                        "type": "boolean"
+                      },
+                      "voiceCalls": {
+                        "type": "boolean"
+                      },
+                      "videoCalls": {
+                        "type": "boolean"
+                      },
+                      "meetings": {
+                        "type": "boolean"
+                      },
+                      "fullApp": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "chat",
+                      "voiceCalls",
+                      "videoCalls",
+                      "meetings",
+                      "fullApp"
+                    ],
+                    "additionalProperties": false
                   }
                 },
-                "required": [
-                  "disabled"
-                ],
                 "additionalProperties": false
               }
             }

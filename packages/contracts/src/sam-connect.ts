@@ -38,14 +38,171 @@ export interface SamConnectStatusView {
   reason: string | null;
   /** SampCrew Chat only shows old conversations: new ones happen in SampConnect. */
   chatReadOnly: boolean;
+  /** "Open full SampConnect" is allowed for me (Console, company and level). */
+  fullApp: boolean;
 }
 
 export const samConnectLaunchInput = z
   .object({
-    /** embed: shown inside SampCrew; tab: the full app in its own browser tab. */
+    /**
+     * embed: the workplace view inside SampCrew (the organization only: no personal Network, friends, games or social);
+     * tab: "Open full SampConnect", the whole app in its own browser tab.
+     */
     view: z.enum(['embed', 'tab']).default('embed'),
+    /** workplace (the default for embed) or full (the default for tab). The phone app opens the workplace view in a browser tab. */
+    mode: z.enum(['workplace', 'full']).optional(),
   })
   .strict();
+
+// ─── Workplace mode (one SampConnect account, two views) ──────────────────────────────────────────────────────────────
+
+/** What a company's people may use in SampConnect. Console allows, Super Workspace chooses within it, per level. */
+export const SAM_CONNECT_FEATURES = ['chat', 'voiceCalls', 'videoCalls', 'meetings', 'fullApp'] as const;
+export type SamConnectFeature = (typeof SAM_CONNECT_FEATURES)[number];
+export type SamConnectFeatures = Record<SamConnectFeature, boolean>;
+export const SAM_CONNECT_FEATURE_LABEL: Record<SamConnectFeature, { name: string; hint: string }> = {
+  chat: { name: 'Workplace chat', hint: 'Direct messages, groups and channels with colleagues' },
+  voiceCalls: { name: 'Voice calls', hint: 'One-to-one and group voice calls' },
+  videoCalls: { name: 'Video calls', hint: 'One-to-one and group video calls, screen sharing' },
+  meetings: { name: 'Meetings', hint: 'Schedule meetings, invite colleagues, meeting links' },
+  fullApp: { name: 'Open full SampConnect', hint: 'The whole SampConnect app with personal contacts, Network and games, in its own tab' },
+};
+export const allSamConnectFeatures = (on = true): SamConnectFeatures => ({ chat: on, voiceCalls: on, videoCalls: on, meetings: on, fullApp: on });
+const featuresSchema = z.object(Object.fromEntries(SAM_CONNECT_FEATURES.map((f) => [f, z.boolean()])) as Record<SamConnectFeature, z.ZodBoolean>).strict();
+/** Fills missing switches with on (a switch nobody set is on). */
+export const samConnectFeaturesOf = (v: unknown): SamConnectFeatures => {
+  const o = (v && typeof v === 'object' ? v : {}) as Partial<Record<SamConnectFeature, unknown>>;
+  return Object.fromEntries(SAM_CONNECT_FEATURES.map((f) => [f, o[f] !== false])) as SamConnectFeatures;
+};
+export const andSamConnectFeatures = (...all: SamConnectFeatures[]): SamConnectFeatures =>
+  Object.fromEntries(SAM_CONNECT_FEATURES.map((f) => [f, all.every((x) => x[f])])) as SamConnectFeatures;
+
+/**
+ * Which SampConnect notices SampCrew shows (banners, sounds, desktop notices, the button's count). Only workplace
+ * activity from verified colleagues ever reaches SampCrew; these narrow it further.
+ * - direct / group: a message in a direct chat / a group or channel.
+ * - manager / hr / super: a message from your reporting manager, an HR Workspace member or HR manager, a Super Workspace
+ *   member. These still notify when direct or group notices are off.
+ * - voice_call / video_call / meetings: calls ringing, meeting invitations and changes.
+ * - desktop: a browser notice when SampCrew is in the background; sound: a short chime; preview: the message text.
+ */
+export const SAM_CONNECT_NOTIFY_KEYS = ['direct', 'group', 'manager', 'hr', 'super', 'voice_call', 'video_call', 'meetings', 'desktop', 'sound', 'preview'] as const;
+export type SamConnectNotifyKey = (typeof SAM_CONNECT_NOTIFY_KEYS)[number];
+export const SAM_CONNECT_NOTIFY_LABEL: Record<SamConnectNotifyKey, { name: string; hint: string; group: 'what' | 'how' }> = {
+  direct: { name: 'Direct messages', hint: 'A colleague writes to you one to one', group: 'what' },
+  group: { name: 'Group and channel messages', hint: 'A message in a workplace group or channel you are in', group: 'what' },
+  manager: { name: 'My reporting manager', hint: 'Always tell me when my manager writes, even with the two above off', group: 'what' },
+  hr: { name: 'HR', hint: 'Messages from HR Workspace and your HR manager', group: 'what' },
+  super: { name: 'Super Workspace', hint: 'Messages from the people who run the company in SampCrew', group: 'what' },
+  voice_call: { name: 'Voice calls', hint: 'A colleague is calling you', group: 'what' },
+  video_call: { name: 'Video calls', hint: 'A colleague is video calling you', group: 'what' },
+  meetings: { name: 'Meetings', hint: 'Invitations, changes and meetings starting soon', group: 'what' },
+  desktop: { name: 'Desktop notices', hint: 'A notice from your browser when SampCrew is in the background', group: 'how' },
+  sound: { name: 'Sound', hint: 'A short chime for a new message or call', group: 'how' },
+  preview: { name: 'Message preview', hint: 'Show the start of the message, not only who sent it', group: 'how' },
+};
+/** choice: each person decides (on until they turn it off); always: on for everyone; off: never shown in SampCrew. */
+export const SAM_CONNECT_NOTIFY_RULES = ['choice', 'always', 'off'] as const;
+export type SamConnectNotifyRule = (typeof SAM_CONNECT_NOTIFY_RULES)[number];
+export type SamConnectNotifyRules = Record<SamConnectNotifyKey, SamConnectNotifyRule>;
+export const samConnectNotifyRulesOf = (v: unknown): SamConnectNotifyRules => {
+  const o = (v && typeof v === 'object' ? v : {}) as Partial<Record<SamConnectNotifyKey, unknown>>;
+  return Object.fromEntries(
+    SAM_CONNECT_NOTIFY_KEYS.map((k) => [k, (SAM_CONNECT_NOTIFY_RULES as readonly unknown[]).includes(o[k]) ? o[k] : 'choice']),
+  ) as SamConnectNotifyRules;
+};
+/** What one person gets: the rule, or their own choice where the rule leaves it to them (on by default). */
+export const samConnectNotifyEffective = (rules: SamConnectNotifyRules, prefs: unknown): Record<SamConnectNotifyKey, boolean> => {
+  const p = (prefs && typeof prefs === 'object' ? prefs : {}) as Partial<Record<SamConnectNotifyKey, unknown>>;
+  return Object.fromEntries(SAM_CONNECT_NOTIFY_KEYS.map((k) => [k, rules[k] === 'always' ? true : rules[k] === 'off' ? false : p[k] !== false])) as Record<SamConnectNotifyKey, boolean>;
+};
+
+/** Super Workspace > Settings > Integrations > SampConnect: what the company uses and which notices SampCrew shows. */
+export interface SamConnectSettingsView {
+  /** What Console allows this company (Super Workspace cannot go beyond it). */
+  allowed: SamConnectFeatures;
+  /** The company's own choice (within allowed). */
+  company: SamConnectFeatures;
+  /** HR and Employee Workspace (within the company's choice); Super Workspace gets the company's choice. */
+  levels: { hr: SamConnectFeatures; employee: SamConnectFeatures };
+  notify: SamConnectNotifyRules;
+}
+export const samConnectSettingsInput = z
+  .object({
+    company: featuresSchema,
+    levels: z.object({ hr: featuresSchema, employee: featuresSchema }).strict(),
+    notify: z.object(Object.fromEntries(SAM_CONNECT_NOTIFY_KEYS.map((k) => [k, z.enum(SAM_CONNECT_NOTIFY_RULES)])) as Record<SamConnectNotifyKey, z.ZodEnum<{ choice: 'choice'; always: 'always'; off: 'off' }>>).strict(),
+  })
+  .strict();
+
+/** My settings > SampConnect notices. */
+export interface SamConnectMyNoticesView {
+  rules: SamConnectNotifyRules;
+  /** What I get now (rule or my choice). */
+  effective: Record<SamConnectNotifyKey, boolean>;
+  /** What I may use (company, level and Console together). */
+  features: SamConnectFeatures;
+}
+export const samConnectMyNoticesInput = z
+  .object({ prefs: z.object(Object.fromEntries(SAM_CONNECT_NOTIFY_KEYS.map((k) => [k, z.boolean()])) as Record<SamConnectNotifyKey, z.ZodBoolean>).partial().strict() })
+  .strict();
+
+/** Console > SampConnect > a company: what its people may use (Super Workspace chooses within it). */
+export const samConnectAllowedInput = z.object({ allowed: featuresSchema }).strict();
+
+/** Who a SampConnect sender is to me, checked against SampCrew's live records (never by name or email). */
+export type SamConnectRelation = 'manager' | 'hr' | 'super' | 'colleague';
+export const SAM_CONNECT_RELATION_LABEL: Record<SamConnectRelation, string> = {
+  manager: 'Your manager',
+  hr: 'HR',
+  super: 'Super Workspace',
+  colleague: 'Colleague',
+};
+
+export interface SamConnectActivityChat {
+  conversationId: string;
+  kind: 'direct' | 'group' | 'channel';
+  name: string | null;
+  unread: number;
+  mentioned: boolean;
+  sender: { name: string; relation: SamConnectRelation };
+  messageId: string;
+  at: string;
+  /** Only when previews are on. */
+  preview: string | null;
+}
+export interface SamConnectActivityCall {
+  callId: string;
+  media: 'audio' | 'video';
+  caller: { name: string; relation: SamConnectRelation };
+  startedAt: string;
+}
+export interface SamConnectActivityMeeting {
+  meetingId: string;
+  title: string;
+  startsAt: string;
+  endsAt: string;
+  organizer: { name: string; relation: SamConnectRelation };
+  response: 'pending' | 'accepted' | 'tentative' | 'declined';
+  status: 'scheduled' | 'cancelled';
+  changedAt: string;
+}
+/**
+ * GET /sam-connect/activity: SampConnect workplace notices for the signed-in person. SampConnect sends only activity from
+ * people SampCrew linked; SampCrew checks each sender again against its own live records (still employed and active in
+ * this company) and applies the company's rules and the person's choices. Nothing of it is stored in SampCrew.
+ */
+export interface SamConnectActivityView {
+  on: boolean;
+  /** Unread messages that pass the rules (the button's count). */
+  unread: number;
+  chats: SamConnectActivityChat[];
+  calls: SamConnectActivityCall[];
+  meetings: SamConnectActivityMeeting[];
+  deliver: { desktop: boolean; sound: boolean; preview: boolean };
+  features: SamConnectFeatures;
+  at: string;
+}
 
 /** The address to open. The one-use code is in the fragment, so no server or log sees it. Valid for one minute. */
 export interface SamConnectLaunch {
@@ -78,6 +235,8 @@ export interface SamConnectCompanyRow {
   lastError: string | null;
   nextAttemptAt: string | null;
   attempts: number;
+  /** What Console allows this company's people to use. */
+  allowed: SamConnectFeatures;
 }
 
 export interface SamConnectEventView {
@@ -122,7 +281,9 @@ export interface SamConnectPersonRow {
 export const samConnectCompanyInput = z
   .object({
     /** Switch SampConnect off for one company (accounts are deactivated, never deleted) or on again. */
-    disabled: z.boolean(),
+    disabled: z.boolean().optional(),
+    /** What the company's people may use (Super Workspace chooses within it). */
+    allowed: featuresSchema.optional(),
   })
   .strict();
 

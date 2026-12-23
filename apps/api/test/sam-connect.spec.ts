@@ -18,6 +18,7 @@ interface Person {
   title: string | null;
   role: string;
   status: string;
+  features?: Record<string, boolean>;
 }
 interface Org {
   externalOrgId: string;
@@ -28,6 +29,7 @@ interface Org {
   moduleKey: string;
   ownerExt: string;
   people: Map<string, Person>;
+  features?: Record<string, boolean>;
 }
 
 /**
@@ -37,9 +39,11 @@ interface Org {
  */
 function fakeConnect() {
   const orgs = new Map<string, Org>();
-  const calls: { method: string; url: string; count?: number }[] = [];
+  const calls: { method: string; url: string; count?: number; mode?: string }[] = [];
   const signOuts: string[] = [];
   const state = { failOrgs: false, failPeople: false, failEmail: '' };
+  /** What SampConnect answers for one person's workplace activity (by external user id). */
+  const activity = new Map<string, unknown>();
   const server: Server = createServer((req, res) => {
     let raw = '';
     req.on('data', (c) => (raw += c));
@@ -56,6 +60,7 @@ function fakeConnect() {
         method: req.method ?? '',
         url,
         ...(Array.isArray(body.people) ? { count: body.people.length } : {}),
+        ...(body.mode ? { mode: body.mode } : {}),
       });
       if (url === '/api/v1/integration/launch') {
         const org = [...orgs.values()].find((o) => `Bearer ${o.moduleKey}` === auth);
@@ -94,6 +99,13 @@ function fakeConnect() {
           orgCount: orgs.size,
           webUrl: 'https://connect.example.com',
         });
+      const w = /^\/api\/v1\/partner\/orgs\/([^/]+)\/people\/([^/]+)\/workplace-activity(\?preview=1)?$/.exec(url);
+      if (w) {
+        const a = activity.get(decodeURIComponent(w[2]!)) as { chats?: { last: { preview: string | null } }[] } | undefined;
+        if (!a) return json(404, { error: { code: 'NOT_FOUND', message: 'Person not found' } });
+        // Like SampConnect: the text only when asked for.
+        return json(200, { ...a, chats: (a.chats ?? []).map((c) => ({ ...c, last: { ...c.last, preview: w[3] ? c.last.preview : null } })) });
+      }
       const m = /^\/api\/v1\/partner\/orgs\/([^/]+)(\/people(?:\/([^/]+)\/sign-out)?)?$/.exec(url);
       if (!m)
         return json(404, {
@@ -130,6 +142,7 @@ function fakeConnect() {
         }
         org.name = body.name;
         org.status = body.status;
+        if (body.features) org.features = body.features;
         let moduleKey = null;
         if (created || body.issueModuleKey) {
           org.moduleKey = `sk_sampcrew_${randomUUID()}`;
@@ -190,6 +203,7 @@ function fakeConnect() {
             status: 'active',
           };
           org.people.set(p.externalUserId, n);
+          if (p.features) (n as Person).features = p.features;
           return {
             externalUserId: p.externalUserId,
             userId: n.userId,
@@ -198,6 +212,7 @@ function fakeConnect() {
           };
         }
         org.people.set(p.externalUserId, prev);
+        if (p.features) prev.features = p.features;
         const changed = prev.name !== p.name || prev.email !== p.email || prev.title !== (p.title ?? null) || (prev.role !== 'owner' && prev.role !== p.role) || prev.status !== want;
         const deactivated = prev.status === 'active' && want !== 'active' && prev.role !== 'owner';
         Object.assign(prev, {
@@ -222,6 +237,7 @@ function fakeConnect() {
     calls,
     signOuts,
     state,
+    activity,
     base: () => `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
   };
 }
@@ -576,6 +592,134 @@ describe('SampConnect in place of SampCrew Chat: provisioning, launch, read-only
       await drain();
       expect(org.status).toBe('active');
       expect(org.people.get(who.otherStaff.userId)!.status).toBe('active');
+    });
+  });
+  describe('workplace mode: one account, two views, only colleagues reach SampCrew', () => {
+    const at = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
+    const chat = (id: string, kind: 'direct' | 'group' | 'channel', ext: string, name: string, unread: number, extra: Record<string, unknown> = {}) => ({
+      conversationId: id,
+      kind,
+      name: kind === 'direct' ? null : `Chat ${id}`,
+      unread,
+      muted: false,
+      mentioned: false,
+      last: { messageId: `m-${id}`, sender: { externalUserId: ext, name }, at: at(unread), preview: `Text from ${name}` },
+      ...extra,
+    });
+    beforeAll(async () => {
+      // Hema (HR Workspace) is Esha's reporting manager in SampCrew.
+      await pool.platform(async (tx) => {
+        const boss = await tx.collection('employees').insert({ tenant_id: t.id, employee_code: `SC-B-${stamp}`, first_name: 'Hema', date_of_joining: new Date(), membership_id: who.hr.membershipId });
+        await tx.collection('employees').insert({
+          tenant_id: t.id,
+          employee_code: `SC-E-${stamp}`,
+          first_name: 'Esha',
+          date_of_joining: new Date(),
+          membership_id: who.staff.membershipId,
+          current_manager_employee_id: boss.id,
+        });
+      });
+      const ownerUserId = (await pool.platform((tx) => tx.collection('memberships').findOne({ id: t.ownerMembershipId }))) as { user_id: string } | undefined;
+      fake.activity.set(who.staff.userId, {
+        generatedAt: new Date().toISOString(),
+        unread: 99,
+        chats: [
+          chat('c-manager', 'direct', who.hr.userId, 'Hema HR', 2),
+          chat('c-super', 'group', ownerUserId?.user_id ?? 'owner', 'Owner', 1),
+          // Someone SampCrew does not know as an active login of this company: dropped, whatever SampConnect says.
+          chat('c-other', 'direct', who.otherStaff.userId, 'Omar Other', 5),
+          chat('c-ghost', 'direct', randomUUID(), 'Ghost', 7),
+          chat('c-muted', 'direct', who.hr.userId, 'Hema HR', 3, { muted: true }),
+        ],
+        calls: [{ callId: 'call-1', conversationId: 'c-manager', media: 'video', caller: { externalUserId: who.hr.userId, name: 'Hema HR' }, startedAt: at(0), group: false }],
+        meetings: [
+          {
+            meetingId: 'mt-1',
+            title: 'Quarterly review',
+            startsAt: at(-60),
+            endsAt: at(-90),
+            organizer: { externalUserId: who.hr.userId, name: 'Hema HR' },
+            response: 'pending',
+            status: 'scheduled',
+            changedAt: at(1),
+          },
+        ],
+      });
+    });
+
+    it('the SampConnect button opens the workplace view; "Open full SampConnect" opens the whole app', async () => {
+      const before = fake.calls.length;
+      ok(await api(app, tok.staff).post('/sam-connect/launch').send({ view: 'embed' }));
+      ok(await api(app, tok.staff).post('/sam-connect/launch').send({ view: 'tab' }));
+      expect(fake.calls.slice(before).map((c) => c.mode)).toEqual(['workplace', 'full']);
+      expect(ok(await api(app, tok.staff).get('/sam-connect/status'))).toMatchObject({ fullApp: true });
+    });
+
+    it('shows only colleagues, checked against SampCrew: manager, Super Workspace; never another company or an unknown sender', async () => {
+      const a = ok(await api(app, tok.staff).get('/sam-connect/activity'));
+      expect(a.on).toBe(true);
+      expect(a.chats.map((c: { conversationId: string; sender: { relation: string } }) => [c.conversationId, c.sender.relation])).toEqual([
+        ['c-manager', 'manager'],
+        ['c-super', 'super'],
+      ]);
+      expect(a.unread).toBe(3);
+      expect(a.chats[0].preview).toBe('Text from Hema HR');
+      expect(a.calls).toEqual([expect.objectContaining({ callId: 'call-1', media: 'video', caller: { name: 'Hema HR', relation: 'manager' } })]);
+      expect(a.meetings).toHaveLength(1);
+      expect(JSON.stringify(a)).not.toContain('Omar');
+      expect(JSON.stringify(a)).not.toContain('Ghost');
+      // Console Admin has no way in.
+      expect((await api(app, tok.console).get('/sam-connect/activity')).status).toBe(401);
+    });
+
+    it('my choices narrow it: no group notices and no previews, but my manager still gets through', async () => {
+      const v = ok(await api(app, tok.staff).put('/sam-connect/my-notices').send({ prefs: { group: false, direct: false, super: false, preview: false } }));
+      expect(v.effective).toMatchObject({ group: false, direct: false, manager: true, preview: false });
+      const a = ok(await api(app, tok.staff).get('/sam-connect/activity'));
+      expect(a.chats.map((c: { conversationId: string }) => c.conversationId)).toEqual(['c-manager']);
+      expect(a.chats[0].preview).toBeNull();
+      expect(fake.calls.at(-1)!.url).not.toContain('preview=1');
+      ok(await api(app, tok.staff).put('/sam-connect/my-notices').send({ prefs: { group: true, direct: true, super: true, preview: true } }));
+    });
+
+    it('the Super Workspace sets rules and what each level may use; SampConnect gets the switches', async () => {
+      const s = ok(await api(app, tok.owner).get('/sam-connect/company/settings'));
+      expect(s.allowed).toEqual({ chat: true, voiceCalls: true, videoCalls: true, meetings: true, fullApp: true });
+      expect((await api(app, tok.staff).get('/sam-connect/company/settings')).status).toBe(403);
+      ok(
+        await api(app, tok.owner)
+          .put('/sam-connect/company/settings')
+          .send({
+            company: { chat: true, voiceCalls: true, videoCalls: false, meetings: true, fullApp: true },
+            levels: { hr: s.company, employee: { ...s.company, fullApp: false } },
+            notify: { ...s.notify, preview: 'off', meetings: 'always' },
+          }),
+      );
+      await drain();
+      const org = fake.orgs.get(t.id)!;
+      expect(org.features).toMatchObject({ videoCalls: false, fullApp: true });
+      const esha = [...org.people.values()].find((p) => p.email === who.staff.email)!;
+      expect(esha.features).toMatchObject({ videoCalls: false, fullApp: false });
+      const hema = [...org.people.values()].find((p) => p.email === who.hr.email)!;
+      expect(hema.features).toMatchObject({ videoCalls: false, fullApp: true });
+      expect(ok(await api(app, tok.staff).get('/sam-connect/status'))).toMatchObject({ fullApp: false });
+      expect((await api(app, tok.staff).post('/sam-connect/launch').send({ view: 'tab' })).status).toBe(403);
+      ok(await api(app, tok.staff).post('/sam-connect/launch').send({ view: 'embed' }));
+      const a = ok(await api(app, tok.staff).get('/sam-connect/activity'));
+      expect(a.calls).toEqual([]);
+      expect(a.chats[0].preview).toBeNull();
+      // A rule set to "always" cannot be turned off by the person.
+      const mine = ok(await api(app, tok.staff).put('/sam-connect/my-notices').send({ prefs: { meetings: false } }));
+      expect(mine.effective.meetings).toBe(true);
+    });
+
+    it('Console decides what a company may use; the Super Workspace cannot go beyond it', async () => {
+      const c = ok(await api(app, tok.console).put(`/platform/sam-connect/companies/${t.id}`).send({ allowed: { chat: true, voiceCalls: true, videoCalls: true, meetings: false, fullApp: true } }));
+      expect(c.allowed.meetings).toBe(false);
+      await drain();
+      expect(fake.orgs.get(t.id)!.features).toMatchObject({ meetings: false });
+      expect(ok(await api(app, tok.staff).get('/sam-connect/activity')).meetings).toEqual([]);
+      expect(ok(await api(app, tok.owner).get('/sam-connect/company/settings')).allowed.meetings).toBe(false);
     });
   });
 });
