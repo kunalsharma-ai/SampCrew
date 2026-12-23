@@ -1,12 +1,13 @@
 'use client';
 import { STUDIO_CATEGORY_INFO, type StudioCategory, type StudioLogRow } from '@crew/contracts';
-import { Badge, Button, Card, CardBody, CardHeader, EmptyState, Switch } from '@crew/ui';
+import { Badge, Button, Card, CardBody, CardHeader, EmptyState } from '@crew/ui';
 import { Mail } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { savePreferencesAction } from '../actions';
 import { NoteLine } from '../studio-views';
+import { LabeledSwitch } from '../labeled-switch';
 
 const TONE: Record<string, 'success' | 'danger' | 'warning' | 'neutral'> = { sent: 'success', failed: 'danger', bounced: 'danger', skipped: 'warning', queued: 'neutral' };
 const LABEL: Record<string, string> = { sent: 'Delivered', failed: 'Failed', bounced: 'Bounced', skipped: 'Not sent', cancelled: 'Cancelled', queued: 'Waiting' };
@@ -69,7 +70,7 @@ export function MyEmails({ history, prefs }: { history: { rows: StudioLogRow[]; 
         <CardHeader title="Optional emails" description="Security, account and work emails always come. You can stop the optional ones." />
         <CardBody className="space-y-3">
           {state.map((c, i) => (
-            <Switch
+            <LabeledSwitch
               key={c.category}
               checked={c.subscribed}
               onChange={(v) => setState(state.map((x, j) => (j === i ? { ...x, subscribed: v } : x)))}

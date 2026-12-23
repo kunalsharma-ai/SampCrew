@@ -2,6 +2,7 @@
 import type { StudioBlock } from '@crew/contracts';
 import { revalidatePath } from 'next/cache';
 import { act, api } from '@/lib/api';
+import { inlineEmailImages } from '@/lib/inline-email-images';
 
 const refresh = () => revalidatePath('/email-studio');
 
@@ -36,5 +37,8 @@ export async function resetDefaultTemplateAction(eventKey: string) {
   return r;
 }
 export async function previewDefaultAction(input: Record<string, unknown>) {
-  return act(() => api<{ subject: string; html: string; unknown: string[] }>('/platform/email-studio/preview', { method: 'POST', body: input }));
+  return act(async () => {
+    const r = await api<{ subject: string; html: string; unknown: string[] }>('/platform/email-studio/preview', { method: 'POST', body: input });
+    return { ...r, html: await inlineEmailImages(r.html) };
+  });
 }

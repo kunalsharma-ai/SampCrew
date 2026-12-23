@@ -13,7 +13,7 @@ import {
   type StudioTemplateBody,
   type StudioTemplateDetail,
 } from '@crew/contracts';
-import { Alert, Badge, Button, Card, CardBody, CardHeader, Dialog, Field, Input, Select, Switch, Textarea } from '@crew/ui';
+import { Alert, Badge, Button, Card, CardBody, CardHeader, Dialog, Field, Input, Select, Textarea } from '@crew/ui';
 import { ArrowDown, ArrowUp, Code2, Copy, GripVertical, History, Monitor, Plus, Redo2, RotateCcw, Send, Smartphone, Trash2, Undo2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
@@ -32,6 +32,7 @@ import {
   type MessageStatus,
 } from '../../actions';
 import { DeliveryList, DesignSwatch, NoteLine } from '../../studio-views';
+import { LabeledSwitch } from '../../labeled-switch';
 
 type Note = { tone: 'success' | 'danger' | 'info'; text: string } | null;
 type Body = StudioTemplateBody;
@@ -451,7 +452,7 @@ export function TemplateEditor({ template: t, access, images }: { template: Stud
                 )}
               </Field>
               <div className="flex flex-wrap items-center gap-4 sm:col-span-2">
-                <Switch checked={body.useBrandColours} disabled={!editable} onChange={(v) => change({ ...body, useBrandColours: v })} label="Use my brand colours" />
+                <LabeledSwitch checked={body.useBrandColours} disabled={!editable} onChange={(v) => change({ ...body, useBrandColours: v })} label="Use my brand colours" />
                 {t.canHtml && editable && (
                   <span className="flex gap-1 rounded-lg bg-bg-subtle p-1 text-xs">
                     <button type="button" className={`rounded px-2 py-1 ${mode === 'blocks' ? 'bg-surface shadow-card' : ''}`} onClick={() => setMode('blocks')}>
@@ -498,7 +499,7 @@ export function TemplateEditor({ template: t, access, images }: { template: Stud
               </CardBody>
             </Card>
           ) : (
-            <div className="grid gap-4 lg:grid-cols-[11rem_minmax(0,1fr)]">
+            <div className={`grid gap-4 ${editable ? 'lg:grid-cols-[11rem_minmax(0,1fr)]' : ''}`}>
               {editable && (
                 <Card className="h-fit">
                   <CardBody className="space-y-1 p-2">

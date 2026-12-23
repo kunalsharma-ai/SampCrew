@@ -2,6 +2,7 @@
 import type { StudioBrandingInput, StudioRuleInput, StudioTemplateBody, StudioTemplateDetail } from '@crew/contracts';
 import { revalidatePath } from 'next/cache';
 import { act, api, apiForm } from '@/lib/api';
+import { inlineEmailImages } from '@/lib/inline-email-images';
 
 const PAGE = '/email-studio';
 const done = <T>(r: T) => {
@@ -46,7 +47,10 @@ export async function defaultTemplateAction(eventKey: string) {
   return act(() => api<StudioTemplateBody & { id: string; scope: string }>(`/email-studio/defaults/${encodeURIComponent(eventKey)}`));
 }
 export async function previewAction(input: StudioTemplateBody & { eventKey: string | null; membershipId: string | null }) {
-  return act(() => api<{ subject: string; html: string; text: string; unknown: string[] }>('/email-studio/preview', post(input)));
+  return act(async () => {
+    const r = await api<{ subject: string; html: string; text: string; unknown: string[] }>('/email-studio/preview', post(input));
+    return { ...r, html: await inlineEmailImages(r.html) };
+  });
 }
 export async function testSendAction(id: string, to: string[]) {
   return act(() => api<{ ids: string[] }>(`/email-studio/templates/${encodeURIComponent(id)}/test`, post({ to })));

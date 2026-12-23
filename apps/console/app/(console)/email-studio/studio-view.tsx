@@ -11,12 +11,13 @@ import {
   type StudioCategory,
   type StudioLogRow,
 } from '@crew/contracts';
-import { Alert, Badge, Button, Card, CardBody, CardHeader, Checkbox, Dialog, EmptyState, Field, Input, Select, Switch, Textarea } from '@crew/ui';
+import { Alert, Badge, Button, Card, CardBody, CardHeader, Checkbox, Dialog, EmptyState, Field, Input, Select, Textarea } from '@crew/ui';
 import { Download, Mail } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
 import { LocalTime } from '@/components/local-time';
 import { loadDefaultTemplateAction, previewDefaultAction, resetDefaultTemplateAction, saveCompanyStudioAction, saveDefaultTemplateAction, saveStudioSettingsAction } from './actions';
+import { LabeledSwitch } from './labeled-switch';
 
 export interface ConsoleStudioSettings {
   enabled: boolean;
@@ -119,23 +120,28 @@ export function SettingsView({ data }: { data: ConsoleStudioSettings }) {
       <Card>
         <CardHeader title="Email Studio for every company" description="Off: every company’s emails go out in SampCrew’s standard design, and nobody sees Email Studio." />
         <CardBody className="space-y-3">
-          <Switch checked={s.enabled} onChange={(v) => setS({ ...s, enabled: v })} label="Email Studio is on" testId="studio-enabled" />
+          <LabeledSwitch checked={s.enabled} onChange={(v) => setS({ ...s, enabled: v })} label="Email Studio is on" testId="studio-enabled" />
           <Field label="Emails a company may send through Email Studio per day" hint="0: no limit. Security emails always go out; the rest waits for the next day.">
             {(p) => <Input {...p} type="number" min={0} value={s.dailyLimit} onChange={(e) => setS({ ...s, dailyLimit: Math.max(0, Number(e.target.value) || 0) })} className="max-w-40" />}
           </Field>
-          <Switch checked={s.allowBranding} onChange={(v) => setS({ ...s, allowBranding: v })} label="Companies may use their own branding (logo, colours, pictures)" />
-          <Switch checked={s.allowCustomHtml} onChange={(v) => setS({ ...s, allowCustomHtml: v })} label="Companies may write their own HTML" />
+          <LabeledSwitch checked={s.allowBranding} onChange={(v) => setS({ ...s, allowBranding: v })} label="Companies may use their own branding (logo, colours, pictures)" />
+          <LabeledSwitch checked={s.allowCustomHtml} onChange={(v) => setS({ ...s, allowCustomHtml: v })} label="Companies may write their own HTML" />
         </CardBody>
       </Card>
       <Card>
         <CardHeader title="What the Super Workspace may hand down" description="The most the HR and Employee Workspaces can be given. The Super Workspace chooses within this." />
         <CardBody className="space-y-5">
           <div className="space-y-2">
-            <Switch checked={s.allowTransfer.hr} onChange={(v) => setS({ ...s, allowTransfer: { ...s.allowTransfer, hr: v } })} label="May hand Email Studio to HR Workspaces" testId="transfer-hr" />
+            <LabeledSwitch
+              checked={s.allowTransfer.hr}
+              onChange={(v) => setS({ ...s, allowTransfer: { ...s.allowTransfer, hr: v } })}
+              label="May hand Email Studio to HR Workspaces"
+              testId="transfer-hr"
+            />
             {s.allowTransfer.hr && ceiling('hr')}
           </div>
           <div className="space-y-2 border-t border-border pt-4">
-            <Switch
+            <LabeledSwitch
               checked={s.allowTransfer.employee}
               onChange={(v) => setS({ ...s, allowTransfer: { ...s.allowTransfer, employee: v } })}
               label="May hand Email Studio to Employee Workspaces"

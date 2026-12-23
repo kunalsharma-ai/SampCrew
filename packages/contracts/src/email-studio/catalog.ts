@@ -205,7 +205,8 @@ function build(category: StudioCategory, key: string, name: string, o: Opts): St
     design: o.d ?? (art && category !== 'account' && category !== 'payroll' ? (o.opt ? 'colourful' : 'modern_3d') : info.design),
     art,
     subject: o.s,
-    preheader: o.t ? o.t.replace(/\{\{[^}]+\}\}/g, '').slice(0, 90) : name,
+    // Variables are kept (filled in per person); cut at a space, so a {{variable}} is never split.
+    preheader: o.t ? (o.t.length <= 140 ? o.t : o.t.slice(0, o.t.lastIndexOf(' ', 140))) : name,
     blocks,
   };
 }

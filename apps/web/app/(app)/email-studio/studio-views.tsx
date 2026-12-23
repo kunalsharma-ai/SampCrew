@@ -27,7 +27,7 @@ import {
   type StudioTemplateDetail,
   type StudioAccessView,
 } from '@crew/contracts';
-import { Alert, Badge, Button, Card, CardBody, CardHeader, Checkbox, Dialog, EmptyState, Field, Input, Select, Switch, Textarea } from '@crew/ui';
+import { Alert, Badge, Button, Card, CardBody, CardHeader, Checkbox, Dialog, EmptyState, Field, Input, Select, Textarea } from '@crew/ui';
 import { BarChart3, CheckCircle2, Download, FlaskConical, ImagePlus, Lock, Mail, Pencil, Plus, Search, ShieldCheck, Trash2, Workflow, XCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -48,6 +48,7 @@ import {
   uploadAssetAction,
   type MessageStatus,
 } from './actions';
+import { LabeledSwitch } from './labeled-switch';
 
 type Note = { tone: 'success' | 'danger' | 'info'; text: string } | null;
 export function NoteLine({ note }: { note: Note }) {
@@ -516,7 +517,7 @@ export function AutomationTab({ rules, library }: { rules: StudioRuleView[]; lib
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <Switch checked={r.enabled} onChange={() => flip(r)} label="On" disabled={pending} />
+                    <LabeledSwitch checked={r.enabled} onChange={() => flip(r)} label="On" disabled={pending} />
                     <Button size="sm" variant="secondary" onClick={() => setTesting({ rule: r, to: '', result: null, statuses: [] })}>
                       <FlaskConical className="size-3.5" aria-hidden /> Test
                     </Button>
@@ -680,7 +681,7 @@ export function AutomationTab({ rules, library }: { rules: StudioRuleView[]; lib
               )}
             </Field>
             <div className="sm:col-span-2">
-              <Switch checked={f.enabled} onChange={(v) => set({ enabled: v })} label="Rule is on" />
+              <LabeledSwitch checked={f.enabled} onChange={(v) => set({ enabled: v })} label="Rule is on" />
             </div>
           </div>
         )}
@@ -1415,13 +1416,13 @@ export function AccessTab({ data }: { data: Distribution }) {
       {level('employee', 'Employee Workspace')}
       <Card>
         <CardBody className="space-y-3">
-          <Switch
+          <LabeledSwitch
             checked={d.approvalRequired}
             onChange={(v) => setD({ ...d, approvalRequired: v })}
             label="Templates made by the HR or Employee Workspace need my approval before they go live"
             testId="access-approval"
           />
-          <Switch
+          <LabeledSwitch
             checked={d.tracking}
             onChange={(v) => setD({ ...d, tracking: v })}
             label="Record opens and clicks (a tracking picture and tracked links; never in security emails)"

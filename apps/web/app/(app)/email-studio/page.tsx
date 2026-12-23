@@ -14,6 +14,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { SubNav } from '@/components/sub-nav';
+import { inlineEmailImages } from '@/lib/inline-email-images';
 import { api, load, loadOptional } from '@/lib/api';
 import { AccessTab, AnalyticsTab, ApprovalsTab, AutomationTab, BrandingTab, DesignsTab, LibraryTab, SenderTab } from './studio-views';
 
@@ -141,7 +142,7 @@ async function designPreviews() {
             type: 'info',
             title: '',
             rows: [
-              { label: 'Dates', value: '{{leave_start}} to {{leave_end}}' },
+              { label: 'Dates', value: '{{leave_start_date}} to {{leave_end_date}}' },
               { label: 'Type', value: '{{leave_type}}' },
             ],
           },
@@ -150,7 +151,7 @@ async function designPreviews() {
         ],
       },
     }).catch(() => ({ html: '' }));
-    out.push({ key: d.key, name: d.name, description: d.description, html: r.html });
+    out.push({ key: d.key, name: d.name, description: d.description, html: await inlineEmailImages(r.html) });
   }
   return out;
 }
