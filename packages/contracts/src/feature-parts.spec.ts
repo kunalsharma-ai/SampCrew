@@ -35,7 +35,7 @@ describe('feature parts', () => {
   });
 
   it('buttons sit on a page of their own module, and match their routes by method with an id in the path', () => {
-    expect(FEATURE_ACTION_KEYS.length).toBeGreaterThanOrEqual(17);
+    expect(FEATURE_ACTION_KEYS.length).toBeGreaterThanOrEqual(16); // "Send an email to employees" went with HR emails (23 December 2026)
     for (const key of FEATURE_ACTION_KEYS) {
       const p = featurePart(key)!;
       expect(isFeatureAction(key)).toBe(true);
