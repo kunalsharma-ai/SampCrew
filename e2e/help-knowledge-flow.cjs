@@ -53,7 +53,10 @@ async function signIn(b, email, viewport = { width: 1440, height: 900 }) {
     await p.click('button[type=submit]');
     const r = await Promise.race([
       p.waitForURL((u) => u.pathname === '/', { timeout: 15000 }).then(() => 'in'),
-      p.locator('text=Too many requests').waitFor({ timeout: 15000 }).then(() => 'limited'),
+      p
+        .locator('text=Too many requests')
+        .waitFor({ timeout: 15000 })
+        .then(() => 'limited'),
     ]);
     if (r === 'in') return p;
     if (attempt >= 4) throw new Error(`sign-in for ${email} stayed rate limited`);
@@ -79,7 +82,8 @@ async function run(b, adminEmail, adminPassword, stamp, company) {
     const emp = (current = await signIn(b, 'operator2@demo.crew.local'));
     await emp.goto(`${BASE}/help`);
     await emp.getByTestId('help-hero').getByText('How Can We Help You Today?').waitFor();
-    for (const id of ['card-getting-started', 'quick-guides', 'quick-faqs', 'card-troubleshooting', 'card-videos', 'card-whats-new', 'quick-raise', 'card-my-requests']) await emp.getByTestId(id).waitFor();
+    for (const id of ['card-getting-started', 'quick-guides', 'quick-faqs', 'card-troubleshooting', 'card-videos', 'card-whats-new', 'quick-raise', 'card-my-requests'])
+      await emp.getByTestId(id).waitFor();
     for (const id of ['help-faqs', 'help-recently-updated', 'help-categories', 'help-still-need']) await emp.getByTestId(id).waitFor();
     await emp.getByTestId('help-still-need').getByText('Need More Help?').waitFor();
     await shot(emp, '01-help-landing', true);
@@ -244,8 +248,17 @@ async function run(b, adminEmail, adminPassword, stamp, company) {
   const adminPassword = `E2e-Know-${stamp}!`;
   const now = new Date();
   await db.collection('platform_admins').insertOne({
-    _id: require('node:crypto').randomUUID(), email: adminEmail, full_name: 'Rahul Console', password_hash: await hashPassword(adminPassword), role: 'super_admin',
-    status: 'active', mfa_enabled: false, must_change_password: false, failed_login_count: 0, created_at: now, updated_at: now,
+    _id: require('node:crypto').randomUUID(),
+    email: adminEmail,
+    full_name: 'Rahul Console',
+    password_hash: await hashPassword(adminPassword),
+    role: 'super_admin',
+    status: 'active',
+    mfa_enabled: false,
+    must_change_password: false,
+    failed_login_count: 0,
+    created_at: now,
+    updated_at: now,
   });
   try {
     await run(b, adminEmail, adminPassword, stamp, tenant.name);
