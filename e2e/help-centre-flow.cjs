@@ -10,7 +10,7 @@
  * 2. They raise a query (category, subject, description, page, an attachment, contact details from the account) and
  *    get a ticket ID.
  * 3. The HR Workspace gets it in the Queries inbox, assigns it to themselves, adds an internal note and replies
- *    (Awaiting User Response).
+ *    (Waiting for Information).
  * 4. The employee sees the reply (not the note), replies back (In Progress); HR resolves it; the employee rates it,
  *    reopens it and closes it.
  * 5. The Super Workspace sees Super Workspace content and raises a billing query, which goes to SampCrew Support.
@@ -184,7 +184,7 @@ async function run(b, adminEmail, adminPassword, stamp) {
     await hr.getByTestId('query-message').filter({ hasText: answer }).waitFor();
     await hr.locator('[data-testid=query-detail][data-status=awaiting_user]').waitFor();
     await shot(hr, '06-hr-answer-query');
-    ok('HR Workspace sees it in the inbox, opens the attachment, assigns it, adds a note and replies (Awaiting User Response)');
+    ok('HR Workspace sees it in the inbox, opens the attachment, assigns it, adds a note and replies (Waiting for Information)');
 
     // 4. The employee sees the reply (not the note) and replies back.
     current = emp;

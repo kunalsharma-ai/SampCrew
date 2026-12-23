@@ -349,7 +349,8 @@ export class PlatformHelpController {
   @Doc({ summary: 'The help centre for Console Admins' })
   async home() {
     const home = await this.content.consoleHome();
-    return { ...home, queries: { raise: false, open: 0, inbox: true, waiting: (await this.queries.consoleWaiting()).waiting } };
+    const notices = await this.notices.consoleNotices();
+    return { ...home, notices, manage: { content: false, publish: null }, queries: { raise: false, open: 0, inbox: true, waiting: (await this.queries.consoleWaiting()).waiting } };
   }
 
   @PlatformRealm()

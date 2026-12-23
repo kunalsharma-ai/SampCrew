@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import Link from '@/components/app-link';
 import { usePathname, useRouter } from 'next/navigation';
-import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, useTransition } from 'react';
+import { Suspense, createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, useTransition } from 'react';
 import { applyAppearance } from '@/lib/appearance-client';
 import { photoUrl } from '@/lib/photo';
 import { WEB_HELP } from '@/lib/help-content';
@@ -28,6 +28,9 @@ import type { Me, Notification } from '@/lib/types';
 import { paletteSearchAction, recordSessionLocationAction, resetAppearanceAction, saveAppearanceAction, saveFavouritesAction, syncAppearanceCookieAction } from './experience-actions';
 import { SamConnect } from '@/components/sam-connect';
 import { FirstLoginTour } from './first-login-tour';
+import { ModuleHelp } from './module-help';
+import { NoticeBanner } from './notice-banner';
+import { WalkthroughRunner } from './walkthrough-runner';
 import { ThemePanel } from './theme-panel';
 import { logoutAction, switchTenantAction } from './shell-actions';
 import { markCategoryReadAction } from './notifications/actions';
@@ -307,8 +310,10 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
   void homeView;
   const sidebar = (rail: boolean) => <Sidebar me={me} nav={nav} views={null} counts={counts} unread={unreadByHref} rail={rail} pathname={pathname} allHrefs={allHrefs} onCollapse={() => void update({ sidebar: rail ? 'expanded' : 'collapsed' })} />;
 
+  // Help & Support reaches this person (plan, Console and workspace switches): module help, walkthroughs and notices follow it.
+  const helpOn = allItems.some((i) => i.href === '/help');
   return (
-    <HelpProvider content={WEB_HELP} pathname={pathname}>
+    <HelpProvider content={WEB_HELP} pathname={pathname} pageExtra={helpOn ? <ModuleHelp /> : undefined}>
     <ExperienceContext.Provider value={experience}>
       {hiddenActions && <style>{`${hiddenActions}{display:none!important}`}</style>}
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:shadow-pop">Skip to content</a>
@@ -363,12 +368,14 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
               onReturn={() => { const back = modes.find((m) => m.context === currentMode.context && !m.myDay); if (back) ws.switchTo(back); }} />
           )}
           <ModeSweep sweep={ws.sweep} />
+          {helpOn && <NoticeBanner />}
           <main id="main" data-tour="home" className={cn('crew-main mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-8 sm:py-8')}><div key={pathname} className="crew-page"><PagePending>{inSuper && isSuperPersonalPage(pathname) ? <SuperAdminOnly canSwitch={modes.some((m) => m.context === 'hr')} /> : closedTab(me, pathname) ? <MenuClosed employee={!isAdminLevel(me)} /> : <FeatureGate me={me} pathname={pathname}>{children}</FeatureGate>}</PagePending></div></main>
         </div>
         {/* The bottom-right corner is SampConnect, the only place to communicate (23 December 2026). */}
         {samConnect?.on && <SamConnect status={samConnect} />}
         <ThemePanel open={themesOpen} onClose={() => setThemesOpen(false)} appearance={appearance} update={update} />
         {prefs && <FirstLoginTour experience={prefs.experience} canSwitch={views.length > 1} />}
+        {helpOn && <Suspense fallback={null}><WalkthroughRunner firstTourDone={!prefs || Boolean(prefs.experience.tour.endedAt)} /></Suspense>}
         <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} nav={nav} me={me} quick={quick} workflows={workflows} />
       </div>
     </ExperienceContext.Provider>

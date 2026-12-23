@@ -99,7 +99,7 @@ export const WEB_HELP: HelpContent = {
   pages: {
     '/help': {
       title: 'Help & Support',
-      what: 'Guides, FAQs, tutorials and quick starts for the features you can use, plus Raise a Query.',
+      what: 'Guides, FAQs, tutorials and quick starts for the features you can use, plus Submit a Question.',
       how: 'Search by feature, question or error message, open a category, or use the quick buttons. Articles you open appear under Recently viewed.',
       where: 'What you see depends on your level (Super, HR or Employee Workspace), your company\'s features and your permissions.',
     },
@@ -119,12 +119,12 @@ export const WEB_HELP: HelpContent = {
       how: 'Use Go to this page or a step\'s Open to jump there, mark steps done (saved for you) and say whether it helped.',
     },
     '/help/queries': {
-      title: 'My queries',
-      what: 'The queries you raised, with their ticket IDs and statuses: Open, In Progress, Awaiting User Response, Resolved and Closed.',
+      title: 'My Support Requests',
+      what: 'The queries you raised, with their ticket IDs and statuses: Submitted, Under Review, In Progress, Waiting for Information, Resolved and Closed. Open one to continue the conversation in SampConnect.',
       how: 'Open one to read replies and answer. You are notified of every reply.',
     },
     '/help/queries/new': {
-      title: 'Raise a Query',
+      title: 'Submit a Question',
       what: 'Ask for help: choose a category (or Other), add a subject, a description, the page and any screenshots.',
       how: 'Submit to get a ticket ID. Your contact details come from your account.',
       where: 'It goes to your HR Workspace; an HR Workspace\'s goes to the Super Workspace; a Super Workspace\'s goes to SampCrew Support.',
@@ -142,7 +142,7 @@ export const WEB_HELP: HelpContent = {
     '/help/inbox/[id]': {
       title: 'Answer a query',
       what: 'One query you handle, with the conversation and internal notes only handlers see.',
-      how: 'Reply (it moves to Awaiting User Response), add a note, assign it, change the status or escalate it to the level above.',
+      how: 'Reply (it moves to Waiting for Information; once the conversation is in SampConnect, replies go there), add a note, assign it, change the status or escalate it to the level above.',
     },
     '/': {
       title: 'Home',

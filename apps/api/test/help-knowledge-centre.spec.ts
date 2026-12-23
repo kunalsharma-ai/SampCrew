@@ -297,7 +297,7 @@ describe('Help & Support knowledge centre', () => {
 
   describe('company help content (Super Workspace, under the Console\'s permission)', () => {
     let orgId: string;
-    const body = () => ({ categoryId, kind: 'faq', title: 'Where is the Pune canteen?', body: 'Ground floor, next to reception.', audiences: ['employee'], keywords: ['canteen'], action: 'submit' });
+    const body = () => ({ categoryId, kind: 'faq', title: 'Where is the Pune cafeteria?', body: 'Ground floor, next to reception.', audiences: ['employee'], keywords: ['cafeteria'], action: 'submit' });
 
     it('is refused until the Console Admin team switches it on; HR Workspace can never manage it', async () => {
       expect(ok(await as('owner').get('/help')).manage).toEqual({ content: false, publish: null });
@@ -312,16 +312,16 @@ describe('Help & Support knowledge centre', () => {
       const r = ok(await as('owner').post('/help/manage/articles').send(body()), 201);
       orgId = r.id;
       expect(r.status).toBe('pending_review');
-      expect((ok(await as('esha').get('/help/search?q=canteen')).items as unknown[]).length).toBe(0);
+      expect((ok(await as('esha').get('/help/search?q=cafeteria')).items as unknown[]).length).toBe(0);
       const queue = ok(await as('rahul').get('/platform/help/manage/reviews')) as unknown as { id: string; company: { name: string } }[];
       expect(queue.find((x) => x.id === orgId)?.company.name).toBe('Acme Works');
       expect((await as('rahul').post(`/platform/help/manage/reviews/${orgId}`).send({ approve: false })).status).toBe(400);
       ok(await as('rahul').post(`/platform/help/manage/reviews/${orgId}`).send({ approve: true, note: 'Looks good' }));
-      const results = ok(await as('esha').get('/help/search?q=canteen')).items as { id: string; org: boolean }[];
+      const results = ok(await as('esha').get('/help/search?q=cafeteria')).items as { id: string; org: boolean }[];
       expect(results.find((x) => x.id === orgId)?.org).toBe(true);
       const art = results.find((x) => x.id === orgId)!;
       expect(art).toBeTruthy();
-      expect((ok(await as('otto').get('/help/search?q=canteen')).items as unknown[]).length).toBe(0);
+      expect((ok(await as('otto').get('/help/search?q=cafeteria')).items as unknown[]).length).toBe(0);
       const n = await pool.platform((tx) => tx.collection('notifications').findOne({ membership_id: m.owner.membershipId, kind: 'help.article_approved' }));
       expect(n).toBeTruthy();
     });

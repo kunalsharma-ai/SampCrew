@@ -77,3 +77,15 @@ export async function apiDownload(path: string) {
 export function apiRaw(path: string) {
   return fetch(`${API_URL}${path}`, { cache: 'no-store' });
 }
+
+/** A multipart upload (help article pictures) with the signed-in admin's console token. */
+export async function apiForm<T = unknown>(path: string, form: FormData): Promise<T> {
+  const token = await accessToken();
+  const res = await fetch(`${API_URL}/api/v1${path}`, { method: 'POST', headers: { 'x-crew-client': 'console', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: form, cache: 'no-store' });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const e = (json as { error?: { code: string; message: string; details?: unknown } }).error;
+    throw new ApiError(res.status, e?.code ?? 'error', e?.message ?? `Upload failed (${res.status})`, e?.details, Boolean(token));
+  }
+  return json as T;
+}

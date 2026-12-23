@@ -35,7 +35,7 @@ export const CONSOLE_HELP: HelpContent = {
     '/help-queries/[id]': {
       title: 'Help query',
       what: 'One query: what was asked, the conversation and who it is assigned to.',
-      how: 'Reply (the person is notified and it moves to Awaiting User Response), add an internal note, assign it to an admin or change its status.',
+      how: 'Reply (the person is notified and it moves to Waiting for Information; once the conversation is in SampConnect, replies go there), add an internal note, assign it to an admin or change its status.',
     },
     '/help-content': {
       title: 'Help content',

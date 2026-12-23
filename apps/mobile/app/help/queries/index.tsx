@@ -11,11 +11,11 @@ export default function MyQueriesScreen() {
   return (
     <Screen onRefresh={reload} refreshing={loading && !!data}>
       {error && <Notice tone="danger">{error}</Notice>}
-      <Button title="Raise a Query" onPress={() => router.push('/help/ask')} testID="queries-raise" />
+      <Button title="Submit a Question" onPress={() => router.push('/help/ask')} testID="queries-raise" />
       <Card testID="query-rows">
         {data?.items.map((q) => (
           <ListItem key={q.id} title={`${q.ticketId} · ${q.subject}`} subtitle={`${q.statusLabel}${q.unread ? ' · New reply' : ''} · ${fmt.date(q.lastMessageAt)}`}
-            right={<Badge tone={q.status === 'resolved' ? 'ok' : q.status === 'awaiting_user' ? 'warn' : q.status === 'closed' ? 'neutral' : 'info'}>{HELP_QUERY_STATUS_LABEL[q.status].split(' ')[0]!}</Badge>}
+            right={<Badge tone={q.status === 'resolved' ? 'ok' : q.status === 'awaiting_user' ? 'warn' : q.status === 'closed' ? 'neutral' : 'info'}>{HELP_QUERY_STATUS_LABEL[q.status]}</Badge>}
             onPress={() => router.push(`/help/queries/${q.id}`)} testID="query-row" />
         ))}
         {data && !data.items.length && <Empty>You have not raised any queries.</Empty>}

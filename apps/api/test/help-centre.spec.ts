@@ -418,7 +418,7 @@ describe('help centre', () => {
       const q = ok(await as('esha').post('/help/queries').send({ categoryKey: 'other', subject: 'No reopen', description: 'Resolved queries cannot be reopened now.' }), 201);
       ok(await as('hari').put(`/help/inbox/${q.id}/status`).send({ status: 'resolved' }));
       expect((await as('esha').put(`/help/queries/${q.id}/status`).send({ status: 'open' })).status).toBe(409);
-      ok(await api(app, tok.rahul).put('/platform/help/manage/settings').send({ attachments: true, reopenDays: 14, escalation: true, welcome: 'Search guides, FAQs and tutorials, or raise a query and we will get back to you.' }));
+      ok(await api(app, tok.rahul).put('/platform/help/manage/settings').send({ attachments: true, reopenDays: 14, escalation: true, welcome: 'Explore guides, find answers, resolve common issues, and learn how to make the most of SampCrew.' }));
       const ins = ok(await api(app, tok.rahul).get('/platform/help/manage/insights'));
       expect(ins.queries.total).toBeGreaterThanOrEqual(7);
     });
