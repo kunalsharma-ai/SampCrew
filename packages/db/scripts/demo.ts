@@ -370,7 +370,15 @@ async function seedCoreHr(
   const nextMonday = (() => {
     const d = new Date(`${today}T00:00:00Z`);
     d.setUTCDate(d.getUTCDate() + ((8 - d.getUTCDay()) % 7 || 7) + 7);
-    return isoDay(d);
+    if (d.getUTCFullYear() === year) return isoDay(d);
+    // Late December: the Monday after next is in the next year (no balance there), so the request takes the third last
+    // working day of this year instead (the e2e flows that apply leave in late December take the last two), or today.
+    const end = new Date(Date.UTC(year, 11, 31));
+    for (let left = 2; ; end.setUTCDate(end.getUTCDate() - 1)) {
+      if ([0, 6].includes(end.getUTCDay())) continue;
+      if (left-- === 0) break;
+    }
+    return isoDay(end) > today ? isoDay(end) : today;
   })();
   const arjun = employeeByEmail.get('operator1@demo.crew.local')!;
   const arjunM = c.membershipByEmail.get('operator1@demo.crew.local')!;
