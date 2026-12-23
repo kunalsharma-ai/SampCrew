@@ -2,7 +2,7 @@
 import { designedCard, HOME_COUNT_CARDS, type DashboardDesign, type HomeCountCard, type HomeSection, type WorkforceHome, type WorkforceTrend } from '@crew/contracts';
 import { Badge, Card, CardHeader, cn } from '@crew/ui';
 import {
-  AlarmClock, CalendarClock, CircleDot, Home as HomeIcon, MessagesSquare, Plane, TriangleAlert, UserCheck, UserPlus, Users, UserX,
+  AlarmClock, CalendarClock, CircleDot, Home as HomeIcon, Megaphone, Plane, TriangleAlert, UserCheck, UserPlus, Users, UserX,
 } from 'lucide-react';
 import Link from '@/components/app-link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -252,16 +252,16 @@ export function LearningSummary({ l, title = 'Learning & development' }: { l: No
   );
 }
 
-export function CommunicationCard({ c, title = 'Communication' }: { c: { unreadChats: number; awaitingHr?: number | null; announcements: { id: string; title: string; publishedAt: string | null; priority: string }[] }; title?: string }) {
+/** Announcements and, for HR, help requests waiting for an answer (chat moved to Sam Connect on 23 December 2026). */
+export function CommunicationCard({ c, title = 'Announcements and help requests' }: { c: { awaitingHr?: number | null; announcements: { id: string; title: string; publishedAt: string | null; priority: string }[] }; title?: string }) {
   return (
     <Card data-testid="communication-card">
-      <CardHeader title={title} href="/communication" linkAs={Link} description="Messages, questions for HR and the latest announcements." action={<Link className="text-xs font-medium text-accent hover:underline" href="/communication">Open</Link>} />
+      <CardHeader title={title} href="/announcements" linkAs={Link} description="The latest announcements, and questions from employees waiting for HR." action={<Link className="text-xs font-medium text-accent hover:underline" href="/announcements">Open</Link>} />
       <div className="grid grid-cols-1 gap-3 px-5 pb-5 text-[0.8125rem]">
-        <div className="grid grid-cols-2 gap-2 text-center">
-          <Link href="/communication" className="rounded-lg bg-bg-subtle p-2 hover:ring-1 hover:ring-accent"><div className="text-lg font-bold tabular">{c.unreadChats}</div><div className="text-[0.6875rem] text-fg-subtle">Unread messages</div></Link>
-          {c.awaitingHr !== undefined && c.awaitingHr !== null && <Link href="/communication" className="rounded-lg bg-bg-subtle p-2 hover:ring-1 hover:ring-accent"><div className="text-lg font-bold tabular">{c.awaitingHr}</div><div className="text-[0.6875rem] text-fg-subtle">Questions waiting for HR</div></Link>}
-        </div>
-        {c.announcements.length > 0 ? <ul className="grid grid-cols-1 gap-1">{c.announcements.map((a) => <li key={a.id} className="flex items-center gap-2"><MessagesSquare className="size-3.5 text-fg-subtle" aria-hidden /><Link href="/announcements" className="flex-1 truncate hover:underline">{a.title}</Link><span className="shrink-0 text-[0.6875rem] text-fg-subtle" suppressHydrationWarning>{relative(a.publishedAt)}</span></li>)}</ul> : <p className="text-fg-muted">No recent announcements.</p>}
+        {c.awaitingHr !== undefined && c.awaitingHr !== null && (
+          <Link href="/helpdesk/queue" className="flex items-center justify-between gap-2 rounded-lg bg-bg-subtle p-2 hover:ring-1 hover:ring-accent"><span className="text-[0.75rem] text-fg-subtle">Questions waiting for HR</span><span className="text-lg font-bold tabular">{c.awaitingHr}</span></Link>
+        )}
+        {c.announcements.length > 0 ? <ul className="grid grid-cols-1 gap-1">{c.announcements.map((a) => <li key={a.id} className="flex items-center gap-2"><Megaphone className="size-3.5 text-fg-subtle" aria-hidden /><Link href="/announcements" className="flex-1 truncate hover:underline">{a.title}</Link><span className="shrink-0 text-[0.6875rem] text-fg-subtle" suppressHydrationWarning>{relative(a.publishedAt)}</span></li>)}</ul> : <p className="text-fg-muted">No recent announcements.</p>}
       </div>
     </Card>
   );

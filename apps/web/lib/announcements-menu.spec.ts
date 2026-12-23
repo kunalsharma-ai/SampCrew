@@ -52,15 +52,15 @@ describe('Announcements in the Employee Workspace menu (issue #190)', () => {
     expect(hrefs(employee({ sections: EMPLOYEE_SECTION_KEYS.filter((k) => k !== 'announcements') }))).not.toContain('/announcements');
   });
 
-  it('other switched modules follow the same rule (Learning, Helpdesk chat)', () => {
+  it('other switched modules follow the same rule (Learning, Help requests)', () => {
     const me = employee({
       features: [...employee().features, 'learning', 'learning.mine', 'helpdesk', 'helpdesk.communication'],
       permissions: { ...employee().permissions, 'learning:read': 'own', 'helpdesk:use': 'own' },
     });
-    expect(hrefs(me)).toEqual(expect.arrayContaining(['/learning', '/communication']));
+    expect(hrefs(me)).toEqual(expect.arrayContaining(['/learning', '/helpdesk']));
     const { ['learning:read']: _l, ['helpdesk:use']: _h, ...rest } = me.permissions;
     expect(hrefs(employee({ features: me.features, permissions: rest }))).not.toEqual(expect.arrayContaining(['/learning']));
-    expect(hrefs(employee({ features: me.features, permissions: rest }))).not.toContain('/communication');
+    expect(hrefs(employee({ features: me.features, permissions: rest }))).not.toContain('/helpdesk');
     expect(hrefs(employee({ permissions: me.permissions }))).not.toContain('/learning');
   });
 });

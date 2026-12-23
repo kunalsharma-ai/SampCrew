@@ -1,6 +1,5 @@
 'use client';
 import type { MemberPreferences } from '@crew/contracts';
-import type { ConversationList } from '@/app/(app)/communication/types';
 
 /** Sends a background note from the shell (see app/shell-signal/route.ts). Never throws. */
 async function send<T>(body: Record<string, unknown>): Promise<T | null> {
@@ -20,11 +19,5 @@ export const signalActivity = () => send<null>({ kind: 'activity' });
 /** Adds a page to Recently viewed; answers with the new list. */
 export const signalVisit = (href: string, label: string) => send<{ recents: MemberPreferences['recents'] }>({ kind: 'visit', href, label });
 
-/** Chat messages reached this browser (the sender sees "delivered"). */
-export const signalDelivered = () => send<null>({ kind: 'delivered' });
-
 /** Unread notices per category and how many ask for action. */
 export const liveCounts = () => send<{ byCategory: Record<string, number>; actionNeeded: number }>({ kind: 'counts' });
-
-/** The corner chat's conversation list (read on every page and every minute, so it must not queue behind clicks). */
-export const chatList = () => send<ConversationList>({ kind: 'conversations' });

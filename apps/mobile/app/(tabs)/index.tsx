@@ -14,10 +14,10 @@ import { dayPunches, dayView } from '../../src/lib/punch';
 import { useSession } from '../../src/lib/session';
 import { usePunch } from '../../src/lib/use-punch';
 import { useDayView } from '../../src/ui/punch-card';
-import type { Announcement, AppraisalBrief, AttendanceRange, Balance, Conversation, EmployeeDocument, InboxItem, LearningAssignment, LeaveRequest, MyRewards, Notification, TaskCounts, TeamAttendance, Today } from '../../src/lib/types';
+import type { Announcement, AppraisalBrief, AttendanceRange, Balance, EmployeeDocument, InboxItem, LearningAssignment, LeaveRequest, MyRewards, Notification, TaskCounts, TeamAttendance, Today } from '../../src/lib/types';
 import { Avatar, Badge, Button, Card, CardTitle, DemoBanner, Empty, fmt, ListItem, Meter, Notice, QuickActions, Screen, Text, Tile, TileGrid, useLoad, useReloadOnFocus, useTheme } from '../../src/ui';
 import { alpha } from '../../src/lib/theme';
-import { CountBadge, IconRow, MODULE_TONE, Section, SkeletonCard } from '../../src/ui/kit';
+import { IconRow, MODULE_TONE, Section, SkeletonCard } from '../../src/ui/kit';
 
 /** The part of the day it is where the person is, for the greeting. */
 function partOfDay(timeZone: string | undefined): string {
@@ -60,7 +60,7 @@ export default function Home() {
   const { data, error, loading, reload } = useLoad(async () => {
     const safe = <T,>(p: Promise<T>) => p.catch(() => null);
     // One request per source, all at once; identical requests from other screens share the same answer.
-    const [today, inbox, notes, news, balances, requests, taskCounts, appraisals, rewards, chats, learning, team, monthDays, docs, greetings] = await Promise.all([
+    const [today, inbox, notes, news, balances, requests, taskCounts, appraisals, rewards, learning, team, monthDays, docs, greetings] = await Promise.all([
       on('attendance.today') ? safe(api.get<Today>('/attendance/today')) : null,
       on('approvals.pending') ? safe(api.get<InboxItem[]>('/approvals/inbox')) : null,
       on('notifications.unread') ? safe(api.get<{ unread: number; items: Notification[] }>('/notifications?limit=5')) : null,
@@ -70,7 +70,6 @@ export default function Home() {
       on('tasks.pending') && isEmployee ? safe(api.get<TaskCounts>('/tasks/counts')) : null,
       on('tasks.pending') && isEmployee && has('appraisal') ? safe(api.get<AppraisalBrief[]>('/appraisals/mine')) : null,
       on('tasks.pending') && isEmployee && has('attendance') ? safe(api.get<MyRewards>('/workspace/rewards?history=0')) : null,
-      on('chat.recent') ? safe(api.get<{ items: Conversation[] }>('/communication/conversations')) : null,
       on('learning.assigned') ? safe(api.get<LearningAssignment[]>('/learning/assignments?view=mine')) : null,
       on('attendance.team') ? safe(api.get<TeamAttendance>(`/attendance/team?date=${ymd(tz)}`)) : null,
       on('attendance.summary') && isEmployee ? safe(api.get<AttendanceRange>(`/attendance/days?from=${month}-01&to=${ymd(tz)}`)) : null,
@@ -78,7 +77,7 @@ export default function Home() {
       // Holiday calendar (1 December 2026): the festive greeting on a holiday or weekend, and the day before.
       safe(api.get<HolidayGreetings>('/holiday-calendar/greetings')),
     ]);
-    return { today, inbox, notes, news, balances, requests, taskCounts, appraisals, rewards, chats, learning, team, monthDays, docs, greetings };
+    return { today, inbox, notes, news, balances, requests, taskCounts, appraisals, rewards, learning, team, monthDays, docs, greetings };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api, widgets.join(','), isEmployee, has, tz, month]);
   useReloadOnFocus(() => {
@@ -178,16 +177,6 @@ export default function Home() {
             ))}
           </Card>
         ) : null;
-      case 'chat.recent':
-        return data.chats && (
-          <Card key={k} testID="home-chats">
-            <CardTitle right={badges.chat ? <CountBadge n={badges.chat} /> : undefined} color={dsg(k).color}>{dsg(k).label ?? 'Recent messages'}</CardTitle>
-            {data.chats.items.length === 0 && <Empty>No conversations yet.</Empty>}
-            {data.chats.items.slice(0, 3).map((c) => (
-              <IconRow key={c.id} icon={c.kind === 'direct' ? 'person' : 'people'} tone="blue" title={c.title} subtitle={c.lastMessage ? `${c.lastMessage.body || 'Attachment'} · ${fmt.dateTime(c.lastMessage.at)}` : undefined} badge={c.muted ? 0 : c.unread} onPress={() => go(`/chat/${c.id}`)} />
-            ))}
-          </Card>
-        );
       case 'learning.assigned':
         return data.learning && openLearning.length > 0 && (
           <Card key={k} testID="home-learning">

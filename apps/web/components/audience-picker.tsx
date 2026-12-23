@@ -3,8 +3,8 @@ import type { AudienceInput } from '@crew/contracts';
 import { Badge, Checkbox, Input, cn } from '@crew/ui';
 import { Users, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { peopleAction, previewAudienceAction } from '@/app/(app)/communication/actions';
-import type { Person } from '@/app/(app)/communication/types';
+import { peopleAction, previewAudienceAction } from '@/app/(app)/announcements/audience/actions';
+import type { Person } from '@/app/(app)/announcements/audience/types';
 
 export interface AudienceOptions {
   departments: { id: string; name: string }[];

@@ -1,7 +1,7 @@
 'use client';
 import { SAM_CONNECT_OPEN_EVENT, isSamConnectCall, isSamConnectUnread, type SamConnectStatusView } from '@crew/contracts';
 import { cn } from '@crew/ui';
-import { ExternalLink, Loader2, Maximize2, MessagesSquare, Minimize2, PhoneIncoming, RefreshCw, X } from 'lucide-react';
+import { ChevronDown, ExternalLink, Loader2, Maximize2, MessagesSquare, Minimize2, PhoneIncoming, RefreshCw, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { samConnectLaunchAction } from '@/app/(app)/sam-connect-actions';
@@ -11,20 +11,22 @@ const FRAME_ALLOW = 'camera; microphone; display-capture; autoplay; clipboard-re
 const SIZE_KEY = 'crew.samconnect.size';
 type Size = 'compact' | 'large';
 
-/** Opens the Sam Connect panel from anywhere in the portal (the old chat pages' "Open Sam Connect" buttons). */
+/** Opens the Sam Connect panel from anywhere in the portal (old Communication links arrive with ?samconnect=1). */
 export function openSamConnect() {
   window.dispatchEvent(new Event(SAM_CONNECT_OPEN_EVENT));
 }
 
 /**
- * Sam Connect in the top bar (23 December 2026, in place of SampCrew Chat): the whole SampConnect app, signed in as the
- * person, in a panel beside the page, or in its own tab with "Open full Sam Connect". There is no second sign-in: the
- * API gives a one-minute, one-use launch address for this person (never a password or a lasting token), and SampConnect
- * itself only allows SampCrew's address to show it (its frame-ancestors).
+ * Sam Connect, the only way to communicate in SampCrew since 23 December 2026: a floating launcher at the bottom right of
+ * every page that opens the whole SampConnect app, signed in as the person, in a panel above it, or in its own tab with
+ * "Open full Sam Connect". There is no second sign-in: the API gives a one-minute, one-use launch address for this
+ * person (never a password or a lasting token), and SampConnect itself only allows SampCrew's address to show it.
  *
- * The frame is loaded a few seconds after the page settles and stays loaded while the panel is closed, so the icon
- * shows SampConnect's unread count and an incoming call brings the panel up. SampCrew never sees a message: SampConnect
- * only posts the count and "a call is ringing" to this page, and only messages from SampConnect's address are read.
+ * Quiet until opened (Kunal, 23 December 2026): SampCrew shows no Sam Connect notifications. Sam Connect is not loaded
+ * in the background, so nothing from it (counts, sounds, pop-ups, rings) reaches SampCrew until the person opens it.
+ * Once open it behaves as Sam Connect does: Minimise keeps it running (calls go on; the launcher then shows its unread
+ * count and an incoming call), Close shuts it until it is opened again. SampCrew never sees a message: SampConnect only
+ * posts the count and "a call is ringing" to this page, and only messages from SampConnect's address are read.
  */
 export function SamConnect({ status }: { status: SamConnectStatusView }) {
   const [open, setOpen] = useState(false);
@@ -36,6 +38,7 @@ export function SamConnect({ status }: { status: SamConnectStatusView }) {
   const [ringing, setRinging] = useState<{ caller: string; media: 'audio' | 'video' } | null>(null);
   const busy = useRef(false);
   const origin = status.origin;
+  const running = Boolean(src);
 
   const setSize = (v: Size) => {
     setSizeState(v);
@@ -69,13 +72,7 @@ export function SamConnect({ status }: { status: SamConnectStatusView }) {
     }
   }, []);
 
-  // Load in the background once the page has settled, for the unread count and incoming calls.
-  useEffect(() => {
-    if (!status.ready || src) return;
-    const t = window.setTimeout(() => void load(), 4000);
-    return () => window.clearTimeout(t);
-  }, [status.ready, src, load]);
-  // Opened before it was loaded (or before the account was ready): load now.
+  // Sam Connect loads only when the person opens it.
   useEffect(() => {
     if (open && !src && !busy.current) void load();
   }, [open, src, load]);
@@ -105,6 +102,7 @@ export function SamConnect({ status }: { status: SamConnectStatusView }) {
 
   useEffect(() => {
     if (!open) return;
+    // Escape minimises (a call goes on); only Close shuts Sam Connect.
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !ringing && setOpen(false);
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -128,30 +126,73 @@ export function SamConnect({ status }: { status: SamConnectStatusView }) {
     }
   };
 
+  /** Shuts Sam Connect here: the frame goes, so nothing from it reaches SampCrew until it is opened again. */
+  const close = () => {
+    setOpen(false);
+    setSrc(null);
+    setUnread(0);
+    setRinging(null);
+    setError(null);
+  };
+
+  // Old Communication addresses arrive with ?samconnect=1 (middleware): open it, and tidy the address.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('samconnect') !== '1') return;
+    setOpen(true);
+    url.searchParams.delete('samconnect');
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+  }, []);
+
   // The panel is placed on the page itself: the top bar's glass effect would otherwise hold it inside the bar.
   const [host, setHost] = useState<HTMLElement | null>(null);
   useEffect(() => setHost(document.body), []);
 
   const count = unread > 99 ? '99+' : String(unread);
+  const label = ringing ? `Sam Connect, ${ringing.media === 'video' ? 'video' : 'voice'} call from ${ringing.caller}` : running && unread ? `Sam Connect, ${count} unread` : 'Open Sam Connect';
   const button = (
     <button
       type="button"
       onClick={() => setOpen((v) => !v)}
-      className={cn('relative rounded-md p-2 text-fg-muted hover:bg-bg-subtle hover:text-fg', open && 'bg-bg-subtle text-fg')}
-      aria-label={unread ? `Sam Connect, ${count} unread` : 'Sam Connect'}
+      className={cn(
+        'sc-fab group fixed bottom-4 right-4 z-30 flex items-center gap-3 rounded-full transition-[opacity,transform] duration-200 focus-visible:outline-none sm:bottom-5 sm:right-5',
+        'focus-visible:ring-4 focus-visible:ring-fuchsia-400/50 hover:-translate-y-0.5 active:translate-y-0',
+        ringing && 'sc-fab-ringing',
+        // On a phone the open panel takes the screen and has its own buttons, so the launcher steps aside.
+        open && 'max-sm:pointer-events-none max-sm:opacity-0',
+      )}
+      aria-label={label}
       aria-expanded={open}
       aria-controls="sam-connect-panel"
-      title="Sam Connect: chat, calls, meetings and more"
+      title={ringing ? label : 'Sam Connect: chat, calls and meetings'}
       data-testid="sam-connect-button"
+      data-running={running ? 'true' : 'false'}
     >
-      {ringing ? <PhoneIncoming className="size-4 text-success motion-safe:animate-pulse" /> : <MessagesSquare className="size-4" />}
-      {unread > 0 && (
-        <span aria-hidden className="absolute right-0.5 top-0.5 flex">
-          <span className="crew-badge relative flex min-w-4 items-center justify-center rounded-full px-1 text-[0.625rem] font-semibold leading-4 text-white" data-testid="sam-connect-unread">
+      {/* The name, on screens wide enough for it (never cut: fixed width, one line). */}
+      <span
+        aria-hidden
+        className="sc-fab-shine relative hidden h-11 w-[8.5rem] shrink-0 items-center overflow-hidden rounded-full border border-white/60 bg-surface/95 pl-4 pr-3 text-left shadow-[0_10px_30px_-10px_rgb(124_58_237/0.55)] backdrop-blur md:flex dark:border-white/10"
+        data-testid="sam-connect-name"
+      >
+        <span className="min-w-0">
+          <span className="block whitespace-nowrap bg-gradient-to-r from-violet-600 via-fuchsia-600 to-orange-500 bg-clip-text text-[0.875rem] font-bold leading-4 text-transparent dark:from-violet-300 dark:via-fuchsia-300 dark:to-orange-300">Sam Connect</span>
+          <span className="block whitespace-nowrap text-[0.625rem] font-medium leading-3 text-fg-muted">{ringing ? 'Incoming call' : open ? 'Click to minimise' : 'Chat · Calls · Meet'}</span>
+        </span>
+      </span>
+      {/* The orb: a turning colour ring, a breathing halo and the icon. */}
+      <span aria-hidden className="relative grid size-14 shrink-0 place-items-center">
+        <span className="sc-fab-halo absolute -inset-2 rounded-full" />
+        <span className="sc-fab-ring absolute inset-0 rounded-full p-[3px] shadow-[0_12px_28px_-8px_rgb(236_72_153/0.6)]" />
+        <span className="sc-fab-orb relative grid size-[3.1rem] place-items-center rounded-full text-white ring-2 ring-white/80 dark:ring-black/20">
+          {ringing ? <PhoneIncoming className="size-6" /> : open ? <ChevronDown className="size-6" /> : <MessagesSquare className="size-6" />}
+        </span>
+        {running && unread > 0 && (
+          <span className="absolute -right-1 -top-1 flex min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[0.6875rem] font-bold leading-5 text-white ring-2 ring-white dark:ring-black/40" data-testid="sam-connect-unread">
             {count}
           </span>
-        </span>
-      )}
+        )}
+        {running && !open && !unread && <span className="absolute bottom-0.5 right-0.5 size-3 rounded-full bg-emerald-500 ring-2 ring-white" title="Sam Connect is running" data-testid="sam-connect-live" />}
+      </span>
     </button>
   );
   const panel = (
@@ -164,7 +205,8 @@ export function SamConnect({ status }: { status: SamConnectStatusView }) {
       data-size={size}
       className={cn(
         'fixed z-50 flex flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-2xl transition-[opacity,transform] duration-150',
-        size === 'large' ? 'inset-2 sm:inset-x-6 sm:bottom-6 sm:top-16' : 'inset-2 sm:inset-auto sm:bottom-4 sm:right-4 sm:top-16 sm:w-[min(30rem,calc(100vw-2rem))]',
+        // Above the launcher, never over it; a phone gets the whole screen.
+        size === 'large' ? 'inset-2 sm:inset-x-6 sm:bottom-24 sm:top-16' : 'inset-2 sm:inset-auto sm:bottom-24 sm:right-5 sm:top-16 sm:w-[min(30rem,calc(100vw-2.5rem))]',
         open ? 'opacity-100' : 'pointer-events-none invisible translate-y-2 opacity-0',
       )}
     >
@@ -189,7 +231,10 @@ export function SamConnect({ status }: { status: SamConnectStatusView }) {
         >
           {size === 'large' ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
         </button>
-        <button type="button" onClick={() => setOpen(false)} className="rounded-md p-1.5 text-fg-muted hover:bg-bg-subtle hover:text-fg" aria-label="Close Sam Connect" data-testid="sam-connect-close">
+        <button type="button" onClick={() => setOpen(false)} className="rounded-md p-1.5 text-fg-muted hover:bg-bg-subtle hover:text-fg" aria-label="Minimise Sam Connect (keeps it running, calls go on)" title="Minimise (keeps it running, calls go on)" data-testid="sam-connect-minimise">
+          <ChevronDown className="size-4" />
+        </button>
+        <button type="button" onClick={close} className="rounded-md p-1.5 text-fg-muted hover:bg-bg-subtle hover:text-fg" aria-label="Close Sam Connect" title="Close Sam Connect (nothing from it shows in SampCrew until you open it again)" data-testid="sam-connect-close">
           <X className="size-4" />
         </button>
       </header>
@@ -214,7 +259,7 @@ export function SamConnect({ status }: { status: SamConnectStatusView }) {
               </>
             ) : (
               <>
-                <p>{error ?? status.reason ?? 'Sam Connect opens here.'}</p>
+                <p>{error ?? (status.ready ? 'Sam Connect opens here.' : status.reason) ?? 'Sam Connect opens here.'}</p>
                 <button
                   type="button"
                   onClick={() => void load()}
@@ -244,25 +289,5 @@ export function SamConnect({ status }: { status: SamConnectStatusView }) {
       {button}
       {host && createPortal(panel, host)}
     </>
-  );
-}
-
-/** On the old chat pages once a company has moved: the conversations stay to read, new ones start in Sam Connect. */
-export function ChatMovedBanner() {
-  return (
-    <div role="status" className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-accent/30 bg-accent-subtle px-4 py-3 text-sm" data-testid="chat-moved-banner">
-      <MessagesSquare className="size-4 shrink-0 text-accent" aria-hidden />
-      <p className="mr-auto min-w-0 flex-1">
-        <span className="font-semibold">Chat has moved to Sam Connect.</span> Your SampCrew Chat conversations stay here to read; new messages, calls and meetings happen in Sam Connect.
-      </p>
-      <button
-        type="button"
-        onClick={openSamConnect}
-        className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-accent-fg hover:opacity-90"
-        data-testid="chat-moved-open"
-      >
-        Open Sam Connect
-      </button>
-    </div>
   );
 }

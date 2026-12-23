@@ -21,10 +21,9 @@ export const dynamic = 'force-dynamic';
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const me = await loadSession<Me>('/me');
   const handlesHelpdesk = Boolean(me.permissions['helpdesk:manage']) && me.features.includes('helpdesk');
-  const chatsOn = me.features.includes('helpdesk') && Boolean(me.permissions['helpdesk:use']);
   const newsOn = me.features.includes('announcements.read') && Boolean(me.permissions['announcements:read']);
   // Everything the shell needs is fetched together, so each page waits for one round of requests.
-  const [notifications, prefs, inbox, cookieAppearance, helpdesk, notificationPrefs, taskCounts, chats, news, noticeSummary, requestSummary, roleTags, samConnect] = await Promise.all([
+  const [notifications, prefs, inbox, cookieAppearance, helpdesk, notificationPrefs, taskCounts, news, noticeSummary, requestSummary, roleTags, samConnect] = await Promise.all([
     loadOptional<Notifications & { items: NotificationView[] }>('/notifications?limit=15'),
     loadOptional<MemberPreferences>('/me/preferences'),
     loadOptional<unknown[]>('/approvals/inbox'),
@@ -32,13 +31,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     handlesHelpdesk ? loadOptional<{ queue: { awaitingHr: number } | null }>('/helpdesk/summary') : Promise.resolve(null),
     loadOptional<NotificationPreferences>('/notifications/preferences'),
     loadOptional<TaskCounts>('/tasks/counts'),
-    chatsOn ? loadOptional<{ unread: number }>('/communication/unread') : Promise.resolve(null),
     newsOn ? loadOptional<{ total: number }>('/announcements/unread') : Promise.resolve(null),
     loadOptional<{ categories: { category: string; unread: number }[]; actionNeeded?: number }>('/notifications/summary'),
     loadOptional<{ pending: number; changesRequested: number; toDecide: number }>('/requests/summary'),
     // Leadership tags for every name on every page, from the one central list.
     loadOptional<RoleTagDirectory>('/org-hierarchy/role-tags'),
-    // Sam Connect in place of SampCrew Chat (23 December 2026): the top bar icon, and whether chat is read-only now.
+    // Sam Connect, the only way to communicate (23 December 2026): the launcher at the bottom right.
     loadOptional<SamConnectStatusView>('/sam-connect/status'),
   ]);
   // Unread notices per category: the menu marks the matching module (Leave, Attendance, Learning ...) with them.
@@ -46,10 +44,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const counts: Record<string, number> = {};
   if (inbox?.length) counts['/approvals'] = inbox.length;
   // Questions from employees that HR still has to answer, on the HR helpdesk menu item.
-  if (helpdesk?.queue?.awaitingHr) counts['/helpdesk/queue'] = helpdesk.queue.awaitingHr;
-  // Unread chat messages, and for HR the help requests waiting for an answer, on the Communication menu item.
-  const comm = (chats?.unread ?? 0) + (helpdesk?.queue?.awaitingHr ?? 0);
-  if (comm) counts['/communication'] = comm;
+  if (helpdesk?.queue?.awaitingHr) counts['/helpdesk/queue'] = counts['/helpdesk'] = helpdesk.queue.awaitingHr;
   // Announcements not read yet, or waiting for an acknowledgement.
   if (news?.total) counts['/announcements'] = news.total;
   // Open HR and manager tasks, plus work others sent me to check.

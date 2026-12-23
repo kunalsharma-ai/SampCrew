@@ -345,3 +345,26 @@
   .ln-card:hover, .ln-card:hover .ln-thumb img, .ln-card:hover .ln-thumb > div { transform: none; }
   .ln-confetti { display: none; }
 }
+
+/* Sam Connect launcher (23 December 2026): the floating button at the bottom right of every page. A slowly turning
+   colour ring, a soft breathing halo and a gentle bob, all transforms and opacity; still under prefers-reduced-motion.
+   Space is kept for it, so nothing at the bottom of a page (sticky save bars, the last card) sits under it. */
+.sc-fab { --sc-a: #7c3aed; --sc-b: #ec4899; --sc-c: #06b6d4; }
+.sc-fab-orb { background: linear-gradient(135deg, var(--sc-a), var(--sc-b) 55%, #f97316); animation: sc-bob 3.2s ease-in-out infinite; }
+.sc-fab-ring { background: conic-gradient(from 0deg, var(--sc-a), var(--sc-b), #f97316, var(--sc-c), var(--sc-a)); animation: sc-spin 4s linear infinite; }
+.sc-fab-halo { background: radial-gradient(closest-side, color-mix(in srgb, var(--sc-b) 55%, transparent), transparent); animation: sc-breathe 2.6s ease-in-out infinite; }
+.sc-fab-shine::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.45) 50%, transparent 70%); transform: translateX(-130%); animation: sc-shine 5s ease-in-out infinite 1.2s; }
+.sc-fab-ringing .sc-fab-orb { background: linear-gradient(135deg, #16a34a, #22c55e); animation: sc-shake 1s ease-in-out infinite; }
+.sc-fab-ringing .sc-fab-halo { background: radial-gradient(closest-side, rgb(34 197 94 / 0.6), transparent); animation-duration: 1s; }
+@keyframes sc-spin { to { transform: rotate(360deg); } }
+@keyframes sc-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes sc-breathe { 0%, 100% { transform: scale(0.85); opacity: 0.55; } 50% { transform: scale(1.25); opacity: 0.95; } }
+@keyframes sc-shine { 0%, 60% { transform: translateX(-130%); } 100% { transform: translateX(130%); } }
+@keyframes sc-shake { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(-12deg); } 30% { transform: rotate(10deg); } 45% { transform: rotate(-8deg); } 60% { transform: rotate(6deg); } }
+@media (prefers-reduced-motion: reduce) { .sc-fab-orb, .sc-fab-ring, .sc-fab-halo, .sc-fab-shine::after { animation: none !important; } }
+/* Room for the launcher: below the last thing on the page, and beside sticky bars at the bottom of a page. */
+.sc-room .crew-main { padding-bottom: 6.5rem; }
+.sc-room .crew-main .sticky[class*='bottom-'] { margin-right: 4.75rem; }
+@media (min-width: 768px) { .sc-room .crew-main .sticky[class*='bottom-'] { margin-right: 13.5rem; } }
+/* The "still there?" notice takes the bottom of the screen for a moment: the launcher steps aside. */
+body:has([data-testid='idle-warning']) .sc-fab { opacity: 0; pointer-events: none; }

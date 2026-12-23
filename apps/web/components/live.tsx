@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { armAudioUnlock, claimNotice, playNotificationSound } from '@/lib/notification-sound';
 import { markNotificationReadAction, notificationPreferencesAction } from '@/app/(app)/shell-actions';
-import { liveCounts, signalDelivered } from '@/lib/shell-signal';
+import { liveCounts } from '@/lib/shell-signal';
 
 type Handler = (data: any) => void; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -32,10 +32,6 @@ interface Live {
   /** Listen to one live event type (chat.message, chat.read, approvals.changed ...). Returns an unsubscribe. */
   on: (type: string, fn: Handler) => () => void;
 }
-
-/** Set by the chat in the corner while it is shown: chat messages then pop up there, not as a second notice. */
-let chatWidgetOn = false;
-export function setChatWidgetOn(on: boolean) { chatWidgetOn = on; }
 
 const LiveContext = createContext<Live | null>(null);
 
@@ -200,14 +196,11 @@ export function LiveProvider({ initial, byCategory: initialByCategory, actionNee
     let fallback: ReturnType<typeof setInterval> | null = null;
     let retry: ReturnType<typeof setTimeout> | null = null;
     let failures = 0;
-    let lastDelivered = 0;
     let closed = false;
     let accessTimer: ReturnType<typeof setTimeout> | null = null;
     const connect = () => {
       es = new EventSource('/live');
       es.addEventListener('ready', () => {
-        // Messages that arrived while this browser was away are delivered now.
-        void signalDelivered();
         // Back after a break in the stream: access may have changed meanwhile, so show what is true now.
         if (failures > 0) router.refresh();
         failures = 0;
@@ -235,9 +228,7 @@ export function LiveProvider({ initial, byCategory: initialByCategory, actionNee
         if (!silent && p && shouldPlaySound(p.sound, d.notification.priority, d.notification.category, p)) {
           void claimNotice(d.notification.id, d.folded).then((mine) => mine && playNotificationSound(d.notification.priority, p.sound.volume, { queueIfLocked: true }));
         }
-        // A chat message shows on the chat button in the corner instead (its own notice), not twice.
-        const chatOwned = chatWidgetOn && d.notification.link?.startsWith('/communication/chat');
-        if (!quiet && !chatOwned && (!p || p.toasts)) {
+        if (!quiet && (!p || p.toasts)) {
           setToasts((cur) => [{ id: `${d.notification.id}:${Date.now()}`, n: d.notification }, ...cur.filter((x) => x.n.id !== d.notification.id)].slice(0, 3));
         }
         if (!quiet) desktopNotice(p, d.notification, openRef.current);
@@ -273,11 +264,6 @@ export function LiveProvider({ initial, byCategory: initialByCategory, actionNee
               setUnread((u) => Math.max(0, u - d.ids.length));
             }
             refreshCounts();
-          }
-          // A chat message reached this browser: tell the sender it was delivered (at most every few seconds).
-          if (type === 'chat.message' && Date.now() - lastDelivered > 3000) {
-            lastDelivered = Date.now();
-            void signalDelivered();
           }
           emit(type, d);
         });

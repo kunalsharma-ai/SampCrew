@@ -102,10 +102,8 @@ const alertText = (p, re) => p.getByText(re).first().waitFor();
 
     // 2. The operator asks a question and is shown the article first.
     neha = current = await signIn(b, 'operator2@demo.crew.local');
-    // Ask HR now lives under Communication, as Help requests.
-    await neha.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^SampCrew Chat/ }).click();
-    await neha.waitForURL(/\/communication\/chat/);
-    await neha.getByRole('navigation', { name: 'Communication' }).getByRole('link', { name: 'Help requests' }).click();
+    // Ask HR is Help requests in the menu (its own item since the Communication section was removed, 23 December 2026).
+    await neha.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Help requests/ }).click();
     await neha.waitForURL(/\/helpdesk$/);
     await neha.getByLabel('What is it about?').selectOption({ label: 'Pay and payslips' });
     const subject = `Payslip deductions question ${stamp}`;

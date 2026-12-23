@@ -122,7 +122,7 @@ const SETTINGS: NavItem = {
 export const NAV: NavGroup[] = [
   {
     // The main menu (28 November 2026, Kunal's spec): Dashboard, Attendance, Requests, Leave Management,
-    // My Approvals, Employees, Reports, SampCrew Chat and Settings. My Day is not in the menu: it is a mode
+    // My Approvals, Employees, Reports, Help requests and Settings. My Day is not in the menu: it is a mode
     // of the Super and HR Workspaces, switched in the header. Each entry shows only to the people whose level and
     // permissions allow it.
     label: 'Main',
@@ -165,8 +165,9 @@ export const NAV: NavGroup[] = [
           { href: '/insights/attrition', label: 'Attrition risk', icon: 'trending-down', permission: 'insights:attrition', feature: 'workforce_analytics' },
         ],
       },
-      // SampCrew Chat (Communication): chat, emails from HR and help requests (Ask HR cases, the queue for HR).
-      { href: '/communication', label: 'SampCrew Chat', icon: 'messages-square', permission: 'helpdesk:use', feature: 'helpdesk', keywords: 'communication chat messages' },
+      // Help requests (Ask HR cases; HR answers them in the queue). SampCrew Chat and HR emails were removed on
+      // 23 December 2026: all communication is in Sam Connect, the launcher at the bottom right of every page.
+      { href: '/helpdesk', label: 'Help requests', icon: 'life-buoy', permission: 'helpdesk:use', feature: 'helpdesk', keywords: 'help requests ask hr question case ticket helpdesk' },
       SETTINGS,
     ],
   },

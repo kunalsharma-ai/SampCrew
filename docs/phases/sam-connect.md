@@ -21,7 +21,7 @@ SampCrew API worker (every 5 s; all companies compared every 10 min)
 SampConnect: organization + one account per login (an existing account with that email in the
              organization is linked, never duplicated; never linked across organizations by email)
 
-Signed-in person clicks the Sam Connect icon
+Signed-in person clicks the Sam Connect button (bottom right of every page)
   Web Portal ──POST /sam-connect/launch──▶ SampCrew API ──POST /v1/integration/launch──▶ SampConnect
   ◀── https://connect…/launch#code=…  (one use, 60 s, in the fragment: never in a server log)
   iframe / new tab exchanges the code for a SampConnect session ("SampCrew (inside the app)")
@@ -38,10 +38,46 @@ Signed-in person clicks the Sam Connect icon
   phone app or their own sign-ins).
 - **Failures**: kept per company (back-off 30 s up to 1 h) and per person (60 s up to 6 h), retried on their own,
   every call written to the history. A changed launch key (renewed in SampConnect) is asked for again automatically.
-- **SampCrew Chat**: once a company's accounts are ready, the chat widget goes, the menu tab is called Communication,
-  chat pages show "Chat has moved to Sam Connect" with Open Sam Connect, and the API refuses new conversations,
-  messages, edits and reactions (`409 chat_moved`). Old conversations stay to read. Nothing is deleted. Emails from
-  HR, groups and help requests are unchanged.
+- **SampCrew's own Communication section is removed** (Kunal, 23 December 2026: "communication should be done via
+  Sam Connect only"). See the next section.
+
+## Communication section removed (23 December 2026)
+
+Removed everywhere (Web Portal at every level, phone app, API):
+
+- SampCrew Chat (conversations, the corner chat, unread counts, delivered/read, files in chat, search, presence).
+- HR emails (compose, drafts, inbox, sent, delivery), the Communication overview and each employee's communication
+  record. The phone app's Chat and Email screens and their Home widget, search results and badges.
+- Menu: "SampCrew Chat" is gone; **Help requests** (Ask HR cases, the HR queue) has its own menu item.
+
+Kept, because other pages use them: audience groups and the people lookup (Announcements audiences, now under
+Announcements > Audience groups), SampCrew Support (the Super Workspace's chat with the Console Admin team, not
+company communication), Mail setup and SampCrew's own notifications, and signed downloads of files attached to leave,
+requests and help queries. Old addresses (`/communication/*`, `/mail`) lead to the home page with Sam Connect open.
+The phone app module list has **Sam Connect** (bottom bar by default) in place of Chat and Email; old saved phone
+configurations drop Chat and Email automatically.
+
+**Old data is kept, untouched**: `chat_conversations`, `chat_members`, `chat_messages`, `comm_emails`,
+`comm_email_recipients`, `comm_files`, `comm_groups` (groups still used). Privacy export and erasure still cover them.
+Nothing reads them in the app any more. To export: `mongoexport --uri "$MONGODB_URL" --collection chat_messages
+--out chat_messages.json` (same for each collection), or `mongodump --uri "$MONGODB_URL" --collection …`. Deleting
+them is a separate decision (drop each collection after the export); nothing in SampCrew does it.
+
+## The Sam Connect button and notifications
+
+- A floating button at the bottom right of every Web Portal page at every level: a colour orb with a turning ring,
+  breathing halo and a light shine, with the name "Sam Connect · Chat · Calls · Meet" beside it from tablet width up
+  (fixed width, one line, never cut). Motion stops for people who ask for reduced motion. The page keeps room for it
+  at the bottom and beside sticky save bars; the open panel sits above it, never over it; on a phone the panel takes
+  the screen and the button steps aside. The "still there?" notice hides it for its moment.
+- Phone app: the same orb at the bottom right of every screen, above the bottom bar, plus the Sam Connect tab.
+- **No Sam Connect notifications in SampCrew**: Sam Connect is not loaded until the person opens it, so no count,
+  sound, pop-up or ring reaches SampCrew before then. Once opened it behaves as Sam Connect: **Minimise** keeps it
+  running (calls go on; the button shows its unread count and an incoming call), **Close** shuts it until opened
+  again. SampCrew's bell never gets Sam Connect notices.
+- Checked at 1440×900, 1024×768, 768×1024 and 390×844: nothing fixed or sticky meets the button, scrolled to the
+  bottom nothing sits under it, the open panel does not cover it. Like any floating button it passes over content
+  while a page scrolls.
 
 ## Security
 
@@ -74,9 +110,17 @@ Data: `sam_connect_orgs`, `sam_connect_people`, `sam_connect_events` (migration 
 - `apps/api/test/sam-connect.spec.ts` (15 tests) against a local stand-in with SampConnect's partner API rules:
   setup and key check, organization and accounts for every level, 105 new logins in calls of 100 then 5 and nothing
   sent again, linking an existing same-company account, launch for every level, Console token refused, account made at
-  first open, sign-out on logout, chat read-only with old messages readable, suspension, level change, failure and
+  first open, sign-out on logout, SampCrew Chat routes gone with old records untouched, suspension, level change, failure and
   back-off and recovery, a failed person not stopping others, Console overview/history/permissions, switch off/on.
-- `communication`, `platform-integrations`, `integration-hub`, `auth`, `support-chat` specs still pass (66 tests).
+- `communication` (rewritten: chat, emails, dashboard and record gone, old records kept; people, groups, audience
+  preview), `mobile-app`, `support-chat`, `feedback-86`, `home-dashboards`, `enterprise` (privacy export/erasure of old
+  chat) specs pass; contracts `mobile-app.spec` (Sam Connect replaces Chat and Email; old saved choices dropped);
+  Web Portal and phone unit tests; typecheck of every app.
+- e2e flows updated: `communication-flow` (nothing old reachable; audience groups under Announcements),
+  `requests-flow`, `helpdesk-flow`, `support-chat-flow`, `mail-setup-flow`, `mobile-app-flow` (Tasks instead of
+  Email for the hide/show test; Sam Connect tab), `mobile-layout-audit`. They run in CI.
+- **Bottom-right button, real apps** (local, 23 December, after the removal): no Sam Connect frame loads before it is
+  opened; open/minimise/close at desktop and phone; old `/communication/chat` link opens home with Sam Connect.
 - SampConnect: `sampcrew-partner.test.ts` (8) plus partner, network and discovery tests.
 - **End to end, real apps** (local, 23 December): SampConnect API + web from PR #385, SampCrew API + Web Portal +
   Console from this branch, demo company. All 15 demo logins got accounts on the first pass (Super 1, HR 9, Employee 5);
@@ -101,7 +145,7 @@ there: nothing is rebuilt in SampCrew. Status per module:
 | Network (cross-company networking), discovery, posts, broadcasts | Yes; personal accounts link by sign-in only | Link-existing flow tested in SampConnect |
 | Knowledge Hub, notes, vault, documents, search, translation, AI | Yes, as SampConnect allows by plan | Not individually checked |
 | Games, celebrations, greetings, streaks, appearance, themes | Yes | Not individually checked |
-| Notifications | SampConnect's own inside the app | Not merged into SampCrew's bell |
+| Notifications | SampConnect's own, only once Sam Connect is opened | Deliberately kept out of SampCrew (Kunal) |
 | Admin (organization settings, members) | Super Workspace is organization admin | Not individually checked |
 | Phone app / desktop app | People can sign in with their own SampConnect password after setting one | Not part of this change |
 
@@ -110,11 +154,9 @@ there: nothing is rebuilt in SampCrew. Status per module:
 - **Calendar sync between SampCrew and SampConnect** (leave, holidays, interviews into SampConnect's calendar). The
   SampForce calendar contract in SampConnect is SampForce-specific; SampCrew needs its own event feed. Not started.
 - **Moving old SampCrew Chat history into SampConnect.** SampConnect has no import API for messages, and copying
-  private conversations needs a decision on consent. History is kept read-only in SampCrew instead; nothing was
-  deleted, so no backup was needed.
-- **SampCrew phone app**: still shows SampCrew Chat (the API makes it read-only for companies that moved). A Sam
-  Connect button that opens the launch address is the next step.
-- **SampCrew notifications bell** does not show SampConnect notifications (only the unread badge on the icon).
+  private conversations needs a decision on consent. The old records stay in the database (not shown in the app);
+  nothing was deleted, so no backup was needed.
+- **Sam Connect button on the phone** was type-checked and unit-tested, not tried on a real phone in this change.
 - **External organization policies** live in SampConnect Network; SampCrew adds no extra rules.
 - Per-module functional tests of SampConnect through SampCrew (above) and a real call through the panel.
 

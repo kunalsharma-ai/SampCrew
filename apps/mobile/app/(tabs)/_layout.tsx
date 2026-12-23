@@ -2,7 +2,6 @@ import { Tabs } from 'expo-router';
 import { cloneElement, type ReactElement, useEffect, useRef } from 'react';
 import { Animated, type ColorValue, Platform, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useBadges } from '../../src/lib/badges';
 import { useMobileApp } from '../../src/lib/mobile-app';
 import { useSession } from '../../src/lib/session';
 import { gradient, glow, screenHelp, useTheme } from '../../src/ui';
@@ -10,15 +9,15 @@ import { Icon } from '../../src/ui/kit';
 
 /** Short names for the bottom bar (the full module names are used in More and on Home). */
 const TAB_LABEL: Record<string, string> = {
-  attendance: 'Attendance', leave: 'Leave', chat: 'Chat', email: 'Email', documents: 'Documents', learning: 'Learning', help: 'Ask HR', profile: 'Me',
+  attendance: 'Attendance', leave: 'Leave', sam_connect: 'Sam Connect', documents: 'Documents', learning: 'Learning', help: 'Ask HR', profile: 'Me',
 };
 /** The same on small phones, where five tabs share 320-360 pt (the header still shows the full name). */
-const TAB_SHORT: Record<string, string> = { attendance: 'Check in', documents: 'Docs', learning: 'Learn' };
+const TAB_SHORT: Record<string, string> = { attendance: 'Check in', documents: 'Docs', learning: 'Learn', sam_connect: 'Connect' };
 const TAB_ICONS = new Map<string, (p: { color: ColorValue; focused: boolean }) => ReactElement>();
 
 /** The screen in this folder that each tabbable module opens. */
 const TAB_SCREEN: Record<string, string> = {
-  attendance: 'attendance', leave: 'leave', chat: 'chat', email: 'email', documents: 'documents', learning: 'learning', help: 'helpdesk', profile: 'me',
+  attendance: 'attendance', leave: 'leave', sam_connect: 'sam-connect', documents: 'documents', learning: 'learning', help: 'helpdesk', profile: 'me',
 };
 
 /**
@@ -35,7 +34,6 @@ export default function TabsLayout() {
   const smallText = width < 400;
   const { can, queue, me } = useSession();
   const { app } = useMobileApp();
-  const badges = useBadges();
   const tabs = (app?.tabs ?? []).filter((k) => TAB_SCREEN[k]);
   const handler = can('helpdesk:manage');
 
@@ -61,8 +59,7 @@ export default function TabsLayout() {
   const screens: Record<string, ReactElement> = {
     attendance: <Tabs.Screen name="attendance" options={{ title: named('attendance', TAB_LABEL.attendance!), tabBarLabel: named('attendance', narrow ? TAB_SHORT.attendance! : TAB_LABEL.attendance!), tabBarAccessibilityLabel: named('attendance', TAB_LABEL.attendance!), ...screenHelp('attendance', { theme: true, actions: true }), href: shown('attendance'), tabBarIcon: glyph('time'), tabBarBadge: badge(queue.pending.length) }} />,
     leave: <Tabs.Screen name="leave" options={{ title: named('leave', TAB_LABEL.leave!), ...screenHelp('leave', { theme: true, actions: true }), href: shown('leave'), tabBarIcon: glyph('sunny') }} />,
-    chat: <Tabs.Screen name="chat" options={{ title: named('chat', TAB_LABEL.chat!), ...screenHelp('chat', { theme: true, actions: true }), href: shown('chat'), tabBarIcon: glyph('chatbubbles'), tabBarBadge: badge(badges.chat) }} />,
-    email: <Tabs.Screen name="email" options={{ title: named('email', TAB_LABEL.email!), ...screenHelp('email', { theme: true, actions: true }), href: shown('email'), tabBarIcon: glyph('mail') }} />,
+    sam_connect: <Tabs.Screen name="sam-connect" options={{ title: named('sam_connect', TAB_LABEL.sam_connect!), tabBarLabel: named('sam_connect', narrow ? TAB_SHORT.sam_connect! : TAB_LABEL.sam_connect!), tabBarAccessibilityLabel: named('sam_connect', TAB_LABEL.sam_connect!), ...screenHelp('sam-connect', { theme: true, actions: true }), href: shown('sam_connect'), tabBarIcon: glyph('chatbubbles') }} />,
     documents: <Tabs.Screen name="documents" options={{ title: named('documents', TAB_LABEL.documents!), tabBarLabel: named('documents', narrow ? TAB_SHORT.documents! : TAB_LABEL.documents!), tabBarAccessibilityLabel: named('documents', TAB_LABEL.documents!), ...screenHelp('documents', { theme: true, actions: true }), href: shown('documents'), tabBarIcon: glyph('document-text') }} />,
     learning: <Tabs.Screen name="learning" options={{ title: named('learning', TAB_LABEL.learning!), tabBarLabel: named('learning', narrow ? TAB_SHORT.learning! : TAB_LABEL.learning!), tabBarAccessibilityLabel: named('learning', TAB_LABEL.learning!), ...screenHelp('learning', { theme: true, actions: true }), href: shown('learning'), tabBarIcon: glyph('school') }} />,
     help: <Tabs.Screen name="helpdesk" options={{ title: handler ? 'HR helpdesk' : 'Ask HR', ...screenHelp('helpdesk', { theme: true, actions: true }), href: shown('help'), tabBarIcon: glyph('help-buoy') }} />,
@@ -96,7 +93,7 @@ export default function TabsLayout() {
     >
       <Tabs.Screen name="index" options={{ title: 'Home', ...screenHelp('home', { theme: true, actions: true }), tabBarIcon: glyph('home') }} />
       {order.map((k) => cloneElement(screens[k]!, { key: k }))}
-      <Tabs.Screen name="more" options={{ title: 'More', ...screenHelp('more', { theme: true, actions: true }), tabBarIcon: glyph('grid'), tabBarBadge: tabs.includes('chat') ? undefined : badge(badges.chat) }} />
+      <Tabs.Screen name="more" options={{ title: 'More', ...screenHelp('more', { theme: true, actions: true }), tabBarIcon: glyph('grid') }} />
     </Tabs>
   );
 }

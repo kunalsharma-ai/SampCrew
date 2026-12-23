@@ -26,7 +26,6 @@ import { applyMenuLabels } from '@crew/contracts';
 import { accountLinks, closedTab, flatNav, isAdminLevel, hrWorkspaceNav, inWorkspaces, myDayNav, superWorkspaceNav, workspacesNav, type HomeViewKey, type NavGroup, type NavItem, type QuickAction, type WorkspaceContext, type WorkspaceMode } from '@/lib/nav';
 import type { Me, Notification } from '@/lib/types';
 import { paletteSearchAction, recordSessionLocationAction, resetAppearanceAction, saveAppearanceAction, saveFavouritesAction, syncAppearanceCookieAction } from './experience-actions';
-import { ChatWidget } from '@/components/chat-widget';
 import { SamConnect } from '@/components/sam-connect';
 import { FirstLoginTour } from './first-login-tour';
 import { ThemePanel } from './theme-panel';
@@ -142,7 +141,7 @@ const isActive = (href: string, pathname: string, allHrefs: string[]) =>
 
 export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance, counts, quick, workflows, workView: savedView, views, homeView, context: savedContext, modes, samConnect, children }: {
   me: Me;
-  /** Sam Connect for this person (null when it is not set up): the top bar icon, and SampCrew Chat read-only. */
+  /** Sam Connect for this person (null when it is not set up): the launcher at the bottom right. */
   samConnect?: SamConnectStatusView | null;
   /** The workspace the person is working in (Super or HR), for someone at one of those levels. */
   context: WorkspaceContext | null;
@@ -186,17 +185,13 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
       return fullNav;
     };
     // Feature flow (17 December 2026): the Console's names and the company's own menu tab names.
-    // SampCrew Chat keeps its old conversations, emails from HR and groups once chat moved to Sam Connect, so its menu
-    // tab is called Communication then (unless the company named it itself).
-    const moved = Boolean(samConnect?.on && samConnect.chatReadOnly);
-    return pick().map((g) => ({ ...g, items: applyMenuLabels(g.items, me.labels).map((i) => (moved && i.href === '/communication' && i.label === 'SampCrew Chat' ? { ...i, label: 'Communication' } : i)) }));
-  }, [workView, fullNav, me, superWorkspaces, context, inSuper, samConnect]);
+    return pick().map((g) => ({ ...g, items: applyMenuLabels(g.items, me.labels) }));
+  }, [workView, fullNav, me, superWorkspaces, context, inSuper]);
   const ws = useWorkspaceSwitch({ context, workView, savedView, onWorkView: setWorkView, onContext: setContext });
   const currentMode = modes.find((m) => m.key === ws.current);
   const [themesOpen, setThemesOpen] = useState(false);
-  // Once the company's Sam Connect accounts are ready, Sam Connect replaces the chat widget (23 December 2026).
-  const chatMoved = Boolean(samConnect?.on && samConnect.chatReadOnly);
-  const hasChat = !chatMoved && me.features.includes('helpdesk') && Boolean(me.permissions['helpdesk:use']);
+  // All communication is in Sam Connect (23 December 2026): its launcher sits at the bottom right of every page.
+  const hasSamConnect = Boolean(samConnect?.on);
   // Employee Workspace people change their theme from the account menu (Appearance), so the top bar stays clear.
   const employeeLevel = !me.levels || (!me.levels.super && !me.levels.companyHr && me.levels.hrWorkspaces.length === 0);
   // No check-in in the Super Workspace (1 December 2026): it manages attendance, it does not punch.
@@ -317,7 +312,7 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
     <ExperienceContext.Provider value={experience}>
       {hiddenActions && <style>{`${hiddenActions}{display:none!important}`}</style>}
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:shadow-pop">Skip to content</a>
-      <div className="flex min-h-dvh">
+      <div className={cn('flex min-h-dvh', hasSamConnect && 'sc-room')}>
         <aside data-tour="menu" className={cn('crew-glass crew-sidebar sticky top-0 hidden h-dvh shrink-0 border-r border-border transition-[width] duration-200 lg:block', collapsed ? 'w-[4.5rem]' : 'w-72')}>{sidebar(collapsed)}</aside>
         {mobileOpen && (
           <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
@@ -352,9 +347,8 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
             <div className="ml-auto flex shrink-0 items-center gap-1">
               {/* The top bar keeps only check-in, notifications and theme (issue #83). Approvals, tasks, leave and help
                   live in the sidebar, Create in the search palette, the trial date in the account menu. SampCrew AI was
-                  removed (30 November 2026); the bottom-right corner is the chat. */}
+                  removed (30 November 2026); the bottom-right corner is Sam Connect. */}
               {punchable && <HeaderPunch />}
-              {samConnect?.on && <SamConnect status={samConnect} />}
               {notifications && <span data-tour="notifications" className="contents"><NotificationBell /></span>}
               {/* Every level has Light / Dark / Multicolor right in the header (1 December 2026). The Super and HR
                   Workspaces also keep the full theme menu (palettes, Themes & Templates) on wider screens. */}
@@ -369,10 +363,10 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
               onReturn={() => { const back = modes.find((m) => m.context === currentMode.context && !m.myDay); if (back) ws.switchTo(back); }} />
           )}
           <ModeSweep sweep={ws.sweep} />
-          <main id="main" data-tour="home" className={cn('crew-main mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-8 sm:py-8', hasChat && 'pb-24 sm:pb-24')}><div key={pathname} className="crew-page"><PagePending>{inSuper && isSuperPersonalPage(pathname) ? <SuperAdminOnly canSwitch={modes.some((m) => m.context === 'hr')} /> : closedTab(me, pathname) ? <MenuClosed employee={!isAdminLevel(me)} /> : <FeatureGate me={me} pathname={pathname}>{children}</FeatureGate>}</PagePending></div></main>
+          <main id="main" data-tour="home" className={cn('crew-main mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-8 sm:py-8')}><div key={pathname} className="crew-page"><PagePending>{inSuper && isSuperPersonalPage(pathname) ? <SuperAdminOnly canSwitch={modes.some((m) => m.context === 'hr')} /> : closedTab(me, pathname) ? <MenuClosed employee={!isAdminLevel(me)} /> : <FeatureGate me={me} pathname={pathname}>{children}</FeatureGate>}</PagePending></div></main>
         </div>
-        {/* The bottom-right corner holds the small SampCrew chat (28 November 2026). */}
-        {hasChat && <ChatWidget me={me.membership.id} />}
+        {/* The bottom-right corner is Sam Connect, the only place to communicate (23 December 2026). */}
+        {samConnect?.on && <SamConnect status={samConnect} />}
         <ThemePanel open={themesOpen} onClose={() => setThemesOpen(false)} appearance={appearance} update={update} />
         {prefs && <FirstLoginTour experience={prefs.experience} canSwitch={views.length > 1} />}
         <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} nav={nav} me={me} quick={quick} workflows={workflows} />

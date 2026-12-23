@@ -13,7 +13,7 @@ export default function More() {
   // Feature flow (17 December 2026): the company's own names for its menu (set by its Super Workspace or the Console).
   const labels = useSession().me?.labels;
   const modules = app ? app.more.map((k) => app.modules.find((m) => m.key === k)).filter((m): m is NonNullable<typeof m> => !!m) : [];
-  const badgeOf = (key: string) => (key === 'chat' ? badges.chat : key === 'notifications' ? badges.notifications : 0);
+  const badgeOf = (key: string) => (key === 'notifications' ? badges.notifications : 0);
 
   return (
     <Screen onRefresh={() => void refresh().then(badges.refresh)}>

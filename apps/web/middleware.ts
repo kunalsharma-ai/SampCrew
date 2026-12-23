@@ -46,7 +46,11 @@ function movedTo(pathname: string, q: URLSearchParams): string | null {
     return tab === 'sending' ? '/mail-setup?tab=categories' : tab === 'activity' ? '/mail-setup?tab=delivery' : '/mail-setup';
   }
   if (pathname === '/email-connections' || pathname.startsWith('/communication-settings/')) return '/mail-setup';
-  if (pathname === '/mail' || pathname.startsWith('/mail/') || pathname.startsWith('/mail-files/')) return '/communication/emails';
+  // SampCrew Chat, HR emails and the Communication pages were removed on 23 December 2026: all communication is in
+  // Sam Connect. Old links (bookmarks, old notices, the old Email page) open Sam Connect on the home page; audience
+  // groups moved to Announcements.
+  if (pathname === '/communication/groups') return '/announcements/manage/groups';
+  if (pathname === '/communication' || pathname.startsWith('/communication/') || pathname === '/mail' || pathname.startsWith('/mail/') || pathname.startsWith('/mail-files/') || pathname.startsWith('/communication-files/')) return '/?samconnect=1';
   return null;
 }
 
