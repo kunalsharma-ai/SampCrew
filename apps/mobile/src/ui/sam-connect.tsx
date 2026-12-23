@@ -12,11 +12,11 @@ const NATIVE = Platform.OS !== 'web';
 const ORB = 58;
 
 /**
- * The Sam Connect button at the bottom right of every screen (23 December 2026): a round button in Sam Connect's colours
+ * The SampConnect button at the bottom right of every screen (23 December 2026): a round button in SampConnect's colours
  * with a turning ring and a breathing halo, sitting above the bottom bar so it never covers a tab. It opens Sam
- * Connect already signed in. It shows no counts or alerts: SampCrew shows no Sam Connect notifications (Kunal); the
- * person sees them in Sam Connect itself. Hidden on the Sam Connect screen, while signing in, and when the company
- * has no Sam Connect or the Super Workspace took it off the app.
+ * Connect already signed in. It shows no counts or alerts: SampCrew shows no SampConnect notifications (Kunal); the
+ * person sees them in SampConnect itself. Hidden on the SampConnect screen, while signing in, and when the company
+ * has no SampConnect or the Super Workspace took it off the app.
  */
 export function SamConnectFab() {
   const { api } = useSession();
@@ -80,7 +80,7 @@ export function SamConnectFab() {
       )}
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Open Sam Connect: chat, calls and meetings"
+        accessibilityLabel="Open SampConnect: chat, calls and meetings"
         onPress={() => void open()}
         testID="sam-connect-fab"
         style={({ pressed }) => ({ width: ORB + 12, height: ORB + 12, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.94 : 1 }] })}

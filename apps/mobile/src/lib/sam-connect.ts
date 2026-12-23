@@ -4,7 +4,7 @@ import type { Api } from './api';
 import { openUrl } from './open';
 
 /**
- * Opens Sam Connect, signed in as the person (23 December 2026: all communication is in Sam Connect). The server gives
+ * Opens SampConnect, signed in as the person (23 December 2026: all communication is in SampConnect). The server gives
  * a one-minute, one-use address with the code in its fragment; it opens in the phone's in-app browser (a new tab in the
  * browser preview). No password or lasting token ever leaves SampCrew.
  */
@@ -13,7 +13,7 @@ export async function openSamConnect(api: Api) {
   await openUrl(launch.url);
 }
 
-/** Whether Sam Connect is set up for this person's company (asked once a session, again every few minutes). */
+/** Whether SampConnect is set up for this person's company (asked once a session, again every few minutes). */
 export function useSamConnectStatus(api: Api, enabled: boolean): SamConnectStatusView | null {
   const [status, setStatus] = useState<SamConnectStatusView | null>(null);
   useEffect(() => {

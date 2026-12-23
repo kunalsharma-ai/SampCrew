@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addMember, adminPool, api, createApp, createTenant, department, login, loginWithMfa, type TestDb, type TestTenant } from './helpers';
 
 /**
- * What remains of Communication since all communication moved to Sam Connect (23 December 2026): the people list and
+ * What remains of Communication since all communication moved to SampConnect (23 December 2026): the people list and
  * HR's groups, used as Announcements audiences. SampCrew Chat, HR emails, the dashboard and the employee
  * communication record are gone, and their old records are left untouched in the database.
  */

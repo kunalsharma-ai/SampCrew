@@ -210,7 +210,7 @@ export class PlatformIntegrationsService implements OnApplicationBootstrap {
     return r.enabled && r.secrets.apiKey ? { apiKey: r.secrets.apiKey, baseUrl: (r.settings.baseUrl as string) || null } : null;
   }
 
-  /** Sam Connect's address and SampCrew's partner key when it is switched on, else null. */
+  /** SampConnect's address and SampCrew's partner key when it is switched on, else null. */
   async samConnect(): Promise<{ url: string; partnerKey: string; hash: string } | null> {
     const r = await this.resolve('sam_connect');
     return r.enabled && r.secrets.partnerKey && r.settings.url ? { url: String(r.settings.url).replace(/\/+$/, ''), partnerKey: r.secrets.partnerKey, hash: r.hash } : null;

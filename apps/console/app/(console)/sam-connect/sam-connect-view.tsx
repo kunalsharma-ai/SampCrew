@@ -72,8 +72,8 @@ export function SamConnectView({ overview: o, canManage, canSeePeople }: { overv
   return (
     <div className="grid gap-5" data-testid="console-sam-connect">
       {!o.configured || !o.enabled ? (
-        <Alert tone="info" title={o.configured ? 'Sam Connect is switched off' : 'Sam Connect is not set up yet'}>
-          Nobody gets a Sam Connect account and every company keeps SampCrew Chat until it is on. Set it up in <Link href="/integrations" className="font-medium underline">Platform services &gt; Sam Connect</Link>: SampConnect&apos;s address and the SampCrew key made in the SampConnect Console.
+        <Alert tone="info" title={o.configured ? 'SampConnect is switched off' : 'SampConnect is not set up yet'}>
+          Nobody gets a SampConnect account and every company keeps SampCrew Chat until it is on. Set it up in <Link href="/integrations" className="font-medium underline">Platform services &gt; SampConnect</Link>: SampConnect&apos;s address and the SampCrew key made in the SampConnect Console.
         </Alert>
       ) : o.health && !o.health.ok ? (
         <Alert tone="danger" title="SampConnect does not answer as expected" data-testid="sam-connect-health">
@@ -95,7 +95,7 @@ export function SamConnectView({ overview: o, canManage, canSeePeople }: { overv
 
       <Card>
         <CardHeader
-          title="Companies in Sam Connect"
+          title="Companies in SampConnect"
           description="Each company's SampConnect organization and accounts. A failed company is tried again on its own with growing gaps; Sync now tries at once."
           action={
             <div className="flex flex-wrap items-center gap-2">
@@ -109,7 +109,7 @@ export function SamConnectView({ overview: o, canManage, canSeePeople }: { overv
                 ))}
               </nav>
               {canManage && o.configured && o.enabled && (
-                <Button size="sm" variant="secondary" disabled={pending} onClick={() => run(() => syncAllAction(), 'Every company is being compared with Sam Connect now.')} data-testid="sam-connect-sync-all">
+                <Button size="sm" variant="secondary" disabled={pending} onClick={() => run(() => syncAllAction(), 'Every company is being compared with SampConnect now.')} data-testid="sam-connect-sync-all">
                   Sync all
                 </Button>
               )}
@@ -117,7 +117,7 @@ export function SamConnectView({ overview: o, canManage, canSeePeople }: { overv
           }
         />
         {companies.length ? (
-          <Table aria-label="Companies in Sam Connect">
+          <Table aria-label="Companies in SampConnect">
             <THead>
               <TR>
                 <TH>Company</TH>
@@ -198,7 +198,7 @@ export function SamConnectView({ overview: o, canManage, canSeePeople }: { overv
           </Table>
         ) : (
           <CardBody>
-            <EmptyState icon={<MessagesSquare className="size-5" />} title={o.companies.length ? 'No company matches' : 'No company yet'} description={o.companies.length ? 'Change the filter or the search.' : 'Companies appear here within a minute of Sam Connect being switched on.'} />
+            <EmptyState icon={<MessagesSquare className="size-5" />} title={o.companies.length ? 'No company matches' : 'No company yet'} description={o.companies.length ? 'Change the filter or the search.' : 'Companies appear here within a minute of SampConnect being switched on.'} />
           </CardBody>
         )}
       </Card>
@@ -206,7 +206,7 @@ export function SamConnectView({ overview: o, canManage, canSeePeople }: { overv
       <Card>
         <CardHeader title={eventsFor ? `History: ${o.companies.find((c) => c.tenantId === eventsFor)?.name ?? 'company'}` : 'History'} description="Every call SampCrew made to SampConnect, newest first: organizations, accounts, sign-ins and sign-outs. No message content is ever sent or kept." />
         {events.length ? (
-          <Table aria-label="Sam Connect history">
+          <Table aria-label="SampConnect history">
             <THead>
               <TR>
                 <TH>When</TH>
@@ -249,7 +249,7 @@ export function SamConnectView({ overview: o, canManage, canSeePeople }: { overv
         )}
       </Card>
 
-      <Dialog open={!!people} onClose={() => setPeople(null)} title={people ? `${people.company.name}: Sam Connect accounts` : ''} description="Names, levels and where each account stands. Conversations are private to the people in them and are never shown here." size="lg">
+      <Dialog open={!!people} onClose={() => setPeople(null)} title={people ? `${people.company.name}: SampConnect accounts` : ''} description="Names, levels and where each account stands. Conversations are private to the people in them and are never shown here." size="lg">
         {people?.error ? (
           <Alert tone="danger">{people.error}</Alert>
         ) : !people?.rows ? (

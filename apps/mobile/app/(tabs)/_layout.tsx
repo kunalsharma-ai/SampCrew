@@ -9,7 +9,7 @@ import { Icon } from '../../src/ui/kit';
 
 /** Short names for the bottom bar (the full module names are used in More and on Home). */
 const TAB_LABEL: Record<string, string> = {
-  attendance: 'Attendance', leave: 'Leave', sam_connect: 'Sam Connect', documents: 'Documents', learning: 'Learning', help: 'Ask HR', profile: 'Me',
+  attendance: 'Attendance', leave: 'Leave', sam_connect: 'SampConnect', documents: 'Documents', learning: 'Learning', help: 'Ask HR', profile: 'Me',
 };
 /** The same on small phones, where five tabs share 320-360 pt (the header still shows the full name). */
 const TAB_SHORT: Record<string, string> = { attendance: 'Check in', documents: 'Docs', learning: 'Learn', sam_connect: 'Connect' };

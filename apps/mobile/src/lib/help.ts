@@ -231,7 +231,7 @@ export const MOBILE_HELP = {
   },
 
   more: { title: 'More', what: 'Every module your company turned on for you that is not in the bottom bar.', how: 'Tap a module to open it.', where: 'Your company’s Super Workspace decides what is listed here and in the bottom bar.' },
-  'sam-connect': { title: 'Sam Connect', what: 'All chat, calls and meetings happen in Sam Connect, already signed in with your SampCrew account.', how: 'Tap Open Sam Connect, or the round Sam Connect button at the bottom right of any screen.', where: 'SampCrew shows no Sam Connect notifications; you see them in Sam Connect itself.' },
+  'sam-connect': { title: 'SampConnect', what: 'All chat, calls and meetings happen in SampConnect, already signed in with your SampCrew account.', how: 'Tap Open SampConnect, or the round SampConnect button at the bottom right of any screen.', where: 'SampCrew shows no SampConnect notifications; you see them in SampConnect itself.' },
   documents: { title: 'Documents', what: 'Documents on your own employee record, by category.', how: 'Tap a document to open it. A short-lived link is made for you and the download is recorded.' },
   learning: { title: 'Learning', what: 'Courses assigned to you and the course library.', how: 'Start a course, then mark it complete when you finish.' },
   'attendance.history': { title: 'Attendance history', what: 'Your attendance for the month: each day’s status, check-in, check-out, breaks and hours.', how: 'Move between months with the arrows.' },

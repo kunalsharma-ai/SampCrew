@@ -28,7 +28,7 @@ import { CONNECT_PEOPLE_BATCH, ConnectHttpError, type ConnectPersonInput, SamCon
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Doc = Record<string, any>;
 
-/** Changes in SampCrew that can change who has a Sam Connect account, or what it says. Each marks the company for a sync. */
+/** Changes in SampCrew that can change who has a SampConnect account, or what it says. Each marks the company for a sync. */
 export const SAM_CONNECT_TRIGGERS = [
   'tenant.created',
   'membership.created',
@@ -81,7 +81,7 @@ interface Desired extends ConnectPersonInput {
 }
 
 /**
- * Sam Connect in place of SampCrew Chat (23 December 2026).
+ * SampConnect in place of SampCrew Chat (23 December 2026).
  *
  * Provisioning: every company (Super Workspace) gets a SampConnect organization and every login (Super, HR and
  * Employee Workspace) an account, through SampConnect's partner API, with SampCrew as the source of truth. A change
@@ -215,7 +215,7 @@ export class SamConnectService implements OnModuleInit, OnApplicationBootstrap, 
       }
       return n;
     } catch (err) {
-      this.log.error(`Sam Connect worker: ${(err as Error).message}`);
+      this.log.error(`SampConnect worker: ${(err as Error).message}`);
       return 0;
     } finally {
       this.running = false;
@@ -237,7 +237,7 @@ export class SamConnectService implements OnModuleInit, OnApplicationBootstrap, 
   /** Syncs one company now (Console "Sync now", the launch of someone not synced yet, tests). */
   async syncNow(tenantId: string): Promise<SamConnectSyncStatus> {
     const c = await this.client();
-    if (!c) throw Errors.badRequest('sam_connect_off', 'Sam Connect is not set up. Add it in Console > Integrations.');
+    if (!c) throw Errors.badRequest('sam_connect_off', 'SampConnect is not set up. Add it in Console > Integrations.');
     await this.markDirty(tenantId, { now: true });
     const row = await this.db.platform((tx) => tx.collection('sam_connect_orgs').findOne({ tenant_id: tenantId }));
     if (!row) throw Errors.notFound('Company');
@@ -536,7 +536,7 @@ export class SamConnectService implements OnModuleInit, OnApplicationBootstrap, 
         'attention',
         {
           people: counts,
-          last_error: `${counts.failed} ${counts.failed === 1 ? 'person' : 'people'} could not be given an account (Console > Sam Connect lists why)`,
+          last_error: `${counts.failed} ${counts.failed === 1 ? 'person' : 'people'} could not be given an account (Console > SampConnect lists why)`,
           attempts,
           last_success_at: new Date(),
         },
@@ -568,7 +568,7 @@ export class SamConnectService implements OnModuleInit, OnApplicationBootstrap, 
 
   // ─── The signed-in person ─────────────────────────────────────────────────────────────────────────────────────────
 
-  /** Is Sam Connect ready for this company (organization made, launch key kept, not switched off)? Cached 15 seconds. */
+  /** Is SampConnect ready for this company (organization made, launch key kept, not switched off)? Cached 15 seconds. */
   async readyFor(tenantId: string): Promise<boolean> {
     const hit = this.readyCache.get(tenantId);
     if (hit && Date.now() - hit.at < 15_000) return hit.on;
@@ -587,7 +587,7 @@ export class SamConnectService implements OnModuleInit, OnApplicationBootstrap, 
         on: false,
         ready: false,
         origin: null,
-        reason: 'Sam Connect is not set up for SampCrew yet.',
+        reason: 'SampConnect is not set up for SampCrew yet.',
         chatReadOnly: false,
       };
     const origin = new URL(cfg.url).origin;
@@ -604,7 +604,7 @@ export class SamConnectService implements OnModuleInit, OnApplicationBootstrap, 
         on: false,
         ready: false,
         origin,
-        reason: 'Sam Connect is switched off for your company.',
+        reason: 'SampConnect is switched off for your company.',
         chatReadOnly: false,
       };
     const companyReady = Boolean(row?.module_key_enc);
@@ -612,10 +612,10 @@ export class SamConnectService implements OnModuleInit, OnApplicationBootstrap, 
     const reason = ready
       ? null
       : !companyReady
-        ? "Your company's Sam Connect is being set up. It opens here within a minute or two."
+        ? "Your company's SampConnect is being set up. It opens here within a minute or two."
         : person?.status === 'failed'
-          ? `Your Sam Connect account could not be made: ${person.last_error ?? 'unknown reason'}. Your Super Workspace or SampCrew support can see why.`
-          : 'Your Sam Connect account is being made. Try again in a moment.';
+          ? `Your SampConnect account could not be made: ${person.last_error ?? 'unknown reason'}. Your Super Workspace or SampCrew support can see why.`
+          : 'Your SampConnect account is being made. Try again in a moment.';
     return { on: true, ready, origin, reason, chatReadOnly: companyReady };
   }
 
@@ -623,7 +623,7 @@ export class SamConnectService implements OnModuleInit, OnApplicationBootstrap, 
   async launch(view: 'embed' | 'tab'): Promise<SamConnectLaunch> {
     const actor = requestContext.tenantActor();
     const c = await this.client();
-    if (!c) throw Errors.badRequest('sam_connect_off', 'Sam Connect is not set up for SampCrew yet.');
+    if (!c) throw Errors.badRequest('sam_connect_off', 'SampConnect is not set up for SampCrew yet.');
     const load = () =>
       this.db.platform(async (tx) => [
         await tx.collection('sam_connect_orgs').findOne({ tenant_id: actor.tenantId }),
@@ -633,7 +633,7 @@ export class SamConnectService implements OnModuleInit, OnApplicationBootstrap, 
         }),
       ]);
     let [row, person] = await load();
-    if (row?.disabled) throw Errors.forbiddenCode('sam_connect_disabled', 'Sam Connect is switched off for your company.');
+    if (row?.disabled) throw Errors.forbiddenCode('sam_connect_disabled', 'SampConnect is switched off for your company.');
     // Someone added a moment ago, before the worker reached them: make their account now rather than make them wait.
     if (!row?.module_key_enc || person?.status !== 'synced') {
       await this.syncNow(actor.tenantId);
@@ -643,20 +643,20 @@ export class SamConnectService implements OnModuleInit, OnApplicationBootstrap, 
     if (!key || person?.status !== 'synced')
       throw Errors.conflict(
         'sam_connect_not_ready',
-        person?.last_error ? `Your Sam Connect account could not be made: ${person.last_error}` : (row?.last_error ?? 'Your Sam Connect account is not ready yet. Try again in a moment.'),
+        person?.last_error ? `Your SampConnect account could not be made: ${person.last_error}` : (row?.last_error ?? 'Your SampConnect account is not ready yet. Try again in a moment.'),
       );
     try {
       const t = await c.http.launch(key, actor.userId, view);
       return { url: t.url, expiresAt: t.expiresAt };
     } catch (e) {
       const detail = (e as Error).message;
-      await this.event(actor.tenantId, 'launch', false, `Could not open Sam Connect: ${detail}`);
+      await this.event(actor.tenantId, 'launch', false, `Could not open SampConnect: ${detail}`);
       if (e instanceof ConnectHttpError && e.status === 401) {
         // The launch key stopped working (renewed in SampConnect): ask for a new one on the next sync.
         await this.db.platform((tx) => tx.collection('sam_connect_orgs').updateOne({ id: row!.id }, { $set: { module_key_enc: null } }));
         await this.markDirty(actor.tenantId, { now: true });
       }
-      throw Errors.badRequest('sam_connect_unreachable', `Sam Connect could not be opened: ${detail}`);
+      throw Errors.badRequest('sam_connect_unreachable', `SampConnect could not be opened: ${detail}`);
     }
   }
 
@@ -840,7 +840,7 @@ export class SamConnectService implements OnModuleInit, OnApplicationBootstrap, 
 
   /** Console: compare every company with SampConnect on the next passes of the worker. */
   async consoleSyncAll() {
-    if (!(await this.integrations.samConnect())) throw Errors.badRequest('sam_connect_off', 'Sam Connect is not set up. Add it in Console > Integrations.');
+    if (!(await this.integrations.samConnect())) throw Errors.badRequest('sam_connect_off', 'SampConnect is not set up. Add it in Console > Integrations.');
     await this.markAll();
     await this.db.platform(async (tx) => {
       await tx.collection('sam_connect_orgs').update({ status: { $ne: 'failed' } }, { $set: { next_attempt_at: new Date() } });
@@ -855,7 +855,7 @@ export class SamConnectService implements OnModuleInit, OnApplicationBootstrap, 
     return { queued: true };
   }
 
-  /** Console: switch Sam Connect off (accounts deactivated, never deleted) or on again for one company. */
+  /** Console: switch SampConnect off (accounts deactivated, never deleted) or on again for one company. */
   async consoleSetDisabled(tenantId: string, disabled: boolean) {
     await this.markDirty(tenantId, { now: true });
     await this.db.platform(async (tx) => {

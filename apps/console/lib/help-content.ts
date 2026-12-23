@@ -241,9 +241,9 @@ export const CONSOLE_HELP: HelpContent = {
       where: 'For platform admins, at setup and when a key or server changes.',
     },
     '/sam-connect': {
-      title: 'Sam Connect',
-      what: 'Sam Connect replaces SampCrew Chat. SampCrew makes each company\'s SampConnect organization and every Super, HR and Employee Workspace account. Here: whether it answers, progress, failures and history.',
-      how: 'Set it up in Platform services > Sam Connect. Sync now retries a company, Switch off deactivates its accounts (never deletes them), People lists accounts. Conversations are never shown.',
+      title: 'SampConnect',
+      what: 'SampConnect replaces SampCrew Chat. SampCrew makes each company\'s SampConnect organization and every Super, HR and Employee Workspace account. Here: whether it answers, progress, failures and history.',
+      how: 'Set it up in Platform services > SampConnect. Sync now retries a company, Switch off deactivates its accounts (never deletes them), People lists accounts. Conversations are never shown.',
       where: 'For Console admins; changing anything needs the integrations permission.',
     },
     '/integration-catalogue': {
@@ -285,7 +285,7 @@ export const CONSOLE_HELP: HelpContent = {
   },
 
   sections: {
-    'Companies in Sam Connect': { what: 'Each company\'s SampConnect organization and how many of its logins have an account, by level, with the last error.', how: 'Sync now tries again at once; a failed company is also retried on its own with growing gaps.' },
+    'Companies in SampConnect': { what: 'Each company\'s SampConnect organization and how many of its logins have an account, by level, with the last error.', how: 'Sync now tries again at once; a failed company is also retried on its own with growing gaps.' },
     Websites: { what: 'Each company’s connected website: status, applications, last application received and sync failures.' },
     'Delete permissions': { what: 'The areas this company\'s Super Workspace may delete in. Whatever is off here is off for its HR Workspaces and Employee Workspace too; the Super Workspace passes on only what is on.', how: 'Switch an area off to stop deletes there at every level. Every delete still asks for the person\'s own password and is written to the audit log.' },
     Growth: { what: 'New companies, Super Workspaces, HR Workspaces and users per period in the range.', how: 'Click a series name to hide or show it.' },

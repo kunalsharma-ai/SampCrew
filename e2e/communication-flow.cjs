@@ -7,7 +7,7 @@
  *   node e2e/communication-flow.cjs
  *
  * 1. An operator has no Communication or SampCrew Chat in the menu and no chat in the corner; Help requests has its
- *    own menu item. Old chat and email addresses lead home (where Sam Connect opens when it is set up).
+ *    own menu item. Old chat and email addresses lead home (where SampConnect opens when it is set up).
  * 2. HR keeps audience groups for announcements, now under Announcements: the old groups address leads there, HR
  *    makes a group from the people picker, sees it, and removes it.
  * Fails on any browser error.

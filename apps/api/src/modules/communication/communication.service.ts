@@ -12,7 +12,7 @@ const iso = (d: Date | string | null | undefined) => (d ? new Date(d).toISOStrin
 
 /**
  * HR's groups of people and the audience preview, used by Announcements. Chat, HR emails and the Communication pages
- * were removed on 23 December 2026: people communicate in Sam Connect only. Their old records stay in the database.
+ * were removed on 23 December 2026: people communicate in SampConnect only. Their old records stay in the database.
  */
 @Injectable()
 export class CommunicationService {

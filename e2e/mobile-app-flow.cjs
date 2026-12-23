@@ -12,7 +12,7 @@
  * 3. The phone loses Tasks from More without reinstalling; its address says it is not available; the API refuses
  *    the phone's Tasks requests (mobile_module_off) while the Web Portal session of the same person still works.
  * 4. Attendance with a break: check in, start and end a break, check out; a break that was never started is refused.
- * 5. Sam Connect: SampCrew's own Chat and Email are gone (23 December 2026); the bottom bar has Sam Connect instead.
+ * 5. SampConnect: SampCrew's own Chat and Email are gone (23 December 2026); the bottom bar has SampConnect instead.
  * 6. Learning: HR assigns a course; the employee starts and completes it on the phone; HR sees it completed.
  * 7. Login and sessions shows this sign-in; leave is applied from the More menu.
  * 8. The Super Workspace shows Tasks again: it comes back on the phone, and History lists both versions.
@@ -254,9 +254,9 @@ async function moreNames(p) {
     assert(wrong.results[0].status === 'rejected' && wrong.results[0].reason === 'no_break', `ending a break never started is refused (${JSON.stringify(wrong.results[0])})`);
     ok('checked in, took a break and checked out; a break that was never started is refused');
 
-    // 5. Sam Connect in place of Chat and Email (23 December 2026).
+    // 5. SampConnect in place of Chat and Email (23 December 2026).
     await p.goto(APP + '/');
-    await p.getByRole('tab', { name: /Sam Connect|Connect/ }).first().click();
+    await p.getByRole('tab', { name: /SampConnect|Connect/ }).first().click();
     await p.getByTestId('sam-connect-screen').waitFor();
     await p.getByTestId('sam-connect-open').waitFor();
     for (const gone of ['/chat', '/email']) {
@@ -267,7 +267,7 @@ async function moreNames(p) {
     assert(!names.includes('Chat') && !names.includes('Email'), `Chat or Email is still in More (${names.join(', ')})`);
     assert((await call(phoneToken, 'GET', '/communication/conversations')).status === 404, 'the chat API is gone');
     await save(p, 'phone-sam-connect');
-    ok('the bottom bar has Sam Connect; Chat and Email are gone from the phone and the API');
+    ok('the bottom bar has SampConnect; Chat and Email are gone from the phone and the API');
 
     // 6. Learning.
     const hr = await apiLogin('hr.admin@demo.crew.local');

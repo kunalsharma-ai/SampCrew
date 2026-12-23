@@ -11,7 +11,7 @@
  *    badge, the Super Workspace's name and level, opens it and replies. The owner's message turns Read.
  * 3. The owner gets the reply without reloading, with "Console Admin" and the admin's name on it, and the notification.
  * 4. An employee (Employee Workspace) has no SampCrew Support in the menu and is refused on the page.
- * 5. (SampCrew Chat between people was removed on 23 December 2026: that is Sam Connect now.)
+ * 5. (SampCrew Chat between people was removed on 23 December 2026: that is SampConnect now.)
  * 6. The phone-width layout of the support page and the inbox.
  * Fails on any browser error.
  */

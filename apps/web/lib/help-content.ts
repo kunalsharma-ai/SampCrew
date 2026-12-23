@@ -65,7 +65,7 @@ export const WEB_HELP: HelpContent = {
       where: 'Everyone takes part; HR and internal communications run the management pages.',
     },
     Main: {
-      what: 'The pages you use every day: Dashboard, Attendance, Requests, Leave Management, My Approvals, Employees, Reports, Help requests and Settings. Chat, calls and meetings are in Sam Connect, the button at the bottom right.',
+      what: 'The pages you use every day: Dashboard, Attendance, Requests, Leave Management, My Approvals, Employees, Reports, Help requests and Settings. Chat, calls and meetings are in SampConnect, the button at the bottom right.',
       how: 'Each entry shows only when your level and permissions allow it. Entries with an arrow open their pages underneath.',
       where: 'For everyone.',
     },
@@ -238,7 +238,7 @@ export const WEB_HELP: HelpContent = {
       title: 'Audience groups',
       what: 'Your own lists of people, for example night-shift leads or first aiders.',
       how: 'Add a group and its people. Choose it as the audience of an announcement.',
-      where: 'Only the HR team sees and uses groups. Chat with people happens in Sam Connect.',
+      where: 'Only the HR team sees and uses groups. Chat with people happens in SampConnect.',
     },
     '/notifications': {
       title: 'Notification Center',

@@ -8006,7 +8006,7 @@ export const TABLES: Record<string, TableSpec> = {
     checks: [],
   },
   sam_connect_orgs: {
-    // Sam Connect (SampConnect) provisioning, one row per company (Super Workspace). SampCrew makes the company's
+    // SampConnect (SampConnect) provisioning, one row per company (Super Workspace). SampCrew makes the company's
     // SampConnect organization and keeps every login's account in step through SampConnect's partner API. dirty_at:
     // something changed (a login added, suspended, renamed, a level changed) and the company must be synced again;
     // next_attempt_at: when the worker may take it (also its lease, and the back-off after a failure). module_key_enc
@@ -8017,7 +8017,7 @@ export const TABLES: Record<string, TableSpec> = {
       connect_slug: {"type": "string"},
       connect_tenant_id: {"type": "string"},
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
-      // Console switched Sam Connect off for this company: its accounts are deactivated, never deleted.
+      // Console switched SampConnect off for this company: its accounts are deactivated, never deleted.
       disabled: {"default": false, "required": true, "type": "bool"},
       dirty_at: {"type": "timestamp"},
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
@@ -8044,7 +8044,7 @@ export const TABLES: Record<string, TableSpec> = {
     checks: [],
   },
   sam_connect_people: {
-    // One row per SampCrew login (membership) SampCrew gave a Sam Connect account: its SampConnect user id, the
+    // One row per SampCrew login (membership) SampCrew gave a SampConnect account: its SampConnect user id, the
     // level it was given, and a hash of what was last sent (name, email, title, role, status), so only changes are
     // sent again. A login that left keeps its row as "deactivated": SampConnect never deletes the account or its
     // messages. Added by 0670.
@@ -8080,7 +8080,7 @@ export const TABLES: Record<string, TableSpec> = {
     checks: [],
   },
   sam_connect_events: {
-    // Sam Connect provisioning history for Console > Sam Connect: each organization and people call, connection test,
+    // SampConnect provisioning history for Console > SampConnect: each organization and people call, connection test,
     // launch failure and sign-out, with counts and the error in plain words. Never a message. Added by 0670.
     access: "platform", grants: [],
     columns: {

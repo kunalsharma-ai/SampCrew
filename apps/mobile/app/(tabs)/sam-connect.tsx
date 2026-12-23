@@ -6,8 +6,8 @@ import { Button, Card, errorText, gradient, glow, Notice, Screen, Text } from '.
 import { Icon, ModuleGate } from '../../src/ui/kit';
 
 /**
- * Sam Connect on the phone (23 December 2026): SampCrew's own Chat and Email were removed; all chat, calls and meetings
- * are in Sam Connect. This screen opens it signed in with the person's SampCrew account (no second sign-in).
+ * SampConnect on the phone (23 December 2026): SampCrew's own Chat and Email were removed; all chat, calls and meetings
+ * are in SampConnect. This screen opens it signed in with the person's SampCrew account (no second sign-in).
  */
 function SamConnectScreen() {
   const { api } = useSession();
@@ -32,16 +32,16 @@ function SamConnectScreen() {
         <View style={{ width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)', borderWidth: 2, borderColor: 'rgba(255,255,255,0.7)' }}>
           <Icon name="chatbubbles" size={30} color="#ffffff" />
         </View>
-        <Text size={24} weight="800" style={{ color: '#ffffff' }} accessibilityRole="header">Sam Connect</Text>
+        <Text size={24} weight="800" style={{ color: '#ffffff' }} accessibilityRole="header">SampConnect</Text>
         <Text size={15} style={{ color: 'rgba(255,255,255,0.92)' }}>Chat, calls and meetings with your colleagues, signed in with your SampCrew account.</Text>
       </View>
-      {status && !status.on && <Notice tone="info" testID="sam-connect-off">Sam Connect is not set up for your company yet. Your Super Workspace or SampCrew support can switch it on.</Notice>}
-      {status?.on && !status.ready && <Notice tone="info" testID="sam-connect-preparing">{status.reason ?? 'Your Sam Connect account is being prepared. Try again in a minute.'}</Notice>}
+      {status && !status.on && <Notice tone="info" testID="sam-connect-off">SampConnect is not set up for your company yet. Your Super Workspace or SampCrew support can switch it on.</Notice>}
+      {status?.on && !status.ready && <Notice tone="info" testID="sam-connect-preparing">{status.reason ?? 'Your SampConnect account is being prepared. Try again in a minute.'}</Notice>}
       {error && <Notice tone="danger" testID="sam-connect-error">{error}</Notice>}
-      <Button title="Open Sam Connect" onPress={() => void open()} busy={busy} disabled={!status?.on} testID="sam-connect-open" />
+      <Button title="Open SampConnect" onPress={() => void open()} busy={busy} disabled={!status?.on} testID="sam-connect-open" />
       <Card>
         <Text size={13} muted>
-          {ready ? 'Sam Connect opens in the app’s browser. Its messages, calls and alerts show in Sam Connect itself, not in SampCrew.' : 'Sam Connect’s messages, calls and alerts show in Sam Connect itself, not in SampCrew.'}
+          {ready ? 'SampConnect opens in the app’s browser. Its messages, calls and alerts show in SampConnect itself, not in SampCrew.' : 'SampConnect’s messages, calls and alerts show in SampConnect itself, not in SampCrew.'}
         </Text>
       </Card>
     </Screen>

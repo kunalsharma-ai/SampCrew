@@ -36,7 +36,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     loadOptional<{ pending: number; changesRequested: number; toDecide: number }>('/requests/summary'),
     // Leadership tags for every name on every page, from the one central list.
     loadOptional<RoleTagDirectory>('/org-hierarchy/role-tags'),
-    // Sam Connect, the only way to communicate (23 December 2026): the launcher at the bottom right.
+    // SampConnect, the only way to communicate (23 December 2026): the launcher at the bottom right.
     loadOptional<SamConnectStatusView>('/sam-connect/status'),
   ]);
   // Unread notices per category: the menu marks the matching module (Leave, Attendance, Learning ...) with them.

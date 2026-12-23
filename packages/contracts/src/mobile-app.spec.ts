@@ -34,7 +34,7 @@ describe('mobile app catalogue', () => {
 });
 
 describe('mobile app configuration', () => {
-  it('starts with every module, Attendance, Sam Connect and Documents in the bar', () => {
+  it('starts with every module, Attendance, SampConnect and Documents in the bar', () => {
     const app = resolve();
     expect(app.tabs).toEqual(['attendance', 'sam_connect', 'documents']);
     expect(app.more).toContain('leave');
@@ -58,7 +58,7 @@ describe('mobile app configuration', () => {
     expect(mobileRouteAllowed(c, mobileRouteFor('announcements', 'GET')!, 'employee')).toBe(true);
   });
 
-  it('SampCrew Chat and Email are gone: Sam Connect takes their place, and old saved choices for them are dropped', () => {
+  it('SampCrew Chat and Email are gone: SampConnect takes their place, and old saved choices for them are dropped', () => {
     expect(defaultMobileConfig().modules.chat).toBeUndefined();
     expect(defaultMobileConfig().modules.email).toBeUndefined();
     const old = defaultMobileConfig() as any;

@@ -171,7 +171,7 @@ export const companyDataIntegrationInput = z.object({
 }).strict();
 
 /**
- * Sam Connect (SampConnect), Sampledge's communication platform, which replaces SampCrew Chat (23 December 2026). The
+ * SampConnect (SampConnect), Sampledge's communication platform, which replaces SampCrew Chat (23 December 2026). The
  * partner key (pk_sampcrew_...) is made in the SampConnect Console under Partner links > SampCrew link. With it SampCrew
  * creates each company's SampConnect organization and every login's account by itself, and opens SampConnect for
  * people already signed in. SampCrew never reads messages.
@@ -361,15 +361,15 @@ export const PLATFORM_INTEGRATIONS: readonly PlatformIntegrationDef[] = [
   },
   {
     key: 'sam_connect',
-    name: 'Sam Connect',
+    name: 'SampConnect',
     category: 'Messaging',
     description: 'Sampledge\'s communication app (chat, calls, meetings, calendar, Network, posts, Knowledge Hub, notes and more) in place of SampCrew Chat. Every company gets its SampConnect organization and every Super, HR and Employee Workspace login its account automatically, and opens it from SampCrew already signed in. SampCrew never reads messages.',
-    whenOff: 'Nobody is given a Sam Connect account and SampCrew Chat stays in use.',
+    whenOff: 'Nobody is given a SampConnect account and SampCrew Chat stays in use.',
     legacyVariables: [],
     steps: [
       { title: 'Make the SampCrew key in SampConnect', body: 'In the SampConnect Console open Partner links > SampCrew link and press Make the SampCrew key (it starts pk_sampcrew_ and is shown once). Under SampCrew addresses list this Web Portal\'s address, so SampConnect may open inside SampCrew.' },
       { title: 'Paste the address and the key', body: 'Enter SampConnect\'s web address (for example https://connect.yourcompany.com) and paste the key below.' },
-      { title: 'Test, then switch on', body: 'Test connection checks the key with SampConnect. Once it is on, SampCrew creates every company\'s organization and accounts within a minute and keeps them in step; Console > Sam Connect shows the progress. SampCrew Chat becomes read-only for each company as soon as its accounts are ready.' },
+      { title: 'Test, then switch on', body: 'Test connection checks the key with SampConnect. Once it is on, SampCrew creates every company\'s organization and accounts within a minute and keeps them in step; Console > SampConnect shows the progress. SampCrew Chat becomes read-only for each company as soon as its accounts are ready.' },
     ],
   },
 ];

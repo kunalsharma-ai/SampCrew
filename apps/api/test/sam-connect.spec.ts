@@ -226,7 +226,7 @@ function fakeConnect() {
   };
 }
 
-describe('Sam Connect in place of SampCrew Chat: provisioning, launch, read-only chat, Console monitoring', () => {
+describe('SampConnect in place of SampCrew Chat: provisioning, launch, read-only chat, Console monitoring', () => {
   let app: INestApplication;
   let pool: TestDb;
   let sam: SamConnectService;
@@ -429,7 +429,7 @@ describe('Sam Connect in place of SampCrew Chat: provisioning, launch, read-only
     });
   });
 
-  describe('opening Sam Connect (single sign-on)', () => {
+  describe('opening SampConnect (single sign-on)', () => {
     it('every level gets a one-use address for its own account, in the address fragment', async () => {
       for (const k of ['owner', 'hr', 'staff']) {
         expect(ok(await api(app, tok[k]).get('/sam-connect/status'))).toMatchObject({
@@ -443,7 +443,7 @@ describe('Sam Connect in place of SampCrew Chat: provisioning, launch, read-only
       }
       const staffConnectId = [...fake.orgs.get(t.id)!.people.values()].find((p) => p.email === who.staff.email)!.userId;
       expect(ok(await api(app, tok.staff).post('/sam-connect/launch').send({ view: 'tab' })).url).toContain(`u=${staffConnectId}`);
-      // Console admins have no Sam Connect account through SampCrew, and cannot open anyone's.
+      // Console admins have no SampConnect account through SampCrew, and cannot open anyone's.
       expect((await api(app, tok.console).post('/sam-connect/launch').send({})).status).toBe(401);
     });
 
@@ -455,7 +455,7 @@ describe('Sam Connect in place of SampCrew Chat: provisioning, launch, read-only
       expect([...fake.orgs.get(other.id)!.people.values()].some((p) => p.email === fresh.email)).toBe(true);
     });
 
-    it('signing out of SampCrew signs out the Sam Connect sessions it opened', async () => {
+    it('signing out of SampCrew signs out the SampConnect sessions it opened', async () => {
       const s = await login(app, who.staff.email);
       ok(await api(app, s.accessToken).post('/auth/logout').send({ refreshToken: s.refreshToken }), 204);
       await outbox.dispatchOnce(100);
@@ -464,7 +464,7 @@ describe('Sam Connect in place of SampCrew Chat: provisioning, launch, read-only
   });
 
   describe('SampCrew Chat is gone', () => {
-    it('chat routes no longer exist, whatever the Sam Connect state, and old chat records are left untouched', async () => {
+    it('chat routes no longer exist, whatever the SampConnect state, and old chat records are left untouched', async () => {
       await pool.insert('chat_conversations', { tenant_id: t.id, kind: 'group', title: 'Old group', created_by_membership_id: who.staff.membershipId });
       expect((await api(app, tok.staff).post('/communication/conversations').send({ kind: 'direct', membershipId: who.hr.membershipId })).status).toBe(404);
       expect((await api(app, tok.hr).get('/communication/conversations')).status).toBe(404);
@@ -473,7 +473,7 @@ describe('Sam Connect in place of SampCrew Chat: provisioning, launch, read-only
   });
 
   describe('keeping accounts in step', () => {
-    it('a suspended login is deactivated in Sam Connect (never deleted) and can no longer open it', async () => {
+    it('a suspended login is deactivated in SampConnect (never deleted) and can no longer open it', async () => {
       await pool.platform((tx) => tx.collection('memberships').updateOne({ id: who.staff.membershipId }, { $set: { status: 'suspended' } }));
       await sam.markDirty(t.id, { now: true });
       await drain();

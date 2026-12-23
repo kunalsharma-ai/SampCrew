@@ -1,6 +1,6 @@
-# Sam Connect in place of SampCrew Chat (23 December 2026)
+# SampConnect in place of SampCrew Chat (23 December 2026)
 
-Sam Connect (the SampConnect app, repository kunalsharma-ai/Sampledge-Connect) replaces SampCrew Chat. SampCrew does
+SampConnect (the SampConnect app, repository kunalsharma-ai/Sampledge-Connect) replaces SampCrew Chat. SampCrew does
 not copy it: people use the real SampConnect app, signed in from SampCrew, inside a panel or in its own tab.
 SampCrew is the source of who people are (name, email, level, whether they still work there). SampConnect owns every
 message, call, meeting, file, post and the Network. SampCrew never reads a message.
@@ -11,7 +11,7 @@ organizations and personal accounts, incoming-call signal). See its `docs/sampcr
 ## How it works
 
 ```
-Console > Platform services > Sam Connect      address + pk_sampcrew_ key (DB, encrypted, tested)
+Console > Platform services > SampConnect      address + pk_sampcrew_ key (DB, encrypted, tested)
         │
 SampCrew API worker (every 5 s; all companies compared every 10 min)
         │  PUT /v1/partner/orgs/{companyId}            organization, Super Workspace as owner,
@@ -21,14 +21,14 @@ SampCrew API worker (every 5 s; all companies compared every 10 min)
 SampConnect: organization + one account per login (an existing account with that email in the
              organization is linked, never duplicated; never linked across organizations by email)
 
-Signed-in person clicks the Sam Connect button (bottom right of every page)
+Signed-in person clicks the SampConnect button (bottom right of every page)
   Web Portal ──POST /sam-connect/launch──▶ SampCrew API ──POST /v1/integration/launch──▶ SampConnect
   ◀── https://connect…/launch#code=…  (one use, 60 s, in the fragment: never in a server log)
   iframe / new tab exchanges the code for a SampConnect session ("SampCrew (inside the app)")
 ```
 
 - **Triggers**: tenant.created, membership.*, employee.*, hr_workspace.*, org.designation.changed,
-  subscription.changed mark the company; the worker syncs it within seconds. Someone who opens Sam Connect before the
+  subscription.changed mark the company; the worker syncs it within seconds. Someone who opens SampConnect before the
   worker reached them gets their account at that moment.
 - **Levels**: Super Workspace = SampConnect organization admin (the earliest Super Workspace login is the owner);
   HR Workspace and Employee Workspace = members. Title shows the level and designation. No one is given more than that.
@@ -39,7 +39,7 @@ Signed-in person clicks the Sam Connect button (bottom right of every page)
 - **Failures**: kept per company (back-off 30 s up to 1 h) and per person (60 s up to 6 h), retried on their own,
   every call written to the history. A changed launch key (renewed in SampConnect) is asked for again automatically.
 - **SampCrew's own Communication section is removed** (Kunal, 23 December 2026: "communication should be done via
-  Sam Connect only"). See the next section.
+  SampConnect only"). See the next section.
 
 ## Communication section removed (23 December 2026)
 
@@ -53,8 +53,8 @@ Removed everywhere (Web Portal at every level, phone app, API):
 Kept, because other pages use them: audience groups and the people lookup (Announcements audiences, now under
 Announcements > Audience groups), SampCrew Support (the Super Workspace's chat with the Console Admin team, not
 company communication), Mail setup and SampCrew's own notifications, and signed downloads of files attached to leave,
-requests and help queries. Old addresses (`/communication/*`, `/mail`) lead to the home page with Sam Connect open.
-The phone app module list has **Sam Connect** (bottom bar by default) in place of Chat and Email; old saved phone
+requests and help queries. Old addresses (`/communication/*`, `/mail`) lead to the home page with SampConnect open.
+The phone app module list has **SampConnect** (bottom bar by default) in place of Chat and Email; old saved phone
 configurations drop Chat and Email automatically.
 
 **Old data is kept, untouched**: `chat_conversations`, `chat_members`, `chat_messages`, `comm_emails`,
@@ -63,18 +63,18 @@ Nothing reads them in the app any more. To export: `mongoexport --uri "$MONGODB_
 --out chat_messages.json` (same for each collection), or `mongodump --uri "$MONGODB_URL" --collection …`. Deleting
 them is a separate decision (drop each collection after the export); nothing in SampCrew does it.
 
-## The Sam Connect button and notifications
+## The SampConnect button and notifications
 
 - A floating button at the bottom right of every Web Portal page at every level: a colour orb with a turning ring,
-  breathing halo and a light shine, with the name "Sam Connect · Chat · Calls · Meet" beside it from tablet width up
+  breathing halo and a light shine, with the name "SampConnect · Chat · Calls · Meet" beside it from tablet width up
   (fixed width, one line, never cut). Motion stops for people who ask for reduced motion. The page keeps room for it
   at the bottom and beside sticky save bars; the open panel sits above it, never over it; on a phone the panel takes
   the screen and the button steps aside. The "still there?" notice hides it for its moment.
-- Phone app: the same orb at the bottom right of every screen, above the bottom bar, plus the Sam Connect tab.
-- **No Sam Connect notifications in SampCrew**: Sam Connect is not loaded until the person opens it, so no count,
-  sound, pop-up or ring reaches SampCrew before then. Once opened it behaves as Sam Connect: **Minimise** keeps it
+- Phone app: the same orb at the bottom right of every screen, above the bottom bar, plus the SampConnect tab.
+- **No SampConnect notifications in SampCrew**: SampConnect is not loaded until the person opens it, so no count,
+  sound, pop-up or ring reaches SampCrew before then. Once opened it behaves as SampConnect: **Minimise** keeps it
   running (calls go on; the button shows its unread count and an incoming call), **Close** shuts it until opened
-  again. SampCrew's bell never gets Sam Connect notices.
+  again. SampCrew's bell never gets SampConnect notices.
 - Checked at 1440×900, 1024×768, 768×1024 and 390×844: nothing fixed or sticky meets the button, scrolled to the
   bottom nothing sits under it, the open panel does not cover it. Like any floating button it passes over content
   while a page scrolls.
@@ -87,7 +87,7 @@ them is a separate decision (drop each collection after the export); nothing in 
 | No lasting credential in a URL or the browser | Launch code: one use, 60 s, in the URL fragment. Partner and launch keys stay in the SampCrew API, encrypted. |
 | Secure embedding | SampConnect allows framing only by origins listed for the SampCrew link (frame-ancestors). SampCrew's CSP frame-src and Permissions-Policy allow only SampConnect's origin; camera/microphone/screen sharing only for it. Messages from the frame are read only from SampConnect's origin and only the unread count and "a call is ringing". |
 | No auto-merge on email | Inside one organization an existing account with the same email is linked (same company, same person). Personal SampConnect accounts are linked only after the person signs in to them (Profile > Link existing personal account). |
-| Console has no access to conversations | Console > Sam Connect shows counts, names, levels, errors and history only. The API has no route that returns messages. |
+| Console has no access to conversations | Console > SampConnect shows counts, names, levels, errors and history only. The API has no route that returns messages. |
 | Tenant isolation | Each company is its own SampConnect organization, keyed by the SampCrew company id; tests check another company's people never appear. |
 | Rate limits, audit | Launch: 30 per minute per person. Console actions (sync, sync all, switch off/on) are audited. |
 
@@ -114,17 +114,17 @@ Data: `sam_connect_orgs`, `sam_connect_people`, `sam_connect_events` (migration 
   back-off and recovery, a failed person not stopping others, Console overview/history/permissions, switch off/on.
 - `communication` (rewritten: chat, emails, dashboard and record gone, old records kept; people, groups, audience
   preview), `mobile-app`, `support-chat`, `feedback-86`, `home-dashboards`, `enterprise` (privacy export/erasure of old
-  chat) specs pass; contracts `mobile-app.spec` (Sam Connect replaces Chat and Email; old saved choices dropped);
+  chat) specs pass; contracts `mobile-app.spec` (SampConnect replaces Chat and Email; old saved choices dropped);
   Web Portal and phone unit tests; typecheck of every app.
 - e2e flows updated: `communication-flow` (nothing old reachable; audience groups under Announcements),
   `requests-flow`, `helpdesk-flow`, `support-chat-flow`, `mail-setup-flow`, `mobile-app-flow` (Tasks instead of
-  Email for the hide/show test; Sam Connect tab), `mobile-layout-audit`. They run in CI.
-- **Bottom-right button, real apps** (local, 23 December, after the removal): no Sam Connect frame loads before it is
-  opened; open/minimise/close at desktop and phone; old `/communication/chat` link opens home with Sam Connect.
+  Email for the hide/show test; SampConnect tab), `mobile-layout-audit`. They run in CI.
+- **Bottom-right button, real apps** (local, 23 December, after the removal): no SampConnect frame loads before it is
+  opened; open/minimise/close at desktop and phone; old `/communication/chat` link opens home with SampConnect.
 - SampConnect: `sampcrew-partner.test.ts` (8) plus partner, network and discovery tests.
 - **End to end, real apps** (local, 23 December): SampConnect API + web from PR #385, SampCrew API + Web Portal +
   Console from this branch, demo company. All 15 demo logins got accounts on the first pass (Super 1, HR 9, Employee 5);
-  an Employee Workspace login opened Sam Connect inside SampCrew already signed in; an HR Workspace login saw chat
+  an Employee Workspace login opened SampConnect inside SampCrew already signed in; an HR Workspace login saw chat
   read-only, opened the panel from the banner and the full app in a new tab (opener cut off); a launch code worked once
   and was refused the second time; signing out of SampCrew ended the SampConnect session within a second; the Console
   page showed health, totals, history and people.
@@ -145,7 +145,7 @@ there: nothing is rebuilt in SampCrew. Status per module:
 | Network (cross-company networking), discovery, posts, broadcasts | Yes; personal accounts link by sign-in only | Link-existing flow tested in SampConnect |
 | Knowledge Hub, notes, vault, documents, search, translation, AI | Yes, as SampConnect allows by plan | Not individually checked |
 | Games, celebrations, greetings, streaks, appearance, themes | Yes | Not individually checked |
-| Notifications | SampConnect's own, only once Sam Connect is opened | Deliberately kept out of SampCrew (Kunal) |
+| Notifications | SampConnect's own, only once SampConnect is opened | Deliberately kept out of SampCrew (Kunal) |
 | Admin (organization settings, members) | Super Workspace is organization admin | Not individually checked |
 | Phone app / desktop app | People can sign in with their own SampConnect password after setting one | Not part of this change |
 
@@ -156,7 +156,7 @@ there: nothing is rebuilt in SampCrew. Status per module:
 - **Moving old SampCrew Chat history into SampConnect.** SampConnect has no import API for messages, and copying
   private conversations needs a decision on consent. The old records stay in the database (not shown in the app);
   nothing was deleted, so no backup was needed.
-- **Sam Connect button on the phone** was type-checked and unit-tested, not tried on a real phone in this change.
+- **SampConnect button on the phone** was type-checked and unit-tested, not tried on a real phone in this change.
 - **External organization policies** live in SampConnect Network; SampCrew adds no extra rules.
 - Per-module functional tests of SampConnect through SampCrew (above) and a real call through the panel.
 
@@ -166,7 +166,7 @@ there: nothing is rebuilt in SampCrew. Status per module:
 2. SampConnect Console > Partner links > SampCrew link: **Make the SampCrew key** (pk_sampcrew_…, shown once) and add
    the SampCrew Web Portal address (for example https://crew.yourcompany.com) under SampCrew addresses.
 3. Merge and deploy this SampCrew change (migration 0670 runs on start).
-4. SampCrew Console > Platform services > Sam Connect: SampConnect's https address and the key, Test connection,
-   switch on, Save. Console > Sam Connect then shows every company being set up within a minute or two.
+4. SampCrew Console > Platform services > SampConnect: SampConnect's https address and the key, Test connection,
+   switch on, Save. Console > SampConnect then shows every company being set up within a minute or two.
 
 No environment variable is added: everything is in the database (Console), as with every other key.

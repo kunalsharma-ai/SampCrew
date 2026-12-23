@@ -141,7 +141,7 @@ const isActive = (href: string, pathname: string, allHrefs: string[]) =>
 
 export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance, counts, quick, workflows, workView: savedView, views, homeView, context: savedContext, modes, samConnect, children }: {
   me: Me;
-  /** Sam Connect for this person (null when it is not set up): the launcher at the bottom right. */
+  /** SampConnect for this person (null when it is not set up): the launcher at the bottom right. */
   samConnect?: SamConnectStatusView | null;
   /** The workspace the person is working in (Super or HR), for someone at one of those levels. */
   context: WorkspaceContext | null;
@@ -190,7 +190,7 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
   const ws = useWorkspaceSwitch({ context, workView, savedView, onWorkView: setWorkView, onContext: setContext });
   const currentMode = modes.find((m) => m.key === ws.current);
   const [themesOpen, setThemesOpen] = useState(false);
-  // All communication is in Sam Connect (23 December 2026): its launcher sits at the bottom right of every page.
+  // All communication is in SampConnect (23 December 2026): its launcher sits at the bottom right of every page.
   const hasSamConnect = Boolean(samConnect?.on);
   // Employee Workspace people change their theme from the account menu (Appearance), so the top bar stays clear.
   const employeeLevel = !me.levels || (!me.levels.super && !me.levels.companyHr && me.levels.hrWorkspaces.length === 0);
@@ -347,7 +347,7 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
             <div className="ml-auto flex shrink-0 items-center gap-1">
               {/* The top bar keeps only check-in, notifications and theme (issue #83). Approvals, tasks, leave and help
                   live in the sidebar, Create in the search palette, the trial date in the account menu. SampCrew AI was
-                  removed (30 November 2026); the bottom-right corner is Sam Connect. */}
+                  removed (30 November 2026); the bottom-right corner is SampConnect. */}
               {punchable && <HeaderPunch />}
               {notifications && <span data-tour="notifications" className="contents"><NotificationBell /></span>}
               {/* Every level has Light / Dark / Multicolor right in the header (1 December 2026). The Super and HR
@@ -365,7 +365,7 @@ export function Shell({ me, nav: fullNav, notifications, prefs, cookieAppearance
           <ModeSweep sweep={ws.sweep} />
           <main id="main" data-tour="home" className={cn('crew-main mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-8 sm:py-8')}><div key={pathname} className="crew-page"><PagePending>{inSuper && isSuperPersonalPage(pathname) ? <SuperAdminOnly canSwitch={modes.some((m) => m.context === 'hr')} /> : closedTab(me, pathname) ? <MenuClosed employee={!isAdminLevel(me)} /> : <FeatureGate me={me} pathname={pathname}>{children}</FeatureGate>}</PagePending></div></main>
         </div>
-        {/* The bottom-right corner is Sam Connect, the only place to communicate (23 December 2026). */}
+        {/* The bottom-right corner is SampConnect, the only place to communicate (23 December 2026). */}
         {samConnect?.on && <SamConnect status={samConnect} />}
         <ThemePanel open={themesOpen} onClose={() => setThemesOpen(false)} appearance={appearance} update={update} />
         {prefs && <FirstLoginTour experience={prefs.experience} canSwitch={views.length > 1} />}

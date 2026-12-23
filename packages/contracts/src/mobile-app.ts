@@ -117,10 +117,10 @@ export const MOBILE_MODULES = [
     ],
   },
   {
-    // 23 December 2026: SampCrew's own Chat and HR Email were removed; all communication is in Sam Connect.
-    key: 'sam_connect', tabbable: true, name: 'Sam Connect', icon: 'chatbubbles', route: '/sam-connect', entitlement: null, defaultPlacement: 'tab',
-    description: 'Opens Sam Connect, where all chat, calls and messages happen, already signed in.',
-    features: [{ key: 'open', name: 'Open Sam Connect', description: 'Open the Sam Connect app signed in with the person’s SampCrew account.' }],
+    // 23 December 2026: SampCrew's own Chat and HR Email were removed; all communication is in SampConnect.
+    key: 'sam_connect', tabbable: true, name: 'SampConnect', icon: 'chatbubbles', route: '/sam-connect', entitlement: null, defaultPlacement: 'tab',
+    description: 'Opens SampConnect, where all chat, calls and messages happen, already signed in.',
+    features: [{ key: 'open', name: 'Open SampConnect', description: 'Open the SampConnect app signed in with the person’s SampCrew account.' }],
   },
   {
     key: 'documents', tabbable: true, name: 'Documents', icon: 'document-text', route: '/documents', entitlement: 'documents', permissionsAny: ['documents:read'], defaultPlacement: 'tab',
@@ -232,7 +232,7 @@ export const MOBILE_QUICK_ACTIONS = [
   { key: 'leave.apply', name: 'Apply leave', icon: 'airplane', feature: 'leave.apply', route: '/leave/new' },
   { key: 'attendance.history', name: 'My attendance', icon: 'calendar', feature: 'attendance.history', route: '/attendance/history' },
   { key: 'leave.balance', name: 'Leave balance', icon: 'pie-chart', feature: 'leave.balance', route: '/leave' },
-  { key: 'sam_connect.open', name: 'Sam Connect', icon: 'chatbubbles', feature: 'sam_connect.open', route: '/sam-connect' },
+  { key: 'sam_connect.open', name: 'SampConnect', icon: 'chatbubbles', feature: 'sam_connect.open', route: '/sam-connect' },
   { key: 'learning.open', name: 'Learning', icon: 'school', feature: 'learning.assigned', route: '/learning' },
   { key: 'documents.open', name: 'Documents', icon: 'document-text', feature: 'documents.mine', route: '/documents' },
   { key: 'approvals.open', name: 'Approvals', icon: 'checkmark-done', feature: 'approvals.decide', route: '/approvals' },
@@ -372,7 +372,7 @@ export const mobileAppPreviewQuery = z.object({ level: z.enum(MOBILE_LEVELS), so
 
 const levels = (l?: Levels): Levels => ({ ...(l ?? ALL) });
 
-/** The configuration a company starts with: every module on for its usual levels, Attendance, Sam Connect and Documents in the bar. */
+/** The configuration a company starts with: every module on for its usual levels, Attendance, SampConnect and Documents in the bar. */
 export function defaultMobileConfig(): MobileAppConfig {
   const modules: MobileAppConfig['modules'] = {};
   MODULES.forEach((m, i) => {

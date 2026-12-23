@@ -47,7 +47,7 @@ function movedTo(pathname: string, q: URLSearchParams): string | null {
   }
   if (pathname === '/email-connections' || pathname.startsWith('/communication-settings/')) return '/mail-setup';
   // SampCrew Chat, HR emails and the Communication pages were removed on 23 December 2026: all communication is in
-  // Sam Connect. Old links (bookmarks, old notices, the old Email page) open Sam Connect on the home page; audience
+  // SampConnect. Old links (bookmarks, old notices, the old Email page) open SampConnect on the home page; audience
   // groups moved to Announcements.
   if (pathname === '/communication/groups') return '/announcements/manage/groups';
   if (pathname === '/communication' || pathname.startsWith('/communication/') || pathname === '/mail' || pathname.startsWith('/mail/') || pathname.startsWith('/mail-files/') || pathname.startsWith('/communication-files/')) return '/?samconnect=1';
@@ -91,7 +91,7 @@ async function gate(req: NextRequest) {
 }
 
 /**
- * Sam Connect's address (Console > Integrations), the one other site the portal shows inside its pages. Asked from the
+ * SampConnect's address (Console > Integrations), the one other site the portal shows inside its pages. Asked from the
  * API at most once a minute; while the API cannot be reached the last answer is kept (none at first: no frame).
  */
 let samConnect: { origin: string | null; at: number } = { origin: null, at: 0 };
@@ -111,7 +111,7 @@ async function samConnectOrigin(): Promise<string | null> {
 }
 
 /**
- * Camera, microphone and screen sharing: never for the portal's own pages, only for Sam Connect shown inside them (its
+ * Camera, microphone and screen sharing: never for the portal's own pages, only for SampConnect shown inside them (its
  * calls and meetings). Location stays the portal's own, for punch-in location checks.
  */
 function permissionsPolicy(origin: string | null) {

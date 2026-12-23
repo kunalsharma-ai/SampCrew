@@ -1,14 +1,14 @@
 import { z } from 'zod';
 
 /**
- * Sam Connect (SampConnect) inside SampCrew (23 December 2026). SampCrew is the source of truth for who people are
+ * SampConnect (SampConnect) inside SampCrew (23 December 2026). SampCrew is the source of truth for who people are
  * (name, email, workspace level, whether they still work there); SampConnect owns every message, call, meeting, file,
  * post and the Network. SampCrew provisions each company's SampConnect organization and each login's account through
  * SampConnect's partner API, and opens SampConnect for the signed-in person with a one-minute, one-use launch code.
  * Nothing here ever carries a message.
  */
 
-/** Where a company stands with Sam Connect. */
+/** Where a company stands with SampConnect. */
 export const SAM_CONNECT_SYNC_STATUSES = ['pending', 'synced', 'attention', 'failed', 'not_configured', 'disabled'] as const;
 export type SamConnectSyncStatus = (typeof SAM_CONNECT_SYNC_STATUSES)[number];
 export const SAM_CONNECT_SYNC_LABEL: Record<SamConnectSyncStatus, string> = {
@@ -16,7 +16,7 @@ export const SAM_CONNECT_SYNC_LABEL: Record<SamConnectSyncStatus, string> = {
   synced: 'In sync',
   attention: 'Some people failed',
   failed: 'Failed',
-  not_configured: 'Sam Connect is not set up',
+  not_configured: 'SampConnect is not set up',
   disabled: 'Switched off for this company',
 };
 
@@ -26,9 +26,9 @@ export type SamConnectPersonStatus = (typeof SAM_CONNECT_PERSON_STATUSES)[number
 
 export type SamConnectLevel = 'super' | 'hr' | 'employee';
 
-/** What the signed-in person's browser needs: is Sam Connect on for this company, and where it is. */
+/** What the signed-in person's browser needs: is SampConnect on for this company, and where it is. */
 export interface SamConnectStatusView {
-  /** Sam Connect is set up in the Console and not switched off for this company. */
+  /** SampConnect is set up in the Console and not switched off for this company. */
   on: boolean;
   /** This company's organization exists and this person's account is made: the icon opens it. */
   ready: boolean;
@@ -36,7 +36,7 @@ export interface SamConnectStatusView {
   origin: string | null;
   /** Why it cannot open yet, in plain words. */
   reason: string | null;
-  /** SampCrew Chat only shows old conversations: new ones happen in Sam Connect. */
+  /** SampCrew Chat only shows old conversations: new ones happen in SampConnect. */
   chatReadOnly: boolean;
 }
 
@@ -92,7 +92,7 @@ export interface SamConnectEventView {
   at: string;
 }
 
-/** Console > Sam Connect. Counts and errors only: no conversation, message or file is ever read. */
+/** Console > SampConnect. Counts and errors only: no conversation, message or file is ever read. */
 export interface SamConnectOverview {
   configured: boolean;
   enabled: boolean;
@@ -121,7 +121,7 @@ export interface SamConnectPersonRow {
 
 export const samConnectCompanyInput = z
   .object({
-    /** Switch Sam Connect off for one company (accounts are deactivated, never deleted) or on again. */
+    /** Switch SampConnect off for one company (accounts are deactivated, never deleted) or on again. */
     disabled: z.boolean(),
   })
   .strict();
@@ -139,10 +139,10 @@ export interface SamConnectUnreadMessage {
 export const isSamConnectUnread = (m: unknown): m is SamConnectUnreadMessage =>
   !!m && typeof m === 'object' && (m as { type?: unknown }).type === 'sampconnect:unread' && Number.isInteger((m as { count?: unknown }).count);
 
-/** SampConnect says a call is ringing (or stopped ringing): SampCrew brings its Sam Connect panel into view. */
+/** SampConnect says a call is ringing (or stopped ringing): SampCrew brings its SampConnect panel into view. */
 export type SamConnectCallMessage = { type: 'sampconnect:call'; ringing: true; callId: string; caller: string; media: 'audio' | 'video' } | { type: 'sampconnect:call'; ringing: false };
 export const isSamConnectCall = (m: unknown): m is SamConnectCallMessage =>
   !!m && typeof m === 'object' && (m as { type?: unknown }).type === 'sampconnect:call' && typeof (m as { ringing?: unknown }).ringing === 'boolean';
 
-/** The Web Portal event that opens the Sam Connect panel (from the old chat pages' "Open Sam Connect" buttons). */
+/** The Web Portal event that opens the SampConnect panel (from the old chat pages' "Open SampConnect" buttons). */
 export const SAM_CONNECT_OPEN_EVENT = 'sampcrew:open-sam-connect';

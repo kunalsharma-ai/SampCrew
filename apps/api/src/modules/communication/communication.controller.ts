@@ -13,7 +13,7 @@ const peopleQuery = z.object({ q: z.string().trim().max(80).optional() });
 const fileQuery = z.object({ exp: z.coerce.number().int(), sig: z.string().min(10).max(200) });
 
 /**
- * What is left of Communication since 23 December 2026, when Kunal moved all communication to Sam Connect: the people
+ * What is left of Communication since 23 December 2026, when Kunal moved all communication to SampConnect: the people
  * list and HR's groups that Announcements use as audiences. SampCrew Chat, HR emails, the Communication dashboard and
  * the employee communication record were removed; their old records stay in the database untouched
  * (docs/phases/sam-connect.md, "Old SampCrew Chat and email data").

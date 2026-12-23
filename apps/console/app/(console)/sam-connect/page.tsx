@@ -6,10 +6,10 @@ import { hasCap } from '@/lib/caps';
 import type { Admin } from '@/lib/types';
 import { SamConnectView } from './sam-connect-view';
 
-export const metadata: Metadata = { title: 'Sam Connect' };
+export const metadata: Metadata = { title: 'SampConnect' };
 
 /**
- * Console > Sam Connect (23 December 2026): whether SampConnect answers, and for every company whether its
+ * Console > SampConnect (23 December 2026): whether SampConnect answers, and for every company whether its
  * organization and its Super, HR and Employee Workspace accounts are in step, with the history of every sync. Counts,
  * names and errors only: the Console never sees a conversation, message, call or file.
  */
@@ -18,8 +18,8 @@ export default async function SamConnectPage() {
   return (
     <>
       <PageHeader
-        title="Sam Connect"
-        description="Sam Connect replaces SampCrew Chat. SampCrew makes each company's SampConnect organization and an account for every Super, HR and Employee Workspace login by itself, and keeps them in step as people join, change level, are suspended or leave. This page shows how far that got. It never shows anyone's conversations."
+        title="SampConnect"
+        description="SampConnect replaces SampCrew Chat. SampCrew makes each company's SampConnect organization and an account for every Super, HR and Employee Workspace login by itself, and keeps them in step as people join, change level, are suspended or leave. This page shows how far that got. It never shows anyone's conversations."
       />
       <SamConnectView overview={overview} canManage={hasCap(me, 'integrations:manage')} canSeePeople={hasCap(me, 'users:read')} />
     </>

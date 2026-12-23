@@ -10,13 +10,13 @@ export async function syncCompanyAction(tenantId: string) {
 }
 
 export async function syncAllAction() {
-  const r = await act(() => api(`/platform/sam-connect/sync`, { method: 'POST' }), 'Every company is being compared with Sam Connect now.');
+  const r = await act(() => api(`/platform/sam-connect/sync`, { method: 'POST' }), 'Every company is being compared with SampConnect now.');
   revalidatePath('/sam-connect');
   return r;
 }
 
 export async function setCompanyDisabledAction(tenantId: string, disabled: boolean) {
-  const r = await act(() => api<SamConnectCompanyRow>(`/platform/sam-connect/companies/${tenantId}`, { method: 'PUT', body: { disabled } }), disabled ? 'Sam Connect is switched off for this company. Its accounts are deactivated, not deleted.' : 'Sam Connect is switched on again for this company.');
+  const r = await act(() => api<SamConnectCompanyRow>(`/platform/sam-connect/companies/${tenantId}`, { method: 'PUT', body: { disabled } }), disabled ? 'SampConnect is switched off for this company. Its accounts are deactivated, not deleted.' : 'SampConnect is switched on again for this company.');
   revalidatePath('/sam-connect');
   return r;
 }

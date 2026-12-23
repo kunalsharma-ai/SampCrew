@@ -16,7 +16,7 @@
  * 4. Cross-workspace: Neha sends a request to the Super Workspace (Aarav) and an HR Workspace user (Priya); each
  *    decides on their own and sees the other's decision.
  * 5. My Day: Priya clicks My Day and sees only her own attendance, requests, leave and activity.
- * 6. Chat: SampCrew's own corner chat was removed on 23 December 2026 (communication is in Sam Connect): no corner
+ * 6. Chat: SampCrew's own corner chat was removed on 23 December 2026 (communication is in SampConnect): no corner
  *    chat, no menu item, and old chat links lead home.
  * Plus the main menu and the Settings groups from the spec, and the forms at phone width. Fails on any browser error.
  */
@@ -377,14 +377,14 @@ const statusOf = async (p, id) => {
     await neha.waitForURL((u) => u.pathname === '/');
     ok('the Super Workspace switched to Workspaces and back to Organization; the Employee Workspace has no My Day');
 
-    // Scenario 6 (since 23 December 2026): SampCrew's own chat is gone; all communication is in Sam Connect.
+    // Scenario 6 (since 23 December 2026): SampCrew's own chat is gone; all communication is in SampConnect.
     current = neha;
     await neha.goto(BASE + '/requests');
     assert((await neha.getByTestId('chat-launcher').count()) === 0, 'the old SampCrew chat button is still in the corner');
     assert(!(await neha.locator('nav a[href="/communication"]').count()), 'the Communication menu is still there');
     await neha.goto(BASE + '/communication/chat');
     await neha.waitForURL((u) => u.pathname === '/');
-    ok('scenario 6: the old SampCrew chat is gone (no corner chat, no menu item; old chat links lead home, where Sam Connect opens when it is set up)');
+    ok('scenario 6: the old SampCrew chat is gone (no corner chat, no menu item; old chat links lead home, where SampConnect opens when it is set up)');
 
     // Phone width: the forms stay on screen.
     const phone = current = await signIn(b, 'operator2@demo.crew.local', { width: 390, height: 844 });

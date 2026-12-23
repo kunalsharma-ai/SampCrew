@@ -2,7 +2,7 @@
 import type { SamConnectLaunch, SamConnectStatusView } from '@crew/contracts';
 import { act, api } from '@/lib/api';
 
-/** Whether Sam Connect opens for the signed-in person (asked again when the panel is opened before it was ready). */
+/** Whether SampConnect opens for the signed-in person (asked again when the panel is opened before it was ready). */
 export async function samConnectStatusAction() {
   return act(() => api<SamConnectStatusView>('/sam-connect/status'));
 }

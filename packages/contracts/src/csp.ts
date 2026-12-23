@@ -12,7 +12,7 @@
 /** The only outside players a learning module may embed (see embedUrl in learning.ts). */
 export const LEARNING_EMBED_ORIGINS = ['https://www.youtube-nocookie.com', 'https://player.vimeo.com'] as const;
 
-/** `frameSrc`: more addresses the page may show inside it (Sam Connect's, from the API); anything not a plain origin is dropped. */
+/** `frameSrc`: more addresses the page may show inside it (SampConnect's, from the API); anything not a plain origin is dropped. */
 export function contentSecurityPolicy(opts: { nonce: string; dev?: boolean; frameAncestors: "'self'" | "'none'"; frameSrc?: readonly string[] }): string {
   if (!/^[A-Za-z0-9+/=_-]{16,}$/.test(opts.nonce)) throw new Error('CSP nonce must be at least 16 base64 characters');
   return [

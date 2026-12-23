@@ -1,7 +1,7 @@
 import { safeRequest } from '../../modules/integrations/safe-http';
 
 /**
- * Console > Integrations > Sam Connect > Test connection: asks SampConnect who this key belongs to
+ * Console > Integrations > SampConnect > Test connection: asks SampConnect who this key belongs to
  * (GET {address}/api/v1/partner/me). Passes only for a live SampCrew partner key.
  */
 export async function probeSamConnect(url: string, partnerKey: string, allowPrivate: boolean, portalOrigin: string): Promise<string> {

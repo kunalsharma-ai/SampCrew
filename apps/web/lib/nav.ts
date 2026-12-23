@@ -166,7 +166,7 @@ export const NAV: NavGroup[] = [
         ],
       },
       // Help requests (Ask HR cases; HR answers them in the queue). SampCrew Chat and HR emails were removed on
-      // 23 December 2026: all communication is in Sam Connect, the launcher at the bottom right of every page.
+      // 23 December 2026: all communication is in SampConnect, the launcher at the bottom right of every page.
       { href: '/helpdesk', label: 'Help requests', icon: 'life-buoy', permission: 'helpdesk:use', feature: 'helpdesk', keywords: 'help requests ask hr question case ticket helpdesk' },
       SETTINGS,
     ],

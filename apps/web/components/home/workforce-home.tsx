@@ -252,7 +252,7 @@ export function LearningSummary({ l, title = 'Learning & development' }: { l: No
   );
 }
 
-/** Announcements and, for HR, help requests waiting for an answer (chat moved to Sam Connect on 23 December 2026). */
+/** Announcements and, for HR, help requests waiting for an answer (chat moved to SampConnect on 23 December 2026). */
 export function CommunicationCard({ c, title = 'Announcements and help requests' }: { c: { awaitingHr?: number | null; announcements: { id: string; title: string; publishedAt: string | null; priority: string }[] }; title?: string }) {
   return (
     <Card data-testid="communication-card">

@@ -11,20 +11,20 @@ const FRAME_ALLOW = 'camera; microphone; display-capture; autoplay; clipboard-re
 const SIZE_KEY = 'crew.samconnect.size';
 type Size = 'compact' | 'large';
 
-/** Opens the Sam Connect panel from anywhere in the portal (old Communication links arrive with ?samconnect=1). */
+/** Opens the SampConnect panel from anywhere in the portal (old Communication links arrive with ?samconnect=1). */
 export function openSamConnect() {
   window.dispatchEvent(new Event(SAM_CONNECT_OPEN_EVENT));
 }
 
 /**
- * Sam Connect, the only way to communicate in SampCrew since 23 December 2026: a floating launcher at the bottom right of
+ * SampConnect, the only way to communicate in SampCrew since 23 December 2026: a floating launcher at the bottom right of
  * every page that opens the whole SampConnect app, signed in as the person, in a panel above it, or in its own tab with
- * "Open full Sam Connect". There is no second sign-in: the API gives a one-minute, one-use launch address for this
+ * "Open full SampConnect". There is no second sign-in: the API gives a one-minute, one-use launch address for this
  * person (never a password or a lasting token), and SampConnect itself only allows SampCrew's address to show it.
  *
- * Quiet until opened (Kunal, 23 December 2026): SampCrew shows no Sam Connect notifications. Sam Connect is not loaded
+ * Quiet until opened (Kunal, 23 December 2026): SampCrew shows no SampConnect notifications. SampConnect is not loaded
  * in the background, so nothing from it (counts, sounds, pop-ups, rings) reaches SampCrew until the person opens it.
- * Once open it behaves as Sam Connect does: Minimise keeps it running (calls go on; the launcher then shows its unread
+ * Once open it behaves as SampConnect does: Minimise keeps it running (calls go on; the launcher then shows its unread
  * count and an incoming call), Close shuts it until it is opened again. SampCrew never sees a message: SampConnect only
  * posts the count and "a call is ringing" to this page, and only messages from SampConnect's address are read.
  */
@@ -68,11 +68,11 @@ export function SamConnect({ status }: { status: SamConnectStatusView }) {
       setSrc(r.data.url);
       setError(null);
     } else {
-      setError(r.ok ? 'Sam Connect could not be opened.' : r.message);
+      setError(r.ok ? 'SampConnect could not be opened.' : r.message);
     }
   }, []);
 
-  // Sam Connect loads only when the person opens it.
+  // SampConnect loads only when the person opens it.
   useEffect(() => {
     if (open && !src && !busy.current) void load();
   }, [open, src, load]);
@@ -102,7 +102,7 @@ export function SamConnect({ status }: { status: SamConnectStatusView }) {
 
   useEffect(() => {
     if (!open) return;
-    // Escape minimises (a call goes on); only Close shuts Sam Connect.
+    // Escape minimises (a call goes on); only Close shuts SampConnect.
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !ringing && setOpen(false);
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -121,12 +121,12 @@ export function SamConnect({ status }: { status: SamConnectStatusView }) {
       else window.location.href = r.data.url;
     } else {
       tab?.close();
-      setError(r.ok ? 'Sam Connect could not be opened.' : r.message);
+      setError(r.ok ? 'SampConnect could not be opened.' : r.message);
       setOpen(true);
     }
   };
 
-  /** Shuts Sam Connect here: the frame goes, so nothing from it reaches SampCrew until it is opened again. */
+  /** Shuts SampConnect here: the frame goes, so nothing from it reaches SampCrew until it is opened again. */
   const close = () => {
     setOpen(false);
     setSrc(null);
@@ -149,7 +149,7 @@ export function SamConnect({ status }: { status: SamConnectStatusView }) {
   useEffect(() => setHost(document.body), []);
 
   const count = unread > 99 ? '99+' : String(unread);
-  const label = ringing ? `Sam Connect, ${ringing.media === 'video' ? 'video' : 'voice'} call from ${ringing.caller}` : running && unread ? `Sam Connect, ${count} unread` : 'Open Sam Connect';
+  const label = ringing ? `SampConnect, ${ringing.media === 'video' ? 'video' : 'voice'} call from ${ringing.caller}` : running && unread ? `SampConnect, ${count} unread` : 'Open SampConnect';
   const button = (
     <button
       type="button"
@@ -164,7 +164,7 @@ export function SamConnect({ status }: { status: SamConnectStatusView }) {
       aria-label={label}
       aria-expanded={open}
       aria-controls="sam-connect-panel"
-      title={ringing ? label : 'Sam Connect: chat, calls and meetings'}
+      title={ringing ? label : 'SampConnect: chat, calls and meetings'}
       data-testid="sam-connect-button"
       data-running={running ? 'true' : 'false'}
     >
@@ -175,7 +175,7 @@ export function SamConnect({ status }: { status: SamConnectStatusView }) {
         data-testid="sam-connect-name"
       >
         <span className="min-w-0">
-          <span className="block whitespace-nowrap bg-gradient-to-r from-violet-600 via-fuchsia-600 to-orange-500 bg-clip-text text-[0.875rem] font-bold leading-4 text-transparent dark:from-violet-300 dark:via-fuchsia-300 dark:to-orange-300">Sam Connect</span>
+          <span className="block whitespace-nowrap bg-gradient-to-r from-violet-600 via-fuchsia-600 to-orange-500 bg-clip-text text-[0.875rem] font-bold leading-4 text-transparent dark:from-violet-300 dark:via-fuchsia-300 dark:to-orange-300">SampConnect</span>
           <span className="block whitespace-nowrap text-[0.625rem] font-medium leading-3 text-fg-muted">{ringing ? 'Incoming call' : open ? 'Click to minimise' : 'Chat · Calls · Meet'}</span>
         </span>
       </span>
@@ -191,7 +191,7 @@ export function SamConnect({ status }: { status: SamConnectStatusView }) {
             {count}
           </span>
         )}
-        {running && !open && !unread && <span className="absolute bottom-0.5 right-0.5 size-3 rounded-full bg-emerald-500 ring-2 ring-white" title="Sam Connect is running" data-testid="sam-connect-live" />}
+        {running && !open && !unread && <span className="absolute bottom-0.5 right-0.5 size-3 rounded-full bg-emerald-500 ring-2 ring-white" title="SampConnect is running" data-testid="sam-connect-live" />}
       </span>
     </button>
   );
@@ -199,7 +199,7 @@ export function SamConnect({ status }: { status: SamConnectStatusView }) {
     <section
       id="sam-connect-panel"
       role="dialog"
-      aria-label="Sam Connect"
+      aria-label="SampConnect"
       aria-hidden={!open}
       data-testid="sam-connect-panel"
       data-size={size}
@@ -212,7 +212,7 @@ export function SamConnect({ status }: { status: SamConnectStatusView }) {
     >
       <header className="flex h-11 shrink-0 items-center gap-1 border-b border-border px-3">
         <MessagesSquare className="size-4 text-accent" aria-hidden />
-        <h2 className="mr-auto truncate text-sm font-semibold">{ringing ? `${ringing.media === 'video' ? 'Video' : 'Voice'} call from ${ringing.caller}` : 'Sam Connect'}</h2>
+        <h2 className="mr-auto truncate text-sm font-semibold">{ringing ? `${ringing.media === 'video' ? 'Video' : 'Voice'} call from ${ringing.caller}` : 'SampConnect'}</h2>
         <button
           type="button"
           onClick={() => void openFull()}
@@ -220,7 +220,7 @@ export function SamConnect({ status }: { status: SamConnectStatusView }) {
           data-testid="sam-connect-open-full"
         >
           <ExternalLink className="size-3.5" aria-hidden />
-          Open full Sam Connect
+          Open full SampConnect
         </button>
         <button
           type="button"
@@ -231,10 +231,10 @@ export function SamConnect({ status }: { status: SamConnectStatusView }) {
         >
           {size === 'large' ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
         </button>
-        <button type="button" onClick={() => setOpen(false)} className="rounded-md p-1.5 text-fg-muted hover:bg-bg-subtle hover:text-fg" aria-label="Minimise Sam Connect (keeps it running, calls go on)" title="Minimise (keeps it running, calls go on)" data-testid="sam-connect-minimise">
+        <button type="button" onClick={() => setOpen(false)} className="rounded-md p-1.5 text-fg-muted hover:bg-bg-subtle hover:text-fg" aria-label="Minimise SampConnect (keeps it running, calls go on)" title="Minimise (keeps it running, calls go on)" data-testid="sam-connect-minimise">
           <ChevronDown className="size-4" />
         </button>
-        <button type="button" onClick={close} className="rounded-md p-1.5 text-fg-muted hover:bg-bg-subtle hover:text-fg" aria-label="Close Sam Connect" title="Close Sam Connect (nothing from it shows in SampCrew until you open it again)" data-testid="sam-connect-close">
+        <button type="button" onClick={close} className="rounded-md p-1.5 text-fg-muted hover:bg-bg-subtle hover:text-fg" aria-label="Close SampConnect" title="Close SampConnect (nothing from it shows in SampCrew until you open it again)" data-testid="sam-connect-close">
           <X className="size-4" />
         </button>
       </header>
@@ -243,7 +243,7 @@ export function SamConnect({ status }: { status: SamConnectStatusView }) {
           <iframe
             key={src}
             src={src}
-            title="Sam Connect"
+            title="SampConnect"
             allow={FRAME_ALLOW}
             referrerPolicy="strict-origin"
             className="absolute inset-0 size-full border-0 bg-surface"
@@ -255,11 +255,11 @@ export function SamConnect({ status }: { status: SamConnectStatusView }) {
             {loading ? (
               <>
                 <Loader2 className="size-5 animate-spin text-accent" aria-hidden />
-                Opening Sam Connect…
+                Opening SampConnect…
               </>
             ) : (
               <>
-                <p>{error ?? (status.ready ? 'Sam Connect opens here.' : status.reason) ?? 'Sam Connect opens here.'}</p>
+                <p>{error ?? (status.ready ? 'SampConnect opens here.' : status.reason) ?? 'SampConnect opens here.'}</p>
                 <button
                   type="button"
                   onClick={() => void load()}

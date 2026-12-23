@@ -9,7 +9,7 @@ import type { Group } from '../../audience/types';
 
 type Editing = { id: string | null; name: string; description: string; members: { membershipId: string; name: string | null }[] };
 
-/** HR's own lists of people: an audience for announcements (chat with a group happens in Sam Connect). */
+/** HR's own lists of people: an audience for announcements (chat with a group happens in SampConnect). */
 export function GroupsView({ groups }: { groups: Group[] }) {
   const router = useRouter();
   const [editing, setEditing] = useState<Editing | null>(null);

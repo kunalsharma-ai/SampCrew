@@ -21,7 +21,7 @@ export async function SupportFrame({ me, children }: { me: Me; children: React.R
 export function NotSuper() {
   return (
     <Card className="py-6" data-testid="support-not-super">
-      <EmptyState icon={<Headset className="size-5" />} title="SampCrew Support is for the Super Workspace" description="Conversations with the Console Admin team are private to your company's Super Workspace. For help inside your company, ask your HR team in Help requests, or message them in Sam Connect." />
+      <EmptyState icon={<Headset className="size-5" />} title="SampCrew Support is for the Super Workspace" description="Conversations with the Console Admin team are private to your company's Super Workspace. For help inside your company, ask your HR team in Help requests, or message them in SampConnect." />
     </Card>
   );
 }
