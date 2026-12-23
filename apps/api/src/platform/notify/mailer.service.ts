@@ -8,6 +8,24 @@ import { StorageService } from '../storage/storage.service';
 import { logActivity } from '../../modules/communication-settings/comm-activity';
 import { classifyMailError, CommCredentials } from '../../modules/communication-settings/comm-credentials';
 import { finishedEmail } from '../../modules/mail-setup/email-templates';
+import { studioOutcome, type QueuedForStudio, type StudioOutcome } from '../../modules/email-studio/studio-mail';
+
+/** The same sender address with another display name (Email Studio sender settings). */
+function withName(from: string, name: string | null | undefined): string {
+  if (!name) return from;
+  const email = /<([^>]+)>/.exec(from)?.[1] ?? from.trim();
+  return mailFromLine(name, email);
+}
+
+/**
+ * A permanent refusal of the recipient by the mail server (550-554 on the address, or every recipient rejected):
+ * retrying cannot help, so the email is marked bounced at once.
+ */
+export function isBounce(err: unknown): boolean {
+  const e = err as { responseCode?: number; code?: string; rejected?: string[]; accepted?: string[] };
+  if (e?.code === 'EENVELOPE' && (e.rejected?.length ?? 0) > 0 && !(e.accepted?.length)) return true;
+  return typeof e?.responseCode === 'number' && e.responseCode >= 550 && e.responseCode <= 554;
+}
 
 /** A stored file sent with an email (for example a proposal PDF). */
 export interface EmailAttachment {
@@ -25,7 +43,7 @@ const LEASE_SECONDS = 120;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Doc = Record<string, any>;
 
-interface QueuedEmail { id: string; tenant_id?: string | null; template?: string | null; to_email: string; cc_emails?: string[] | null; reply_to?: string | null; sender_membership_id?: string | null; bcc_emails?: string[] | null; smtp_connection_id?: string | null; message_id_header?: string | null; in_reply_to?: string | null; references_list?: string[] | null; subject: string; text_body: string; html_body?: string | null; attempts: number; attachments: EmailAttachment[]; next_attempt_at: Date }
+interface QueuedEmail extends QueuedForStudio { id: string; tenant_id?: string | null; template?: string | null; to_email: string; cc_emails?: string[] | null; reply_to?: string | null; sender_membership_id?: string | null; bcc_emails?: string[] | null; smtp_connection_id?: string | null; message_id_header?: string | null; in_reply_to?: string | null; references_list?: string[] | null; subject: string; text_body: string; html_body?: string | null; attempts: number; attachments: EmailAttachment[]; next_attempt_at: Date }
 
 /**
  * Sends queued email over SMTP (Mail setup, 16 December 2026: SMTP only, no personal mailboxes). In order: an email
@@ -182,13 +200,30 @@ export class MailerService implements OnApplicationBootstrap, OnModuleDestroy {
         const m = await this.claim();
         if (!m) break;
         let mail: Record<string, unknown>;
+        let studio: StudioOutcome = { kind: 'none' };
         try {
           const attachments = await Promise.all((m.attachments ?? []).map(async (a) => ({ filename: a.filename, contentType: a.contentType, content: await this.read(a.storageKey), ...(a.cid ? { cid: a.cid, contentDisposition: 'inline' as const } : {}) })));
-          // The company's own email design (Settings > Email templates) when it has one switched on, else the standard one.
-          const made = await this.db.platform((tx) => finishedEmail(tx, m));
+          // Email Studio first (its design, switches, limits); else the company's own email design (Settings > Email
+          // templates) when it has one switched on, else the standard one.
+          studio = await studioOutcome(this.db, this.config, m).catch((err: Error) => {
+            this.logger.warn(`Email Studio could not prepare email ${m.id}: ${err.message}`);
+            return { kind: 'none' } as const;
+          });
+          if (studio.kind === 'skip') {
+            await update(m.id, { status: 'skipped', last_error: studio.reason, ...(studio.set ?? {}), ...redacted(m) });
+            out.skipped++;
+            continue;
+          }
+          if (studio.kind === 'defer') {
+            await update(m.id, { next_attempt_at: studio.until, last_error: studio.reason });
+            continue;
+          }
+          if (studio.kind === 'render') await update(m.id, studio.set);
+          const made = studio.kind === 'render' ? { subject: studio.subject, html: studio.html } : await this.db.platform((tx) => finishedEmail(tx, m));
           mail = {
             to: m.to_email, ...(m.cc_emails?.length ? { cc: m.cc_emails } : {}), ...(m.bcc_emails?.length ? { bcc: m.bcc_emails } : {}),
-            subject: made.subject, text: m.text_body, ...(made.html ? { html: made.html } : {}), attachments,
+            subject: made.subject, text: studio.kind === 'render' && studio.text ? studio.text : m.text_body, ...(made.html ? { html: made.html } : {}), attachments,
+            ...(studio.kind === 'render' && Object.keys(studio.headers).length ? { headers: studio.headers } : {}),
             ...(m.message_id_header ? { messageId: m.message_id_header } : {}), ...(m.in_reply_to ? { inReplyTo: m.in_reply_to } : {}),
             ...(m.references_list?.length ? { references: m.references_list } : {}),
           };
@@ -216,13 +251,14 @@ export class MailerService implements OnApplicationBootstrap, OnModuleDestroy {
           }
           try {
             const t = await this.smtpTransport(smtp);
-            const from = this.fromOf(smtp);
-            await t.sendMail({ ...mail, from, ...(m.reply_to ? { replyTo: m.reply_to } : smtp.reply_to ? { replyTo: smtp.reply_to } : {}) });
+            const from = withName(this.fromOf(smtp), studio.kind === 'render' ? studio.fromName : null);
+            const studioReply = studio.kind === 'render' ? studio.replyTo : null;
+            await t.sendMail({ ...mail, from, ...(m.reply_to ? { replyTo: m.reply_to } : studioReply ? { replyTo: studioReply } : smtp.reply_to ? { replyTo: smtp.reply_to } : {}) });
             await update(m.id, { status: 'sent', sent_at: new Date(), last_error: null, sent_via: 'connection', sent_from: smtp.email as string, ...redacted(m) }, { attempts: 1 });
             await this.recordSend(m, smtp, true).catch(() => undefined);
             out.sent++;
           } catch (err) {
-            const x = retry(m, err as Error);
+            const x = isBounce(err) ? { final: true, set: { status: 'bounced', attempts: m.attempts + 1, last_error: `Bounced: ${(err as Error).message}`.slice(0, 1000), ...redacted(m) } } : retry(m, err as Error);
             await update(m.id, x.set);
             await this.recordSend(m, smtp, false, err as Error, x.final).catch(() => undefined);
             this.logger.warn(`Email ${m.id} through connection ${smtp.name as string} failed (attempt ${m.attempts + 1}): ${(err as Error).message}`);
@@ -256,13 +292,13 @@ export class MailerService implements OnApplicationBootstrap, OnModuleDestroy {
         }
         try {
           // An email can name its own reply address (an employee's approved-request email) and people in CC.
-          const replyTo = m.reply_to ?? ((company?.smtp.reply_to as string | undefined) || null);
-          await via.transport.sendMail({ ...mail, from: via.from, ...(replyTo ? { replyTo } : {}) });
+          const replyTo = m.reply_to ?? (studio.kind === 'render' ? studio.replyTo : null) ?? ((company?.smtp.reply_to as string | undefined) || null);
+          await via.transport.sendMail({ ...mail, from: withName(via.from, studio.kind === 'render' ? studio.fromName : null), ...(replyTo ? { replyTo } : {}) });
           await update(m.id, { status: 'sent', sent_at: new Date(), last_error: null, sent_via: company ? 'company' : 'sampcrew', sent_from: via.from, ...redacted(m) }, { attempts: 1 });
           if (company) await this.recordSend(m, company.smtp, true).catch(() => undefined);
           out.sent++;
         } catch (err) {
-          const x = retry(m, err as Error);
+          const x = isBounce(err) ? { final: true, set: { status: 'bounced', attempts: m.attempts + 1, last_error: `Bounced: ${(err as Error).message}`.slice(0, 1000), ...redacted(m) } } : retry(m, err as Error);
           await update(m.id, x.set);
           if (company) await this.recordSend(m, company.smtp, false, err as Error, x.final).catch(() => undefined);
           this.logger.warn(`Email ${m.id} failed (attempt ${m.attempts + 1}): ${(err as Error).message}`);

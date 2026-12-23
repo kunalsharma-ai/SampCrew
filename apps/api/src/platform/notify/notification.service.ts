@@ -6,6 +6,7 @@ import { APP_CONFIG, type AppConfig } from '../config/config';
 import { requestContext } from '../context/request-context';
 import { type AnyTx, type PlatformTx, type TenantTx, usersTable } from '../database/mongo.service';
 import { membersWithPart } from '../entitlements/entitlements.service';
+import { recordNoticeForRules, studioForcedFor, studioNoticeContext } from '../../modules/email-studio/studio-hooks';
 
 /**
  * One notification for one or more people. This is the API every module uses (see docs/architecture/notifications.md):
@@ -118,6 +119,7 @@ export class NotificationService {
       policies.set(t, (await tx.collection('notification_policies').findOne({ tenant_id: t }, { projection: { policy: 1 } }))?.policy);
     }
     const tenantOf = new Map(memberships.map((m) => [m.id as string, m.tenant_id as string]));
+    const studio = await studioNoticeContext(tx, [...new Set(memberships.map((m) => m.tenant_id as string))], notice.kind);
     const saved = new Map(
       (await tx.collection('member_preferences').find({ membership_id: { $in: ids } }, { projection: { membership_id: 1, notifications: 1 } }))
         .map((p) => [p.membership_id as string, p.notifications]),
@@ -157,10 +159,21 @@ export class NotificationService {
           }
         }
       }
-      if (notice.email && (channel.email || category === 'system')) {
-        if (!repeat) await this.queueEmail(tx, r.tenant_id, r.email, notice.title, noticeEmailText(r.firstName, notice, this.webUrl(notice.link ?? '/')), notice.kind);
+      // Email Studio (23 December 2026): the Super or HR Workspace can switch the email of a notice on even when the
+      // module does not email it; the mailer then designs it (and skips it when Email Studio switches it off).
+      const studioOn = !notice.email && studio.forced.size ? studioForcedFor(studio, notice.kind, r.tenant_id) : null;
+      if ((notice.email || studioOn) && (channel.email || category === 'system')) {
+        if (!repeat || studioOn) {
+          await tx.collection('email_messages').insert({
+            tenant_id: r.tenant_id, to_email: r.email, subject: notice.title, template: notice.kind,
+            text_body: `${noticeEmailText(r.firstName, notice, this.webUrl(notice.link ?? '/'))}\n\n--\nSampCrew by SAMPLEDGE. You received this because you have an account in a SampCrew workspace.`,
+            recipient_membership_id: r.id, link: notice.link ?? null, resource_type: notice.resource?.type ?? null, resource_id: notice.resource?.id ?? null,
+            ...(studioOn ? { studio_event: studioOn } : {}),
+          });
+        }
       }
     }
+    await recordNoticeForRules(tx, studio, notice, active.map((r) => ({ id: r.id, tenantId: r.tenant_id })));
     if (live.length) await tx.collection('live_events').insertMany(live);
     return active.length;
   }

@@ -92,6 +92,9 @@ export const FEATURE_PARTS = [
   { key: 'engagement.survey_results', feature: 'engagement', name: 'Survey results', audience: 'hr', web: ['/surveys/manage'] },
   { key: 'announcements.read', feature: 'announcements', name: 'Announcements', audience: 'employee', web: ['/announcements'], api: ['announcements'] },
   { key: 'announcements.manage', feature: 'announcements', name: 'Manage announcements', audience: 'hr', web: ['/announcements/manage'], api: ['announcements/manage'] },
+  // Email Studio (23 December 2026): the Super Workspace's email centre, handed to HR Workspaces as it chooses; employees see their own emails.
+  { key: 'email_studio.studio', feature: 'email_studio', name: 'Email Studio', audience: 'admin', web: ['/email-studio'], api: ['email-studio'] },
+  { key: 'email_studio.mine', feature: 'email_studio', name: 'My emails', audience: 'employee', web: ['/email-studio/mine'], api: ['email-studio/mine'] },
   { key: 'helpdesk.communication', feature: 'helpdesk', name: 'Communication and Ask HR', audience: 'employee', web: ['/communication', '/helpdesk'] },
   { key: 'helpdesk.settings', feature: 'helpdesk', name: 'Helpdesk settings', audience: 'admin', web: ['/settings/helpdesk'] },
   { key: 'email_signatures.mine', feature: 'email_signatures', name: 'My email signature', audience: 'employee', web: ['/settings/signature'] },

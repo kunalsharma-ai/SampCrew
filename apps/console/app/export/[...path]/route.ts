@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { apiDownload } from '@/lib/api';
 
 /** Console downloads that the API builds and audits (it checks reports:export or audit:export for the admin). */
-const ALLOWED = [/^clients\/export$/, /^reports\/(workspaces|business|subscriptions|payments)$/, /^audit-log\/export$/];
+const ALLOWED = [/^clients\/export$/, /^email-studio\/logs\/export\.(csv|xlsx)$/, /^reports\/(workspaces|business|subscriptions|payments)$/, /^audit-log\/export$/];
 
 export async function GET(req: Request, { params }: { params: Promise<{ path: string[] }> }) {
   const path = (await params).path.join('/');
