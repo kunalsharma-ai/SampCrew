@@ -28,6 +28,7 @@ export const ENCRYPTED_COLUMNS: ReadonlyArray<{ table: string; key: string; colu
   { table: 'comm_imap_connections', key: 'id', column: 'secrets_enc' },
   { table: 'comm_oauth_apps', key: 'id', column: 'secrets_enc' },
   { table: 'comm_oauth_grants', key: 'id', column: 'secrets_enc' },
+  { table: 'sam_connect_orgs', key: 'id', column: 'module_key_enc' },
   { table: 'career_integrations', key: 'id', column: 'webhook_secret_enc' },
   { table: 'career_integrations', key: 'id', column: 'pull_key_enc' },
 ];

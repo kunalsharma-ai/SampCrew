@@ -192,7 +192,7 @@ describe('Phase 12 production readiness', () => {
       'GET /auth/invitations/:token', 'GET /auth/sso/saml/metadata', 'GET /files/:id', 'GET /files/comm/:id', 'GET /files/receipts/:id', 'GET /files/resumes/:id',
       'GET /geo/countries', 'GET /geo/countries/:country/states', 'GET /geo/countries/:country/states/:state/cities', 'GET /geo/search',
       'GET /health/live', 'GET /health/ready', 'GET /iclock/cdata', 'GET /iclock/getrequest', 'GET /kiosk/qr',
-      'GET /public/careers/:site', 'GET /public/careers/:site/jobs/:job', 'GET /public/proposals/:token', 'GET /public/proposals/:token/proposal.pdf',
+      'GET /public/careers/:site', 'GET /public/careers/:site/jobs/:job', 'GET /public/proposals/:token', 'GET /public/proposals/:token/proposal.pdf', 'GET /public/sam-connect/origin',
       // Public Help & Support before signing in: read-only, rate limited, published public-audience content only.
       'GET /public/help', 'GET /public/help/search', 'GET /public/help/articles/:slug',
       'POST /auth/initial-password', 'POST /auth/invitations/accept', 'POST /auth/login', 'POST /auth/password-reset/request', 'POST /auth/password-reset/check', 'POST /auth/password-reset/complete', 'POST /auth/mfa/verify', 'POST /auth/refresh', 'POST /auth/select-tenant', 'POST /auth/signup',

@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query, Res }
 import { audienceInput, type AudienceInput, commGroupInput, type CommGroupInput } from '@crew/contracts';
 import type { Response } from 'express';
 import { z } from 'zod';
-import { Public, RequirePermission } from '../../platform/authz/decorators';
+import { Public, RequireFeature, RequirePermission } from '../../platform/authz/decorators';
 import { contentDisposition } from '../../platform/http/content-disposition';
 import { UuidPipe, ZodPipe } from '../../platform/http/zod';
 import { Doc } from '../../platform/openapi/openapi';
@@ -19,6 +19,7 @@ const fileQuery = z.object({ exp: z.coerce.number().int(), sig: z.string().min(1
  * (docs/phases/sam-connect.md, "Old SampCrew Chat and email data").
  */
 @Controller('communication')
+@RequireFeature('helpdesk')
 export class CommunicationController {
   constructor(private readonly comm: CommunicationService) {}
 

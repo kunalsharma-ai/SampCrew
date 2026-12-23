@@ -389,7 +389,7 @@ describe('Sam Connect in place of SampCrew Chat: provisioning, launch, read-only
       await outbox.dispatchOnce(500);
       const start = fake.calls.length;
       await drain();
-      const peopleCalls = fake.calls.slice(start).filter((c) => c.url.endsWith('/people'));
+      const peopleCalls = fake.calls.slice(start).filter((c) => c.url.endsWith(`/orgs/${t.id}/people`));
       expect(peopleCalls.map((c) => c.count)).toEqual([100, 5]);
       const org = fake.orgs.get(t.id)!;
       for (const a of added) expect(new Set([...org.people.values()].filter((p) => p.email === a.email)).size).toBe(1);
