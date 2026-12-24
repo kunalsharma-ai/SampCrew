@@ -379,7 +379,8 @@ export interface RequestView {
   /** The values of fields added to this request's form in Form management (label and value, in the form's order). */
   formExtras?: { key: string; label: string; value: string }[];
   /** Approved requests: the latest approved-request email, when one was sent. */
-  confirmation?: { id: string; status: 'sending' | 'sent' | 'failed' | 'not_sent'; sentAt: string | null; createdAt: string } | null;
+  /** The latest approved-request email: its delivery state, the mail server's last error and whether Retry is offered (issue #198). */
+  confirmation?: { id: string; status: 'sending' | 'sent' | 'failed' | 'not_sent'; sentAt: string | null; createdAt: string; error?: string | null; canRetry?: boolean } | null;
   /** Leave cancellation: the leave it cancels. */
   cancelsLeave: { id: string; ref: string; when: string } | null;
   /** What the caller may do now. */

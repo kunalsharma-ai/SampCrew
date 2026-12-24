@@ -98,11 +98,18 @@ describe('Approved-request emails and Team Status', () => {
     expect(msg!.reply_to).toBe(people.emp.email);
     expect(String(msg!.html_body)).toContain('Please file this approved WFH');
     expect(ok(await as('emp').get(`/requests/${requestId}`)).confirmation.status).toBe('sending');
+    // Issue #198: a second send while the first is with the mail server is refused, with a plain reason.
+    const twice = await send(requestId, { toIds: [people.hr.membershipId], subject: 'Edited: approved WFH record', body: 'Dear Simran,\nPlease file this approved WFH for the records.' });
+    expect(twice.status).toBe(409);
+    expect(twice.body.error.code).toBe('email_in_progress');
+    expect(await pool.count('email_messages', { tenant_id: t.id, template: 'request.confirmation.wfh' })).toBe(1);
 
     // The mail server refuses it: failed, with the reason, and it can be retried.
     await pool.update('email_messages', { id: msg!.id }, { $set: { status: 'failed', last_error: 'SMTP 550 mailbox unavailable' } });
     const history = ok(await as('emp').get(`/requests/${requestId}/emails`));
     expect(history.items[0]).toMatchObject({ status: 'failed', error: 'SMTP 550 mailbox unavailable', canRetry: true, attempts: 1 });
+    // Issue #198: the card shows Failed with the reason and Retry, not only the popup.
+    expect(ok(await as('emp').get(`/requests/${requestId}`)).confirmation).toMatchObject({ status: 'failed', error: 'SMTP 550 mailbox unavailable', canRetry: true });
     const retried = ok(await as('emp').post(`/requests/${requestId}/confirmation/${history.items[0].id}/retry`));
     expect(retried).toMatchObject({ status: 'sending', attempts: 2 });
     const again = await pool.one('email_messages', { tenant_id: t.id, template: 'request.confirmation.wfh', status: 'queued' });
@@ -111,6 +118,8 @@ describe('Approved-request emails and Team Status', () => {
     expect(view.confirmation).toMatchObject({ status: 'sent', sentAt: expect.any(String) });
     expect(view.events.map((e: { action: string }) => e.action)).toContain('emailed');
     expect((await as('emp').post(`/requests/${requestId}/confirmation/${history.items[0].id}/retry`)).body.error.code).toBe('invalid_state');
+    // Issue #198: once Sent, the email is not sent a second time.
+    expect((await send(requestId, { toIds: [people.hr.membershipId], subject: 'Edited: approved WFH record', body: 'Dear Simran,\nPlease file this approved WFH for the records.' })).body.error.code).toBe('already_emailed');
     // The request stays approved: the email never changes it.
     expect(view.status).toBe('approved');
   });
