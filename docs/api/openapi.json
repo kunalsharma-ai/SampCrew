@@ -20001,7 +20001,8 @@
                       "colourful",
                       "minimal",
                       "executive",
-                      "modern_3d"
+                      "modern_3d",
+                      "card_layout"
                     ]
                   },
                   "useBrandColours": {
@@ -20016,6 +20017,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "hero"
@@ -20076,6 +20080,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "heading"
@@ -20112,6 +20119,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "text"
@@ -20145,6 +20155,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "message"
@@ -20158,6 +20171,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "button"
@@ -20194,6 +20210,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "info"
@@ -20234,6 +20253,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "status"
@@ -20263,6 +20285,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "progress"
@@ -20286,6 +20311,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "divider"
@@ -20308,6 +20336,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "image"
@@ -20350,6 +20381,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "columns"
@@ -20391,6 +20425,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "callout"
@@ -20420,6 +20457,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "spacer"
@@ -20439,6 +20479,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "signature"
@@ -20452,6 +20495,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "social"
@@ -20647,7 +20693,8 @@
                       "colourful",
                       "minimal",
                       "executive",
-                      "modern_3d"
+                      "modern_3d",
+                      "card_layout"
                     ]
                   },
                   "useBrandColours": {
@@ -20662,6 +20709,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "hero"
@@ -20722,6 +20772,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "heading"
@@ -20758,6 +20811,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "text"
@@ -20791,6 +20847,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "message"
@@ -20804,6 +20863,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "button"
@@ -20840,6 +20902,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "info"
@@ -20880,6 +20945,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "status"
@@ -20909,6 +20977,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "progress"
@@ -20932,6 +21003,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "divider"
@@ -20954,6 +21028,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "image"
@@ -20996,6 +21073,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "columns"
@@ -21037,6 +21117,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "callout"
@@ -21066,6 +21149,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "spacer"
@@ -21085,6 +21171,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "signature"
@@ -21098,6 +21187,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "social"
@@ -21505,7 +21597,8 @@
                       "colourful",
                       "minimal",
                       "executive",
-                      "modern_3d"
+                      "modern_3d",
+                      "card_layout"
                     ]
                   },
                   "useBrandColours": {
@@ -21520,6 +21613,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "hero"
@@ -21580,6 +21676,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "heading"
@@ -21616,6 +21715,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "text"
@@ -21649,6 +21751,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "message"
@@ -21662,6 +21767,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "button"
@@ -21698,6 +21806,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "info"
@@ -21738,6 +21849,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "status"
@@ -21767,6 +21881,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "progress"
@@ -21790,6 +21907,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "divider"
@@ -21812,6 +21932,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "image"
@@ -21854,6 +21977,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "columns"
@@ -21895,6 +22021,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "callout"
@@ -21924,6 +22053,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "spacer"
@@ -21943,6 +22075,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "signature"
@@ -21956,6 +22091,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "social"
@@ -22667,6 +22805,107 @@
                     "default": "",
                     "type": "string",
                     "maxLength": 600
+                  },
+                  "disclaimer": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "colourHeader": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9a-fA-F]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "colourBackground": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9a-fA-F]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "colourCard": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9a-fA-F]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "colourHeading": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9a-fA-F]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "colourText": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9a-fA-F]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "colourButton": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9a-fA-F]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "colourLink": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9a-fA-F]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "colourFooter": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9a-fA-F]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "socials": {
                     "default": {
@@ -24640,7 +24879,8 @@
                       "colourful",
                       "minimal",
                       "executive",
-                      "modern_3d"
+                      "modern_3d",
+                      "card_layout"
                     ]
                   },
                   "useBrandColours": {
@@ -24655,6 +24895,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "hero"
@@ -24715,6 +24958,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "heading"
@@ -24751,6 +24997,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "text"
@@ -24784,6 +25033,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "message"
@@ -24797,6 +25049,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "button"
@@ -24833,6 +25088,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "info"
@@ -24873,6 +25131,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "status"
@@ -24902,6 +25163,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "progress"
@@ -24925,6 +25189,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "divider"
@@ -24947,6 +25214,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "image"
@@ -24989,6 +25259,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "columns"
@@ -25030,6 +25303,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "callout"
@@ -25059,6 +25335,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "spacer"
@@ -25078,6 +25357,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "signature"
@@ -25091,6 +25373,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "social"
@@ -25242,7 +25527,8 @@
                       "colourful",
                       "minimal",
                       "executive",
-                      "modern_3d"
+                      "modern_3d",
+                      "card_layout"
                     ]
                   },
                   "useBrandColours": {
@@ -25257,6 +25543,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "hero"
@@ -25317,6 +25606,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "heading"
@@ -25353,6 +25645,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "text"
@@ -25386,6 +25681,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "message"
@@ -25399,6 +25697,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "button"
@@ -25435,6 +25736,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "info"
@@ -25475,6 +25779,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "status"
@@ -25504,6 +25811,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "progress"
@@ -25527,6 +25837,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "divider"
@@ -25549,6 +25862,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "image"
@@ -25591,6 +25907,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "columns"
@@ -25632,6 +25951,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "callout"
@@ -25661,6 +25983,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "spacer"
@@ -25680,6 +26005,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "signature"
@@ -25693,6 +26021,9 @@
                         {
                           "type": "object",
                           "properties": {
+                            "hidden": {
+                              "type": "boolean"
+                            },
                             "type": {
                               "type": "string",
                               "const": "social"
