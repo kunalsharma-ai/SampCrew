@@ -33,7 +33,14 @@ RUN --mount=type=secret,id=ca,required=false \
     if [ -f /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi; \
     pnpm install --frozen-lockfile
 ENV NEXT_TELEMETRY_DISABLED=1 NEXT_OUTPUT=standalone
-RUN pnpm build
+# The API type check alone needs about 2.5 GB of heap (mostly zod types), more than Node's default limit on an 8 GB
+# server, so the build gets 4 GB. The apps build one at a time so three builds never hold that much memory at once.
+# Same steps as `pnpm build` (keep the two in step). On a large server, --build-arg BUILD_CONCURRENCY=3 builds them side by side.
+ARG BUILD_HEAP_MB=4096
+ARG BUILD_CONCURRENCY=1
+RUN export NODE_OPTIONS="--max-old-space-size=${BUILD_HEAP_MB}" \
+ && pnpm build:packages \
+ && pnpm --filter @crew/api --filter @crew/web --filter @crew/console --workspace-concurrency=${BUILD_CONCURRENCY} run build
 RUN --mount=type=secret,id=ca,required=false \
     if [ -f /run/secrets/ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca; fi; \
     pnpm --filter @crew/api deploy --prod --legacy --prefer-offline /out/api \
