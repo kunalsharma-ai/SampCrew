@@ -23,6 +23,20 @@ export async function addLocationAction(values: Record<string, unknown>) {
   return r;
 }
 
+/** Issue #196: fix a location's name (for example a spelling mistake). */
+export async function renameLocationAction(id: string, name: string) {
+  const r = await act(() => api(`/org/locations/${id}`, { method: 'PATCH', body: { name } }), 'Location renamed');
+  refresh();
+  return r;
+}
+
+/** Issue #196: remove a location added by mistake. It is archived (history is kept) and stays gone after a refresh. */
+export async function removeLocationAction(id: string) {
+  const r = await act(() => api(`/org/locations/${id}`, { method: 'DELETE' }), 'Location removed');
+  refresh();
+  return r;
+}
+
 export async function addStructureAction(body: { departments?: { name: string; code?: string }[]; designations?: { name: string; code?: string; level?: number }[] }) {
   const r = await act(() => api<{ created: { departments: string[]; designations: string[] }; skipped: { departments: string[]; designations: string[] } }>('/setup/structure', { method: 'POST', body: { departments: [], designations: [], ...body } }));
   refresh();

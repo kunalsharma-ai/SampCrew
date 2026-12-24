@@ -1,28 +1,45 @@
 'use client';
 import {
-  BOOLEAN_FEATURES, FEATURE_PARTS, HELP_ARTICLE_KINDS, HELP_AUDIENCE_LABEL, HELP_AUDIENCES, HELP_ICON_KEYS, HELP_ICONS, HELP_KIND_LABEL, HELP_OTHER_CATEGORY, PERMISSIONS,
-  type HelpArticleKind, type HelpArticleSummary, type HelpAudience, type HelpCategoryView, type HelpIcon, type HelpInsights, type HelpQueryCategoryView, type HelpSettings,
+  BOOLEAN_FEATURES, FEATURE_PARTS, HELP_ARTICLE_KINDS, HELP_CONTENT_STATUSES, HELP_CONTENT_STATUS_LABEL, HELP_AUDIENCE_LABEL, HELP_AUDIENCES, HELP_ICON_KEYS, HELP_ICONS, HELP_KIND_LABEL, HELP_OTHER_CATEGORY, PERMISSIONS,
+  type HelpArticleKind, type HelpArticleSummary, type HelpContentStatus, type HelpAudience, type HelpCategoryView, type HelpIcon, type HelpAnalytics, type HelpFeedbackRow, type HelpInsights, type HelpNoticeAdminView, type HelpOrgSettingsRow, type HelpQueryCategoryView, type HelpSettings,
+  type HelpWalkthroughView,
 } from '@crew/contracts';
 import { Alert, Badge, Button, Card, Checkbox, Dialog, EmptyState, Field, Input, Select, Stat, Switch, Table, TBody, TD, TH, THead, TR, Textarea, buttonClass, cn } from '@crew/ui';
-import { BarChart3, BookOpen, Eye, EyeOff, FolderTree, Pencil, Plus, Search, Settings2, Tags, ThumbsDown, ThumbsUp, Trash2 } from 'lucide-react';
+import { BarChart3, BookOpen, Building2, Copy, Eye, EyeOff, FolderTree, LineChart, Megaphone, MessageSquareWarning, Pencil, PlayCircle, Plus, Search, Settings2, Tags, ThumbsDown, ThumbsUp, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
+import { AnalyticsTab, FeedbackTab, NoticesTab, OrganizationsTab, type ReviewRow, WalkthroughsTab } from './extra-tabs';
 import {
-  articleStatusAction, deleteArticleAction, deleteCategoryAction, deleteQueryCategoryAction, saveCategoryAction, saveHelpSettingsAction, saveQueryCategoryAction,
+  articleStatusAction, duplicateArticleAction, deleteArticleAction, deleteCategoryAction, deleteQueryCategoryAction, saveCategoryAction, saveHelpSettingsAction, saveQueryCategoryAction,
 } from '../help/actions';
 
-export type ManagedArticle = HelpArticleSummary & { status: string; feature: string | null; permission: string | null; builtin: boolean; customised: boolean; updatedAt: string; views: number; yes: number; no: number };
+export type ManagedArticle = HelpArticleSummary & { status: string; company: { id: string; name: string } | null; internal?: boolean; version?: number; feature: string | null; permission: string | null; builtin: boolean; customised: boolean; updatedAt: string; views: number; yes: number; no: number };
 export interface ManageData { categories: HelpCategoryView[]; articles: ManagedArticle[]; queryCategories: HelpQueryCategoryView[]; settings: HelpSettings }
 
 const TABS = [
   { key: 'articles', label: 'Articles', icon: BookOpen },
   { key: 'categories', label: 'Categories', icon: FolderTree },
   { key: 'queries', label: 'Query categories', icon: Tags },
+  { key: 'notices', label: 'Known issues & maintenance', icon: Megaphone },
+  { key: 'walkthroughs', label: 'Walkthroughs', icon: PlayCircle },
+  { key: 'companies', label: 'Company content', icon: Building2 },
+  { key: 'feedback', label: 'Feedback', icon: MessageSquareWarning },
   { key: 'settings', label: 'Settings', icon: Settings2 },
   { key: 'insights', label: 'Insights', icon: BarChart3 },
+  { key: 'analytics', label: 'Analytics', icon: LineChart },
 ] as const;
 export type ManagerTab = (typeof TABS)[number]['key'];
+export const MANAGER_TABS: ManagerTab[] = TABS.map((t) => t.key);
+export interface ExtraData {
+  notices?: HelpNoticeAdminView[];
+  walkthroughs?: HelpWalkthroughView[];
+  orgs?: HelpOrgSettingsRow[];
+  reviews?: ReviewRow[];
+  feedback?: HelpFeedbackRow[];
+  analytics?: HelpAnalytics;
+  filters?: Record<string, string | undefined>;
+}
 
 /** Feature keys and parts, for the "shown only while this feature is on" pickers. */
 export const FEATURE_OPTIONS = [...BOOLEAN_FEATURES.map((f) => ({ key: f.key, label: f.name })), ...FEATURE_PARTS.map((p) => ({ key: p.key, label: p.name }))];
@@ -33,7 +50,7 @@ const levelText = (a: HelpAudience[]) => a.map((x) => HELP_AUDIENCE_LABEL[x].rep
 type Run = (fn: () => Promise<{ ok: boolean; message?: string }>, after?: () => void) => void;
 
 /** The Console's help content manager: articles, categories and subcategories, query categories, settings and insights. */
-export function HelpContentManager({ data, insights, tab }: { data: ManageData; insights: HelpInsights; tab: ManagerTab }) {
+export function HelpContentManager({ data, insights, tab, extra }: { data: ManageData; insights: HelpInsights; tab: ManagerTab; extra: ExtraData }) {
   const router = useRouter();
   const [note, setNote] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
   const [pending, start] = useTransition();
@@ -58,6 +75,11 @@ export function HelpContentManager({ data, insights, tab }: { data: ManageData; 
       {tab === 'queries' && <QueryCategoriesTab items={data.queryCategories} run={run} pending={pending} />}
       {tab === 'settings' && <SettingsTab settings={data.settings} run={run} pending={pending} />}
       {tab === 'insights' && <InsightsTab insights={insights} />}
+      {tab === 'notices' && extra.notices && <NoticesTab notices={extra.notices} orgs={extra.orgs ?? []} run={run} pending={pending} />}
+      {tab === 'walkthroughs' && extra.walkthroughs && <WalkthroughsTab items={extra.walkthroughs} run={run} pending={pending} />}
+      {tab === 'companies' && extra.orgs && <OrganizationsTab orgs={extra.orgs} reviews={extra.reviews ?? []} run={run} pending={pending} />}
+      {tab === 'feedback' && extra.feedback && <FeedbackTab rows={extra.feedback} run={run} pending={pending} />}
+      {tab === 'analytics' && extra.analytics && <AnalyticsTab a={extra.analytics} filters={extra.filters ?? {}} orgs={extra.orgs ?? []} />}
     </div>
   );
 }
@@ -91,7 +113,7 @@ function ArticlesTab({ data, run, pending }: { data: ManageData; run: Run; pendi
           <Select aria-label="Kind" value={kind} onChange={(e) => setKind(e.target.value)} className="h-8 text-xs"><option value="">All kinds</option>{HELP_ARTICLE_KINDS.map((k) => <option key={k} value={k}>{HELP_KIND_LABEL[k]}</option>)}</Select>
           <Select aria-label="Category" value={cat} onChange={(e) => setCat(e.target.value)} className="h-8 text-xs"><option value="">All categories</option>{data.categories.map((c) => <option key={c.id} value={c.id}>{c.parentId ? '· ' : ''}{c.name}</option>)}</Select>
           <Select aria-label="Level" value={level} onChange={(e) => setLevel(e.target.value)} className="h-8 text-xs"><option value="">All levels</option>{HELP_AUDIENCES.map((l) => <option key={l} value={l}>{HELP_AUDIENCE_LABEL[l]}</option>)}</Select>
-          <Select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} className="h-8 text-xs"><option value="">Published and drafts</option><option value="published">Published</option><option value="draft">Drafts</option></Select>
+          <Select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} className="h-8 text-xs"><option value="">Every status</option>{HELP_CONTENT_STATUSES.map((x) => <option key={x} value={x}>{HELP_CONTENT_STATUS_LABEL[x]}</option>)}</Select>
         </div>
         <Link href="/help-content/articles/new?kind=feature&audience=public" className={buttonClass('secondary', 'sm')} data-testid="new-feature-brief"><Plus className="size-3.5" aria-hidden />New feature brief</Link>
         <Link href="/help-content/articles/new?kind=faq&audience=public" className={buttonClass('secondary', 'sm')} data-testid="new-public-faq"><Plus className="size-3.5" aria-hidden />New public FAQ</Link>
@@ -111,7 +133,7 @@ function ArticlesTab({ data, run, pending }: { data: ManageData; run: Run; pendi
                 </TD>
                 <TD className="text-xs">{a.categoryName}</TD>
                 <TD className="text-xs">{levelText(a.audiences)}</TD>
-                <TD><Badge tone={a.status === 'published' ? 'success' : 'neutral'} dot>{a.status === 'published' ? 'Published' : 'Draft'}</Badge></TD>
+                <TD><Badge tone={a.status === 'published' ? 'success' : a.status === 'pending_review' ? 'warning' : a.status === 'scheduled' ? 'info' : 'neutral'} dot>{HELP_CONTENT_STATUS_LABEL[a.status as HelpContentStatus] ?? a.status}</Badge>{a.company && <span className="mt-0.5 block text-[11px] text-fg-subtle">{a.company.name}</span>}{a.internal && <span className="mt-0.5 block text-[11px] text-warning">Internal</span>}</TD>
                 <TD className="text-right tabular-nums">{a.views}</TD>
                 <TD className="whitespace-nowrap text-right text-xs tabular-nums"><ThumbsUp className="inline size-3 text-success" aria-label="Yes" /> {a.yes} <ThumbsDown className="ml-1 inline size-3 text-danger" aria-label="No" /> {a.no}</TD>
                 <TD className="text-right">
@@ -120,6 +142,7 @@ function ArticlesTab({ data, run, pending }: { data: ManageData; run: Run; pendi
                     <Button size="sm" variant="ghost" className="h-7 px-2" disabled={pending} onClick={() => run(() => articleStatusAction(a.id, a.status === 'published' ? 'draft' : 'published'))} aria-label={a.status === 'published' ? `Unpublish ${a.title}` : `Publish ${a.title}`} data-testid="toggle-publish">
                       {a.status === 'published' ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
                     </Button>
+                    <Button size="sm" variant="ghost" className="h-7 px-2" disabled={pending} onClick={() => run(() => duplicateArticleAction(a.id))} aria-label={`Duplicate ${a.title}`} data-testid="duplicate-article"><Copy className="size-3.5" /></Button>
                     <Button size="sm" variant="ghost" className="h-7 px-2 text-danger" onClick={() => setDel(a)} aria-label={`Delete ${a.title}`}><Trash2 className="size-3.5" /></Button>
                   </div>
                 </TD>
@@ -158,7 +181,7 @@ function CategoriesTab({ data, run, pending }: { data: ManageData; run: Run; pen
   const top = data.categories.filter((c) => !c.parentId);
   const open = (c?: HelpCategoryView, parentId?: string) => {
     setErrors({});
-    setEdit(c ? { id: c.id, form: { key: c.key, name: c.name, description: c.description, icon: c.icon, parentId: c.parentId, audiences: c.audiences, feature: c.feature ?? '', sort: c.sort, status: c.status } } : { id: null, form: { ...emptyCat, parentId: parentId ?? null } });
+    setEdit(c ? { id: c.id, form: { key: c.key, name: c.name, description: c.description, icon: c.icon, parentId: c.parentId, audiences: c.audiences, feature: c.feature ?? '', sort: c.sort, status: c.status === 'published' ? 'published' : 'draft' } } : { id: null, form: { ...emptyCat, parentId: parentId ?? null } });
   };
   const set = (patch: Partial<CatForm>) => setEdit((e) => (e ? { ...e, form: { ...e.form, ...patch } } : e));
   const save = () => {
@@ -248,7 +271,7 @@ function QueryCategoriesTab({ items, run, pending }: { items: HelpQueryCategoryV
   return (
     <Card className="p-0">
       <div className="flex items-center justify-between gap-2 border-b border-border p-3">
-        <p className="text-xs text-fg-muted">The choices on the Raise a Query form. Other is always last and cannot be removed. A SampCrew category goes straight to SampCrew Support.</p>
+        <p className="text-xs text-fg-muted">The choices on the Submit a Question form. Other is always last and cannot be removed. A SampCrew category goes straight to SampCrew Support.</p>
         <Button size="sm" onClick={() => { setErrors({}); setEdit({ id: null, form: { key: '', label: '', description: '', toConsole: false, active: true, sort: 100 } }); }} data-testid="new-query-category"><Plus className="size-3.5" aria-hidden />New query category</Button>
       </div>
       <ul className="divide-y divide-border">
@@ -290,7 +313,7 @@ function SettingsTab({ settings, run, pending }: { settings: HelpSettings; run: 
       <Switch checked={s.attachments} onChange={(v) => setS({ ...s, attachments: v })} label="Allow attachments on queries and replies" testId="settings-attachments" />
       <Switch checked={s.escalation} onChange={(v) => setS({ ...s, escalation: v })} label="Allow escalation to the level above (HR Workspace to Super Workspace to SampCrew Support)" testId="settings-escalation" />
       <div><Button onClick={() => run(() => saveHelpSettingsAction(s))} loading={pending} data-testid="save-settings">Save settings</Button></div>
-      <p className="text-xs text-fg-muted">Which companies have Help &amp; Support, and which parts (guides, Raise a Query, the answering inbox), is set in Feature management, per company and plan.</p>
+      <p className="text-xs text-fg-muted">Which companies have Help &amp; Support, and which parts (guides, Submit a Question, the answering inbox), is set in Feature management, per company and plan.</p>
     </Card>
   );
 }
@@ -303,7 +326,7 @@ function InsightsTab({ insights }: { insights: HelpInsights }) {
         <Stat label="Queries" value={q.total} />
         <Stat label="Open" value={q.open} />
         <Stat label="In Progress" value={q.inProgress} />
-        <Stat label="Awaiting User" value={q.awaiting} />
+        <Stat label="Waiting for Information" value={q.awaiting} />
         <Stat label="Resolved" value={q.resolved} />
         <Stat label="Closed" value={q.closed} />
       </div>

@@ -1,7 +1,7 @@
 import { AlertTriangle, CheckCircle2, Info, XCircle } from 'lucide-react';
 import { type ElementType, type HTMLAttributes, type ReactNode, useId } from 'react';
 import { cn } from '../cn';
-import { AutoHelp, type HelpProp } from './help';
+import { AutoHelp, type HelpProp, PageHelpExtra } from './help';
 
 export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return <div className={cn('crew-card min-w-0 rounded-xl border border-border bg-surface shadow-card', className)} {...props} />;
@@ -42,9 +42,10 @@ export function PageHeader({ title, description, actions, eyebrow, help }: { tit
     <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between mb-6 animate-fade-in">
       <div className="min-w-0">
         {eyebrow && <div className="mb-1 text-xs font-medium uppercase tracking-wide text-accent">{eyebrow}</div>}
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5" data-tour="page-title">
           <h1 id={id} className="crew-page-title text-2xl font-semibold tracking-tight text-fg">{title}</h1>
           <AutoHelp kind="page" text={typeof title === 'string' ? title : undefined} help={help} describedBy={id} />
+          <PageHelpExtra />
         </div>
         {description && <p className="mt-1 text-sm text-fg-muted max-w-2xl">{description}</p>}
       </div>

@@ -54,7 +54,12 @@ export async function api<T = unknown>(path: string, init: { method?: string; bo
   if (init.idempotencyKey) headers['idempotency-key'] = init.idempotencyKey;
   const res = await fetch(`${API_URL}/api/v1${path}`, { method: init.method ?? 'GET', headers, body: init.body === undefined ? undefined : JSON.stringify(init.body), cache: 'no-store' });
   if (res.status === 204) return undefined as T;
-  const json = await res.json().catch(() => ({}));
+  const text = await res.text().catch(() => '');
+  // Issue #197: a GET the API answered with null (for example "your weekly off" for someone with no employee record)
+  // comes back with an empty body. That is null, not {}: an empty object made pages draw a card with no data and crash.
+  if (res.ok && !text.trim() && (init.method ?? 'GET') === 'GET') return null as T;
+  let json: unknown = {};
+  try { json = text ? JSON.parse(text) : {}; } catch { json = {}; }
   if (!res.ok) {
     const e = (json as { error?: { code: string; message: string; details?: unknown } }).error;
     throw new ApiError(res.status, e?.code ?? 'error', e?.message ?? `Request failed (${res.status})`, e?.details, sessionRequest);

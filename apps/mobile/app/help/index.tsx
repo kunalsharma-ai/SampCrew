@@ -23,7 +23,7 @@ export default function HelpHomeScreen() {
     { label: 'Guides', icon: '📘', tone: 'violet' as const, onPress: () => router.push('/help/search?kind=guide'), testID: 'help-quick-guides' },
     { label: 'FAQs', icon: '❓', tone: 'blue' as const, onPress: () => router.push('/help/search?kind=faq'), testID: 'help-quick-faqs' },
     { label: 'Tutorials', icon: '🎓', tone: 'green' as const, onPress: () => router.push('/help/search?kind=tutorial'), testID: 'help-quick-tutorials' },
-    ...(home?.queries.raise ? [{ label: 'Raise a Query', icon: '🎫', tone: 'orange' as const, onPress: () => router.push('/help/ask'), testID: 'help-quick-raise' }] : []),
+    ...(home?.queries.raise ? [{ label: 'Submit a Question', icon: '🎫', tone: 'orange' as const, onPress: () => router.push('/help/ask'), testID: 'help-quick-raise' }] : []),
   ];
   return (
     <Screen onRefresh={reload} refreshing={loading && !!home}>
@@ -36,7 +36,7 @@ export default function HelpHomeScreen() {
       <QuickActions actions={actions} />
       {home?.queries.raise && (
         <Card testID="help-my-queries">
-          <CardTitle>My queries</CardTitle>
+          <CardTitle>My Support Requests</CardTitle>
           <ListItem title={home.queries.open ? `${home.queries.open} open ${home.queries.open === 1 ? 'query' : 'queries'}` : 'Your queries'} subtitle="Follow replies and statuses" onPress={() => router.push('/help/queries')} testID="help-open-queries" />
         </Card>
       )}

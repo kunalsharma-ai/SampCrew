@@ -83,7 +83,7 @@ export default function HelpArticleScreen() {
               {a.related.map((r) => <ArticleItem key={r.id} a={r} />)}
             </Card>
           )}
-          <Button title="Still need help? Raise a Query" onPress={() => router.push(`/help/ask?article=${a.id}`)} testID="help-raise" />
+          <Button title="Still need help? Submit a Question" onPress={() => router.push(`/help/ask?article=${a.id}`)} testID="help-raise" />
         </>
       )}
     </Screen>

@@ -1,10 +1,27 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query, UploadedFile as File, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, NotFoundException, Param, Post, Put, Query, Res, UploadedFile as File, UseInterceptors } from '@nestjs/common';
+import type { Response } from 'express';
 import { Throttle } from '@nestjs/throttler';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
   COMM_FILE_MAX_BYTES,
+  helpAnalyticsQuery,
   helpArticleInput,
   helpAssignInput,
+  helpConvertInput,
+  helpFeedbackReviewInput,
+  helpNoticeInput,
+  helpNoticeUpdateInput,
+  helpOrgArticleInput,
+  helpOrgSettingsInput,
+  helpReviewInput,
+  helpWalkthroughDoneInput,
+  helpWalkthroughInput,
+  type HelpAnalyticsQuery,
+  type HelpConvertInput,
+  type HelpNoticeInput,
+  type HelpOrgArticleInput,
+  type HelpOrgSettings,
+  type HelpWalkthroughInput,
   helpCategoryInput,
   helpEscalateInput,
   helpFeedbackInput,
@@ -32,12 +49,22 @@ import { MongoService as DatabaseService } from '../../platform/database/mongo.s
 import { UuidPipe, ZodPipe } from '../../platform/http/zod';
 import { Doc } from '../../platform/openapi/openapi';
 import type { UploadedFile } from '../documents/documents.service';
-import { HelpContentService } from './help-content.service';
+import { requestContext } from '../../platform/context/request-context';
+import { HelpAnalyticsService } from './help-analytics.service';
+import { HELP_MEDIA_MAX_BYTES, HelpContentService } from './help-content.service';
+import { HelpNoticesService } from './help-notices.service';
+import { HelpOrgService, orgSettingsIn } from './help-org.service';
 import { HelpQueriesService } from './help-queries.service';
 
 const slugParam = z.string().trim().toLowerCase().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).max(80);
-const statusOnly = z.object({ status: z.enum(['published', 'draft']) });
+const statusOnly = z.object({ status: z.enum(['published', 'draft', 'archived']), notify: z.boolean().default(false) });
+const orgStatus = z.object({ status: z.enum(['draft', 'archived']) });
 const adminAssign = z.object({ assigneeId: z.uuid().nullable() });
+const suggestQuery = z.object({ q: z.string().trim().max(200).default('') });
+const pageQuery = z.object({ path: z.string().trim().min(1).max(300).regex(/^\/[^\s]*$/) });
+const viewBody = z.object({ view: z.enum(['embed', 'tab']).default('tab') });
+const feedbackListQuery = z.object({ reviewed: z.enum(['true', 'false']).optional() });
+const mediaUpload = FileInterceptor('file', { limits: { fileSize: HELP_MEDIA_MAX_BYTES, files: 1 } });
 
 /**
  * Help & Support for workspace members: the help centre filtered for the person, Raise a Query and the queries
@@ -53,14 +80,99 @@ export class HelpController {
     private readonly content: HelpContentService,
     private readonly queries: HelpQueriesService,
     private readonly db: DatabaseService,
+    private readonly notices: HelpNoticesService,
+    private readonly org: HelpOrgService,
   ) {}
 
   @Get()
-  @Doc({ summary: 'The help centre for you: categories, quick starts, recommended guides, FAQs, popular and recently viewed articles, and your queries' })
+  @Doc({ summary: 'The help centre for you: categories, featured and popular articles, recently updated, notices, your queries and what you may manage' })
   async home() {
     const home = await this.content.home();
-    const queries = await this.db.tenant((tx) => this.queries.summaryIn(tx));
-    return { ...home, queries };
+    return this.db.tenant(async (tx) => {
+      const queries = await this.queries.summaryIn(tx);
+      const v = await this.content.tenantViewer(tx);
+      const notices = await this.notices.noticesIn(tx, v);
+      const settings = v.level === 'super' ? await orgSettingsIn(tx, tx.tenantId) : null;
+      const manage = { content: !!settings && settings.publish !== 'off', publish: settings && settings.publish !== 'off' ? settings.publish : null };
+      return { ...home, queries, notices, manage };
+    });
+  }
+
+  @Get('suggest')
+  @Doc({ summary: 'Search suggestions as you type (titles of articles you can see)', query: suggestQuery })
+  suggest(@Query(new ZodPipe(suggestQuery)) q: z.infer<typeof suggestQuery>) {
+    return this.content.suggest(q.q);
+  }
+
+  @Get('notices')
+  @Doc({ summary: 'System status: known issues, maintenance and resolved bugs for you (current first, then the last 30 days)' })
+  noticeList() {
+    return this.notices.notices();
+  }
+
+  @Get('walkthroughs')
+  @Doc({ summary: 'Walkthroughs you can take, with whether you have seen each (to replay one)' })
+  walkthroughs() {
+    return this.notices.mine();
+  }
+
+  @Get('walkthroughs/page')
+  @Doc({ summary: 'The walkthrough for a page you opened, and whether you already went through it', query: pageQuery })
+  walkthroughForPage(@Query(new ZodPipe(pageQuery)) q: z.infer<typeof pageQuery>) {
+    return this.notices.forPage(q.path);
+  }
+
+  @Put('walkthroughs/done')
+  @Doc({ summary: 'Mark a walkthrough completed or dismissed (it is not shown again until its steps change)', body: helpWalkthroughDoneInput })
+  walkthroughDone(@Body(new ZodPipe(helpWalkthroughDoneInput)) body: z.infer<typeof helpWalkthroughDoneInput>) {
+    return this.notices.done(body.key, body.version, body.outcome);
+  }
+
+  // Company help content (Super Workspace, when the Console allows it) ---------------------------------------
+
+  @Get('manage')
+  @Doc({ summary: "Super Workspace: what your company may publish, its own help articles and the categories" })
+  orgHome() {
+    return this.org.manageHome();
+  }
+
+  @Get('manage/articles/:id')
+  @Doc({ summary: "Super Workspace: one of your company's help articles, for editing" })
+  orgArticle(@Param('id', UuidPipe) id: string) {
+    return this.org.editorView(id);
+  }
+
+  @Post('manage/articles')
+  @Doc({ summary: "Super Workspace: write a help article for your company (draft, submit for approval, or publish when allowed)", body: helpOrgArticleInput })
+  orgCreate(@Body(new ZodPipe(helpOrgArticleInput)) body: HelpOrgArticleInput) {
+    return this.org.create(body);
+  }
+
+  @Put('manage/articles/:id')
+  @Doc({ summary: "Super Workspace: change your company's help article", body: helpOrgArticleInput })
+  orgUpdate(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(helpOrgArticleInput)) body: HelpOrgArticleInput) {
+    return this.org.update(id, body);
+  }
+
+  @Put('manage/articles/:id/status')
+  @Doc({ summary: "Super Workspace: unpublish (draft) or archive your company's help article", body: orgStatus })
+  orgStatus(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(orgStatus)) body: z.infer<typeof orgStatus>) {
+    return this.org.setStatus(id, body.status);
+  }
+
+  @Delete('manage/articles/:id')
+  @Doc({ summary: "Super Workspace: delete your company's help article" })
+  orgDelete(@Param('id', UuidPipe) id: string) {
+    return this.org.remove(id);
+  }
+
+  @Post('manage/media')
+  @UseInterceptors(mediaUpload)
+  @Doc({ summary: 'Super Workspace: upload a picture for a help article (PNG, JPEG, WebP or GIF, up to 5 MB)' })
+  async orgMedia(@File() file?: UploadedFile) {
+    await this.org.manageHome();
+    const a = requestContext.tenantActor();
+    return this.content.uploadMedia(file, { membershipId: a.membershipId, tenantId: a.tenantId });
   }
 
   @Get('search')
@@ -84,7 +196,7 @@ export class HelpController {
   @Put('articles/:slug/feedback')
   @Doc({ summary: 'Was this article helpful? (your answer, changeable)', body: helpFeedbackInput })
   feedback(@Param('slug', new ZodPipe(slugParam)) slug: string, @Body(new ZodPipe(helpFeedbackInput)) body: z.infer<typeof helpFeedbackInput>) {
-    return this.content.feedback(slug, body.helpful);
+    return this.content.feedback(slug, body.helpful, body.comment ?? null);
   }
 
   @Put('articles/:slug/progress')
@@ -147,6 +259,13 @@ export class HelpController {
     return this.queries.rate(id, body.rating, body.comment);
   }
 
+  @Post('queries/:id/connect')
+  @HttpCode(200)
+  @Doc({ summary: "Open the question's SampConnect conversation (one-minute, one-use address signed in as you)", body: viewBody })
+  connect(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(viewBody)) body: z.infer<typeof viewBody>) {
+    return this.queries.connectLaunch(id, body.view);
+  }
+
   @Post('queries/:id/files/:fileId/link')
   @Doc({ summary: 'A short-lived download link for a file on a query you can see' })
   fileLink(@Param('id', UuidPipe) id: string, @Param('fileId', UuidPipe) fileId: string) {
@@ -185,6 +304,13 @@ export class HelpController {
     return this.queries.assign(id, body.assigneeId);
   }
 
+  @Post('inbox/:id/connect')
+  @HttpCode(200)
+  @Doc({ summary: "Open the SampConnect conversation of a question you handle", body: viewBody })
+  inboxConnect(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(viewBody)) body: z.infer<typeof viewBody>) {
+    return this.queries.connectLaunch(id, body.view);
+  }
+
   @Post('inbox/:id/escalate')
   @HttpCode(200)
   @Doc({ summary: 'Escalate a query to the level above: HR Workspace to Super Workspace, Super Workspace to SampCrew Support', body: helpEscalateInput })
@@ -199,14 +325,32 @@ export class PlatformHelpController {
   constructor(
     private readonly content: HelpContentService,
     private readonly queries: HelpQueriesService,
+    private readonly notices: HelpNoticesService,
+    private readonly org: HelpOrgService,
+    private readonly analyticsService: HelpAnalyticsService,
   ) {}
+
+  @PlatformRealm()
+  @Get('notices')
+  @Doc({ summary: 'System status as Console Admins see it (every notice for the Console level)' })
+  noticeFeed() {
+    return this.notices.consoleNotices();
+  }
+
+  @PlatformRealm()
+  @Get('suggest')
+  @Doc({ summary: 'Search suggestions in the Console Admin help', query: suggestQuery })
+  suggest(@Query(new ZodPipe(suggestQuery)) q: z.infer<typeof suggestQuery>) {
+    return this.content.consoleSuggest(q.q);
+  }
 
   @PlatformRealm()
   @Get()
   @Doc({ summary: 'The help centre for Console Admins' })
   async home() {
     const home = await this.content.consoleHome();
-    return { ...home, queries: { raise: false, open: 0, inbox: true, waiting: (await this.queries.consoleWaiting()).waiting } };
+    const notices = await this.notices.consoleNotices();
+    return { ...home, notices, manage: { content: false, publish: null }, queries: { raise: false, open: 0, inbox: true, waiting: (await this.queries.consoleWaiting()).waiting } };
   }
 
   @PlatformRealm()
@@ -290,9 +434,183 @@ export class PlatformHelpController {
 
   @PlatformRealm('help:manage')
   @Put('manage/articles/:id/status')
-  @Doc({ summary: 'Publish or unpublish (draft) a help article', body: statusOnly })
+  @Doc({ summary: 'Publish, unpublish (draft) or archive a help article (notify: tell the people who can read it)', body: statusOnly })
   articleStatus(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(statusOnly)) body: z.infer<typeof statusOnly>) {
-    return this.content.setArticleStatus(id, body.status);
+    return this.content.setArticleStatus(id, body.status, body.notify);
+  }
+
+  @PlatformRealm('help:manage')
+  @Get('manage/articles/:id/preview')
+  @Doc({ summary: 'Preview a help article exactly as readers will see it, whatever its status' })
+  preview(@Param('id', UuidPipe) id: string) {
+    return this.content.preview(id);
+  }
+
+  @PlatformRealm('help:manage')
+  @Post('manage/articles/:id/duplicate')
+  @Doc({ summary: 'Copy a help article as a new draft' })
+  duplicate(@Param('id', UuidPipe) id: string) {
+    return this.content.duplicateArticle(id);
+  }
+
+  @PlatformRealm('help:manage')
+  @Get('manage/articles/:id/revisions')
+  @Doc({ summary: 'Version history of a help article' })
+  revisions(@Param('id', UuidPipe) id: string) {
+    return this.content.revisions(id);
+  }
+
+  @PlatformRealm('help:manage')
+  @Post('manage/articles/:id/revisions/:revisionId/restore')
+  @HttpCode(200)
+  @Doc({ summary: 'Restore an earlier version of a help article (as a new version, kept as a draft)' })
+  restore(@Param('id', UuidPipe) id: string, @Param('revisionId', UuidPipe) revisionId: string) {
+    return this.content.restoreRevision(id, revisionId);
+  }
+
+  @PlatformRealm('help:manage')
+  @Post('manage/media')
+  @UseInterceptors(mediaUpload)
+  @Doc({ summary: 'Upload a picture for a help article (PNG, JPEG, WebP or GIF, up to 5 MB, checked by its bytes)' })
+  media(@File() file?: UploadedFile) {
+    return this.content.uploadMedia(file, { adminId: requestContext.platformActor().adminId });
+  }
+
+  // Known Issues & Maintenance -------------------------------------------------------------------------------
+
+  @PlatformRealm('help:manage')
+  @Get('manage/notices')
+  @Doc({ summary: 'Every Known Issues & Maintenance notice, published or not' })
+  noticeAdminList() {
+    return this.notices.noticeList();
+  }
+
+  @PlatformRealm('help:manage')
+  @Post('manage/notices')
+  @Doc({ summary: 'Publish a known issue, maintenance or resolved-bug notice', body: helpNoticeInput })
+  createNotice(@Body(new ZodPipe(helpNoticeInput)) body: HelpNoticeInput) {
+    return this.notices.createNotice(body);
+  }
+
+  @PlatformRealm('help:manage')
+  @Put('manage/notices/:id')
+  @Doc({ summary: 'Change a notice', body: helpNoticeInput })
+  updateNotice(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(helpNoticeInput)) body: HelpNoticeInput) {
+    return this.notices.updateNotice(id, body);
+  }
+
+  @PlatformRealm('help:manage')
+  @Post('manage/notices/:id/updates')
+  @HttpCode(200)
+  @Doc({ summary: "Add an update to a notice's timeline (and change its state)", body: helpNoticeUpdateInput })
+  noticeUpdate(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(helpNoticeUpdateInput)) body: z.infer<typeof helpNoticeUpdateInput>) {
+    return this.notices.addNoticeUpdate(id, body);
+  }
+
+  @PlatformRealm('help:manage')
+  @Delete('manage/notices/:id')
+  @Doc({ summary: 'Delete a notice' })
+  deleteNotice(@Param('id', UuidPipe) id: string) {
+    return this.notices.deleteNotice(id);
+  }
+
+  // Walkthroughs ---------------------------------------------------------------------------------------------
+
+  @PlatformRealm('help:manage')
+  @Get('manage/walkthroughs')
+  @Doc({ summary: 'Every first-use walkthrough (built-in and your own)' })
+  walkthroughList() {
+    return this.notices.walkthroughList();
+  }
+
+  @PlatformRealm('help:manage')
+  @Post('manage/walkthroughs')
+  @Doc({ summary: 'Add a walkthrough for a page', body: helpWalkthroughInput })
+  createWalkthrough(@Body(new ZodPipe(helpWalkthroughInput)) body: HelpWalkthroughInput) {
+    return this.notices.createWalkthrough(body);
+  }
+
+  @PlatformRealm('help:manage')
+  @Put('manage/walkthroughs/:id')
+  @Doc({ summary: 'Change a walkthrough (new steps show it once more to everyone)', body: helpWalkthroughInput })
+  updateWalkthrough(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(helpWalkthroughInput)) body: HelpWalkthroughInput) {
+    return this.notices.updateWalkthrough(id, body);
+  }
+
+  @PlatformRealm('help:manage')
+  @Delete('manage/walkthroughs/:id')
+  @Doc({ summary: 'Delete a walkthrough' })
+  deleteWalkthrough(@Param('id', UuidPipe) id: string) {
+    return this.notices.deleteWalkthrough(id);
+  }
+
+  // Company content, reviews, feedback, analytics ------------------------------------------------------------
+
+  @PlatformRealm('help:manage')
+  @Get('manage/organizations')
+  @Doc({ summary: 'Per company: may its Super Workspace write help content, for which levels, and how many articles it has' })
+  orgSettings() {
+    return this.org.orgSettingsList();
+  }
+
+  @PlatformRealm('help:manage')
+  @Put('manage/organizations/:tenantId')
+  @Doc({ summary: "Set what a company's Super Workspace may do with help content", body: helpOrgSettingsInput })
+  setOrgSettings(@Param('tenantId', UuidPipe) tenantId: string, @Body(new ZodPipe(helpOrgSettingsInput)) body: HelpOrgSettings) {
+    return this.org.setOrgSettings(tenantId, body);
+  }
+
+  @PlatformRealm('help:manage')
+  @Get('manage/reviews')
+  @Doc({ summary: 'Company help articles waiting for approval' })
+  reviews() {
+    return this.org.reviewQueue();
+  }
+
+  @PlatformRealm('help:manage')
+  @Post('manage/reviews/:id')
+  @HttpCode(200)
+  @Doc({ summary: 'Approve (publish) or send back a company help article with a note', body: helpReviewInput })
+  review(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(helpReviewInput)) body: z.infer<typeof helpReviewInput>) {
+    return this.org.review(id, body.approve, body.note);
+  }
+
+  @PlatformRealm('help:manage')
+  @Get('manage/feedback')
+  @Doc({ summary: '"Was this helpful? No" answers with what was missing', query: feedbackListQuery })
+  feedbackList(@Query(new ZodPipe(feedbackListQuery)) q: z.infer<typeof feedbackListQuery>) {
+    return this.content.feedbackList(q.reviewed === undefined ? null : q.reviewed === 'true');
+  }
+
+  @PlatformRealm('help:manage')
+  @Put('manage/feedback/:id')
+  @Doc({ summary: 'Mark feedback as reviewed (or not)', body: helpFeedbackReviewInput })
+  reviewFeedback(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(helpFeedbackReviewInput)) body: z.infer<typeof helpFeedbackReviewInput>) {
+    return this.content.reviewFeedback(id, body.reviewed);
+  }
+
+  @PlatformRealm('help:manage')
+  @Get('manage/analytics')
+  @Doc({ summary: 'Help & Support analytics from the records (filters: dates, company, level, module, status; format=csv to export)', query: helpAnalyticsQuery })
+  async analytics(@Query(new ZodPipe(helpAnalyticsQuery)) q: HelpAnalyticsQuery, @Res({ passthrough: true }) res: Response) {
+    if (q.format !== 'csv') return this.analyticsService.analytics(q);
+    res.setHeader('content-type', 'text/csv; charset=utf-8');
+    res.setHeader('content-disposition', `attachment; filename="help-analytics-${new Date().toISOString().slice(0, 10)}.csv"`);
+    return this.analyticsService.csv(q);
+  }
+
+  @PlatformRealm('help:manage')
+  @Post('queries/:id/convert')
+  @Doc({ summary: 'Turn a question into a draft FAQ, article or troubleshooting record, with personal and company details taken out', body: helpConvertInput })
+  convert(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(helpConvertInput)) body: HelpConvertInput) {
+    return this.queries.consoleConvert(id, body);
+  }
+
+  @PlatformRealm('help:manage')
+  @Get('queries/:id/view')
+  @Doc({ summary: "Any company's question, read-only (Console oversight, audited)" })
+  view(@Param('id', UuidPipe) id: string) {
+    return this.queries.consoleView(id);
   }
 
   @PlatformRealm('help:manage')
@@ -375,6 +693,14 @@ export class PlatformHelpController {
   }
 
   @PlatformRealm('help:answer')
+  @Post('queries/:id/connect')
+  @HttpCode(200)
+  @Doc({ summary: 'Open a SampCrew Support question in SampConnect as "SampCrew Support" (audited)', body: viewBody })
+  connect(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(viewBody)) body: z.infer<typeof viewBody>) {
+    return this.queries.consoleConnectLaunch(id, body.view);
+  }
+
+  @PlatformRealm('help:answer')
   @Post('queries/:id/files/:fileId/link')
   @Doc({ summary: 'A short-lived download link for a file on a help query' })
   fileLink(@Param('id', UuidPipe) id: string, @Param('fileId', UuidPipe) fileId: string) {
@@ -391,7 +717,27 @@ export class PlatformHelpController {
 @Public()
 @Throttle({ default: { limit: 120, ttl: 60_000 } })
 export class PublicHelpController {
-  constructor(private readonly content: HelpContentService) {}
+  constructor(
+    private readonly content: HelpContentService,
+    private readonly notices: HelpNoticesService,
+  ) {}
+
+  @Get('notices')
+  @Doc({ summary: 'Public system status: notices the Console Admin team published for everyone' })
+  noticeList() {
+    return this.notices.publicNotices();
+  }
+
+  @Get('media/:id')
+  @Header('cache-control', 'public, max-age=86400, immutable')
+  @Header('x-content-type-options', 'nosniff')
+  @Doc({ summary: 'A picture used in help articles (by its unguessable id)' })
+  async media(@Param('id', UuidPipe) id: string, @Res() res: Response) {
+    const m = await this.content.media(id);
+    if (!m) throw new NotFoundException();
+    res.setHeader('content-type', m.type);
+    res.end(m.data);
+  }
 
   @Get()
   @Doc({ summary: 'Public Help & Support: feature briefs, FAQs, articles and guides anyone can read before signing in' })

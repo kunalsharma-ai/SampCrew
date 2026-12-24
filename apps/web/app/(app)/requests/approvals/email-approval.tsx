@@ -83,7 +83,7 @@ function Recipients({ label, value, onChange, suggested, exclude, testId }: { la
  * Sending never starts another approval. The email shows as Sent only once the mail server accepted it.
  */
 export function EmailApprovalButton({ requestId, latest, size = 'sm', label = 'Email approved request' }: {
-  requestId: string; latest?: { status: ConfirmationEmailView['status'] } | null; size?: 'sm' | 'md'; label?: string;
+  requestId: string; latest?: { id?: string; status: ConfirmationEmailView['status']; error?: string | null; canRetry?: boolean } | null; size?: 'sm' | 'md'; label?: string;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -120,6 +120,7 @@ export function EmailApprovalButton({ requestId, latest, size = 'sm', label = 'E
   }, [open, data]);
 
   const send = () => startSend(async () => {
+    if (data?.history[0] && (data.history[0].status === 'sending' || data.history[0].status === 'sent')) return;
     setError(null);
     const r = await sendConfirmationAction(requestId, { toIds: to.map((p) => p.membershipId), ccIds: cc.map((p) => p.membershipId), subject, body });
     if (!r.ok) { setError(r.message); return; }
@@ -134,13 +135,41 @@ export function EmailApprovalButton({ requestId, latest, size = 'sm', label = 'E
     router.refresh();
   });
 
+  // Issue #198: the card follows the email. While it is with the mail server the buttons are off (and the card looks
+  // again every few seconds); once Sent it says so and the email does not open again; Failed offers Retry on the card.
+  useEffect(() => {
+    if (latest?.status !== 'sending') return;
+    const t = setTimeout(() => router.refresh(), 8000);
+    return () => clearTimeout(t);
+  }, [latest, router]);
+  const busy = latest?.status === 'sending';
+  const done = latest?.status === 'sent';
+  const historyBlocks = !!data?.history[0] && (data.history[0].status === 'sending' || data.history[0].status === 'sent');
+  const blocked = busy || done || sending || historyBlocks;
+
   const d = data?.draft;
   return (
     <>
-      <Button size={size} variant={latest?.status === 'sent' ? 'secondary' : 'primary'} onClick={show} data-testid="email-approved-request">
-        {latest?.status === 'sent' ? <MailCheck className="size-4" /> : <Mail className="size-4" />}
-        {latest?.status === 'sent' ? 'Email again' : label}
-      </Button>
+      <span className="inline-flex flex-col items-stretch gap-1.5 lg:items-end" data-testid="email-approval-state" data-status={latest?.status ?? 'none'}>
+        {done ? (
+          <Button size={size} variant="secondary" disabled data-testid="email-approved-request"><MailCheck className="size-4" /> Email sent</Button>
+        ) : busy ? (
+          <Button size={size} variant="secondary" disabled data-testid="email-approved-request"><Clock3 className="size-4" /> Sending…</Button>
+        ) : (
+          <span className="inline-flex flex-wrap gap-2">
+            {latest?.canRetry && latest.id && (
+              <Button size={size} variant="secondary" loading={retrying} onClick={() => retry(latest.id!)} data-testid="retry-confirmation-card"><RotateCw className="size-4" /> Retry</Button>
+            )}
+            <Button size={size} onClick={show} data-testid="email-approved-request"><Mail className="size-4" />{label}</Button>
+          </span>
+        )}
+        {latest?.error && (busy || latest.status === 'failed') && (
+          <span className="max-w-xs text-[0.6875rem] text-danger lg:text-right" title={latest.error} data-testid="email-approval-error">
+            {explainMailError(latest.error, 'custom').title}. {busy ? 'SampCrew keeps trying for a while. ' : ''}The Super Workspace can fix it under Mail setup (press Test on the connection).
+          </span>
+        )}
+        {error && !open && <span className="max-w-xs text-[0.6875rem] text-danger lg:text-right">{error}</span>}
+      </span>
       <Dialog open={open} onClose={() => setOpen(false)} size="xl" title={d ? d.title : 'Email approved request'}
         description="A formal record of an approval you already have. It does not start another approval."
         footer={(
@@ -148,12 +177,17 @@ export function EmailApprovalButton({ requestId, latest, size = 'sm', label = 'E
             <span className="text-xs text-fg-muted">{data && !data.mailReady ? 'Email delivery is not set up for your company yet: the email will show as Not sent.' : 'Sent from your company’s address. Replies come back to you.'}</span>
             <div className="flex gap-2">
               <Button variant="ghost" onClick={() => setOpen(false)}>Close</Button>
-              <Button onClick={send} loading={sending} disabled={!data || !to.length || subject.trim().length < 5 || body.trim().length < 10} data-testid="send-confirmation"><Send className="size-4" /> Send email</Button>
+              <Button onClick={send} loading={sending} disabled={blocked || !data || !to.length || subject.trim().length < 5 || body.trim().length < 10} data-testid="send-confirmation"><Send className="size-4" /> Send email</Button>
             </div>
           </div>
         )}>
         {!data && loading && <p className="py-8 text-center text-sm text-fg-muted">Preparing your email…</p>}
         {error && <Alert tone="danger" className="mb-3">{error}</Alert>}
+        {!sent && historyBlocks && (
+          <Alert tone="info" className="mb-3" data-testid="confirmation-blocked">
+            {data!.history[0]!.status === 'sent' ? 'This approved request was already emailed and the mail server accepted it.' : 'This approved request is being emailed now. It shows as Sent or Failed once the mail server answers.'}
+          </Alert>
+        )}
         {sent && (
           <Alert tone={sent.status === 'sent' ? 'success' : 'info'} className="mb-3" title={sent.status === 'sent' ? 'Email sent' : 'Email handed to the mail server'}>
             <span data-testid="confirmation-sent">It shows as Sent below once the mail server accepts it. You can close this window.</span>

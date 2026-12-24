@@ -9,6 +9,8 @@ export type { HelpContent, HelpEntry, HelpKind } from '../help-resolve';
 interface HelpContextValue {
   content: HelpContent;
   pathname: string;
+  /** Shown beside every page title: the app's module help button (articles and FAQs for this module). */
+  pageExtra?: ReactNode;
 }
 
 const HelpContext = createContext<HelpContextValue | null>(null);
@@ -17,8 +19,8 @@ const HelpContext = createContext<HelpContextValue | null>(null);
  * Makes an app's help content available to every "i" icon below it. `pathname` is the current route, so page
  * help and page-specific overrides follow navigation. Without a provider no icons are shown.
  */
-export function HelpProvider({ content, pathname, children }: { content: HelpContent; pathname: string; children: ReactNode }) {
-  const value = useMemo(() => ({ content, pathname }), [content, pathname]);
+export function HelpProvider({ content, pathname, pageExtra, children }: { content: HelpContent; pathname: string; pageExtra?: ReactNode; children: ReactNode }) {
+  const value = useMemo(() => ({ content, pathname, pageExtra }), [content, pathname, pageExtra]);
   return <HelpContext.Provider value={value}>{children}</HelpContext.Provider>;
 }
 
@@ -27,6 +29,12 @@ export function useHelp(kind: HelpKind, text?: string): HelpEntry | undefined {
   const ctx = useContext(HelpContext);
   if (!ctx) return undefined;
   return resolveHelp(ctx.content, kind, ctx.pathname, text);
+}
+
+/** The app's module help button for page titles (nothing without a provider or when the app gives none). */
+export function PageHelpExtra() {
+  const ctx = useContext(HelpContext);
+  return <>{ctx?.pageExtra ?? null}</>;
 }
 
 /** Help passed straight to a component: an entry, false to hide the icon, or undefined to look it up. */

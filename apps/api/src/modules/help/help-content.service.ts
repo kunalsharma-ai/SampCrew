@@ -1,7 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import {
   HELP_AUDIENCE_LABEL,
   HELP_ARTICLE_KINDS,
+  HELP_CONTENT_STATUS_LABEL,
   HELP_DEFAULT_SETTINGS,
   HELP_OTHER_CATEGORY,
   helpAudiencesFor,
@@ -15,6 +17,13 @@ import {
   type HelpHome,
   type HelpIcon,
   type HelpInsights,
+  type HelpPriority,
+  type HelpContentStatus,
+  type HelpRevisionView,
+  type HelpFeedbackRow,
+  type HelpFaqItem,
+  type HelpTroubleshooting,
+  type HelpResolution,
   type HelpQueryCategoryInput,
   type HelpQueryCategoryView,
   type HelpSearchQuery,
@@ -32,29 +41,66 @@ import { requestContext } from '../../platform/context/request-context';
 import { MongoService as DatabaseService, type AnyTx, type PlatformTx, type TenantTx } from '../../platform/database/mongo.service';
 import { EntitlementsService } from '../../platform/entitlements/entitlements.service';
 import { Errors } from '../../platform/http/errors';
+import { NotificationService } from '../../platform/notify/notification.service';
+import { StorageService } from '../../platform/storage/storage.service';
+import type { UploadedFile } from '../documents/documents.service';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Doc = Record<string, any>;
 
 const iso = (d: Date | string | null | undefined) => (d ? new Date(d).toISOString() : null);
+const at = (d: Date | string | null | undefined) => (d ? new Date(d).getTime() : 0);
+const PRIORITY_RANK: Record<HelpPriority, number> = { normal: 0, high: 1, critical: 2 };
+/** Help pictures are stored under this space (storage keys are <space>/<file>). */
+const HELP_MEDIA_SPACE = '00000000-0000-4000-8000-000000000001';
+export const HELP_MEDIA_MAX_BYTES = 5 * 1024 * 1024;
+
+/** The picture type from its first bytes (never from the name or the browser's word for it). */
+export function sniffImage(b: Buffer): string | null {
+  if (b.length >= 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return 'image/png';
+  if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+  if (b.length >= 12 && b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';
+  if (b.length >= 6 && (b.toString('ascii', 0, 6) === 'GIF87a' || b.toString('ascii', 0, 6) === 'GIF89a')) return 'image/gif';
+  return null;
+}
+
+/** The category of product updates ("What's New"). */
+export const WHATS_NEW_CATEGORY = 'whats-new';
 
 /** Who is looking: their level and what lets them see an article (features and permissions). */
 export interface HelpViewer {
   level: HelpAudience;
   audiences: HelpAudience[];
+  /** The reader's company (null: Console Admin, who sees every company's targeted content, or the public). */
+  tenantId: string | null;
   /** null for a Console Admin: every feature and permission counts as held. */
   features: Set<string> | null;
   subject: Subject | null;
 }
 
 /** Whether a viewer may see an item with these audiences, feature and permission. */
-export function visibleTo(v: HelpViewer, item: { audiences?: string[] | null; feature?: string | null; permission?: string | null; status?: string; deleted_at?: unknown }): boolean {
-  if (item.deleted_at || item.status !== 'published') return false;
+export function visibleTo(
+  v: HelpViewer,
+  item: { audiences?: string[] | null; feature?: string | null; permission?: string | null; status?: string; deleted_at?: unknown; publish_at?: Date | string | null; internal?: boolean | null; tenant_id?: string | null; target_tenant_ids?: string[] | null },
+): boolean {
+  if (item.deleted_at || !isLive(item)) return false;
+  // Internal: the Console Admin team only, whatever the levels say.
+  if (item.internal && v.level !== 'console') return false;
+  // A company's own article: only that company (the Console sees it in the manager, not in its own help centre).
+  if (item.tenant_id && item.tenant_id !== v.tenantId) return false;
+  // Sent to selected companies: only those (never the public page).
+  if (item.target_tenant_ids?.length && v.level !== 'console' && (!v.tenantId || !item.target_tenant_ids.includes(v.tenantId))) return false;
   if (!(item.audiences ?? []).some((a) => v.audiences.includes(a as HelpAudience))) return false;
   if (v.features && item.feature && !v.features.has(item.feature)) return false;
   // A permission counts when the person holds any grant of it (pages that need two-step verification ask for it there).
   if (v.subject && item.permission && !grantsFor(v.subject, item.permission).length) return false;
   return true;
+}
+
+/** Published, or scheduled with its time come (the scheduler publishes it within a minute; readers do not wait). */
+export function isLive(item: { status?: string; publish_at?: Date | string | null }): boolean {
+  if (item.status === 'published') return true;
+  return item.status === 'scheduled' && !!item.publish_at && new Date(item.publish_at).getTime() <= Date.now();
 }
 
 const words = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}\s_-]/gu, ' ').split(/[\s_-]+/).filter((w) => w.length > 1);
@@ -118,6 +164,35 @@ function snippet(a: Doc, q: string): string {
   return `${start ? '…' : ''}${text.slice(start, start + 220).trim()}${text.length > start + 220 ? '…' : ''}`;
 }
 
+/**
+ * Active members of a company at these levels: Super Workspace (super_workspace role), HR Workspace (hr_workspace
+ * role) and Employee Workspace (everyone else).
+ */
+export async function membersAtLevels(tx: AnyTx, tenantId: string, levels: ('super' | 'hr' | 'employee')[]): Promise<string[]> {
+  const roles = await tx.collection('roles').find({ tenant_id: tenantId, is_system: true, key: { $in: ['super_workspace', 'hr_workspace'] } }, { projection: { key: 1 } });
+  const roleKey = new Map(roles.map((r) => [r.id as string, r.key as string]));
+  const assigns = roles.length ? await tx.collection('role_assignments').find({ tenant_id: tenantId, role_id: { $in: [...roleKey.keys()] } }, { projection: { membership_id: 1, role_id: 1 } }) : [];
+  const level = new Map<string, 'super' | 'hr'>();
+  for (const a of assigns) {
+    const k = roleKey.get(a.role_id);
+    if (k === 'super_workspace') level.set(a.membership_id, 'super');
+    else if (k === 'hr_workspace' && level.get(a.membership_id) !== 'super') level.set(a.membership_id, 'hr');
+  }
+  const members = await tx.collection('memberships').find({ tenant_id: tenantId, status: 'active' }, { projection: { id: 1 } });
+  return members.map((m) => m.id as string).filter((id) => levels.includes(level.get(id) ?? 'employee'));
+}
+
+/** A troubleshooting record's parts, with defaults for older articles. */
+export function troubleshootingView(t: Doc | null | undefined): HelpTroubleshooting {
+  return { symptoms: (t?.symptoms as string[]) ?? [], causes: (t?.causes as string[]) ?? [], resolution: (t?.resolution as HelpResolution) ?? 'verified', contactWhen: (t?.contact_when as string) ?? (t?.contactWhen as string) ?? '' };
+}
+
+/** Who wrote an article, as readers see it: the company's own Super Workspace or the SampCrew Support team (a person's name only in the Console). */
+function authorLabel(a: Doc): string {
+  if (a.tenant_id) return a.author_name ? `${a.author_name} (Super Workspace)` : 'Your Super Workspace';
+  return 'SampCrew Support';
+}
+
 function settingsView(row: Doc | undefined): HelpSettings {
   if (!row) return { ...HELP_DEFAULT_SETTINGS };
   return { attachments: row.attachments !== false, reopenDays: (row.reopen_days as number) ?? 14, escalation: row.escalation !== false, welcome: (row.welcome as string) || HELP_DEFAULT_SETTINGS.welcome };
@@ -128,13 +203,28 @@ function settingsView(row: Doc | undefined): HelpSettings {
  * permissions), search, articles with "Was this helpful?" and tutorial progress, and the Console's content manager.
  */
 @Injectable()
-export class HelpContentService {
+export class HelpContentService implements OnApplicationBootstrap, OnModuleDestroy {
+  private timer?: NodeJS.Timeout;
+
   constructor(
     private readonly db: DatabaseService,
     private readonly authz: AuthzService,
     private readonly entitlements: EntitlementsService,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationService,
+    private readonly storage: StorageService,
   ) {}
+
+  onApplicationBootstrap() {
+    if (process.env.CREW_DISABLE_DISPATCHER === 'true') return;
+    // Scheduled articles publish themselves (readers already see them from their time; this records it).
+    this.timer = setInterval(() => void this.publishDue().catch(() => undefined), 60_000);
+    this.timer.unref();
+  }
+
+  onModuleDestroy() {
+    if (this.timer) clearInterval(this.timer);
+  }
 
   // ------------------------------------------------------------------------------------------- the viewer
 
@@ -149,30 +239,32 @@ export class HelpContentService {
     const subject = await this.authz.subject(tx);
     const ent = await this.entitlements.current(tx);
     const level = HelpContentService.levelOf(subject);
-    return { level, audiences: helpAudiencesFor(level), features: ent.features, subject };
+    return { level, audiences: helpAudiencesFor(level), tenantId: tx.tenantId, features: ent.features, subject };
   }
 
   consoleViewer(): HelpViewer {
-    return { level: 'console', audiences: ['console'], features: null, subject: null };
+    return { level: 'console', audiences: ['console'], tenantId: null, features: null, subject: null };
   }
 
   /** Someone who has not signed in: only content with the public audience (no feature or permission can be held). */
   publicViewer(): HelpViewer {
-    return { level: 'public', audiences: ['public'], features: new Set<string>(), subject: null };
+    return { level: 'public', audiences: ['public'], tenantId: null, features: new Set<string>(), subject: null };
   }
 
   // ------------------------------------------------------------------------------------------- loading
 
-  private async load(tx: AnyTx) {
+  private async load(tx: AnyTx, v?: HelpViewer) {
     // One after the other: a transaction's session cannot run two commands at once.
     const cats = await tx.collection('help_categories').find({ deleted_at: null }, { sort: { sort: 1, name: 1 } });
-    const arts = await tx.collection('help_articles').find({ deleted_at: null }, { sort: { sort: 1, title: 1 } });
+    // A reader only needs live articles of SampCrew and of their own company.
+    const scope = v ? { status: { $in: ['published', 'scheduled'] }, tenant_id: { $in: [null, ...(v.tenantId ? [v.tenantId] : [])] } } : {};
+    const arts = await tx.collection('help_articles').find({ deleted_at: null, ...scope }, { sort: { pinned: -1, sort: 1, title: 1 } });
     return { cats, arts };
   }
 
   /** The categories and articles the viewer may see. A category hidden from them hides its articles too. */
-  private async visible(tx: AnyTx, v: HelpViewer) {
-    const { cats, arts } = await this.load(tx);
+  async visible(tx: AnyTx, v: HelpViewer) {
+    const { cats, arts } = await this.load(tx, v);
     const byId = new Map(cats.map((c) => [c.id as string, c]));
     const catOk = (c: Doc | undefined): boolean => !!c && visibleTo(v, c) && (!c.parent_id || catOk(byId.get(c.parent_id)));
     const okCats = cats.filter(catOk);
@@ -186,8 +278,11 @@ export class HelpContentService {
     return {
       id: a.id, slug: a.slug, categoryId: a.category_id, categoryKey: (c?.key as string) ?? '', categoryName: (c?.name as string) ?? '',
       kind: a.kind as HelpArticleKind, title: a.title, summary: a.summary ?? '', audiences: a.audiences ?? [], href: a.href ?? null,
-      hasVideo: !!a.video_url, steps: (a.steps as unknown[] | undefined)?.length ?? 0,
+      hasVideo: !!a.video_url || /(^|\n)@video\s+https:\/\//.test(a.body ?? ''), steps: (a.steps as unknown[] | undefined)?.length ?? 0,
       icon: ((a.icon as HelpIcon | null) ?? (c?.icon as HelpIcon | undefined)) || 'book',
+      featured: !!a.featured, pinned: !!a.pinned, priority: (a.priority as HelpPriority) ?? 'normal', org: !!a.tenant_id,
+      resolution: a.kind === 'troubleshooting' ? ((a.troubleshooting?.resolution as HelpResolution | undefined) ?? 'verified') : null,
+      feature: a.feature ?? null, updatedAt: iso(a.updated_at ?? a.created_at)!,
     };
   }
 
@@ -210,7 +305,7 @@ export class HelpContentService {
   // ------------------------------------------------------------------------------------------- the help centre
 
   /** The help centre's front page for the viewer. `queries` is filled in by the caller (it knows the inbox rules). */
-  async homeIn(tx: AnyTx, v: HelpViewer, membershipId: string | null): Promise<Omit<HelpHome, 'queries'>> {
+  async homeIn(tx: AnyTx, v: HelpViewer, membershipId: string | null): Promise<Omit<HelpHome, 'queries' | 'notices' | 'manage'>> {
     const { cats, arts, byId } = await this.visible(tx, v);
     const categories = this.categoryViews(cats, arts).filter((c) => c.count > 0);
     const sum = (a: Doc) => this.summary(a, byId);
@@ -238,7 +333,24 @@ export class HelpContentService {
       .slice(0, 6);
     const counts = Object.fromEntries(HELP_ARTICLE_KINDS.map((k) => [k, ofKind(k).length])) as Record<HelpArticleKind, number>;
     const settings = await this.settings(tx);
+    const featured = [...arts.filter((a) => a.pinned), ...arts.filter((a) => a.featured && !a.pinned)]
+      .sort((x, y) => Number(!!y.pinned) - Number(!!x.pinned) || PRIORITY_RANK[(y.priority as HelpPriority) ?? 'normal'] - PRIORITY_RANK[(x.priority as HelpPriority) ?? 'normal'] || (x.sort ?? 0) - (y.sort ?? 0))
+      .slice(0, 6);
+    // Popular questions: the FAQs people really open most; the first FAQs while nobody has opened any.
+    const viewedFaqs = popular.filter((a) => a.kind === 'faq');
+    const popularQuestions = (viewedFaqs.length >= 3 ? viewedFaqs : [...viewedFaqs, ...ownLevelFirst(ofKind('faq')).filter((a) => !viewedFaqs.includes(a))]).slice(0, 6);
+    const changedAt = (a: Doc) => at(a.published_at && at(a.published_at) > at(a.updated_at) ? a.published_at : (a.updated_at ?? a.created_at));
+    const recentlyUpdated = arts.filter((a) => a.kind !== 'feature').sort((x, y) => changedAt(y) - changedAt(x)).slice(0, 6);
+    const whatsNew = cats.find((c) => c.key === WHATS_NEW_CATEGORY);
     return {
+      featured: featured.map(sum),
+      popularQuestions: popularQuestions.map(sum),
+      recentlyUpdated: recentlyUpdated.map(sum),
+      extra: {
+        videos: arts.filter((a) => this.summary(a, byId).hasVideo).length,
+        whatsNew: whatsNew ? arts.filter((a) => a.category_id === whatsNew.id).length : 0,
+        troubleshooting: counts.troubleshooting,
+      },
       level: v.level, levelLabel: HELP_AUDIENCE_LABEL[v.level], welcome: settings.welcome, settings,
       categories,
       quickstarts: quickstartsFor(v, ofKind('quickstart')).map(sum),
@@ -265,6 +377,9 @@ export class HelpContentService {
       pool = pool.filter((a) => ids.has(a.category_id));
     }
     if (q.kind) pool = pool.filter((a) => a.kind === q.kind);
+    if (q.feature) pool = pool.filter((a) => a.feature === q.feature || String(a.feature ?? '').startsWith(`${q.feature}.`) || byId.get(a.category_id)?.feature === q.feature);
+    if (q.level) pool = pool.filter((a) => (a.audiences ?? []).includes(q.level));
+    if (q.video) pool = pool.filter((a) => this.summary(a, byId).hasVideo);
     const page = q.page?.split('?')[0]?.replace(/\/+$/, '') || null;
     const pageBonus = (a: Doc) => {
       if (!page || !a.href) return 0;
@@ -276,7 +391,7 @@ export class HelpContentService {
       const cat = byId.get(a.category_id);
       const s = q.q ? scoreArticle({ title: a.title, summary: a.summary ?? '', body: a.body ?? '', keywords: a.keywords ?? [], steps: a.steps ?? [] }, `${cat?.name ?? ''}`, q.q) : 1;
       return { a, score: s > 0 ? s + pageBonus(a) : 0 };
-    }).filter((x) => x.score > 0 && (q.q || !page || pageBonus(x.a) > 0 || q.category || q.kind));
+    }).filter((x) => x.score > 0 && (q.q || !page || pageBonus(x.a) > 0 || q.category || q.kind || q.feature || q.level || q.video));
     scored.sort((x, y) => y.score - x.score || (x.a.sort ?? 0) - (y.a.sort ?? 0));
     return { items: scored.slice(0, 50).map(({ a, score }) => ({ ...this.summary(a, byId), score, snippet: snippet(a, q.q ?? '') })), total: scored.length };
   }
@@ -311,6 +426,12 @@ export class HelpContentService {
         { $inc: { views: 1 }, $set: { last_viewed_at: new Date() } },
       );
       mine = { helpful: (row.helpful as boolean | null) ?? null, doneSteps: (row.done_steps as number[]) ?? [], views: row.views as number };
+      // Views per day and level, for analytics by date.
+      if (v.level === 'super' || v.level === 'hr' || v.level === 'employee') {
+        const day = new Date().toISOString().slice(0, 10);
+        await t.collection('help_article_daily').upsert({ article_id: a.id, day, level: v.level }, { article_id: a.id, day, level: v.level, views: 1 }, { $inc: { views: 1 } });
+        if (!row.level) await t.collection('help_activity').updateOne({ id: row.id }, { $set: { level: v.level } });
+      }
       helpful = { yes: await t.collection('help_activity').count({ article_id: a.id, helpful: true }), no: await t.collection('help_activity').count({ article_id: a.id, helpful: false }) };
     }
     const related = (a.related as string[] ?? []).map((s) => bySlug.get(s)).filter((x): x is Doc => !!x);
@@ -322,8 +443,10 @@ export class HelpContentService {
     return {
       ...this.summary(a, byId),
       body: a.body ?? '', stepList: (a.steps as HelpStep[]) ?? [], videoUrl: a.video_url ?? null, imageUrl: a.image_url ?? null,
-      keywords: a.keywords ?? [], feature: a.feature ?? null, permission: a.permission ?? null,
-      related: related.map((x) => this.summary(x, byId)), mine, helpful, updatedAt: iso(a.updated_at ?? a.created_at)!,
+      keywords: a.keywords ?? [], permission: a.permission ?? null,
+      notes: a.notes ?? '', faqs: (a.faqs as HelpFaqItem[]) ?? [], troubleshooting: a.kind === 'troubleshooting' ? troubleshootingView(a.troubleshooting) : null,
+      version: (a.version as number) ?? 1, author: authorLabel(a), publishedAt: iso(a.published_at ?? a.publish_at),
+      related: related.map((x) => this.summary(x, byId)), mine, helpful,
     };
   }
 
@@ -334,7 +457,43 @@ export class HelpContentService {
   }
 
   search(q: HelpSearchQuery) {
-    return this.db.tenant(async (tx) => this.searchIn(tx, await this.tenantViewer(tx), q));
+    return this.db.tenant(async (tx) => {
+      const v = await this.tenantViewer(tx);
+      const result = await this.searchIn(tx, v, q);
+      // Counted for "most searched topics" and searches that found nothing: the words and the level, never who.
+      const term = (q.q ?? '').trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 120);
+      if (term.length >= 2 && v.level !== 'console' && v.level !== 'public') await tx.collection('help_searches').insert({ term, results: result.total, level: v.level });
+      return result;
+    });
+  }
+
+  /**
+   * Search suggestions while typing: titles of articles the person can see that start with or contain the words,
+   * and matching categories. Not counted as a search.
+   */
+  consoleSuggest(q: string) {
+    return this.db.platform((tx) => this.suggestIn(tx, this.consoleViewer(), q));
+  }
+
+  suggest(q: string) {
+    return this.db.tenant(async (tx) => this.suggestIn(tx, await this.tenantViewer(tx), q));
+  }
+
+  async suggestIn(tx: AnyTx, v: HelpViewer, q: string) {
+    const phrase = q.trim().toLowerCase();
+    if (phrase.length < 2) return { articles: [], categories: [] };
+    const { cats, arts, byId } = await this.visible(tx, v);
+    const scored = arts
+      .map((a) => {
+        const t = String(a.title).toLowerCase();
+        const s = t.startsWith(phrase) ? 3 : t.split(/\s+/).some((w) => w.startsWith(phrase)) ? 2 : t.includes(phrase) ? 1 : (a.keywords ?? []).some((k: string) => k.toLowerCase().startsWith(phrase)) ? 0.5 : 0;
+        return { a, s };
+      })
+      .filter((x) => x.s > 0)
+      .sort((x, y) => y.s - x.s || String(x.a.title).length - String(y.a.title).length)
+      .slice(0, 6);
+    const views = this.categoryViews(cats, arts).filter((c) => c.count > 0 && c.name.toLowerCase().includes(phrase)).slice(0, 3);
+    return { articles: scored.map(({ a }) => this.summary(a, byId)), categories: views };
   }
 
   category(key: string) {
@@ -354,11 +513,15 @@ export class HelpContentService {
     return a;
   }
 
-  feedback(slug: string, helpful: boolean) {
+  feedback(slug: string, helpful: boolean, comment: string | null = null) {
     return this.db.tenant(async (tx) => {
       const a = await this.ownArticle(tx, slug);
       const me = requestContext.tenantActor().membershipId;
-      await tx.collection('help_activity').upsert({ membership_id: me, article_id: a.id }, { membership_id: me, article_id: a.id, helpful }, { $set: { helpful } });
+      // "No" can say what was missing; it goes to the Console Admin team's feedback list (unreviewed again when changed).
+      // When it was answered (analytics by date) and the reader's level (feedback by level).
+      const level = HelpContentService.levelOf(await this.authz.subject(tx));
+      const extra = { feedback_at: new Date(), level, ...(!helpful && comment ? { feedback_comment: comment, feedback_reviewed: false } : helpful ? { feedback_comment: null } : {}) };
+      await tx.collection('help_activity').upsert({ membership_id: me, article_id: a.id }, { membership_id: me, article_id: a.id, helpful, ...extra }, { $set: { helpful, ...extra } });
       return { yes: await tx.collection('help_activity').count({ article_id: a.id, helpful: true }), no: await tx.collection('help_activity').count({ article_id: a.id, helpful: false }), helpful };
     });
   }
@@ -454,16 +617,19 @@ export class HelpContentService {
     return this.db.platform(async (tx) => {
       const { cats, arts } = await this.load(tx);
       const byId = new Map(cats.map((c) => [c.id as string, c]));
-      const views = this.categoryViews(cats, arts).map((c) => ({ ...c, count: arts.filter((a) => a.category_id === c.id).length }));
+      const views = this.categoryViews(cats, arts).map((c) => ({ ...c, count: arts.filter((a) => a.category_id === c.id && !a.tenant_id).length }));
       const activity = await tx.collection('help_activity').aggregate([
         { $group: { _id: '$article_id', views: { $sum: '$views' }, yes: { $sum: { $cond: [{ $eq: ['$helpful', true] }, 1, 0] } }, no: { $sum: { $cond: [{ $eq: ['$helpful', false] }, 1, 0] } } } },
       ]);
       const stats = new Map(activity.map((s) => [(s._id ?? s.id) as string, s]));
+      const tenantIds = [...new Set(arts.map((a) => a.tenant_id).filter(Boolean))] as string[];
+      const companies = new Map((tenantIds.length ? await tx.collection('tenants').find({ id: { $in: tenantIds } }, { projection: { name: 1 } }) : []).map((t) => [t.id as string, t.name as string]));
       return {
         categories: views,
         articles: arts.map((a) => ({
-          ...this.summary(a, byId), status: a.status as string, feature: a.feature ?? null, permission: a.permission ?? null, builtin: !!a.builtin_key,
-          customised: !!a.customised_at, updatedAt: iso(a.updated_at ?? a.created_at)!,
+          ...this.summary(a, byId), status: a.status as HelpContentStatus, statusLabel: HELP_CONTENT_STATUS_LABEL[a.status as HelpContentStatus] ?? a.status, feature: a.feature ?? null, permission: a.permission ?? null, builtin: !!a.builtin_key,
+          customised: !!a.customised_at, internal: !!a.internal, version: (a.version as number) ?? 1, publishAt: iso(a.publish_at), targetCount: (a.target_tenant_ids as string[] | undefined)?.length ?? 0,
+          company: a.tenant_id ? { id: a.tenant_id as string, name: companies.get(a.tenant_id) ?? 'Company' } : null,
           views: (stats.get(a.id)?.views as number) ?? 0, yes: (stats.get(a.id)?.yes as number) ?? 0, no: (stats.get(a.id)?.no as number) ?? 0,
         })),
         queryCategories: await this.queryCategoriesIn(tx, true),
@@ -472,15 +638,40 @@ export class HelpContentService {
     });
   }
 
+  private editorView(a: Doc) {
+    return {
+      id: a.id, slug: a.slug, categoryId: a.category_id, kind: a.kind, title: a.title, summary: a.summary ?? '', body: a.body ?? '',
+      steps: a.steps ?? [], audiences: a.audiences ?? [], feature: a.feature ?? null, permission: a.permission ?? null, keywords: a.keywords ?? [],
+      href: a.href ?? null, videoUrl: a.video_url ?? null, imageUrl: a.image_url ?? null, related: a.related ?? [], icon: a.icon ?? null, sort: a.sort ?? 100,
+      status: a.status as HelpContentStatus, publishAt: iso(a.publish_at), notes: a.notes ?? '', faqs: a.faqs ?? [],
+      troubleshooting: a.kind === 'troubleshooting' ? troubleshootingView(a.troubleshooting) : null,
+      featured: !!a.featured, pinned: !!a.pinned, priority: (a.priority as HelpPriority) ?? 'normal', internal: !!a.internal, targetTenantIds: (a.target_tenant_ids as string[]) ?? [],
+      version: (a.version as number) ?? 1, author: a.author_name ?? null, companyId: (a.tenant_id as string | null) ?? null, reviewNote: a.review_note ?? null, sourceQueryId: a.source_query_id ?? null,
+      builtin: !!a.builtin_key, customised: !!a.customised_at, updatedAt: iso(a.updated_at ?? a.created_at), publishedAt: iso(a.published_at),
+    };
+  }
+
   manageArticle(id: string) {
     return this.db.platform(async (tx) => {
       const a = await tx.collection('help_articles').findOne({ id, deleted_at: null });
       if (!a) throw Errors.notFound('Help article');
+      return this.editorView(a);
+    });
+  }
+
+  /** The article exactly as readers will see it, whatever its status (preview before publishing). */
+  preview(id: string): Promise<HelpArticleView> {
+    return this.db.platform(async (tx) => {
+      const a = await tx.collection('help_articles').findOne({ id, deleted_at: null });
+      if (!a) throw Errors.notFound('Help article');
+      const { cats } = await this.load(tx);
+      const byId = new Map(cats.map((c) => [c.id as string, c]));
       return {
-        id: a.id, slug: a.slug, categoryId: a.category_id, kind: a.kind, title: a.title, summary: a.summary ?? '', body: a.body ?? '',
-        steps: a.steps ?? [], audiences: a.audiences ?? [], feature: a.feature ?? null, permission: a.permission ?? null, keywords: a.keywords ?? [],
-        href: a.href ?? null, videoUrl: a.video_url ?? null, imageUrl: a.image_url ?? null, related: a.related ?? [], icon: a.icon ?? null, sort: a.sort ?? 100,
-        status: a.status, builtin: !!a.builtin_key, customised: !!a.customised_at, updatedAt: iso(a.updated_at ?? a.created_at),
+        ...this.summary(a, byId),
+        body: a.body ?? '', stepList: (a.steps as HelpStep[]) ?? [], videoUrl: a.video_url ?? null, imageUrl: a.image_url ?? null, keywords: a.keywords ?? [], permission: a.permission ?? null,
+        notes: a.notes ?? '', faqs: (a.faqs as HelpFaqItem[]) ?? [], troubleshooting: a.kind === 'troubleshooting' ? troubleshootingView(a.troubleshooting) : null,
+        version: (a.version as number) ?? 1, author: authorLabel(a), publishedAt: iso(a.published_at),
+        related: [], mine: { helpful: null, doneSteps: [], views: 0 }, helpful: { yes: 0, no: 0 },
       };
     });
   }
@@ -540,6 +731,10 @@ export class HelpContentService {
       slug: input.slug, category_id: input.categoryId, kind: input.kind, title: input.title, summary: input.summary, body: input.body, steps: input.steps,
       audiences: input.audiences, feature: input.feature, permission: input.permission, keywords: input.keywords, href: input.href,
       video_url: input.videoUrl, image_url: input.imageUrl, related: input.related, icon: input.icon, sort: input.sort, status: input.status,
+      publish_at: input.status === 'scheduled' && input.publishAt ? new Date(input.publishAt) : null,
+      notes: input.notes, faqs: input.faqs, featured: input.featured, pinned: input.pinned, priority: input.priority, internal: input.internal,
+      target_tenant_ids: [...new Set(input.targetTenantIds)],
+      troubleshooting: input.kind === 'troubleshooting' && input.troubleshooting ? { symptoms: input.troubleshooting.symptoms, causes: input.troubleshooting.causes, resolution: input.troubleshooting.resolution, contact_when: input.troubleshooting.contactWhen } : null,
     };
   }
 
@@ -550,13 +745,44 @@ export class HelpContentService {
     if ((input.kind === 'guide' || input.kind === 'tutorial' || input.kind === 'quickstart') && !input.steps.length) throw Errors.badRequest('steps_required', 'Guides, tutorials and quick starts need at least one step');
     if ((input.kind === 'faq' || input.kind === 'troubleshooting') && !input.body) throw Errors.badRequest('body_required', 'Write the answer');
     if ((input.kind === 'feature' || input.kind === 'article') && !input.body) throw Errors.badRequest('body_required', input.kind === 'feature' ? 'Write the feature brief' : 'Write the article');
+    if (input.status === 'scheduled') {
+      if (!input.publishAt) throw Errors.badRequest('publish_at_required', 'Choose when it publishes');
+      if (new Date(input.publishAt).getTime() <= Date.now()) throw Errors.badRequest('publish_at_past', 'Choose a time in the future, or publish it now');
+    }
+    if (input.targetTenantIds.length) {
+      const found = await tx.collection('tenants').count({ id: { $in: [...new Set(input.targetTenantIds)] } });
+      if (found !== new Set(input.targetTenantIds).size) throw Errors.badRequest('invalid_company', 'Choose companies that exist');
+      if (input.audiences.includes('public')) throw Errors.badRequest('public_targeted', 'The public page is for everyone: remove "Everyone (public)" or the chosen companies');
+    }
+  }
+
+  /** The name of the Console Admin making the change (version history). */
+  private async adminName(tx: PlatformTx): Promise<string> {
+    const a = await tx.collection('platform_admins').findOne({ id: this.adminId() }, { projection: { full_name: 1 } });
+    return (a?.full_name as string) ?? 'Console Admin';
+  }
+
+  /** Writes a copy of the article into its version history. */
+  async revise(tx: PlatformTx, a: Doc, action: HelpRevisionView['action'], by: { name: string; adminId?: string | null; membershipId?: string | null }, note: string | null = null) {
+    const { _id, id: _id2, ...snapshot } = a;
+    await tx.collection('help_article_revisions').insert({
+      article_id: a.id, version: (a.version as number) ?? 1, action, title: a.title, status: a.status, note, snapshot,
+      by_name: by.name, by_admin_id: by.adminId ?? null, by_membership_id: by.membershipId ?? null, tenant_id: a.tenant_id ?? null,
+    });
   }
 
   createArticle(input: HelpArticleInput) {
     return this.db.platform(async (tx) => {
       await this.checkArticle(tx, input, null);
-      const row = await tx.collection('help_articles').insert({ ...this.articleRow(input), updated_by_admin_id: this.adminId() });
+      const name = await this.adminName(tx);
+      const published = input.status === 'published';
+      const row = await tx.collection('help_articles').insert({
+        ...this.articleRow(input), version: 1, author_name: name, created_by_admin_id: this.adminId(), updated_by_admin_id: this.adminId(),
+        published_at: published ? new Date() : null, notify_on_publish: input.status === 'scheduled' && input.notify,
+      });
+      await this.revise(tx, row, published ? 'published' : input.status === 'scheduled' ? 'scheduled' : 'created', { name, adminId: this.adminId() }, input.changeNote);
       await this.audit.record(tx, { tenantId: null, action: 'help.article_created', resourceType: 'help_article', resourceId: row.id, changes: { slug: input.slug, title: input.title, status: input.status } });
+      if (published && input.notify) await this.announce(tx, row, 'new');
       return { id: row.id as string };
     });
   }
@@ -566,19 +792,84 @@ export class HelpContentService {
       const a = await tx.collection('help_articles').findOne({ id, deleted_at: null });
       if (!a) throw Errors.notFound('Help article');
       await this.checkArticle(tx, input, id);
-      await tx.collection('help_articles').updateOne({ id }, { $set: { ...this.articleRow(input), customised_at: new Date(), updated_by_admin_id: this.adminId() } });
-      await this.audit.record(tx, { tenantId: null, action: 'help.article_updated', resourceType: 'help_article', resourceId: id, changes: { from: { title: a.title, status: a.status }, to: { title: input.title, status: input.status } } });
-      return { ok: true };
+      const name = await this.adminName(tx);
+      const nowPublished = input.status === 'published' && a.status !== 'published';
+      const version = ((a.version as number) ?? 1) + 1;
+      // A company's article keeps belonging to its company; the Console may correct and publish it.
+      await tx.collection('help_articles').updateOne({ id }, {
+        $set: {
+          ...this.articleRow(input), version, customised_at: new Date(), updated_by_admin_id: this.adminId(), notify_on_publish: input.status === 'scheduled' && input.notify,
+          ...(nowPublished ? { published_at: new Date(), archived_at: null } : {}),
+        },
+      });
+      const after = (await tx.collection('help_articles').findOne({ id }))!;
+      await this.revise(tx, after, nowPublished ? 'published' : input.status === 'scheduled' && a.status !== 'scheduled' ? 'scheduled' : 'updated', { name, adminId: this.adminId() }, input.changeNote);
+      await this.audit.record(tx, { tenantId: a.tenant_id ?? null, action: 'help.article_updated', resourceType: 'help_article', resourceId: id, changes: { from: { title: a.title, status: a.status, version: a.version ?? 1 }, to: { title: input.title, status: input.status, version } } });
+      if (input.notify && input.status === 'published') await this.announce(tx, after, nowPublished ? 'new' : 'updated');
+      return { ok: true, version };
     });
   }
 
-  setArticleStatus(id: string, status: 'published' | 'draft') {
+  /** Publish, unpublish (draft) or archive; archived articles keep their history and can be brought back as drafts. */
+  setArticleStatus(id: string, status: 'published' | 'draft' | 'archived', notify = false) {
     return this.db.platform(async (tx) => {
       const a = await tx.collection('help_articles').findOne({ id, deleted_at: null });
       if (!a) throw Errors.notFound('Help article');
-      await tx.collection('help_articles').updateOne({ id }, { $set: { status, customised_at: new Date(), updated_by_admin_id: this.adminId() } });
-      await this.audit.record(tx, { tenantId: null, action: status === 'published' ? 'help.article_published' : 'help.article_unpublished', resourceType: 'help_article', resourceId: id });
+      if (a.status === status) return { ok: true, status };
+      const set: Doc = { status, customised_at: new Date(), updated_by_admin_id: this.adminId(), publish_at: null };
+      if (status === 'published') Object.assign(set, { published_at: new Date(), archived_at: null, review_note: null });
+      if (status === 'archived') set.archived_at = new Date();
+      await tx.collection('help_articles').updateOne({ id }, { $set: set });
+      const after = (await tx.collection('help_articles').findOne({ id }))!;
+      const action = status === 'published' ? 'published' : status === 'archived' ? 'archived' : 'unpublished';
+      await this.revise(tx, after, action, { name: await this.adminName(tx), adminId: this.adminId() });
+      await this.audit.record(tx, { tenantId: a.tenant_id ?? null, action: `help.article_${action}`, resourceType: 'help_article', resourceId: id, changes: { from: a.status, to: status } });
+      if (status === 'published' && notify) await this.announce(tx, after, 'new');
       return { ok: true, status };
+    });
+  }
+
+  /** A copy to start from: a draft with a free slug, version 1, no history. */
+  duplicateArticle(id: string) {
+    return this.db.platform(async (tx) => {
+      const a = await tx.collection('help_articles').findOne({ id, deleted_at: null });
+      if (!a) throw Errors.notFound('Help article');
+      let slug = `${String(a.slug).slice(0, 70)}-copy`;
+      for (let n = 2; await tx.collection('help_articles').exists({ slug }); n++) slug = `${String(a.slug).slice(0, 68)}-copy-${n}`;
+      const { _id, id: _old, builtin_key: _b, customised_at: _c, created_at: _ca, updated_at: _ua, published_at: _p, publish_at: _pa, archived_at: _aa, submitted_at: _s, review_note: _r, reviewed_by_admin_id: _rb, source_query_id: _q, ...rest } = a;
+      const name = await this.adminName(tx);
+      const row = await tx.collection('help_articles').insert({ ...rest, slug, title: `Copy of ${a.title}`.slice(0, 200), status: 'draft', version: 1, featured: false, pinned: false, author_name: name, created_by_admin_id: this.adminId(), updated_by_admin_id: this.adminId() });
+      await this.revise(tx, row, 'created', { name, adminId: this.adminId() }, `Copied from ${a.title}`);
+      await this.audit.record(tx, { tenantId: a.tenant_id ?? null, action: 'help.article_duplicated', resourceType: 'help_article', resourceId: row.id, changes: { from: id } });
+      return { id: row.id as string, slug };
+    });
+  }
+
+  revisions(id: string): Promise<HelpRevisionView[]> {
+    return this.db.platform(async (tx) => {
+      if (!(await tx.collection('help_articles').exists({ id }))) throw Errors.notFound('Help article');
+      const rows = await tx.collection('help_article_revisions').find({ article_id: id }, { sort: { created_at: -1 }, limit: 200 });
+      return rows.map((r) => ({ id: r.id, version: r.version, action: r.action, title: r.title, status: r.status, note: r.note ?? null, by: r.by_name, at: iso(r.created_at)! }));
+    });
+  }
+
+  /** Brings back the text of an earlier version (a new version; the status stays as it is now). */
+  restoreRevision(id: string, revisionId: string) {
+    return this.db.platform(async (tx) => {
+      const a = await tx.collection('help_articles').findOne({ id, deleted_at: null });
+      if (!a) throw Errors.notFound('Help article');
+      const r = await tx.collection('help_article_revisions').findOne({ id: revisionId, article_id: id });
+      if (!r) throw Errors.notFound('Version');
+      const snap = r.snapshot as Doc;
+      const fields = ['category_id', 'kind', 'title', 'summary', 'body', 'steps', 'audiences', 'feature', 'permission', 'keywords', 'href', 'video_url', 'image_url', 'related', 'icon', 'sort', 'notes', 'faqs', 'troubleshooting', 'featured', 'pinned', 'priority', 'internal', 'target_tenant_ids'];
+      const set: Doc = Object.fromEntries(fields.filter((f) => f in snap).map((f) => [f, snap[f]]));
+      if (!(await tx.collection('help_categories').exists({ id: set.category_id, deleted_at: null }))) delete set.category_id;
+      const version = ((a.version as number) ?? 1) + 1;
+      await tx.collection('help_articles').updateOne({ id }, { $set: { ...set, version, customised_at: new Date(), updated_by_admin_id: this.adminId() } });
+      const after = (await tx.collection('help_articles').findOne({ id }))!;
+      await this.revise(tx, after, 'restored', { name: await this.adminName(tx), adminId: this.adminId() }, `Restored version ${r.version}`);
+      await this.audit.record(tx, { tenantId: a.tenant_id ?? null, action: 'help.article_restored', resourceType: 'help_article', resourceId: id, changes: { restoredVersion: r.version, version } });
+      return { ok: true, version };
     });
   }
 
@@ -588,9 +879,111 @@ export class HelpContentService {
       if (!a) throw Errors.notFound('Help article');
       if (a.builtin_key) await tx.collection('help_articles').updateOne({ id }, { $set: { deleted_at: new Date(), updated_by_admin_id: this.adminId() } });
       else await tx.collection('help_articles').deleteOne({ id });
-      await this.audit.record(tx, { tenantId: null, action: 'help.article_deleted', resourceType: 'help_article', resourceId: id, changes: { slug: a.slug, title: a.title } });
+      await this.audit.record(tx, { tenantId: a.tenant_id ?? null, action: 'help.article_deleted', resourceType: 'help_article', resourceId: id, changes: { slug: a.slug, title: a.title } });
       return { ok: true };
     });
+  }
+
+  // ------------------------------------------------------------------------------------------- scheduling and announcing
+
+  /** Publishes scheduled articles whose time has come (every minute, and at start-up). */
+  async publishDue(): Promise<number> {
+    return this.db.platform(async (tx) => {
+      const due = await tx.collection('help_articles').find({ status: 'scheduled', publish_at: { $lte: new Date() }, deleted_at: null }, { limit: 50 });
+      for (const a of due) {
+        await tx.collection('help_articles').updateOne({ id: a.id, status: 'scheduled' }, { $set: { status: 'published', published_at: a.publish_at, publish_at: null, notify_on_publish: false } });
+        const after = (await tx.collection('help_articles').findOne({ id: a.id }))!;
+        await this.revise(tx, after, 'published', { name: 'Scheduled publishing' }, 'Published at the scheduled time');
+        await this.audit.record(tx, { tenantId: a.tenant_id ?? null, action: 'help.article_published', resourceType: 'help_article', resourceId: a.id, changes: { scheduled: true } });
+        if (a.notify_on_publish) await this.announce(tx, after, 'new');
+      }
+      return due.length;
+    });
+  }
+
+  /**
+   * Tells the people who can read a newly published (or updated) article, in the app (their notification
+   * preferences decide sound, push and email). Only articles everyone at those levels can open are announced:
+   * one tied to a module or permission is not, so nobody is sent to a page they cannot read.
+   */
+  async announce(tx: PlatformTx, a: Doc, what: 'new' | 'updated') {
+    if (a.internal || a.feature || a.permission) return 0;
+    const levels = (a.audiences as string[]).filter((x): x is 'super' | 'hr' | 'employee' => x === 'super' || x === 'hr' || x === 'employee');
+    if (!levels.length) return 0;
+    const tenantIds: string[] = a.tenant_id
+      ? [a.tenant_id]
+      : (a.target_tenant_ids as string[] | undefined)?.length
+        ? a.target_tenant_ids
+        : await tx.collection('tenants').distinct<string>('id', { status: { $in: ['active', 'trial', 'trialing'] } });
+    let sent = 0;
+    const label = a.kind === 'faq' ? 'FAQ' : a.kind === 'troubleshooting' ? 'Troubleshooting guide' : 'Help article';
+    for (const tenantId of tenantIds.slice(0, 1000)) {
+      const ids = await membersAtLevels(tx, tenantId, levels);
+      if (!ids.length) continue;
+      sent += await this.notifications.notify(tx, {
+        membershipIds: ids.slice(0, 5000), kind: what === 'new' ? 'help.article_published' : 'help.article_updated', category: 'system',
+        title: what === 'new' ? `New ${label.toLowerCase()}: ${a.title}` : `${label} updated: ${a.title}`, body: a.summary || undefined,
+        link: `/help/articles/${a.slug}`, dedupeKey: `help-article:${a.id}:${a.version ?? 1}`, resource: { type: 'help_article', id: a.id },
+      });
+    }
+    return sent;
+  }
+
+  // ------------------------------------------------------------------------------------------- feedback
+
+  /** "Was this helpful? No" answers with what was missing, newest first, across companies. */
+  feedbackList(reviewed: boolean | null): Promise<HelpFeedbackRow[]> {
+    return this.db.platform(async (tx) => {
+      const rows = await tx.collection('help_activity').find({ helpful: false, feedback_comment: { $ne: null }, ...(reviewed === null ? {} : { feedback_reviewed: reviewed }) }, { sort: { feedback_at: -1 }, limit: 300 });
+      const artIds = [...new Set(rows.map((r) => r.article_id as string))];
+      const arts = new Map((artIds.length ? await tx.collection('help_articles').find({ id: { $in: artIds } }, { projection: { title: 1, slug: 1 } }) : []).map((a) => [a.id as string, a]));
+      const tenantIds = [...new Set(rows.map((r) => r.tenant_id as string))];
+      const tenants = new Map((tenantIds.length ? await tx.collection('tenants').find({ id: { $in: tenantIds } }, { projection: { name: 1 } }) : []).map((t) => [t.id as string, t.name as string]));
+      return rows.filter((r) => r.feedback_comment).map((r) => ({
+        id: r.id, articleId: r.article_id, articleTitle: (arts.get(r.article_id)?.title as string) ?? 'Deleted article', articleSlug: (arts.get(r.article_id)?.slug as string) ?? '',
+        comment: r.feedback_comment, level: (r.level as HelpAudience | undefined) ?? null, company: tenants.get(r.tenant_id) ?? 'Company', at: iso(r.feedback_at ?? r.updated_at)!, reviewed: !!r.feedback_reviewed,
+      }));
+    });
+  }
+
+  reviewFeedback(id: string, reviewed: boolean) {
+    return this.db.platform(async (tx) => {
+      const r = await tx.collection('help_activity').findOne({ id, helpful: false });
+      if (!r) throw Errors.notFound('Feedback');
+      await tx.collection('help_activity').updateOne({ id }, { $set: { feedback_reviewed: reviewed } });
+      await this.audit.record(tx, { tenantId: r.tenant_id, action: 'help.feedback_reviewed', resourceType: 'help_article', resourceId: r.article_id, changes: { reviewed } });
+      return { ok: true };
+    });
+  }
+
+  // ------------------------------------------------------------------------------------------- pictures
+
+  /** A picture for an article (PNG, JPEG, WebP or GIF, up to 5 MB, checked by its bytes), served at /help-media/<id>. */
+  async uploadMedia(file: UploadedFile | undefined, by: { adminId?: string; membershipId?: string; tenantId?: string | null }) {
+    if (!file?.buffer?.length) throw Errors.badRequest('file_required', 'Choose a picture');
+    if (file.size > HELP_MEDIA_MAX_BYTES) throw Errors.badRequest('file_too_large', 'Pictures can be up to 5 MB');
+    const type = sniffImage(file.buffer);
+    if (!type) throw Errors.badRequest('not_an_image', 'Upload a PNG, JPEG, WebP or GIF picture');
+    const key = `${HELP_MEDIA_SPACE}/${randomUUID()}`;
+    await this.storage.put(key, file.buffer, { upload: true });
+    const row = await this.db.platform((tx) => tx.collection('help_media').insert({
+      name: String(file.originalname ?? 'picture').slice(0, 200), type, size: file.size, storage_key: key,
+      tenant_id: by.tenantId ?? null, uploaded_by_admin_id: by.adminId ?? null, uploaded_by_membership_id: by.membershipId ?? null,
+    }));
+    return { id: row.id as string, url: `/help-media/${row.id}`, type, size: file.size };
+  }
+
+  async media(id: string): Promise<{ data: Buffer; type: string } | null> {
+    const row = await this.db.platform((tx) => tx.collection('help_media').findOne({ id }));
+    if (!row) return null;
+    try {
+      const { stream } = await this.storage.open(row.storage_key as string);
+      const chunks: Buffer[] = [];
+      for await (const c of stream) chunks.push(c as Buffer);
+      return { data: Buffer.concat(chunks), type: row.type as string };
+    } catch {
+      return null;
+    }
   }
 
   createQueryCategory(input: HelpQueryCategoryInput) {

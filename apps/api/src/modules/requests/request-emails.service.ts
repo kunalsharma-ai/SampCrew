@@ -148,6 +148,12 @@ export class RequestEmailsService {
     const actor = requestContext.tenantActor();
     return this.db.tenant(async (tx) => {
       const { row, view } = await this.approvedOwn(tx, id);
+      // Issue #198: one email per approved request. While one is with the mail server, or once it was accepted, a second
+      // send is refused (a failed one is sent again with Retry, or replaced by a new one).
+      await this.syncDelivery(tx, [id]);
+      const latest = (await tx.collection('request_emails').find({ request_id: id }, { sort: { created_at: -1 }, limit: 1, projection: { status: 1 } }))[0];
+      if (latest?.status === 'sending') throw Errors.conflict('email_in_progress', 'This approved request is already being emailed. Wait until it shows Sent or Failed.');
+      if (latest?.status === 'sent') throw Errors.conflict('already_emailed', 'This approved request was already emailed. Its email shows as Sent.');
       const all = [...input.toIds, ...input.ccIds];
       if (all.includes(actor.membershipId)) throw Errors.badRequest('self_recipient', 'You get a copy as the sender. Choose the people the email is for.');
       const active = await tx.collection('memberships').find({ id: { $in: all }, status: 'active' }, { projection: { _id: 1 } });
@@ -191,6 +197,8 @@ export class RequestEmailsService {
       const e = await tx.collection('request_emails').findOne({ id: emailId, request_id: id });
       if (!e) throw Errors.notFound('Email');
       if (e.status !== 'failed' && e.status !== 'not_sent') throw Errors.conflict('invalid_state', e.status === 'sent' ? 'This email was already sent' : 'This email is still being sent');
+      const newer = await tx.collection('request_emails').exists({ request_id: id, id: { $ne: emailId }, status: { $in: ['sending', 'sent'] } });
+      if (newer) throw Errors.conflict('already_emailed', 'Another email for this approved request is being sent or was sent already.');
       const draft = confirmationDraft(await this.dataOf(tx, row, view, null));
       const company = await this.companyName(tx);
       const message = await tx.collection('email_messages').insert({

@@ -30,6 +30,7 @@ export const STUDIO_DESIGNS = [
   'minimal',
   'executive',
   'modern_3d',
+  'card_layout',
 ] as const;
 export type StudioDesignKey = (typeof STUDIO_DESIGNS)[number];
 

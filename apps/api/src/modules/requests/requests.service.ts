@@ -955,7 +955,7 @@ export class RequestsService implements OnModuleInit {
     const types = await tx.collection('leave_types').find({ id: { $in: [...new Set([...rows.map((r) => r.leave_type_id), ...leaves.map((l) => l.leave_type_id)].filter(Boolean))] } }, { projection: { name: 1, code: 1 } });
     const approvedIds = rows.filter((r) => r.status === 'approved').map((r) => r.id as string);
     if (approvedIds.length) await syncRequestEmails(this.db, tx, approvedIds);
-    const emails = approvedIds.length ? await tx.collection('request_emails').find({ request_id: { $in: approvedIds } }, { sort: { created_at: -1 }, projection: { request_id: 1, status: 1, sent_at: 1, created_at: 1 } }) : [];
+    const emails = approvedIds.length ? await tx.collection('request_emails').find({ request_id: { $in: approvedIds } }, { sort: { created_at: -1 }, projection: { request_id: 1, status: 1, sent_at: 1, created_at: 1, error: 1 } }) : [];
     const latestEmail = new Map<string, Doc>();
     for (const e of emails) if (!latestEmail.has(e.request_id)) latestEmail.set(e.request_id, e);
     const fileIds = [...new Set(rows.flatMap((r) => (r.attachment_ids as string[] | undefined) ?? []))];
@@ -1015,7 +1015,7 @@ export class RequestsService implements OnModuleInit {
         } : null,
         details: (r.details ?? {}) as RequestDetails,
         formKey: requestFormKey(kind, r.leave_type_id ? { name: typeName.get(r.leave_type_id) ?? '', code: typeCode.get(r.leave_type_id) ?? '' } : null, det.duration === 'half' && r.start_date === r.end_date ? 'half' : null),
-        confirmation: latestEmail.has(r.id) ? (() => { const e = latestEmail.get(r.id)!; return { id: e.id as string, status: e.status, sentAt: iso(e.sent_at), createdAt: iso(e.created_at)! }; })() : null,
+        confirmation: latestEmail.has(r.id) ? (() => { const e = latestEmail.get(r.id)!; return { id: e.id as string, status: e.status, sentAt: iso(e.sent_at), createdAt: iso(e.created_at)!, error: (e.error as string | null | undefined) ?? null, canRetry: e.status === 'failed' || e.status === 'not_sent' }; })() : null,
         cancelsLeave: kind === 'leave_cancellation' && l ? { id: l.id as string, ref: leaveRef(l.id as string), when: requestWhen({ kind: 'leave', startDate: l.start_date, endDate: l.end_date }) } : null,
         can: {
           cancel: mine && (open || (r.status === 'approved' && !def.isLeave && kind !== 'leave_cancellation' && r.start_date >= today)),

@@ -1,4 +1,4 @@
-import { HELP_ARTICLE_KINDS, type HelpArticleKind } from '@crew/contracts';
+import { HELP_ARTICLE_KINDS, type HelpArticleKind, type HelpOrgSettingsRow, type HelpRevisionView } from '@crew/contracts';
 import { PageHeader } from '@crew/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -18,10 +18,12 @@ export default async function ArticlePage({ params, searchParams }: { params: Pr
   if (!isNew && !/^[0-9a-f-]{36}$/.test(id)) notFound();
   const data = await load<ManageData>('/platform/help/manage');
   const article = isNew ? null : await load<EditableArticle>(`/platform/help/manage/articles/${id}`).catch((e) => { if (e instanceof ApiError && e.status === 404) notFound(); throw e; });
+  const revisions = article ? await load<HelpRevisionView[]>(`/platform/help/manage/articles/${id}/revisions`) : [];
+  const orgs = await load<HelpOrgSettingsRow[]>('/platform/help/manage/organizations');
   return (
     <>
       <PageHeader title={article ? `Edit: ${article.title}` : 'New help article'} description="Write the answer or the steps, choose its category, who sees it and what it is linked to. Drafts are only visible here." />
-      <ArticleEditor article={article} startKind={startKind} startPublic={startPublic} categories={data.categories} slugs={data.articles.map((a) => ({ slug: a.slug, title: a.title }))} />
+      <ArticleEditor article={article} startKind={startKind} startPublic={startPublic} categories={data.categories} slugs={data.articles.map((a) => ({ slug: a.slug, title: a.title }))} revisions={revisions} orgs={orgs.map((o) => ({ tenantId: o.tenantId, name: o.name }))} />
     </>
   );
 }

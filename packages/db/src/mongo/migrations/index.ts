@@ -57,6 +57,7 @@ import { m0650FeatureFlow } from './0650_feature_flow';
 import { m0660OptionalTwoStep } from './0660_optional_two_step';
 import { m0670SamConnect } from './0670_sam_connect';
 import { m0680EmailStudio } from './0680_email_studio';
+import { m0690HelpKnowledgeCentre } from './0690_help_knowledge_centre';
 
 /** Every MongoDB migration, in order. Append new ones; never edit or reorder one that has shipped. */
 export const MONGO_MIGRATIONS: MongoMigration[] = [
@@ -118,4 +119,5 @@ export const MONGO_MIGRATIONS: MongoMigration[] = [
   m0660OptionalTwoStep,
   m0670SamConnect,
   m0680EmailStudio,
+  m0690HelpKnowledgeCentre,
 ];

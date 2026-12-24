@@ -142,6 +142,11 @@ export class OrganizationService {
         const busy = (await tx.collection('departments').count({ parent_id: id, archived_at: null })) + (await tx.collection('memberships').count({ department_id: id, status: { $ne: 'suspended' } }));
         if (busy > 0) throw Errors.conflict('department_in_use', 'Move its members and sub-departments first');
       }
+      if (table === 'locations') {
+        // Issue #196: a location removed by mistake on setup; one with people still in it is moved first.
+        const used = await tx.collection('memberships').exists({ location_id: id, status: { $ne: 'suspended' } });
+        if (used) throw Errors.conflict('location_in_use', 'People still work at this location. Move them to another location first');
+      }
       if (table === 'legal_entities') {
         const n = await tx.collection('legal_entities').count({ archived_at: null });
         if (n <= 1) throw Errors.conflict('last_legal_entity', 'A workspace needs at least one legal entity');

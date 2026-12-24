@@ -229,6 +229,10 @@ import { PlatformSupportChatController, SupportChatController } from './modules/
 import { SupportChatService } from './modules/support-chat/support-chat.service';
 import { HelpController, PlatformHelpController, PublicHelpController } from './modules/help/help.controller';
 import { HelpContentService } from './modules/help/help-content.service';
+import { HelpAnalyticsService } from './modules/help/help-analytics.service';
+import { HelpConnectService } from './modules/help/help-connect.service';
+import { HelpNoticesService } from './modules/help/help-notices.service';
+import { HelpOrgService } from './modules/help/help-org.service';
 import { HelpQueriesService } from './modules/help/help-queries.service';
 import { CommFilesController, CommunicationController } from './modules/communication/communication.controller';
 import { CommunicationService } from './modules/communication/communication.service';
@@ -621,6 +625,10 @@ export const CONTROLLERS = [
     SupportChatService,
     HelpContentService,
     HelpQueriesService,
+    HelpConnectService,
+    HelpNoticesService,
+    HelpOrgService,
+    HelpAnalyticsService,
     CommFilesService,
     CommunicationService,
     AnnouncementsService,

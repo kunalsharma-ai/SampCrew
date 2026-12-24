@@ -1,6 +1,8 @@
 import {
   EMPTY_BRAND,
   STUDIO_CAPABILITIES,
+  STUDIO_COLOUR_FIELD,
+  STUDIO_COLOUR_PARTS,
   STUDIO_CATEGORIES,
   studioBrandingInput,
   studioEvent,
@@ -343,6 +345,8 @@ export async function brandFor(tx: AnyStudioTx, config: Pick<AppConfig, 'API_PUB
     signatureUrl: url(form.signatureAssetId),
     signatureText: form.signatureText,
     footerText: form.footerText,
+    disclaimer: form.disclaimer,
+    colours: Object.fromEntries(STUDIO_COLOUR_PARTS.map((k) => [k, form[STUDIO_COLOUR_FIELD[k]]])),
     socials: form.socials,
   };
 }
