@@ -17,7 +17,8 @@ export interface ConnectPersonInput {
   email: string;
   name: string;
   title?: string | null;
-  role: 'admin' | 'member';
+  /** guest: only sees the conversations it is added to, never billed (the "SampCrew Support" agent). */
+  role: 'admin' | 'member' | 'guest';
   status: 'active' | 'deactivated' | 'removed';
   /** Workplace switches for this person (SampConnect turns them into the person's feature rules). */
   features?: ConnectFeatures;
@@ -75,6 +76,19 @@ export interface ConnectLaunchTicket {
   expiresAt: string;
   userId: string;
   url: string;
+}
+
+/** A Help & Support question's SampConnect conversation (SampConnect docs/sampcrew-partner.md, "Support conversations"). */
+export interface ConnectSupportConversation {
+  conversationId: string;
+  created: boolean;
+  added: string[];
+  missing: string[];
+}
+
+export interface ConnectSupportMessage {
+  messageId: string;
+  duplicate: boolean;
 }
 
 export class ConnectHttpError extends Error {
@@ -154,8 +168,8 @@ export class SamConnectClient {
   }
 
   /** workplace: the organization only (no personal Network, games or social); full: the whole app. */
-  launch(moduleKey: string, externalUserId: string, view: 'embed' | 'tab', mode: 'workplace' | 'full') {
-    return this.call<ConnectLaunchTicket>('POST', '/v1/integration/launch', moduleKey, { user: { externalUserId }, view, mode }, 10_000);
+  launch(moduleKey: string, externalUserId: string, view: 'embed' | 'tab', mode: 'workplace' | 'full', conversationId?: string) {
+    return this.call<ConnectLaunchTicket>('POST', '/v1/integration/launch', moduleKey, { user: { externalUserId }, view, mode, ...(conversationId ? { conversationId } : {}) }, 10_000);
   }
 
   activity(partnerKey: string, externalOrgId: string, externalUserId: string, preview: boolean) {
@@ -165,6 +179,26 @@ export class SamConnectClient {
       partnerKey,
       undefined,
       8_000,
+    );
+  }
+
+  /** Makes (or finds) the one conversation for a reference, and adds members. Nobody is ever removed. */
+  upsertSupportConversation(
+    partnerKey: string,
+    externalOrgId: string,
+    ref: string,
+    body: { title: string; topic?: string; ownerExternalUserId: string; memberExternalUserIds: string[] },
+  ) {
+    return this.call<ConnectSupportConversation>('PUT', `/v1/partner/orgs/${encodeURIComponent(externalOrgId)}/support-conversations/${encodeURIComponent(ref)}`, partnerKey, body);
+  }
+
+  /** Posts one message (externalUserId: a member) or notice (null). Sent twice with the same clientMessageId, it posts once. */
+  postSupportMessage(partnerKey: string, externalOrgId: string, ref: string, body: { clientMessageId: string; externalUserId: string | null; text: string }) {
+    return this.call<ConnectSupportMessage>(
+      'POST',
+      `/v1/partner/orgs/${encodeURIComponent(externalOrgId)}/support-conversations/${encodeURIComponent(ref)}/messages`,
+      partnerKey,
+      body,
     );
   }
 }

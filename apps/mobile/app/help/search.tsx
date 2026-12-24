@@ -26,7 +26,7 @@ export default function HelpSearchScreen() {
         {data?.items.map((a) => <ArticleItem key={a.id} a={a} />)}
         {data && !data.items.length && <Empty>Nothing matches. Try other words, or raise a query.</Empty>}
       </Card>
-      <Button title="Raise a Query" kind="secondary" onPress={() => router.push('/help/ask')} />
+      <Button title="Submit a Question" kind="secondary" onPress={() => router.push('/help/ask')} />
     </Screen>
   );
 }

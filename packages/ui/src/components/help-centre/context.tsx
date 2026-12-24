@@ -1,5 +1,5 @@
 'use client';
-import type { HelpQueryStatus, HelpReplyInput } from '@crew/contracts';
+import type { HelpArticleSummary, HelpCategoryView, HelpQueryStatus, HelpReplyInput } from '@crew/contracts';
 import { createContext, useContext, type ComponentType, type ReactNode } from 'react';
 
 /** What a server action returns (the same shape as each app's `act()` helper). */
@@ -12,7 +12,12 @@ export interface HelpUploaded { id: string; name: string; type: string; size: nu
  * control that needs it (the Console's help has no helpful votes or tutorial progress, for example).
  */
 export interface HelpActions {
-  feedback?: (slug: string, helpful: boolean) => Promise<HelpActionResult>;
+  feedback?: (slug: string, helpful: boolean, comment?: string | null) => Promise<HelpActionResult>;
+  suggest?: (q: string) => Promise<HelpActionResult<{ articles: HelpArticleSummary[]; categories: HelpCategoryView[] }>>;
+  /** Opens a question's SampConnect conversation (returns the one-use address). */
+  connect?: (id: string) => Promise<HelpActionResult<{ url: string }>>;
+  /** Console: turn a question into a draft article (personal details taken out). */
+  convert?: (id: string, kind: 'faq' | 'article' | 'troubleshooting', categoryId: string) => Promise<HelpActionResult<{ articleId: string; redacted: string[] }>>;
   progress?: (slug: string, step: number, done: boolean) => Promise<HelpActionResult>;
   upload?: (form: FormData) => Promise<HelpActionResult<HelpUploaded>>;
   raise?: (input: Record<string, unknown>) => Promise<HelpActionResult<{ id: string; ticketId: string; routeLabel: string; created: boolean }>>;

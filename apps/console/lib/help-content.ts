@@ -41,12 +41,22 @@ export const CONSOLE_HELP: HelpContent = {
     '/help-queries/[id]': {
       title: 'Help query',
       what: 'One query: what was asked, the conversation and who it is assigned to.',
-      how: 'Reply (the person is notified and it moves to Awaiting User Response), add an internal note, assign it to an admin or change its status.',
+      how: 'Reply (the person is notified and it moves to Waiting for Information; once the conversation is in SampConnect, replies go there), add an internal note, assign it to an admin or change its status.',
     },
     '/help-content': {
       title: 'Help content',
       what: 'The Help & Support content every level sees: articles, categories and subcategories, query categories, settings and insights.',
       how: 'Create, edit, publish, unpublish or delete. Choose the levels, the feature and the permission each article needs.',
+    },
+    '/help-content/articles/[id]/preview': {
+      title: 'Preview help article',
+      what: 'The article exactly as readers will see it, whatever its status: draft, scheduled or waiting for approval.',
+      how: 'Go back to the editor to change it.',
+    },
+    '/help/status': {
+      title: 'System status',
+      what: 'Known issues, planned maintenance and recently fixed problems published from Help content.',
+      how: 'Post and update notices in Help content, Known issues & maintenance.',
     },
     '/help-content/articles/[id]': {
       title: 'Help article editor',

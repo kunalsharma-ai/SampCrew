@@ -6,7 +6,7 @@ import { WebHelp } from '../help-centre';
 
 export const metadata: Metadata = { title: 'Search help' };
 
-type Search = { q?: string; kind?: string; category?: string };
+type Search = { q?: string; kind?: string; category?: string; feature?: string; level?: string; video?: string };
 
 export default async function HelpSearchPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;

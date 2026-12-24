@@ -1,10 +1,10 @@
 'use client';
 import {
-  HELP_OTHER_CATEGORY, HELP_QUERY_STATUSES, HELP_QUERY_STATUS_LABEL,
-  type HelpFileView, type HelpQueryCategoryView, type HelpQueryDetail, type HelpQueryList, type HelpQueryMessageView, type HelpQueryStatus, type HelpQueryView, type HelpSettings,
+  HELP_OTHER_CATEGORY, HELP_QUERY_STATUSES, HELP_QUERY_STATUS_LABEL, HELP_QUERY_TYPES, HELP_QUERY_TYPE_LABEL,
+  type HelpFileView, type HelpQueryCategoryView, type HelpQueryDetail, type HelpQueryList, type HelpQueryMessageView, type HelpQueryStatus, type HelpQueryType, type HelpQueryView, type HelpSettings,
 } from '@crew/contracts';
 import {
-  ArrowUpCircle, CheckCircle2, ChevronRight, CircleDot, Copy, FileText, Inbox, Lock, MessageSquarePlus, Paperclip, RotateCcw, Search, Send, Star, Ticket, UserRound, X,
+  ArrowUpCircle, BookOpen, CheckCircle2, ChevronRight, CircleDot, Copy, ExternalLink, FileText, Inbox, Lock, MessageCircle, MessageSquarePlus, Paperclip, RotateCcw, Search, Send, Star, Ticket, UserRound, X,
 } from 'lucide-react';
 import { useMemo, useRef, useState, useTransition } from 'react';
 import { cn } from '../../cn';
@@ -36,9 +36,9 @@ export function HelpQueryListView({ list, mode, search, raise }: { list: HelpQue
   const chip = (on: boolean) => cn('inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs', on ? 'border-accent bg-accent-subtle text-accent' : 'border-border text-fg-muted hover:text-fg');
   return (
     <div className="grid gap-4" data-testid={`help-queries-${mode}`}>
-      {mode !== 'console' && <Crumbs items={[{ label: 'Help & Support', href: base }, { label: mode === 'mine' ? 'My queries' : 'Queries inbox' }]} />}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        {(['open', 'in_progress', 'awaiting_user', 'resolved', 'closed'] as const).map((s) => (
+      {mode !== 'console' && <Crumbs items={[{ label: 'Help & Support', href: base }, { label: mode === 'mine' ? 'My Support Requests' : 'Questions inbox' }]} />}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        {HELP_QUERY_STATUSES.map((s) => (
           <Link key={s} href={href({ status: search.status === s ? undefined : s })} className={cn('rounded-xl border bg-surface p-3 shadow-card transition hover:border-accent/50', search.status === s ? 'border-accent' : 'border-border')} data-testid={`query-count-${s}`}>
             <span className="block text-[11px] font-medium text-fg-muted">{HELP_QUERY_STATUS_LABEL[s]}</span>
             <span className="mt-0.5 block text-xl font-semibold text-fg">{list.counts[s] ?? 0}</span>
@@ -87,6 +87,7 @@ function QueryRow({ x, href, mode }: { x: HelpQueryView; href: string; mode: Que
             <span className="font-mono font-semibold text-fg-muted" data-testid="query-ticket">{x.ticketId}</span>
             <span>· {x.category.label}</span>
             {mode === 'console' && <span>· {x.workspace.name}</span>}
+            {x.type !== 'question' && <span>· {x.typeLabel}</span>}
             {x.unread && <span className="rounded-full bg-accent px-1.5 text-[10px] font-semibold leading-4 text-accent-fg" data-testid="query-unread">New reply</span>}
           </span>
           <span className={cn('mt-0.5 block truncate text-[13.5px] text-fg', x.unread ? 'font-semibold' : 'font-medium')} data-testid="query-subject">{x.subject}</span>
@@ -190,10 +191,11 @@ export interface HelpQueryForm {
 }
 
 /** Raise a Query: category (or Other), subject, description, the page or feature, attachments and contact details. */
-export function RaiseQueryForm({ form, preset }: { form: HelpQueryForm; preset: { page?: string; article?: string; category?: string; subject?: string } }) {
+export function RaiseQueryForm({ form, preset }: { form: HelpQueryForm; preset: { page?: string; article?: string; category?: string; subject?: string; type?: string; feature?: string } }) {
   const { base, queriesBase, Link, actions } = useHelpCentre();
   const cats = form.categories.filter((c) => c.active);
   const [category, setCategory] = useState(preset.category && cats.some((c) => c.key === preset.category) ? preset.category : '');
+  const [type, setType] = useState<HelpQueryType>(preset.type && (HELP_QUERY_TYPES as readonly string[]).includes(preset.type) ? (preset.type as HelpQueryType) : 'question');
   const [subject, setSubject] = useState(preset.subject ?? '');
   const [description, setDescription] = useState('');
   const [page, setPage] = useState(preset.page ?? '');
@@ -212,7 +214,7 @@ export function RaiseQueryForm({ form, preset }: { form: HelpQueryForm; preset: 
       <Card className="mx-auto w-full max-w-xl p-6 text-center sm:p-8" data-testid="query-confirmation">
         <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-success-subtle text-success"><CheckCircle2 className="size-7" aria-hidden /></span>
         <h1 className="mt-4 text-xl font-semibold text-fg">Your query has been raised</h1>
-        <p className="mt-1 text-sm text-fg-muted">We sent it to {done.routeLabel}. You will be notified of every reply, and you can follow it in My queries.</p>
+        <p className="mt-1 text-sm text-fg-muted">We sent it to {done.routeLabel}. The conversation continues in SampConnect, and you can follow its status in My Support Requests.</p>
         <div className="mx-auto mt-5 flex w-fit items-center gap-2 rounded-xl border border-border bg-bg-subtle px-4 py-3">
           <span className="text-xs text-fg-muted">Ticket ID</span>
           <span className="font-mono text-lg font-semibold text-fg" data-testid="query-ticket-id">{done.ticketId}</span>
@@ -236,7 +238,7 @@ export function RaiseQueryForm({ form, preset }: { form: HelpQueryForm; preset: 
     setErrors(e);
     if (Object.keys(e).length || !actions.raise) return;
     start(async () => {
-      const r = await actions.raise!({ categoryKey: category, subject: subject.trim(), description: description.trim(), page: page.trim() || null, articleId: preset.article ?? null, contactPhone: phone.trim() || null, fileIds: files.map((f) => f.id), clientId });
+      const r = await actions.raise!({ type, feature: preset.feature || undefined, categoryKey: category, subject: subject.trim(), description: description.trim(), page: page.trim() || null, articleId: preset.article ?? null, contactPhone: phone.trim() || null, fileIds: files.map((f) => f.id), clientId });
       if (r.ok && r.data) setDone(r.data);
       else if (!r.ok) { setError(r.message); setErrors(r.fieldErrors ?? {}); }
     });
@@ -244,13 +246,24 @@ export function RaiseQueryForm({ form, preset }: { form: HelpQueryForm; preset: 
 
   return (
     <div className="grid gap-4" data-testid="raise-query">
-      <Crumbs items={[{ label: 'Help & Support', href: base }, { label: 'My queries', href: queriesBase }, { label: 'Raise a Query' }]} />
+      <Crumbs items={[{ label: 'Help & Support', href: base }, { label: 'My Support Requests', href: queriesBase }, { label: 'Submit a Question' }]} />
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <Card className="grid gap-5 p-5 sm:p-6">
           <div>
-            <h1 className="text-xl font-semibold text-fg">Raise a Query</h1>
+            <h1 className="text-xl font-semibold text-fg">Submit a Question</h1>
             <p className="mt-1 text-sm text-fg-muted">Tell us what you need. It goes to {form.contact.routesTo}, unless the category says otherwise.</p>
           </div>
+          <fieldset className="grid gap-2" data-testid="query-types">
+            <legend className="mb-1 text-sm font-medium text-fg">What would you like to do?</legend>
+            <div className="flex flex-wrap gap-1.5">
+              {HELP_QUERY_TYPES.map((t) => (
+                <label key={t} className={cn('cursor-pointer rounded-full border px-3 py-1 text-xs', type === t ? 'border-accent bg-accent-subtle text-accent' : 'border-border text-fg-muted hover:text-fg')} data-testid={`query-type-${t}`}>
+                  <input type="radio" name="type" value={t} checked={type === t} onChange={() => setType(t)} className="sr-only" />
+                  {HELP_QUERY_TYPE_LABEL[t]}
+                </label>
+              ))}
+            </div>
+          </fieldset>
           <fieldset className="grid gap-2" data-testid="query-categories">
             <legend className="mb-1 text-sm font-medium text-fg">What is it about? <span className="text-danger">*</span></legend>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -300,7 +313,7 @@ export function RaiseQueryForm({ form, preset }: { form: HelpQueryForm; preset: 
 }
 
 /** One query: the conversation, replies and the controls the viewer may use (close, reopen, rate, assign, escalate). */
-export function HelpQueryDetailView({ d, mode, settings }: { d: HelpQueryDetail; mode: QueryMode; settings?: Pick<HelpSettings, 'attachments'> }) {
+export function HelpQueryDetailView({ d, mode, settings, categories }: { d: HelpQueryDetail; mode: QueryMode; settings?: Pick<HelpSettings, 'attachments'>; categories?: { id: string; title: string }[] }) {
   const { base, queriesBase, inboxBase, Link, actions, refresh } = useHelpCentre();
   const handler = d.can.handle;
   const [text, setText] = useState('');
@@ -322,12 +335,23 @@ export function HelpQueryDetailView({ d, mode, settings }: { d: HelpQueryDetail;
   const send = () => {
     const body = text.trim();
     if (!body || !actions.reply) return;
-    run(() => actions.reply!(d.id, { body, internal: handler ? internal : false, status: handler && nextStatus ? nextStatus : undefined, fileIds: files.map((f) => f.id), clientId: crypto.randomUUID() }), internal ? 'Internal note added.' : 'Reply sent.', () => { setText(''); setFiles([]); setNextStatus(''); setInternal(false); });
+    run(() => actions.reply!(d.id, { body, internal: handler ? internal || inConnect : false, status: handler && nextStatus ? nextStatus : undefined, fileIds: files.map((f) => f.id), clientId: crypto.randomUUID() }), internal || inConnect ? 'Internal note added.' : 'Reply sent.', () => { setText(''); setFiles([]); setNextStatus(''); setInternal(false); });
   };
   const back = mode === 'mine' ? queriesBase : inboxBase;
+  const inConnect = d.connect.conversation;
+  const [opening, setOpening] = useState(false);
+  const openConnect = async () => {
+    if (!actions.connect) return;
+    setError(null);
+    setOpening(true);
+    const tab = typeof window !== 'undefined' ? window.open('', '_blank') : null;
+    const r = await actions.connect(d.id);
+    setOpening(false);
+    if (r.ok && r.data) { if (tab) tab.location.href = r.data.url; else window.location.assign(r.data.url); } else { tab?.close(); setError(r.ok ? 'Could not open SampConnect' : r.message); }
+  };
   return (
     <div className="grid gap-4" data-testid="query-detail" data-status={d.status}>
-      {mode !== 'console' ? <Crumbs items={[{ label: 'Help & Support', href: base }, { label: mode === 'mine' ? 'My queries' : 'Queries inbox', href: back }, { label: d.ticketId }]} /> : <Link href={back} className="text-xs text-fg-muted hover:text-accent">← Help queries</Link>}
+      {mode !== 'console' ? <Crumbs items={[{ label: 'Help & Support', href: base }, { label: mode === 'mine' ? 'My Support Requests' : 'Questions inbox', href: back }, { label: d.ticketId }]} /> : <Link href={back} className="text-xs text-fg-muted hover:text-accent">← Help queries</Link>}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_19rem]">
         <Card className="flex min-h-[28rem] flex-col p-0">
           <div className="border-b border-border px-5 py-4">
@@ -345,28 +369,31 @@ export function HelpQueryDetailView({ d, mode, settings }: { d: HelpQueryDetail;
               <Files files={d.files} />
             </div>
           </div>
+          <div className="px-5 pb-4">
+            <ConnectPanel d={d} opening={opening} onOpen={actions.connect ? () => void openConnect() : undefined} />
+          </div>
           <ul className="grid flex-1 gap-4 px-5 pb-4" aria-live="polite" data-testid="query-messages">
             {d.messages.map((m) => <Message key={m.id} m={m} />)}
           </ul>
-          {d.can.reply && actions.reply && (
+          {d.can.reply && actions.reply && (!inConnect || handler) && (
             <div className="border-t border-border p-4" data-testid="query-reply">
               {handler && (
                 <div className="mb-2 flex flex-wrap items-center gap-3 text-xs">
-                  <label className="inline-flex items-center gap-1.5"><input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} data-testid="query-internal" />Internal note (only handlers see it)</label>
-                  {!internal && (
+                  {inConnect ? <span className="inline-flex items-center gap-1.5 text-fg-muted"><Lock className="size-3" aria-hidden />Replies go in SampConnect. Here you can add internal notes that only handlers see.</span> : <label className="inline-flex items-center gap-1.5"><input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} data-testid="query-internal" />Internal note (only handlers see it)</label>}
+                  {!internal && !inConnect && (
                     <label className="inline-flex items-center gap-1.5">Then set status
                       <Select value={nextStatus} onChange={(e) => setNextStatus(e.target.value as HelpQueryStatus)} className="h-7 w-auto text-xs" data-testid="query-reply-status">
-                        <option value="">Awaiting User Response</option>
+                        <option value="">Waiting for Information</option>
                         {HELP_QUERY_STATUSES.filter((s) => s !== 'awaiting_user').map((s) => <option key={s} value={s}>{HELP_QUERY_STATUS_LABEL[s]}</option>)}
                       </Select>
                     </label>
                   )}
                 </div>
               )}
-              <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={5000} placeholder={handler ? (internal ? 'A note for the team' : `Reply to ${d.raisedBy.name}`) : 'Add information or reply'} aria-label="Reply" data-testid="query-reply-input" />
+              <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={5000} placeholder={handler ? (internal || inConnect ? 'A note for the team' : `Reply to ${d.raisedBy.name}`) : 'Add information or reply'} aria-label="Reply" data-testid="query-reply-input" />
               <div className="mt-2 flex flex-wrap items-start justify-between gap-2">
                 <Attachments files={files} setFiles={setFiles} enabled={settings?.attachments !== false} />
-                <Button size="sm" onClick={send} loading={pending} disabled={!text.trim()} data-testid="query-reply-send"><Send className="size-3.5" aria-hidden />{internal ? 'Add note' : 'Send reply'}</Button>
+                <Button size="sm" onClick={send} loading={pending} disabled={!text.trim()} data-testid="query-reply-send"><Send className="size-3.5" aria-hidden />{internal || inConnect ? 'Add note' : 'Send reply'}</Button>
               </div>
             </div>
           )}
@@ -413,6 +440,7 @@ export function HelpQueryDetailView({ d, mode, settings }: { d: HelpQueryDetail;
               <Button size="sm" onClick={() => run(() => actions.rate!(d.id, rating, comment.trim() || null), 'Thanks for your rating.')} disabled={!rating || pending} data-testid="query-rate-send">Send rating</Button>
             </Card>
           )}
+          {mode === 'console' && actions.convert && categories && !d.convertedTo && <ConvertCard d={d} categories={categories} />}
           {d.rating && !d.can.rate && <Card className="p-4 text-xs text-fg-muted" data-testid="query-rated">Rated {d.rating} of 5</Card>}
           <Card className="p-4" data-testid="query-info">
             <h2 className="text-sm font-semibold text-fg">Details</h2>
@@ -423,6 +451,8 @@ export function HelpQueryDetailView({ d, mode, settings }: { d: HelpQueryDetail;
               <div><dt className="text-fg-subtle">Handled by</dt><dd className="text-fg">{d.hrWorkspace ? `${d.hrWorkspace.name} HR Workspace` : d.routeLabel}{d.assignee ? ` · ${d.assignee.name}` : ''}</dd></div>
               {d.page && <div><dt className="text-fg-subtle">Feature or page</dt><dd className="text-fg">{d.page}</dd></div>}
               {d.article && <div><dt className="text-fg-subtle">Read before raising</dt><dd className="text-fg">{d.article.title}</dd></div>}
+              <div><dt className="text-fg-subtle">Type</dt><dd className="text-fg">{d.typeLabel}</dd></div>
+              {d.convertedTo && <div><dt className="text-fg-subtle">Turned into help content</dt><dd className="flex items-center gap-1 text-fg" data-testid="query-converted"><BookOpen className="size-3" aria-hidden />{d.convertedTo.title}</dd></div>}
               <div><dt className="text-fg-subtle">Last activity</dt><dd className="text-fg" suppressHydrationWarning>{when(d.lastMessageAt)}</dd></div>
             </dl>
           </Card>
@@ -434,5 +464,64 @@ export function HelpQueryDetailView({ d, mode, settings }: { d: HelpQueryDetail;
         <Field label="Why does it need the level above?" required>{(fp) => <Textarea {...fp} value={reason} onChange={(e) => setReason(e.target.value)} rows={3} maxLength={1000} data-testid="query-escalate-reason" />}</Field>
       </Dialog>
     </div>
+  );
+}
+
+/** Where the question's conversation lives: SampConnect (open it), waiting to be sent there, or SampConnect not set up. */
+function ConnectPanel({ d, opening, onOpen }: { d: HelpQueryDetail; opening: boolean; onOpen?: () => void }) {
+  const { state, conversation, detail } = d.connect;
+  if (conversation) {
+    return (
+      <div className="flex flex-col gap-2 rounded-xl border border-accent/40 bg-accent-subtle/40 p-3 sm:flex-row sm:items-center" data-testid="query-connect" data-state="synced">
+        <MessageCircle className="size-5 shrink-0 text-accent" aria-hidden />
+        <div className="min-w-0 flex-1 text-xs text-fg">
+          <span className="block font-semibold">This conversation is in SampConnect</span>
+          <span className="text-fg-muted">Replies, files and updates are exchanged there. The status here updates as it moves on.</span>
+        </div>
+        {onOpen && <Button size="sm" onClick={onOpen} loading={opening} data-testid="query-connect-open"><ExternalLink className="size-3.5" aria-hidden />Open in SampConnect</Button>}
+      </div>
+    );
+  }
+  if (state === 'off') return null;
+  return (
+    <div className="flex items-start gap-2 rounded-xl border border-border bg-bg-subtle/60 p-3 text-xs" data-testid="query-connect" data-state={state}>
+      <MessageCircle className="mt-0.5 size-4 shrink-0 text-fg-muted" aria-hidden />
+      <span className="text-fg-muted">
+        <span className="block font-semibold text-fg">{state === 'failed' ? 'Could not reach SampConnect yet' : 'Saved. Sending to SampConnect'}</span>
+        {detail ?? 'Your question is stored safely. It opens in SampConnect as soon as the connection is available, and nothing is lost or sent twice.'}
+      </span>
+    </div>
+  );
+}
+
+/** Console: turn a question into a draft FAQ, guide or troubleshooting article. Names, emails and phone numbers are taken out first. */
+function ConvertCard({ d, categories }: { d: HelpQueryDetail; categories: { id: string; title: string }[] }) {
+  const { actions, refresh } = useHelpCentre();
+  const [kind, setKind] = useState<'faq' | 'article' | 'troubleshooting'>('faq');
+  const [cat, setCat] = useState(categories[0]?.id ?? '');
+  const [out, setOut] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  return (
+    <Card className="grid gap-2 p-4" data-testid="query-convert">
+      <h2 className="text-sm font-semibold text-fg">Turn into help content</h2>
+      <p className="text-[11px] text-fg-muted">Makes a draft from the question and the replies. Names, email addresses and phone numbers are removed. Review it before publishing.</p>
+      <Select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} aria-label="Content type" className="h-8 text-xs" data-testid="query-convert-kind">
+        <option value="faq">FAQ</option>
+        <option value="article">Guide</option>
+        <option value="troubleshooting">Troubleshooting article</option>
+      </Select>
+      <Select value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Category" className="h-8 text-xs" data-testid="query-convert-category">
+        {categories.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+      </Select>
+      <Button size="sm" variant="secondary" disabled={!cat || pending} loading={pending} data-testid="query-convert-go"
+        onClick={() => start(async () => {
+          setErr(null);
+          const r = await actions.convert!(d.id, kind, cat);
+          if (r.ok && r.data) { setOut(`Draft created${r.data.redacted.length ? ` (${r.data.redacted.length} personal detail${r.data.redacted.length === 1 ? '' : 's'} removed)` : ''}. Find it under Help content, Drafts.`); refresh(); } else if (!r.ok) setErr(r.message);
+        })}>Create draft</Button>
+      {out && <Alert tone="success">{out}</Alert>}
+      {err && <Alert tone="danger">{err}</Alert>}
+    </Card>
   );
 }

@@ -228,7 +228,7 @@ describe('help centre', () => {
       expect((await as('cleo').get(`/help/queries/${q1}`)).status).toBe(404);
       expect((await as('otto').get(`/help/queries/${q1}`)).status).toBe(404);
       const mine = ok(await as('esha').get('/help/queries'));
-      expect(mine.items[0]).toMatchObject({ ticketId: 'HQ-00001', status: 'open', statusLabel: 'Open', routeLabel: 'HR Workspace', hrWorkspace: { name: 'Mumbai Branch' } });
+      expect(mine.items[0]).toMatchObject({ ticketId: 'HQ-00001', status: 'open', statusLabel: 'Submitted', routeLabel: 'HR Workspace', hrWorkspace: { name: 'Mumbai Branch' } });
       expect(mine.counts).toMatchObject({ all: 1, open: 1 });
       // The attachment: the raiser and the handler may download it, nobody else.
       expect(ok(await as('esha').post(`/help/queries/${q1}/files/${shot.id}/link`), 201).path).toContain('/files/comm/');
@@ -418,7 +418,7 @@ describe('help centre', () => {
       const q = ok(await as('esha').post('/help/queries').send({ categoryKey: 'other', subject: 'No reopen', description: 'Resolved queries cannot be reopened now.' }), 201);
       ok(await as('hari').put(`/help/inbox/${q.id}/status`).send({ status: 'resolved' }));
       expect((await as('esha').put(`/help/queries/${q.id}/status`).send({ status: 'open' })).status).toBe(409);
-      ok(await api(app, tok.rahul).put('/platform/help/manage/settings').send({ attachments: true, reopenDays: 14, escalation: true, welcome: 'Search guides, FAQs and tutorials, or raise a query and we will get back to you.' }));
+      ok(await api(app, tok.rahul).put('/platform/help/manage/settings').send({ attachments: true, reopenDays: 14, escalation: true, welcome: 'Explore guides, find answers, resolve common issues, and learn how to make the most of SampCrew.' }));
       const ins = ok(await api(app, tok.rahul).get('/platform/help/manage/insights'));
       expect(ins.queries.total).toBeGreaterThanOrEqual(7);
     });
