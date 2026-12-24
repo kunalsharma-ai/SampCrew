@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import type { Location } from '@/lib/types';
 import type { SetupState } from './page';
-import { addLocationAction, addStructureAction, completeSetupAction, finishLaterAction, progressAction, removeAction, renameAction, saveCompanyAction } from './actions';
+import { addLocationAction, addStructureAction, completeSetupAction, finishLaterAction, progressAction, removeAction, removeLocationAction, renameAction, renameLocationAction, saveCompanyAction } from './actions';
 
 const COUNTRIES = [['IN', 'India'], ['AE', 'United Arab Emirates'], ['GB', 'United Kingdom'], ['US', 'United States'], ['SG', 'Singapore'], ['DE', 'Germany'], ['AU', 'Australia'], ['SA', 'Saudi Arabia'], ['CA', 'Canada'], ['FR', 'France'], ['NL', 'Netherlands'], ['PH', 'Philippines'], ['MY', 'Malaysia'], ['ZA', 'South Africa'], ['KE', 'Kenya'], ['NG', 'Nigeria']] as const;
 const CURRENCIES = ['INR', 'AED', 'GBP', 'USD', 'SGD', 'EUR', 'AUD', 'SAR', 'CAD', 'PHP', 'MYR', 'ZAR', 'KES', 'NGN'];
@@ -231,6 +231,22 @@ function LocationsStep({ setup, locations, onNext, onBack }: { setup: SetupState
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [formKey, setFormKey] = useState(0);
+  // Issue #196: a location added with a typo is renamed or removed here (removing asks for confirmation first).
+  const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const rename = (l: Location) => {
+    const name = editing?.name.trim() ?? '';
+    if (!name) { setError('Enter a name for the location'); return; }
+    if (name === l.name) { setEditing(null); return; }
+    start(async () => {
+      setError(null);
+      const r = await renameLocationAction(l.id, name);
+      if (!r.ok) { setError(r.message); return; }
+      setEditing(null);
+      setNotice(`Renamed to ${name}.`);
+      router.refresh();
+    });
+  };
   return (
     <Card>
       <CardBody className="space-y-4">
@@ -239,10 +255,35 @@ function LocationsStep({ setup, locations, onNext, onBack }: { setup: SetupState
           <p className="text-[0.8125rem] text-fg-muted">Add your offices, plants, stores or sites. Attendance rules, holidays and geofences follow the location. You can skip this and add them later.</p>
         </div>
         {locations.length > 0 && (
-          <ul className="flex flex-wrap gap-2" aria-label="Locations added">
-            {locations.map((l) => <li key={l.id}><Badge><MapPin className="mr-1 inline size-3" />{l.name}{l.city ? `, ${l.city}` : ''}</Badge></li>)}
+          <ul className="flex flex-wrap gap-2" aria-label="Locations added" data-testid="setup-locations">
+            {locations.map((l) => (
+              <li key={l.id} data-testid={`setup-location-${l.id}`}>
+                {editing?.id === l.id ? (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-accent bg-surface py-0.5 pl-2 pr-1">
+                    <Input aria-label={`New name for ${l.name}`} value={editing.name} onChange={(e) => setEditing({ id: l.id, name: e.target.value })} className="h-7 w-44" autoFocus maxLength={160}
+                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); rename(l); } if (e.key === 'Escape') setEditing(null); }} data-testid="setup-location-name" />
+                    <Button size="sm" loading={pending} onClick={() => rename(l)} data-testid="setup-location-save">Save</Button>
+                    <Button size="sm" variant="ghost" onClick={() => setEditing(null)} aria-label="Cancel rename"><X className="size-3.5" /></Button>
+                  </span>
+                ) : (
+                  <Badge className="gap-0.5 pr-1">
+                    <MapPin className="mr-1 inline size-3" />{l.name}{l.city ? `, ${l.city}` : ''}
+                    <button type="button" className="ml-1 rounded p-0.5 hover:bg-bg-subtle" aria-label={`Edit ${l.name}`} title="Edit name" onClick={() => { setError(null); setEditing({ id: l.id, name: l.name }); }} data-testid="setup-location-edit"><Pencil className="size-3" /></button>
+                    <button type="button" data-delete-area="organization" data-delete={`location ${l.name}`} className="rounded p-0.5 hover:bg-bg-subtle hover:text-danger" aria-label={`Remove ${l.name}`} title="Remove" disabled={pending}
+                      onClick={() => start(async () => {
+                        setError(null);
+                        const r = await removeLocationAction(l.id);
+                        if (!r.ok) { setError(r.message); return; }
+                        setNotice(`${l.name} removed.`);
+                        router.refresh();
+                      })} data-testid="setup-location-remove"><X className="size-3" /></button>
+                  </Badge>
+                )}
+              </li>
+            ))}
           </ul>
         )}
+        {notice && !error && <Alert tone="success">{notice}</Alert>}
         {error && <Alert tone="danger">{error}</Alert>}
         <form
           key={formKey}
@@ -257,6 +298,7 @@ function LocationsStep({ setup, locations, onNext, onBack }: { setup: SetupState
             start(async () => {
               const r = await addLocationAction(v);
               if (!r.ok) { setError(r.message); return; }
+              setNotice(null);
               setFormKey((k) => k + 1);
               router.refresh();
             });

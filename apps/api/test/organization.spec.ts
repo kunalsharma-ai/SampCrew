@@ -43,4 +43,23 @@ describe('organization structure updates', () => {
     expect(geofenceWithoutCoords.status).toBe(422);
     expect(geofenceWithoutCoords.body.error.code).toBe('constraint_violation');
   });
+
+  it('issue #196: a location added with a typo is renamed, or removed and stays gone; one with people is moved first', async () => {
+    const http = api(app, token);
+    const loc = await http.post('/org/locations').send({ name: 'Hea', legalEntityId: t.legalEntityId, timezone: 'Asia/Kolkata', countryCode: 'IN' });
+    expect(loc.status).toBe(201);
+    expect((await http.patch(`/org/locations/${loc.body.id}`).send({ name: 'Head office' })).body.name).toBe('Head office');
+    const extra = await http.post('/org/locations').send({ name: 'Head Off', legalEntityId: t.legalEntityId, timezone: 'Asia/Kolkata', countryCode: 'IN' });
+    expect((await http.delete(`/org/locations/${extra.body.id}`)).status).toBe(204);
+    const names = ((await http.get('/org/locations')).body as { name: string }[]).map((l) => l.name);
+    expect(names).toContain('Head office');
+    expect(names).not.toContain('Head Off');
+    expect((await http.get('/setup')).body.counts.locations).toBe(names.length);
+    // Someone works at Head office: it cannot be removed until they move.
+    await pool.update('memberships', { tenant_id: t.id, id: t.ownerMembershipId }, { $set: { location_id: loc.body.id } });
+    const busy = await http.delete(`/org/locations/${loc.body.id}`);
+    expect(busy.status).toBe(409);
+    expect(busy.body.error.code).toBe('location_in_use');
+    await pool.update('memberships', { tenant_id: t.id, id: t.ownerMembershipId }, { $set: { location_id: null } });
+  });
 });
