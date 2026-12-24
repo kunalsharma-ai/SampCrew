@@ -242,6 +242,7 @@ jobs:
           node apps/api/dist/main.js > api.log 2>&1 &
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login
           pnpm e2e:holiday-calendar
+          pnpm e2e:open-issues
       - name: Web Portal and phone app two-way sync, central weekly off end-to-end flow (issues #156, #157)
         # On a fresh demo workspace: the flow checks an operator in and out from a phone sign-in and from the web.
         run: |
