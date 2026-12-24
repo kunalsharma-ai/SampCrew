@@ -35,13 +35,16 @@ export default async function HolidaysPage({ searchParams }: { searchParams: Pro
   const [lists, entities, locations] = tab === 'lists'
     ? await Promise.all([loadOptional<HolidayList[]>('/leave/calendars'), loadOptional<LegalEntity[]>('/org/legal-entities'), loadOptional<Location[]>('/org/locations')])
     : [null, null, null];
-  const [view, weekly, mine, myWfh] = await Promise.all([
+  const [view, weekly, mineRaw, myWfhRaw] = await Promise.all([
     tab === 'calendar' ? loadOptional<HolidayCalendarView>(`/holiday-calendar${year ? `?year=${year}` : ''}`) : null,
     tab === 'weekly-off' ? loadOptional<WeeklyOffData & { exceptions: PersonWeeklyOffView[] }>('/attendance/weekly-off?people=1') : null,
     tab === 'weekly-off' ? loadOptional<PersonWeeklyOffView | null>('/attendance/weekly-off/mine') : null,
     // Issue #191: their own work from home days, read only, next to their weekly off.
     tab === 'weekly-off' ? loadOptional<PersonWfhView | null>('/attendance/wfh/mine') : null,
   ]);
+  // Issue #197: "your weekly off" is empty for someone without an employee record (a Super Workspace owner); never draw a card without one.
+  const mine = mineRaw?.employeeId ? mineRaw : null;
+  const myWfh = myWfhRaw?.employeeId ? myWfhRaw : null;
   const y = view?.year ?? year ?? new Date().getUTCFullYear();
   // Who manages weekly offs: the Super Workspace, and HR Workspaces (even while the Super Workspace has stopped them).
   const manages = !!weekly && (weekly.canEditCompany || weekly.hrWorkspaces.some((g) => g.canEdit) || !!weekly.hrBlocked);
