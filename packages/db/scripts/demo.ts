@@ -367,10 +367,18 @@ async function seedCoreHr(
   }
 
   // A pending request waiting for the assembly supervisor, and an approved one already taken.
+  // Normally the Monday after next. In late December that is next year (no balance yet), so a working day this year
+  // that the e2e flows leave free: from tomorrow, never Christmas, the last two days (hr and notifications flows) or a
+  // later Monday/Tuesday (ai and integrations flows); with none left, today.
   const nextMonday = (() => {
     const d = new Date(`${today}T00:00:00Z`);
     d.setUTCDate(d.getUTCDate() + ((8 - d.getUTCDay()) % 7 || 7) + 7);
-    return isoDay(d);
+    if (isoDay(d).slice(0, 4) === String(year)) return isoDay(d);
+    const near = new Date(`${today}T00:00:00Z`);
+    for (near.setUTCDate(near.getUTCDate() + 1); isoDay(near).slice(0, 4) === String(year); near.setUTCDate(near.getUTCDate() + 1)) {
+      if (![0, 1, 2, 6].includes(near.getUTCDay()) && !['12-25', '12-30', '12-31'].includes(isoDay(near).slice(5))) return isoDay(near);
+    }
+    return today;
   })();
   const arjun = employeeByEmail.get('operator1@demo.crew.local')!;
   const arjunM = c.membershipByEmail.get('operator1@demo.crew.local')!;

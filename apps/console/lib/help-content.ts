@@ -7,6 +7,12 @@ import type { HelpContent } from '@crew/ui';
  */
 export const CONSOLE_HELP: HelpContent = {
   pages: {
+    '/email-studio': {
+      title: 'Email Studio',
+      what: 'Branded templates for every SampCrew email in every company: whether companies have Email Studio, what their HR and Employee Workspaces may be given, default designs, daily limits and delivery.',
+      how: 'Set the global controls, change one company under Companies, edit a default template, and read Delivery reports or the Audit tab.',
+      where: 'Security and account emails can never be switched off by anyone. SMTP details stay in each company’s Mail setup.',
+    },
     '/help': {
       title: 'Help & Support',
       what: 'Guides, FAQs, tutorials and quick starts for Console Admins, with search and categories.',
@@ -279,6 +285,14 @@ export const CONSOLE_HELP: HelpContent = {
   },
 
   sections: {
+    'Email Studio for every company': { what: 'The switch for every company, the daily email limit, and whether companies may use their own branding and HTML.' },
+    'What the Super Workspace may hand down': { what: 'The most a Super Workspace can give its HR and Employee Workspaces in Email Studio. It chooses within this.' },
+    'Kinds of email switched off': { what: 'Kinds of email no company sends while they are ticked. Security emails still go out.' },
+    'SampCrew’s own emails': { what: 'The name, tagline and footer of emails sent outside any company, such as password resets.' },
+    'By company': { what: 'Emails delivered and failed per company in the period.' },
+    'By email': { what: 'Which emails went out most across companies, and how many failed.' },
+    'Delivery log': { what: 'Every email with its company, recipient and real status, newest first.' },
+    'Email Studio changes': { what: 'Every Email Studio change made in a company or here: templates, switches, branding, rules and access.' },
     Websites: { what: 'Each company’s connected website: status, applications, last application received and sync failures.' },
     'Delete permissions': { what: 'The areas this company\'s Super Workspace may delete in. Whatever is off here is off for its HR Workspaces and Employee Workspace too; the Super Workspace passes on only what is on.', how: 'Switch an area off to stop deletes there at every level. Every delete still asks for the person\'s own password and is written to the audit log.' },
     Growth: { what: 'New companies, Super Workspaces, HR Workspaces and users per period in the range.', how: 'Click a series name to hide or show it.' },

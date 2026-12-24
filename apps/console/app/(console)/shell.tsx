@@ -20,7 +20,7 @@ export interface NavGroup { label: string; items: NavItem[] }
 const ICONS: Record<string, LucideIcon> = {
   gauge: Gauge, bell: Bell, chart: ChartColumn, briefcase: Briefcase, building: Building2, tag: Tag, activity: Activity, scroll: ScrollText, shield: Shield, shieldCheck: ShieldCheck,
   plug: Plug, users: Users, fingerprint: Fingerprint, receipt: Receipt, globe: Globe, toggle: ToggleRight, workflow: Workflow, refresh: RefreshCw, key: KeyRound, headset: Headset, ticket: Ticket, book: BookOpen, lifebuoy: LifeBuoy,
-  lock: Lock, settings: Settings, grid: LayoutGrid,
+  lock: Lock, settings: Settings, grid: LayoutGrid, palette: Palette,
 };
 
 /** Path parts that are not pages of their own, named for the breadcrumb. */

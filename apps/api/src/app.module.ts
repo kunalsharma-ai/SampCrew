@@ -54,6 +54,10 @@ import { CommAdminService } from './modules/communication-settings/comm-admin.se
 import { CommCredentials } from './modules/communication-settings/comm-credentials';
 import { CommunicationSettingsController } from './modules/communication-settings/communication-settings.controller';
 import { EmailTemplatesController, EmailTemplatesService } from './modules/mail-setup/email-templates';
+import { ConsoleEmailStudioController, EmailLinksController, EmailStudioController, MyEmailsController } from './modules/email-studio/email-studio.controller';
+import { EmailStudioService } from './modules/email-studio/email-studio.service';
+import { StudioConsoleService } from './modules/email-studio/studio-console.service';
+import { StudioEngineService } from './modules/email-studio/studio-engine.service';
 import { WorkspacePermissionsController } from './modules/workspace-permissions/workspace-permissions.controller';
 import { WorkspacePermissionsService } from './modules/workspace-permissions/workspace-permissions.service';
 import { AccessSyncController, PlatformAccessSyncController } from './modules/access-sync/access-sync.controller';
@@ -323,6 +327,10 @@ export const CONTROLLERS = [
   WorkspaceLimitsController,
   CommunicationSettingsController,
   EmailTemplatesController,
+  MyEmailsController,
+  EmailStudioController,
+  EmailLinksController,
+  ConsoleEmailStudioController,
   WorkspacePermissionsController,
   AccessSyncController,
   PlatformAccessSyncController,
@@ -529,6 +537,9 @@ export const CONTROLLERS = [
     CommAdminService,
     CommActivityMailService,
     EmailTemplatesService,
+    EmailStudioService,
+    StudioConsoleService,
+    StudioEngineService,
     WorkspacePermissionsService,
     AccessSyncService,
     FeatureFlowService,

@@ -62,6 +62,8 @@ const PAGES: Record<string, { category: string; description: string; keywords?: 
   '/settings/home': { category: 'you', description: 'Which count cards and sections your Home dashboard shows.', keywords: 'dashboard cards widgets home' },
   '/activity': { category: 'you', description: 'Your sign-ins with IP address and location, and what you did in each.', keywords: 'login ip location sessions access' },
   '/mail-setup': { category: 'communication', description: 'The SMTP connections SampCrew sends all mail through, and the connection of each mail category.', keywords: 'smtp mail email sending notifications newsletters categories' },
+  '/email-studio': { category: 'communication', description: 'Templates for every SampCrew email, your branding, which emails go out, automation rules and delivery reports.', keywords: 'email studio templates branding automation delivery' },
+  '/email-studio/mine': { category: 'you', description: 'Emails SampCrew sent you, and the optional emails you receive.', keywords: 'my emails unsubscribe' },
   '/settings/email-templates': { category: 'communication', description: 'Import your company’s own HTML design for the emails SampCrew sends.', keywords: 'email template html branding design layout' },
   '/settings/notifications': { category: 'you', description: 'Which notifications reach you, and where.', keywords: 'email alerts' },
   '/settings/appearance': { category: 'you', description: 'Theme, colours and density.', keywords: 'dark light theme' },
