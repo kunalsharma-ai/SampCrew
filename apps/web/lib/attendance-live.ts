@@ -51,7 +51,11 @@ const subscribe = (l: () => void) => {
   return () => listeners.delete(l);
 };
 const snapshot = () => state;
-const serverSnapshot = () => state;
+// What the server rendered with: nothing shared, so every reader shows the page's own reading. React uses this while it
+// hydrates, so a punch made before a later part of the page hydrates (the check-in pop-up's "Check in now", for example)
+// does not make that part differ from the server's HTML (React error #418, e2e:attendance-reminders, 24 December 2026).
+const EMPTY: State = { today: null, readAt: 0, saving: null };
+const serverSnapshot = () => EMPTY;
 
 const readTime = (t: AttendanceToday) => (t.serverTime ? Date.parse(t.serverTime) : 0);
 
