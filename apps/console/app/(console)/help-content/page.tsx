@@ -4,7 +4,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { load } from '@/lib/api';
 import type { ReviewRow } from './extra-tabs';
-import { type ExtraData, HelpContentManager, MANAGER_TABS, type ManageData, type ManagerTab } from './manager';
+import { type ExtraData, HelpContentManager, type ManageData } from './manager';
+import { MANAGER_TABS, type ManagerTab } from './tabs';
 
 export const metadata: Metadata = { title: 'Help content' };
 
@@ -12,7 +13,7 @@ type Search = { tab?: string; from?: string; to?: string; tenantId?: string; lev
 
 export default async function HelpContentPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
-  const tab: ManagerTab = MANAGER_TABS.includes(sp.tab as ManagerTab) ? (sp.tab as ManagerTab) : 'articles';
+  const tab: ManagerTab = (MANAGER_TABS as readonly string[]).includes(sp.tab ?? '') ? (sp.tab as ManagerTab) : 'articles';
   const data = await load<ManageData>('/platform/help/manage');
   const insights = await load<HelpInsights>('/platform/help/manage/insights');
   // Each tab loads only what it shows.

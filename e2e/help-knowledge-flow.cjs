@@ -177,14 +177,15 @@ async function run(b, adminEmail, adminPassword, stamp, company) {
     await owner.getByTestId('company-help-row').filter({ hasText: orgTitle }).and(owner.locator('[data-status=pending_review]')).waitFor();
     await shot(owner, '08-company-help');
     current = emp;
-    await emp.goto(`${BASE}/help/search?q=${encodeURIComponent('Pune office ' + stamp)}`);
+    // The unique stamp only: "Pune office" also finds built-in articles (office days, location permission).
+    await emp.goto(`${BASE}/help/search?q=${encodeURIComponent(String(stamp))}`);
     await emp.getByTestId('help-search-total').getByText('0 articles').waitFor();
     current = admin;
     await admin.goto(`${CONSOLE}/help-content?tab=companies`);
     await admin.getByTestId('review-row').filter({ hasText: orgTitle }).getByTestId('review-approve').click();
     await admin.getByText('Approved and published.').waitFor();
     current = emp;
-    await emp.goto(`${BASE}/help/search?q=${encodeURIComponent('Pune office ' + stamp)}`);
+    await emp.goto(`${BASE}/help/search?q=${encodeURIComponent(String(stamp))}`);
     await emp.getByTestId('help-search-results').getByText(orgTitle).waitFor();
     ok('the Super Workspace writes company help, the Console approves it, and only then the employee finds it');
 

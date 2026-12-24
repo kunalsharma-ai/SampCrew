@@ -9,6 +9,7 @@ import { BarChart3, BookOpen, Building2, Copy, Eye, EyeOff, FolderTree, LineChar
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
+import type { ManagerTab } from './tabs';
 import { AnalyticsTab, FeedbackTab, NoticesTab, OrganizationsTab, type ReviewRow, WalkthroughsTab } from './extra-tabs';
 import {
   articleStatusAction, duplicateArticleAction, deleteArticleAction, deleteCategoryAction, deleteQueryCategoryAction, saveCategoryAction, saveHelpSettingsAction, saveQueryCategoryAction,
@@ -28,9 +29,8 @@ const TABS = [
   { key: 'settings', label: 'Settings', icon: Settings2 },
   { key: 'insights', label: 'Insights', icon: BarChart3 },
   { key: 'analytics', label: 'Analytics', icon: LineChart },
-] as const;
-export type ManagerTab = (typeof TABS)[number]['key'];
-export const MANAGER_TABS: ManagerTab[] = TABS.map((t) => t.key);
+] as const satisfies readonly { key: ManagerTab; label: string; icon: unknown }[];
+export type { ManagerTab };
 export interface ExtraData {
   notices?: HelpNoticeAdminView[];
   walkthroughs?: HelpWalkthroughView[];
