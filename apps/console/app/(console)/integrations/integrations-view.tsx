@@ -1,7 +1,7 @@
 'use client';
 import type { PlatformIntegrationDef, PlatformIntegrationKey, PlatformIntegrationView } from '@crew/contracts';
 import { Alert, Badge, Button, Card, CardBody, Checkbox, Field, Input, Select, Switch, Textarea, cn } from '@crew/ui';
-import { BellRing, Bot, Building2, ChevronDown, Copy, CreditCard, DatabaseBackup, ExternalLink, IndianRupee, Mail, ShieldCheck, Smartphone, type LucideIcon } from 'lucide-react';
+import { BellRing, Bot, Building2, ChevronDown, Copy, CreditCard, DatabaseBackup, ExternalLink, IndianRupee, Mail, MessagesSquare, ShieldCheck, Smartphone, type LucideIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { resetIntegrationAction, saveIntegrationAction, testIntegrationAction } from '../actions';
@@ -10,13 +10,13 @@ import { LocalTime } from '@/components/local-time';
 type Values = Record<string, unknown>;
 type Flash = { tone: 'success' | 'danger' | 'warning'; text: string } | null;
 
-const ICON: Record<PlatformIntegrationKey, LucideIcon> = { ai: Bot, email: Mail, push: BellRing, scanning: ShieldCheck, mobile_sso: Smartphone, razorpay: IndianRupee, stripe: CreditCard, backups: DatabaseBackup, company_data: Building2 };
+const ICON: Record<PlatformIntegrationKey, LucideIcon> = { ai: Bot, email: Mail, push: BellRing, scanning: ShieldCheck, mobile_sso: Smartphone, razorpay: IndianRupee, stripe: CreditCard, backups: DatabaseBackup, company_data: Building2, sam_connect: MessagesSquare };
 const SOURCE: Record<PlatformIntegrationView['source'], { label: string; tone: 'accent' | 'neutral' | 'warning' }> = {
   console: { label: 'Set in Console', tone: 'accent' },
   default: { label: 'Built-in default', tone: 'neutral' },
   none: { label: 'Not set up', tone: 'neutral' },
 };
-const SECRET_LABEL: Record<string, string> = { apiKey: 'API key', password: 'Password', accessToken: 'Access token', keySecret: 'Key secret', secretKey: 'Secret key', webhookSecret: 'Webhook secret', secretAccessKey: 'Secret access key', accountKey: 'Account key', privateKey: 'Private key', alertWebhook: 'Alert webhook' };
+const SECRET_LABEL: Record<string, string> = { apiKey: 'API key', password: 'Password', accessToken: 'Access token', keySecret: 'Key secret', secretKey: 'Secret key', webhookSecret: 'Webhook secret', secretAccessKey: 'Secret access key', accountKey: 'Account key', privateKey: 'Private key', alertWebhook: 'Alert webhook', partnerKey: 'SampCrew key' };
 const MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'];
 
 export function IntegrationsView({ defs, list, canManage }: { defs: readonly PlatformIntegrationDef[]; list: PlatformIntegrationView[]; canManage: boolean }) {
@@ -57,6 +57,7 @@ function initialValues(v: PlatformIntegrationView): Values {
       account: s.account ?? '', accountKey: '', host: s.host ?? '', port: s.port ?? 22, user: s.user ?? '', privateKey: '', password: '', path: s.path ?? 'sampcrew', keepDays: s.keepDays ?? 30, alertWebhook: '',
     };
     case 'company_data': return { enabled: v.enabled, apiKey: '', baseUrl: s.baseUrl ?? '' };
+    case 'sam_connect': return { enabled: v.enabled, url: s.url ?? '', partnerKey: '' };
   }
 }
 
@@ -264,6 +265,13 @@ function IntegrationCard({ def, view, canManage }: { def: PlatformIntegrationDef
             )}
 
             {def.key === 'scanning' && text('url', 'Scanner address', { placeholder: 'tcp://clamav:3310', required: true })}
+
+            {def.key === 'sam_connect' && (
+              <>
+                {text('url', 'SampConnect address', { placeholder: 'https://connect.yourcompany.com', required: true, hint: 'The address people open SampConnect at, without a path.' })}
+                {secret('partnerKey', 'SampCrew key', 'Starts with pk_sampcrew_. Made in the SampConnect Console under Partner links > SampCrew link.')}
+              </>
+            )}
 
             {def.key === 'mobile_sso' && (
               <Field label="App addresses" error={errors.redirects} hint="One per line. crew://sso is the SampCrew app.">

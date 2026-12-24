@@ -231,12 +231,7 @@ export const MOBILE_HELP = {
   },
 
   more: { title: 'More', what: 'Every module your company turned on for you that is not in the bottom bar.', how: 'Tap a module to open it.', where: 'Your company’s Super Workspace decides what is listed here and in the bottom bar.' },
-  chat: { title: 'Chat', what: 'Your conversations with colleagues and groups, newest first.', how: 'Tap a conversation to read and reply, or start a new one.', where: 'Unread conversations show a count.' },
-  'chat.conversation': { title: 'Conversation', what: 'The messages in this conversation.', how: 'Write at the bottom and send. Ticks show when your message was delivered and read.' },
-  'chat.new': { title: 'New conversation', what: 'Start a one-to-one chat with a colleague.', how: 'Search by name and tap the person.' },
-  email: { title: 'Email', what: 'Emails HR sent you, and for HR the emails you sent and your drafts.', how: 'Tap an email to read it.' },
-  'email.read': { title: 'Email', what: 'One email and its attachments.' },
-  'email.compose': { title: 'New email', what: 'Write an email to employees through SampCrew.', how: 'Choose the people, write a subject and the message, then send.', where: 'Delivery needs the company’s email settings in the Super Workspace.' },
+  'sam-connect': { title: 'SampConnect', what: 'All chat, calls and meetings happen in SampConnect, already signed in with your SampCrew account.', how: 'Tap Open SampConnect, or the round SampConnect button at the bottom right of any screen.', where: 'SampCrew shows no SampConnect notifications; you see them in SampConnect itself.' },
   documents: { title: 'Documents', what: 'Documents on your own employee record, by category.', how: 'Tap a document to open it. A short-lived link is made for you and the download is recorded.' },
   learning: { title: 'Learning', what: 'Courses assigned to you and the course library.', how: 'Start a course, then mark it complete when you finish.' },
   'attendance.history': { title: 'Attendance history', what: 'Your attendance for the month: each day’s status, check-in, check-out, breaks and hours.', how: 'Move between months with the arrows.' },

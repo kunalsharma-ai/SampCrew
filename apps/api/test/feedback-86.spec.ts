@@ -67,31 +67,6 @@ describe('issue #86 feedback', () => {
     expect(other.sessions.length).toBeGreaterThan(0);
   });
 
-  it('I7: chat messages can be edited (shows Edited), reacted to, deleted and brought back; only your own', async () => {
-    const conv = ok(await api(app, emp).post('/communication/conversations').send({ kind: 'hr' }), 201);
-    const m = ok(await api(app, emp).post(`/communication/conversations/${conv.id}/messages`).send({ body: 'Helo HR' }), 201);
-    expect(m.canEdit).toBe(true);
-    const edited = ok(await api(app, emp).patch(`/communication/conversations/${conv.id}/messages/${m.id}`).send({ body: 'Hello HR' }));
-    expect(edited.body).toBe('Hello HR');
-    expect(edited.editedAt).toBeTruthy();
-    // HR cannot rewrite someone else's words.
-    expect((await api(app, hr).patch(`/communication/conversations/${conv.id}/messages/${m.id}`).send({ body: 'Changed' })).status).toBe(403);
-    const reacted = ok(await api(app, hr).put(`/communication/conversations/${conv.id}/messages/${m.id}/reactions`).send({ emoji: '👍' }));
-    expect(reacted.reactions).toEqual([expect.objectContaining({ emoji: '👍', count: 1, mine: true })]);
-    const again = ok(await api(app, hr).put(`/communication/conversations/${conv.id}/messages/${m.id}/reactions`).send({ emoji: '👍' }));
-    expect(again.reactions).toEqual([]);
-    ok(await api(app, emp).delete(`/communication/conversations/${conv.id}/messages/${m.id}`));
-    let view = ok(await api(app, emp).get(`/communication/conversations/${conv.id}`));
-    const gone = (view.messages as any[]).find((x) => x.id === m.id);
-    expect(gone.deleted).toBe(true);
-    expect(gone.canUndo).toBe(true);
-    const back = ok(await api(app, emp).post(`/communication/conversations/${conv.id}/messages/${m.id}/restore`));
-    expect(back.deleted).toBe(false);
-    expect(back.body).toBe('Hello HR');
-    view = ok(await api(app, hr).get(`/communication/conversations/${conv.id}`));
-    expect((view.messages as any[]).find((x) => x.id === m.id).body).toBe('Hello HR');
-  });
-
   it('H18: the employee record lists every field and document with a completion score, and keeps its own fields', async () => {
     const before = ok(await api(app, owner).get(`/employees/${empId}/record`));
     expect(before.items.some((i: any) => i.key === 'doc_aadhaar' && !i.done)).toBe(true);

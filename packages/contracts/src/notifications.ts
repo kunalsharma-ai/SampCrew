@@ -279,7 +279,7 @@ export const NOTIFICATION_NAV: Record<NotificationCategory, string[]> = {
   approvals: ['/approvals'],
   leave: ['/leave'],
   attendance: ['/attendance', '/attendance/team'],
-  communication: ['/communication', '/helpdesk/queue', '/helpdesk'],
+  communication: ['/helpdesk/queue', '/helpdesk'],
   announcements: ['/announcements'],
   hr_tasks: ['/tasks'],
   manager_tasks: ['/tasks'],

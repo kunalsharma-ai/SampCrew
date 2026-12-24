@@ -91264,881 +91264,12 @@
         }
       }
     },
-    "/api/v1/communication/conversations": {
-      "get": {
-        "tags": [
-          "Communication"
-        ],
-        "summary": "Your conversations, newest first, with unread counts; marks waiting messages delivered",
-        "description": "Requires permission `helpdesk:use`.\n\nRequires plan feature `helpdesk`.",
-        "operationId": "Communication_conversations",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "q",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "maxLength": 80
-            }
-          },
-          {
-            "name": "kind",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "direct",
-                "group",
-                "department",
-                "hr"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "4XX": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Communication"
-        ],
-        "summary": "Start a conversation: direct, group, department (HR) or with the HR team; returns an existing direct or HR conversation",
-        "description": "Requires permission `helpdesk:use`.\n\nRequires plan feature `helpdesk`.",
-        "operationId": "Communication_open",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$schema": "https://json-schema.org/draft/2020-12/schema",
-                "oneOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": {
-                        "type": "string",
-                        "const": "direct"
-                      },
-                      "membershipId": {
-                        "type": "string",
-                        "format": "uuid",
-                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                      }
-                    },
-                    "required": [
-                      "kind",
-                      "membershipId"
-                    ]
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": {
-                        "type": "string",
-                        "const": "group"
-                      },
-                      "title": {
-                        "type": "string",
-                        "minLength": 2,
-                        "maxLength": 80
-                      },
-                      "membershipIds": {
-                        "minItems": 1,
-                        "maxItems": 200,
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                        }
-                      }
-                    },
-                    "required": [
-                      "kind",
-                      "title",
-                      "membershipIds"
-                    ]
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": {
-                        "type": "string",
-                        "const": "department"
-                      },
-                      "departmentId": {
-                        "type": "string",
-                        "format": "uuid",
-                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                      },
-                      "title": {
-                        "type": "string",
-                        "maxLength": 80
-                      }
-                    },
-                    "required": [
-                      "kind",
-                      "departmentId"
-                    ]
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": {
-                        "type": "string",
-                        "const": "hr"
-                      },
-                      "membershipId": {
-                        "type": "string",
-                        "format": "uuid",
-                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                      }
-                    },
-                    "required": [
-                      "kind"
-                    ]
-                  }
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "4XX": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/communication/unread": {
-      "get": {
-        "tags": [
-          "Communication"
-        ],
-        "summary": "Unread chat messages across your conversations (menu badge)",
-        "description": "Requires permission `helpdesk:use`.\n\nRequires plan feature `helpdesk`.",
-        "operationId": "Communication_unread",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "4XX": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/communication/conversations/{id}": {
-      "get": {
-        "tags": [
-          "Communication"
-        ],
-        "summary": "One conversation and its latest messages, oldest first; page back with `before`",
-        "description": "Requires permission `helpdesk:use`.\n\nRequires plan feature `helpdesk`.",
-        "operationId": "Communication_conversation",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "before",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "format": "date-time",
-              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "default": 50,
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 100
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "4XX": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "Communication"
-        ],
-        "summary": "Rename a group or department conversation, or add and remove group members (its owner)",
-        "description": "Requires permission `helpdesk:use`.\n\nRequires plan feature `helpdesk`.",
-        "operationId": "Communication_manage",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$schema": "https://json-schema.org/draft/2020-12/schema",
-                "type": "object",
-                "properties": {
-                  "title": {
-                    "type": "string",
-                    "minLength": 2,
-                    "maxLength": 80
-                  },
-                  "add": {
-                    "maxItems": 200,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "format": "uuid",
-                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                    }
-                  },
-                  "remove": {
-                    "maxItems": 200,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "format": "uuid",
-                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "4XX": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/communication/conversations/{id}/messages": {
-      "post": {
-        "tags": [
-          "Communication"
-        ],
-        "summary": "Send a message (text and up to 5 uploaded files); a repeated clientId returns the first message",
-        "description": "Requires permission `helpdesk:use`.\n\nRequires plan feature `helpdesk`.",
-        "operationId": "Communication_send",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$schema": "https://json-schema.org/draft/2020-12/schema",
-                "type": "object",
-                "properties": {
-                  "body": {
-                    "default": "",
-                    "type": "string",
-                    "maxLength": 4000
-                  },
-                  "fileIds": {
-                    "default": [],
-                    "maxItems": 5,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "format": "uuid",
-                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                    }
-                  },
-                  "clientId": {
-                    "type": "string",
-                    "maxLength": 64
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "4XX": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/communication/conversations/{id}/messages/{messageId}": {
-      "delete": {
-        "tags": [
-          "Communication"
-        ],
-        "summary": "Delete your own message",
-        "description": "Requires permission `helpdesk:use`.\n\nRequires plan feature `helpdesk`.",
-        "operationId": "Communication_deleteMessage",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "messageId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "4XX": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "patch": {
-        "tags": [
-          "Communication"
-        ],
-        "summary": "Edit your own message (for 15 minutes after sending); it shows as Edited",
-        "description": "Requires permission `helpdesk:use`.\n\nRequires plan feature `helpdesk`.",
-        "operationId": "Communication_editMessage",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "messageId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$schema": "https://json-schema.org/draft/2020-12/schema",
-                "type": "object",
-                "properties": {
-                  "body": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 4000
-                  }
-                },
-                "required": [
-                  "body"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "4XX": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/communication/conversations/{id}/messages/{messageId}/restore": {
-      "post": {
-        "tags": [
-          "Communication"
-        ],
-        "summary": "Undo deleting a message (for 30 seconds, by the person who deleted it)",
-        "description": "Requires permission `helpdesk:use`.\n\nRequires plan feature `helpdesk`.",
-        "operationId": "Communication_restoreMessage",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "messageId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "4XX": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/communication/conversations/{id}/messages/{messageId}/reactions": {
-      "put": {
-        "tags": [
-          "Communication"
-        ],
-        "summary": "Add your emoji reaction to a message, or take it away when you already reacted with it",
-        "description": "Requires permission `helpdesk:use`.\n\nRequires plan feature `helpdesk`.",
-        "operationId": "Communication_react",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "messageId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$schema": "https://json-schema.org/draft/2020-12/schema",
-                "type": "object",
-                "properties": {
-                  "emoji": {
-                    "type": "string",
-                    "enum": [
-                      "👍",
-                      "❤️",
-                      "😂",
-                      "😮",
-                      "😢",
-                      "🙏"
-                    ]
-                  }
-                },
-                "required": [
-                  "emoji"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "4XX": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/communication/conversations/{id}/read": {
-      "post": {
-        "tags": [
-          "Communication"
-        ],
-        "summary": "Mark the conversation read up to now (clears its notification; others see Read)",
-        "description": "Requires permission `helpdesk:use`.\n\nRequires plan feature `helpdesk`.",
-        "operationId": "Communication_read",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "4XX": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/communication/delivered": {
-      "post": {
-        "tags": [
-          "Communication"
-        ],
-        "summary": "Your app received new messages (senders see Delivered)",
-        "description": "Requires permission `helpdesk:use`.\n\nRequires plan feature `helpdesk`.",
-        "operationId": "Communication_delivered",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "4XX": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/communication/conversations/{id}/leave": {
-      "post": {
-        "tags": [
-          "Communication"
-        ],
-        "summary": "Leave a group",
-        "description": "Requires permission `helpdesk:use`.\n\nRequires plan feature `helpdesk`.",
-        "operationId": "Communication_leave",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "4XX": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/communication/conversations/{id}/mute": {
-      "put": {
-        "tags": [
-          "Communication"
-        ],
-        "summary": "Mute or unmute a conversation for you",
-        "description": "Requires permission `helpdesk:use`.\n\nRequires plan feature `helpdesk`.",
-        "operationId": "Communication_mute",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$schema": "https://json-schema.org/draft/2020-12/schema",
-                "type": "object",
-                "properties": {
-                  "muted": {
-                    "type": "boolean"
-                  }
-                },
-                "required": [
-                  "muted"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "4XX": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/communication/search": {
-      "get": {
-        "tags": [
-          "Communication"
-        ],
-        "summary": "Search messages in your conversations",
-        "description": "Requires permission `helpdesk:use`.\n\nRequires plan feature `helpdesk`.",
-        "operationId": "Communication_search",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "q",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 2,
-              "maxLength": 100
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "4XX": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/communication/people": {
       "get": {
         "tags": [
           "Communication"
         ],
-        "summary": "People you can message, with department and designation",
+        "summary": "People who can be chosen for an audience, with level, department and designation",
         "description": "Requires permission `helpdesk:use`.\n\nRequires plan feature `helpdesk`.",
         "operationId": "Communication_people",
         "security": [
@@ -92174,833 +91305,12 @@
         }
       }
     },
-    "/api/v1/communication/files": {
-      "post": {
-        "tags": [
-          "Communication"
-        ],
-        "summary": "Upload a file to attach to a message, email or announcement (multipart/form-data: file). Up to 10 MB.",
-        "description": "Requires permission `helpdesk:use`.\n\nRequires plan feature `helpdesk`.",
-        "operationId": "Communication_upload",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "4XX": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/communication/files/{id}/link": {
-      "post": {
-        "tags": [
-          "Communication"
-        ],
-        "summary": "A 5-minute download link for a file you can see (audited)",
-        "description": "Requires permission `helpdesk:use`.\n\nRequires plan feature `helpdesk`.",
-        "operationId": "Communication_link",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "4XX": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/communication/emails": {
-      "get": {
-        "tags": [
-          "Communication"
-        ],
-        "summary": "HR emails: drafts and sent, with delivery counts",
-        "description": "Requires permission `helpdesk:manage`.\n\nRequires plan feature `helpdesk`.",
-        "operationId": "Communication_emailList",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "status",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "draft",
-                "sending",
-                "sent",
-                "partly_failed",
-                "failed"
-              ]
-            }
-          },
-          {
-            "name": "q",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "maxLength": 100
-            }
-          },
-          {
-            "name": "employeeId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-            }
-          },
-          {
-            "name": "before",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "format": "date-time",
-              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "default": 30,
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 100
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "4XX": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Communication"
-        ],
-        "summary": "Save a new draft",
-        "description": "Requires permission `helpdesk:manage`.\n\nRequires plan feature `helpdesk`.",
-        "operationId": "Communication_createDraft",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$schema": "https://json-schema.org/draft/2020-12/schema",
-                "type": "object",
-                "properties": {
-                  "subject": {
-                    "default": "",
-                    "type": "string",
-                    "maxLength": 200
-                  },
-                  "html": {
-                    "default": "",
-                    "type": "string",
-                    "maxLength": 100000
-                  },
-                  "audience": {
-                    "default": {
-                      "all": false,
-                      "membershipIds": [],
-                      "departmentIds": [],
-                      "designationIds": [],
-                      "groupIds": []
-                    },
-                    "type": "object",
-                    "properties": {
-                      "all": {
-                        "default": false,
-                        "type": "boolean"
-                      },
-                      "membershipIds": {
-                        "default": [],
-                        "maxItems": 1000,
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                        }
-                      },
-                      "departmentIds": {
-                        "default": [],
-                        "maxItems": 100,
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                        }
-                      },
-                      "designationIds": {
-                        "default": [],
-                        "maxItems": 100,
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                        }
-                      },
-                      "groupIds": {
-                        "default": [],
-                        "maxItems": 50,
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                        }
-                      }
-                    }
-                  },
-                  "cc": {
-                    "default": [],
-                    "maxItems": 20,
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
-                  },
-                  "bcc": {
-                    "default": [],
-                    "maxItems": 20,
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
-                  },
-                  "fileIds": {
-                    "default": [],
-                    "maxItems": 10,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "format": "uuid",
-                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "4XX": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/communication/emails/inbox": {
-      "get": {
-        "tags": [
-          "Communication"
-        ],
-        "summary": "Emails from HR that you were sent",
-        "description": "Requires permission `helpdesk:use`.\n\nRequires plan feature `helpdesk`.",
-        "operationId": "Communication_inbox",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "4XX": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/communication/emails/{id}": {
-      "get": {
-        "tags": [
-          "Communication"
-        ],
-        "summary": "One email with every recipient and their delivery status",
-        "description": "Requires permission `helpdesk:manage`.\n\nRequires plan feature `helpdesk`.",
-        "operationId": "Communication_email",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "4XX": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "Communication"
-        ],
-        "summary": "Change a draft",
-        "description": "Requires permission `helpdesk:manage`.\n\nRequires plan feature `helpdesk`.",
-        "operationId": "Communication_updateDraft",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$schema": "https://json-schema.org/draft/2020-12/schema",
-                "type": "object",
-                "properties": {
-                  "subject": {
-                    "default": "",
-                    "type": "string",
-                    "maxLength": 200
-                  },
-                  "html": {
-                    "default": "",
-                    "type": "string",
-                    "maxLength": 100000
-                  },
-                  "audience": {
-                    "default": {
-                      "all": false,
-                      "membershipIds": [],
-                      "departmentIds": [],
-                      "designationIds": [],
-                      "groupIds": []
-                    },
-                    "type": "object",
-                    "properties": {
-                      "all": {
-                        "default": false,
-                        "type": "boolean"
-                      },
-                      "membershipIds": {
-                        "default": [],
-                        "maxItems": 1000,
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                        }
-                      },
-                      "departmentIds": {
-                        "default": [],
-                        "maxItems": 100,
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                        }
-                      },
-                      "designationIds": {
-                        "default": [],
-                        "maxItems": 100,
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                        }
-                      },
-                      "groupIds": {
-                        "default": [],
-                        "maxItems": 50,
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                        }
-                      }
-                    }
-                  },
-                  "cc": {
-                    "default": [],
-                    "maxItems": 20,
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
-                  },
-                  "bcc": {
-                    "default": [],
-                    "maxItems": 20,
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
-                  },
-                  "fileIds": {
-                    "default": [],
-                    "maxItems": 10,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "format": "uuid",
-                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "4XX": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "Communication"
-        ],
-        "summary": "Delete a draft (sent emails are kept)",
-        "description": "Requires permission `helpdesk:manage`.\n\nRequires plan feature `helpdesk`.",
-        "operationId": "Communication_deleteDraft",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "4XX": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/communication/emails/send": {
-      "post": {
-        "tags": [
-          "Communication"
-        ],
-        "summary": "Send a new email straight away",
-        "description": "Requires permission `helpdesk:manage`.\n\nRequires plan feature `helpdesk`.",
-        "operationId": "Communication_sendNew",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$schema": "https://json-schema.org/draft/2020-12/schema",
-                "type": "object",
-                "properties": {
-                  "subject": {
-                    "default": "",
-                    "type": "string",
-                    "maxLength": 200
-                  },
-                  "html": {
-                    "default": "",
-                    "type": "string",
-                    "maxLength": 100000
-                  },
-                  "audience": {
-                    "default": {
-                      "all": false,
-                      "membershipIds": [],
-                      "departmentIds": [],
-                      "designationIds": [],
-                      "groupIds": []
-                    },
-                    "type": "object",
-                    "properties": {
-                      "all": {
-                        "default": false,
-                        "type": "boolean"
-                      },
-                      "membershipIds": {
-                        "default": [],
-                        "maxItems": 1000,
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                        }
-                      },
-                      "departmentIds": {
-                        "default": [],
-                        "maxItems": 100,
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                        }
-                      },
-                      "designationIds": {
-                        "default": [],
-                        "maxItems": 100,
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                        }
-                      },
-                      "groupIds": {
-                        "default": [],
-                        "maxItems": 50,
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                        }
-                      }
-                    }
-                  },
-                  "cc": {
-                    "default": [],
-                    "maxItems": 20,
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
-                  },
-                  "bcc": {
-                    "default": [],
-                    "maxItems": 20,
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
-                  },
-                  "fileIds": {
-                    "default": [],
-                    "maxItems": 10,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "format": "uuid",
-                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "4XX": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/communication/emails/{id}/send": {
-      "post": {
-        "tags": [
-          "Communication"
-        ],
-        "summary": "Send a draft, with the content given",
-        "description": "Requires permission `helpdesk:manage`.\n\nRequires plan feature `helpdesk`.",
-        "operationId": "Communication_sendDraft",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$schema": "https://json-schema.org/draft/2020-12/schema",
-                "type": "object",
-                "properties": {
-                  "subject": {
-                    "default": "",
-                    "type": "string",
-                    "maxLength": 200
-                  },
-                  "html": {
-                    "default": "",
-                    "type": "string",
-                    "maxLength": 100000
-                  },
-                  "audience": {
-                    "default": {
-                      "all": false,
-                      "membershipIds": [],
-                      "departmentIds": [],
-                      "designationIds": [],
-                      "groupIds": []
-                    },
-                    "type": "object",
-                    "properties": {
-                      "all": {
-                        "default": false,
-                        "type": "boolean"
-                      },
-                      "membershipIds": {
-                        "default": [],
-                        "maxItems": 1000,
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                        }
-                      },
-                      "departmentIds": {
-                        "default": [],
-                        "maxItems": 100,
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                        }
-                      },
-                      "designationIds": {
-                        "default": [],
-                        "maxItems": 100,
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                        }
-                      },
-                      "groupIds": {
-                        "default": [],
-                        "maxItems": 50,
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                        }
-                      }
-                    }
-                  },
-                  "cc": {
-                    "default": [],
-                    "maxItems": 20,
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
-                  },
-                  "bcc": {
-                    "default": [],
-                    "maxItems": 20,
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
-                  },
-                  "fileIds": {
-                    "default": [],
-                    "maxItems": 10,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "format": "uuid",
-                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "4XX": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/communication/groups": {
       "get": {
         "tags": [
           "Communication"
         ],
-        "summary": "HR groups of people (an audience for emails and announcements)",
+        "summary": "HR groups of people (an audience for announcements)",
         "description": "Requires permission `helpdesk:manage`.\n\nRequires plan feature `helpdesk`.",
         "operationId": "Communication_groups",
         "security": [
@@ -93205,46 +91515,6 @@
         }
       }
     },
-    "/api/v1/communication/groups/{id}/chat": {
-      "post": {
-        "tags": [
-          "Communication"
-        ],
-        "summary": "Open the group's chat (made with the group's members the first time)",
-        "description": "Requires permission `helpdesk:manage`.\n\nRequires plan feature `helpdesk`.",
-        "operationId": "Communication_groupChat",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "4XX": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/communication/audience/preview": {
       "post": {
         "tags": [
@@ -93315,76 +91585,6 @@
             }
           }
         },
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "4XX": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/communication/dashboard": {
-      "get": {
-        "tags": [
-          "Communication"
-        ],
-        "summary": "Communication dashboard: email delivery, chat activity, conversations waiting for HR, open help requests",
-        "description": "Requires permission `helpdesk:manage`.\n\nRequires plan feature `helpdesk`.",
-        "operationId": "Communication_dashboard",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "4XX": {
-            "description": "Error envelope",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/communication/employees/{employeeId}": {
-      "get": {
-        "tags": [
-          "Communication"
-        ],
-        "summary": "One employee’s communication record: emails, HR conversation, help requests",
-        "description": "Requires permission `helpdesk:manage`.\n\nRequires plan feature `helpdesk`.",
-        "operationId": "Communication_employee",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "employeeId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "description": "Success"
@@ -97799,7 +95999,7 @@
         "tags": [
           "CommFiles"
         ],
-        "summary": "Download a communication file through a signed link",
+        "summary": "Download a file through a signed link",
         "operationId": "CommFiles_file",
         "security": [],
         "parameters": [
@@ -109674,6 +107874,882 @@
             }
           }
         },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sam-connect/status": {
+      "get": {
+        "tags": [
+          "SamConnect"
+        ],
+        "summary": "Whether SampConnect is on for this company and ready for me, and its address",
+        "operationId": "SamConnect_status",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sam-connect/launch": {
+      "post": {
+        "tags": [
+          "SamConnect"
+        ],
+        "summary": "A one-minute, one-use address that opens SampConnect signed in as me (embed: inside SampCrew; tab: its own tab)",
+        "operationId": "SamConnect_launch",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "view": {
+                    "default": "embed",
+                    "type": "string",
+                    "enum": [
+                      "embed",
+                      "tab"
+                    ]
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "workplace",
+                      "full"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sam-connect/activity": {
+      "get": {
+        "tags": [
+          "SamConnect"
+        ],
+        "summary": "My SampConnect workplace notices: unread messages, ringing calls and meetings from colleagues only (checked against SampCrew), after the company rules and my choices. Nothing is stored.",
+        "operationId": "SamConnect_activity",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sam-connect/my-notices": {
+      "get": {
+        "tags": [
+          "SamConnect"
+        ],
+        "summary": "Which SampConnect notices SampCrew shows me (company rules and my choices)",
+        "operationId": "SamConnect_myNotices",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "SamConnect"
+        ],
+        "summary": "Change my SampConnect notices in SampCrew (only where the company leaves the choice to me)",
+        "operationId": "SamConnect_saveMyNotices",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "prefs": {
+                    "type": "object",
+                    "properties": {
+                      "direct": {
+                        "type": "boolean"
+                      },
+                      "group": {
+                        "type": "boolean"
+                      },
+                      "manager": {
+                        "type": "boolean"
+                      },
+                      "hr": {
+                        "type": "boolean"
+                      },
+                      "super": {
+                        "type": "boolean"
+                      },
+                      "voice_call": {
+                        "type": "boolean"
+                      },
+                      "video_call": {
+                        "type": "boolean"
+                      },
+                      "meetings": {
+                        "type": "boolean"
+                      },
+                      "desktop": {
+                        "type": "boolean"
+                      },
+                      "sound": {
+                        "type": "boolean"
+                      },
+                      "preview": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "prefs"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sam-connect/company/settings": {
+      "get": {
+        "tags": [
+          "SamConnect"
+        ],
+        "summary": "SampConnect workplace switches (within what Console allows) and notice rules for this company",
+        "description": "Requires permission `integrations:manage`.",
+        "operationId": "SamConnect_settings",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "SamConnect"
+        ],
+        "summary": "Save the SampConnect workplace switches and notice rules (anything Console does not allow stays off)",
+        "description": "Requires permission `integrations:manage`.",
+        "operationId": "SamConnect_saveSettings",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "company": {
+                    "type": "object",
+                    "properties": {
+                      "chat": {
+                        "type": "boolean"
+                      },
+                      "voiceCalls": {
+                        "type": "boolean"
+                      },
+                      "videoCalls": {
+                        "type": "boolean"
+                      },
+                      "meetings": {
+                        "type": "boolean"
+                      },
+                      "fullApp": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "chat",
+                      "voiceCalls",
+                      "videoCalls",
+                      "meetings",
+                      "fullApp"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "levels": {
+                    "type": "object",
+                    "properties": {
+                      "hr": {
+                        "type": "object",
+                        "properties": {
+                          "chat": {
+                            "type": "boolean"
+                          },
+                          "voiceCalls": {
+                            "type": "boolean"
+                          },
+                          "videoCalls": {
+                            "type": "boolean"
+                          },
+                          "meetings": {
+                            "type": "boolean"
+                          },
+                          "fullApp": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "chat",
+                          "voiceCalls",
+                          "videoCalls",
+                          "meetings",
+                          "fullApp"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "employee": {
+                        "type": "object",
+                        "properties": {
+                          "chat": {
+                            "type": "boolean"
+                          },
+                          "voiceCalls": {
+                            "type": "boolean"
+                          },
+                          "videoCalls": {
+                            "type": "boolean"
+                          },
+                          "meetings": {
+                            "type": "boolean"
+                          },
+                          "fullApp": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "chat",
+                          "voiceCalls",
+                          "videoCalls",
+                          "meetings",
+                          "fullApp"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "hr",
+                      "employee"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "notify": {
+                    "type": "object",
+                    "properties": {
+                      "direct": {
+                        "type": "string",
+                        "enum": [
+                          "choice",
+                          "always",
+                          "off"
+                        ]
+                      },
+                      "group": {
+                        "type": "string",
+                        "enum": [
+                          "choice",
+                          "always",
+                          "off"
+                        ]
+                      },
+                      "manager": {
+                        "type": "string",
+                        "enum": [
+                          "choice",
+                          "always",
+                          "off"
+                        ]
+                      },
+                      "hr": {
+                        "type": "string",
+                        "enum": [
+                          "choice",
+                          "always",
+                          "off"
+                        ]
+                      },
+                      "super": {
+                        "type": "string",
+                        "enum": [
+                          "choice",
+                          "always",
+                          "off"
+                        ]
+                      },
+                      "voice_call": {
+                        "type": "string",
+                        "enum": [
+                          "choice",
+                          "always",
+                          "off"
+                        ]
+                      },
+                      "video_call": {
+                        "type": "string",
+                        "enum": [
+                          "choice",
+                          "always",
+                          "off"
+                        ]
+                      },
+                      "meetings": {
+                        "type": "string",
+                        "enum": [
+                          "choice",
+                          "always",
+                          "off"
+                        ]
+                      },
+                      "desktop": {
+                        "type": "string",
+                        "enum": [
+                          "choice",
+                          "always",
+                          "off"
+                        ]
+                      },
+                      "sound": {
+                        "type": "string",
+                        "enum": [
+                          "choice",
+                          "always",
+                          "off"
+                        ]
+                      },
+                      "preview": {
+                        "type": "string",
+                        "enum": [
+                          "choice",
+                          "always",
+                          "off"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "direct",
+                      "group",
+                      "manager",
+                      "hr",
+                      "super",
+                      "voice_call",
+                      "video_call",
+                      "meetings",
+                      "desktop",
+                      "sound",
+                      "preview"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "company",
+                  "levels",
+                  "notify"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sam-connect/company": {
+      "get": {
+        "tags": [
+          "SamConnect"
+        ],
+        "summary": "This company's SampConnect organization and accounts: counts, status and the last error",
+        "description": "Requires permission `integrations:manage`.",
+        "operationId": "SamConnect_company",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sam-connect/company/people": {
+      "get": {
+        "tags": [
+          "SamConnect"
+        ],
+        "summary": "Every login of this company and where its SampConnect account stands",
+        "description": "Requires permission `integrations:manage`.",
+        "operationId": "SamConnect_people",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sam-connect/company/sync": {
+      "post": {
+        "tags": [
+          "SamConnect"
+        ],
+        "summary": "Sync this company with SampConnect now (failed accounts are tried again)",
+        "description": "Requires permission `integrations:manage`.",
+        "operationId": "SamConnect_sync",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/sam-connect/origin": {
+      "get": {
+        "tags": [
+          "PublicSamConnect"
+        ],
+        "summary": "SampConnect's address when it is switched on, else null",
+        "operationId": "PublicSamConnect_origin",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/sam-connect": {
+      "get": {
+        "tags": [
+          "Platform: SamConnect"
+        ],
+        "summary": "Health, totals per level, every company's sync status and the latest history",
+        "description": "SAMPLEDGE platform realm (console token, MFA required).",
+        "operationId": "PlatformSamConnect_overview",
+        "security": [
+          {
+            "platformBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/sam-connect/events": {
+      "get": {
+        "tags": [
+          "Platform: SamConnect"
+        ],
+        "summary": "Provisioning history (newest first), optionally one company or failures only",
+        "description": "SAMPLEDGE platform realm (console token, MFA required).",
+        "operationId": "PlatformSamConnect_events",
+        "security": [
+          {
+            "platformBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/sam-connect/companies/{id}/people": {
+      "get": {
+        "tags": [
+          "Platform: SamConnect"
+        ],
+        "summary": "One company's logins and where each SampConnect account stands",
+        "description": "SAMPLEDGE platform realm (console token, MFA required).",
+        "operationId": "PlatformSamConnect_people",
+        "security": [
+          {
+            "platformBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/sam-connect/companies/{id}/sync": {
+      "post": {
+        "tags": [
+          "Platform: SamConnect"
+        ],
+        "summary": "Sync one company now",
+        "description": "SAMPLEDGE platform realm (console token, MFA required).",
+        "operationId": "PlatformSamConnect_sync",
+        "security": [
+          {
+            "platformBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/sam-connect/companies/{id}": {
+      "put": {
+        "tags": [
+          "Platform: SamConnect"
+        ],
+        "summary": "Switch SampConnect off for one company (accounts deactivated, never deleted) or on again, and choose what its people may use",
+        "description": "SAMPLEDGE platform realm (console token, MFA required).",
+        "operationId": "PlatformSamConnect_set",
+        "security": [
+          {
+            "platformBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "disabled": {
+                    "type": "boolean"
+                  },
+                  "allowed": {
+                    "type": "object",
+                    "properties": {
+                      "chat": {
+                        "type": "boolean"
+                      },
+                      "voiceCalls": {
+                        "type": "boolean"
+                      },
+                      "videoCalls": {
+                        "type": "boolean"
+                      },
+                      "meetings": {
+                        "type": "boolean"
+                      },
+                      "fullApp": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "chat",
+                      "voiceCalls",
+                      "videoCalls",
+                      "meetings",
+                      "fullApp"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/sam-connect/sync": {
+      "post": {
+        "tags": [
+          "Platform: SamConnect"
+        ],
+        "summary": "Compare every company with SampConnect now",
+        "description": "SAMPLEDGE platform realm (console token, MFA required).",
+        "operationId": "PlatformSamConnect_syncAll",
+        "security": [
+          {
+            "platformBearer": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success"

@@ -59,37 +59,6 @@ export class CommFilesService {
     }
   }
 
-  /** A 5-minute download link, after checking the caller may see something the file is attached to. */
-  link(id: string) {
-    return this.db.tenant(async (tx) => {
-      const s = await this.authz.subject(tx);
-      const f = await tx.collection('comm_files').findOne({ id });
-      // An erased person's shared files are gone (privacy erasure).
-      if (!f || f.name === '[erased]') throw Errors.notFound('File');
-      let allowed = f.uploaded_by_membership_id === s.membershipId;
-      const hr = hasPermission(s, 'helpdesk:manage').allowed;
-      if (!allowed) {
-        const convIds = await tx.collection('chat_messages').distinct<string>('conversation_id', { file_ids: id, deleted_at: null });
-        if (convIds.length) {
-          const member = await tx.collection('chat_members').exists({ conversation_id: { $in: convIds }, membership_id: s.membershipId, left_at: null });
-          const hrConv = await tx.collection('chat_conversations').exists({ id: { $in: convIds }, kind: 'hr', ...(hr ? {} : { employee_membership_id: s.membershipId }) });
-          allowed = member || hrConv;
-        }
-      }
-      if (!allowed) {
-        const emails = await tx.collection('comm_emails').distinct<string>('id', { file_ids: id, status: { $ne: 'draft' } });
-        if (emails.length) allowed = hr || (await tx.collection('comm_email_recipients').exists({ email_id: { $in: emails }, membership_id: s.membershipId }));
-      }
-      if (!allowed) {
-        // People reading an announcement download its files through /announcements/files/:id/link (audience checked there).
-        allowed = hasPermission(s, 'announcements:manage').allowed && (await tx.collection('announcements').exists({ file_ids: id }));
-      }
-      if (!allowed) throw Errors.notFound('File');
-      await this.audit.record(tx, { action: 'comm_file.downloaded', resourceType: 'comm_file', resourceId: id });
-      return this.storage.sign(id, 300, 'comm');
-    });
-  }
-
   async open(id: string, exp: number, sig: string) {
     if (!this.storage.verify(id, exp, sig, 'comm')) throw Errors.notFound('File');
     const f = await this.db.platform((tx) => tx.collection<{ storage_key: string; name: string; type: string }>('comm_files').findOne({ id }));

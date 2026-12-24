@@ -4,7 +4,7 @@ import Link from '@/components/app-link';
 import { redirect } from 'next/navigation';
 import { load } from '@/lib/api';
 import type { LegalEntity, Location } from '@/lib/types';
-import { loadAudienceOptions } from '../../../../communication/audience-options';
+import { loadAudienceOptions } from '../../../audience/audience-options';
 import type { Announcement } from '../../../../helpdesk/types';
 import { AnnouncementComposer, type ComposerTemplate } from '../../composer';
 

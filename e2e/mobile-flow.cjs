@@ -131,7 +131,7 @@ async function signIn(p, email, { code } = {}) {
 
 /**
  * Opens a module from the bottom bar, or from More when the Super Workspace placed it there (the default bar holds
- * Attendance, Chat and Documents; Leave and Ask HR are in More).
+ * Attendance, SampConnect and Documents; Leave and Ask HR are in More).
  */
 const tab = async (p, name, moreName = name) => {
   const named = (n) => new RegExp(`^\\W*${n}$`);

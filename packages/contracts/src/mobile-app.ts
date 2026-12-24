@@ -117,23 +117,10 @@ export const MOBILE_MODULES = [
     ],
   },
   {
-    key: 'chat', tabbable: true, name: 'Chat', icon: 'chatbubbles', route: '/chat', entitlement: 'helpdesk.communication', permissionsAny: ['helpdesk:use'], defaultPlacement: 'tab',
-    description: 'One-to-one and group conversations with colleagues, with unread counts, read receipts and files.',
-    features: [
-      { key: 'direct', name: 'One-to-one messages', description: 'Message a colleague the person is allowed to reach.' },
-      { key: 'groups', name: 'Group conversations', description: 'Group and department conversations the person belongs to.' },
-      { key: 'attachments', name: 'Files and photos', description: 'Send and open files in conversations.' },
-      { key: 'search', name: 'Message search', description: 'Search the person’s own conversations.' },
-    ],
-  },
-  {
-    key: 'email', tabbable: true, name: 'Email', icon: 'mail', route: '/email', entitlement: 'helpdesk.communication', permissionsAny: ['helpdesk:use'], defaultPlacement: 'more',
-    description: 'Work email sent through SampCrew: the inbox for everyone, and sent, drafts and compose for HR.',
-    features: [
-      { key: 'inbox', name: 'Inbox', description: 'Emails from HR the person was sent.' },
-      { key: 'compose', name: 'Compose and send', description: 'Write to employees, with CC, BCC and attachments (people who may email employees).', levels: ADMINS, permissionsAny: ['helpdesk:manage'] },
-      { key: 'sent', name: 'Sent and drafts', description: 'Emails already sent with delivery status, and saved drafts.', levels: ADMINS, permissionsAny: ['helpdesk:manage'] },
-    ],
+    // 23 December 2026: SampCrew's own Chat and HR Email were removed; all communication is in SampConnect.
+    key: 'sam_connect', tabbable: true, name: 'SampConnect', icon: 'chatbubbles', route: '/sam-connect', entitlement: null, defaultPlacement: 'tab',
+    description: 'Opens SampConnect, where all chat, calls and messages happen, already signed in.',
+    features: [{ key: 'open', name: 'Open SampConnect', description: 'Open the SampConnect app signed in with the person’s SampCrew account.' }],
   },
   {
     key: 'documents', tabbable: true, name: 'Documents', icon: 'document-text', route: '/documents', entitlement: 'documents', permissionsAny: ['documents:read'], defaultPlacement: 'tab',
@@ -245,8 +232,7 @@ export const MOBILE_QUICK_ACTIONS = [
   { key: 'leave.apply', name: 'Apply leave', icon: 'airplane', feature: 'leave.apply', route: '/leave/new' },
   { key: 'attendance.history', name: 'My attendance', icon: 'calendar', feature: 'attendance.history', route: '/attendance/history' },
   { key: 'leave.balance', name: 'Leave balance', icon: 'pie-chart', feature: 'leave.balance', route: '/leave' },
-  { key: 'chat.open', name: 'Chat', icon: 'chatbubbles', feature: 'chat.direct', route: '/chat' },
-  { key: 'email.open', name: 'Email', icon: 'mail', feature: 'email.inbox', route: '/email' },
+  { key: 'sam_connect.open', name: 'SampConnect', icon: 'chatbubbles', feature: 'sam_connect.open', route: '/sam-connect' },
   { key: 'learning.open', name: 'Learning', icon: 'school', feature: 'learning.assigned', route: '/learning' },
   { key: 'documents.open', name: 'Documents', icon: 'document-text', feature: 'documents.mine', route: '/documents' },
   { key: 'approvals.open', name: 'Approvals', icon: 'checkmark-done', feature: 'approvals.decide', route: '/approvals' },
@@ -263,7 +249,6 @@ export const MOBILE_WIDGETS = [
   { key: 'leave.balance', name: 'Leave balance', icon: 'pie-chart', feature: 'leave.balance', route: '/leave' },
   { key: 'leave.pending', name: 'Pending leave requests', icon: 'hourglass', feature: 'leave.history', route: '/leave' },
   { key: 'approvals.pending', name: 'Waiting for my decision', icon: 'checkmark-done', feature: 'approvals.decide', route: '/approvals' },
-  { key: 'chat.recent', name: 'Recent messages', icon: 'chatbubbles', feature: 'chat.direct', route: '/chat' },
   { key: 'notifications.unread', name: 'Unread notifications', icon: 'notifications', feature: 'notifications.center', route: '/notifications' },
   { key: 'learning.assigned', name: 'Assigned learning', icon: 'school', feature: 'learning.assigned', route: '/learning' },
   { key: 'announcements.latest', name: 'Announcements', icon: 'megaphone', feature: 'announcements.read', route: '/announcements' },
@@ -302,18 +287,6 @@ export const MOBILE_ROUTES: readonly MobileRoute[] = [
   { path: 'leave/types', owners: ['leave.apply', 'leave.balance'] },
   { path: 'leave/calendar', owners: ['leave.calendar', 'leave.apply'] },
   { path: 'leave', owners: ['leave'] },
-  { path: 'communication/conversations', owners: ['chat.direct', 'chat.groups'] },
-  { path: 'communication/unread', owners: ['chat'] },
-  { path: 'communication/delivered', owners: ['chat'] },
-  { path: 'communication/people', owners: ['chat.direct', 'chat.groups', 'email.compose'] },
-  { path: 'communication/search', owners: ['chat.search'] },
-  { path: 'communication/files', methods: ['POST'], owners: ['chat.attachments', 'email.compose'] },
-  { path: 'communication/files/*/link', owners: ['chat.attachments', 'email.inbox', 'email.sent'] },
-  { path: 'communication/emails/inbox', owners: ['email.inbox'] },
-  { path: 'communication/emails', methods: ['GET'], owners: ['email.sent'] },
-  { path: 'communication/emails', methods: ['POST', 'PUT', 'DELETE'], owners: ['email.compose'] },
-  { path: 'communication/groups', owners: ['email.compose'] },
-  { path: 'communication/audience', owners: ['email.compose'] },
   { path: 'employees/*/documents', methods: ['GET'], owners: ['documents.mine'] },
   { path: 'employees/*/documents', methods: ['POST'], owners: ['documents.upload'] },
   { path: 'documents/*/link', owners: ['documents.download'] },
@@ -399,7 +372,7 @@ export const mobileAppPreviewQuery = z.object({ level: z.enum(MOBILE_LEVELS), so
 
 const levels = (l?: Levels): Levels => ({ ...(l ?? ALL) });
 
-/** The configuration a company starts with: every module on for its usual levels, Attendance, Chat and Documents in the bar. */
+/** The configuration a company starts with: every module on for its usual levels, Attendance, SampConnect and Documents in the bar. */
 export function defaultMobileConfig(): MobileAppConfig {
   const modules: MobileAppConfig['modules'] = {};
   MODULES.forEach((m, i) => {
@@ -414,8 +387,8 @@ export function defaultMobileConfig(): MobileAppConfig {
   const shortcuts = (defs: readonly MobileShortcutDef[], on: readonly string[]) => defs.map((d) => ({ key: d.key, enabled: on.includes(d.key), levels: levels(d.levels) }));
   return {
     modules,
-    quickActions: shortcuts(SHORTCUTS.quickActions, ['attendance.punch', 'leave.apply', 'attendance.history', 'chat.open', 'email.open', 'documents.open', 'learning.open', 'approvals.open']),
-    widgets: shortcuts(SHORTCUTS.widgets, ['attendance.today', 'attendance.team', 'approvals.pending', 'leave.balance', 'leave.pending', 'notifications.unread', 'chat.recent', 'learning.assigned', 'announcements.latest', 'tasks.pending']),
+    quickActions: shortcuts(SHORTCUTS.quickActions, ['attendance.punch', 'leave.apply', 'attendance.history', 'sam_connect.open', 'documents.open', 'learning.open', 'approvals.open']),
+    widgets: shortcuts(SHORTCUTS.widgets, ['attendance.today', 'attendance.team', 'approvals.pending', 'leave.balance', 'leave.pending', 'notifications.unread', 'learning.assigned', 'announcements.latest', 'tasks.pending']),
     welcome: '',
   };
 }

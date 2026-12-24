@@ -12,7 +12,8 @@
 /** The only outside players a learning module may embed (see embedUrl in learning.ts). */
 export const LEARNING_EMBED_ORIGINS = ['https://www.youtube-nocookie.com', 'https://player.vimeo.com'] as const;
 
-export function contentSecurityPolicy(opts: { nonce: string; dev?: boolean; frameAncestors: "'self'" | "'none'" }): string {
+/** `frameSrc`: more addresses the page may show inside it (SampConnect's, from the API); anything not a plain origin is dropped. */
+export function contentSecurityPolicy(opts: { nonce: string; dev?: boolean; frameAncestors: "'self'" | "'none'"; frameSrc?: readonly string[] }): string {
   if (!/^[A-Za-z0-9+/=_-]{16,}$/.test(opts.nonce)) throw new Error('CSP nonce must be at least 16 base64 characters');
   return [
     "default-src 'self'",
@@ -22,7 +23,7 @@ export function contentSecurityPolicy(opts: { nonce: string; dev?: boolean; fram
     "font-src 'self' data:",
     "connect-src 'self'",
     "media-src 'self' blob: https:",
-    `frame-src 'self' ${LEARNING_EMBED_ORIGINS.join(' ')}`,
+    `frame-src 'self' ${[...LEARNING_EMBED_ORIGINS, ...(opts.frameSrc ?? []).filter((o) => /^https?:\/\/[A-Za-z0-9.:-]+$/.test(o))].join(' ')}`,
     `frame-ancestors ${opts.frameAncestors}`,
     "object-src 'none'",
     "base-uri 'self'",

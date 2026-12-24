@@ -13,7 +13,7 @@ export const WIDGET_CARD: Record<DashboardLevel, Record<string, string>> = {
   },
   hr: {
     'attendance.team': 'monitoring', 'approvals.pending': 'action_center', 'leave.balance': 'leave', 'leave.pending': 'leave', 'learning.assigned': 'learning',
-    'announcements.latest': 'communication', 'chat.recent': 'communication',
+    'announcements.latest': 'communication',
   },
 };
 

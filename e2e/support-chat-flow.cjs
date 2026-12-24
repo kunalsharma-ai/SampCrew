@@ -11,8 +11,7 @@
  *    badge, the Super Workspace's name and level, opens it and replies. The owner's message turns Read.
  * 3. The owner gets the reply without reloading, with "Console Admin" and the admin's name on it, and the notification.
  * 4. An employee (Employee Workspace) has no SampCrew Support in the menu and is refused on the page.
- * 5. The owner messages the employee in Chat: the employee sees "Super Workspace" and the company next to the name;
- *    the people picker shows level, workspace and email.
+ * 5. (SampCrew Chat between people was removed on 23 December 2026: that is SampConnect now.)
  * 6. The phone-width layout of the support page and the inbox.
  * Fails on any browser error.
  */
@@ -161,34 +160,6 @@ async function run(b, adminEmail, adminPassword, stamp) {
     if (await emp.getByText(question).count()) throw new Error('Employee Workspace can read the support conversation');
     await shot(emp, '06-employee-refused');
     ok('Employee Workspace has no SampCrew Support and cannot open the conversation');
-
-    // 5. The owner messages the employee in Chat; the employee sees who wrote.
-    current = owner;
-    await owner.goto(BASE + '/communication/chat');
-    await owner.getByTestId('support-entry').waitFor();
-    await owner.getByRole('button', { name: 'New conversation' }).first().click();
-    d = owner.locator('dialog[open]');
-    await d.getByLabel('Find people').fill('operator2@demo');
-    const person = d.getByTestId('people-picker').getByRole('button').filter({ hasText: 'Neha Deshmukh' });
-    await person.getByText('Employee Workspace').waitFor();
-    await person.getByTestId('person-identity').getByText('operator2@demo.crew.local', { exact: false }).waitFor();
-    await shot(owner, '07-new-conversation-recipient-identity');
-    await person.click();
-    await owner.waitForURL(/\/communication\/chat\/[0-9a-f-]{36}$/);
-    const hello = `Hello, I wanted to discuss your attendance record (${stamp}).`;
-    await owner.getByPlaceholder(/Write a message/).fill(hello);
-    await owner.getByRole('button', { name: 'Send' }).click();
-    await owner.getByTestId('message').filter({ hasText: hello }).waitFor();
-    current = emp;
-    await emp.goto(BASE + '/communication/chat');
-    const conv = emp.getByTestId('conversation-item').filter({ hasText: 'Aarav Mehta' });
-    await conv.getByTestId('conversation-identity').getByText('Super Workspace', { exact: false }).waitFor();
-    await conv.click();
-    const msg = emp.getByTestId('message').filter({ hasText: hello });
-    await msg.getByTestId('message-sender').getByText('Super Workspace').waitFor();
-    await msg.getByTestId('message-sender').getByText('Aarav Mehta').waitFor();
-    await shot(emp, '08-employee-sees-sender-identity');
-    ok('the employee sees the sender name, Super Workspace level and company on the message and in the list');
 
     // 6. Phone width.
     const phone = current = await signIn(b, 'owner@demo.crew.local', { width: 390, height: 844 });

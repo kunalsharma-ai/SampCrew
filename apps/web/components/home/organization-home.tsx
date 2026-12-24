@@ -37,7 +37,6 @@ function WorkspaceCard({ w }: { w: WorkspaceHealth }) {
         <div><dd className={cn('text-sm font-bold tabular', w.pendingActions > 8 ? 'text-warning' : 'text-fg')}>{w.pendingActions}</dd><dt>Pending</dt></div>
         <div><dd className="text-sm font-bold tabular text-fg">{w.learningCompletion === null ? '—' : `${w.learningCompletion}%`}</dd><dt>Learning</dt></div>
       </dl>
-      <div className="text-[0.6875rem] text-fg-subtle">{w.communication} message{w.communication === 1 ? '' : 's'} in 7 days</div>
     </Link>
   );
 }
@@ -166,7 +165,7 @@ export function OrganizationHomeView({ o, trend, trendDays, actions, leave }: { 
         {leave && <LeaveOverview d={leave} />}
         <LearningOverview l={o.learning} />
         <div className="grid grid-cols-1 content-start gap-5">
-          <CommunicationCard c={o.communication} title="Communication overview" />
+          <CommunicationCard c={o.communication} title="Announcements" />
           <Card data-testid="hr-activity">
             <CardHeader title="Recent HR activity" description="Changes made across HR Workspaces." />
             {o.communication.recentHrActivity.length === 0 ? <p className="px-5 pb-5 text-[0.8125rem] text-fg-muted">Nothing recent.</p> : (

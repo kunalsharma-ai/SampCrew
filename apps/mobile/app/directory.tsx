@@ -1,8 +1,6 @@
-import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { FlatList, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useMobileApp } from '../src/lib/mobile-app';
 import { useSession } from '../src/lib/session';
 import { errorText, Field, Notice, Text, useLoad, useTheme } from '../src/ui';
 import { IconRow, ModuleGate, SkeletonCard, useDebounced } from '../src/ui/kit';
@@ -14,8 +12,6 @@ type Page = { items: Colleague[]; nextCursor: string | null; total: number };
 /** Colleagues the person may see (their own access decides whom), searchable, loaded a page at a time. */
 function Directory() {
   const { api, me } = useSession();
-  const { has } = useMobileApp();
-  const router = useRouter();
   const t = useTheme();
   const [q, setQ] = useState('');
   const [more, setMore] = useState<Colleague[]>([]);
@@ -39,16 +35,6 @@ function Directory() {
       setError(errorText(e));
     }
   }, [api, cursor, path]);
-  const chatOn = has('chat.direct');
-  const message = async (c: Colleague) => {
-    if (!c.membershipId) return;
-    try {
-      const r = await api.post<{ id: string }>('/communication/conversations', { kind: 'direct', membershipId: c.membershipId });
-      router.push(`/chat/${r.id}`);
-    } catch (e) {
-      setError(errorText(e));
-    }
-  };
   const rows = [...(first.data?.items ?? []), ...more];
 
   return (
@@ -79,7 +65,6 @@ function Directory() {
             title={c.displayName}
             tags={<PersonTags employeeId={c.id} membershipId={c.membershipId} />}
             subtitle={[c.designationName, c.departmentName, c.locationName].filter(Boolean).join(' · ') || c.employeeCode}
-            onPress={chatOn && c.membershipId && c.membershipId !== me?.membership.id ? () => void message(c) : undefined}
           />
         )}
       />

@@ -225,7 +225,6 @@ import { EngagementController, GoalsController, LearningController, ReviewsContr
 import { AnnouncementsService } from './modules/helpdesk/announcements.service';
 import { AnnouncementsController, HelpdeskController } from './modules/helpdesk/helpdesk.controller';
 import { HelpdeskService } from './modules/helpdesk/helpdesk.service';
-import { ChatService } from './modules/communication/chat.service';
 import { PlatformSupportChatController, SupportChatController } from './modules/support-chat/support-chat.controller';
 import { SupportChatService } from './modules/support-chat/support-chat.service';
 import { HelpController, PlatformHelpController, PublicHelpController } from './modules/help/help.controller';
@@ -233,7 +232,6 @@ import { HelpContentService } from './modules/help/help-content.service';
 import { HelpQueriesService } from './modules/help/help-queries.service';
 import { CommFilesController, CommunicationController } from './modules/communication/communication.controller';
 import { CommunicationService } from './modules/communication/communication.service';
-import { CommEmailService } from './modules/communication/email.service';
 import { CommFilesService } from './modules/communication/files.service';
 import { MobileAppAdminController, MobileAppController } from './modules/mobile/mobile-app.controller';
 import { MobileController } from './modules/mobile/mobile.controller';
@@ -244,6 +242,8 @@ import { AssistantService } from './modules/ai/assistant.service';
 import { AutomationController } from './modules/automation/automation.controller';
 import { IntegrationsController } from './modules/integrations/integrations.controller';
 import { IntegrationHubController, IntegrationInboundController, IntegrationUseController, PlatformIntegrationCatalogueController } from './modules/integration-hub/hub.controller';
+import { PlatformSamConnectController, PublicSamConnectController, SamConnectController } from './modules/sam-connect/sam-connect.controller';
+import { SamConnectService as SamConnectProvisioning } from './modules/sam-connect/sam-connect.service';
 import { HubAccessService } from './modules/integration-hub/hub-access.service';
 import { HubConsoleService } from './modules/integration-hub/hub-console.service';
 import { HubService } from './modules/integration-hub/hub.service';
@@ -426,6 +426,9 @@ export const CONTROLLERS = [
   IntegrationUseController,
   IntegrationInboundController,
   PlatformIntegrationCatalogueController,
+  SamConnectController,
+  PublicSamConnectController,
+  PlatformSamConnectController,
   IdentityController,
   ScimController,
   PrivacyController,
@@ -499,6 +502,7 @@ export const CONTROLLERS = [
     HubService,
     HubConsoleService,
     SampConnectService,
+    SamConnectProvisioning,
     FirstRunService,
     MailerService,
     StorageService,
@@ -614,11 +618,9 @@ export const CONTROLLERS = [
     LearningReportsService,
     EngagementService,
     HelpdeskService,
-    ChatService,
     SupportChatService,
     HelpContentService,
     HelpQueriesService,
-    CommEmailService,
     CommFilesService,
     CommunicationService,
     AnnouncementsService,

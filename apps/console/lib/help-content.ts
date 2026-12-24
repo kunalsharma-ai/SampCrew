@@ -246,6 +246,12 @@ export const CONSOLE_HELP: HelpContent = {
       how: 'Open a service, follow its setup steps, paste the keys, test and save. Keys are kept only in the database, encrypted, never in a settings file.',
       where: 'For platform admins, at setup and when a key or server changes.',
     },
+    '/sam-connect': {
+      title: 'SampConnect',
+      what: 'SampConnect is SampCrew\'s only communication. SampCrew makes each company\'s SampConnect organization and every Super, HR and Employee Workspace account. Here: whether it answers, progress, failures and history.',
+      how: 'Set it up in Platform services > SampConnect. Sync now retries a company, Switch off deactivates its accounts (never deletes them), People lists accounts. Conversations are never shown.',
+      where: 'For Console admins; changing anything needs the integrations permission.',
+    },
     '/integration-catalogue': {
       title: 'Integration catalogue',
       what: 'Everything a company may connect in its API & Integrations, which plans include what, and new connection types you define. You decide what is offered; each Super Workspace connects its own, and you never see their details.',
@@ -285,6 +291,7 @@ export const CONSOLE_HELP: HelpContent = {
   },
 
   sections: {
+    'Companies in SampConnect': { what: 'Each company\'s SampConnect organization and how many of its logins have an account, by level, with the last error.', how: 'Sync now tries again at once; a failed company is also retried on its own with growing gaps.' },
     'Email Studio for every company': { what: 'The switch for every company, the daily email limit, and whether companies may use their own branding and HTML.' },
     'What the Super Workspace may hand down': { what: 'The most a Super Workspace can give its HR and Employee Workspaces in Email Studio. It chooses within this.' },
     'Kinds of email switched off': { what: 'Kinds of email no company sends while they are ticked. Security emails still go out.' },

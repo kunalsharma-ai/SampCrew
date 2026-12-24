@@ -13,7 +13,7 @@ export default async function ManageAnnouncementsPage({ searchParams }: { search
   return (
     <>
       <PageHeader title="Manage announcements" description="Write an announcement as a full post (or start from a template), choose who it is for, then publish it now or schedule it. Publishing notifies everyone in the audience, and can email them too. Edits after publishing are saved as new versions."
-        actions={<Link className={buttonClass('secondary', 'sm')} href="/announcements/manage/templates">Templates</Link>} />
+        actions={<div className="flex flex-wrap gap-2"><Link className={buttonClass('secondary', 'sm')} href="/announcements/manage/groups">Audience groups</Link><Link className={buttonClass('secondary', 'sm')} href="/announcements/manage/templates">Templates</Link></div>} />
       <ManageAnnouncements items={items} deleted={deleted} />
     </>
   );

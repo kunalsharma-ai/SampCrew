@@ -185,7 +185,7 @@ export const RECORD_DELETE_KINDS: readonly RecordDeleteKind[] = [
   k('email-template', 'communication', 'Email template'),
   k('announcement', 'communication', 'Announcement', 'who read it'),
   k('helpdesk-article', 'communication', 'Helpdesk article'),
-  k('communication-group', 'communication', 'Communication group'),
+  k('communication-group', 'communication', 'Audience group'),
   // assets
   k('asset-category', 'assets', 'Asset category'),
   k('asset-assignment', 'assets', 'Asset assignment record'),
@@ -301,9 +301,7 @@ export const WORKSPACE_DELETE_ACTIONS: readonly DeleteAction[] = [
   d('signatures/banners/*/image', 'documents', 'Signature banner image'),
   d('signatures/agents/*', 'documents', 'Outlook signature add-in'),
   // communication
-  d('communication/conversations/*/messages/*', 'communication', 'Chat message'),
-  d('communication/emails/*', 'communication', 'Email draft'),
-  d('communication/groups/*', 'communication', 'Communication group'),
+  d('communication/groups/*', 'communication', 'Audience group'),
   p('announcements/*/archive', 'communication', 'Announcement (archive)'),
   d('announcements/*', 'communication', 'Announcement'),
   d('announcements/templates/*', 'communication', 'Announcement template'),

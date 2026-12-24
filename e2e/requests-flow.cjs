@@ -16,8 +16,8 @@
  * 4. Cross-workspace: Neha sends a request to the Super Workspace (Aarav) and an HR Workspace user (Priya); each
  *    decides on their own and sees the other's decision.
  * 5. My Day: Priya clicks My Day and sees only her own attendance, requests, leave and activity.
- * 6. Chat: Neha messages Priya from the corner chat; Priya gets a notice and opens the conversation without leaving
- *    the page she is on (online status, read ticks, minimize and maximize).
+ * 6. Chat: SampCrew's own corner chat was removed on 23 December 2026 (communication is in SampConnect): no corner
+ *    chat, no menu item, and old chat links lead home.
  * Plus the main menu and the Settings groups from the spec, and the forms at phone width. Fails on any browser error.
  */
 const path = require('node:path');
@@ -151,7 +151,7 @@ const statusOf = async (p, id) => {
     // The main menu from the spec, and the Settings groups.
     const priya = current = await signIn(b, 'hr.admin@demo.crew.local');
     const nav = priya.getByRole('navigation', { name: 'Main' });
-    for (const label of ['Dashboard', 'Attendance', 'Requests', 'Leave Management', 'My Approvals', 'Employees', 'Reports', 'SampCrew Chat', 'Settings']) {
+    for (const label of ['Dashboard', 'Attendance', 'Requests', 'Leave Management', 'My Approvals', 'Employees', 'Reports', 'Help requests', 'Settings']) {
       assert((await nav.getByText(label, { exact: true }).count()) > 0, `the main menu has no ${label}`);
     }
     assert((await nav.getByText('My Day', { exact: true }).count()) === 0, 'My Day is in the menu');
@@ -377,48 +377,16 @@ const statusOf = async (p, id) => {
     await neha.waitForURL((u) => u.pathname === '/');
     ok('the Super Workspace switched to Workspaces and back to Organization; the Employee Workspace has no My Day');
 
-    // Scenario 6: the corner chat.
+    // Scenario 6 (since 23 December 2026): SampCrew's own chat is gone; all communication is in SampConnect.
     current = neha;
     await neha.goto(BASE + '/requests');
-    await neha.getByTestId('chat-launcher').click();
-    await neha.getByTestId('chat-panel').waitFor();
-    await neha.getByTestId('chat-new').click();
-    await neha.getByLabel('Find a person').fill('HR');
-    await neha.getByTestId('chat-people').getByText('Priya Nair').first().waitFor();
-    // Priya has SampCrew open, so she shows online.
-    await neha.getByTestId('chat-person').filter({ hasText: 'Priya Nair' }).first().getByTestId('presence-online').waitFor({ timeout: 30000 });
-    await neha.getByTestId('chat-person').filter({ hasText: 'Priya Nair' }).first().click();
-    await neha.getByLabel('Write a message').fill('Hi Priya, thank you for approving my leave!');
-    await neha.getByTestId('chat-send').click();
-    await neha.getByTestId('chat-messages').getByText('thank you for approving my leave').waitFor();
-    await neha.getByTestId('chat-messages').getByTestId('delivery-sent').or(neha.getByTestId('chat-messages').getByTestId('delivery-delivered')).first().waitFor();
-    await shot(neha, 'chat-widget');
-    current = priya;
-    await priya.goto(BASE + '/leave');
-    const before = priya.url();
-    await Promise.race([priya.getByTestId('chat-unread').waitFor({ timeout: 20000 }), priya.getByTestId('chat-toast').waitFor({ timeout: 20000 })]);
-    assert((await db.collection('notifications').countDocuments({ membership_id: ids.priya, kind: { $regex: '^chat\\.' } })) >= 1, 'Priya got no chat notification');
-    await priya.getByTestId('chat-launcher').click();
-    await priya.getByTestId('chat-filter-unread').click();
-    await priya.getByTestId('chat-conversations').getByText('Neha Deshmukh').first().click();
-    await priya.getByTestId('chat-messages').getByText('thank you for approving my leave').waitFor();
-    assert(priya.url() === before, 'opening the conversation left the page');
-    await priya.getByTestId('chat-maximize').click();
-    assert((await priya.getByTestId('chat-panel').getAttribute('data-size')) === 'max', 'the chat did not maximize');
-    await shot(priya, 'chat-maximized');
-    await priya.getByLabel('Write a message').fill('You are welcome, Neha.');
-    await priya.getByTestId('chat-send').click();
-    await priya.getByTestId('chat-minimize').click();
-    await priya.getByTestId('chat-restore').waitFor();
-    await shot(priya, 'chat-minimized');
-    current = neha;
-    await neha.getByTestId('chat-messages').getByText('You are welcome, Neha.').waitFor({ timeout: 20000 });
-    await neha.getByTestId('chat-messages').getByTestId('delivery-read').first().waitFor({ timeout: 20000 });
+    assert((await neha.getByTestId('chat-launcher').count()) === 0, 'the old SampCrew chat button is still in the corner');
+    assert(!(await neha.locator('nav a[href="/communication"]').count()), 'the Communication menu is still there');
     await neha.goto(BASE + '/communication/chat');
-    assert((await neha.getByTestId('chat-launcher').count()) === 0, 'the chat button sits on the chat page');
-    ok('scenario 6: Neha messaged Priya; Priya was notified and replied from the corner without leaving the page; read ticks, online, minimize and maximize work');
+    await neha.waitForURL((u) => u.pathname === '/');
+    ok('scenario 6: the old SampCrew chat is gone (no corner chat, no menu item; old chat links lead home, where SampConnect opens when it is set up)');
 
-    // Phone width: the forms and the chat stay on screen.
+    // Phone width: the forms stay on screen.
     const phone = current = await signIn(b, 'operator2@demo.crew.local', { width: 390, height: 844 });
     for (const path of ['/requests/new', '/leave/apply', '/requests']) {
       await phone.goto(BASE + path);

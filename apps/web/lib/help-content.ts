@@ -65,7 +65,7 @@ export const WEB_HELP: HelpContent = {
       where: 'Everyone takes part; HR and internal communications run the management pages.',
     },
     Main: {
-      what: 'The pages you use every day: Dashboard, Attendance, Requests, Leave Management, My Approvals, Employees, Reports, SampCrew Chat and Settings.',
+      what: 'The pages you use every day: Dashboard, Attendance, Requests, Leave Management, My Approvals, Employees, Reports, Help requests and Settings. Chat, calls and meetings are in SampConnect, the button at the bottom right.',
       how: 'Each entry shows only when your level and permissions allow it. Entries with an arrow open their pages underneath.',
       where: 'For everyone.',
     },
@@ -222,24 +222,6 @@ export const WEB_HELP: HelpContent = {
       how: 'Approve or reject it here when it waits for you. Remarks are needed to reject, and the person sees them.',
       where: 'Open it from Approvals, a notification or the record itself.',
     },
-    '/communication': {
-      title: 'Communication',
-      what: 'The HR team\'s overview of communication: emails sent and delivered, chat activity, messages to HR waiting for a reply and recent emails.',
-      how: 'Start an email or a chat from the buttons, or open a waiting message to answer it.',
-      where: 'Communication replaces Ask HR. Help requests (Ask HR cases) are one of its tabs.',
-    },
-    '/communication/chat': {
-      title: 'Chat',
-      what: 'Your conversations: one to one, groups, departments and with the HR team. Each shows who the person is: name, level and workspace.',
-      how: 'Filter by Unread, Direct, Groups or HR. Search finds people by name, level or workspace; press Enter to search messages too.',
-      where: 'Everyone can chat. Messages to HR are read and answered by anyone in the HR team; your manager cannot see them.',
-    },
-    '/communication/chat/[id]': {
-      title: 'Conversation',
-      what: 'One conversation. Your messages show Sent, Delivered (their app has it) and Read (they opened it).',
-      how: 'Write and press Enter to send (Shift+Enter for a new line). Attach up to 5 files. Mute a busy conversation, or leave a group.',
-      where: 'Group owners can rename the group and change its members.',
-    },
     '/support': {
       title: 'SampCrew Support',
       what: 'Your company\'s private chat with the SampCrew Console Admin team: questions, technical issues, account and billing.',
@@ -252,35 +234,11 @@ export const WEB_HELP: HelpContent = {
       how: 'Write and press Enter to send (Shift+Enter for a new line). Your messages show Sent, Delivered and Read.',
       where: 'Any Super Workspace person in your company sees the same conversation; a new message reopens a resolved one.',
     },
-    '/communication/emails': {
-      title: 'Emails',
-      what: 'For HR: emails to everyone, departments, designations, groups or chosen people, with their delivery status. For everyone: emails HR sent you.',
-      how: 'Filter by status or search. Open one to see who it was delivered to, or a draft to finish it.',
-      where: 'Emails go out through the email provider set up for SampCrew.',
-    },
-    '/communication/emails/new': {
-      title: 'New email',
-      what: 'Write an email to people in the workspace. Each person gets their own copy; Cc and Bcc addresses get one copy each.',
-      how: 'Choose who it is for, write the subject and message, attach files, then save a draft or send.',
-      where: 'Sent emails appear on each person\'s communication record.',
-    },
-    '/communication/emails/[id]': {
-      title: 'Email',
-      what: 'A sent email and its delivery to each person, or a draft to finish.',
-      how: 'Delivery updates as the email provider sends each copy. Open a person to see their communication record.',
-      where: 'Sent emails cannot be changed or deleted.',
-    },
-    '/communication/groups': {
-      title: 'Groups',
+    '/announcements/manage/groups': {
+      title: 'Audience groups',
       what: 'Your own lists of people, for example night-shift leads or first aiders.',
-      how: 'Add a group and its people. Choose it as the audience of an email or an announcement.',
-      where: 'Only the HR team sees and uses groups.',
-    },
-    '/communication/people/[id]': {
-      title: 'Communication record',
-      what: 'Everything HR sent or discussed with one person: emails with their delivery, the conversation with HR and help requests.',
-      how: 'Email or message the person from here.',
-      where: 'Open it from an email\'s delivery list.',
+      how: 'Add a group and its people. Choose it as the audience of an announcement.',
+      where: 'Only the HR team sees and uses groups. Chat with people happens in SampConnect.',
     },
     '/notifications': {
       title: 'Notification Center',
@@ -1194,6 +1152,12 @@ export const WEB_HELP: HelpContent = {
       how: 'Browse the catalogue, press Connect and follow the three steps. Details are tested before anything is saved and keys are encrypted. Then choose which HR Workspaces and whether Employee Workspace may use it.',
       where: 'For the Super Workspace only, with two-step verification.',
     },
+    '/settings/integrations/sam-connect': {
+      title: 'SampConnect',
+      what: 'Your company’s chat, calls and meetings. One SampConnect account, two views: the SampConnect button opens the workplace view (colleagues only); Open full SampConnect opens the whole app.',
+      how: 'Choose what the whole company, HR Workspace and Employee Workspace may use (within what SAMPLEDGE allows), and which SampConnect notices show in SampCrew: each person decides, always on, or off. You never see anyone’s messages here.',
+      where: 'For the Super Workspace. Each person picks their own notices in Notification settings.',
+    },
     '/settings/integrations/connections/[id]': {
       title: 'Integration connection',
       what: 'One connection: its last test, details (secrets show their last characters only), sharing, usage and every call it made.',
@@ -1822,7 +1786,7 @@ export const WEB_HELP: HelpContent = {
     'Messages to HR waiting for a reply': { what: 'Conversations where an employee wrote to HR last. Anyone in the HR team can answer.' },
     'Recent emails': { what: 'The latest emails HR sent, with how many copies were delivered.' },
     Message: { what: 'The email as people received it, with its attachments.' },
-    Delivery: { what: 'Each copy of the email and whether the email provider sent it.', how: '"Not sent" means email delivery is not set up for SampCrew; people can still read it in Communication.' },
+    Delivery: { what: 'Each copy of the email and whether the email provider sent it.', how: '"Not sent" means email delivery is not set up for SampCrew; the person can still read it in SampCrew.' },
     Emails: { what: 'Emails HR sent this person and whether each was delivered.' },
     'Conversation with HR': { what: 'The person\'s chat with the HR team.' },
     'Help requests': { what: 'The person\'s Ask HR cases and their status.' },
@@ -2560,6 +2524,15 @@ export const WEB_HELP: HelpContent = {
     },
     '/settings/ai/activity/[id]': {
       sections: { Details: { what: 'Who asked, the feature, the time and credits used.' } },
+    },
+    '/settings/notifications': {
+      sections: { 'SampConnect notices': { what: 'Which workplace messages, calls and meetings from colleagues show in SampCrew. Personal SampConnect never does.', how: 'A lock means your company decided.' } },
+    },
+    '/settings/integrations/sam-connect': {
+      sections: {
+        'What your people may use': { what: 'Workplace chat, voice and video calls, meetings and Open full SampConnect, for the whole company and for HR and Employee Workspace.', how: 'A lock means SAMPLEDGE has not allowed it for your company.' },
+        'SampConnect notices in SampCrew': { what: 'Which workplace notices from colleagues show in SampCrew.', how: 'Each person decides, Always on (nobody can turn it off) or Off (never shown in SampCrew).' },
+      },
     },
     '/settings/integrations': {
       sections: {

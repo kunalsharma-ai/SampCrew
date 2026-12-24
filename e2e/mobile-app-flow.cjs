@@ -6,16 +6,16 @@
  *   pnpm --filter @crew/mobile export:web
  *   node e2e/mobile-app-flow.cjs
  *
- * 1. An employee opens Email on the phone (the company has no email server, so it says so), so Email is "in use".
- * 2. The Super Workspace hides Email in Settings > Mobile app: the preview shows it gone, publishing warns that people
+ * 1. An employee opens Tasks on the phone, so Tasks is "in use".
+ * 2. The Super Workspace hides Tasks in Settings > Mobile app: the preview shows it gone, publishing warns that people
  *    use it and needs a confirmation.
- * 3. The phone loses Email from More without reinstalling; its address says it is not available; the API refuses
- *    the phone's Email requests (mobile_module_off) while the Web Portal session of the same person still works.
+ * 3. The phone loses Tasks from More without reinstalling; its address says it is not available; the API refuses
+ *    the phone's Tasks requests (mobile_module_off) while the Web Portal session of the same person still works.
  * 4. Attendance with a break: check in, start and end a break, check out; a break that was never started is refused.
- * 5. Chat: the employee messages the plant head from the phone; the plant head reads it and the phone shows "Read".
+ * 5. SampConnect: SampCrew's own Chat and Email are gone (23 December 2026); the bottom bar has SampConnect instead.
  * 6. Learning: HR assigns a course; the employee starts and completes it on the phone; HR sees it completed.
  * 7. Login and sessions shows this sign-in; leave is applied from the More menu.
- * 8. The Super Workspace shows Email again: it comes back on the phone, and History lists both versions.
+ * 8. The Super Workspace shows Tasks again: it comes back on the phone, and History lists both versions.
  */
 const fs = require('node:fs');
 const http = require('node:http');
@@ -153,31 +153,31 @@ async function moreNames(p) {
   try {
     const ownerApi = await apiLogin(OWNER);
     const start = await api(ownerApi, 'GET', '/mobile-app');
-    assert(start.published.config.modules.email.enabled, 'Email starts shown on phones (run on a fresh database)');
+    assert(start.published.config.modules.tasks.enabled, 'Tasks starts shown on phones (run on a fresh database)');
     const firstVersion = start.published.version;
 
-    // 1. The employee opens Email on the phone.
+    // 1. The employee opens Tasks on the phone.
     ph = await phone(b);
     const p = ph.p;
-    assert((await moreNames(p)).includes('Email'), 'Email is in More');
-    await rowLink(p.getByTestId('more-list'), 'Email').click();
-    await p.getByTestId('email-setup').getByText('Email is not set up yet').waitFor();
-    await save(p, 'phone-email-setup');
-    ok('the phone lists Email in More and says email is not set up yet');
+    assert((await moreNames(p)).includes('Tasks'), 'Tasks is in More');
+    await rowLink(p.getByTestId('more-list'), 'Tasks').click();
+    await p.getByTestId('tasks-list').waitFor();
+    await save(p, 'phone-tasks');
+    ok('the phone lists Tasks in More and opens it');
 
-    // 2. The Super Workspace hides Email.
+    // 2. The Super Workspace hides Tasks.
     owner = await web(b, OWNER);
     const w = owner.p;
     await w.goto(WEB + '/settings/mobile-app');
     await w.getByTestId('mobile-app-manager').waitFor();
-    await w.getByTestId('switch-email').click();
+    await w.getByTestId('switch-tasks').click();
     await w.getByTestId('preview-more').waitFor();
-    assert(!(await w.getByTestId('preview-more').innerText()).includes('Email'), 'the preview no longer shows Email');
+    assert(!(await w.getByTestId('preview-more').innerText()).includes('Tasks'), 'the preview no longer shows Tasks');
     await w.getByRole('button', { name: 'Review and publish' }).click();
     await w.getByText('People use these on their phones').waitFor();
     assert(await w.getByTestId('confirm-publish').isDisabled(), 'publishing waits for the confirmation');
     await w.getByLabel('Hide it anyway').check();
-    await w.getByPlaceholder('Why this change').fill('Email moves to the Web Portal only');
+    await w.getByPlaceholder('Why this change').fill('Tasks move to the Web Portal only');
     // Are you sure, with the password (4 December 2026): nothing publishes without it, and a wrong one is refused.
     await w.getByTestId('publish-gate').getByText(/Are you sure you want to publish version/).waitFor();
     assert(await w.getByTestId('confirm-publish').isDisabled(), 'publishing waits for the password');
@@ -190,8 +190,8 @@ async function moreNames(p) {
     await w.getByTestId('confirm-publish').click();
     await w.getByText(/Version \d+ published/).waitFor({ timeout: 20000 });
     const after = await api(ownerApi, 'GET', '/mobile-app');
-    assert(after.published.version === firstVersion + 1 && !after.published.config.modules.email.enabled, 'a new version without Email is published');
-    ok('the Super Workspace hid Email: the preview follows, publishing asks to confirm because people use it');
+    assert(after.published.version === firstVersion + 1 && !after.published.config.modules.tasks.enabled, 'a new version without Tasks is published');
+    ok('the Super Workspace hid Tasks: the preview follows, publishing asks to confirm because people use it');
 
     // 3. The phone follows without reinstalling, and the server refuses the module.
     await p.goto(APP + '/');
@@ -199,19 +199,19 @@ async function moreNames(p) {
     let names = [];
     for (let i = 0; i < 10; i++) {
       names = await moreNames(p);
-      if (!names.includes('Email')) break;
+      if (!names.includes('Tasks')) break;
       await p.waitForTimeout(1500);
     }
-    assert(!names.includes('Email'), `Email left More (${names.join(', ')})`);
-    await p.goto(APP + '/email');
+    assert(!names.includes('Tasks'), `Tasks left More (${names.join(', ')})`);
+    await p.goto(APP + '/tasks');
     await p.getByTestId('module-off').getByText('Not available in the app').waitFor();
     await save(p, 'phone-module-off');
     const phoneToken = JSON.parse(await p.evaluate(() => localStorage.getItem('crew.tokens'))).accessToken;
-    const refused = await call(phoneToken, 'GET', '/communication/emails/inbox');
-    assert(refused.status === 403 && refused.body?.error?.code === 'mobile_module_off', `the phone's Email request is refused (${refused.status})`);
+    const refused = await call(phoneToken, 'GET', '/tasks/counts');
+    assert(refused.status === 403 && refused.body?.error?.code === 'mobile_module_off', `the phone's Tasks request is refused (${refused.status})`);
     const webToken = await apiLogin(EMPLOYEE);
-    assert((await call(webToken, 'GET', '/communication/emails/inbox')).status === 200, 'the same person still reads Email on the Web Portal');
-    ok('the phone lost Email at once; its address and its API are refused; the Web Portal is unchanged');
+    assert((await call(webToken, 'GET', '/tasks/counts')).status === 200, 'the same person still sees Tasks on the Web Portal');
+    ok('the phone lost Tasks at once; its address and its API are refused; the Web Portal is unchanged');
 
     // 4. Attendance with a break.
     await p.goto(APP + '/attendance');
@@ -254,26 +254,20 @@ async function moreNames(p) {
     assert(wrong.results[0].status === 'rejected' && wrong.results[0].reason === 'no_break', `ending a break never started is refused (${JSON.stringify(wrong.results[0])})`);
     ok('checked in, took a break and checked out; a break that was never started is refused');
 
-    // 5. Chat.
-    const head = await apiLogin('plant.head@demo.crew.local');
-    const headMe = await api(head, 'GET', '/me');
-    const headName = headMe.user.fullName;
-    const text = `Line 2 changeover done ${Date.now()}`;
-    await p.goto(APP + '/chat/new');
-    await p.getByTestId('people-search').fill(headName.split(' ')[0]);
-    const headRow = rowLink(p.getByTestId('people-list'), headName);
-    await headRow.waitFor();
-    await headRow.click();
-    await p.getByTestId('chat-input').fill(text);
-    await p.getByTestId('chat-send').click();
-    await p.getByTestId('chat-message').filter({ hasText: text }).waitFor();
-    const convs = await api(head, 'GET', '/communication/conversations');
-    const conv = convs.items.find((c) => c.lastMessage?.body === text);
-    assert(conv && conv.unread >= 1, 'the plant head has the message unread');
-    await api(head, 'POST', `/communication/conversations/${conv.id}/read`);
-    await p.getByTestId('chat-message').filter({ hasText: text }).getByText(/Read/).waitFor({ timeout: 20000 });
-    await save(p, 'phone-chat');
-    ok('messaged the plant head from the phone; they read it and the phone shows Read');
+    // 5. SampConnect in place of Chat and Email (23 December 2026).
+    await p.goto(APP + '/');
+    await p.getByRole('tab', { name: /SampConnect|Connect/ }).first().click();
+    await p.getByTestId('sam-connect-screen').waitFor();
+    await p.getByTestId('sam-connect-open').waitFor();
+    for (const gone of ['/chat', '/email']) {
+      await p.goto(APP + gone);
+      assert(!(await p.getByTestId('chat-input').count()) && !(await p.getByTestId('email-setup').count()), `${gone} still opens on the phone`);
+    }
+    names = await moreNames(p);
+    assert(!names.includes('Chat') && !names.includes('Email'), `Chat or Email is still in More (${names.join(', ')})`);
+    assert((await call(phoneToken, 'GET', '/communication/conversations')).status === 404, 'the chat API is gone');
+    await save(p, 'phone-sam-connect');
+    ok('the bottom bar has SampConnect; Chat and Email are gone from the phone and the API');
 
     // 6. Learning.
     const hr = await apiLogin('hr.admin@demo.crew.local');
@@ -315,26 +309,26 @@ async function moreNames(p) {
     assert(/REQ-/.test(await p.getByTestId('request-sent').innerText()), 'the phone request has no Request ID');
     ok('Login and sessions shows this sign-in; Leave opens from More; the Request Center raised a request from a card');
 
-    // 8. Show Email again; History lists both versions with who published them.
+    // 8. Show Tasks again; History lists both versions with who published them.
     await w.reload();
-    await w.getByTestId('switch-email').click();
+    await w.getByTestId('switch-tasks').click();
     await w.getByRole('button', { name: 'Review and publish' }).click();
     await w.getByTestId('publish-password').fill(PASSWORD);
     await w.getByTestId('publish-password').press('Enter');
     await w.getByText(/Version \d+ published/).waitFor({ timeout: 20000 });
     await w.getByRole('tab', { name: 'History' }).click();
-    await w.getByTestId('versions').getByText('Email moves to the Web Portal only').waitFor();
+    await w.getByTestId('versions').getByText('Tasks move to the Web Portal only').waitFor();
     await save(w, 'web-history');
     const restored = await api(ownerApi, 'GET', '/mobile-app');
-    assert(restored.published.config.modules.email.enabled && restored.published.version === firstVersion + 2, 'a third version with Email is published');
+    assert(restored.published.config.modules.tasks.enabled && restored.published.version === firstVersion + 2, 'a third version with Tasks is published');
     for (let i = 0; i < 10; i++) {
       names = await moreNames(p);
-      if (names.includes('Email')) break;
+      if (names.includes('Tasks')) break;
       await p.waitForTimeout(1500);
     }
-    assert(names.includes('Email'), 'Email is back in More');
-    assert((await call(phoneToken, 'GET', '/communication/emails/inbox')).status === 200, 'the phone may read Email again');
-    ok('Email shown again: it is back on the phone, and History lists every version');
+    assert(names.includes('Tasks'), 'Tasks is back in More');
+    assert((await call(phoneToken, 'GET', '/tasks/counts')).status === 200, 'the phone may use Tasks again');
+    ok('Tasks shown again: it is back on the phone, and History lists every version');
 
     // 9. Mobile app users (4 December 2026): the open phone counts as using the app now, with its device and version.
     await w.goto(WEB + '/settings/mobile-app');

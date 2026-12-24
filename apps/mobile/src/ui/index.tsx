@@ -145,7 +145,7 @@ export function Screen({ children, onRefresh, refreshing = false, testID, header
           <ScrollView
             ref={scroll}
             style={{ flex: 1 }}
-            contentContainerStyle={{ padding: pad, gap: 12, paddingBottom: 48 + inset }}
+            contentContainerStyle={{ padding: pad, gap: 12, paddingBottom: 96 + inset }}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}
             scrollEventThrottle={32}

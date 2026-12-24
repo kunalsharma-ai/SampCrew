@@ -372,6 +372,8 @@ export class AuthService {
       const current = await tx.collection('sessions').findOne({ id: actor.sessionId }, { projection: { family_id: 1 } });
       if (current) await tx.collection('sessions').update({ family_id: current.family_id, revoked_at: null }, { $set: { revoked_at: new Date(), revoked_reason: 'logout' } });
       await this.audit.record(tx, { tenantId: actor.tenantId, action: 'auth.logout', resourceType: 'session', resourceId: actor.sessionId });
+      // SampConnect ends the sessions SampCrew opened for this person (apps/api/src/modules/sam-connect).
+      await this.outbox.publish(tx, actor.tenantId, 'auth.logged_out', { userId: actor.userId, membershipId: actor.membershipId });
     });
   }
 

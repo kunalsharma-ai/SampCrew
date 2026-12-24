@@ -45,7 +45,7 @@ export const EMPLOYEE_SECTIONS = [
   { key: 'leave', label: 'Leave management and holidays', group: 'Dashboard', hrefs: ['/leave', '/leave/apply', '/holidays'], parts: ['leave.requests'], hint: 'Leave totals, balances, history and holidays' },
   { key: 'approvals', label: 'My approvals', group: 'Dashboard', hrefs: ['/requests/approvals', '/approvals'], parts: [], basic: true, hint: 'Approve what is waiting for them' },
   // Communication
-  { key: 'chat', label: 'SampCrew Chat', group: 'Communication', hrefs: ['/communication', '/helpdesk'], parts: ['helpdesk.communication'], hint: 'Chat, emails from HR and Ask HR' },
+  { key: 'chat', label: 'Help requests', group: 'Communication', hrefs: ['/helpdesk'], parts: ['helpdesk.communication'], hint: 'Ask HR questions (chat is in SampConnect)' },
   // Settings (the person's own)
   { key: 'notification_settings', label: 'Notification settings', group: 'Settings', hrefs: ['/settings/notifications'], parts: [], basic: true, hint: 'Which alerts they get' },
   { key: 'appearance', label: 'Appearance', group: 'Settings', hrefs: ['/settings/appearance'], parts: [], basic: true, hint: 'Theme and layout' },

@@ -3,7 +3,7 @@ import type { ConsoleAlerts, ConsoleNotificationSummary, ConsoleSettings, ThemeC
 import { Avatar, Badge, CrewLogo, HelpProvider, ThemeSwitch, cn } from '@crew/ui';
 import {
   Activity, Bell, BookOpen, Briefcase, Building2, ChartColumn, ChevronRight, Fingerprint, Gauge, Globe, Headset, KeyRound, LayoutGrid, LifeBuoy, Lock, LogOut, Menu, Palette, Plug, Receipt,
-  ScrollText, Settings, Shield, ShieldCheck, Tag, Ticket, ToggleRight, Users, X, RefreshCw, type LucideIcon, Workflow } from 'lucide-react';
+  ScrollText, Settings, Shield, ShieldCheck, Tag, Ticket, ToggleRight, Users, X, RefreshCw, MessagesSquare, type LucideIcon, Workflow } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Fragment, useEffect, useMemo, useState, useTransition } from 'react';
@@ -20,6 +20,7 @@ export interface NavGroup { label: string; items: NavItem[] }
 const ICONS: Record<string, LucideIcon> = {
   gauge: Gauge, bell: Bell, chart: ChartColumn, briefcase: Briefcase, building: Building2, tag: Tag, activity: Activity, scroll: ScrollText, shield: Shield, shieldCheck: ShieldCheck,
   plug: Plug, users: Users, fingerprint: Fingerprint, receipt: Receipt, globe: Globe, toggle: ToggleRight, workflow: Workflow, refresh: RefreshCw, key: KeyRound, headset: Headset, ticket: Ticket, book: BookOpen, lifebuoy: LifeBuoy,
+  lock: Lock, settings: Settings, grid: LayoutGrid, messages: MessagesSquare,
   lock: Lock, settings: Settings, grid: LayoutGrid, palette: Palette,
 };
 

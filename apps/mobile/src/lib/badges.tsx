@@ -11,34 +11,29 @@ import { shouldSoundInApp } from './push';
 const POLL_MS = 60_000;
 
 export interface Badges {
-  chat: number;
   notifications: number;
   refresh(): void;
 }
 
-const Ctx = createContext<Badges>({ chat: 0, notifications: 0, refresh: () => undefined });
+const Ctx = createContext<Badges>({ notifications: 0, refresh: () => undefined });
 
 export const useBadges = () => useContext(Ctx);
 
 /**
- * Unread chat messages and notifications for the bottom bar, the More menu and the bell. Asked only for modules the
+ * Unread notifications for the bottom bar, the More menu and the bell. Asked only for modules the
  * person has in the app, once a minute while the app is open and whenever it comes back to the front.
  */
 export function BadgesProvider({ children }: { children: ReactNode }) {
   const { api, status } = useSession();
   const { has } = useMobileApp();
-  const chatOn = has('chat');
   const notesOn = has('notifications');
-  const [chat, setChat] = useState(0);
   const [notifications, setNotifications] = useState(0);
 
   const refresh = useCallback(() => {
     if (status !== 'ready') return;
-    if (chatOn) void api.get<{ unread: number }>('/communication/unread').then((r) => setChat(r.unread)).catch(() => undefined);
-    else setChat(0);
     if (notesOn) void api.get<{ unread: number }>('/notifications?limit=1').then((r) => setNotifications(r.unread)).catch(() => undefined);
     else setNotifications(0);
-  }, [api, status, chatOn, notesOn]);
+  }, [api, status, notesOn]);
 
   // The app icon shows the unread count (iOS badge, Android launchers that support it), in step with the bell.
   useEffect(() => {
@@ -57,7 +52,7 @@ export function BadgesProvider({ children }: { children: ReactNode }) {
     return () => sub.remove();
   }, [refresh]);
 
-  // The live stream: a new notification plays the sound and updates the bell at once; reads and chat update counts.
+  // The live stream: a new notification plays the sound and updates the bell at once; reads update the count.
   useEffect(() => {
     const stops = [
       onLive('notification', (d) => {
@@ -67,8 +62,6 @@ export function BadgesProvider({ children }: { children: ReactNode }) {
         if (!d.self && !d.folded) notifySound(String(n?.id ?? Date.now()));
       }),
       onLive('notifications.read', (d) => (typeof d.unread === 'number' ? setNotifications(d.unread) : refresh())),
-      onLive('chat.updated', () => refresh()),
-      onLive('chat.read', () => refresh()),
     ];
     return () => stops.forEach((f) => f());
   }, [refresh]);
@@ -83,6 +76,6 @@ export function BadgesProvider({ children }: { children: ReactNode }) {
     };
   }, [refresh]);
 
-  const value = useMemo(() => ({ chat, notifications, refresh }), [chat, notifications, refresh]);
+  const value = useMemo(() => ({ notifications, refresh }), [notifications, refresh]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -12,6 +12,7 @@ import { AppearanceProvider, useAppearance, useAppearanceTheme } from '../src/li
 import { LiveProvider } from '../src/lib/live';
 import { loadSoundSetting, preloadSounds } from '../src/lib/sounds';
 import { BadgesProvider } from '../src/lib/badges';
+import { SamConnectFab } from '../src/ui/sam-connect';
 import { DeletePasswordHost } from '../src/ui/delete-password';
 import { MobileAppProvider, useMobileApp } from '../src/lib/mobile-app';
 import { RoleTagsProvider } from '../src/lib/role-tags';
@@ -146,10 +147,6 @@ function Gate() {
       <Stack.Screen name="appraisal/index" options={{ title: 'Appraisal', ...screenHelp('appraisal') }} />
       <Stack.Screen name="appraisal/[id]" options={{ title: 'Appraisal', ...screenHelp('appraisal.form') }} />
       <Stack.Screen name="profile" options={{ title: 'My profile', ...screenHelp('profile') }} />
-      <Stack.Screen name="chat/[id]" options={{ title: 'Conversation', ...screenHelp('chat.conversation') }} />
-      <Stack.Screen name="chat/new" options={{ title: 'New conversation', ...screenHelp('chat.new') }} />
-      <Stack.Screen name="email/[id]" options={{ title: 'Email', ...screenHelp('email.read') }} />
-      <Stack.Screen name="email/compose" options={{ title: 'New email', ...screenHelp('email.compose') }} />
       <Stack.Screen name="attendance/history" options={{ title: 'Attendance history', ...screenHelp('attendance.history') }} />
       <Stack.Screen name="attendance/team" options={{ title: 'Team attendance', ...screenHelp('attendance.team') }} />
       <Stack.Screen name="announcements/index" options={{ title: 'Announcements', ...screenHelp('announcements') }} />
@@ -169,6 +166,7 @@ function Gate() {
       <Stack.Screen name="requests/index" options={{ title: 'Requests', ...screenHelp('requests') }} />
       <Stack.Screen name="requests/new" options={{ title: 'New request', ...screenHelp('requests.new') }} />
     </Stack>
+    {status === 'ready' && <SamConnectFab />}
     </>
   );
 }

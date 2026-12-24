@@ -92,6 +92,7 @@ export const FEATURE_PARTS = [
   { key: 'engagement.survey_results', feature: 'engagement', name: 'Survey results', audience: 'hr', web: ['/surveys/manage'] },
   { key: 'announcements.read', feature: 'announcements', name: 'Announcements', audience: 'employee', web: ['/announcements'], api: ['announcements'] },
   { key: 'announcements.manage', feature: 'announcements', name: 'Manage announcements', audience: 'hr', web: ['/announcements/manage'], api: ['announcements/manage'] },
+  { key: 'helpdesk.communication', feature: 'helpdesk', name: 'Help requests (Ask HR)', audience: 'employee', web: ['/helpdesk'] },
   // Email Studio (23 December 2026): the Super Workspace's email centre, handed to HR Workspaces as it chooses; employees see their own emails.
   { key: 'email_studio.studio', feature: 'email_studio', name: 'Email Studio', audience: 'admin', web: ['/email-studio'], api: ['email-studio'] },
   { key: 'email_studio.mine', feature: 'email_studio', name: 'My emails', audience: 'employee', web: ['/email-studio/mine'], api: ['email-studio/mine'] },
@@ -132,7 +133,6 @@ export const FEATURE_PARTS = [
   { key: 'performance.publish_appraisal', feature: 'performance', kind: 'action', page: 'performance.reviews', name: 'Share an appraisal with the employee', audience: 'hr', web: [], api: ['appraisals/*/publish'], methods: ['POST'] },
   { key: 'announcements.publish', feature: 'announcements', kind: 'action', page: 'announcements.manage', name: 'Publish an announcement', audience: 'hr', web: [], api: ['announcements/*/publish'], methods: ['POST'] },
   { key: 'background_verification.export', feature: 'background_verification', kind: 'action', page: 'background_verification.cases', name: 'Export verification cases', audience: 'hr', web: [], api: ['bgv/cases/export.xlsx'], methods: ['GET'] },
-  { key: 'helpdesk.send_email', feature: 'helpdesk', kind: 'action', page: 'helpdesk.communication', name: 'Send an email to employees', audience: 'hr', web: [], api: ['communication/emails/send', 'communication/emails/*/send'], methods: ['POST'] },
 ] as const satisfies readonly FeaturePart[];
 
 export type FeaturePartKey = (typeof FEATURE_PARTS)[number]['key'];

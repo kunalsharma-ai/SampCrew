@@ -25,6 +25,7 @@ const NAV: (Omit<NavGroup, 'items'> & { items: (NavGroup['items'][number] & { ca
     { href: '/features', label: 'Feature management', icon: 'toggle', cap: 'tenants:read' },
     { href: '/email-studio', label: 'Email Studio', icon: 'palette', cap: 'settings:manage' },
     { href: '/sync', label: 'Sync status', icon: 'refresh', cap: 'tenants:read' },
+    { href: '/sam-connect', label: 'SampConnect', icon: 'messages', cap: 'tenants:read' },
     { href: '/devices', label: 'Attendance machines', icon: 'fingerprint', cap: 'tenants:read' },
     { href: '/career-integrations', label: 'Career integrations', icon: 'globe', cap: 'tenants:read' },
     { href: '/integration-catalogue', label: 'Integration catalogue', icon: 'grid', cap: 'tenants:read' },

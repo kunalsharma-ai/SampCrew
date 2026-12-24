@@ -40,7 +40,7 @@ const SIZES = [
 /** Every screen a person reaches from the menu (detail screens are opened from their lists below). */
 const ROUTES = [
   '/', '/attendance', '/attendance/history', '/attendance/team', '/leave', '/leave/new', '/requests', '/requests/new',
-  '/chat', '/chat/new', '/email', '/email/compose', '/documents', '/learning', '/helpdesk', '/helpdesk/new', '/me', '/more',
+  '/sam-connect', '/documents', '/learning', '/helpdesk', '/helpdesk/new', '/me', '/more',
   '/announcements', '/appraisal', '/approvals', '/directory', '/notifications', '/notification-settings', '/payslips', '/profile',
   '/search', '/sessions', '/devices', '/tasks', '/help', '/help/ask', '/help/queries', '/help/search', '/colours',
 ];

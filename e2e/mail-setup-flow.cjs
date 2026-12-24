@@ -132,10 +132,10 @@ async function fillSmtp(p, port, { name, email, password }) {
     await owner.goto(BASE + '/communication-settings?tab=accounts');
     await owner.waitForURL((u) => u.pathname === '/mail-setup');
     await owner.goto(BASE + '/mail');
-    await owner.waitForURL((u) => u.pathname === '/communication/emails');
+    await owner.waitForURL((u) => u.pathname === '/');
     await owner.goto(BASE + '/communication-settings?tab=sending');
     await owner.waitForURL((u) => u.pathname === '/mail-setup' && u.searchParams.get('tab') === 'categories');
-    ok('Mail setup is in the menu; old Communication Settings and Email addresses lead to their new places');
+    ok('Mail setup is in the menu; old Communication Settings and Email addresses lead to their new places (the Email page, removed with Communication, leads home)');
 
     // 2. A connection with a wrong password: saved, marked Failed with the reason.
     await owner.goto(BASE + '/mail-setup');
