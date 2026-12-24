@@ -1,7 +1,7 @@
 import type { StudioDesignKey } from './catalog';
 
 /**
- * The twelve Email Studio designs. Every design is table-based HTML with inline styles: it reads the same in Gmail,
+ * The Email Studio designs (twelve, plus Card layout from issue #199). Every design is table-based HTML with inline styles: it reads the same in Gmail,
  * Outlook (desktop and web), Apple Mail and phone apps. Effects some clients do not support (gradients, rounded
  * corners, shadows) always sit on top of a solid colour that works without them, so nothing becomes unreadable.
  */
@@ -37,6 +37,9 @@ export interface StudioDesign {
   footerText: string;
   /** Stripes of the "stripes" header. */
   stripes?: string[];
+  /** Issue #199: colours chosen in Branding for buttons and links (else the accent). */
+  buttonBg?: string;
+  link?: string;
 }
 
 const SANS = "Arial,'Helvetica Neue',Helvetica,sans-serif";
@@ -348,6 +351,34 @@ export const STUDIO_DESIGN_LIST: readonly StudioDesign[] = [
     infoBg: '#f5f8ff',
     footerBg: '#f5f8ff',
     footerText: '#64748b',
+  },
+  {
+    // Issue #199: the "Card layout" of the requested ready-made designs (the others: Corporate professional, Minimal,
+    // Modern gradient and Dark premium).
+    key: 'card_layout',
+    name: 'Card layout',
+    description: 'Soft grey page, a rounded white card with a teal top line and boxed details. For notices and approvals.',
+    page: '#eef0f3',
+    card: '#ffffff',
+    border: '#d9dee5',
+    text: '#1f2937',
+    muted: '#6b7280',
+    heading: '#0f766e',
+    accent: '#0f766e',
+    accentText: '#ffffff',
+    accent2: '#14b8a6',
+    header: 'stripes',
+    headerBg: '#ffffff',
+    headerText: '#0f172a',
+    font: MODERN,
+    headingFont: MODERN,
+    radius: 16,
+    button: 'rounded',
+    heroBg: '#f0fdfa',
+    infoBg: '#f3f6f8',
+    footerBg: '#f3f6f8',
+    footerText: '#6b7280',
+    stripes: ['#0f766e', '#14b8a6', '#99f6e4'],
   },
 ];
 

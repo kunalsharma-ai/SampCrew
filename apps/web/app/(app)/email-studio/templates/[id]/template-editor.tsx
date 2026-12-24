@@ -14,7 +14,7 @@ import {
   type StudioTemplateDetail,
 } from '@crew/contracts';
 import { Alert, Badge, Button, Card, CardBody, CardHeader, Dialog, Field, Input, Select, Textarea } from '@crew/ui';
-import { ArrowDown, ArrowUp, Code2, Copy, GripVertical, History, Monitor, Plus, Redo2, RotateCcw, Send, Smartphone, Trash2, Undo2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Code2, Copy, Eye, EyeOff, GripVertical, History, Monitor, Plus, Redo2, RotateCcw, Send, Smartphone, Trash2, Undo2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import {
@@ -545,17 +545,22 @@ export function TemplateEditor({ template: t, access, images }: { template: Stud
                         if (d.startsWith('move:')) move(Number(d.slice(5)), i);
                         else if (d.startsWith('new:')) insertAt(d.slice(4) as StudioBlockType, i);
                       }}
-                      className={`flex items-center gap-2 rounded-lg border px-2 py-2 text-sm ${selected === i ? 'border-accent bg-accent-subtle/40' : 'border-border bg-surface'}`}
+                      className={`flex items-center gap-2 rounded-lg border px-2 py-2 text-sm ${selected === i ? 'border-accent bg-accent-subtle/40' : 'border-border bg-surface'} ${b.hidden ? 'opacity-60' : ''}`}
                       data-testid="tpl-block"
                       data-type={b.type}
                     >
                       {editable && <GripVertical className="size-4 shrink-0 cursor-grab text-fg-subtle" aria-hidden />}
                       <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setSelected(i)}>
-                        <span className="block text-xs font-medium">{STUDIO_BLOCK_LABEL[b.type].name}</span>
+                        <span className="block text-xs font-medium">{STUDIO_BLOCK_LABEL[b.type].name}{b.hidden ? <span className="ml-1 font-normal text-fg-subtle">(hidden)</span> : null}</span>
                         <span className="block truncate text-xs text-fg-muted">{blockSummary(b)}</span>
                       </button>
                       {editable && (
                         <span className="flex shrink-0">
+                          {/* Issue #199: hide a section from the email without deleting it. */}
+                          <Button size="sm" variant="ghost" onClick={() => change((x) => ({ ...x, blocks: x.blocks.map((y, j) => (j === i ? { ...y, hidden: !y.hidden || undefined } : y)) }))}
+                            aria-label={b.hidden ? 'Show in the email' : 'Hide from the email'} aria-pressed={!!b.hidden} title={b.hidden ? 'Hidden: not in the email' : 'Shown in the email'} data-testid="tpl-block-hide">
+                            {b.hidden ? <EyeOff className="size-3.5" aria-hidden /> : <Eye className="size-3.5" aria-hidden />}
+                          </Button>
                           <Button size="sm" variant="ghost" onClick={() => move(i, i - 1)} disabled={i === 0} aria-label="Move up">
                             <ArrowUp className="size-3.5" aria-hidden />
                           </Button>

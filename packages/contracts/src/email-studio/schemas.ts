@@ -12,20 +12,23 @@ const colour = z
   .trim()
   .regex(/^#[0-9a-fA-F]{6}$/, 'Use a colour like #1F5FBF');
 const tone = z.enum(['success', 'warning', 'danger', 'info', 'neutral']);
+/** Issue #199: a block can be hidden (kept in the template, left out of the email) instead of deleted. */
+const hidden = z.boolean().optional();
 
 /** One block of an email: the editor's drag-and-drop pieces. */
 export const studioBlock = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('hero'), art: z.enum(STUDIO_ART).nullable().default(null), imageUrl: url.optional(), title: text(200).optional(), subtitle: text(400).optional() }).strict(),
-  z.object({ type: z.literal('heading'), text: text(300), size: z.enum(['l', 'm', 's']).default('l'), align: z.enum(['left', 'center', 'right']).default('left') }).strict(),
-  z.object({ type: z.literal('text'), text: text(6000), align: z.enum(['left', 'center', 'right']).default('left'), size: z.number().int().min(11).max(24).default(15) }).strict(),
-  z.object({ type: z.literal('message') }).strict(),
-  z.object({ type: z.literal('button'), label: text(80), url, align: z.enum(['left', 'center', 'right']).default('left'), colour: colour.optional() }).strict(),
-  z.object({ type: z.literal('info'), title: text(120).optional(), rows: z.array(z.object({ label: text(80), value: text(300) }).strict()).max(20) }).strict(),
-  z.object({ type: z.literal('status'), label: text(60), tone }).strict(),
-  z.object({ type: z.literal('progress'), label: text(80), value: text(60) }).strict(),
-  z.object({ type: z.literal('divider'), style: z.enum(['line', 'dots', 'space']).default('line') }).strict(),
+  z.object({ hidden, type: z.literal('hero'), art: z.enum(STUDIO_ART).nullable().default(null), imageUrl: url.optional(), title: text(200).optional(), subtitle: text(400).optional() }).strict(),
+  z.object({ hidden, type: z.literal('heading'), text: text(300), size: z.enum(['l', 'm', 's']).default('l'), align: z.enum(['left', 'center', 'right']).default('left') }).strict(),
+  z.object({ hidden, type: z.literal('text'), text: text(6000), align: z.enum(['left', 'center', 'right']).default('left'), size: z.number().int().min(11).max(24).default(15) }).strict(),
+  z.object({ hidden, type: z.literal('message') }).strict(),
+  z.object({ hidden, type: z.literal('button'), label: text(80), url, align: z.enum(['left', 'center', 'right']).default('left'), colour: colour.optional() }).strict(),
+  z.object({ hidden, type: z.literal('info'), title: text(120).optional(), rows: z.array(z.object({ label: text(80), value: text(300) }).strict()).max(20) }).strict(),
+  z.object({ hidden, type: z.literal('status'), label: text(60), tone }).strict(),
+  z.object({ hidden, type: z.literal('progress'), label: text(80), value: text(60) }).strict(),
+  z.object({ hidden, type: z.literal('divider'), style: z.enum(['line', 'dots', 'space']).default('line') }).strict(),
   z
     .object({
+      hidden,
       type: z.literal('image'),
       url,
       alt: text(200).default(''),
@@ -36,6 +39,7 @@ export const studioBlock = z.discriminatedUnion('type', [
     .strict(),
   z
     .object({
+      hidden,
       type: z.literal('columns'),
       columns: z
         .array(z.object({ title: text(120), text: text(1000), imageUrl: url.optional() }).strict())
@@ -43,10 +47,10 @@ export const studioBlock = z.discriminatedUnion('type', [
         .max(3),
     })
     .strict(),
-  z.object({ type: z.literal('callout'), text: text(1000), tone }).strict(),
-  z.object({ type: z.literal('spacer'), height: z.number().int().min(4).max(80).default(16) }).strict(),
-  z.object({ type: z.literal('signature') }).strict(),
-  z.object({ type: z.literal('social') }).strict(),
+  z.object({ hidden, type: z.literal('callout'), text: text(1000), tone }).strict(),
+  z.object({ hidden, type: z.literal('spacer'), height: z.number().int().min(4).max(80).default(16) }).strict(),
+  z.object({ hidden, type: z.literal('signature') }).strict(),
+  z.object({ hidden, type: z.literal('social') }).strict(),
 ]);
 export type StudioBlock = z.infer<typeof studioBlock>;
 export const STUDIO_BLOCK_TYPES = ['hero', 'heading', 'text', 'message', 'button', 'info', 'status', 'progress', 'divider', 'image', 'columns', 'callout', 'spacer', 'signature', 'social'] as const;
@@ -147,6 +151,17 @@ export const studioBrandingInput = z
     signatureAssetId: z.string().max(80).nullable().default(null),
     signatureText: text(600).default(''),
     footerText: text(600).default(''),
+    /** Issue #199: a confidentiality note in small print under the footer. */
+    disclaimer: text(1000).default(''),
+    // Issue #199: colours of each part, over the design's own (null = the design's). They apply to every design.
+    colourHeader: colour.nullable().default(null),
+    colourBackground: colour.nullable().default(null),
+    colourCard: colour.nullable().default(null),
+    colourHeading: colour.nullable().default(null),
+    colourText: colour.nullable().default(null),
+    colourButton: colour.nullable().default(null),
+    colourLink: colour.nullable().default(null),
+    colourFooter: colour.nullable().default(null),
     socials: z
       .object(Object.fromEntries(STUDIO_SOCIALS.map((k) => [k, url.default('')])) as Record<(typeof STUDIO_SOCIALS)[number], z.ZodDefault<typeof url>>)
       .strict()
@@ -178,8 +193,21 @@ export interface StudioBrand {
   signatureUrl: string | null;
   signatureText: string;
   footerText: string;
+  disclaimer?: string;
+  /** Issue #199: colours of each part over the design's own. */
+  colours?: Partial<Record<StudioColourPart, string | null>>;
   socials: Partial<Record<(typeof STUDIO_SOCIALS)[number], string>>;
 }
+
+export const STUDIO_COLOUR_PARTS = ['header', 'background', 'card', 'heading', 'text', 'button', 'link', 'footer'] as const;
+export type StudioColourPart = (typeof STUDIO_COLOUR_PARTS)[number];
+export const STUDIO_COLOUR_LABEL: Record<StudioColourPart, string> = {
+  header: 'Header', background: 'Background', card: 'Content box', heading: 'Headings', text: 'Body text', button: 'Buttons', link: 'Links', footer: 'Footer',
+};
+/** The branding form field of each colour part. */
+export const STUDIO_COLOUR_FIELD = {
+  header: 'colourHeader', background: 'colourBackground', card: 'colourCard', heading: 'colourHeading', text: 'colourText', button: 'colourButton', link: 'colourLink', footer: 'colourFooter',
+} as const satisfies Record<StudioColourPart, keyof StudioBrandingInput>;
 
 export const EMPTY_BRAND: StudioBrand = {
   companyName: '',

@@ -59,7 +59,7 @@ const paragraphs = (raw: string, vars: StudioVars, d: StudioDesign, size: number
   raw
     .trim()
     .split(/\n{2,}/)
-    .map((p) => `<p style="margin:0 0 14px;font-size:${size}px;line-height:1.6;color:${colour};text-align:${align}">${inlineMarkup(p, vars, d.accent).replace(/\n/g, '<br>')}</p>`)
+    .map((p) => `<p style="margin:0 0 14px;font-size:${size}px;line-height:1.6;color:${colour};text-align:${align}">${inlineMarkup(p, vars, d.link ?? d.accent).replace(/\n/g, '<br>')}</p>`)
     .join('');
 
 /** A link value that is safe in href: a filled variable must still be a web, mail or phone link. */
@@ -68,7 +68,36 @@ function href(raw: string | undefined, vars: StudioVars): string {
   return /^(https?:\/\/|mailto:|tel:)/i.test(v) ? esc(v) : '';
 }
 
+/** White or near-black text, whichever reads better on a colour (#rrggbb). */
+export function readableOn(hex: string): string {
+  const n = parseInt(hex.slice(1), 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => {
+    const x = c / 255;
+    return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? '#111827' : '#ffffff';
+}
+
+/** Issue #199: the colour of each part chosen in Branding, over the design (after the brand colours). */
+function applyColours(d: StudioDesign, brand: StudioBrand): StudioDesign {
+  const c = brand.colours ?? {};
+  const out: StudioDesign = { ...d };
+  if (c.header) Object.assign(out, { header: d.header === 'dark' ? 'dark' : 'band', headerBg: c.header, headerText: readableOn(c.header), stripes: undefined });
+  if (c.background) Object.assign(out, { page: c.background, pageGradient: undefined });
+  if (c.card) Object.assign(out, { card: c.card });
+  if (c.heading) Object.assign(out, { heading: c.heading });
+  if (c.text) Object.assign(out, { text: c.text });
+  if (c.button) Object.assign(out, { buttonBg: c.button });
+  if (c.link) Object.assign(out, { link: c.link });
+  if (c.footer) Object.assign(out, { footerBg: c.footer, footerText: readableOn(c.footer) === '#ffffff' ? '#e5e7eb' : '#4b5563' });
+  return out;
+}
+
 function applyBrand(base: StudioDesign, brand: StudioBrand, use: boolean): StudioDesign {
+  return applyColours(applyBrandColours(base, brand, use), brand);
+}
+
+function applyBrandColours(base: StudioDesign, brand: StudioBrand, use: boolean): StudioDesign {
   const font = brand.font ? FONTS[brand.font]! : null;
   const d = { ...base, ...(font ? { font, headingFont: brand.font === 'serif' ? FONTS.serif! : font } : {}) };
   if (!use || !brand.primary) return d;
@@ -86,14 +115,14 @@ function applyBrand(base: StudioDesign, brand: StudioBrand, use: boolean): Studi
 
 function button(label: string, link: string, d: StudioDesign, align: string, colour?: string): string {
   if (!link) return '';
-  const bg = colour ?? d.accent;
+  const bg = colour ?? d.buttonBg ?? d.accent;
   const radius = d.button === 'pill' ? 999 : d.button === 'square' ? 0 : 8;
   const outline = d.button === 'outline';
-  const gradient = d.button === 'pill' && !colour && d.accent2 !== d.accent ? `background-image:linear-gradient(135deg,${bg},${d.accent2});` : '';
+  const gradient = d.button === 'pill' && !colour && !d.buttonBg && d.accent2 !== d.accent ? `background-image:linear-gradient(135deg,${bg},${d.accent2});` : '';
   const cell = outline ? `border:2px solid ${bg};border-radius:${radius}px;` : `background-color:${bg};${gradient}border-radius:${radius}px;`;
   return (
     `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="${align}" style="margin:6px ${align === 'center' ? 'auto' : '0'} 18px"><tr><td ${outline ? '' : `bgcolor="${bg}"`} style="${cell}mso-padding-alt:12px 26px">` +
-    `<a href="${link}" target="_blank" style="display:inline-block;padding:13px 28px;font-family:${d.font};font-size:15px;font-weight:bold;line-height:1.2;color:${outline ? bg : d.accentText};text-decoration:none;border-radius:${radius}px">${label}</a></td></tr></table>`
+    `<a href="${link}" target="_blank" style="display:inline-block;padding:13px 28px;font-family:${d.font};font-size:15px;font-weight:bold;line-height:1.2;color:${outline ? bg : d.buttonBg ? readableOn(d.buttonBg) : d.accentText};text-decoration:none;border-radius:${radius}px">${label}</a></td></tr></table>`
   );
 }
 
@@ -176,7 +205,7 @@ function block(b: StudioBlock, d: StudioDesign, ctx: StudioRenderInput, pad: str
         .map((c) => {
           const img =
             c.imageUrl && href(c.imageUrl, v) ? `<img src="${href(c.imageUrl, v)}" width="160" alt="" style="display:block;border:0;width:100%;max-width:160px;height:auto;margin:0 0 10px">` : '';
-          return `<td class="sc-col" width="${w}%" valign="top" style="padding:0 8px 12px;vertical-align:top">${img}<div style="font-family:${d.headingFont};font-size:15px;font-weight:bold;color:${d.heading};margin:0 0 6px">${fillHtml(c.title, v)}</div><div style="font-size:14px;line-height:1.55;color:${d.text}">${inlineMarkup(c.text, v, d.accent).replace(/\n/g, '<br>')}</div></td>`;
+          return `<td class="sc-col" width="${w}%" valign="top" style="padding:0 8px 12px;vertical-align:top">${img}<div style="font-family:${d.headingFont};font-size:15px;font-weight:bold;color:${d.heading};margin:0 0 6px">${fillHtml(c.title, v)}</div><div style="font-size:14px;line-height:1.55;color:${d.text}">${inlineMarkup(c.text, v, d.link ?? d.accent).replace(/\n/g, '<br>')}</div></td>`;
         })
         .join('');
       return row(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${cells}</tr></table>`, 'padding-left:16px;padding-right:16px;padding-bottom:6px');
@@ -193,7 +222,7 @@ function block(b: StudioBlock, d: StudioDesign, ctx: StudioRenderInput, pad: str
     case 'signature': {
       const brand = ctx.brand;
       const img = brand.signatureUrl ? `<img src="${esc(brand.signatureUrl)}" width="180" alt="" style="display:block;border:0;width:100%;max-width:180px;height:auto;margin:6px 0">` : '';
-      const textSig = brand.signatureText ? inlineMarkup(brand.signatureText, v, d.accent).replace(/\n/g, '<br>') : `Regards,<br><strong>${esc(studioValue(v, 'company_name'))}</strong>`;
+      const textSig = brand.signatureText ? inlineMarkup(brand.signatureText, v, d.link ?? d.accent).replace(/\n/g, '<br>') : `Regards,<br><strong>${esc(studioValue(v, 'company_name'))}</strong>`;
       return row(`<div style="font-size:14px;line-height:1.6;color:${d.text};margin-top:4px">${textSig}</div>${img}`, 'padding-top:10px;padding-bottom:18px');
     }
     case 'social': {
@@ -259,7 +288,8 @@ function footer(d: StudioDesign, ctx: StudioRenderInput): string {
     ctx.unsubscribeUrl ? `<a href="${esc(ctx.unsubscribeUrl)}" style="color:${d.footerText};text-decoration:underline">Unsubscribe from these emails</a>` : '',
   ].filter(Boolean);
   const img = b.footerUrl ? `<img src="${esc(b.footerUrl)}" width="600" alt="" style="display:block;border:0;width:100%;max-width:600px;height:auto">` : '';
-  return `${img ? `<tr><td style="padding:0;font-size:0;line-height:0">${img}</td></tr>` : ''}<tr><td class="sc-pad" bgcolor="${d.footerBg}" style="background-color:${d.footerBg};padding:20px 32px 24px;font-size:12px;line-height:1.6;color:${d.footerText};text-align:center">${lines.join('<br>')}</td></tr>`;
+  const note = b.disclaimer?.trim() ? `<div style="margin-top:12px;font-size:10.5px;line-height:1.5;font-style:italic;opacity:.85">${inlineMarkup(b.disclaimer, v, d.footerText).replace(/\n/g, '<br>')}</div>` : '';
+  return `${img ? `<tr><td style="padding:0;font-size:0;line-height:0">${img}</td></tr>` : ''}<tr><td class="sc-pad" bgcolor="${d.footerBg}" style="background-color:${d.footerBg};padding:20px 32px 24px;font-size:12px;line-height:1.6;color:${d.footerText};text-align:center">${lines.join('<br>')}${note}</td></tr>`;
 }
 
 /** The finished email: subject, HTML and a plain-text copy. */
@@ -271,8 +301,8 @@ export function renderStudioEmail(ctx: StudioRenderInput): StudioRendered {
   const body = ctx.html
     ? `<tr><td style="padding:0">${fillHtml(ctx.html.replace(/\{\{\s*message\s*\}\}/g, '\u0000MSG\u0000'), ctx.vars).replace('\u0000MSG\u0000', ctx.messageHtml ?? '')}</td></tr>`
     : [
-        ctx.blocks[0]?.type === 'hero' ? '' : `<tr><td style="height:${d.header === 'centered' ? 10 : 28}px;font-size:0;line-height:0">&nbsp;</td></tr>`,
-        ...ctx.blocks.map((b) => block(b, d, ctx, pad)),
+        ctx.blocks.find((b) => !b.hidden)?.type === 'hero' ? '' : `<tr><td style="height:${d.header === 'centered' ? 10 : 28}px;font-size:0;line-height:0">&nbsp;</td></tr>`,
+        ...ctx.blocks.filter((b) => !b.hidden).map((b) => block(b, d, ctx, pad)),
       ].join('');
   const banner = ctx.brand.bannerUrl
     ? `<tr><td style="padding:0;font-size:0;line-height:0"><img src="${esc(ctx.brand.bannerUrl)}" width="600" alt="" style="display:block;border:0;width:100%;max-width:600px;height:auto"></td></tr>`
@@ -314,7 +344,7 @@ export function plainText(ctx: Pick<StudioRenderInput, 'blocks' | 'vars' | 'bran
   const v = ctx.vars;
   const strip = (s: string) => s.replace(/\*\*|(^|\s)\*/g, '$1').replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1 ($2)');
   const out: string[] = [];
-  for (const b of ctx.html ? [] : ctx.blocks) {
+  for (const b of ctx.html ? [] : ctx.blocks.filter((x) => !x.hidden)) {
     if (b.type === 'heading') out.push(fillText(b.text, v).toUpperCase());
     else if (b.type === 'text' || b.type === 'callout') out.push(strip(fillText(b.text, v)));
     else if (b.type === 'message' && (ctx.messageText ?? v.message)) out.push(String(ctx.messageText ?? v.message));
@@ -329,6 +359,7 @@ export function plainText(ctx: Pick<StudioRenderInput, 'blocks' | 'vars' | 'bran
   }
   if (ctx.html) out.push(String(ctx.messageText ?? v.message ?? ''));
   out.push('--', [studioValue(v, 'company_name'), ctx.brand.address].filter(Boolean).join(', '));
+  if (ctx.brand.disclaimer?.trim()) out.push(ctx.brand.disclaimer.trim());
   if (ctx.unsubscribeUrl) out.push(`Unsubscribe: ${ctx.unsubscribeUrl}`);
   return out.filter((x) => x.trim()).join('\n\n');
 }

@@ -6,6 +6,9 @@ import {
   STUDIO_CATEGORIES,
   STUDIO_CATEGORY_INFO,
   STUDIO_CONDITION_FIELDS,
+  STUDIO_COLOUR_FIELD,
+  STUDIO_COLOUR_LABEL,
+  STUDIO_COLOUR_PARTS,
   STUDIO_FONTS,
   STUDIO_RECIPIENT_LABEL,
   STUDIO_RECIPIENTS,
@@ -869,6 +872,35 @@ export function BrandingTab({ data }: { data: StudioBrandingView }) {
             </Field>
           </CardBody>
         </Card>
+        <Card data-testid="brand-colours">
+          <CardHeader
+            title="Colours of each part"
+            description="Pick a colour for any part of every email, whichever design a template uses. Leave a part on the design’s own colour."
+            action={!disabled && STUDIO_COLOUR_PARTS.some((k) => form[STUDIO_COLOUR_FIELD[k]]) ? (
+              <Button size="sm" variant="ghost" onClick={() => set(Object.fromEntries(STUDIO_COLOUR_PARTS.map((k) => [STUDIO_COLOUR_FIELD[k], null])) as Partial<StudioBrandingInput>)} data-testid="brand-colours-reset">
+                Reset to the design’s colours
+              </Button>
+            ) : undefined}
+          />
+          <CardBody className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {STUDIO_COLOUR_PARTS.map((k) => {
+              const field = STUDIO_COLOUR_FIELD[k];
+              const value = form[field] as string | null;
+              return (
+                <div key={k} className="grid gap-1" data-testid={`brand-colour-${k}`}>
+                  <span className="text-[0.8125rem] font-medium text-fg">{STUDIO_COLOUR_LABEL[k]}</span>
+                  <span className="flex items-center gap-2">
+                    <input type="color" disabled={disabled} aria-label={`${STUDIO_COLOUR_LABEL[k]} colour`} value={value ?? '#ffffff'} onChange={(e) => set({ [field]: e.target.value } as Partial<StudioBrandingInput>)} className="h-8 w-10 cursor-pointer rounded border border-border bg-surface p-0.5" />
+                    <span className="text-xs tabular text-fg-muted">{value ?? 'Design’s own'}</span>
+                    {value && !disabled && (
+                      <button type="button" className="text-xs text-accent hover:underline" onClick={() => set({ [field]: null } as Partial<StudioBrandingInput>)} aria-label={`Use the design’s ${STUDIO_COLOUR_LABEL[k].toLowerCase()} colour`}>Clear</button>
+                    )}
+                  </span>
+                </div>
+              );
+            })}
+          </CardBody>
+        </Card>
         <Card>
           <CardHeader title="Pictures" description="PNG, JPEG or GIF up to 2 MB. Logos look best as a transparent PNG about 300 pixels wide." />
           <CardBody className="grid gap-4 sm:grid-cols-2">
@@ -939,6 +971,9 @@ export function BrandingTab({ data }: { data: StudioBrandingView }) {
             <Field label="Footer text" className="sm:col-span-2">
               {(p) => <Textarea {...p} disabled={disabled} rows={2} value={form.footerText} onChange={(e) => set({ footerText: e.target.value })} />}
             </Field>
+            <Field label="Disclaimer or confidentiality note" className="sm:col-span-2" hint="Small print under the footer of every email. Leave empty for none.">
+              {(p) => <Textarea {...p} disabled={disabled} rows={2} maxLength={1000} value={form.disclaimer} onChange={(e) => set({ disclaimer: e.target.value })} data-testid="brand-disclaimer" />}
+            </Field>
             {STUDIO_SOCIALS.map((s) => (
               <Field key={s} label={s === 'x' ? 'X (Twitter)' : s[0]!.toUpperCase() + s.slice(1)}>
                 {(p) => <Input {...p} disabled={disabled} value={form.socials[s]} placeholder="https://" onChange={(e) => set({ socials: { ...form.socials, [s]: e.target.value } })} />}
@@ -959,7 +994,7 @@ export function BrandingTab({ data }: { data: StudioBrandingView }) {
           <div className="overflow-hidden rounded-xl border border-border">
             <div
               className="flex items-center gap-3 p-4"
-              style={{ background: data.brand.primary ?? '#14213d', justifyContent: data.brand.logoAlign === 'center' ? 'center' : data.brand.logoAlign === 'right' ? 'flex-end' : 'flex-start' }}
+              style={{ background: data.brand.colours?.header ?? data.brand.primary ?? '#14213d', justifyContent: data.brand.logoAlign === 'center' ? 'center' : data.brand.logoAlign === 'right' ? 'flex-end' : 'flex-start' }}
             >
               {data.brand.logoUrl ? (
                 <img src={data.brand.logoUrl} alt="Logo" style={{ width: Math.min(data.brand.logoWidth, 200) }} />

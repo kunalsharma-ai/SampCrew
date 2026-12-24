@@ -93,3 +93,33 @@ describe('Email Studio designs', () => {
     for (const v of STUDIO_VARIABLES) expect(v.description.length).toBeGreaterThan(3);
   });
 });
+
+describe('Email Studio no-code builder (issue #199)', () => {
+  const base = { subject: 'Hello', vars: STUDIO_SAMPLE_VARS, artBaseUrl: 'https://api.example/art', unsubscribeUrl: null };
+
+  it('leaves hidden sections out of the email and its plain-text copy', () => {
+    const r = renderStudioEmail({ ...base, design: 'corporate', brand, blocks: [{ type: 'heading', text: 'Shown title', size: 'l', align: 'left' }, { type: 'text', text: 'Secret paragraph', align: 'left', size: 15, hidden: true }] });
+    expect(r.html).toContain('Shown title');
+    expect(r.html).not.toContain('Secret paragraph');
+    expect(r.text).not.toContain('Secret paragraph');
+    expect(studioBlock.safeParse({ type: 'text', text: 'x', hidden: true }).success).toBe(true);
+  });
+
+  it('paints each part in the colour chosen in Branding, on any design, with readable text', () => {
+    const colours = { header: '#7c3aed', background: '#fef9c3', card: '#fffdf5', heading: '#065f46', text: '#334155', button: '#facc15', link: '#be123c', footer: '#111827' };
+    for (const design of ['corporate', 'minimal', 'card_layout'] as const) {
+      const r = renderStudioEmail({ ...base, design, brand: { ...brand, colours, disclaimer: 'Confidential: for the named person only.' }, blocks: [{ type: 'heading', text: 'Title', size: 'l', align: 'left' }, { type: 'text', text: 'See [the policy](https://acme.example/p)', align: 'left', size: 15 }, { type: 'button', label: 'Open', url: 'https://acme.example', align: 'left' }] });
+      for (const c of Object.values(colours)) expect(r.html, `${design} ${c}`).toContain(c);
+      // A yellow button gets dark text; a dark footer light text.
+      expect(r.html).toMatch(/#facc15[^>]*>[\s\S]{0,40}<a [^>]*color:#111827/);
+      expect(r.html).toContain('Confidential: for the named person only.');
+      expect(r.text).toContain('Confidential: for the named person only.');
+    }
+  });
+
+  it('offers the requested ready-made designs, Card layout included', () => {
+    const keys = STUDIO_DESIGN_LIST.map((d) => d.key);
+    for (const k of ['corporate', 'minimal', 'modern_gradient', 'card_layout', 'dark_premium']) expect(keys).toContain(k);
+  });
+});
+

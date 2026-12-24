@@ -8,6 +8,9 @@
  *    off. The page shows the company weekly off and its editor, never "Something went wrong".
  * 2. Issue #196: Setup > Locations. A location added with a typo is renamed from its tag, another is removed with its
  *    ✕ (after the password confirmation every delete asks for) and stays gone after a reload.
+ * 3. Issue #199: Email Studio without HTML. Branding sets the header colour and a disclaimer; a template's section is
+ *    hidden with its eye button. The preview has the colour and the disclaimer, and leaves the hidden section out. The
+ *    old Email templates page points to Email Studio.
  * Fails on any browser error.
  */
 require('./delete-password.cjs');
@@ -93,6 +96,41 @@ const shot = async (p, name) => {
     const names = await p.getByTestId('setup-locations').innerText();
     expect(names.includes('Head office') && !names.includes('Head Off'), `after a reload the locations are: ${names}`);
     ok('#196 a removed location (after the password confirmation) stays gone after a reload');
+
+    // 3. Issue #199.
+    await p.goto(BASE + '/settings/email-templates');
+    await p.getByTestId('open-email-studio').waitFor();
+    await p.goto(BASE + '/email-studio?tab=branding');
+    await p.getByTestId('brand-colours').waitFor();
+    await p.getByTestId('brand-colour-header').locator('input[type=color]').fill('#7c3aed');
+    await p.getByTestId('brand-disclaimer').fill('Confidential: meant only for the person named.');
+    await p.getByTestId('brand-save').click();
+    await p.getByText('Branding saved').waitFor({ timeout: 15000 }).catch(async () => { throw new Error(`branding not saved: ${(await p.locator('main').innerText()).slice(-600)}`); });
+    await p.reload();
+    await p.getByTestId('brand-colours').waitFor();
+    expect((await p.getByTestId('brand-colour-header').innerText()).includes('#7c3aed'), 'the header colour was not saved');
+    ok('#199 Branding keeps a colour for the header and a disclaimer');
+    await p.goto(BASE + '/email-studio?tab=library');
+    await p.getByTestId('studio-customise').first().click();
+    await p.waitForURL(/\/email-studio\/templates\//, { timeout: 20000 });
+    const preview = p.getByTestId('tpl-preview');
+    await p.waitForFunction(() => (document.querySelector('[data-testid=tpl-preview]')?.getAttribute('srcdoc') ?? '').length > 500, null, { timeout: 20000 });
+    let html = await preview.getAttribute('srcdoc');
+    expect(html.includes('#7c3aed') && html.includes('Confidential: meant only for the person named.'), 'the preview does not use the branding colour and disclaimer');
+    const blocks = p.getByTestId('tpl-block');
+    const before = await blocks.count();
+    const heading = p.locator('[data-testid=tpl-block][data-type=heading]').first();
+    expect((await heading.count()) === 1, 'the template has no heading block to hide');
+    const headingText = (await heading.locator('span.block.truncate').innerText()).trim().slice(0, 25);
+    await heading.getByTestId('tpl-block-hide').click();
+    await heading.getByText('(hidden)').waitFor();
+    expect((await blocks.count()) === before, 'hiding deleted the block');
+    if (headingText && !/[{}]/.test(headingText)) {
+      await p.waitForFunction((t) => !(document.querySelector('[data-testid=tpl-preview]')?.getAttribute('srcdoc') ?? '').includes(t), headingText, { timeout: 15000 });
+    } else await p.waitForTimeout(2500);
+    html = await preview.getAttribute('srcdoc');
+    await shot(p, '03-email-studio-hidden-section');
+    ok(`#199 a hidden section stays in the template (${before} blocks) and is left out of the preview`);
 
     expect(errs.length === 0, `browser errors:\n${errs.join('\n')}`);
     ok('no browser errors');
