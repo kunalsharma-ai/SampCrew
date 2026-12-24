@@ -1260,6 +1260,24 @@ export const WEB_HELP: HelpContent = {
       how: 'Change a default here; legal entities and locations can override time zone and currency.',
       where: 'For workspace owners.',
     },
+    '/email-studio': {
+      title: 'Email Studio',
+      what: 'Every email SampCrew sends (sign-ins, leave, attendance, payroll, recruitment and more) with its design, your branding, which ones go out, automation rules and their real delivery.',
+      how: 'Open the Email library, press Customise on an email, change it in the editor and Save and activate. Switch emails on or off, add automation rules, and read Analytics & logs.',
+      where: 'Super Workspace, within what SAMPLEDGE allows. The HR and Employee Workspaces see the parts the Super Workspace hands them. Security emails can never be switched off.',
+    },
+    '/email-studio/templates/[id]': {
+      title: 'Email template',
+      what: 'The editor of one email: blocks you drag into place, the design, subject, variables, a live preview on a computer or phone, versions and a test send.',
+      how: 'Drag blocks from the left, click one to change it, pick variables, then Save draft or Save and activate. Test send shows what the mail server answered.',
+      where: 'Built-in templates are read-only: press Customise to make your own version. HR and Employee Workspace templates may need the Super Workspace’s approval.',
+    },
+    '/email-studio/mine': {
+      title: 'My emails',
+      what: 'The emails SampCrew sent you, with what happened to each, and the optional emails you receive.',
+      how: 'Switch off a kind of optional email and Save. The unsubscribe link at the bottom of an optional email does the same.',
+      where: 'Security, account and work emails always come.',
+    },
     '/mail-setup': {
       title: 'Mail setup',
       what: 'The SMTP connections SampCrew sends all mail through: notifications, newsletters, payslips, invitations and every other mail category. Nobody has a mailbox in SampCrew; it only sends.',
@@ -2125,6 +2143,36 @@ export const WEB_HELP: HelpContent = {
   },
 
   routes: {
+    '/email-studio': {
+      sections: {
+        'Company identity': { what: 'Your company’s name, tagline, website, contact details, address and registration details, shown in the header and footer of every email.' },
+        'Colours and type': { what: 'Your brand colours and font. Templates with “Use my brand colours” switched on use them instead of the design’s own.' },
+        Pictures: { what: 'Your logo, header image, banner, footer image, signature image and letterhead. PNG, JPEG or GIF up to 2 MB.', how: 'Upload or replace a picture, choose the logo size and position and how the header looks, then Save branding.' },
+        'Signature, footer and social links': { what: 'The signature used by the Signature block, the footer text and your social media links.' },
+        'How it looks': { what: 'Your saved header and footer, and the pictures you uploaded.' },
+        'Sending address and domain': { what: 'The address emails go out from (set in Mail setup) and whether your domain has SPF, DKIM and DMARC records, so emails do not land in spam.', how: 'Press Check to look the records up. Add any that are missing at your domain provider.' },
+        'By day': { what: 'Emails delivered and failed each day of the period.' },
+        'By template': { what: 'Which emails went out most, and how many failed.' },
+        'By category and workspace': { what: 'Emails by kind (account, leave, payroll…) and by HR Workspace.' },
+        'Automation rules': { what: 'How often each automation rule ran and how many of its emails were delivered or failed.' },
+        'Variables': { what: 'Placeholders SampCrew fills in for each person: names, dates, times, leave and more. Each has a fallback when there is no value.' },
+        'Version history': { what: 'Every time the template went live, by whom. Restore puts an earlier version back in the editor.' },
+        'HTML source': { what: 'Your own HTML for the email instead of blocks. Variables work in it too.' },
+        'Optional emails': { what: 'Kinds of email you can stop. Security, account and work emails always come.' },
+      },
+    },
+    '/email-studio/templates/[id]': {
+      sections: {
+        'Variables': { what: 'Placeholders SampCrew fills in for each person: names, dates, times, leave and more. Each has a fallback when there is no value.', how: 'Click into the subject or a text field, then click a variable.' },
+        'Version history': { what: 'Every time the template went live, by whom. Restore puts an earlier version back in the editor.' },
+        'HTML source': { what: 'Your own HTML for the email instead of blocks. Variables work in it too.' },
+      },
+    },
+    '/email-studio/mine': {
+      sections: {
+        'Optional emails': { what: 'Kinds of email you can stop. Security, account and work emails always come.' },
+      },
+    },
     '/mail-setup': {
       sections: {
         'SMTP connections': { what: 'The mail servers SampCrew sends through. Each one is tested when it is saved; the company connection sends everything that has no connection of its own.', how: 'Add, edit, test, send a test email, switch on or off, make it the company connection or delete each one. Typing the sender email fills in its server.' },

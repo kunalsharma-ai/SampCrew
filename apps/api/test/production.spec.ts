@@ -212,6 +212,9 @@ describe('Phase 12 production readiness', () => {
       'GET /bgv-portal/:token', 'GET /bgv-portal/:token/files/:fileId', 'POST /bgv-portal/:token/findings', 'POST /bgv-portal/:token/report',
       // A learning certificate's QR code page: a random verification code, only what the certificate shows, rate limited.
       'GET /certificates/:code',
+      // Links inside sent emails (Email Studio): the illustrations, a company's uploaded branding picture by random token, the open pixel,
+      // tracked clicks and the unsubscribe page. Each email has its own random token; unsubscribing never touches security emails.
+      'GET /email-links/art/:name', 'GET /email-links/asset/:token', 'GET /email-links/o/:file', 'GET /email-links/c/:token/:i', 'GET /email-links/u/:token', 'POST /email-links/u/:token',
     ];
 
     it('only the reviewed routes are reachable without signing in', () => {

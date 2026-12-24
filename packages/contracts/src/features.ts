@@ -40,6 +40,7 @@ export const FEATURES = [
   { key: 'background_verification', name: 'Background verification, internal and with agencies', module: 'Background verification', kind: 'boolean', phase: 27 },
   { key: 'asset_management', name: 'Asset inventory, allocation and acknowledgement', module: 'Assets', kind: 'boolean', phase: 27 },
   { key: 'email_signatures', name: 'Email signatures, Outlook sync and festival wishes', module: 'Communication', kind: 'boolean', phase: 18 },
+  { key: 'email_studio', name: 'Email Studio: branded email templates, automation rules and delivery reports', module: 'Communication', kind: 'boolean', phase: 31 },
   { key: 'automation', name: 'Workflow Automation Studio', module: 'Automation', kind: 'boolean', phase: 8 },
   { key: 'ai_copilot', name: 'SampCrew AI Copilots', module: 'AI', kind: 'boolean', phase: 8 },
   { key: 'workforce_analytics', name: 'Workforce analytics and Ask Anything', module: 'Analytics', kind: 'boolean', phase: 8 },
@@ -85,7 +86,7 @@ export interface PlanTemplate {
   limits: Record<LimitFeatureKey, number>;
 }
 
-const STARTER: BooleanFeatureKey[] = ['core_hr', 'leave', 'self_service', 'documents', 'onboarding', 'attendance_basic', 'helpdesk', 'announcements', 'email_signatures', 'crew_iq', 'workforce_universe', 'background_verification', 'asset_management', 'data_import'];
+const STARTER: BooleanFeatureKey[] = ['core_hr', 'leave', 'self_service', 'documents', 'onboarding', 'attendance_basic', 'helpdesk', 'announcements', 'email_signatures', 'email_studio', 'crew_iq', 'workforce_universe', 'background_verification', 'asset_management', 'data_import'];
 const PROFESSIONAL: BooleanFeatureKey[] = [...STARTER, 'recruitment', 'staffing_bids', 'attendance_advanced', 'shift_scheduling', 'automation', 'custom_roles'];
 const BUSINESS: BooleanFeatureKey[] = [...PROFESSIONAL, 'payroll', 'expenses', 'performance', 'learning', 'engagement', 'ai_copilot', 'workforce_analytics', 'integrations_advanced', 'multi_entity', 'audit_export'];
 const ENTERPRISE: BooleanFeatureKey[] = [...BUSINESS, 'global_payroll', 'sso', 'enterprise_support'];

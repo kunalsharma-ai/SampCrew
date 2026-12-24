@@ -142,3 +142,4 @@ export * from './mobile-users';
 export * from './geo';
 export * from './field-settings';
 export * from './feature-flow';
+export * from './email-studio';

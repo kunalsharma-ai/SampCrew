@@ -48,7 +48,7 @@ export const DELETE_AREA_INFO: Record<DeleteArea, DeleteAreaInfo> = {
   performance: { key: 'performance', label: 'Performance and engagement', description: 'Goals, review cycles, feedback requests, appraisal forms, surveys, company values and workforce scenarios.', feature: 'performance', levels: ['hr', 'employee'] },
   learning: { key: 'learning', label: 'Learning', description: 'Courses, learning paths, categories and modules.', feature: 'learning', levels: ['hr'] },
   documents: { key: 'documents', label: 'Documents and email signatures', description: 'Documents, signature logo and banners, and Outlook signature add-ins of other people.', feature: null, levels: ['hr', 'employee'] },
-  communication: { key: 'communication', label: 'Communication and help', description: 'Chat messages, email drafts, groups, announcements and helpdesk articles and categories.', feature: null, levels: ['hr', 'employee'] },
+  communication: { key: 'communication', label: 'Communication and help', description: 'Chat messages, email drafts, groups, announcements, helpdesk articles and categories, and Email Studio templates, pictures and automation rules.', feature: null, levels: ['hr', 'employee'] },
   assets: { key: 'assets', label: 'Assets', description: 'Assets and their files.', feature: 'asset_management', levels: ['hr'] },
   settings: { key: 'settings', label: 'Workspace settings', description: 'Custom roles, add-ons, webhooks, single sign-on, reward rules, approval categories and automation workflows.', feature: null, levels: ['hr'] },
   personal: { key: 'personal', label: 'Own saved items', description: 'Their own saved list views and AI assistant conversations.', feature: null, levels: ['hr', 'employee'] },
@@ -327,6 +327,10 @@ export const WORKSPACE_DELETE_ACTIONS: readonly DeleteAction[] = [
   // form fields and request types (Form management, Request types): deleted, with Bring back
   d('forms/*/fields/*', 'settings', 'Form field'),
   d('requests/types/*', 'settings', 'Request type'),
+  // Email Studio (the company's own templates, branding pictures and automation rules; system templates are refused by the service)
+  d('email-studio/templates/*', 'communication', 'Email template'),
+  d('email-studio/assets/*', 'communication', 'Email branding picture'),
+  d('email-studio/rules/*', 'communication', 'Email automation rule'),
   // every other record (RECORD_DELETE_KINDS)
   ...RECORD_DELETE_KINDS.map((x) => ({ ...d(`records/${x.kind}/*`, x.area, x.label), kind: x.kind })),
   // Delete centre: many records of one kind at once, and field values of employees
@@ -349,6 +353,7 @@ export const NOT_DELETE_ACTIONS: readonly { method: 'DELETE'; path: string; reas
   { method: 'DELETE', path: 'signatures/me/agents/*', reason: 'Disconnects your own Outlook signature add-in' },
   { method: 'DELETE', path: 'mail/*/drafts/*', reason: 'Discards your own email draft that was never sent' },
   { method: 'DELETE', path: 'scim/v2/Users/*', reason: 'SCIM provisioning from the identity provider (token, no person signed in); it deactivates, never deletes' },
+  { method: 'DELETE', path: 'platform/email-studio/templates/*', reason: 'Puts a Console default email template back to SampCrew\'s built-in design (the email itself stays)' },
   { method: 'DELETE', path: 'scim/v2/Groups/*', reason: 'SCIM provisioning from the identity provider (token, no person signed in)' },
 ];
 

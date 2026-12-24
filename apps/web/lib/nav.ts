@@ -74,6 +74,9 @@ const SETTINGS: NavItem = {
       // Workspace sets up the SMTP connections and picks the connection of each mail category.
       { href: '/mail-setup', label: 'Mail setup', icon: 'mail-check', permission: 'comms:admin', superOnly: true, keywords: 'mail setup email smtp server sending outgoing notifications newsletters categories company connection default sender activity log delivery communication settings gmail outlook microsoft 365 zoho sendgrid ses' },
       { href: '/settings/email-templates', label: 'Email templates', icon: 'mail', permission: 'mail:configure', keywords: 'email template html design branding import company layout' },
+      // Email Studio (23 December 2026, Kunal): every SampCrew email's template, branding, automation rules and delivery
+      // reports. Super Workspace; the HR Workspace sees it when the Super Workspace hands it parts of Email Studio.
+      { href: '/email-studio', label: 'Email Studio', icon: 'palette', feature: 'email_studio', adminOnly: true, keywords: 'email studio templates designs branding logo header footer signature automation rules triggers reminders sender delivery analytics logs open click bounce unsubscribe spf dkim dmarc' },
       { href: '/settings/support', label: 'Support access', icon: 'life-buoy', permission: 'tenant:read' },
       // People and organization
       { href: '/settings/master-data', label: 'Master data', icon: 'list-tree', permission: 'org:read', keywords: 'dropdown lists choices departments job titles locations skills education candidate sources values' },
@@ -104,6 +107,7 @@ const SETTINGS: NavItem = {
       // Your account
       { href: '/settings/home', label: 'Home dashboard', icon: 'layout-grid', adminOnly: true, keywords: 'dashboard cards counts widgets home page setup' },
       { href: '/settings/notifications', label: 'Notification settings', icon: 'bell' },
+      { href: '/email-studio/mine', label: 'My emails', icon: 'mail', feature: 'email_studio', keywords: 'my emails history delivered unsubscribe email preferences' },
       { href: '/settings/appearance', label: 'Appearance', icon: 'palette' },
       { href: '/settings/signature', label: 'Email signature', icon: 'mail', feature: 'email_signatures' },
       { href: '/settings/security', label: 'Security', icon: 'key' },

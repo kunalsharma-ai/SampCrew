@@ -3898,7 +3898,7 @@ export const TABLES: Record<string, TableSpec> = {
       last_error: {"type": "string"},
       next_attempt_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       sent_at: {"type": "timestamp"},
-      status: {"default": "queued", "enum": ["queued", "sent", "failed", "skipped", "cancelled"], "required": true, "type": "string"},
+      status: {"default": "queued", "enum": ["queued", "sent", "failed", "skipped", "cancelled", "bounced"], "required": true, "type": "string"},
       subject: {"required": true, "type": "string"},
       template: {"required": true, "type": "string"},
       tenant_id: {"type": "uuid"},
@@ -3924,6 +3924,29 @@ export const TABLES: Record<string, TableSpec> = {
       bcc_emails: {"default": {"json": []}, "required": true, "type": "string[]"},
       // Sending rules (0630): sent through this SMTP connection only (the activity log email), never another route.
       smtp_connection_id: {"type": "uuid"},
+      // Email Studio (0680): the activity (library event), its data, who it is for and about, the rule that sent it,
+      // the template used, the sender level and name, a key that stops the same email twice, and opens and clicks
+      // where the company switched tracking on.
+      studio_event: {"type": "string"},
+      studio_category: {"type": "string"},
+      studio_vars: {"type": "json"},
+      studio_template_id: {"type": "string"},
+      resource_type: {"type": "string"},
+      resource_id: {"type": "string"},
+      link: {"type": "string"},
+      recipient_membership_id: {"type": "uuid"},
+      subject_membership_id: {"type": "uuid"},
+      hr_workspace_id: {"type": "string"},
+      rule_id: {"type": "uuid"},
+      sender_level: {"enum": ["console", "super", "hr", "employee", "system"], "type": "string"},
+      from_name: {"type": "string"},
+      dedupe_key: {"type": "string"},
+      track_token: {"type": "string"},
+      track_links: {"default": {"json": []}, "required": true, "type": "string[]"},
+      opened_at: {"type": "timestamp"},
+      open_count: {"default": 0, "required": true, "type": "int"},
+      clicked_at: {"type": "timestamp"},
+      click_count: {"default": 0, "required": true, "type": "int"},
     },
     unique: [
       {"cols": [{"col": "id"}], "name": "email_messages_pkey", "primary": true},
@@ -3933,6 +3956,10 @@ export const TABLES: Record<string, TableSpec> = {
     ],
     indexes: [
       {"cols": [{"col": "next_attempt_at"}], "name": "email_messages_queue", "where": [{"col": "status", "op": "eq", "value": "queued"}]},
+      // Ascending on purpose: reports read it backwards, and finds without a sort keep the order the emails were queued in.
+      {"cols": [{"col": "tenant_id"}, {"col": "created_at"}], "name": "email_messages_tenant_created"},
+      {"cols": [{"col": "track_token"}], "name": "email_messages_track", "where": [{"col": "track_token", "op": "notnull"}]},
+      {"cols": [{"col": "dedupe_key"}], "name": "email_messages_dedupe", "where": [{"col": "dedupe_key", "op": "notnull"}]},
     ],
     checks: [
       "CHECK ((jsonb_typeof(attachments) = 'array'::text))",
@@ -10900,6 +10927,306 @@ export const TABLES: Record<string, TableSpec> = {
     ],
     fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
     indexes: [],
+    checks: [],
+  },
+  email_studio_settings: {
+    // Email Studio (migration 0680, 23 December 2026): one row per company, Super Workspace. What the HR and Employee
+    // Workspaces may do (distribution), approvals, tracking, the on/off switch of each activity email (toggles, and per
+    // HR Workspace in hr_toggles), sender names per level, and how far the trigger engine has read the audit trail and punches.
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      distribution: {"default": {"json": {}}, "required": true, "type": "json"},
+      approval_required: {"default": false, "required": true, "type": "bool"},
+      tracking: {"default": false, "required": true, "type": "bool"},
+      toggles: {"default": {"json": {}}, "required": true, "type": "json"},
+      hr_toggles: {"default": {"json": {}}, "required": true, "type": "json"},
+      senders: {"default": {"json": {}}, "required": true, "type": "json"},
+      domain_check: {"type": "json"},
+      cursor_seq: {"type": "int"},
+      cursor_punch_at: {"type": "timestamp"},
+      cursor_punch_ids: {"default": {"json": []}, "required": true, "type": "uuid[]"},
+      daily_on: {"type": "string"},
+      started_at: {"type": "timestamp"},
+      last_run_at: {"type": "timestamp"},
+      last_error: {"type": "string"},
+      updated_by: {"type": "uuid"},
+      updated_by_name: {"type": "string"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "email_studio_settings_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}], "name": "email_studio_settings_tenant"},
+    ],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
+    indexes: [
+    ],
+    checks: [],
+  },
+  email_studio_templates: {
+    // Email Studio templates of a company: changes to a library email (event_key) or custom templates (event_key null).
+    // scope company = Super Workspace; hr = one HR Workspace's own copy (owner_id = HR Workspace id, or 'central');
+    // personal = one person's (owner_id = membership id). pending holds a change waiting for Super Workspace approval.
+    access: "tenant", grants: ["insert", "select", "update", "delete"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      event_key: {"type": "string"},
+      category: {"required": true, "type": "string"},
+      name: {"required": true, "type": "string"},
+      subject: {"required": true, "type": "string"},
+      preheader: {"default": "", "required": true, "type": "string"},
+      design: {"required": true, "type": "string"},
+      use_brand_colours: {"default": false, "required": true, "type": "bool"},
+      blocks: {"default": {"json": []}, "required": true, "type": "json"},
+      html: {"type": "string"},
+      scope: {"default": "company", "enum": ["company", "hr", "personal"], "required": true, "type": "string"},
+      owner_id: {"type": "string"},
+      status: {"default": "draft", "enum": ["draft", "active", "inactive", "pending_approval", "rejected"], "required": true, "type": "string"},
+      version: {"default": 1, "required": true, "type": "int"},
+      source_id: {"type": "string"},
+      pending: {"type": "json"},
+      approval_note: {"type": "string"},
+      created_by: {"type": "uuid"},
+      updated_by: {"type": "uuid"},
+      updated_by_name: {"type": "string"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "email_studio_templates_pkey", "primary": true},
+    ],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
+    indexes: [
+      {"cols": [{"col": "tenant_id"}, {"col": "event_key"}, {"col": "scope"}], "name": "email_studio_templates_event"},
+    ],
+    checks: [],
+  },
+  email_studio_template_versions: {
+    // Every saved version of an Email Studio template (version history and restore).
+    access: "tenant", grants: ["insert", "select", "delete"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      template_id: {"required": true, "type": "uuid"},
+      version: {"required": true, "type": "int"},
+      snapshot: {"default": {"json": {}}, "required": true, "type": "json"},
+      note: {"type": "string"},
+      by: {"type": "uuid"},
+      by_name: {"type": "string"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "email_studio_template_versions_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}, {"col": "template_id"}, {"col": "version"}], "name": "email_studio_template_versions_key"},
+    ],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
+    indexes: [
+    ],
+    checks: [],
+  },
+  email_studio_branding: {
+    // Company Branding & Email Identity: the company's (scope company) or one HR Workspace's own (scope hr, when allowed).
+    // data holds the form (names, colours, socials, asset ids).
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      scope: {"default": "company", "enum": ["company", "hr"], "required": true, "type": "string"},
+      owner_id: {"type": "string"},
+      data: {"default": {"json": {}}, "required": true, "type": "json"},
+      updated_by: {"type": "uuid"},
+      updated_by_name: {"type": "string"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "email_studio_branding_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}, {"col": "scope"}, {"col": "owner_id", "nullEqual": true}], "name": "email_studio_branding_scope"},
+    ],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
+    indexes: [
+    ],
+    checks: [],
+  },
+  email_studio_assets: {
+    // Pictures uploaded for emails (logo, header, banner, footer, signature, letterhead). Served to mail clients at
+    // /email-links/asset/<public_token> without sign-in, because a mail client cannot sign in.
+    access: "tenant", grants: ["insert", "select", "delete"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      kind: {"required": true, "type": "string"},
+      name: {"required": true, "type": "string"},
+      content_type: {"required": true, "type": "string"},
+      size: {"required": true, "type": "int"},
+      storage_key: {"required": true, "type": "string"},
+      public_token: {"required": true, "type": "string"},
+      width: {"type": "int"},
+      height: {"type": "int"},
+      created_by: {"type": "uuid"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "email_studio_assets_pkey", "primary": true},
+      {"cols": [{"col": "public_token"}], "name": "email_studio_assets_token"},
+    ],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
+    indexes: [
+    ],
+    checks: [],
+  },
+  email_studio_rules: {
+    // Email Automation Rules: when an activity happens (event_key), email these recipients this template, now or later,
+    // with reminders. Sent emails carry rule_id; fired/sent/failed count the rule's work.
+    access: "tenant", grants: ["insert", "select", "update", "delete"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      name: {"required": true, "type": "string"},
+      event_key: {"required": true, "type": "string"},
+      enabled: {"default": true, "required": true, "type": "bool"},
+      sender: {"default": "super", "enum": ["super", "hr"], "required": true, "type": "string"},
+      recipients: {"default": {"json": []}, "required": true, "type": "string[]"},
+      emails: {"default": {"json": []}, "required": true, "type": "string[]"},
+      template_ref: {"required": true, "type": "string"},
+      conditions: {"default": {"json": []}, "required": true, "type": "json"},
+      delay_minutes: {"default": 0, "required": true, "type": "int"},
+      repeat_every_hours: {"default": 0, "required": true, "type": "int"},
+      repeat_times: {"default": 0, "required": true, "type": "int"},
+      scope: {"default": "company", "enum": ["company", "hr"], "required": true, "type": "string"},
+      owner_id: {"type": "string"},
+      fired: {"default": 0, "required": true, "type": "int"},
+      sent: {"default": 0, "required": true, "type": "int"},
+      failed: {"default": 0, "required": true, "type": "int"},
+      last_fired_at: {"type": "timestamp"},
+      created_by: {"type": "uuid"},
+      updated_by: {"type": "uuid"},
+      updated_by_name: {"type": "string"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "email_studio_rules_pkey", "primary": true},
+    ],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
+    indexes: [
+      {"cols": [{"col": "tenant_id"}, {"col": "event_key"}], "name": "email_studio_rules_event"},
+    ],
+    checks: [],
+  },
+  email_studio_events: {
+    // Activities Email Studio picked up (audit trail, punches, daily checks, notifications with rules): one row per
+    // activity, deduplicated by dedupe_key, processed once into emails.
+    access: "tenant", grants: ["insert", "select", "update"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      event_key: {"required": true, "type": "string"},
+      source: {"enum": ["audit", "punch", "daily", "notice", "test"], "required": true, "type": "string"},
+      occurred_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      subject_membership_id: {"type": "uuid"},
+      subject_employee_id: {"type": "uuid"},
+      actor_membership_id: {"type": "uuid"},
+      resource_type: {"type": "string"},
+      resource_id: {"type": "string"},
+      vars: {"default": {"json": {}}, "required": true, "type": "json"},
+      link: {"type": "string"},
+      dedupe_key: {"required": true, "type": "string"},
+      status: {"default": "pending", "enum": ["pending", "done", "failed"], "required": true, "type": "string"},
+      emails: {"default": 0, "required": true, "type": "int"},
+      processed_at: {"type": "timestamp"},
+      attempts: {"default": 0, "required": true, "type": "int"},
+      last_error: {"type": "string"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "email_studio_events_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}, {"col": "dedupe_key"}], "name": "email_studio_events_dedupe"},
+    ],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
+    indexes: [
+      {"cols": [{"col": "status"}, {"col": "occurred_at"}], "name": "email_studio_events_pending", "where": [{"col": "status", "op": "eq", "value": "pending"}]},
+    ],
+    checks: [],
+  },
+  email_studio_unsubscribes: {
+    // People who unsubscribed from a non-essential Email Studio category (engagement emails). Security and work emails
+    // are never unsubscribed.
+    access: "tenant", grants: ["insert", "select", "delete"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      tenant_id: {"required": true, "type": "uuid"},
+      email: {"required": true, "type": "citext"},
+      category: {"required": true, "type": "string"},
+      // link (the unsubscribe link in an email) or preferences (My emails).
+      source: {"default": "link", "enum": ["link", "preferences"], "required": true, "type": "string"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "email_studio_unsubscribes_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}, {"col": "email"}, {"col": "category"}], "name": "email_studio_unsubscribes_key"},
+    ],
+    fks: [{"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]}],
+    indexes: [
+    ],
+    checks: [],
+  },
+  platform_email_studio: {
+    // Console > Email Studio: the module's global settings (key global: data) and SAMPLEDGE's own email branding,
+    // and per company overrides (key company:<tenant id>).
+    access: "platform", grants: [], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      key: {"required": true, "type": "string"},
+      data: {"default": {"json": {}}, "required": true, "type": "json"},
+      updated_by: {"type": "string"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "platform_email_studio_pkey", "primary": true},
+      {"cols": [{"col": "key"}], "name": "platform_email_studio_key"},
+    ],
+    fks: [],
+    indexes: [
+    ],
+    checks: [],
+  },
+  platform_email_templates: {
+    // Console default templates: change a library email for every company (event_key), or a ready design every company
+    // sees in its library (event_key null). Companies' own changes win over these.
+    access: "shared", grants: ["select"], touch: true,
+    columns: {
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      event_key: {"type": "string"},
+      category: {"required": true, "type": "string"},
+      name: {"required": true, "type": "string"},
+      subject: {"required": true, "type": "string"},
+      preheader: {"default": "", "required": true, "type": "string"},
+      design: {"required": true, "type": "string"},
+      use_brand_colours: {"default": false, "required": true, "type": "bool"},
+      blocks: {"default": {"json": []}, "required": true, "type": "json"},
+      html: {"type": "string"},
+      status: {"default": "active", "enum": ["draft", "active", "inactive"], "required": true, "type": "string"},
+      version: {"default": 1, "required": true, "type": "int"},
+      updated_by: {"type": "string"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "platform_email_templates_pkey", "primary": true},
+    ],
+    fks: [],
+    indexes: [
+      {"cols": [{"col": "event_key"}], "name": "platform_email_templates_event"},
+    ],
     checks: [],
   },
   form_settings: {
