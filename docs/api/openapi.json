@@ -10517,8 +10517,15 @@
                     "maxLength": 80
                   },
                   "lastName": {
-                    "type": "string",
-                    "maxLength": 80
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "preferredName": {
                     "anyOf": [

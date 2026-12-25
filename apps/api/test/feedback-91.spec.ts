@@ -88,8 +88,9 @@ describe('Issue #91', () => {
 
   it('Add Employee is one of the forms: only the first name is locked, and every other field can be hidden', async () => {
     const view = ok(await api(app, owner).get('/forms/add_employee'));
-    // Since the Add Employee redesign (1 December 2026) the last name, personal phone and both emails start required.
-    expect(view.resolved.filter((f: Any) => f.required).map((f: Any) => f.key)).toEqual(['firstName', 'lastName', 'phone', 'workEmail', 'personalEmail']);
+    // Since the Add Employee redesign (1 December 2026) the personal phone and both emails start required; the last name
+    // is optional (issue #208, single names).
+    expect(view.resolved.filter((f: Any) => f.required).map((f: Any) => f.key)).toEqual(['firstName', 'phone', 'workEmail', 'personalEmail']);
     expect(view.resolved.filter((f: Any) => f.locked).map((f: Any) => f.key)).toEqual(['firstName']);
     const hideAll = Object.fromEntries(view.resolved.filter((f: Any) => !f.locked).map((f: Any) => [f.key, rule({ visible: false })]));
     const saved = ok(await api(app, owner).put('/forms/add_employee').send({ workEmailDomains: ['acme.example'], enforceWorkEmailDomain: false, fields: { ...hideAll, workEmail: rule({ visible: false }) } }));
@@ -136,6 +137,15 @@ describe('Issue #91', () => {
     // Fields the rule does not cover save as before.
     ok(await api(app, owner).patch(`/employees/${staff.employeeId}`).send({ lastName: 'Staffer' }));
     ok(await api(app, owner).put('/forms/employee_profile').send({ fields: {} }));
+  });
+
+  it('issue #208: Edit details saves someone with a single name (no last name), as empty, never refused', async () => {
+    const single = await api(app, owner).patch(`/employees/${staff.employeeId}`).send({ firstName: 'Madhu', lastName: null, preferredName: null });
+    expect(single.status, JSON.stringify(single.body)).toBe(200);
+    expect(ok(await api(app, owner).get(`/employees/${staff.employeeId}`))).toMatchObject({ firstName: 'Madhu', lastName: '' });
+    // The first name stays mandatory.
+    expect((await api(app, owner).patch(`/employees/${staff.employeeId}`).send({ firstName: ' ' })).status).toBe(422);
+    ok(await api(app, owner).patch(`/employees/${staff.employeeId}`).send({ firstName: 'Sana', lastName: 'Staffer', preferredName: 'Sanu' }));
   });
 
   it('the Leave request form: a required reason, and a custom leave field saved with the request', async () => {

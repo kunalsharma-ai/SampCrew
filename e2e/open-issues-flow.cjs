@@ -102,7 +102,15 @@ const shot = async (p, name) => {
     await p.getByTestId('open-email-studio').waitFor();
     await p.goto(BASE + '/email-studio?tab=branding');
     await p.getByTestId('brand-colours').waitFor();
-    await p.getByTestId('brand-colour-header').locator('input[type=color]').fill('#7c3aed');
+    // The colour picker can be filled before the page has hydrated; React then keeps its own (empty) value and the save
+    // sends no colour. Fill until the page shows the picked colour.
+    for (let i = 0; ; i++) {
+      await p.getByTestId('brand-colour-header').locator('input[type=color]').fill('#7c3aed');
+      const shown = await p.getByTestId('brand-colour-header').getByText('#7c3aed').waitFor({ timeout: 2000 }).then(() => true, () => false);
+      if (shown) break;
+      if (i >= 4) throw new Error('the header colour picker did not take the colour');
+      console.log('  (header colour not taken yet, filling again)');
+    }
     await p.getByTestId('brand-disclaimer').fill('Confidential: meant only for the person named.');
     await p.getByTestId('brand-save').click();
     await p.getByText('Branding saved').waitFor({ timeout: 15000 }).catch(async () => { throw new Error(`branding not saved: ${(await p.locator('main').innerText()).slice(-600)}`); });

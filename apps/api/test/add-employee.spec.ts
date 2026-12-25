@@ -42,10 +42,11 @@ describe('Add Employee redesign', () => {
     await pool.end();
   });
 
-  it('asks for the last name, personal phone and both emails on the Add Employee form by default', async () => {
+  it('asks for the personal phone and both emails on the Add Employee form by default, not the last name (issue #208)', async () => {
     const r = await api(app, hr).post('/employees').send({ ...base(), firstName: 'Only' });
     expect(r.status).toBe(422);
-    expect(Object.keys(fieldErrors(r.body))).toEqual(expect.arrayContaining(['lastName', 'phone', 'workEmail', 'personalEmail']));
+    expect(Object.keys(fieldErrors(r.body))).toEqual(expect.arrayContaining(['phone', 'workEmail', 'personalEmail']));
+    expect(Object.keys(fieldErrors(r.body))).not.toContain('lastName');
     // The same person through the API (not the form) is still accepted, as before.
     expect((await api(app, hr).post('/employees').send({ ...base(), form: 'api', firstName: 'Only', lastName: 'Api' })).status).toBe(201);
     // The office phone must differ from the personal phone.

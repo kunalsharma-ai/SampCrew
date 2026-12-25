@@ -246,8 +246,9 @@ export type CreateEmployeeInput = z.infer<typeof createEmployeeInput>;
 /** Fields HR may change on the profile. Placement changes go through lifecycle actions so history is kept. */
 export const updateEmployeeInput = z
   .object({
-    firstName: z.string().trim().min(1).max(80),
-    lastName: z.string().trim().max(80),
+    firstName: z.string().trim().min(1, 'Enter the first name').max(80),
+    /** Issue #208: optional, since some people have a single name; null or empty saves no last name. */
+    lastName: z.string().trim().max(80).nullable(),
     preferredName: z.string().trim().max(80).nullable(),
     workEmail: email.nullable(),
     personalEmail: email.nullable(),

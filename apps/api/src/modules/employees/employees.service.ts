@@ -1522,6 +1522,8 @@ export class EmployeesService {
       await this.authz.require('employees:update', employeeAttrs(before), tx);
       const s = await this.authz.subject(tx);
       const broad = grantsFor(s, 'employees:update').some((g) => g.scope !== 'own' && grantCovers(s, g, employeeAttrs(before)));
+      // Issue #208: no last name (a single name) is stored as an empty last name, as at hire.
+      if (input.lastName === null) input = { ...input, lastName: '' };
       const keys = Object.keys(input).filter((k) => input[k as keyof typeof input] !== undefined);
       if (!broad) {
         const blocked = keys.filter((k) => !OWN_FIELDS.has(k));
