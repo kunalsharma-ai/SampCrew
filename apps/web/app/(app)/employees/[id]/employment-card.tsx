@@ -1,10 +1,10 @@
 'use client';
 import { EMPLOYMENT_TYPES, type CorrectEmploymentInput } from '@crew/contracts';
-import { Alert, Button, Card, CardBody, CardHeader, DatePicker, Dialog, Field, FormFieldRules, Input, Select } from '@crew/ui';
+import { Alert, Button, Card, CardBody, CardHeader, DatePicker, Dialog, Field, FormFieldRules, Input, revealFieldErrors, Select, Textarea } from '@crew/ui';
 import { Pencil } from 'lucide-react';
 import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import type { EmployeeProfile } from '@/lib/types';
 import { useFormRules } from '@/lib/form-rules';
 import { extrasBody, FormExtraInputs, FormExtraValues } from '@/components/form-extras';
@@ -21,6 +21,12 @@ export interface EmploymentOptions {
   locations: { id: string; name: string }[];
   entities: { id: string; name: string }[];
 }
+/** Built-in names of the fields, for the reason written from the changes (Form management can rename them). */
+const FIELD_LABEL: Record<string, string> = {
+  designationId: 'Designation', departmentId: 'Department', locationId: 'Office location', legalEntityId: 'Company', employeeCode: 'Employee ID',
+  dateOfJoining: 'Date of joining', employmentType: 'Employment type', grade: 'Grade', confirmationDate: 'Confirmed on',
+  managerEmployeeId: 'Reports to', hrManagerEmployeeId: 'HR manager',
+};
 const NO_OPTIONS: EmploymentOptions = { designations: [], departments: [], locations: [], entities: [] };
 
 /** HR (not the person themselves) edits employment details of someone who has not left. */
@@ -79,9 +85,62 @@ export function EmploymentEditButton({ e, people, options = NO_OPTIONS, extras =
   const [error, setError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
+  // Issue #207: the reason is written from the changes until HR types their own (clearing it writes it again).
+  const reasonTyped = useRef(false);
+  const formRef = useRef<HTMLDivElement>(null);
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    if (!tries || !Object.keys(errors).length) return;
+    // After the messages have rendered under their fields: the first one is scrolled to, focused and ringed.
+    const t = window.setTimeout(() => revealFieldErrors(formRef.current), 30);
+    return () => window.clearTimeout(t);
+  }, [errors, tries]);
   if (!editable) return null;
   type Key = keyof ReturnType<typeof blank>;
-  const set = (k: Key) => (v: string) => setF((x) => ({ ...x, [k]: v }));
+  const nameOf = (list: { id: string; name?: string; displayName?: string }[], id: string) => (id ? (list.find((x) => x.id === id)?.name ?? list.find((x) => x.id === id)?.displayName ?? 'someone else') : '');
+  /** A value as people read it: names for the choices, dates as on the card. */
+  const readable = (k: Key, v: string): string => {
+    switch (k) {
+      case 'designationId': return nameOf(designations, v);
+      case 'departmentId': return nameOf(departments, v);
+      case 'locationId': return nameOf(locations, v);
+      case 'legalEntityId': return nameOf(options.entities, v);
+      case 'managerEmployeeId': return nameOf(managerChoices, v);
+      case 'hrManagerEmployeeId': return v ? nameOf(hrChoices, v) : (e.hrManagerName && !e.hrManagerEmployeeId ? e.hrManagerName : '');
+      case 'employmentType': return TYPE_LABEL[v] ?? v;
+      case 'dateOfJoining': case 'confirmationDate': return v ? show(v) : '';
+      default: return v.trim();
+    }
+  };
+  /** The reason written from what changed, field by field, with the names set in Form management. */
+  const describe = (next: ReturnType<typeof blank>, nextExtra: Record<string, string>): string => {
+    const was = blank();
+    const parts: string[] = [];
+    const line = (label: string, from: string, to: string) => {
+      if (from === to) return;
+      parts.push(!from ? `${label} set to ${to}` : !to ? `${label} removed (was ${from})` : `${label} changed from ${from} to ${to}`);
+    };
+    for (const k of Object.keys(was) as Key[]) {
+      if (k === 'reason' || !shown(k) || (k === 'legalEntityId' && options.entities.length < 2)) continue;
+      const fallback = FIELD_LABEL[k] ?? k;
+      line(form.label(k, fallback), readable(k, was[k]), readable(k, next[k]));
+    }
+    for (const x of form.extras) {
+      const fmt = (v: string | undefined) => (x.type === 'yes_no' ? (v === 'yes' ? 'Yes' : v === 'no' ? 'No' : '') : (v ?? '').trim());
+      line(x.label, fmt(extras[x.key]), fmt(nextExtra[x.key]));
+    }
+    return parts.length ? `${parts.join('; ')}.`.slice(0, 500) : '';
+  };
+  const set = (k: Key) => (v: string) => setF((x) => {
+    const next = { ...x, [k]: v };
+    if (k === 'reason') reasonTyped.current = v.trim() !== '';
+    else if (!reasonTyped.current) next.reason = describe(next, extra);
+    return next;
+  });
+  const setExtras = (next: Record<string, string>) => {
+    setExtra(next);
+    if (!reasonTyped.current) setF((x) => ({ ...x, reason: describe(x, next) }));
+  };
   const shown = (k: string) => form.show(k);
   const choices = people.filter((p) => p.id !== e.id);
   // Someone set before who is not in the list (left, or outside what this HR sees) stays selectable as they are.
@@ -121,6 +180,7 @@ export function EmploymentEditButton({ e, people, options = NO_OPTIONS, extras =
     if (shown('employeeCode') && !f.employeeCode.trim()) errs.employeeCode = 'Enter the employee ID';
     if (shown('dateOfJoining') && !f.dateOfJoining) errs.dateOfJoining = 'Choose the joining date';
     setErrors(errs);
+    setTries((n) => n + 1);
     if (Object.keys(errs).length) return;
     start(async () => {
       setError(null);
@@ -133,12 +193,12 @@ export function EmploymentEditButton({ e, people, options = NO_OPTIONS, extras =
   const visibleCount = form.rules.filter((r) => r.visible && !r.deleted && r.key !== 'reason').length;
   return (
     <>
-      <Button size="sm" variant="secondary" onClick={() => { setF(blank()); setExtra(extras); setErrors({}); setError(null); setOpen(true); }} data-testid={testId}><Pencil className="size-3.5" /> Edit</Button>
+      <Button size="sm" variant="secondary" onClick={() => { reasonTyped.current = false; setF(blank()); setExtra(extras); setErrors({}); setError(null); setTries(0); setOpen(true); }} data-testid={testId}><Pencil className="size-3.5" /> Edit</Button>
       <Dialog open={open} onClose={() => setOpen(false)} size="lg" title="Edit employment details"
         description="Change their job and reporting, or fix details entered wrongly at hire or by an import. Job and reporting changes are kept in the job history from today; the reason is kept in the audit trail."
         footer={<><Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button><Button onClick={save} loading={pending} data-testid="employment-save">Save</Button></>}>
         <FormFieldRules rules={form.managed}>
-          <div className="grid gap-4" data-testid="employment-form">
+          <div className="grid gap-4" data-testid="employment-form" ref={formRef}>
             {error && <Alert tone="danger">{error}</Alert>}
             {errors.form && <Alert tone="warning">{errors.form}</Alert>}
             {form.rules.length > 0 && visibleCount === 0 && <Alert tone="info">Every field of Edit employment details is turned off in Form management.</Alert>}
@@ -189,8 +249,8 @@ export function EmploymentEditButton({ e, people, options = NO_OPTIONS, extras =
               <Field fieldKey="confirmationDate" label="Confirmed on" error={errors.confirmationDate}
                 hint="On probation until this date, then permanent. A future date changes their status on the day.">{(p) => <DatePicker {...p} value={f.confirmationDate} onChange={set('confirmationDate')} min={f.dateOfJoining || undefined} calendarLabel="Choose the confirmation date" data-testid="employment-confirmed" />}</Field>
             </div>
-            <FormExtraInputs extras={form.extras} level={form.view?.viewerLevel} values={extra} onChange={setExtra} errors={errors} />
-            <Field fieldKey="reason" label="Reason" required error={errors.reason} hint="For example: new reporting manager after the team change, or joining date imported as 04/05 instead of 05/04">{(p) => <Input {...p} value={f.reason} onChange={(ev) => set('reason')(ev.target.value)} maxLength={500} data-testid="employment-reason" />}</Field>
+            <FormExtraInputs extras={form.extras} level={form.view?.viewerLevel} values={extra} onChange={setExtras} errors={errors} />
+            <Field fieldKey="reason" label="Reason" required error={errors.reason} hint={reasonTyped.current ? 'Your own words are kept. Clear the box to write it from your changes again.' : 'Written from your changes as you make them. Change it or add why, for example: new reporting manager after the team change.'}>{(p) => <Textarea {...p} rows={3} value={f.reason} onChange={(ev) => set("reason")(ev.target.value)} maxLength={500} data-testid="employment-reason" />}</Field>
             <p className="text-xs text-fg-subtle">
               Name, contact details and date of birth: Edit under Personal and contact details. Address, emergency contact and education:{' '}
               <Link className="font-medium text-accent hover:underline" href={`/profile/${e.id}`}>Full profile</Link>. Choose which fields show here in{' '}

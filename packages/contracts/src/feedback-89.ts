@@ -35,7 +35,9 @@ export const emailDomainOf = (email: string | null | undefined) => (email ?? '')
  */
 export const EMPLOYEE_FORM_FIELDS = [
   { key: 'firstName', label: 'First name', step: 'Personal details', locked: true },
-  { key: 'lastName', label: 'Last name', step: 'Personal details', defaultRequired: true },
+  // Issue #208 (25 December 2026): optional by default, since some people have a single name; the Super Workspace can
+  // still make it required in Form management.
+  { key: 'lastName', label: 'Last name', step: 'Personal details' },
   { key: 'preferredName', label: 'Preferred name', step: 'Personal details' },
   { key: 'dateOfBirth', label: 'Date of birth', step: 'Personal details' },
   { key: 'gender', label: 'Gender', step: 'Personal details' },
@@ -133,8 +135,8 @@ export function resolveEmployeeForm(s: Pick<EmployeeFormSettingsInput, 'fields'>
     const hiddenByDefault = 'defaultHidden' in f && f.defaultHidden === true;
     const visible = locked || noHide || (!deleted && (r?.visible ?? !hiddenByDefault));
     const fallback = 'fallback' in f ? f.fallback : null;
-    // Since 1 December 2026 the Add Employee form asks for the last name, personal phone and both emails by default
-    // (Kunal's spec); the Super Workspace can still make them optional. Imports and recruitment hires do not apply
+    // Since 1 December 2026 the Add Employee form asks for the personal phone and both emails by default (Kunal's spec;
+    // the last name too until issue #208); the Super Workspace can still make them optional. Imports and recruitment hires do not apply
     // these defaults (defaults: false): only rules the Super Workspace saved.
     const byDefault = defaults && 'defaultRequired' in f && f.defaultRequired === true;
     return {

@@ -66,6 +66,48 @@ export function useFieldRule(fieldKey: string | undefined): ManagedFieldRule | u
   return fieldKey && rules ? rules[fieldKey] : undefined;
 }
 
+/**
+ * Issue #207 (25 December 2026): errors of a whole form by field, for forms whose fields are plain children (such as
+ * the profile's Edit details dialog). Each Field shows the error of its `errorKey` (or `fieldKey`) under itself.
+ */
+const FieldErrorsContext = typeof React.createContext === 'function' ? React.createContext<Record<string, string> | null>(null) : null;
+
+/** Gives every Field below it its error from `errors`, by `errorKey` or `fieldKey`. */
+export function FormFieldErrors({ errors, children }: { errors: Record<string, string> | null | undefined; children: ReactNode }) {
+  if (!FieldErrorsContext) return <>{children}</>;
+  return <FieldErrorsContext.Provider value={errors ?? null}>{children}</FieldErrorsContext.Provider>;
+}
+
+function useFieldError(key: string | undefined): string | undefined {
+  const errors = FieldErrorsContext ? React.useContext(FieldErrorsContext) : null;
+  return key && errors ? errors[key] : undefined;
+}
+
+/**
+ * Brings the first field with an error into view (issue #207): scrolled to the middle of its dialog or page, focused,
+ * and every field with an error briefly ringed, so a required field at the bottom of a long form is not missed when
+ * the message shows at the top. Call it after the errors have rendered.
+ */
+export function revealFieldErrors(root: HTMLElement | null | undefined): number {
+  if (!root || typeof window === 'undefined') return 0;
+  const wraps = Array.from(new Set(Array.from(root.querySelectorAll<HTMLElement>('[data-field-error], [aria-invalid="true"]')).map((el) => el.closest<HTMLElement>('[data-field]') ?? el)));
+  if (!wraps.length) return 0;
+  // Fields can be reordered with CSS order (Form management), so the first on screen is the highest one.
+  const first = wraps.reduce((a, b) => (b.getBoundingClientRect().top < a.getBoundingClientRect().top ? b : a));
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  first.scrollIntoView?.({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+  // The control the field's label points at (a date picker's button too), not the "i" help button beside the label.
+  const forId = first.querySelector('label[for]')?.getAttribute('for');
+  const control = first.matches('input, select, textarea, button') ? first
+    : (forId ? document.getElementById(forId) : null) ?? first.querySelector<HTMLElement>('input:not([type=hidden]), select, textarea');
+  control?.focus({ preventScroll: true });
+  for (const w of wraps) {
+    w.setAttribute('data-attention', 'true');
+    window.setTimeout(() => w.removeAttribute('data-attention'), 2600);
+  }
+  return wraps.length;
+}
+
 export interface FieldProps {
   label: string;
   hint?: ReactNode;
@@ -78,13 +120,16 @@ export interface FieldProps {
   help?: HelpProp;
   /** The field's key in Form management: its rule (name, shown, required, help, "i" text, order) then applies. */
   fieldKey?: string;
+  /** The key of this field's error in the nearest FormFieldErrors, when it is not the `fieldKey`. */
+  errorKey?: string;
   children: (props: { id: string; 'aria-invalid'?: boolean; 'aria-describedby'?: string; required?: boolean; placeholder?: string }) => ReactNode;
 }
 
 /** Label + control + hint/error with correct ARIA wiring. */
-export function Field({ label: builtInLabel, hint: builtInHint, error, required: builtInRequired, className, style, help, fieldKey, children }: FieldProps) {
+export function Field({ label: builtInLabel, hint: builtInHint, error: ownError, required: builtInRequired, className, style, help, fieldKey, errorKey, children }: FieldProps) {
   const id = useId();
   const rule = useFieldRule(fieldKey);
+  const error = ownError ?? useFieldError(errorKey ?? fieldKey);
   if (rule && !rule.visible) return null;
   const label = rule?.label || builtInLabel;
   const required = rule ? rule.required : builtInRequired;
@@ -93,7 +138,13 @@ export function Field({ label: builtInLabel, hint: builtInHint, error, required:
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
   const ruleProps = rule ? { required: !!required, ...(rule.placeholder ? { placeholder: rule.placeholder } : {}), ...settingsProps(fieldKey, rule) } : {};
   return (
-    <div className={cn('flex flex-col gap-1.5', className)} style={rule?.order !== undefined && rule?.order !== null ? { ...style, order: rule.order } : style} data-field-key={fieldKey}>
+    <div
+      className={cn('flex flex-col gap-1.5 rounded-md transition-shadow duration-300 data-[attention=true]:ring-2 data-[attention=true]:ring-danger/40 data-[attention=true]:ring-offset-4 data-[attention=true]:ring-offset-surface', className)}
+      style={rule?.order !== undefined && rule?.order !== null ? { ...style, order: rule.order } : style}
+      data-field-key={fieldKey}
+      data-error-key={errorKey ?? fieldKey}
+      data-field=""
+    >
       <div className="flex items-center gap-1">
         <label id={`${id}-label`} htmlFor={id} className="text-[0.8125rem] font-medium text-fg">
           {label}
@@ -107,7 +158,7 @@ export function Field({ label: builtInLabel, hint: builtInHint, error, required:
         {children({ id, 'aria-invalid': error ? true : undefined, 'aria-describedby': describedBy, ...ruleProps })}
       </CheckedControl>
       {error ? (
-        <p id={`${id}-error`} className="text-xs text-danger">{error}</p>
+        <p id={`${id}-error`} className="text-xs text-danger" data-field-error="">{error}</p>
       ) : hint ? (
         <p id={`${id}-hint`} className="text-xs text-fg-subtle">{hint}</p>
       ) : null}

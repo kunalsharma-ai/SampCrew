@@ -94,6 +94,7 @@ jobs:
           pnpm e2e:web
           pnpm e2e:hr
           pnpm e2e:directory
+          pnpm e2e:issues-207-208
           pnpm e2e:setup
           pnpm e2e:signature
           pnpm e2e:bids

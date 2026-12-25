@@ -2,7 +2,7 @@
 import { useFormRules } from '@/lib/form-rules';
 import { EmploymentEditButton, type EmploymentOptions, type PersonOption } from './employment-card';
 import { dateOfBirthError, dateOfBirthRange, phoneError } from '@crew/contracts';
-import { Alert, Badge, Button, Card, CardBody, CardHeader, DatePicker, Dialog, EmptyState, Field, Input, Select, StatusPill, Table, TBody, TD, TH, THead, TR, Textarea } from '@crew/ui';
+import { Alert, Badge, Button, Card, CardBody, CardHeader, DatePicker, Dialog, EmptyState, Field, FormFieldErrors, Input, revealFieldErrors, Select, StatusPill, Table, TBody, TD, TH, THead, TR, Textarea } from '@crew/ui';
 import { CheckCircle2, Circle, Download, Eye, FileText, Lock, Pencil, Upload } from 'lucide-react';
 import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
@@ -10,7 +10,7 @@ import { useMfaRetry } from '@/components/mfa-step-up';
 import { DeleteRecordButton } from '@/components/delete-record-button';
 import { RoleTags } from '@/components/role-tags';
 import { AuthorityStatus } from '../../leave/authority-status';
-import { useState, useTransition, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import type { ActionResult } from '@/lib/api';
 import type { Catalogue, DocRow, RequestRow } from '../../documents/types';
 import { DocumentTable, RequestDocumentButton, RequestTable } from '../../documents/ui';
@@ -31,7 +31,12 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** Small dialog form that posts through a server action, shows API errors and refreshes on success. */
+/**
+ * Small dialog form that posts through a server action, shows API errors and refreshes on success. Issue #207: each
+ * field's error shows under the field itself, and the first one is scrolled into view, focused and ringed, so a
+ * required field at the bottom of the dialog is not hidden behind the message at the top. Fields name their error
+ * with `errorKey` (their input's name).
+ */
 function ActionDialog({ open, onClose, title, description, submit, danger, children, run, validate }: {
   open: boolean; onClose: () => void; title: string; description?: string; submit: string; danger?: boolean; children: ReactNode; run: (f: FormData) => Promise<ActionResult>;
   /** Checks before sending: field name to message. */
@@ -41,6 +46,19 @@ function ActionDialog({ open, onClose, title, description, submit, danger, child
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [fe, setFe] = useState<Record<string, string>>({});
+  const [tries, setTries] = useState(0);
+  const formRef = useRef<HTMLFormElement>(null);
+  // Errors for which the dialog has no field (from the server) stay listed in the message, with plain names.
+  const [orphans, setOrphans] = useState<[string, string][]>([]);
+  useEffect(() => {
+    const form = formRef.current;
+    if (!form || !Object.keys(fe).length) { setOrphans([]); return; }
+    setOrphans(Object.entries(fe).filter(([k]) => !form.querySelector(`[data-error-key="${CSS.escape(k)}"]`)));
+    // After the errors have rendered under their fields.
+    const t = window.setTimeout(() => revealFieldErrors(form), 30);
+    return () => window.clearTimeout(t);
+  }, [fe, tries]);
+  const count = Object.keys(fe).length - orphans.length;
   return (
     <Dialog
       open={open}
@@ -51,21 +69,30 @@ function ActionDialog({ open, onClose, title, description, submit, danger, child
     >
       <form
         id="action-form"
+        ref={formRef}
         className="grid grid-cols-1 gap-4 sm:grid-cols-2"
         onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
           setError(null);
+          setTries((n) => n + 1);
           const bad = validate?.(f) ?? {};
           if (Object.keys(bad).length) { setError('Some fields need attention'); setFe(bad); return; }
+          setFe({});
           start(async () => {
             const r = await run(f);
             if (r.ok) { onClose(); router.refresh(); } else { setError(r.message); setFe(r.fieldErrors ?? {}); }
           });
         }}
       >
-        {error && <Alert tone="danger" className="sm:col-span-2">{error}{Object.keys(fe).length > 0 && <ul className="mt-1 list-disc pl-4 text-xs">{Object.entries(fe).map(([k, v]) => <li key={k}>{k}: {v}</li>)}</ul>}</Alert>}
-        {children}
+        {error && (
+          <Alert tone="danger" className="sm:col-span-2" data-testid="action-form-error">
+            {error}
+            {count > 0 && <span className="block text-xs">{count === 1 ? 'The field marked below needs' : `The ${count} fields marked below need`} attention.</span>}
+            {orphans.length > 0 && <ul className="mt-1 list-disc pl-4 text-xs">{orphans.map(([k, v]) => <li key={k}>{humanize(k.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase())}: {v}</li>)}</ul>}
+          </Alert>
+        )}
+        <FormFieldErrors errors={fe}>{children}</FormFieldErrors>
       </form>
     </Dialog>
   );
@@ -141,10 +168,16 @@ export function OverviewTab({ e, people = [], options, extras }: { e: EmployeePr
         title="Edit details"
         description={e.can.update ? undefined : 'You can change your preferred name and contact details. HR maintains the rest.'}
         submit="Save"
-        run={(f) => updateEmployeeAction(e.id, pick(f, fields, true))}
+        run={(f) => {
+          const body = pick(f, fields, true);
+          // Issue #208: someone with a single name has no last name; an empty last name is saved as empty, never refused.
+          if (body.lastName === null) body.lastName = '';
+          return updateEmployeeAction(e.id, body);
+        }}
         validate={(f) => {
           const out: Record<string, string> = {};
           const get = (k: string) => String(f.get(k) ?? '').trim();
+          if (f.has('firstName') && !get('firstName')) out.firstName = 'Enter the first name';
           for (const r of form.rules) if (r.visible && r.required && fields.includes(r.key) && f.has(r.key) && !get(r.key)) out[r.key] = `${r.label} is required`;
           const ph = phoneError(get('phone'));
           if (ph) out.phone = ph;
@@ -156,16 +189,16 @@ export function OverviewTab({ e, people = [], options, extras }: { e: EmployeePr
         }}
       >
         {e.can.update && <>
-          <Field help={form.help('firstName')} style={form.order('firstName')} label={form.label('firstName', 'First name')} hint={form.hint('firstName')} required>{(p) => <Input {...p} name="firstName" placeholder={form.placeholder('firstName')} defaultValue={e.firstName} required />}</Field>
-          {form.show('lastName') && <Field help={form.help('lastName')} style={form.order('lastName')} label={form.label('lastName', 'Last name')} hint={form.hint('lastName')} required={form.required('lastName')}>{(p) => <Input {...p} name="lastName" placeholder={form.placeholder('lastName')} defaultValue={e.lastName} />}</Field>}
+          <Field errorKey="firstName" help={form.help('firstName')} style={form.order('firstName')} label={form.label('firstName', 'First name')} hint={form.hint('firstName')} required>{(p) => <Input {...p} name="firstName" placeholder={form.placeholder('firstName')} defaultValue={e.firstName} />}</Field>
+          {form.show('lastName') && <Field errorKey="lastName" help={form.help('lastName')} style={form.order('lastName')} label={form.label('lastName', 'Last name')} hint={form.hint('lastName')} required={form.required('lastName')}>{(p) => <Input {...p} name="lastName" placeholder={form.placeholder('lastName')} defaultValue={e.lastName} />}</Field>}
         </>}
-        {form.show('preferredName') && <Field help={form.help('preferredName')} style={form.order('preferredName')} label={form.label('preferredName', 'Preferred name')} hint={form.hint('preferredName')} required={form.required('preferredName')}>{(p) => <Input {...p} name="preferredName" placeholder={form.placeholder('preferredName')} defaultValue={e.preferredName ?? ''} />}</Field>}
-        {e.can.update && form.show('workEmail') && <Field help={form.help('workEmail')} style={form.order('workEmail')} label={form.label('workEmail', 'Work email')} required={form.required('workEmail')} hint={form.hint('workEmail', 'Their company address, not a personal one')}>{(p) => <Input {...p} name="workEmail" type="email" autoComplete="off" placeholder={form.placeholder('workEmail')} defaultValue={e.workEmail ?? ''} />}</Field>}
-        {form.show('personalEmail') && <Field help={form.help('personalEmail')} style={form.order('personalEmail')} label={form.label('personalEmail', 'Personal email')} hint={form.hint('personalEmail')} required={form.required('personalEmail')}>{(p) => <Input {...p} name="personalEmail" type="email" autoComplete="off" placeholder={form.placeholder('personalEmail')} defaultValue={e.personalEmail ?? ''} />}</Field>}
-        {form.show('phone') && <Field help={form.help('phone')} style={form.order('phone')} label={form.label('phone', 'Phone')} required={form.required('phone')} hint={form.hint('phone', 'With the country code, such as +91 98201 23456')}>{(p) => <Input {...p} name="phone" type="tel" inputMode="tel" autoComplete="off" maxLength={40} placeholder={form.placeholder('phone')} defaultValue={e.phone ?? ''} />}</Field>}
+        {form.show('preferredName') && <Field errorKey="preferredName" help={form.help('preferredName')} style={form.order('preferredName')} label={form.label('preferredName', 'Preferred name')} hint={form.hint('preferredName')} required={form.required('preferredName')}>{(p) => <Input {...p} name="preferredName" placeholder={form.placeholder('preferredName')} defaultValue={e.preferredName ?? ''} />}</Field>}
+        {e.can.update && form.show('workEmail') && <Field errorKey="workEmail" help={form.help('workEmail')} style={form.order('workEmail')} label={form.label('workEmail', 'Work email')} required={form.required('workEmail')} hint={form.hint('workEmail', 'Their company address, not a personal one')}>{(p) => <Input {...p} name="workEmail" type="email" autoComplete="off" placeholder={form.placeholder('workEmail')} defaultValue={e.workEmail ?? ''} />}</Field>}
+        {form.show('personalEmail') && <Field errorKey="personalEmail" help={form.help('personalEmail')} style={form.order('personalEmail')} label={form.label('personalEmail', 'Personal email')} hint={form.hint('personalEmail')} required={form.required('personalEmail')}>{(p) => <Input {...p} name="personalEmail" type="email" autoComplete="off" placeholder={form.placeholder('personalEmail')} defaultValue={e.personalEmail ?? ''} />}</Field>}
+        {form.show('phone') && <Field errorKey="phone" help={form.help('phone')} style={form.order('phone')} label={form.label('phone', 'Phone')} required={form.required('phone')} hint={form.hint('phone', 'With the country code, such as +91 98201 23456')}>{(p) => <Input {...p} name="phone" type="tel" inputMode="tel" autoComplete="off" maxLength={40} placeholder={form.placeholder('phone')} defaultValue={e.phone ?? ''} />}</Field>}
         {e.can.update && <>
-          {form.show('dateOfBirth') && <Field help={form.help('dateOfBirth')} style={form.order('dateOfBirth')} label={form.label('dateOfBirth', 'Date of birth')} required={form.required('dateOfBirth')} hint={form.hint('dateOfBirth', `At least 14 on the joining date, ${e.dateOfJoining}`)}>{(p) => <BirthDate {...p} joining={e.dateOfJoining} initial={e.dateOfBirth ?? ''} />}</Field>}
-          {form.show('gender') && <Field help={form.help('gender')} style={form.order('gender')} label={form.label('gender', 'Gender')} required={form.required('gender')} hint={form.hint('gender')}>
+          {form.show('dateOfBirth') && <Field errorKey="dateOfBirth" help={form.help('dateOfBirth')} style={form.order('dateOfBirth')} label={form.label('dateOfBirth', 'Date of birth')} required={form.required('dateOfBirth')} hint={form.hint('dateOfBirth', `At least 14 on the joining date, ${e.dateOfJoining}`)}>{(p) => <BirthDate {...p} joining={e.dateOfJoining} initial={e.dateOfBirth ?? ''} />}</Field>}
+          {form.show('gender') && <Field errorKey="gender" help={form.help('gender')} style={form.order('gender')} label={form.label('gender', 'Gender')} required={form.required('gender')} hint={form.hint('gender')}>
             {(p) => (
               <Select {...p} name="gender" defaultValue={e.gender ?? ''}>
                 <option value="">Not recorded</option><option value="female">Female</option><option value="male">Male</option><option value="non_binary">Non-binary</option><option value="undisclosed">Prefer not to say</option>
