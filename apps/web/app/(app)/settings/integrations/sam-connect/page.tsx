@@ -1,24 +1,24 @@
-import { SAM_CONNECT_SYNC_LABEL, type SamConnectCompanyRow, type SamConnectSettingsView } from '@crew/contracts';
+import { SAM_CONNECT_SYNC_LABEL, type SamConnectAccessView, type SamConnectCompanyRow } from '@crew/contracts';
 import { Badge, Card, CardBody, PageHeader } from '@crew/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { loadOptional } from '@/lib/api';
-import { SamConnectSettings } from './sam-connect-settings';
+import { SamConnectAccess } from './sam-connect-access';
 
 export const metadata: Metadata = { title: 'SampConnect' };
 
 /**
- * Super Workspace > API & Integrations > SampConnect: where the company's SampConnect accounts stand, what each level may
- * use (within what Console allows) and which SampConnect notices SampCrew shows. Switches only: no message, call or
- * conversation is ever shown here.
+ * Super Workspace > API & Integrations > SampConnect (master prompt v2, rule 9): where the company's accounts stand, and
+ * SampConnect off or on for a person or a team. Nothing else: connecting SampConnect is the Console's alone, and no
+ * message, call or conversation is ever shown here.
  */
 export default async function SamConnectSettingsPage() {
-  const [company, settings] = await Promise.all([loadOptional<SamConnectCompanyRow>('/sam-connect/company'), loadOptional<SamConnectSettingsView>('/sam-connect/company/settings')]);
+  const [company, access] = await Promise.all([loadOptional<SamConnectCompanyRow>('/sam-connect/company'), loadOptional<SamConnectAccessView>('/sam-connect/access')]);
   return (
     <>
       <PageHeader
         title="SampConnect"
-        description="Your company's chat, calls and meetings. Everyone has one SampConnect account: SampCrew opens its workplace view (colleagues only), and Open full SampConnect opens the whole app. You never see anyone's messages here."
+        description="Your company's chat, calls and meetings. Everyone gets a SampConnect account by themselves; here you can switch it off or on for a person or a team. You never see anyone's messages here."
         actions={
           <Link href="/settings/integrations" className="text-[0.8125rem] font-medium text-accent hover:underline">
             Back to API &amp; Integrations
@@ -42,8 +42,8 @@ export default async function SamConnectSettingsPage() {
           </CardBody>
         </Card>
       )}
-      {settings ? (
-        <SamConnectSettings initial={settings} />
+      {access ? (
+        <SamConnectAccess initial={access} />
       ) : (
         <Card>
           <CardBody className="pt-5 text-[0.8125rem] text-fg-muted">SampConnect is not set up for your company yet. It appears here once SAMPLEDGE switches it on.</CardBody>

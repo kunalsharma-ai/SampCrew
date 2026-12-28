@@ -414,6 +414,18 @@ describe('SampConnect v2: one connection code, proved emails, guests, plan, laun
       expect((await api(app, tok.console).post('/sam-connect/launch').send({})).status).toBe(401);
     });
 
+    it('a launch key SampConnect no longer accepts is renewed at once and the launch still works', async () => {
+      const org = fake.orgs.get(t.id)!;
+      org.moduleKey = 'sk_sampcrew_renewed_elsewhere';
+      const start = fake.calls.length;
+      const l = ok(await api(app, tok.staff).post('/sam-connect/launch').send({ view: 'embed' }));
+      expect(l.url).toContain('mode=communication');
+      const after = fake.calls.slice(start);
+      expect(after.filter((c) => c.url === '/api/v1/integration/launch')).toHaveLength(2);
+      expect(after.find((c) => c.url === `/api/v1/partner/orgs/${t.id}` && c.method === 'PUT')?.body?.issueModuleKey).toBe(true);
+      expect(org.moduleKey).not.toBe('sk_sampcrew_renewed_elsewhere');
+    });
+
     it('an older SampConnect that answers 400 to mode is asked once more without it', async () => {
       fake.state.rejectMode = true;
       const l = ok(await api(app, tok.staff).post('/sam-connect/launch').send({ view: 'embed' }));
@@ -499,7 +511,7 @@ describe('SampConnect v2: one connection code, proved emails, guests, plan, laun
       expect(personIn(t.id, who.staff.email)!.status).toBe('active');
     });
 
-    it('a failure backs off 1, 2, 4 ... minutes; a closed organization stops retrying', async () => {
+    it('a failure backs off 1, 2, 4 ... minutes; a new connection retries at once; a closed organization stops retrying', async () => {
       fake.state.failOrgs = true;
       await pool.platform((tx) => tx.collection('sam_connect_orgs').updateOne({ tenant_id: other.id }, { $set: { org_version: 0, attempts: 0 } }));
       expect(await sam.syncNow(other.id)).toBe('failed');
@@ -511,11 +523,19 @@ describe('SampConnect v2: one connection code, proved emails, guests, plan, laun
       expect(await sam.syncNow(other.id)).toBe('failed');
       row = await pool.platform((tx) => tx.collection('sam_connect_orgs').findOne({ tenant_id: other.id }));
       expect(new Date(row!.next_attempt_at).getTime() - Date.now()).toBeGreaterThan(110_000);
+      // A new connection code: the failed company tries again at once.
+      await sam.markAll({ retryFailed: true });
+      row = await pool.platform((tx) => tx.collection('sam_connect_orgs').findOne({ tenant_id: other.id }));
+      expect(new Date(row!.next_attempt_at).getTime()).toBeLessThanOrEqual(Date.now());
+      expect(row!.attempts).toBe(0);
       fake.state.failOrgs = false;
       fake.state.closeOrg = other.id;
       expect(await sam.syncNow(other.id)).toBe('failed');
       row = await pool.platform((tx) => tx.collection('sam_connect_orgs').findOne({ tenant_id: other.id }));
       expect(row!.last_error).toContain('Closed in SampConnect');
+      expect(new Date(row!.next_attempt_at).getTime()).toBeGreaterThan(Date.now() + 30 * 86_400_000);
+      await sam.markAll({ retryFailed: true });
+      row = await pool.platform((tx) => tx.collection('sam_connect_orgs').findOne({ tenant_id: other.id }));
       expect(new Date(row!.next_attempt_at).getTime()).toBeGreaterThan(Date.now() + 30 * 86_400_000);
       fake.state.closeOrg = '';
       expect(ok(await api(app, tok.console).post(`/platform/sam-connect/companies/${other.id}/sync`)).syncStatus).toBe('synced');

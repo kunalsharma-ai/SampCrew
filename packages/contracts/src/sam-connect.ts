@@ -61,9 +61,11 @@ export const samConnectLaunchInput = z
     conversationId: z.string().trim().min(1).max(200).optional(),
     /** Open my direct chat with this colleague (their SampCrew login id), made if there is none. */
     withUserId: z.uuid().optional(),
+    /** The same, by the colleague's workspace login (membership) id, as employee records carry it. */
+    withMembershipId: z.uuid().optional(),
   })
   .strict()
-  .refine((v) => !(v.conversationId && v.withUserId), { message: 'Send only one of conversationId and withUserId' });
+  .refine((v) => [v.conversationId, v.withUserId, v.withMembershipId].filter(Boolean).length <= 1, { message: 'Send only one of conversationId, withUserId and withMembershipId' });
 
 /** What Console allows one company's people to use in SampConnect (sent to SampConnect as the company's rules). */
 export const SAM_CONNECT_FEATURES = ['chat', 'voiceCalls', 'videoCalls', 'meetings', 'fullApp'] as const;
@@ -264,5 +266,7 @@ export function readSamConnectFrameMessage(data: unknown): SamConnectFrameMessag
 export const SAM_CONNECT_OPEN_EVENT = 'sampcrew:open-sam-connect';
 export interface SamConnectOpenDetail {
   withUserId?: string;
+  /** Or the colleague's workspace login id (employee records carry this one). */
+  withMembershipId?: string;
   wide?: boolean;
 }

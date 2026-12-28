@@ -183,8 +183,6 @@ export const NAV: NavGroup[] = [
       { href: '/documents', label: 'Documents', icon: 'file-stack', permission: 'documents:read', feature: 'documents' },
       { href: '/notifications', label: 'Notifications', icon: 'bell' },
       { href: '/integrations', label: 'Shared integrations', icon: 'plug', hiddenWith: 'integrations:manage', notForEmployees: true, keywords: 'integrations shared send message chat api' },
-      // The Super Workspace's private chat with the SampCrew Console Admin team (every plan; not a Communication part).
-      { href: '/support', label: 'SampCrew Support', icon: 'headset', superOnly: true },
       // Help & Support: guides, FAQs and tutorials for what this person can use, and Raise a Query (every level).
       { href: '/help', label: 'Help & Support', icon: 'life-buoy' },
     ],

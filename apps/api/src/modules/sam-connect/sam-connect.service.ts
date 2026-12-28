@@ -196,7 +196,7 @@ export class SamConnectService implements OnModuleInit, OnApplicationBootstrap, 
   }
 
   /** Gives every company a row and marks them all: the periodic comparison with SampConnect. */
-  async markAll() {
+  async markAll(opts: { retryFailed?: boolean } = {}) {
     const now = new Date();
     await this.db.platform(async (tx) => {
       const orgs = tx.collection('sam_connect_orgs');
@@ -210,6 +210,9 @@ export class SamConnectService implements OnModuleInit, OnApplicationBootstrap, 
             next_attempt_at: now,
           });
       await orgs.update({ dirty_at: null }, { $set: { dirty_at: now } });
+      // A new connection (or SampConnect switched on again): companies that failed to reach it try again at once,
+      // except those SampConnect closed (they wait for someone to press Sync).
+      if (opts.retryFailed) await orgs.update({ status: 'failed', last_error: { $not: /^Closed in SampConnect/ } }, { $set: { next_attempt_at: now, attempts: 0 } });
     });
   }
 
@@ -743,10 +746,15 @@ export class SamConnectService implements OnModuleInit, OnApplicationBootstrap, 
    * not set up, colleague unavailable, not given, off for you, organization not ready (made now), this person (and the
    * colleague) synced now so the first click works, account failed, then SampConnect's launch.
    */
-  async launch(input: { view: 'embed' | 'tab'; conversationId?: string; withUserId?: string }): Promise<SamConnectLaunch> {
+  async launch(input: { view: 'embed' | 'tab'; conversationId?: string; withUserId?: string; withMembershipId?: string }): Promise<SamConnectLaunch> {
     const actor = requestContext.tenantActor();
     const c = await this.client();
     if (!c) throw Errors.unavailable('SAMPCONNECT_OFF', 'SampConnect is not set up on this SampCrew yet. Ask the Console to add it.');
+    if (input.withMembershipId) {
+      const m = await this.db.tenant((tx) => tx.collection('memberships').findOne({ id: input.withMembershipId, status: 'active' }, { projection: { user_id: 1 } }), { tenantId: actor.tenantId });
+      if (!m) throw Errors.forbiddenCode('SAMPCONNECT_PERSON_UNAVAILABLE', 'You cannot chat with this person in SampConnect.');
+      input = { view: input.view, withUserId: m.user_id as string };
+    }
     if (input.withUserId) {
       const colleague = input.withUserId === actor.userId ? null : await this.db.tenant((tx) => tx.collection('memberships').findOne({ user_id: input.withUserId, status: 'active' }, { projection: { id: 1 } }), { tenantId: actor.tenantId });
       const off = colleague ? await this.db.platform((tx) => tx.collection('sam_connect_people').findOne({ tenant_id: actor.tenantId, membership_id: colleague.id, off: true }, { projection: { id: 1 } })) : null;
@@ -771,17 +779,26 @@ export class SamConnectService implements OnModuleInit, OnApplicationBootstrap, 
     if (!key) throw Errors.unavailable('SAMPCONNECT_NOT_READY', `SampConnect is not ready for your company yet${row?.last_error ? `: ${row.last_error}` : '. Try again in a moment.'}`);
     if (person?.status === 'failed') throw Errors.unavailable('SAMPCONNECT_ACCOUNT_FAILED', `Your SampConnect account could not be made: ${person.last_error ?? 'unknown reason'}`);
     if (person?.status !== 'synced') throw Errors.unavailable('SAMPCONNECT_NOT_READY', 'Your SampConnect account is being made. Try again in a moment.');
+    const open = (k: string) => c.http.launch(k, actor.userId, { view: input.view, conversationId: input.conversationId, withUser: input.withUserId });
     try {
-      const t = await c.http.launch(key, actor.userId, { view: input.view, conversationId: input.conversationId, withUser: input.withUserId });
+      let t;
+      try {
+        t = await open(key);
+      } catch (e) {
+        if (!(e instanceof ConnectHttpError && e.status === 401)) throw e;
+        // The launch key stopped working (renewed or lost in SampConnect): ask for a new one now and try once more.
+        await this.db.platform((tx) => tx.collection('sam_connect_orgs').updateOne({ id: row!.id }, { $set: { module_key_enc: null } }));
+        await this.syncNow(actor.tenantId);
+        [row] = await load();
+        const renewed = row ? this.moduleKey(row) : null;
+        if (!renewed) throw e;
+        t = await open(renewed);
+      }
       return { url: t.url, origin: new URL(t.url).origin };
     } catch (e) {
       const detail = (e as Error).message;
       await this.event(actor.tenantId, 'launch', false, `Could not open SampConnect: ${detail}`);
-      if (e instanceof ConnectHttpError && e.status === 401) {
-        // The launch key stopped working (renewed in SampConnect): ask for a new one on the next sync.
-        await this.db.platform((tx) => tx.collection('sam_connect_orgs').updateOne({ id: row!.id }, { $set: { module_key_enc: null } }));
-        await this.markDirty(actor.tenantId, { now: true });
-      }
+      if (e instanceof ConnectHttpError && e.status === 401) await this.markDirty(actor.tenantId, { now: true });
       if (e instanceof ConnectHttpError && e.status === 404 && (input.conversationId || input.withUserId)) throw Errors.notFound('That SampConnect chat');
       throw Errors.unavailable('SAMPCONNECT_UNREACHABLE', `SampConnect could not be opened: ${detail}`);
     }
@@ -1131,7 +1148,7 @@ export class SamConnectService implements OnModuleInit, OnApplicationBootstrap, 
     this.originCache = null;
     this.health = null;
     const result = await this.testConnection();
-    if (result.ok) await this.markAll();
+    if (result.ok) await this.markAll({ retryFailed: true });
     void this.tick();
     return result;
   }
@@ -1152,7 +1169,7 @@ export class SamConnectService implements OnModuleInit, OnApplicationBootstrap, 
     if (!saved.settings.url) throw Errors.badRequest('SAMPCONNECT_OFF', 'Paste the connection code from SampConnect Console > Connected apps first.');
     await this.integrations.save('sam_connect', { enabled, url: saved.settings.url });
     if (enabled) {
-      await this.markAll();
+      await this.markAll({ retryFailed: true });
       void this.tick();
     }
     return this.overview();

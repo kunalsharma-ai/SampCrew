@@ -35,7 +35,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
           <CardBody className="flex flex-wrap items-center gap-3 pt-5">
             <div className="min-w-0 flex-1">
               <h2 className="text-[0.9375rem] font-semibold text-fg">SampConnect</h2>
-              <p className="text-[0.8125rem] text-fg-muted">Chat, calls and meetings for your company. Choose what each level may use and which SampConnect notices show in SampCrew.</p>
+              <p className="text-[0.8125rem] text-fg-muted">Chat, calls and meetings for your company. See everyone's account and switch SampConnect off or on for a person or a team.</p>
             </div>
             <Badge tone={samConnect.syncStatus === 'synced' ? 'success' : samConnect.syncStatus === 'failed' ? 'danger' : 'neutral'} dot>
               {SAM_CONNECT_SYNC_LABEL[samConnect.syncStatus]}

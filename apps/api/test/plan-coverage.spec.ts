@@ -79,7 +79,6 @@ const FOUNDATION: Record<string, string> = {
   MobileAppController: 'The mobile app menu for the signed-in person; each module in it checks its own plan module',
   MobileAppAdminController: 'Mobile app configuration (Super Workspace): it only hides modules on phones, within what the plan includes',
   SamConnectController: 'SampConnect (23 December 2026): the only way to communicate, on every plan once the Console sets it up; the Super Workspace sees its own company\'s accounts',
-  SupportChatController: 'The Super Workspace contacting SampCrew Support (Console Admin team) is part of every plan',
   HelpController: 'Help & Support (guides, FAQs, Raise a Query) is part of every plan; its three People parts can be switched per level',
   AiController: 'AI governance (status, settings, usage, history) shared by the Copilot and IQ modules; the Copilot actions are gated',
 };
@@ -99,6 +98,7 @@ const FOUNDATION_ROUTES: Record<string, string> = {
 const PUBLIC_CHECKED_IN_SERVICE: Record<string, string> = {
   IntegrationInboundController: 'the connection\'s own key, then the provider\'s plan and company access (SampConnectService.inboundConnection)',
   PublicSamConnectController: 'none (the SampConnect address the Web Portal allows in its frame rules, the same for everyone)',
+  PublicSamConnectFrameController: 'none (SampConnect\'s web origin for the Web Portal frame rules, from SampConnect itself, the same for everyone)',
   GeoController: 'none (country, state and city lists, the same for everyone)',
   HealthController: 'none (liveness and readiness)',
   AuthController: 'none (sign-in); single sign-on checks the sso module',

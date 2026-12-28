@@ -8,6 +8,42 @@ message, call, meeting, file, post and the Network. SampCrew never reads a messa
 Companion change in SampConnect: PR #385 (SampCrew partner key, bulk accounts, sign-out, linking existing
 organizations and personal accounts, incoming-call signal). See its `docs/sampcrew-partner.md`.
 
+## Version 2 (28 December 2026): Kunal's master prompt v2.0, "follow v2 fully"
+
+This section wins wherever the older sections below differ (workplace mode, SampCrew's own notices and polling, the
+per-level feature switches and the Super Workspace notice rules are gone). SampConnect side: SampConnect PR #464.
+
+- **One connection code.** Console > SampConnect: paste the `scc1_…` code from SampConnect Console > Connected apps.
+  SampCrew decodes it (API address + `pk_` key), seals the key, checks `GET /v1/partner/me` (product must be
+  `sampcrew`) and registers the Web Portal origin with `PUT /v1/partner/me/origins`. Advanced details stay in Platform
+  services. Test connection, Paste a new connection code and a global switch sit on the same card. A new code (or the
+  switch turned on) retries failed companies at once, except organizations SampConnect closed.
+- **Accounts.** Super Workspace = admin, HR and Employee Workspace = member, Console admins = guests marked
+  "SampCrew Console" (they can chat with the Super Workspace; `dmWith`). `emailProved` comes from
+  `users.email_verified_at` (invitation accepted or single sign-on). Phone in E.164 when known. The plan is sent with
+  `PUT orgs/{id}/plan`. A failing company backs off 1, 2, 4 … 60 minutes; a company closed in SampConnect waits for Sync.
+- **Launch.** Panel = `view: embed` with `mode: communication` (retried without mode on an older SampConnect); "Open
+  full SampConnect" = `view: tab` on the same chat; "Chat" on a person = `withUser`. A launch key SampConnect no longer
+  accepts is renewed at once (`issueModuleKey`) and the launch tried again. Errors have codes (SAMPCONNECT_OFF,
+  _NOT_GIVEN, _OFF_FOR_YOU, _PERSON_UNAVAILABLE, _NOT_READY, _ACCOUNT_FAILED, _UNREACHABLE).
+- **Web Portal.** A pill launcher (round on narrow screens) with bursts only when the unread count goes up; the frame
+  signs in 3 s after the page loads when the company is READY; notices arrive from the frame (`sampconnect:notify`) as
+  cards while the panel is closed. SampCrew plays no sound, sends no browser notification and puts nothing in its bell.
+  Frame messages are accepted only from SampConnect's origin and the frame's own window. The frame-src origin comes from
+  `GET /api/v1/public/sampconnect-frame` (SampConnect's `webUrl`, cached 5 minutes, fails closed).
+- **Super Workspace** > API & Integrations > SampConnect: account counts and SampConnect off/on per person or team
+  (switched off = account deactivated and kept). No connection settings there.
+- **Phone app**: "Open SampConnect" opens it in the phone's browser (`view: tab`); no counts or notices of SampCrew's own.
+- **SampCrew Support chat removed** (Kunal, 28 December 2026: "chat only done by SampConnect"): the Super Workspace
+  page, the Console Support inbox, its API, notifications, search and counts. Console admins now chat with a company
+  from Console > SampConnect > Chat. Stored `support_*` conversations are kept in the database (no screen reads them);
+  Help & Support queries and HR case replies are not chat and stay.
+- Migration 0700 adds the new fields (nothing deleted). Tests: `apps/api/test/sam-connect.spec.ts` (30) and
+  `pnpm e2e:sam-connect-v2` against `e2e/sampconnect-stub.cjs`.
+
+**Setting it up (v2):** deploy SampConnect #464 and this change; in SampConnect Console > Connected apps > SampCrew
+press Connect and copy the code; paste it in SampCrew Console > SampConnect. That is the whole setup.
+
 ## How it works
 
 ```
