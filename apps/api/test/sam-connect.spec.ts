@@ -313,12 +313,13 @@ describe('SampConnect v2: one connection code, proved emails, guests, plan, laun
       const row = await pool.platform((tx) => tx.collection('sam_connect_orgs').findOne({ tenant_id: t.id }));
       expect(row).toMatchObject({ status: 'synced', connect_slug: org.slug, dirty_at: null, org_version: 2 });
       expect(String(row!.module_key_enc)).not.toContain(org.moduleKey);
-      // Unchanged: the next comparison sends neither the organization, the plan nor any login again. (Console guests
-      // follow every Console admin, which other test files add while this one runs, so a guest-only call may come.)
+      // Unchanged: the next comparison sends neither the organization nor any login again. (Console guests follow every
+      // Console admin, and the plan's name follows the shared plan list, both of which other test files change while
+      // this one runs, so a guest-only or plan call may come; the plan's own test is below.)
       const before = fake.calls.length;
       await sync(t.id);
       const again = fake.calls.slice(before).filter((c) => c.url.includes(`/orgs/${t.id}`));
-      expect(again.filter((c) => !c.url.endsWith('/people'))).toHaveLength(0);
+      expect(again.filter((c) => !c.url.endsWith('/people') && !c.url.endsWith('/plan'))).toHaveLength(0);
       const sentPeople = again.flatMap((c) => (c.body?.people as { externalUserId: string }[] | undefined) ?? []);
       expect(sentPeople.filter((p) => !p.externalUserId.startsWith('operator:'))).toEqual([]);
     });
