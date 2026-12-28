@@ -154,7 +154,11 @@ const agent = (token) => ({
     await emp.getByRole('button', { name: 'Preview Christmas' }).click();
     await emp.waitForFunction(() => document.querySelector('[aria-label="Your signature"]')?.textContent?.includes('Merry Christmas'));
     await emp.getByRole('button', { name: "Show today's signature" }).click();
-    await emp.getByRole('checkbox', { name: /New Year/ }).first().check();
+    // A festival that is not showing today (New Year shows from 27 December to 3 January; Christmas from 18 to 26
+    // December), so the own message below is what the preview shows.
+    const md = new Date().toISOString().slice(5, 10);
+    const quiet = md >= '12-27' || md <= '01-03' ? /Christmas/ : /New Year/;
+    await emp.getByRole('checkbox', { name: quiet }).first().check();
     await emp.getByRole('radio', { name: 'Icon 🏆' }).click();
     await emp.getByRole('group', { name: 'Festival library' }).waitFor();
     await emp.getByLabel('Message', { exact: true }).fill('Winner of the 2026 quality award');
