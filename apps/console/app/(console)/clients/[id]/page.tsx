@@ -84,7 +84,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           <Card>
             <CardHeader title="Support" />
             <CardBody className="grid gap-2 text-[13px]">
-              <Row icon={<Headset className="size-3.5" />} label="Open conversations">{caps.includes('support:chat') ? <Link href="/support" className="text-accent hover:underline">{c.support.openConversations}</Link> : c.support.openConversations}</Row>
+              <Row icon={<Headset className="size-3.5" />} label="Chat">{caps.includes('integrations:manage') ? <Link href="/sam-connect" className="text-accent hover:underline">In SampConnect</Link> : 'In SampConnect'}</Row>
               <Row icon={<Ticket className="size-3.5" />} label="Open tickets">{caps.includes('help:answer') ? <Link href="/help-queries" className="text-accent hover:underline">{c.support.openTickets}</Link> : c.support.openTickets}</Row>
             </CardBody>
           </Card>

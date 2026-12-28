@@ -195,7 +195,6 @@ export class CompaniesService {
         users: sum(ts.map((t) => t.users)), activeUsers: sum(ts.map((t) => t.activeUsers)), inactiveUsers: sum(ts.map((t) => t.users - t.activeUsers - t.invited)),
         pendingInvitations: sum(ts.map((t) => t.invited)), employees: sum(ts.map((t) => t.employees)), hrUsers: sum(ts.map((t) => t.hrUsers)),
       };
-      const conversations = await tx.collection('support_conversations').count({ tenant_id: { $in: tenantIds }, status: 'open' });
       const tickets = await tx.collection('help_queries').count({ tenant_id: { $in: tenantIds }, route: 'console', status: { $in: ['open', 'in_progress', 'awaiting_user'] } });
       const ownerRows = [];
       for (const t of ts) {
@@ -212,7 +211,7 @@ export class CompaniesService {
         money: money ? {
           revenue: addMoney(ts.map((t) => t.revenue)), outstanding: addMoney(ts.map((t) => t.outstanding)), mrr: addMoney(ts.map((t) => (t.sub ? { [t.sub.currency]: t.mrr } : {}))),
         } : null,
-        support: { openConversations: conversations, openTickets: tickets },
+        support: { openTickets: tickets },
       };
     });
   }

@@ -233,9 +233,9 @@ export default async function CommandCenterPage({ searchParams }: { searchParams
           <NotificationsPanel initial={summary} />
           {(hasCap(me, 'support:chat') || hasCap(me, 'help:answer')) && (
             <Card>
-              <CardHeader title="Support" description="Conversations with Super Workspaces and tickets" />
+              <CardHeader title="Support" description="Tickets from Super Workspaces. Chats with them are in SampConnect." />
               <CardBody className="grid grid-cols-2 gap-3 text-center">
-                <Link href="/support" className="rounded-xl border border-border p-3 hover:bg-bg-subtle"><Inbox className="mx-auto mb-1 size-4 text-accent" aria-hidden /><div className="text-xl font-semibold tabular">{cc.support.unread}</div><div className="text-[11.5px] text-fg-subtle">unread of {cc.support.openConversations} open</div></Link>
+                <Link href="/sam-connect" className="rounded-xl border border-border p-3 hover:bg-bg-subtle"><Inbox className="mx-auto mb-1 size-4 text-accent" aria-hidden /><div className="text-sm font-semibold">SampConnect</div><div className="text-[11.5px] text-fg-subtle">Chat with any company</div></Link>
                 <Link href="/help-queries" className="rounded-xl border border-border p-3 hover:bg-bg-subtle"><Building2 className="mx-auto mb-1 size-4 text-accent" aria-hidden /><div className="text-xl font-semibold tabular">{cc.support.waitingTickets}</div><div className="text-[11.5px] text-fg-subtle">waiting of {cc.support.openTickets} open tickets</div></Link>
               </CardBody>
             </Card>

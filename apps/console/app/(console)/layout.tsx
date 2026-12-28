@@ -35,7 +35,6 @@ const NAV: (Omit<NavGroup, 'items'> & { items: (NavGroup['items'][number] & { ca
     { href: '/billing', label: 'Billing & revenue', icon: 'receipt', cap: 'billing:read' },
   ] },
   { label: 'Support', items: [
-    { href: '/support', label: 'Support inbox', icon: 'headset', cap: 'support:chat' },
     { href: '/help-queries', label: 'Help queries', icon: 'ticket', cap: 'help:answer' },
     { href: '/help-content', label: 'Help content', icon: 'book', cap: 'help:manage' },
   ] },
@@ -59,9 +58,7 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
   const me = await load<Admin>('/platform/auth/me');
   // A temporary password set by another admin is replaced before anything else (the API refuses other actions too).
   if (me.mustChangePassword) redirect('/change-password');
-  const [support, help, alerts, summary, settings] = await Promise.all([
-    // The support inbox badge: unread messages from Super Workspaces.
-    hasCap(me, 'support:chat') ? api<{ unread: number }>('/platform/support/unread').catch(() => null) : null,
+  const [help, alerts, summary, settings] = await Promise.all([
     // The help queries badge: queries waiting for SampCrew Support's first answer.
     hasCap(me, 'help:answer') ? api<{ waiting: number }>('/platform/help/queries/waiting').catch(() => null) : null,
     // System alerts for the bell (admins who can see workspaces).
@@ -72,7 +69,7 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
   ]);
   const nav: NavGroup[] = NAV.map((g) => ({
     label: g.label,
-    items: g.items.filter((n) => !n.cap || hasCap(me, n.cap)).map(({ cap: _c, ...n }) => (n.href === '/support' && support?.unread ? { ...n, badge: support.unread } : n.href === '/help-queries' && help?.waiting ? { ...n, badge: help.waiting } : n)),
+    items: g.items.filter((n) => !n.cap || hasCap(me, n.cap)).map(({ cap: _c, ...n }) => (n.href === '/help-queries' && help?.waiting ? { ...n, badge: help.waiting } : n)),
   })).filter((g) => g.items.length);
   // Password-confirmed deletion: delete buttons (data-delete-area="console") are hidden without "Delete records", and
   // every delete asks for the admin's own password first (the API refuses both cases too).

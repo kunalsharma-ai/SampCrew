@@ -391,6 +391,9 @@ export class SsoService {
       return { kind: 'test', tenantId: c.tenant_id, email };
     }
     const member = await this.memberFor(c, email, name);
+    // The identity provider confirmed this address (and one of the workspace's own domains): the email is proved, so
+    // SampConnect may join this person to an account they already have with it (master prompt v2, emailProved).
+    await this.db.platform((tx) => tx.collection('users').updateOne({ id: member.userId, email_verified_at: null }, { $set: { email_verified_at: new Date() } }));
     if (st.client === 'mobile') {
       // The browser never gets the session: it hands the app a one-time code, which only the app holding the
       // verifier behind app_challenge can exchange.

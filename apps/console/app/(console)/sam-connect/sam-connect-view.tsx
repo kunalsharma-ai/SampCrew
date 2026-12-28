@@ -7,6 +7,8 @@ import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
 import { LocalTime } from '@/components/local-time';
 import { Tile, TileRow } from '@/components/neon';
+import { SamConnectChatButton } from './chat-button';
+import { ConnectionCard } from './connection-card';
 import { companyPeopleAction, setCompanyAllowedAction, setCompanyDisabledAction, syncAllAction, syncCompanyAction } from './actions';
 
 const TONE: Record<SamConnectSyncStatus, 'success' | 'warning' | 'danger' | 'info' | 'neutral'> = {
@@ -72,9 +74,10 @@ export function SamConnectView({ overview: o, canManage, canSeePeople }: { overv
 
   return (
     <div className="grid gap-5" data-testid="console-sam-connect">
+      <ConnectionCard overview={o} canManage={canManage} />
       {!o.configured || !o.enabled ? (
         <Alert tone="info" title={o.configured ? 'SampConnect is switched off' : 'SampConnect is not set up yet'}>
-          Nobody gets a SampConnect account, and SampCrew has no chat, until it is on. Set it up in <Link href="/integrations" className="font-medium underline">Platform services &gt; SampConnect</Link>: SampConnect&apos;s address and the SampCrew key made in the SampConnect Console.
+          Nobody gets a SampConnect account, and SampCrew has no chat, until it is on.
         </Alert>
       ) : o.health && !o.health.ok ? (
         <Alert tone="danger" title="SampConnect does not answer as expected" data-testid="sam-connect-health">
@@ -91,7 +94,7 @@ export function SamConnectView({ overview: o, canManage, canSeePeople }: { overv
         <Tile tone="violet" icon={<Building2 className="size-4" />} label="Companies connected" value={`${t.connected} of ${t.companies}`} hint={t.companiesFailing ? `${t.companiesFailing} need attention` : 'None failing'} testId="sam-connect-companies" />
         <Tile tone="teal" icon={<Users className="size-4" />} label="Accounts made" value={t.synced} hint={`Super ${t.super} · HR ${t.hr} · Employee ${t.employee}`} testId="sam-connect-accounts" />
         <Tile tone="orange" icon={<CircleAlert className="size-4" />} label="Failed or waiting" value={t.failed + t.pending} hint={`${t.failed} failed · ${t.pending} waiting · ${t.deactivated} deactivated`} testId="sam-connect-problems" />
-        <Tile tone="blue" icon={<Activity className="size-4" />} label="Last successful sync" value={o.lastSuccessAt ? <LocalTime value={o.lastSuccessAt} relative /> : 'Never'} hint="Every company is compared again every 10 minutes" />
+        <Tile tone="blue" icon={<Activity className="size-4" />} label="Last successful sync" value={o.lastSuccessAt ? <LocalTime value={o.lastSuccessAt} relative /> : 'Never'} hint="Every company's people are compared every minute" />
       </TileRow>
 
       <Card>
@@ -162,6 +165,7 @@ export function SamConnectView({ overview: o, canManage, canSeePeople }: { overv
                     <div className="text-xs text-fg-subtle">
                       Super {c.people.super} · HR {c.people.hr} · Employee {c.people.employee}
                       {c.people.deactivated ? ` · ${c.people.deactivated} deactivated` : ''}
+                      {c.guests ? ` · ${c.guests} Console guest${c.guests === 1 ? '' : 's'}` : ''}
                     </div>
                   </TD>
                   <TD className="whitespace-nowrap text-sm">{c.lastSyncAt ? <LocalTime value={c.lastSyncAt} relative /> : '—'}</TD>
@@ -180,6 +184,7 @@ export function SamConnectView({ overview: o, canManage, canSeePeople }: { overv
                           Features
                         </Button>
                       )}
+                      {canManage && c.connectSlug && c.syncStatus !== 'disabled' && <SamConnectChatButton tenantId={c.tenantId} />}
                       {canManage && c.syncStatus !== 'disabled' && (
                         <Button size="sm" variant="secondary" disabled={pending} onClick={() => syncOne(c)} data-testid="sam-connect-sync">
                           Sync now
@@ -259,7 +264,7 @@ export function SamConnectView({ overview: o, canManage, canSeePeople }: { overv
         open={!!features}
         onClose={() => setFeatures(null)}
         title={features ? `${features.company.name}: what SampConnect allows` : ''}
-        description="What this company's people may use. Its Super Workspace chooses within this for each level. Off here is off for everyone in the company, in SampCrew and in SampConnect."
+        description="What this company's people may use. Off here is off for everyone in the company, in SampCrew and in SampConnect."
       >
         {features && (
           <div className="space-y-1" data-testid="sam-connect-allowed">

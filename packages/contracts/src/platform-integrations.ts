@@ -171,18 +171,62 @@ export const companyDataIntegrationInput = z.object({
 }).strict();
 
 /**
- * SampConnect, Sampledge's communication platform, which replaced SampCrew Chat (23 December 2026). The
- * partner key (pk_sampcrew_...) is made in the SampConnect Console under Partner links > SampCrew link. With it SampCrew
- * creates each company's SampConnect organization and every login's account by itself, and opens SampConnect for
- * people already signed in. SampCrew never reads messages.
+ * SampConnect, Sampledge's communication platform, which replaced SampCrew Chat (23 December 2026). Set up with one
+ * connection code (`scc1_...`, SampConnect Console > Connected apps > SampCrew > Connect): it holds SampConnect's
+ * address and SampCrew's partner key, which are saved sealed like any other key. With them SampCrew creates each
+ * company's SampConnect organization and every login's account by itself, and opens SampConnect for people already
+ * signed in. SampCrew never reads messages. The address + key fields stay for keys made before connection codes.
  */
-export const samConnectIntegrationInput = z.object({
-  enabled: z.boolean(),
-  /** SampConnect's web address, e.g. https://connect.yourcompany.com (its API answers under /api). */
-  url: z.string().trim().url().max(300).regex(/^https?:\/\/[^/\s?#]+\/?$/, 'Enter only the address, like https://connect.yourcompany.com').transform((u) => u.replace(/\/+$/, '')),
-  /** Leave empty to keep the key already saved. */
-  partnerKey: optionalSecret,
-}).strict();
+export const SAM_CONNECT_CODE_PREFIX = 'scc1_';
+export const SAM_CONNECT_CODE_INCOMPLETE = 'This connection code is incomplete. Copy it again from SampConnect Console > Connected apps.';
+const samConnectUrl = z.string().trim().url().max(300).regex(/^https?:\/\/[^/\s?#]+\/?$/, 'Enter only the address, like https://connect.yourcompany.com').transform((u) => u.replace(/\/+$/, ''));
+
+/**
+ * Reads a connection code: `scc1_` + base64url of `{"u": "<SampConnect API address>", "k": "<partner key>"}`. Null when it
+ * is not a complete one (wrong prefix, not base64url JSON, an address that is not http(s), a key not starting pk_).
+ */
+export function decodeSamConnectCode(code: string): { url: string; partnerKey: string } | null {
+  const c = code.trim();
+  if (!c.startsWith(SAM_CONNECT_CODE_PREFIX)) return null;
+  const body = c.slice(SAM_CONNECT_CODE_PREFIX.length);
+  if (!/^[A-Za-z0-9_-]+={0,2}$/.test(body)) return null;
+  let json: unknown;
+  try {
+    const b64 = body.replace(/-/g, '+').replace(/_/g, '/');
+    const bin = typeof atob === 'function' ? atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4)) : '';
+    json = JSON.parse(decodeURIComponent(Array.from(bin, (ch) => `%${ch.charCodeAt(0).toString(16).padStart(2, '0')}`).join('')));
+  } catch {
+    return null;
+  }
+  const { u, k } = (json ?? {}) as { u?: unknown; k?: unknown };
+  if (typeof u !== 'string' || typeof k !== 'string' || !/^pk_[A-Za-z0-9_-]{8,}$/.test(k.trim())) return null;
+  // The code carries the API address (`https://connect.example.com/api`); SampCrew keeps the address it lives under.
+  const url = samConnectUrl.safeParse(u.trim().replace(/\/+$/, '').replace(/\/api$/i, ''));
+  if (!url.success || !/^https?:\/\//.test(url.data)) return null;
+  return { url: url.data, partnerKey: k.trim() };
+}
+
+export const samConnectIntegrationInput = z.preprocess(
+  (raw) => {
+    // A connection code fills the address and the key at once; the old fields are then ignored.
+    if (!raw || typeof raw !== 'object' || !('connectionCode' in raw)) return raw;
+    const { connectionCode, ...rest } = raw as Record<string, unknown>;
+    if (typeof connectionCode !== 'string' || !connectionCode.trim()) return rest;
+    const decoded = decodeSamConnectCode(connectionCode);
+    return decoded ? { ...rest, url: decoded.url, partnerKey: decoded.partnerKey } : { ...rest, url: undefined, partnerKey: undefined, __badCode: true };
+  },
+  z.object({
+    enabled: z.boolean(),
+    /** SampConnect's web address, e.g. https://connect.yourcompany.com (its API answers under /api). */
+    url: samConnectUrl.optional(),
+    /** Leave empty to keep the key already saved. */
+    partnerKey: optionalSecret,
+    __badCode: z.literal(true).optional(),
+  }).strict().superRefine((v, ctx) => {
+    if (v.__badCode) ctx.addIssue({ code: 'custom', path: ['connectionCode'], message: SAM_CONNECT_CODE_INCOMPLETE });
+    else if (!v.url) ctx.addIssue({ code: 'custom', path: ['url'], message: 'Paste the connection code from SampConnect Console > Connected apps' });
+  }).transform(({ __badCode: _bad, url, ...v }) => ({ ...v, url: url! })),
+);
 
 export const PLATFORM_INTEGRATION_INPUTS = {
   ai: aiIntegrationInput,
@@ -363,13 +407,12 @@ export const PLATFORM_INTEGRATIONS: readonly PlatformIntegrationDef[] = [
     key: 'sam_connect',
     name: 'SampConnect',
     category: 'Messaging',
-    description: 'Sampledge\'s communication app (chat, calls, meetings, calendar, Network, posts, Knowledge Hub, notes and more) in place of SampCrew Chat. Every company gets its SampConnect organization and every Super, HR and Employee Workspace login its account automatically, and opens it from SampCrew already signed in. SampCrew never reads messages.',
-    whenOff: 'Nobody is given a SampConnect account and SampCrew Chat stays in use.',
+    description: 'Sampledge\'s chat, calls and meetings: the only chat in SampCrew. Every company gets its SampConnect organization and every Super, HR and Employee Workspace login its account automatically, and opens it from SampCrew already signed in. SampCrew never reads messages.',
+    whenOff: 'Nobody is given a SampConnect account and SampCrew has no chat.',
     legacyVariables: [],
     steps: [
-      { title: 'Make the SampCrew key in SampConnect', body: 'In the SampConnect Console open Partner links > SampCrew link and press Make the SampCrew key (it starts pk_sampcrew_ and is shown once). Under SampCrew addresses list this Web Portal\'s address, so SampConnect may open inside SampCrew.' },
-      { title: 'Paste the address and the key', body: 'Enter SampConnect\'s web address (for example https://connect.yourcompany.com) and paste the key below.' },
-      { title: 'Test, then switch on', body: 'Test connection checks the key with SampConnect. Once it is on, SampCrew creates every company\'s organization and accounts within a minute and keeps them in step; Console > SampConnect shows the progress. SampCrew Chat becomes read-only for each company as soon as its accounts are ready.' },
+      { title: 'Copy the connection code', body: 'In the SampConnect Console open Connected apps, press Connect on the SampCrew card and copy the connection code (it starts scc1_ and is shown once).' },
+      { title: 'Paste it in Console > SampConnect', body: 'Paste the code into the one Connection code box on Console > SampConnect and press Connect. SampCrew tests it and tells SampConnect this Web Portal\'s address by itself. The address + key fields here are only for keys made before connection codes.' },
     ],
   },
 ];
