@@ -419,7 +419,9 @@ export class SamConnectService implements OnModuleInit, OnApplicationBootstrap, 
       status: (tenant?.status === 'active' && !row.disabled ? 'active' : 'suspended') as 'active' | 'suspended',
       features: samConnectCompanyFeatures(row),
     };
-    const orgHash = createHash('sha256').update(JSON.stringify([ORG_VERSION, orgBody])).digest('hex');
+    // issueModuleKey is left out: asking for the key once must not make the next comparison send the organization again.
+    const { issueModuleKey: _ask, ...orgSame } = orgBody;
+    const orgHash = createHash('sha256').update(JSON.stringify([ORG_VERSION, orgSame])).digest('hex');
     if (!key || !row.connect_tenant_id || row.org_hash !== orgHash || (row.org_version ?? 0) < ORG_VERSION) {
       let org;
       try {

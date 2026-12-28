@@ -313,19 +313,14 @@ describe('SampConnect v2: one connection code, proved emails, guests, plan, laun
       const row = await pool.platform((tx) => tx.collection('sam_connect_orgs').findOne({ tenant_id: t.id }));
       expect(row).toMatchObject({ status: 'synced', connect_slug: org.slug, dirty_at: null, org_version: 2 });
       expect(String(row!.module_key_enc)).not.toContain(org.moduleKey);
-      // Unchanged: the next comparison sends neither the organization nor any login again. (Console guests follow every
-      // Console admin, and the plan's name follows the shared plan list, both of which other test files change while
-      // this one runs, so a guest-only or plan call may come; the plan's own test is below.)
+      // Unchanged: the next comparison sends neither the organization, the plan nor anyone again (asking for the
+      // module key once is not a change).
       await drain();
       const kept = await pool.platform((tx) => tx.collection('sam_connect_orgs').findOne({ tenant_id: t.id }));
       const before = fake.calls.length;
       await sync(t.id);
       const again = fake.calls.slice(before).filter((c) => c.url.includes(`/orgs/${t.id}`));
-      const after = await pool.platform((tx) => tx.collection('sam_connect_orgs').findOne({ tenant_id: t.id }));
-      const orgAgain = again.filter((c) => !c.url.endsWith('/people') && !c.url.endsWith('/plan'));
-      expect(orgAgain, JSON.stringify({ sent: orgAgain.map((c) => c.body), before: { hash: kept?.org_hash, version: kept?.org_version, key: Boolean(kept?.module_key_enc), connect: kept?.connect_tenant_id }, after: { hash: after?.org_hash, key: Boolean(after?.module_key_enc) } })).toHaveLength(0);
-      const sentPeople = again.flatMap((c) => (c.body?.people as { externalUserId: string }[] | undefined) ?? []);
-      expect(sentPeople.filter((p) => !p.externalUserId.startsWith('operator:'))).toEqual([]);
+      expect(again, JSON.stringify({ sent: again.map((c) => [c.url, c.body]), hash: kept?.org_hash })).toHaveLength(0);
     });
 
     it('every organization is sent once more after this release (older version), then not again', async () => {
