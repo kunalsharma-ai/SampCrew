@@ -168,6 +168,18 @@ export function typeVisibleTo(t: Doc, e: EmployeeLite, lv: LeaveLevel): boolean 
   return t.owner_level !== 'hr' || !owner || e.hr_workspace_id === owner;
 }
 
+/** The common unpaid leave (loss of pay) template (29 December 2026): a type kept by the application itself. */
+export const isLopType = (t: Doc | null | undefined): boolean => t?.system_key === 'lop';
+
+/**
+ * Whether the unpaid leave template reaches a person: switched on for the whole company, or for their HR Workspace.
+ * Off until the HR manager or SAMPLEDGE Console switches it on.
+ */
+export function lopReaches(t: Doc, e: Pick<EmployeeLite, 'hr_workspace_id'>): boolean {
+  if (t.lop_enabled_all === true) return true;
+  return !!e.hr_workspace_id && ((t.lop_hr_workspace_ids as string[] | null | undefined) ?? []).includes(e.hr_workspace_id);
+}
+
 export interface Entitlement {
   type: Doc;
   /** Who made the type (the old allocation field, kept so screens can say who set it up). */
@@ -191,6 +203,8 @@ export function entitlementsOf(book: LeaveBook, e: EmployeeLite, opts: { include
     if (t.archived_at && !opts.includeInactive) continue;
     // A type an HR Workspace made is usable only once the Super Workspace approved it (3 December 2026).
     if (t.approval_state === 'pending' || t.approval_state === 'held') continue;
+    // The unpaid leave template reaches only the people it is switched on for (29 December 2026).
+    if (isLopType(t) && !lopReaches(t, e)) continue;
     const cfg = configOf(t);
     if (!genderOk(t, e) || !leaveEligible(cfg.eligibility, p) || !typeVisibleTo(t, e, lv)) continue;
     const allocation = { by_level: (t.owner_level as string | undefined) ?? (t.created_by_level as string | undefined) ?? 'super', by_name: (t.created_by_name as string | null) ?? null, created_at: t.created_at, hr_workspace_id: ownerHrWorkspace(t) };

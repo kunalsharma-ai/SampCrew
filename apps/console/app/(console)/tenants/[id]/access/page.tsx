@@ -1,8 +1,9 @@
-import { type DeleteRightsView, type MemberAccessRow, type WorkspaceAccess } from '@crew/contracts';
+import { type DeleteRightsView, type LopTemplateView, type MemberAccessRow, type WorkspaceAccess } from '@crew/contracts';
 import { PageHeader } from '@crew/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { load } from '@/lib/api';
+import { api, load } from '@/lib/api';
+import { LopTemplatePanel } from '@/components/lop-template-panel';
 import { WorkspaceTabs } from '@/components/neon';
 import { capsOf, hasCap } from '@/lib/caps';
 import type { Admin, TenantDetail } from '@/lib/types';
@@ -23,6 +24,8 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
   ]);
   const canManage = hasCap(me, 'access:manage');
   const deleteRights = tab === 'delete' ? await load<DeleteRightsView>(`/platform/tenants/${id}/access/delete-rights`) : null;
+  // The common unpaid leave (loss of pay) template, on the Modules tab (29 December 2026).
+  const lop = tab === 'modules' ? await api<LopTemplateView>(`/platform/tenants/${id}/leave/lop-template`).catch(() => null) : null;
   const page = Math.max(1, Number(sp.page) || 1);
   const q = (sp.q ?? '').slice(0, 100);
   const members = tab === 'people' && canManage
@@ -37,6 +40,7 @@ export default async function AccessPage({ params, searchParams }: { params: Pro
       />
       <WorkspaceTabs tenantId={id} current="access" caps={capsOf(me)} />
       <AccessView tenantId={id} tab={tab} access={access} members={members} page={page} pageSize={PAGE_SIZE} q={q} canManage={canManage} deleteRights={deleteRights} />
+      {lop && <div className="mt-6"><LopTemplatePanel tenantId={id} data={lop} canManage={canManage} /></div>}
     </>
   );
 }

@@ -7,6 +7,7 @@ import {
   type LeaveAuthority, type LeaveModifyInput, type LeaveQuantityInput, type LeaveRequestInput, type LeaveTypeInput, type LeaveTypeSimpleInput, type LeaveTypeUpdate,
   type LeaveVisibility, type WorkCalendar, COMP_OFF_WINDOW_DAYS, carryForwardDays, creditFor, creditKey, creditLabel, creditPeriod, creditPeriodBounds, creditProblem,
   LEAVE_TYPE_APPROVAL_LABELS, LEAVE_UNPAID_LABELS, type CarryForwardRunInput, type LeaveCreditFrequency, type LeaveTypeApprovalState, type LeaveTypeDecisionInput, type LeaveUnpaidReason,
+  LOP_TEMPLATE, type LopTemplateSwitchInput, type LopTemplateView,
   type CompOffEligibleDay, compOffSuggestion, wfhOnly, WEEKDAY_NAMES, CENTRAL_GROUP, LEAVE_HR_SWITCHES, type LeaveHrSwitch, type LeaveManageAccess, zonedTime, hoursBetween, confirmationCredit, type CompOffRequestInput, type LeaveStatusRuleInput, type compOffDecisionInput, LEGACY_ROLE_LEVEL,
 } from '@crew/contracts';
 import type {
@@ -34,7 +35,7 @@ import { EMPLOYEE_FIELDS, employeeAttrs } from '../employees/employee-attrs';
 import { employeeNames, fieldById } from '../employees/employee-view';
 import {
   addDays, availableTo, cmp, configOf, countLeaveDays, daysBetweenInclusive, type Doc, type EmployeeLite, entitlementsOf, type Entitlement, fromH,
-  groupsByMembership, type LeaveBook, lite, loadBook, loadPeople, ownerHrWorkspace, sumBy, today, toH, yearOf,
+  groupsByMembership, isLopType, type LeaveBook, lite, loadBook, loadPeople, lopReaches, ownerHrWorkspace, sumBy, today, toH, yearOf,
 } from './leave-model';
 
 interface RequestRow {
@@ -337,8 +338,10 @@ export class LeaveService implements OnModuleInit {
         visibility, visibilityLabel: LEAVE_VISIBILITY_LABELS[visibility],
         owner: { level: (t.owner_level as 'super' | 'hr' | undefined) ?? 'super', hrWorkspaceId: owner, hrWorkspaceName: owner ? hrNames.get(owner) ?? null : t.owner_level === 'hr' ? 'Company HR team' : null },
         /** Whether the caller may edit it, change its visibility and switch it off (the API checks again). */
-        canManage: mine(t) && (superLevel || hasPermission(s, 'leavetypes:edit').allowed || hasPermission(s, 'leavetypes:visibility').allowed || hasPermission(s, 'leavetypes:disable').allowed),
+        canManage: !isLopType(t) && mine(t) && (superLevel || hasPermission(s, 'leavetypes:edit').allowed || hasPermission(s, 'leavetypes:visibility').allowed || hasPermission(s, 'leavetypes:disable').allowed),
         used: used.has(t.id),
+        /** The common unpaid leave (loss of pay) template: no quota, switched on by the HR manager or Console only. */
+        systemKey: (t.system_key as string | null | undefined) ?? null, quotaFree: isLopType(t),
       };
     });
   }
@@ -393,6 +396,7 @@ export class LeaveService implements OnModuleInit {
   private async manageable(tx: TenantTx, id: string): Promise<{ t: Doc; level: Level }> {
     const t = await tx.collection('leave_types').findOne({ id });
     if (!t) throw Errors.notFound('Leave type');
+    if (isLopType(t)) throw Errors.forbiddenCode('lop_template', `${t.name as string} is the common unpaid leave template: nobody changes it. The HR manager (HR Workspace) or SAMPLEDGE Console switches it on or off in Leave management.`);
     const s = await this.authz.subject(tx);
     const level = this.levelOf(s);
     if (level === 'super') return { t, level };
@@ -696,11 +700,166 @@ export class LeaveService implements OnModuleInit {
     });
   }
 
+  // ---------------------------------------------------------------------------------------------------------
+  // Unpaid leave (loss of pay): the common leave template (29 December 2026, Kunal)
+  // ---------------------------------------------------------------------------------------------------------
+
+  /**
+   * The company's unpaid leave type, made the first time someone switches it on. It is unpaid, needs no quota, is
+   * visible to HR Workspace and Employee Workspace, and reaches only the people it is switched on for.
+   */
+  private async ensureLopType(tx: TenantTx, by: { level: 'hr' | 'console'; membershipId: string | null; name: string | null }): Promise<Doc> {
+    const found = await tx.collection('leave_types').findOne({ system_key: LOP_TEMPLATE.systemKey });
+    if (found) return found;
+    const code = (await tx.collection('leave_types').exists({ code: LOP_TEMPLATE.code })) ? await this.codeFor(tx, 'LOP Unpaid') : LOP_TEMPLATE.code;
+    const level = by.level === 'hr' ? 'hr' : 'system';
+    const row = await tx.collection('leave_types').insert({
+      code, name: LOP_TEMPLATE.name, description: LOP_TEMPLATE.description, color: LOP_TEMPLATE.color, visibility: 'both', owner_level: 'super', owner_hr_workspace_id: null,
+      category: 'unpaid', paid: false, allow_half_day: true, kind: 'standard', eligible_gender: 'any', counts_calendar_days: false, effective_from: null, hr_allocatable: true,
+      approval_state: 'approved', eligibility: leaveEligibility.parse({}), policy: leaveTypePolicy.parse({ availableDuringProbation: true }), approval: leaveApprovalRules.parse({}), version: 1,
+      system_key: LOP_TEMPLATE.systemKey, lop_enabled_all: false, lop_hr_workspace_ids: [],
+      created_by_level: level, created_by_membership_id: by.membershipId, created_by_name: by.name,
+      updated_by_level: level, updated_by_membership_id: by.membershipId, updated_by_name: by.name,
+    });
+    await tx.collection('leave_type_versions').insert({
+      leave_type_id: row.id, version: 1, action: 'created', by_level: level, by_membership_id: by.membershipId, by_name: by.name, changes: {}, snapshot: this.snapshot(row),
+      note: 'Common unpaid leave (loss of pay) template',
+    });
+    await this.audit.record(tx, { tenantId: tx.tenantId, action: 'leave_type.created', resourceType: 'leave_type', resourceId: row.id, metadata: { level, byName: by.name, systemKey: LOP_TEMPLATE.systemKey } });
+    return row;
+  }
+
+  /** What the caller may switch: the Super Workspace nothing (it sees the template), an HR manager their reach. */
+  private lopReach(s: Subject): { all: boolean; hrWorkspaceIds: string[] | 'any'; canSwitch: boolean } {
+    if (this.levelOf(s) === 'super') return { all: false, hrWorkspaceIds: [], canSwitch: false };
+    const reach = this.hrReach(s);
+    if (reach.company) return { all: true, hrWorkspaceIds: 'any', canSwitch: true };
+    return { all: false, hrWorkspaceIds: reach.hrWorkspaceIds, canSwitch: reach.hrWorkspaceIds.length > 0 };
+  }
+
+  private async lopView(tx: TenantTx, t: Doc | null | undefined, may: { all: boolean; hrWorkspaceIds: string[] | 'any'; canSwitch: boolean }, onlyHr?: string[]): Promise<LopTemplateView> {
+    const on = new Set(((t?.lop_hr_workspace_ids as string[] | null | undefined) ?? []));
+    const hrFilter: Doc = { status: 'active', ...(onlyHr ? { id: { $in: onlyHr } } : {}) };
+    const hrs = await tx.collection('hr_workspaces').find(hrFilter, { projection: { id: 1, name: 1 }, sort: { name: 1 } });
+    const year = yearOf(today());
+    const reqs = t ? await tx.collection('leave_requests').find({ leave_type_id: t.id, status: { $in: ['pending', 'approved'] }, start_date: { $gte: `${year}-01-01`, $lte: `${year}-12-31` } }, { projection: { days: 1, status: 1 } }) : [];
+    return {
+      leaveTypeId: (t?.id as string | undefined) ?? null, code: (t?.code as string | undefined) ?? LOP_TEMPLATE.code, name: (t?.name as string | undefined) ?? LOP_TEMPLATE.name,
+      description: (t?.description as string | undefined) ?? LOP_TEMPLATE.description,
+      enabledForAll: t?.lop_enabled_all === true,
+      hrWorkspaces: hrs.map((h) => ({ id: h.id as string, name: h.name as string, enabled: on.has(h.id as string), canSwitch: may.hrWorkspaceIds === 'any' || may.hrWorkspaceIds.includes(h.id as string) })),
+      canSwitchAll: may.all, canSwitch: may.canSwitch,
+      approvedDays: fromH(sumBy(reqs.filter((r) => r.status === 'approved'), (r) => r.days)), pendingDays: fromH(sumBy(reqs.filter((r) => r.status === 'pending'), (r) => r.days)),
+      changedBy: { name: (t?.lop_changed_by_name as string | null | undefined) ?? null, level: (t?.lop_changed_by_level as string | null | undefined) ?? null, at: iso(t?.lop_changed_at) },
+    };
+  }
+
+  /** The unpaid leave template in Leave Management: the Super Workspace and HR managers see it. */
+  lopTemplate(): Promise<LopTemplateView> {
+    return this.db.tenant(async (tx) => {
+      const s = await this.authz.subject(tx);
+      const may = this.lopReach(s);
+      const reach = this.hrReach(s);
+      if (this.levelOf(s) !== 'super' && !reach.company && !reach.hrWorkspaceIds.length) throw Errors.forbidden('The unpaid leave template is for the HR manager and the Super Workspace');
+      const t = await tx.collection('leave_types').findOne({ system_key: LOP_TEMPLATE.systemKey });
+      return this.lopView(tx, t, may, may.hrWorkspaceIds === 'any' || this.levelOf(s) === 'super' ? undefined : may.hrWorkspaceIds);
+    });
+  }
+
+  /**
+   * Switches the unpaid leave template on or off: for the whole company (an HR manager of the whole company), or for
+   * one HR Workspace's people (its HR manager). The Super Workspace cannot: Kunal, 29 December 2026.
+   */
+  setLopTemplate(input: LopTemplateSwitchInput): Promise<LopTemplateView> {
+    const actor = requestContext.tenantActor();
+    return this.db.tenant(async (tx) => {
+      const s = await this.authz.subject(tx);
+      const may = this.lopReach(s);
+      if (!may.canSwitch) {
+        throw Errors.forbiddenCode('lop_hr_only', this.levelOf(s) === 'super'
+          ? 'Unpaid leave (loss of pay) is switched on by the HR manager in HR Workspace, or by SAMPLEDGE Console.'
+          : 'Your access is not linked to an HR Workspace, so you cannot switch unpaid leave on.');
+      }
+      let hrWorkspaceId = input.hrWorkspaceId ?? null;
+      if (!hrWorkspaceId && !may.all) {
+        const ids = may.hrWorkspaceIds as string[];
+        if (ids.length > 1) throw Errors.badRequest('choose_hr_workspace', 'Choose which of your HR Workspaces to switch unpaid leave for');
+        hrWorkspaceId = ids[0]!;
+      }
+      if (hrWorkspaceId && may.hrWorkspaceIds !== 'any' && !may.hrWorkspaceIds.includes(hrWorkspaceId)) throw Errors.forbidden('You do not run that HR Workspace');
+      const name = await this.actorName(tx);
+      const t = await this.switchLop(tx, { level: 'hr', membershipId: actor.membershipId, name }, input.enabled, hrWorkspaceId);
+      return this.lopView(tx, t, may, may.hrWorkspaceIds === 'any' ? undefined : may.hrWorkspaceIds);
+    });
+  }
+
+  /** SAMPLEDGE Console: the template of one company, and switching it (whole company or one HR Workspace). */
+  async lopTemplateForTenant(tenantId: string): Promise<LopTemplateView> {
+    await this.requireTenantExists(tenantId);
+    return this.db.tenant(async (tx) => this.lopView(tx, await tx.collection('leave_types').findOne({ system_key: LOP_TEMPLATE.systemKey }), { all: true, hrWorkspaceIds: 'any', canSwitch: true }), { tenantId });
+  }
+
+  async setLopTemplateForTenant(tenantId: string, input: LopTemplateSwitchInput): Promise<LopTemplateView> {
+    await this.requireTenantExists(tenantId);
+    const label = requestContext.get()?.actor?.label ?? 'SAMPLEDGE Console';
+    const view = await this.db.tenant(async (tx) => {
+      const t = await this.switchLop(tx, { level: 'console', membershipId: null, name: label }, input.enabled, input.hrWorkspaceId ?? null);
+      return this.lopView(tx, t, { all: true, hrWorkspaceIds: 'any', canSwitch: true });
+    }, { tenantId });
+    await this.db.platform((tx) => this.audit.record(tx, { tenantId: null, action: 'platform.leave_lop_switched', resourceType: 'tenant', resourceId: tenantId, changes: { enabled: input.enabled, hrWorkspaceId: input.hrWorkspaceId ?? null } }));
+    return view;
+  }
+
+  private async requireTenantExists(tenantId: string) {
+    const ok = await this.db.platform((tx) => tx.collection('tenants').exists({ id: tenantId }));
+    if (!ok) throw Errors.notFound('Workspace');
+  }
+
+  private async switchLop(tx: TenantTx, by: { level: 'hr' | 'console'; membershipId: string | null; name: string | null }, enabled: boolean, hrWorkspaceId: string | null): Promise<Doc> {
+    if (hrWorkspaceId && !(await tx.collection('hr_workspaces').exists({ id: hrWorkspaceId, status: 'active' }))) throw Errors.badRequest('unknown_hr_workspace', 'That HR Workspace does not exist or is not active');
+    const t = await this.ensureLopType(tx, by);
+    await tx.collection('leave_types').lock({ id: t.id });
+    const cur = (await tx.collection('leave_types').findOne({ id: t.id }))!;
+    const all = cur.lop_enabled_all === true;
+    const ids = new Set(((cur.lop_hr_workspace_ids as string[] | null | undefined) ?? []));
+    const before = { all, hrWorkspaceIds: [...ids].sort() };
+    if (hrWorkspaceId) enabled ? ids.add(hrWorkspaceId) : ids.delete(hrWorkspaceId);
+    const after = { all: hrWorkspaceId ? all : enabled, hrWorkspaceIds: [...ids].sort() };
+    if (JSON.stringify(before) === JSON.stringify(after) && !cur.archived_at) return cur;
+    const level = by.level === 'hr' ? 'hr' : 'system';
+    const version = ((cur.version as number | undefined) ?? 1) + 1;
+    await tx.collection('leave_types').updateOne({ id: t.id }, { $set: {
+      lop_enabled_all: after.all, lop_hr_workspace_ids: after.hrWorkspaceIds, archived_at: null, deactivated_reason: null,
+      lop_changed_by_name: by.name, lop_changed_by_level: by.level, lop_changed_at: new Date(),
+      version, updated_by_level: level, updated_by_membership_id: by.membershipId, updated_by_name: by.name,
+    } });
+    const saved = (await tx.collection('leave_types').findOne({ id: t.id }))!;
+    const hrName = hrWorkspaceId ? ((await tx.collection('hr_workspaces').findOne({ id: hrWorkspaceId }, { projection: { name: 1 } }))?.name as string | undefined) ?? 'an HR Workspace' : null;
+    const where = hrName ? `the people of HR Workspace ${hrName}` : 'the whole company';
+    const note = `Unpaid leave (loss of pay) switched ${enabled ? 'on' : 'off'} for ${where} by ${by.level === 'console' ? 'SAMPLEDGE Console' : 'the HR manager'}`;
+    await tx.collection('leave_type_versions').insert({ leave_type_id: t.id, version, action: 'updated', by_level: level, by_membership_id: by.membershipId, by_name: by.name, changes: { lop: { from: before, to: after } }, snapshot: this.snapshot(saved), note });
+    await this.audit.record(tx, { tenantId: tx.tenantId, action: 'leave_type.lop_switched', resourceType: 'leave_type', resourceId: t.id as string, changes: { lop: { from: before, to: after } }, metadata: { level: by.level, byName: by.name, enabled, hrWorkspaceId } });
+    // Tell the people it now reaches (or no longer reaches) that they can apply for it.
+    const filter: Doc = { status: { $ne: 'exited' }, membership_id: { $ne: null }, ...(hrWorkspaceId ? { hr_workspace_id: hrWorkspaceId } : {}) };
+    const people = (await tx.collection('employees').find(filter, { projection: { membership_id: 1, hr_workspace_id: 1 } }))
+      .filter((p) => lopReaches(saved, p as never) === enabled && lopReaches(cur, p as never) !== enabled);
+    if (people.length) {
+      await this.notifications.notify(tx, {
+        membershipIds: people.map((p) => p.membership_id as string), kind: 'leave.lop_switched',
+        title: enabled ? `You can now apply for ${saved.name as string}` : `${saved.name as string} is no longer available`,
+        body: enabled ? 'No leave quota is needed. Every day of it is unpaid and is deducted from your salary as loss of pay.' : 'Applications already made stay as they are.',
+        link: '/leave',
+      });
+    }
+    return saved;
+  }
+
   /** Removes a type that was never used or allocated. A type with any history can only be deactivated. */
   deleteType(id: string) {
     return this.db.tenant(async (tx) => {
       const t = await tx.collection('leave_types').findOne({ id });
       if (!t) throw Errors.notFound('Leave type');
+      if (isLopType(t)) throw Errors.forbiddenCode('lop_template', `${t.name as string} is the common unpaid leave template: switch it off instead of deleting it.`);
       const inUse = (await tx.collection('leave_requests').exists({ leave_type_id: id })) || (await tx.collection('leave_ledger').exists({ leave_type_id: id }))
         || (await tx.collection('leave_allocations').exists({ leave_type_id: id }));
       if (inUse) throw Errors.conflict('leave_type_in_use', `${t.name} has allocations, balances or applications. Deactivate it instead: its history stays.`);
@@ -924,19 +1083,23 @@ export class LeaveService implements OnModuleInit {
     const manual = await tx.collection('leave_ledger').find({ employee_id: e.id, leave_year: year, kind: 'adjustment' }, { projection: { leave_type_id: 1, quantity: 1 } });
     // Unpaid leave (probation, nothing assigned) never comes off a balance (3 December 2026).
     const reqs = await tx.collection('leave_requests').find({ employee_id: e.id, status: { $in: ['pending', 'approved'] }, unpaid: { $ne: true }, start_date: { $gte: `${year}-01-01`, $lte: `${year}-12-31` } }, { projection: { leave_type_id: 1, days: 1, status: 1, start_date: 1 } });
+    // The unpaid leave template (29 December 2026) has no quota: its rows show the days taken and waiting, all unpaid.
+    const lopIds = [...held.values()].filter((x) => isLopType(x.type)).map((x) => x.type.id as string);
+    if (lopIds.length) reqs.push(...await tx.collection('leave_requests').find({ employee_id: e.id, leave_type_id: { $in: lopIds }, status: { $in: ['pending', 'approved'] }, unpaid: true, start_date: { $gte: `${year}-01-01`, $lte: `${year}-12-31` } }, { projection: { leave_type_id: 1, days: 1, status: 1, start_date: 1 } }));
     const out = [];
     for (const [typeId, ent] of held) {
       const t = ent.type;
+      const quotaFree = isLopType(t);
       const lines = manual.filter((l) => l.leave_type_id === typeId);
       const assigned = lines.length ? sumBy(lines, (l) => l.quantity) : null;
       const used = sumBy(reqs.filter((p) => p.leave_type_id === typeId && p.status === 'approved'), (p) => p.days);
       const pend = sumBy(reqs.filter((p) => p.leave_type_id === typeId && p.status === 'pending'), (p) => p.days);
       const upcoming = sumBy(reqs.filter((p) => p.leave_type_id === typeId && p.status === 'approved' && p.start_date > today()), (p) => p.days);
-      const tracked = assigned !== null;
+      const tracked = !quotaFree && assigned !== null;
       out.push({
         leaveTypeId: typeId, code: t.code, name: t.name, color: t.color, paid: t.paid, allowHalfDay: t.allow_half_day, kind: (t.kind as string | undefined) ?? 'standard',
         category: (t.category as string | undefined) ?? 'general', visibility: (t.visibility as string | undefined) ?? 'both',
-        tracked, assigned: tracked ? fromH(assigned!) : null, notAssigned: !tracked,
+        tracked, assigned: tracked ? fromH(assigned!) : null, notAssigned: !tracked && !quotaFree, quotaFree,
         entitlement: tracked ? fromH(assigned!) : null, taken: fromH(used), used: fromH(used),
         balance: tracked ? fromH(assigned! - used) : null, pending: fromH(pend), upcomingApproved: fromH(upcoming), available: tracked ? fromH(assigned! - used - pend) : null,
       });
@@ -1133,7 +1296,8 @@ export class LeaveService implements OnModuleInit {
     // Unpaid leave (item 17): applied for on probation where the type is not given then, or with no quantity assigned.
     // Work from home and optional holidays are not time off, and an unpaid type is unpaid anyway.
     const countsAsTimeOff = type.kind !== 'wfh' && type.kind !== 'optional_holiday';
-    const unpaidReason: LeaveUnpaidReason | null = !type.paid || !countsAsTimeOff ? null : onProbationUnpaid ? 'probation' : !tracked ? 'not_assigned' : null;
+    // The unpaid leave template (29 December 2026) needs no quota: every day of it is loss of pay.
+    const unpaidReason: LeaveUnpaidReason | null = isLopType(type) ? 'lop' : !type.paid || !countsAsTimeOff ? null : onProbationUnpaid ? 'probation' : !tracked ? 'not_assigned' : null;
 
     // Documents.
     const docs = p.documents;
@@ -1811,7 +1975,9 @@ export class LeaveService implements OnModuleInit {
       if (!grantsFor(s, 'leave:read').some((g) => grantCovers(s, g, this.attrsOf(e)))) throw Errors.notFound('Employee');
       if (s.employeeId === e.id) throw Errors.forbidden('You cannot adjust your own leave balance');
       if (!this.mayAdjust(s, e)) throw Errors.forbidden(`You can see this person's balance but may not adjust it. Ask the Super Workspace to give you leave allocation for them.`);
-      if (!(await tx.collection('leave_types').exists({ id: input.leaveTypeId }))) throw Errors.badRequest('invalid_leave_type', 'Leave type not found');
+      const adjType = await tx.collection('leave_types').findOne({ id: input.leaveTypeId });
+      if (!adjType) throw Errors.badRequest('invalid_leave_type', 'Leave type not found');
+      if (isLopType(adjType)) throw Errors.badRequest('quota_free', `${adjType.name as string} needs no leave quota, so there is no balance to adjust.`);
       const year = yearOf(today());
       await tx.collection('leave_ledger').insert({ employee_id: e.id, leave_type_id: input.leaveTypeId, leave_year: year, kind: 'adjustment', quantity: input.quantity, effective_on: today(), note: input.note, created_by: actor.userId });
       await this.audit.record(tx, { action: 'leave_balance.adjusted', resourceType: 'employee', resourceId: e.id, changes: { leaveTypeId: input.leaveTypeId, quantity: input.quantity, note: input.note } });
@@ -1902,6 +2068,7 @@ export class LeaveService implements OnModuleInit {
       const rows = people.map((e) => {
         const balances: Record<string, { balance: string | null; available: string | null; taken: string; pending: string }> = {};
         for (const [typeId, ent] of entitlementsOf(book, e)) {
+          if (isLopType(ent.type)) continue; // no balance: the unpaid leave template needs no quota
           shown.add(typeId);
           const k = `${e.id}|${typeId}`;
           const tracked = assigned.has(k);
@@ -1929,7 +2096,9 @@ export class LeaveService implements OnModuleInit {
     const year = yearOf(on);
     const out = [];
     for (const b of balances) {
-      if (!(await tx.collection('leave_types').exists({ id: b.leaveTypeId, archived_at: null }))) throw Errors.badRequest('invalid_leave_type', 'Leave type not found');
+      const ot = await tx.collection('leave_types').findOne({ id: b.leaveTypeId, archived_at: null }, { projection: { system_key: 1 } });
+      if (!ot) throw Errors.badRequest('invalid_leave_type', 'Leave type not found');
+      if (isLopType(ot)) continue; // the unpaid leave template has no opening quantity
       const lines = await tx.collection('leave_ledger').find({ employee_id: employeeId, leave_type_id: b.leaveTypeId, leave_year: year, kind: 'adjustment' }, { projection: { quantity: 1 } });
       const delta = toH(b.days) - sumBy(lines, (l) => l.quantity);
       out.push({ leaveTypeId: b.leaveTypeId, days: b.days, adjustment: fromH(delta) });
@@ -2042,6 +2211,8 @@ export class LeaveService implements OnModuleInit {
         const cells: Record<string, { assigned: string | null; used: string; remaining: string | null }> = {};
         for (const typeId of entitlementsOf(book, e).keys()) {
           if (!visibleTypes.has(typeId) || (q.leaveTypeId && typeId !== q.leaveTypeId)) continue;
+          // The unpaid leave template has no quantity to assign.
+          if (isLopType(book.types.find((x) => x.id === typeId))) continue;
           shown.add(typeId);
           const lines = manual.filter((l) => l.employee_id === e.id && l.leave_type_id === typeId);
           const a = lines.length ? sumBy(lines, (l) => l.quantity) : null;
@@ -2073,6 +2244,7 @@ export class LeaveService implements OnModuleInit {
       const t = book.types.find((x) => x.id === input.leaveTypeId);
       const visible = new Set((await this.listTypesIn(tx, false)).map((x) => x.id as string));
       if (!t || !visible.has(t.id)) throw Errors.badRequest('invalid_leave_type', 'Leave type not found');
+      if (isLopType(t)) throw Errors.badRequest('quota_free', `${t.name} needs no leave quota: people it is switched on for apply for it directly, and every day is unpaid.`);
       if (!entitlementsOf(book, e).has(t.id)) throw Errors.badRequest('not_eligible', `${t.name} is not available to ${e.name}, so there is nothing to assign`);
       await tx.collection('employees').lock({ id: e.id });
       const lines = await tx.collection('leave_ledger').find({ employee_id: e.id, leave_type_id: t.id, leave_year: input.year, kind: 'adjustment' }, { projection: { quantity: 1 } });
@@ -2109,7 +2281,7 @@ export class LeaveService implements OnModuleInit {
       if (!hasPermission(s, 'leave:assign')) throw Errors.forbidden('Only the Super Workspace and HR set leave rules');
       const types = await this.listTypesIn(tx, false);
       const rules = new Map((await tx.collection('leave_status_rules').find({})).map((r) => [r.leave_type_id as string, r]));
-      return types.filter((t) => t.status !== 'inactive').map((t) => {
+      return types.filter((t) => t.status !== 'inactive' && !isLopType(t)).map((t) => {
         const r = rules.get(t.id as string);
         return {
           leaveTypeId: t.id as string, code: t.code as string, name: t.name as string, kind: (t.kind as string | undefined) ?? 'standard',
@@ -2133,6 +2305,7 @@ export class LeaveService implements OnModuleInit {
       const visible = new Set((await this.listTypesIn(tx, false)).map((x) => x.id as string));
       const t = await tx.collection('leave_types').findOne({ id: leaveTypeId, archived_at: null });
       if (!t || !visible.has(t.id)) throw Errors.notFound('Leave type');
+      if (isLopType(t)) throw Errors.badRequest('quota_free', `${t.name as string} is unpaid and needs no quota, so it has no probation, confirmation or carry forward rule.`);
       const before = await tx.collection('leave_status_rules').findOne({ leave_type_id: leaveTypeId });
       // Issue #140: each part changed needs its Workspace Permissions switch (unchanged parts may be sent back as they are).
       const wasProbation = (before?.probation as string | undefined) ?? (configOf(t).policy.availableDuringProbation ? 'allowed' : 'no_leave');

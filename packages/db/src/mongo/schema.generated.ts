@@ -7074,7 +7074,8 @@ export const TABLES: Record<string, TableSpec> = {
       // Counts as unpaid leave in attendance and payroll (3 December 2026): applied for while the type is not given
       // during probation, or with no quantity assigned. The days do not come off the type's balance.
       unpaid: {"type": "bool"},
-      unpaid_reason: {"enum": ["probation", "not_assigned"], "type": "string"},
+      // lop: a day of the common unpaid leave (loss of pay) type, applied for without any quota (29 December 2026).
+      unpaid_reason: {"enum": ["probation", "not_assigned", "lop"], "type": "string"},
       start_date: {"required": true, "type": "date"},
       start_half: {"default": "full", "enum": ["full", "second_half"], "required": true, "type": "string"},
       status: {"default": "pending", "enum": ["pending", "approved", "rejected", "cancelled"], "required": true, "type": "string"},
@@ -7165,6 +7166,15 @@ export const TABLES: Record<string, TableSpec> = {
       // Who owns it: the Super Workspace, or an HR Workspace (owner_hr_workspace_id; null for the company HR team).
       owner_level: {"default": "super", "enum": ["super", "hr"], "required": true, "type": "string"},
       owner_hr_workspace_id: {"type": "uuid"},
+      // A leave type the application keeps itself (29 December 2026): 'lop' is the common unpaid leave (loss of pay)
+      // template, applied for without any quota. Nobody edits or deletes it; the HR manager (HR Workspace) or
+      // SAMPLEDGE Console switches it on for the whole company (lop_enabled_all) or for HR Workspaces' people.
+      system_key: {"enum": ["lop"], "type": "string"},
+      lop_enabled_all: {"type": "bool"},
+      lop_hr_workspace_ids: {"type": "json"},
+      lop_changed_by_name: {"type": "string"},
+      lop_changed_by_level: {"enum": ["hr", "console"], "type": "string"},
+      lop_changed_at: {"type": "timestamp"},
     },
     unique: [
       {"cols": [{"col": "id"}], "name": "leave_types_pkey", "primary": true},

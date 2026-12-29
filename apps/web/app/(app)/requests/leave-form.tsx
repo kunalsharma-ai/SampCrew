@@ -26,7 +26,7 @@ export function LeaveForm({ options, today, workflow, attachments, initialTypeId
 }) {
   const router = useRouter();
   const types = options.leaveTypes;
-  const [leaveTypeId, setLeaveTypeId] = useState((initialTypeId && types.some((t) => t.id === initialTypeId) ? initialTypeId : null) ?? types.find((t) => !t.notAssigned && (initialDuration !== 'half' || t.allowHalfDay))?.id ?? types[0]?.id ?? '');
+  const [leaveTypeId, setLeaveTypeId] = useState((initialTypeId && types.some((t) => t.id === initialTypeId) ? initialTypeId : null) ?? types.find((t) => !t.notAssigned && !t.quotaFree && (initialDuration !== 'half' || t.allowHalfDay))?.id ?? types[0]?.id ?? '');
   const type = types.find((t) => t.id === leaveTypeId);
   const [startDate, setStartDate] = useState(today);
   const [endDate, setEndDate] = useState(today);
@@ -80,7 +80,7 @@ export function LeaveForm({ options, today, workflow, attachments, initialTypeId
 
   const hours = duration === 'hours' ? hoursBetween(startTime, endTime) : 0;
   const days = duration === 'hours' ? (Math.round((hours / HOURS_PER_DAY) * 100) / 100).toFixed(2) : preview?.days ?? null;
-  const left = type && !type.notAssigned && type.available !== null && days ? (Number(type.available) - Number(days)).toFixed(2) : null;
+  const left = type && !type.notAssigned && !type.quotaFree && type.available !== null && days ? (Number(type.available) - Number(days)).toFixed(2) : null;
 
   const submit = () => start(async () => {
     setError(null);
@@ -123,7 +123,7 @@ export function LeaveForm({ options, today, workflow, attachments, initialTypeId
             <Field label="Leave type" required error={fieldErrors.leaveTypeId} help={false} className="sm:col-span-2">
               {(a) => (
                 <Select {...a} value={leaveTypeId} onChange={(e) => setLeaveTypeId(e.target.value)} data-testid="leave-type">
-                  {types.map((t) => <option key={t.id} value={t.id}>{t.name}{t.notAssigned || t.available === null ? '' : ` (${t.available} days available)`}</option>)}
+                  {types.map((t) => <option key={t.id} value={t.id}>{t.name}{t.quotaFree ? ' (no quota needed, unpaid)' : t.notAssigned || t.available === null ? '' : ` (${t.available} days available)`}</option>)}
                 </Select>
               )}
             </Field>
@@ -212,7 +212,7 @@ export function LeaveForm({ options, today, workflow, attachments, initialTypeId
             </dd></div>
             <div className="grid grid-cols-2 gap-2">
               <div className="rounded-lg bg-bg-subtle px-3 py-2"><dt className="text-[0.6875rem] text-fg-subtle">Duration</dt><dd className="font-semibold tabular" data-testid="leave-days">{days ? `${days} day${days === '1.00' ? '' : 's'}` : '—'}</dd></div>
-              <div className="rounded-lg bg-bg-subtle px-3 py-2"><dt className="text-[0.6875rem] text-fg-subtle">Balance after</dt><dd className="font-semibold tabular">{type?.notAssigned || type?.available === null ? 'Not tracked' : left ?? '—'}</dd></div>
+              <div className="rounded-lg bg-bg-subtle px-3 py-2"><dt className="text-[0.6875rem] text-fg-subtle">Balance after</dt><dd className="font-semibold tabular">{type?.quotaFree ? 'Unpaid (loss of pay)' : type?.notAssigned || type?.available === null ? 'Not tracked' : left ?? '—'}</dd></div>
             </div>
             {preview?.warnings?.map((w) => <Alert key={w} tone="warning">{w}</Alert>)}
             <p className="text-xs text-fg-muted">Nothing is deducted until every approver approves.</p>

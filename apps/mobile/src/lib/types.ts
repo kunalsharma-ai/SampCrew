@@ -47,6 +47,8 @@ export interface Balance {
   /** True when someone typed a quantity for the year; false shows "Not Assigned" (the person can still apply). */
   tracked: boolean;
   notAssigned?: boolean;
+  /** The common unpaid leave (loss of pay) template: no quota is needed, every day is unpaid. */
+  quotaFree?: boolean;
   assigned?: string | null;
   used?: string;
   balance: string | null;

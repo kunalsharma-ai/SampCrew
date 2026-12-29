@@ -433,7 +433,7 @@ export function BalanceCards({ balances }: { balances: LeaveBalance[] }) {
             </>
           ) : (
             <>
-              <div className="mt-2 text-lg font-semibold text-fg-muted" data-testid="not-assigned">Not Assigned</div>
+              <div className="mt-2 text-lg font-semibold text-fg-muted" data-testid={b.quotaFree ? 'quota-free' : 'not-assigned'}>{b.quotaFree ? 'No quota (unpaid)' : 'Not Assigned'}</div>
               <div className="text-xs text-fg-subtle">{b.used} days used{Number(b.pending) ? ` · ${b.pending} pending` : ''}</div>
             </>
           )}

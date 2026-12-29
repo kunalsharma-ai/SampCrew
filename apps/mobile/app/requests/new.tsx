@@ -56,7 +56,7 @@ function NewRequestBody() {
   const [sent, setSent] = useState<{ id: string; ref: string } | null>(null);
 
   const leaveTypes = (options?.leaveTypes ?? []).filter((t) => t.kind !== 'wfh' && t.kind !== 'comp_off' && (params.duration !== 'half' || t.allowHalfDay));
-  const chosenType = typeId || leaveTypes[0]?.id || '';
+  const chosenType = typeId || leaveTypes.find((t) => !t.quotaFree)?.id || leaveTypes[0]?.id || '';
   const type = leaveTypes.find((t) => t.id === chosenType);
   const primaryId = primary || options?.defaults.primaryApproverId || '';
   const single = !isLeave && def ? def.timing !== 'days' : false;
@@ -141,9 +141,9 @@ function NewRequestBody() {
       <Text muted size={13}>{isLeave ? 'Choose the days and why. Nothing is booked until your approvers agree.' : cat!.description}</Text>
       <Card>
         {isLeave && leaveTypes.length > 1 && (
-          <Choice label="Leave type" value={chosenType} options={leaveTypes.map((t) => ({ value: t.id, label: t.available === null ? t.name : `${t.name} (${Number(t.available)})` }))} onChange={setTypeId} />
+          <Choice label="Leave type" value={chosenType} options={leaveTypes.map((t) => ({ value: t.id, label: t.quotaFree ? `${t.name} (no quota, unpaid)` : t.available === null ? t.name : `${t.name} (${Number(t.available)})` }))} onChange={setTypeId} />
         )}
-        {isLeave && type && <Text muted size={12} testID="leave-balance">{type.available === null ? `${type.name}: no quantity is tracked.` : `${type.name}: ${Number(type.available)} days available.`}</Text>}
+        {isLeave && type && <Text muted size={12} testID="leave-balance">{type.quotaFree ? `${type.name}: no quota needed. Every day is unpaid and is deducted from salary as loss of pay.` : type.available === null ? `${type.name}: no quantity is tracked.` : `${type.name}: ${Number(type.available)} days available.`}</Text>}
         {needsTitle && <Field label="Title" value={title} onChangeText={setTitle} maxLength={120} error={errors.title} placeholder="For example: new safety shoes" />}
         <DateField label={single || half !== 'full' ? 'Date' : 'From'} value={start} onChange={(v) => { setStart(v); if (end < v) setEnd(v); }} error={errors.startDate} min={cat?.kind === 'attendance_regularization' ? undefined : today} testID="request-start" />
         {!single && half === 'full' && <DateField label="To" value={end} min={start} onChange={setEnd} error={errors.endDate} testID="request-end" />}

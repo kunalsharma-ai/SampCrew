@@ -1,4 +1,4 @@
-import type { LeaveManageAccess } from '@crew/contracts';
+import type { LeaveManageAccess, LopTemplateView } from '@crew/contracts';
 import { Alert, PageHeader } from '@crew/ui';
 import type { Metadata } from 'next';
 import Link from '@/components/app-link';
@@ -14,6 +14,7 @@ import { DashboardPanel, HistoryPanel, ReportsPanel } from './panels';
 import type { LeaveOptions } from './pickers';
 import { QuantitiesPanel } from './quantities-panel';
 import { TypesPanel } from './types-panel';
+import { LopTemplateCard } from './lop-template-card';
 
 export const metadata: Metadata = { title: 'Leave management' };
 
@@ -49,7 +50,7 @@ export default async function LeaveManagePage({ searchParams }: { searchParams: 
     loadOptional<LeaveManageAccess>('/leave/manage-access'),
   ]);
   const may: LeaveManageAccess = access ?? { rules: isSuper, credit: isSuper, typeApproval: isSuper, carryForward: isSuper, weeklyOff: isSuper, unpaid: isSuper, quantities: can(me, 'leave:assign') };
-  const [dashboard, types, options, quantities, waiting, recent, report, history] = await Promise.all([
+  const [dashboard, types, options, quantities, waiting, recent, report, history, lop] = await Promise.all([
     can(me, 'leave:allocate') ? loadOptional<LeaveDashboard>(`/leave/dashboard?${q}`) : Promise.resolve(null),
     tab === 'types' ? load<LeaveType[]>('/leave/types?includeArchived=true') : Promise.resolve([] as LeaveType[]),
     tab === 'types' && can(me, 'leave:allocate') ? loadOptional<LeaveOptions>('/leave/options') : Promise.resolve(null),
@@ -58,6 +59,8 @@ export default async function LeaveManagePage({ searchParams }: { searchParams: 
     tab === 'approvals' ? load<LeaveRequest[]>('/leave/requests?scope=visible&limit=50') : Promise.resolve([] as LeaveRequest[]),
     tab === 'reports' ? load<LeaveReport>(`/leave/reports?${q}`) : Promise.resolve(null),
     tab === 'history' ? load<LeaveHistoryRow[]>('/leave/history?limit=300') : Promise.resolve([] as LeaveHistoryRow[]),
+    // The common unpaid leave (loss of pay) template: switched on by the HR manager or Console (29 December 2026).
+    tab === 'types' ? loadOptional<LopTemplateView>('/leave/lop-template') : Promise.resolve(null),
   ]);
   const href = (t: Tab) => `/leave/manage?${new URLSearchParams({ tab: t, ...(sp.year ? { year: sp.year } : {}) })}`;
   const labels: Record<Tab, string> = { dashboard: 'Dashboard', types: 'Leave types', quantities: 'Quantities', rules: 'Leave rules', approvals: 'Approvals', compoff: 'Comp-off', reports: 'Reports', history: 'History' };
@@ -93,6 +96,7 @@ export default async function LeaveManagePage({ searchParams }: { searchParams: 
         </nav>
       )}
       {tab === 'dashboard' && dashboard && <DashboardPanel d={dashboard} />}
+      {tab === 'types' && lop && <LopTemplateCard data={lop} />}
       {tab === 'types' && <TypesPanel types={types} options={options ?? noOptions} isSuper={isSuper} canCreate={can(me, 'leavetypes:create')} canVisibility={can(me, 'leavetypes:visibility')} canCredit={may.credit} />}
       {tab === 'quantities' && quantities && <QuantitiesPanel data={quantities} q={sp.q ?? ''} />}
       {tab === 'rules' && <RulesPanel rules={rules} may={may} />}

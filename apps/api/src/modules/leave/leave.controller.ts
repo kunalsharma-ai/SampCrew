@@ -27,7 +27,7 @@ import {
   leaveVisibilityInput,
 } from '@crew/contracts';
 import { compOffDecisionInput, compOffRequestInput, leaveStatusRuleInput, type CompOffRequestInput, type LeaveStatusRuleInput } from '@crew/contracts';
-import { carryForwardRunInput, leaveTypeDecisionInput, type CarryForwardRunInput, type LeaveTypeDecisionInput } from '@crew/contracts';
+import { carryForwardRunInput, leaveTypeDecisionInput, lopTemplateSwitchInput, type CarryForwardRunInput, type LeaveTypeDecisionInput, type LopTemplateSwitchInput } from '@crew/contracts';
 import { z } from 'zod';
 import { RequireFeature, RequirePermission } from '../../platform/authz/decorators';
 import { UuidPipe, ZodPipe } from '../../platform/http/zod';
@@ -111,6 +111,22 @@ export class LeaveController {
   @Doc({ summary: 'Deactivate or reactivate a leave type, with a reason (records and balances are kept)', body: leaveTypeStatusInput })
   setTypeStatus(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(leaveTypeStatusInput)) body: z.infer<typeof leaveTypeStatusInput>) {
     return this.leave.setTypeStatus(id, body.active, body.reason);
+  }
+
+  @Get('lop-template')
+  @RequireFeature('leave')
+  @RequirePermission('leave:read')
+  @Doc({ summary: 'The common unpaid leave (loss of pay) template: whether it is switched on for the whole company or which HR Workspaces, and whether you may switch it (HR manager only; the Super Workspace sees it)' })
+  lopTemplate() {
+    return this.leave.lopTemplate();
+  }
+
+  @Put('lop-template')
+  @RequireFeature('leave')
+  @RequirePermission('leave:read')
+  @Doc({ summary: 'HR manager: switch the common unpaid leave (loss of pay) template on or off for the whole company or one HR Workspace. People it reaches apply without any leave quota; every day is unpaid (LWP, loss of pay)', body: lopTemplateSwitchInput })
+  setLopTemplate(@Body(new ZodPipe(lopTemplateSwitchInput)) body: LopTemplateSwitchInput) {
+    return this.leave.setLopTemplate(body);
   }
 
   @Get('manage-access')

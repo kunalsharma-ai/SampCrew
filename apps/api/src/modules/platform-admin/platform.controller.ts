@@ -19,6 +19,8 @@ import {
   activityQuery,
   channelSwitchUpdate,
   deviceIntegrationUpdate,
+  lopTemplateSwitchInput,
+  type LopTemplateSwitchInput,
   devicePauseRequest,
   memberActionRequest,
   platformDevicesQuery,
@@ -61,6 +63,7 @@ import { PlansService } from './plans.service';
 import { StatutoryPacksService } from './statutory-packs.service';
 import { TenantControlService } from './tenant-control.service';
 import { PlatformIntegrationsService } from '../../platform/integrations/platform-integrations.service';
+import { LeaveService } from '../leave/leave.service';
 
 const integrationKey = z.enum(PLATFORM_INTEGRATION_KEYS);
 const countryCodeParam = z.string().regex(/^[A-Z]{2}$/, 'Use a 2-letter ISO country code');
@@ -239,7 +242,22 @@ export class PlatformController {
     private readonly features: PlatformFeaturesService,
     private readonly resets: PasswordResetService,
     private readonly workspaceLimits: WorkspaceLimitsService,
+    private readonly leave: LeaveService,
   ) {}
+
+  @PlatformRealm('tenants:read')
+  @Get('tenants/:id/leave/lop-template')
+  @Doc({ summary: 'The company’s common unpaid leave (loss of pay) template: switched on for the whole company or for which HR Workspaces' })
+  tenantLopTemplate(@Param('id', UuidPipe) id: string) {
+    return this.leave.lopTemplateForTenant(id);
+  }
+
+  @PlatformRealm('access:manage')
+  @Put('tenants/:id/leave/lop-template')
+  @Doc({ summary: 'Switch the common unpaid leave (loss of pay) template on or off for a company, or for one of its HR Workspaces: people apply without any leave quota and every day is loss of pay', body: lopTemplateSwitchInput })
+  setTenantLopTemplate(@Param('id', UuidPipe) id: string, @Body(new ZodPipe(lopTemplateSwitchInput)) body: LopTemplateSwitchInput) {
+    return this.leave.setLopTemplateForTenant(id, body);
+  }
 
   @PlatformRealm('tenants:read')
   @Get('tenants/:id/workspace-limits')

@@ -30,3 +30,7 @@ export async function decideLeaveAction(approvalId: string, decision: 'approve' 
   revalidatePath('/approvals');
   return done(r);
 }
+
+/** The common unpaid leave (loss of pay) template: HR manager only (29 December 2026). */
+export const setLopTemplateAction = async (body: { enabled: boolean; hrWorkspaceId: string | null }) =>
+  done(await act(() => api('/leave/lop-template', { method: 'PUT', body }), body.enabled ? 'Unpaid leave switched on' : 'Unpaid leave switched off'));

@@ -83,7 +83,9 @@ export function LeaveTypeCards({ types }: { types: LeaveMineType[] }) {
                   <div className="text-[0.6875rem] text-fg-subtle">days left</div>
                 </div>
               ) : (
-                <span className="rounded-full bg-bg-subtle px-2 py-0.5 text-[0.6875rem] font-semibold text-fg-muted" data-testid="not-assigned">Not Assigned</span>
+                t.quotaFree
+                  ? <span className="rounded-full bg-warning/10 px-2 py-0.5 text-[0.6875rem] font-semibold text-warning" data-testid="quota-free">No quota needed · loss of pay</span>
+                  : <span className="rounded-full bg-bg-subtle px-2 py-0.5 text-[0.6875rem] font-semibold text-fg-muted" data-testid="not-assigned">Not Assigned</span>
               )}
             </header>
             {t.tracked && (

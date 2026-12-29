@@ -276,3 +276,10 @@ export async function retryCareerSyncAction(tenantId: string) {
   if (!r.ok) return r;
   return { ...r, message: `${r.data!.succeeded} of ${r.data!.retried} went through.` };
 }
+
+/** A company's common unpaid leave (loss of pay) template: whole company or one HR Workspace (29 December 2026). */
+export async function setLopTemplateAction(id: string, body: { enabled: boolean; hrWorkspaceId: string | null }) {
+  const r = await act(() => api(`/platform/tenants/${id}/leave/lop-template`, { method: 'PUT', body }), body.enabled ? 'Unpaid leave switched on.' : 'Unpaid leave switched off.');
+  revalidatePath(`/tenants/${id}/access`);
+  return r;
+}

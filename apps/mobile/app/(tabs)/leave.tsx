@@ -94,6 +94,7 @@ function LeaveBody() {
         <CardTitle help="leave.balances">{data ? `Balances ${data.year}` : 'Balances'}</CardTitle>
         {data?.balances.length === 0 && <Empty>No leave balances.</Empty>}
         {data?.balances.map((b) => {
+          if (b.quotaFree) return <ListItem key={b.leaveTypeId} title={b.name} subtitle={`No quota needed · unpaid (loss of pay)${Number(b.used ?? 0) > 0 ? ` · ${b.used} days taken` : ''}`} testID={`quota-free-${b.code}`} />;
           if (!b.tracked) return <ListItem key={b.leaveTypeId} title={b.name} subtitle={`Not Assigned${Number(b.used ?? 0) > 0 ? ` · ${b.used} days used` : ''}`} testID={`not-assigned-${b.code}`} />;
           // The bar shows what is left of what the person has (available plus already pending or used is the balance).
           const total = Math.max(Number(b.balance), Number(b.available));
