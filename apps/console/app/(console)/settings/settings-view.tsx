@@ -26,9 +26,8 @@ export function SettingsView({ settings, plans, canManage }: { settings: Console
         <Field label="Super Workspace Admin gets in by">{(p) => <Select {...p} value={s.userDefaults.ownerAccess} disabled={ro} onChange={(e) => set('userDefaults', { ownerAccess: e.target.value as 'invite' | 'password' })}><option value="invite">Invitation link</option><option value="password">Temporary password</option></Select>}</Field>
       </SectionCard>
       <SectionCard title="Client communication" section="communication" s={s} original={settings} ro={ro}>
-        <Field label="Support hours" hint="Added to the automatic reply">{(p) => <Input {...p} value={s.communication.supportHours} disabled={ro} maxLength={120} onChange={(e) => set('communication', { supportHours: e.target.value })} />}</Field>
+        <Field label="Support hours" hint="Shown to companies with Help &amp; Support">{(p) => <Input {...p} value={s.communication.supportHours} disabled={ro} maxLength={120} onChange={(e) => set('communication', { supportHours: e.target.value })} />}</Field>
         <Field label="First answer target (hours)">{(p) => <Input {...p} type="number" min={1} max={168} value={s.communication.firstResponseHours} disabled={ro} onChange={(e) => set('communication', { firstResponseHours: num(e.target.value) })} />}</Field>
-        <Field label="Automatic reply to a new conversation" hint="Posted as SampCrew Support when a Super Workspace starts a conversation. Leave empty for none." className="sm:col-span-2">{(p) => <Textarea {...p} rows={2} value={s.communication.autoReply} disabled={ro} maxLength={1000} onChange={(e) => set('communication', { autoReply: e.target.value })} />}</Field>
       </SectionCard>
       <SectionCard title="Console security" section="security" s={s} original={settings} ro={ro}>
         <Field label="Session length (hours)" hint="1 to 72">{(p) => <Input {...p} type="number" min={1} max={72} value={s.security.sessionHours} disabled={ro} onChange={(e) => set('security', { sessionHours: num(e.target.value) })} />}</Field>

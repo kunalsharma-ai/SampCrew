@@ -48,7 +48,7 @@ export const CONSOLE_PERMISSIONS: readonly ConsolePermission[] = [
   { key: 'billing:manage', area: 'billing', label: 'Manage subscriptions', description: 'Change, extend, suspend, reactivate or cancel subscriptions; discounts, invoices, coupons and add-ons.', needs: 'billing:read' },
   { key: 'billing:refund', area: 'billing', label: 'Refunds and credits', description: 'Record refunds and issue credit notes on paid invoices.', needs: 'billing:read' },
   { key: 'plans:manage', area: 'plans', label: 'Manage plans', description: 'Create, edit, duplicate, retire and archive plans and their prices and limits.', needs: 'billing:read' },
-  { key: 'support:chat', area: 'communication', label: 'Client conversations', description: 'Read and answer conversations with client Super Workspaces; assign and resolve them.' },
+  { key: 'support:chat', area: 'communication', label: 'Client support', description: 'Get support notifications. Conversations with client Super Workspaces happen in SampConnect, where every Console admin is a guest of each company.' },
   { key: 'help:answer', area: 'communication', label: 'Support tickets', description: 'Answer, assign and close help queries raised to SampCrew Support.' },
   { key: 'help:manage', area: 'communication', label: 'Help content', description: 'Write the help articles and FAQs every level sees.' },
   { key: 'support:request', area: 'communication', label: 'View as (support access)', description: 'Ask a client for time-boxed support access and open its read-only view once approved. Every view is logged.', needs: 'tenants:read' },
@@ -91,7 +91,7 @@ export const CONSOLE_SYSTEM_ROLES: readonly ConsoleSystemRole[] = [
     permissions: ['tenants:read', 'billing:read', 'billing:manage', 'billing:refund', 'plans:manage', 'reports:read', 'reports:export', 'records:delete'],
   },
   {
-    key: 'support', name: 'Support Admin', description: 'Client conversations, tickets and support access; reads companies, users and health.',
+    key: 'support', name: 'Support Admin', description: 'Client support, tickets and support access; reads companies, users and health.',
     permissions: ['tenants:read', 'users:read', 'users:pii', 'support:request', 'support:chat', 'help:answer', 'health:read', 'audit:read'],
   },
   {
@@ -362,7 +362,7 @@ export interface CommandCenter {
   };
   growing: { clientId: string | null; tenantId: string; name: string; added: number; total: number }[];
   attention: { key: string; level: 'info' | 'warning' | 'critical'; title: string; detail: string | null; href: string; count: number | null }[];
-  support: { openConversations: number; unread: number; openTickets: number; waitingTickets: number };
+  support: { openTickets: number; waitingTickets: number };
   system: { status: 'operational' | 'warning' | 'critical'; issues: string[] };
   activity: ActivityFeedItem[];
 }
@@ -449,11 +449,11 @@ export interface SecurityOverview {
   admins: { total: number; withoutMfa: number; locked: number; disabled: number };
 }
 
-export const SEARCH_TYPES = ['company', 'workspace', 'hr_workspace', 'user', 'subscription', 'invoice', 'payment', 'plan', 'conversation', 'ticket', 'audit', 'admin'] as const;
+export const SEARCH_TYPES = ['company', 'workspace', 'hr_workspace', 'user', 'subscription', 'invoice', 'payment', 'plan', 'ticket', 'audit', 'admin'] as const;
 export type SearchType = (typeof SEARCH_TYPES)[number];
 export const SEARCH_TYPE_LABEL: Record<SearchType, string> = {
   company: 'Company', workspace: 'Super Workspace', hr_workspace: 'HR Workspace', user: 'User', subscription: 'Subscription', invoice: 'Invoice', payment: 'Payment',
-  plan: 'Plan', conversation: 'Conversation', ticket: 'Ticket', audit: 'Audit log', admin: 'Console admin',
+  plan: 'Plan', ticket: 'Ticket', audit: 'Audit log', admin: 'Console admin',
 };
 export const consoleSearchQuery = z.object({ q: z.string().trim().min(2).max(120), types: z.string().max(200).optional(), limit: z.coerce.number().int().min(1).max(20).default(6) });
 export interface SearchHit { type: SearchType; id: string; title: string; subtitle: string | null; href: string }

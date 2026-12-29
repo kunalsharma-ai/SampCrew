@@ -8311,6 +8311,16 @@ export const TABLES: Record<string, TableSpec> = {
       last_sync_at: {"type": "timestamp"},
       module_key_enc: {"type": "string"},
       next_attempt_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      // Which version of the organization call was last sent (2: with emailProved, master prompt v2), so every
+      // company is sent again once after an upgrade and SampConnect can put old doubles together. Added by 0700.
+      org_version: {"default": 0, "required": true, "type": "int"},
+      // Hash of the last plan dates sent to SampConnect (PUT /plan), so unchanged plans are not sent again. Added by 0700.
+      plan_hash: {"type": "string"},
+      // Hash of the last organization call (name, owner and its proved email, status, Console switches), so an
+      // unchanged organization is not sent again. Added by 0700.
+      org_hash: {"type": "string"},
+      // Console admins in this company's SampConnect as guests (not counted in people). Added by 0700.
+      guests: {"default": 0, "required": true, "type": "int"},
       people: {"default": {"json": {}}, "required": true, "type": "json"},
       status: {"default": "pending", "enum": ["pending", "synced", "attention", "failed", "not_configured", "disabled"], "required": true, "type": "string"},
       tenant_id: {"required": true, "type": "uuid"},
@@ -8326,6 +8336,35 @@ export const TABLES: Record<string, TableSpec> = {
     indexes: [
       {"cols": [{"col": "next_attempt_at"}], "name": "sam_connect_orgs_due"},
     ],
+    checks: [],
+  },
+  sam_connect_guests: {
+    // Console admins in each company's SampConnect organization as guests (externalUserId operator:<admin id>, role
+    // guest, a direct chat with the company's Super Workspace): no seat, only their own chats. A disabled admin is
+    // deactivated, never deleted. Added by 0700.
+    access: "platform", grants: [], touch: true,
+    columns: {
+      admin_id: {"required": true, "type": "uuid"},
+      connect_user_id: {"type": "string"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      email: {"type": "citext"},
+      hash: {"type": "string"},
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      last_error: {"type": "string"},
+      name: {"type": "string"},
+      status: {"default": "pending", "enum": ["synced", "failed", "deactivated", "pending"], "required": true, "type": "string"},
+      synced_at: {"type": "timestamp"},
+      tenant_id: {"required": true, "type": "uuid"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "sam_connect_guests_pkey", "primary": true},
+      {"cols": [{"col": "tenant_id"}, {"col": "admin_id"}], "name": "sam_connect_guests_admin"},
+    ],
+    fks: [
+      {"cols": ["tenant_id"], "onDelete": "cascade", "ref": "tenants", "refCols": ["id"]},
+    ],
+    indexes: [],
     checks: [],
   },
   sam_connect_people: {
@@ -8346,6 +8385,8 @@ export const TABLES: Record<string, TableSpec> = {
       name: {"type": "string"},
       // The person's own choice of SampConnect notices in SampCrew (within the company's rules). Switches only.
       notify_prefs: {"default": {"json": {}}, "type": "json"},
+      // The Super Workspace switched SampConnect off for this person (their account is deactivated, kept). Added by 0700.
+      off: {"default": false, "required": true, "type": "bool"},
       outcome: {"type": "string"},
       status: {"default": "pending", "enum": ["synced", "failed", "deactivated", "pending"], "required": true, "type": "string"},
       synced_at: {"type": "timestamp"},

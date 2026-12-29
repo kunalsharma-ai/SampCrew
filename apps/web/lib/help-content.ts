@@ -238,18 +238,6 @@ export const WEB_HELP: HelpContent = {
       how: 'Approve or reject it here when it waits for you. Remarks are needed to reject, and the person sees them.',
       where: 'Open it from Approvals, a notification or the record itself.',
     },
-    '/support': {
-      title: 'SampCrew Support',
-      what: 'Your company\'s private chat with the SampCrew Console Admin team: questions, technical issues, account and billing.',
-      how: 'Start a conversation with a subject and topic, then chat. Replies arrive live and as a notification; resolve it when you are done.',
-      where: 'Only the Super Workspace can see these conversations. HR Workspace and Employee Workspace cannot.',
-    },
-    '/support/[id]': {
-      title: 'Support conversation',
-      what: 'One conversation with the SampCrew Console Admin team. Each message shows who sent it, their level and workspace.',
-      how: 'Write and press Enter to send (Shift+Enter for a new line). Your messages show Sent, Delivered and Read.',
-      where: 'Any Super Workspace person in your company sees the same conversation; a new message reopens a resolved one.',
-    },
     '/announcements/manage/groups': {
       title: 'Audience groups',
       what: 'Your own lists of people, for example night-shift leads or first aiders.',
@@ -1170,9 +1158,9 @@ export const WEB_HELP: HelpContent = {
     },
     '/settings/integrations/sam-connect': {
       title: 'SampConnect',
-      what: 'Your company’s chat, calls and meetings. One SampConnect account, two views: the SampConnect button opens the workplace view (colleagues only); Open full SampConnect opens the whole app.',
-      how: 'Choose what the whole company, HR Workspace and Employee Workspace may use (within what SAMPLEDGE allows), and which SampConnect notices show in SampCrew: each person decides, always on, or off. You never see anyone’s messages here.',
-      where: 'For the Super Workspace. Each person picks their own notices in Notification settings.',
+      what: 'Your company’s chat, calls and meetings. Everyone gets a SampConnect account by themselves; the SampConnect button at the bottom right opens it, and Open full SampConnect opens the whole app in its own tab.',
+      how: 'See how many accounts are ready, and switch SampConnect off or on for a person or a whole team. Switched off, the account is deactivated and kept. You never see anyone’s messages here.',
+      where: 'For the Super Workspace. Connecting SampConnect is done by SAMPLEDGE in the Console; notices are set in SampConnect itself.',
     },
     '/settings/integrations/connections/[id]': {
       title: 'Integration connection',
@@ -2547,8 +2535,8 @@ export const WEB_HELP: HelpContent = {
     },
     '/settings/integrations/sam-connect': {
       sections: {
-        'What your people may use': { what: 'Workplace chat, voice and video calls, meetings and Open full SampConnect, for the whole company and for HR and Employee Workspace.', how: 'A lock means SAMPLEDGE has not allowed it for your company.' },
-        'SampConnect notices in SampCrew': { what: 'Which workplace notices from colleagues show in SampCrew.', how: 'Each person decides, Always on (nobody can turn it off) or Off (never shown in SampCrew).' },
+        Teams: { what: 'Every team (department) with how many people have SampConnect switched off.', how: 'Switch a team off or on in one go.' },
+        People: { what: 'Everyone with a SampCrew login, their level and whether their SampConnect account is ready.', how: 'Switch one person off or on. Their messages stay in SampConnect.' },
       },
     },
     '/settings/integrations': {

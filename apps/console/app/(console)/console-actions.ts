@@ -163,20 +163,6 @@ export async function saveSettingsAction(body: Record<string, unknown>) {
   return r;
 }
 
-// ---- support triage -----------------------------------------------------------------------------------------------
-
-export async function triageConversationAction(id: string, body: { priority?: string; assignedAdminId?: string | null }) {
-  const r = await act(() => api(`/platform/support/conversations/${id}/triage`, { method: 'PUT', body }), 'Updated.');
-  revalidatePath('/support');
-  return r;
-}
-
-export async function startConversationAction(body: { tenantId: string; subject: string; body: string; category?: string; priority?: string }) {
-  const r = await act(() => api<{ id: string }>('/platform/support/conversations', { method: 'POST', body }));
-  revalidatePath('/support');
-  return r;
-}
-
 // ---- view as ------------------------------------------------------------------------------------------------------
 
 export async function viewAsSectionAction(tenantId: string, section: string) {

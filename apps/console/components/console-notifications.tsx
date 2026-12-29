@@ -13,9 +13,9 @@ import { LocalTime } from './local-time';
 
 /** The menu entry each notification category marks with its unread count. */
 export const CATEGORY_TAB: Record<string, string> = {
-  clients: '/clients', workspaces: '/tenants', users: '/users', subscriptions: '/billing', payments: '/billing', support: '/support', security: '/security', system: '/health', admin: '/audit',
+  clients: '/clients', workspaces: '/tenants', users: '/users', subscriptions: '/billing', payments: '/billing', support: '/help-queries', security: '/security', system: '/health', admin: '/audit',
 };
-const SUPPORT_EVENTS = ['support.message', 'support.read', 'support.changed', 'help.query'];
+const SUPPORT_EVENTS = ['help.query'];
 
 /** A short, quiet chime (only when the admin switched sound on, for high and urgent notifications). */
 function chime(urgent: boolean) {

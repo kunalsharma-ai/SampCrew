@@ -7,14 +7,14 @@ import { canSeePii, maskEmail } from './companies.service';
 /** The permission each result type needs; a type the admin cannot open is skipped (and listed as skipped). */
 const NEEDS: Record<SearchType, string> = {
   company: 'tenants:read', workspace: 'tenants:read', hr_workspace: 'tenants:read', user: 'users:read', subscription: 'billing:read', invoice: 'billing:read', payment: 'billing:read',
-  plan: 'billing:read', conversation: 'support:chat', ticket: 'help:answer', audit: 'audit:read', admin: 'admins:manage',
+  plan: 'billing:read', ticket: 'help:answer', audit: 'audit:read', admin: 'admins:manage',
 };
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
  * Console global search (Ctrl+K). Looks across client companies, Super and HR Workspaces, users, subscriptions,
- * invoices, payments, plans, support conversations and tickets, the audit log and Console admins, each only when
+ * invoices, payments, plans, support tickets, the audit log and Console admins, each only when
  * the admin's role can open it. Users are found by name or full email only and shown with a masked email unless the
  * role has users:pii; searching never reaches employee records, messages or documents.
  */
@@ -81,12 +81,6 @@ export class ConsoleSearchService {
         },
         plan: async () => (await tx.collection<{ key: string; name: string; archived_at: Date | null; retired_at: Date | null }>('plans').find({ $or: [{ name: rx }, { key: rx }] }, { limit, sort: { sort_order: 1 } }))
           .map((p) => ({ type: 'plan', id: p.key, title: p.name, subtitle: `Plan · ${p.retired_at ? 'retired' : p.archived_at ? 'archived' : 'active'}`, href: `/plans/${p.key}` })),
-        conversation: async () => {
-          const num = /^#?\d+$/.test(term) ? Number(term.replace('#', '')) : null;
-          const rows = await tx.collection<{ id: string; subject: string; number: number; tenant_id: string; status: string }>('support_conversations').find({ $or: [{ subject: rx }, ...(num ? [{ number: num }] : [])] }, { limit, sort: { last_message_at: -1 } });
-          const n = await nameOf(rows.map((r) => r.tenant_id));
-          return rows.map((r) => ({ type: 'conversation', id: r.id, title: r.subject, subtitle: `#${r.number} · ${n(r.tenant_id) ?? ''} · ${r.status}`, href: `/support?id=${r.id}` }));
-        },
         ticket: async () => {
           const num = /^#?\d+$/.test(term) ? Number(term.replace('#', '')) : null;
           // Only tickets sent to SampCrew support (route console); tickets inside a client's own workspace stay private.

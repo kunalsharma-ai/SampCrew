@@ -91,7 +91,7 @@ async function gate(req: NextRequest) {
 }
 
 /**
- * SampConnect's address (Console > Integrations), the one other site the portal shows inside its pages. Asked from the
+ * SampConnect.s web origin (from SampConnect itself, through the API), the one other site the portal shows inside its pages. Asked from the
  * API at most once a minute; while the API cannot be reached the last answer is kept (none at first: no frame).
  */
 let samConnect: { origin: string | null; at: number } = { origin: null, at: 0 };
@@ -99,7 +99,7 @@ async function samConnectOrigin(): Promise<string | null> {
   if (Date.now() - samConnect.at < 60_000) return samConnect.origin;
   samConnect = { ...samConnect, at: Date.now() };
   try {
-    const res = await fetch(`${API_URL}/api/v1/public/sam-connect/origin`, { cache: 'no-store', signal: AbortSignal.timeout(2000) });
+    const res = await fetch(`${API_URL}/api/v1/public/sampconnect-frame`, { cache: 'no-store', signal: AbortSignal.timeout(2000) });
     if (res.ok) {
       const { origin } = (await res.json()) as { origin: string | null };
       samConnect = { origin: typeof origin === 'string' && /^https?:\/\/[A-Za-z0-9.:-]+$/.test(origin) ? origin : null, at: Date.now() };

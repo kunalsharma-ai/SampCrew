@@ -192,7 +192,7 @@ describe('Phase 12 production readiness', () => {
       'GET /auth/invitations/:token', 'GET /auth/sso/saml/metadata', 'GET /files/:id', 'GET /files/comm/:id', 'GET /files/receipts/:id', 'GET /files/resumes/:id',
       'GET /geo/countries', 'GET /geo/countries/:country/states', 'GET /geo/countries/:country/states/:state/cities', 'GET /geo/search',
       'GET /health/live', 'GET /health/ready', 'GET /iclock/cdata', 'GET /iclock/getrequest', 'GET /kiosk/qr',
-      'GET /public/careers/:site', 'GET /public/careers/:site/jobs/:job', 'GET /public/proposals/:token', 'GET /public/proposals/:token/proposal.pdf', 'GET /public/sam-connect/origin',
+      'GET /public/careers/:site', 'GET /public/careers/:site/jobs/:job', 'GET /public/proposals/:token', 'GET /public/proposals/:token/proposal.pdf', 'GET /public/sam-connect/origin', 'GET /public/sampconnect-frame',
       // Public Help & Support before signing in: read-only, rate limited, published public-audience content only.
       'GET /public/help', 'GET /public/help/search', 'GET /public/help/articles/:slug',
       // Notices for "Everyone" (System status on the public page) and pictures in help articles (images only, unguessable ids).

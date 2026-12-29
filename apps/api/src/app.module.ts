@@ -225,8 +225,6 @@ import { EngagementController, GoalsController, LearningController, ReviewsContr
 import { AnnouncementsService } from './modules/helpdesk/announcements.service';
 import { AnnouncementsController, HelpdeskController } from './modules/helpdesk/helpdesk.controller';
 import { HelpdeskService } from './modules/helpdesk/helpdesk.service';
-import { PlatformSupportChatController, SupportChatController } from './modules/support-chat/support-chat.controller';
-import { SupportChatService } from './modules/support-chat/support-chat.service';
 import { HelpController, PlatformHelpController, PublicHelpController } from './modules/help/help.controller';
 import { HelpContentService } from './modules/help/help-content.service';
 import { HelpAnalyticsService } from './modules/help/help-analytics.service';
@@ -246,7 +244,7 @@ import { AssistantService } from './modules/ai/assistant.service';
 import { AutomationController } from './modules/automation/automation.controller';
 import { IntegrationsController } from './modules/integrations/integrations.controller';
 import { IntegrationHubController, IntegrationInboundController, IntegrationUseController, PlatformIntegrationCatalogueController } from './modules/integration-hub/hub.controller';
-import { PlatformSamConnectController, PublicSamConnectController, SamConnectController } from './modules/sam-connect/sam-connect.controller';
+import { PlatformSamConnectController, PublicSamConnectController, PublicSamConnectFrameController, SamConnectController } from './modules/sam-connect/sam-connect.controller';
 import { SamConnectService as SamConnectProvisioning } from './modules/sam-connect/sam-connect.service';
 import { HubAccessService } from './modules/integration-hub/hub-access.service';
 import { HubConsoleService } from './modules/integration-hub/hub-console.service';
@@ -411,8 +409,6 @@ export const CONTROLLERS = [
   HelpdeskController,
   AnnouncementsController,
   CommunicationController,
-  SupportChatController,
-  PlatformSupportChatController,
   HelpController,
   PlatformHelpController,
   PublicHelpController,
@@ -432,6 +428,7 @@ export const CONTROLLERS = [
   PlatformIntegrationCatalogueController,
   SamConnectController,
   PublicSamConnectController,
+  PublicSamConnectFrameController,
   PlatformSamConnectController,
   IdentityController,
   ScimController,
@@ -622,7 +619,6 @@ export const CONTROLLERS = [
     LearningReportsService,
     EngagementService,
     HelpdeskService,
-    SupportChatService,
     HelpContentService,
     HelpQueriesService,
     HelpConnectService,

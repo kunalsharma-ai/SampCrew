@@ -228,11 +228,9 @@ export class CommandCenterService {
 
       // ---- support
       const support = perms.includes('support:chat') || perms.includes('help:answer') ? {
-        openConversations: await tx.collection('support_conversations').count({ status: 'open' }),
-        unread: await tx.collection('support_conversations').count({ status: 'open', $or: [{ console_read_at: null }, { $expr: { $gt: ['$last_workspace_message_at', '$console_read_at'] } }] }),
         openTickets: await tx.collection('help_queries').count({ route: 'console', status: { $in: ['open', 'in_progress', 'awaiting_user'] } }),
         waitingTickets: await tx.collection('help_queries').count({ route: 'console', status: 'open', last_handler_message_at: null }),
-      } : { openConversations: 0, unread: 0, openTickets: 0, waitingTickets: 0 };
+      } : { openTickets: 0, waitingTickets: 0 };
 
       // ---- what needs action
       const attention: CommandCenter['attention'] = [];
@@ -242,7 +240,6 @@ export class CommandCenterService {
       if (subscriptions.expiring.length) attention.push({ key: 'expiring', level: 'warning', title: `${subscriptions.expiring.length} subscriptions end within ${cfg.notifications.renewalNoticeDays} days`, detail: subscriptions.expiring.slice(0, 3).map((e) => e.name).join(', '), href: `/clients?renewalWithinDays=${cfg.notifications.renewalNoticeDays}`, count: subscriptions.expiring.length });
       if (workspaces.setupPending) attention.push({ key: 'setup', level: 'info', title: `${workspaces.setupPending} ${workspaces.setupPending === 1 ? 'company has' : 'companies have'} not finished setup`, detail: null, href: '/clients?status=setup_pending', count: workspaces.setupPending });
       if (workspaces.inactive) attention.push({ key: 'inactive', level: 'info', title: `${workspaces.inactive} inactive ${workspaces.inactive === 1 ? 'company' : 'companies'} (no sign-in for ${cfg.notifications.inactiveAfterDays} days)`, detail: null, href: '/clients?status=inactive', count: workspaces.inactive });
-      if (support.unread) attention.push({ key: 'support', level: 'warning', title: `${support.unread} unread client ${support.unread === 1 ? 'conversation' : 'conversations'}`, detail: null, href: '/support', count: support.unread });
       if (support.waitingTickets) attention.push({ key: 'tickets', level: 'warning', title: `${support.waitingTickets} ${support.waitingTickets === 1 ? 'ticket waits' : 'tickets wait'} for a first answer`, detail: null, href: '/help-queries', count: support.waitingTickets });
       const issues: string[] = [];
       for (const a of sysAlerts?.items ?? []) {

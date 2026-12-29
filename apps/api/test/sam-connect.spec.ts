@@ -7,9 +7,11 @@ import { SamConnectService } from '../src/modules/sam-connect/sam-connect.servic
 import { hashPassword } from '../src/platform/auth/crypto';
 import { currentTotp } from '../src/platform/auth/mfa';
 import { OutboxService } from '../src/platform/events/outbox.service';
-import { addMember, adminPool, api, clearIntegration, createApp, createTenant, login, loginWithMfa, PASSWORD, setIntegration, type TestDb, type TestTenant } from './helpers';
+import { addMember, adminPool, api, clearIntegration, createApp, createTenant, department, login, loginWithMfa, PASSWORD, setIntegration, type TestDb, type TestTenant } from './helpers';
 
 const PARTNER_KEY = 'pk_sampcrew_test_partner_key_0123456789';
+const WEB = 'https://connect.example.com';
+const code = (u: string, k: string) => `scc1_${Buffer.from(JSON.stringify({ u, k })).toString('base64url')}`;
 
 interface Person {
   userId: string;
@@ -18,7 +20,9 @@ interface Person {
   title: string | null;
   role: string;
   status: string;
-  features?: Record<string, boolean>;
+  emailProved?: boolean;
+  dmWith?: string[];
+  phone?: string;
 }
 interface Org {
   externalOrgId: string;
@@ -28,22 +32,25 @@ interface Org {
   status: string;
   moduleKey: string;
   ownerExt: string;
+  ownerProved: boolean;
   people: Map<string, Person>;
-  features?: Record<string, boolean>;
+  plan?: { planName: string; endsAt: string | null };
 }
 
 /**
- * A stand-in for SampConnect's partner and launch API with the same rules as the real one (docs/sampcrew-partner.md in
- * the SampConnect repository): idempotent organizations and people, the module key returned once, an existing email
- * linked instead of duplicated, 100 people per call, one-use launch codes. Lets a test make it fail on purpose.
+ * A stand-in for SampConnect (master prompt v2 section 11): the partner API (me, me/origins, orgs, people, plan,
+ * sign-out) and the module launch API, with SampConnect's rules: idempotent organizations and people, the module key
+ * returned once, an existing account with a proved email linked (never a second one), an unproved one refused with
+ * "email is not verified yet", 100 people per call, one-use launch codes in the fragment with app=sampcrew.
  */
 function fakeConnect() {
   const orgs = new Map<string, Org>();
-  const calls: { method: string; url: string; count?: number; mode?: string }[] = [];
+  const calls: { method: string; url: string; count?: number; mode?: string; body?: Record<string, unknown> }[] = [];
   const signOuts: string[] = [];
-  const state = { failOrgs: false, failPeople: false, failEmail: '' };
-  /** What SampConnect answers for one person's workplace activity (by external user id). */
-  const activity = new Map<string, unknown>();
+  const origins: string[][] = [];
+  /** Accounts that already exist in SampConnect (by email), outside SampCrew: reused only for a proved email. */
+  const existing = new Map<string, string>();
+  const state = { failOrgs: false, failPeople: false, failEmail: '', noOriginsRoute: false, noPlanRoute: false, rejectMode: false, closeOrg: '' };
   const server: Server = createServer((req, res) => {
     let raw = '';
     req.on('data', (c) => (raw += c));
@@ -56,193 +63,97 @@ function fakeConnect() {
       const url = req.url ?? '';
       const body = raw ? JSON.parse(raw) : {};
       const auth = req.headers.authorization ?? '';
-      calls.push({
-        method: req.method ?? '',
-        url,
-        ...(Array.isArray(body.people) ? { count: body.people.length } : {}),
-        ...(body.mode ? { mode: body.mode } : {}),
-      });
+      calls.push({ method: req.method ?? '', url, ...(Array.isArray(body.people) ? { count: body.people.length } : {}), ...(body.mode ? { mode: body.mode } : {}), body });
       if (url === '/api/v1/integration/launch') {
         const org = [...orgs.values()].find((o) => `Bearer ${o.moduleKey}` === auth);
-        if (!org)
-          return json(401, {
-            error: { code: 'UNAUTHENTICATED', message: 'Invalid module key' },
-          });
+        if (!org) return json(401, { error: { code: 'UNAUTHENTICATED', message: 'Invalid module key' } });
+        if (state.rejectMode && body.mode) return json(400, { error: { code: 'VALIDATION_FAILED', message: 'mode: unknown field' } });
         const p = org.people.get(body.user?.externalUserId);
-        if (!p || p.status !== 'active')
-          return json(404, {
-            error: {
-              code: 'NOT_FOUND',
-              message: 'Connect user for this person not found',
-            },
-          });
-        return json(201, {
-          code: `code-${randomUUID()}`,
-          expiresAt: new Date(Date.now() + 60_000).toISOString(),
-          userId: p.userId,
-          url: `https://connect.example.com/launch#code=c-${p.userId}&u=${p.userId}${body.view === 'embed' ? '&embed=1' : ''}`,
-        });
+        if (!p || p.status !== 'active') return json(404, { error: { code: 'NOT_FOUND', message: 'Connect user for this person not found' } });
+        let c = body.conversationId as string | undefined;
+        if (body.withUser) {
+          const other = org.people.get(body.withUser.externalUserId);
+          if (!other) return json(404, { error: { code: 'NOT_FOUND', message: 'Connect user for that person not found' } });
+          c = `dm-${[p.userId, other.userId].sort().join('-')}`;
+        }
+        const hash = new URLSearchParams({ code: `c-${randomUUID()}`, u: p.userId, ...(c ? { c } : {}), ...(body.view === 'embed' ? { embed: '1' } : {}), ...(body.mode ? { mode: body.mode } : {}), app: 'sampcrew' });
+        return json(201, { code: 'x', expiresAt: new Date(Date.now() + 60_000).toISOString(), userId: p.userId, url: `${WEB}/launch#${hash.toString()}` });
       }
-      if (auth !== `Bearer ${PARTNER_KEY}`)
-        return json(401, {
-          error: {
-            code: 'UNAUTHENTICATED',
-            message: 'Invalid or revoked partner key',
-          },
-        });
-      if (url === '/api/v1/partner/me')
-        return json(200, {
-          partnerId: 'p1',
-          product: 'sampcrew',
-          name: 'SampCrew',
-          origins: ['http://localhost:3000'],
-          orgCount: orgs.size,
-          webUrl: 'https://connect.example.com',
-        });
-      const w = /^\/api\/v1\/partner\/orgs\/([^/]+)\/people\/([^/]+)\/workplace-activity(\?preview=1)?$/.exec(url);
-      if (w) {
-        const a = activity.get(decodeURIComponent(w[2]!)) as { chats?: { last: { preview: string | null } }[] } | undefined;
-        if (!a) return json(404, { error: { code: 'NOT_FOUND', message: 'Person not found' } });
-        // Like SampConnect: the text only when asked for.
-        return json(200, { ...a, chats: (a.chats ?? []).map((c) => ({ ...c, last: { ...c.last, preview: w[3] ? c.last.preview : null } })) });
+      if (auth !== `Bearer ${PARTNER_KEY}`) return json(401, { error: { code: 'UNAUTHENTICATED', message: 'Invalid or revoked partner key' } });
+      if (url === '/api/v1/partner/me') return json(200, { partnerId: 'p1', product: 'sampcrew', name: 'SampCrew', origins: origins.at(-1) ?? [], orgCount: orgs.size, webUrl: WEB });
+      if (url === '/api/v1/partner/me/origins') {
+        // An older SampConnect: Express's own 404, not SampConnect's NOT_FOUND error.
+        if (state.noOriginsRoute) {
+          res.statusCode = 404;
+          return res.end('Cannot PUT /v1/partner/me/origins');
+        }
+        origins.push(body.origins);
+        return json(200, { origins: body.origins });
       }
-      const m = /^\/api\/v1\/partner\/orgs\/([^/]+)(\/people(?:\/([^/]+)\/sign-out)?)?$/.exec(url);
-      if (!m)
-        return json(404, {
-          error: { code: 'NOT_FOUND', message: 'Not found' },
-        });
+      const m = /^\/api\/v1\/partner\/orgs\/([^/]+)(\/plan|\/people(?:\/([^/]+)\/sign-out)?)?$/.exec(url);
+      if (!m) return json(404, { error: { code: 'NOT_FOUND', message: 'Not found' } });
       const ext = decodeURIComponent(m[1]!);
       if (!m[2] && req.method === 'PUT') {
-        if (state.failOrgs)
-          return json(503, {
-            error: { code: 'UNAVAILABLE', message: 'Down for maintenance' },
-          });
+        if (state.failOrgs) return json(503, { error: { code: 'UNAVAILABLE', message: 'Down for maintenance' } });
+        if (state.closeOrg === ext) return json(409, { error: { code: 'CONFLICT', message: 'This organization was closed in SampConnect', details: { reason: 'closed_by_sampconnect' } } });
         let org = orgs.get(ext);
         const created = !org;
         if (!org) {
-          org = {
-            externalOrgId: ext,
-            tenantId: randomUUID(),
-            slug: `org-${ext.slice(0, 6)}`,
-            name: body.name,
-            status: body.status,
-            moduleKey: '',
-            ownerExt: body.owner.externalUserId,
-            people: new Map(),
-          };
-          org.people.set(body.owner.externalUserId, {
-            userId: randomUUID(),
-            email: body.owner.email,
-            name: body.owner.name,
-            title: null,
-            role: 'owner',
-            status: 'active',
-          });
+          org = { externalOrgId: ext, tenantId: randomUUID(), slug: `org-${ext.slice(0, 6)}`, name: body.name, status: body.status, moduleKey: '', ownerExt: body.owner.externalUserId, ownerProved: body.owner.emailProved, people: new Map() };
+          org.people.set(body.owner.externalUserId, { userId: randomUUID(), email: body.owner.email, name: body.owner.name, title: null, role: 'owner', status: 'active', emailProved: body.owner.emailProved });
           orgs.set(ext, org);
         }
         org.name = body.name;
         org.status = body.status;
-        if (body.features) org.features = body.features;
+        org.ownerProved = body.owner.emailProved;
         let moduleKey = null;
         if (created || body.issueModuleKey) {
           org.moduleKey = `sk_sampcrew_${randomUUID()}`;
           moduleKey = { connectApiKey: org.moduleKey, signingSecret: 'secret' };
         }
-        return json(200, {
-          externalOrgId: ext,
-          tenantId: org.tenantId,
-          slug: org.slug,
-          name: org.name,
-          status: org.status,
-          created,
-          ownerUserId: org.people.get(org.ownerExt)!.userId,
-          moduleKey,
-        });
+        return json(200, { externalOrgId: ext, tenantId: org.tenantId, slug: org.slug, name: org.name, status: org.status, created, ownerUserId: org.people.get(org.ownerExt)!.userId, moduleKey });
       }
       const org = orgs.get(ext);
-      if (!org)
-        return json(404, {
-          error: { code: 'NOT_FOUND', message: 'Organization not found' },
-        });
+      if (!org) return json(404, { error: { code: 'NOT_FOUND', message: 'Organization not found' } });
+      if (m[2] === '/plan') {
+        if (state.noPlanRoute) {
+          res.statusCode = 404;
+          return res.end('Cannot PUT');
+        }
+        org.plan = body;
+        return json(200, { ok: true });
+      }
       if (m[3]) {
         signOuts.push(decodeURIComponent(m[3]));
         return json(200, { externalUserId: m[3], ended: 1 });
       }
-      if (state.failPeople)
-        return json(500, {
-          error: { code: 'INTERNAL', message: 'Something went wrong' },
-        });
-      if (body.people.length > 100)
-        return json(400, {
-          error: { code: 'VALIDATION_FAILED', message: 'Too many people' },
-        });
-      const results = body.people.map((p: Person & { externalUserId: string; status: string }) => {
-        if (p.email === state.failEmail)
-          return {
-            externalUserId: p.externalUserId,
-            userId: null,
-            outcome: 'failed',
-            error: 'Seat limit reached',
-          };
+      if (state.failPeople) return json(500, { error: { code: 'INTERNAL', message: 'Something went wrong' } });
+      if (body.people.length > 100) return json(400, { error: { code: 'VALIDATION_FAILED', message: 'Too many people' } });
+      const results = body.people.map((p: Person & { externalUserId: string }) => {
+        if (p.email === state.failEmail) return { externalUserId: p.externalUserId, userId: null, outcome: 'failed', error: 'Seat limit reached' };
         const prev = org.people.get(p.externalUserId) ?? [...org.people.values()].find((x) => x.email === p.email);
         const want = p.status === 'active' ? 'active' : 'deactivated';
         if (!prev) {
-          if (want !== 'active')
-            return {
-              externalUserId: p.externalUserId,
-              userId: null,
-              outcome: 'unchanged',
-              error: null,
-            };
-          const n = {
-            userId: randomUUID(),
-            email: p.email,
-            name: p.name,
-            title: p.title ?? null,
-            role: p.role,
-            status: 'active',
-          };
+          if (want !== 'active') return { externalUserId: p.externalUserId, userId: null, outcome: 'unchanged', error: null };
+          const known = existing.get(p.email);
+          if (known && !p.emailProved) return { externalUserId: p.externalUserId, userId: null, outcome: 'failed', error: 'email is not verified yet' };
+          const n: Person = { userId: known ?? randomUUID(), email: p.email, name: p.name, title: p.title ?? null, role: p.role, status: 'active', emailProved: p.emailProved, dmWith: p.dmWith, phone: p.phone };
           org.people.set(p.externalUserId, n);
-          if (p.features) (n as Person).features = p.features;
-          return {
-            externalUserId: p.externalUserId,
-            userId: n.userId,
-            outcome: 'created',
-            error: null,
-          };
+          return { externalUserId: p.externalUserId, userId: n.userId, outcome: known ? 'linked' : 'created', error: null };
         }
         org.people.set(p.externalUserId, prev);
-        if (p.features) prev.features = p.features;
         const changed = prev.name !== p.name || prev.email !== p.email || prev.title !== (p.title ?? null) || (prev.role !== 'owner' && prev.role !== p.role) || prev.status !== want;
         const deactivated = prev.status === 'active' && want !== 'active' && prev.role !== 'owner';
-        Object.assign(prev, {
-          name: p.name,
-          email: p.email,
-          title: p.title ?? null,
-          ...(prev.role === 'owner' ? {} : { role: p.role, status: want }),
-        });
-        return {
-          externalUserId: p.externalUserId,
-          userId: prev.userId,
-          outcome: deactivated ? 'deactivated' : changed ? 'updated' : 'unchanged',
-          error: null,
-        };
+        Object.assign(prev, { name: p.name, email: p.email, title: p.title ?? null, emailProved: p.emailProved, dmWith: p.dmWith, phone: p.phone, ...(prev.role === 'owner' ? {} : { role: p.role, status: want }) });
+        return { externalUserId: p.externalUserId, userId: prev.userId, outcome: deactivated ? 'deactivated' : changed ? 'updated' : 'unchanged', error: null };
       });
       return json(200, { results });
     });
   });
-  return {
-    server,
-    orgs,
-    calls,
-    signOuts,
-    state,
-    activity,
-    base: () => `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
-  };
+  return { server, orgs, calls, signOuts, origins, existing, state, base: () => `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
 }
 
-describe('SampConnect in place of SampCrew Chat: provisioning, launch, read-only chat, Console monitoring', () => {
+describe('SampConnect v2: one connection code, proved emails, guests, plan, launch, Super Workspace switches', () => {
   let app: INestApplication;
   let pool: TestDb;
   let sam: SamConnectService;
@@ -252,7 +163,9 @@ describe('SampConnect in place of SampCrew Chat: provisioning, launch, read-only
   let other: TestTenant;
   const tok: Record<string, string> = {};
   type Who = { email: string; membershipId: string; userId: string };
-  const who = {} as Record<'hr' | 'staff' | 'otherStaff', Who>;
+  const who = {} as Record<'hr' | 'staff' | 'colleague' | 'otherStaff', Who>;
+  let team: string;
+  let ownerUserId: string;
   const stamp = Date.now();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const ok = (res: { status: number; body: any }, status = 200) => {
@@ -262,27 +175,22 @@ describe('SampConnect in place of SampCrew Chat: provisioning, launch, read-only
   };
   /** Runs the worker until nothing is due (as the API's timer would within seconds). */
   const drain = async () => {
-    // A pass the API started itself (after a Console action) finishes first.
     while ((sam as unknown as { running: boolean }).running) await new Promise((r) => setTimeout(r, 20));
     for (let i = 0; i < 20; i++) if (!(await sam.tick())) break;
   };
-  const dueNow = () => pool.platform((tx) => tx.collection('sam_connect_orgs').update({}, { $set: { next_attempt_at: new Date(0) } }));
+  const sync = async (tenantId: string) => {
+    await sam.markDirty(tenantId, { now: true });
+    await drain();
+  };
+  const personIn = (tenantId: string, email: string) => [...fake.orgs.get(tenantId)!.people.values()].find((p) => p.email === email);
 
-  async function platformToken(role: string) {
-    const email = `${role}.sc.${stamp}@sampledge.test`;
-    await pool.insert('platform_admins', {
-      email,
-      full_name: role,
-      password_hash: await hashPassword(PASSWORD),
-      role,
-    });
+  async function platformAdmin(role: string, name = role) {
+    const email = `${role}.sc.${stamp}.${randomUUID().slice(0, 4)}@sampledge.test`;
+    const row = await pool.insert('platform_admins', { email, full_name: name, password_hash: await hashPassword(PASSWORD), role });
     const res = await api(app).post('/platform/auth/login').send({ email, password: PASSWORD });
     const setup = await api(app, res.body.accessToken).post('/platform/auth/mfa/setup');
-    return (
-      await api(app, res.body.accessToken)
-        .post('/platform/auth/mfa/enable')
-        .send({ code: currentTotp(setup.body.secret) })
-    ).body.accessToken as string;
+    const token = (await api(app, res.body.accessToken).post('/platform/auth/mfa/enable').send({ code: currentTotp(setup.body.secret) })).body.accessToken as string;
+    return { token, id: (row as { id: string }).id, email };
   }
 
   beforeAll(async () => {
@@ -292,18 +200,29 @@ describe('SampConnect in place of SampCrew Chat: provisioning, launch, read-only
     pool = adminPool();
     sam = app.get(SamConnectService);
     outbox = app.get(OutboxService);
+    // Console admins from earlier test files would all become guests here: only this file's admin is active.
+    await pool.platform((tx) => tx.collection('platform_admins').update({}, { $set: { status: 'disabled' } }));
     t = await createTenant(pool, { plan: 'business' });
     other = await createTenant(pool, { plan: 'business' });
+    team = await department(pool, t, `Sales ${stamp}`);
     who.hr = await addMember(pool, t, { name: 'Hema HR', roles: ['hr_admin'] });
-    who.staff = await addMember(pool, t, { name: 'Esha Employee' });
+    who.staff = await addMember(pool, t, { name: 'Esha Employee', departmentId: team });
+    who.colleague = await addMember(pool, t, { name: 'Chetan Colleague', departmentId: team });
     who.otherStaff = await addMember(pool, other, { name: 'Omar Other' });
+    // Proved: the owner (invitation accepted) and HR (single sign-on). Not proved: the two employees.
+    await pool.platform((tx) => tx.collection('users').update({ email: { $in: [t.ownerEmail, other.ownerEmail, who.hr.email] } }, { $set: { email_verified_at: new Date() } }));
+    ownerUserId = (await pool.platform((tx) => tx.collection('users').findOne({ email: t.ownerEmail })))!.id as string;
     tok.owner = (await loginWithMfa(app, pool, t.ownerEmail)).accessToken;
     tok.hr = (await loginWithMfa(app, pool, who.hr.email)).accessToken;
     tok.staff = (await login(app, who.staff.email)).accessToken;
+    tok.colleague = (await login(app, who.colleague.email)).accessToken;
     tok.otherStaff = (await login(app, who.otherStaff.email)).accessToken;
-    tok.console = await platformToken('super_admin');
+    const c = await platformAdmin('super_admin', 'Ravi Console');
+    tok.console = c.token;
+    tok.consoleId = c.id;
+    tok.consoleEmail = c.email;
     // Only these two companies: the periodic comparison with every company in the test database is not run here.
-    (sam as unknown as { lastReconcile: number }).lastReconcile = Date.now();
+    (sam as unknown as { lastReconcile: number }).lastReconcile = Date.now() + 60 * 60_000;
   });
   afterAll(async () => {
     await clearIntegration(app, 'sam_connect');
@@ -312,166 +231,246 @@ describe('SampConnect in place of SampCrew Chat: provisioning, launch, read-only
     fake.server.close();
   });
 
-  describe('Console Admin sets it up', () => {
-    it('is off until the key is saved: nothing is provisioned and SampCrew Chat stays as it was', async () => {
-      expect(ok(await api(app, tok.staff).get('/sam-connect/status'))).toMatchObject({ on: false, ready: false, chatReadOnly: false });
+  describe('the Console Admin connects with one code', () => {
+    it('is OFF until connected: nothing provisioned, no frame origin, launch answers 503 SAMPCONNECT_OFF', async () => {
+      expect(ok(await api(app, tok.staff).get('/sam-connect/status'))).toMatchObject({ state: 'OFF', on: false, ready: false });
       expect(await sam.tick()).toBe(0);
       expect(fake.calls).toHaveLength(0);
-      expect(ok(await api(app).get('/public/sam-connect/origin'))).toEqual({
-        origin: null,
-      });
+      expect(ok(await api(app).get('/public/sampconnect-frame'))).toEqual({ origin: null });
+      const l = await api(app, tok.staff).post('/sam-connect/launch').send({ view: 'embed' });
+      expect(l.status).toBe(503);
+      expect(l.body.error.code).toBe('SAMPCONNECT_OFF');
     });
 
-    it('refuses a key that is not a SampCrew key, tests the real one and stores it encrypted', async () => {
-      const bad = await api(app, tok.console).put('/platform/integrations/sam_connect').send({
-        enabled: true,
-        url: fake.base(),
-        partnerKey: 'pk_sampforce_nope',
-      });
-      expect(bad.status).toBe(422);
-      const test = ok(
-        await api(app, tok.console)
-          .post('/platform/integrations/sam_connect/test')
-          .send({
-            values: {
-              enabled: true,
-              url: fake.base(),
-              partnerKey: PARTNER_KEY,
-            },
-          }),
-      );
-      expect(test.ok, test.detail).toBe(true);
-      expect(test.detail).toContain('SampConnect accepted the SampCrew key');
-      await setIntegration(app, 'sam_connect', {
-        enabled: true,
-        url: fake.base(),
-        partnerKey: PARTNER_KEY,
-      });
+    it('nobody but the Console connects: a Super Workspace gets 403 SAMPCONNECT_CONSOLE_ONLY', async () => {
+      for (const m of ['post', 'put'] as const) {
+        const r = await api(app, tok.owner)[m]('/sam-connect/connection').send({ connectionCode: code(`${fake.base()}/api`, PARTNER_KEY) });
+        expect(r.status).toBe(403);
+        expect(r.body.error.code).toBe('SAMPCONNECT_CONSOLE_ONLY');
+      }
+      expect((await api(app, tok.owner).put('/platform/sam-connect/connection').send({ connectionCode: 'x' })).status).toBe(401);
+    });
+
+    it('an incomplete code is refused with the plain message', async () => {
+      for (const bad of ['scc1_nope', code('ftp://x', PARTNER_KEY), code(`${fake.base()}/api`, 'sk_wrong_kind_of_key')]) {
+        const r = await api(app, tok.console).put('/platform/sam-connect/connection').send({ connectionCode: bad });
+        expect(r.status, JSON.stringify(r.body)).toBe(422);
+        expect(JSON.stringify(r.body)).toContain('This connection code is incomplete. Copy it again from SampConnect Console > Connected apps.');
+      }
+    });
+
+    it('a code that SampConnect refuses says to paste a new one', async () => {
+      const r = ok(await api(app, tok.console).put('/platform/sam-connect/connection').send({ connectionCode: code(`${fake.base()}/api`, 'pk_sampcrew_revoked_key_000000') }));
+      expect(r).toMatchObject({ ok: false });
+      expect(r.detail).toContain('SampConnect refused this connection code. Paste a new one from SampConnect Console > Connected apps.');
+    });
+
+    it('a valid code fills the address and the key at once, sealed, tests, and sends SampCrew\'s own web address', async () => {
+      const r = ok(await api(app, tok.console).put('/platform/sam-connect/connection').send({ connectionCode: code(`${fake.base()}/api`, PARTNER_KEY) }));
+      expect(r).toMatchObject({ ok: true, originsSent: true, origins: ['http://localhost:3000'] });
+      expect(r.detail).toBe('Connected (SampCrew). SampConnect now opens inside http://localhost:3000.');
+      expect(fake.origins.at(-1)).toEqual(['http://localhost:3000']);
       const row = await pool.platform((tx) => tx.collection('platform_integrations').findOne({ key: 'sam_connect' }));
+      expect(row).toMatchObject({ enabled: true, settings: { url: fake.base() } });
       expect(JSON.stringify(row)).not.toContain(PARTNER_KEY);
-      expect(ok(await api(app).get('/public/sam-connect/origin'))).toEqual({
-        origin: fake.base(),
-      });
+      expect(ok(await api(app).get('/public/sampconnect-frame'))).toEqual({ origin: WEB });
+      expect(ok(await api(app).get('/public/sam-connect/origin'))).toEqual({ origin: WEB });
+      const o = ok(await api(app, tok.console).get('/platform/sam-connect'));
+      expect(JSON.stringify(o)).not.toContain(PARTNER_KEY);
+    });
+
+    it('an older SampConnect without the origins route still connects and names the address to add by hand', async () => {
+      fake.state.noOriginsRoute = true;
+      const r = ok(await api(app, tok.console).post('/platform/sam-connect/test'));
+      fake.state.noOriginsRoute = false;
+      expect(r.ok).toBe(true);
+      // The address was already sent once, so SampConnect has it; a fresh SampConnect would not.
+      expect(r.detail).toMatch(/now opens inside http:\/\/localhost:3000|Add http:\/\/localhost:3000 in SampConnect Console > Connected apps > SampCrew > More/);
+      fake.origins.length = 0;
+      fake.state.noOriginsRoute = true;
+      const r2 = ok(await api(app, tok.console).post('/platform/sam-connect/test'));
+      fake.state.noOriginsRoute = false;
+      expect(r2.detail).toBe('Connected (SampCrew). Add http://localhost:3000 in SampConnect Console > Connected apps > SampCrew > More.');
+    });
+
+    it('the older address + key (Advanced) still works', async () => {
+      await setIntegration(app, 'sam_connect', { enabled: true, url: fake.base(), partnerKey: PARTNER_KEY });
+      expect(ok(await api(app, tok.console).post('/platform/sam-connect/test')).ok).toBe(true);
     });
   });
 
-  describe('automatic accounts at every level', () => {
-    it("makes each company's organization with its Super Workspace as owner, and an account for every login", async () => {
-      // A new company (tenant.created) and new logins (membership.*) mark it, as the outbox does in the running API.
+  describe('organizations and people, with proved emails', () => {
+    it("makes each company's organization, owner = Super Workspace with emailProved, module key sealed, accounts for every login", async () => {
       await sam.markDirty(t.id);
       await sam.markDirty(other.id);
       await drain();
       const org = fake.orgs.get(t.id)!;
-      expect(org).toBeTruthy();
-      expect(fake.orgs.get(other.id)).toBeTruthy();
       expect(org.people.get(org.ownerExt)!.email).toBe(t.ownerEmail);
-      const people = [...org.people.values()];
-      expect(people.find((p) => p.email === who.hr.email)).toMatchObject({
-        role: 'member',
-        title: 'HR Workspace',
-        status: 'active',
-      });
-      expect(people.find((p) => p.email === who.staff.email)).toMatchObject({
-        role: 'member',
-        title: 'Employee Workspace',
-        status: 'active',
-      });
-      // Another company's people are never in this organization.
-      expect(people.find((p) => p.email === who.otherStaff.email)).toBeUndefined();
-      // The launch key is kept encrypted.
+      expect(org.ownerProved).toBe(true);
+      expect(personIn(t.id, who.hr.email)).toMatchObject({ role: 'member', title: 'HR Workspace', status: 'active', emailProved: true });
+      expect(personIn(t.id, who.staff.email)).toMatchObject({ role: 'member', title: 'Employee Workspace', status: 'active', emailProved: false });
+      expect(personIn(t.id, who.otherStaff.email)).toBeUndefined();
       const row = await pool.platform((tx) => tx.collection('sam_connect_orgs').findOne({ tenant_id: t.id }));
-      expect(row).toMatchObject({
-        status: 'synced',
-        connect_slug: org.slug,
-        dirty_at: null,
-      });
+      expect(row).toMatchObject({ status: 'synced', connect_slug: org.slug, dirty_at: null, org_version: 2 });
       expect(String(row!.module_key_enc)).not.toContain(org.moduleKey);
-      // Nothing changed: the next comparison sends nothing.
-      const before = fake.calls.filter((c) => c.url.endsWith('/people')).length;
-      await sam.markDirty(t.id, { now: true });
+      // Unchanged: the next comparison sends neither the organization, the plan nor anyone again (asking for the
+      // module key once is not a change).
       await drain();
-      expect(fake.calls.filter((c) => c.url.endsWith('/people')).length).toBe(before);
+      const kept = await pool.platform((tx) => tx.collection('sam_connect_orgs').findOne({ tenant_id: t.id }));
+      const before = fake.calls.length;
+      await sync(t.id);
+      const again = fake.calls.slice(before).filter((c) => c.url.includes(`/orgs/${t.id}`));
+      expect(again, JSON.stringify({ sent: again.map((c) => [c.url, c.body]), hash: kept?.org_hash })).toHaveLength(0);
     });
 
-    it('bulk: 105 new logins get their accounts in calls of at most 100, each exactly once', async () => {
-      await drain(); // nothing left over from the tests above, so the calls below are only for the new logins
+    it('every organization is sent once more after this release (older version), then not again', async () => {
+      await pool.platform((tx) => tx.collection('sam_connect_orgs').updateOne({ tenant_id: t.id }, { $set: { org_version: 0 } }));
+      let start = fake.calls.length;
+      await sync(t.id);
+      expect(fake.calls.slice(start).filter((c) => c.method === 'PUT' && c.url === `/api/v1/partner/orgs/${t.id}`)).toHaveLength(1);
+      start = fake.calls.length;
+      await sync(t.id);
+      expect(fake.calls.slice(start).filter((c) => c.method === 'PUT' && c.url === `/api/v1/partner/orgs/${t.id}`)).toHaveLength(0);
+    });
+
+    it('bulk: 105 new logins in calls of at most 100, each exactly once', async () => {
+      await drain();
       const added: Who[] = [];
       for (let i = 0; i < 105; i++) added.push(await addMember(pool, t, { name: `Bulk Person ${i}` }));
-      await pool.platform((tx) =>
-        outbox.publish(tx, t.id, 'membership.created', {
-          membershipId: added[0]!.membershipId,
-        }),
-      );
+      await pool.platform((tx) => outbox.publish(tx, t.id, 'membership.created', { membershipId: added[0]!.membershipId }));
       await outbox.dispatchOnce(500);
       const start = fake.calls.length;
       await drain();
-      const peopleCalls = fake.calls.slice(start).filter((c) => c.url.endsWith(`/orgs/${t.id}/people`));
+      const peopleCalls = fake.calls.slice(start).filter((c) => c.url.endsWith(`/orgs/${t.id}/people`) && (c.body?.people as { role: string }[]).every((p) => p.role !== 'guest'));
       expect(peopleCalls.map((c) => c.count)).toEqual([100, 5]);
-      const org = fake.orgs.get(t.id)!;
-      for (const a of added) expect(new Set([...org.people.values()].filter((p) => p.email === a.email)).size).toBe(1);
-      const company = ok(await api(app, tok.owner).get('/sam-connect/company'));
-      expect(company.people).toMatchObject({
-        total: 108,
-        synced: 108,
-        failed: 0,
-        hr: 1,
-        super: 1,
-        employee: 106,
-      });
+      for (const a of added) expect([...fake.orgs.get(t.id)!.people.values()].filter((p) => p.email === a.email)).toHaveLength(1);
     });
 
-    it('an existing account with the same email in the organization is linked, never duplicated', async () => {
-      const org = fake.orgs.get(t.id)!;
-      const pre = {
-        userId: randomUUID(),
-        email: `already.${stamp}@${t.slug}.test`,
-        name: 'Already There',
-        title: null,
-        role: 'member',
-        status: 'active',
-      };
-      org.people.set(`connect-made-${stamp}`, pre);
-      const m = await addMember(pool, t, { name: 'Already There' });
-      await pool.platform((tx) => tx.collection('users').updateOne({ id: m.userId }, { $set: { email: pre.email } }));
-      await sam.markDirty(t.id, { now: true });
-      await drain();
-      // The fake keeps one record under both ids, as SampConnect keeps one user with a partner link.
-      expect(new Set([...org.people.values()].filter((p) => p.email === pre.email))).toHaveProperty('size', 1);
-      const row = await pool.platform((tx) => tx.collection('sam_connect_people').findOne({ tenant_id: t.id, membership_id: m.membershipId }));
-      expect(row).toMatchObject({
-        status: 'synced',
-        connect_user_id: pre.userId,
-      });
+    it('an existing SampConnect account is linked for a proved email; an unproved one waits with "email is not verified yet"', async () => {
+      const proved = await addMember(pool, t, { name: 'Kunal Existing' });
+      const unproved = await addMember(pool, t, { name: 'Manish Existing' });
+      fake.existing.set(proved.email, 'connect-kunal');
+      fake.existing.set(unproved.email, 'connect-manish');
+      await pool.platform((tx) => tx.collection('users').updateOne({ id: proved.userId }, { $set: { email_verified_at: new Date() } }));
+      await sync(t.id);
+      expect(await pool.platform((tx) => tx.collection('sam_connect_people').findOne({ tenant_id: t.id, membership_id: proved.membershipId }))).toMatchObject({ status: 'synced', outcome: 'linked', connect_user_id: 'connect-kunal' });
+      expect(await pool.platform((tx) => tx.collection('sam_connect_people').findOne({ tenant_id: t.id, membership_id: unproved.membershipId }))).toMatchObject({ status: 'failed', last_error: 'email is not verified yet' });
+      const people = ok(await api(app, tok.console).get(`/platform/sam-connect/companies/${t.id}/people`));
+      expect(people.find((p: { membershipId: string }) => p.membershipId === unproved.membershipId)).toMatchObject({ status: 'failed', error: 'email is not verified yet' });
+      // Once they prove it (here: a reset link), the next sync links them, never a second account.
+      await pool.platform((tx) => tx.collection('users').updateOne({ id: unproved.userId }, { $set: { email_verified_at: new Date() } }));
+      await sync(t.id);
+      expect(await pool.platform((tx) => tx.collection('sam_connect_people').findOne({ tenant_id: t.id, membership_id: unproved.membershipId }))).toMatchObject({ status: 'synced', outcome: 'linked', connect_user_id: 'connect-manish' });
+    });
+
+    it('Console admins are guests with a direct chat with the Super Workspace, not counted; a disabled admin is deactivated', async () => {
+      const guest = personIn(t.id, tok.consoleEmail!)!;
+      expect(guest).toMatchObject({ role: 'guest', title: 'SampCrew Console', name: 'Ravi Console (SampCrew Console)', status: 'active' });
+      expect(guest.dmWith).toEqual([ownerUserId]);
+      expect(fake.orgs.get(t.id)!.people.get(`operator:${tok.consoleId}`)).toBe(guest);
+      const company = ok(await api(app, tok.console).get('/platform/sam-connect')).companies.find((c: { tenantId: string }) => c.tenantId === t.id);
+      expect(company.guests).toBe(1);
+      // Guests are not people of the company: no Console email among its accounts.
+      const accounts = ok(await api(app, tok.console).get(`/platform/sam-connect/companies/${t.id}/people`));
+      expect(accounts.some((p: { email: string }) => p.email === tok.consoleEmail)).toBe(false);
+      const off = await platformAdmin('viewer', 'Off Admin');
+      await sync(t.id);
+      expect(personIn(t.id, off.email)).toMatchObject({ role: 'guest', status: 'active' });
+      await pool.platform((tx) => tx.collection('platform_admins').updateOne({ id: off.id }, { $set: { status: 'disabled' } }));
+      await sync(t.id);
+      expect(personIn(t.id, off.email)).toMatchObject({ status: 'deactivated' });
+    });
+
+    it('the plan name and end date are sent on create and when they change; an older SampConnect (404) is tolerated', async () => {
+      const plan = fake.orgs.get(t.id)!.plan!;
+      expect(plan.planName).toBeTruthy();
+      const start = fake.calls.length;
+      await sync(t.id);
+      expect(fake.calls.slice(start).filter((c) => c.url.endsWith('/plan'))).toHaveLength(0);
+      const end = new Date(Date.now() + 40 * 86_400_000);
+      await pool.platform((tx) => tx.collection('subscriptions').update({ tenant_id: t.id }, { $set: { current_period_end: end, status: 'active' } }));
+      await sync(t.id);
+      expect(fake.orgs.get(t.id)!.plan!.endsAt!.slice(0, 10)).toBe(end.toISOString().slice(0, 10));
+      fake.state.noPlanRoute = true;
+      await pool.platform((tx) => tx.collection('subscriptions').update({ tenant_id: t.id }, { $set: { current_period_end: new Date(end.getTime() + 86_400_000) } }));
+      await sync(t.id);
+      fake.state.noPlanRoute = false;
+      expect((await pool.platform((tx) => tx.collection('sam_connect_orgs').findOne({ tenant_id: t.id })))!.status).toBe('synced');
     });
   });
 
-  describe('opening SampConnect (single sign-on)', () => {
-    it('every level gets a one-use address for its own account, in the address fragment', async () => {
+  describe('opening SampConnect', () => {
+    it('READY at every level; the panel is a communication launch and the address is passed on unchanged with its origin', async () => {
       for (const k of ['owner', 'hr', 'staff']) {
-        expect(ok(await api(app, tok[k]).get('/sam-connect/status'))).toMatchObject({
-          on: true,
-          ready: true,
-          origin: fake.base(),
-          chatReadOnly: true,
-        });
+        expect(ok(await api(app, tok[k]).get('/sam-connect/status'))).toMatchObject({ state: 'READY', on: true, ready: true, origin: WEB, message: null });
+        const start = fake.calls.length;
         const l = ok(await api(app, tok[k]).post('/sam-connect/launch').send({ view: 'embed' }));
-        expect(l.url).toMatch(/^https:\/\/connect\.example\.com\/launch#code=.+&embed=1$/);
+        expect(l.origin).toBe(WEB);
+        expect(l.url).toMatch(/^https:\/\/connect\.example\.com\/launch#code=.+&embed=1&mode=communication&app=sampcrew$/);
+        expect(Object.keys(l).sort()).toEqual(['origin', 'url']);
+        expect(fake.calls.slice(start).find((c) => c.url === '/api/v1/integration/launch')?.mode).toBe('communication');
       }
-      const staffConnectId = [...fake.orgs.get(t.id)!.people.values()].find((p) => p.email === who.staff.email)!.userId;
-      expect(ok(await api(app, tok.staff).post('/sam-connect/launch').send({ view: 'tab' })).url).toContain(`u=${staffConnectId}`);
-      // Console admins have no SampConnect account through SampCrew, and cannot open anyone's.
+      // "Open full SampConnect": a tab launch without mode, on the same chat.
+      const tab = ok(await api(app, tok.staff).post('/sam-connect/launch').send({ view: 'tab', conversationId: 'conv-1' }));
+      expect(tab.url).toContain('c=conv-1');
+      expect(tab.url).not.toContain('embed=1');
+      // A Console admin has no tenant session.
       expect((await api(app, tok.console).post('/sam-connect/launch').send({})).status).toBe(401);
     });
 
-    it('someone added a moment ago gets their account the first time they open it', async () => {
-      const fresh = await addMember(pool, other, { name: 'Just Added' });
-      const token = (await login(app, fresh.email)).accessToken;
-      const l = ok(await api(app, token).post('/sam-connect/launch').send({ view: 'embed' }));
-      expect(l.url).toContain('launch#code=');
-      expect([...fake.orgs.get(other.id)!.people.values()].some((p) => p.email === fresh.email)).toBe(true);
+    it('a launch key SampConnect no longer accepts is renewed at once and the launch still works', async () => {
+      const org = fake.orgs.get(t.id)!;
+      org.moduleKey = 'sk_sampcrew_renewed_elsewhere';
+      const start = fake.calls.length;
+      const l = ok(await api(app, tok.staff).post('/sam-connect/launch').send({ view: 'embed' }));
+      expect(l.url).toContain('mode=communication');
+      const after = fake.calls.slice(start);
+      expect(after.filter((c) => c.url === '/api/v1/integration/launch')).toHaveLength(2);
+      expect(after.find((c) => c.url === `/api/v1/partner/orgs/${t.id}` && c.method === 'PUT')?.body?.issueModuleKey).toBe(true);
+      expect(org.moduleKey).not.toBe('sk_sampcrew_renewed_elsewhere');
     });
 
-    it('signing out of SampCrew signs out the SampConnect sessions it opened', async () => {
+    it('an older SampConnect that answers 400 to mode is asked once more without it', async () => {
+      fake.state.rejectMode = true;
+      const l = ok(await api(app, tok.staff).post('/sam-connect/launch').send({ view: 'embed' }));
+      fake.state.rejectMode = false;
+      expect(l.url).not.toContain('mode=');
+    });
+
+    it('a Chat button on a colleague opens our direct chat; only an active colleague of the same company, never myself', async () => {
+      const l = ok(await api(app, tok.staff).post('/sam-connect/launch').send({ view: 'embed', withUserId: who.colleague.userId }));
+      expect(l.url).toMatch(/c=dm-/);
+      for (const target of [who.otherStaff.userId, who.staff.userId, randomUUID()]) {
+        const r = await api(app, tok.staff).post('/sam-connect/launch').send({ view: 'embed', withUserId: target });
+        expect(r.status).toBe(403);
+        expect(r.body.error.code).toBe('SAMPCONNECT_PERSON_UNAVAILABLE');
+      }
+      expect((await api(app, tok.staff).post('/sam-connect/launch').send({ view: 'embed', withUserId: who.colleague.userId, conversationId: 'x' })).status).toBe(422);
+    });
+
+    it('someone added a moment ago gets their account on the first click, before the worker ran', async () => {
+      const fresh = await addMember(pool, other, { name: 'Just Added' });
+      const token = (await login(app, fresh.email)).accessToken;
+      expect(ok(await api(app, token).get('/sam-connect/status')).state).toBe('PENDING');
+      const l = ok(await api(app, token).post('/sam-connect/launch').send({ view: 'embed' }));
+      expect(l.url).toContain('launch#code=');
+      expect(personIn(other.id, fresh.email)).toBeTruthy();
+    });
+
+    it('a failed account says why (503 SAMPCONNECT_ACCOUNT_FAILED, status FAILED)', async () => {
+      const blocked = await addMember(pool, other, { name: 'Blocked Person' });
+      const email = (await pool.platform((tx) => tx.collection('users').findOne({ id: blocked.userId })))!.email as string;
+      fake.state.failEmail = email;
+      const token = (await login(app, email)).accessToken;
+      const r = await api(app, token).post('/sam-connect/launch').send({ view: 'embed' });
+      expect(r.status).toBe(503);
+      expect(r.body.error).toMatchObject({ code: 'SAMPCONNECT_ACCOUNT_FAILED' });
+      expect(r.body.error.message).toContain('Seat limit reached');
+      expect(ok(await api(app, token).get('/sam-connect/status'))).toMatchObject({ state: 'FAILED' });
+      fake.state.failEmail = '';
+    });
+
+    it('signing out of SampCrew ends the SampConnect sessions it opened', async () => {
       const s = await login(app, who.staff.email);
       ok(await api(app, s.accessToken).post('/auth/logout').send({ refreshToken: s.refreshToken }), 204);
       await outbox.dispatchOnce(100);
@@ -479,247 +478,119 @@ describe('SampConnect in place of SampCrew Chat: provisioning, launch, read-only
     });
   });
 
-  describe('SampCrew Chat is gone', () => {
-    it('chat routes no longer exist, whatever the SampConnect state, and old chat records are left untouched', async () => {
-      await pool.insert('chat_conversations', { tenant_id: t.id, kind: 'group', title: 'Old group', created_by_membership_id: who.staff.membershipId });
-      expect((await api(app, tok.staff).post('/communication/conversations').send({ kind: 'direct', membershipId: who.hr.membershipId })).status).toBe(404);
-      expect((await api(app, tok.hr).get('/communication/conversations')).status).toBe(404);
-      expect(await pool.count('chat_conversations', { tenant_id: t.id })).toBe(1);
+  describe('Super Workspace: off or on per person or team, nothing else', () => {
+    it('lists people and teams; HR and Employee Workspace cannot', async () => {
+      const a = ok(await api(app, tok.owner).get('/sam-connect/access'));
+      expect(a.teams.find((x: { id: string }) => x.id === team)).toMatchObject({ people: 2, off: 0 });
+      expect(JSON.stringify(a)).not.toMatch(/pk_|sk_|partnerKey|connectionCode/);
+      expect((await api(app, tok.staff).get('/sam-connect/access')).status).toBe(403);
+    });
+
+    it('a person switched off is deactivated and gets OFF / 403 SAMPCONNECT_OFF_FOR_YOU; a colleague cannot open a chat with them', async () => {
+      ok(await api(app, tok.owner).put('/sam-connect/access').send({ membershipIds: [who.colleague.membershipId], off: true }));
+      await drain();
+      expect(personIn(t.id, who.colleague.email)!.status).toBe('deactivated');
+      expect(ok(await api(app, tok.colleague).get('/sam-connect/status'))).toMatchObject({ state: 'OFF', message: 'Your Super Workspace has turned SampConnect off for you.' });
+      const r = await api(app, tok.colleague).post('/sam-connect/launch').send({ view: 'embed' });
+      expect(r.status).toBe(403);
+      expect(r.body.error.code).toBe('SAMPCONNECT_OFF_FOR_YOU');
+      expect((await api(app, tok.staff).post('/sam-connect/launch').send({ withUserId: who.colleague.userId })).body.error.code).toBe('SAMPCONNECT_PERSON_UNAVAILABLE');
+    });
+
+    it('a whole team on again', async () => {
+      const a = ok(await api(app, tok.owner).put('/sam-connect/access').send({ departmentIds: [team], off: false }));
+      expect(a.teams.find((x: { id: string }) => x.id === team)).toMatchObject({ off: 0 });
+      await drain();
+      expect(personIn(t.id, who.colleague.email)!.status).toBe('active');
     });
   });
 
   describe('keeping accounts in step', () => {
-    it('a suspended login is deactivated in SampConnect (never deleted) and can no longer open it', async () => {
+    it('a suspended login is deactivated (never deleted), and active again when back', async () => {
       await pool.platform((tx) => tx.collection('memberships').updateOne({ id: who.staff.membershipId }, { $set: { status: 'suspended' } }));
-      await sam.markDirty(t.id, { now: true });
-      await drain();
-      const p = [...fake.orgs.get(t.id)!.people.values()].find((x) => x.email === who.staff.email)!;
-      expect(p.status).toBe('deactivated');
-      const row = await pool.platform((tx) => tx.collection('sam_connect_people').findOne({ tenant_id: t.id, membership_id: who.staff.membershipId }));
-      expect(row).toMatchObject({ status: 'deactivated' });
+      await sync(t.id);
+      expect(personIn(t.id, who.staff.email)!.status).toBe('deactivated');
       await pool.platform((tx) => tx.collection('memberships').updateOne({ id: who.staff.membershipId }, { $set: { status: 'active' } }));
-      await sam.markDirty(t.id, { now: true });
-      await drain();
-      expect(p.status).toBe('active');
+      await sync(t.id);
+      expect(personIn(t.id, who.staff.email)!.status).toBe('active');
     });
 
-    it('a renamed login and a new level are sent; the HR login becomes Super Workspace and administers the organization', async () => {
-      await pool.platform((tx) => tx.collection('users').updateOne({ id: who.hr.userId }, { $set: { full_name: 'Hema Renamed' } }));
-      const superRole = await pool.platform((tx) => tx.collection('roles').findOne({ tenant_id: t.id, key: 'super_workspace' }));
-      await pool.platform((tx) =>
-        tx.collection('role_assignments').insert({
-          tenant_id: t.id,
-          membership_id: who.hr.membershipId,
-          role_id: superRole!.id,
-          constraints: {},
-        }),
-      );
-      await pool.platform((tx) =>
-        outbox.publish(tx, t.id, 'membership.roles_changed', {
-          membershipId: who.hr.membershipId,
-        }),
-      );
-      await outbox.dispatchOnce(100);
-      await drain();
-      expect([...fake.orgs.get(t.id)!.people.values()].find((x) => x.email === who.hr.email)).toMatchObject({
-        name: 'Hema Renamed',
-        role: 'admin',
-        title: 'Super Workspace',
-      });
-    });
-
-    it('a failure is kept, retried with back-off, and a failed person does not stop the others', async () => {
+    it('a failure backs off 1, 2, 4 ... minutes; a new connection retries at once; a closed organization stops retrying', async () => {
       fake.state.failOrgs = true;
-      await sam.markDirty(other.id, { now: true });
+      await pool.platform((tx) => tx.collection('sam_connect_orgs').updateOne({ tenant_id: other.id }, { $set: { org_version: 0, attempts: 0 } }));
       expect(await sam.syncNow(other.id)).toBe('failed');
       let row = await pool.platform((tx) => tx.collection('sam_connect_orgs').findOne({ tenant_id: other.id }));
       expect(row!.attempts).toBe(1);
-      expect(row!.last_error).toContain('Down for maintenance');
-      expect(new Date(row!.next_attempt_at).getTime()).toBeGreaterThan(Date.now() + 10_000);
-      fake.state.failOrgs = false;
-      const blocked = await addMember(pool, other, { name: 'Blocked Person' });
-      const fine = await addMember(pool, other, { name: 'Fine Person' });
-      const email = (await pool.platform((tx) => tx.collection('users').findOne({ id: blocked.userId })))!.email as string;
-      fake.state.failEmail = email;
-      expect(await sam.syncNow(other.id)).toBe('attention');
-      expect([...fake.orgs.get(other.id)!.people.values()].some((p) => p.email === fine.email)).toBe(true);
-      const people = ok(await api(app, tok.console).get(`/platform/sam-connect/companies/${other.id}/people`));
-      expect(people.find((p: { membershipId: string }) => p.membershipId === blocked.membershipId)).toMatchObject({ status: 'failed', error: 'Seat limit reached' });
-      fake.state.failEmail = '';
-      expect(ok(await api(app, tok.console).post(`/platform/sam-connect/companies/${other.id}/sync`)).syncStatus).toBe('synced');
+      const wait1 = new Date(row!.next_attempt_at).getTime() - Date.now();
+      expect(wait1).toBeGreaterThan(50_000);
+      expect(wait1).toBeLessThanOrEqual(60_000);
+      expect(await sam.syncNow(other.id)).toBe('failed');
       row = await pool.platform((tx) => tx.collection('sam_connect_orgs').findOne({ tenant_id: other.id }));
-      expect(row).toMatchObject({
-        status: 'synced',
-        attempts: 0,
-        last_error: null,
-      });
-    });
-  });
-
-  describe('Console Admin monitoring', () => {
-    it('shows health, totals per level, companies and history, never any message', async () => {
-      const o = ok(await api(app, tok.console).get('/platform/sam-connect'));
-      expect(o).toMatchObject({
-        configured: true,
-        enabled: true,
-        health: { ok: true },
-      });
-      expect(o.totals.connected).toBeGreaterThanOrEqual(2);
-      expect(o.totals.hr + o.totals.super + o.totals.employee).toBeGreaterThan(100);
-      expect(o.companies.find((c: { tenantId: string }) => c.tenantId === t.id)).toMatchObject({ syncStatus: 'synced' });
-      expect(o.events.some((e: { kind: string; ok: boolean }) => e.kind === 'sync' && !e.ok)).toBe(true);
-      expect(JSON.stringify(o)).not.toContain('Before the move');
-      const failed = ok(await api(app, tok.console).get('/platform/sam-connect/events?failedOnly=true'));
-      expect(failed.every((e: { ok: boolean }) => !e.ok)).toBe(true);
+      expect(new Date(row!.next_attempt_at).getTime() - Date.now()).toBeGreaterThan(110_000);
+      // A new connection code: the failed company tries again at once.
+      await sam.markAll({ retryFailed: true });
+      row = await pool.platform((tx) => tx.collection('sam_connect_orgs').findOne({ tenant_id: other.id }));
+      expect(new Date(row!.next_attempt_at).getTime()).toBeLessThanOrEqual(Date.now());
+      expect(row!.attempts).toBe(0);
+      fake.state.failOrgs = false;
+      fake.state.closeOrg = other.id;
+      expect(await sam.syncNow(other.id)).toBe('failed');
+      row = await pool.platform((tx) => tx.collection('sam_connect_orgs').findOne({ tenant_id: other.id }));
+      expect(row!.last_error).toContain('Closed in SampConnect');
+      expect(new Date(row!.next_attempt_at).getTime()).toBeGreaterThan(Date.now() + 30 * 86_400_000);
+      await sam.markAll({ retryFailed: true });
+      row = await pool.platform((tx) => tx.collection('sam_connect_orgs').findOne({ tenant_id: other.id }));
+      expect(new Date(row!.next_attempt_at).getTime()).toBeGreaterThan(Date.now() + 30 * 86_400_000);
+      fake.state.closeOrg = '';
+      expect(ok(await api(app, tok.console).post(`/platform/sam-connect/companies/${other.id}/sync`)).syncStatus).toBe('synced');
     });
 
-    it('only Console admins see it; companies see only their own accounts', async () => {
-      expect((await api(app, tok.owner).get('/platform/sam-connect')).status).toBe(401);
-      const staff = (await login(app, who.staff.email)).accessToken;
-      expect((await api(app, staff).get('/sam-connect/company')).status).toBe(403);
-      const mine = ok(await api(app, tok.owner).get('/sam-connect/company/people'));
-      expect(mine.some((p: { email: string }) => p.email === who.otherStaff.email)).toBe(false);
-    });
-
-    it('switching a company off deactivates its accounts (kept), and on again restores them', async () => {
+    it('a company not given SampConnect: accounts deactivated, launch 403 SAMPCONNECT_NOT_GIVEN; given again restores them', async () => {
       ok(await api(app, tok.console).put(`/platform/sam-connect/companies/${other.id}`).send({ disabled: true }));
       await drain();
-      const org = fake.orgs.get(other.id)!;
-      expect(org.status).toBe('suspended');
-      expect(org.people.get(who.otherStaff.userId)!.status).toBe('deactivated');
-      expect(ok(await api(app, tok.otherStaff).get('/sam-connect/status'))).toMatchObject({ on: false, chatReadOnly: false });
+      expect(fake.orgs.get(other.id)!.status).toBe('suspended');
+      expect(ok(await api(app, tok.otherStaff).get('/sam-connect/status')).state).toBe('OFF');
+      expect((await api(app, tok.otherStaff).post('/sam-connect/launch').send({})).body.error.code).toBe('SAMPCONNECT_NOT_GIVEN');
       ok(await api(app, tok.console).put(`/platform/sam-connect/companies/${other.id}`).send({ disabled: false }));
       await drain();
-      expect(org.status).toBe('active');
-      expect(org.people.get(who.otherStaff.userId)!.status).toBe('active');
+      expect(fake.orgs.get(other.id)!.status).toBe('active');
+      expect(fake.orgs.get(other.id)!.people.get(who.otherStaff.userId)!.status).toBe('active');
     });
   });
-  describe('workplace mode: one account, two views, only colleagues reach SampCrew', () => {
-    const at = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
-    const chat = (id: string, kind: 'direct' | 'group' | 'channel', ext: string, name: string, unread: number, extra: Record<string, unknown> = {}) => ({
-      conversationId: id,
-      kind,
-      name: kind === 'direct' ? null : `Chat ${id}`,
-      unread,
-      muted: false,
-      mentioned: false,
-      last: { messageId: `m-${id}`, sender: { externalUserId: ext, name }, at: at(unread), preview: `Text from ${name}` },
-      ...extra,
-    });
-    beforeAll(async () => {
-      // Hema (HR Workspace) is Esha's reporting manager in SampCrew.
-      await pool.platform(async (tx) => {
-        const boss = await tx.collection('employees').insert({ tenant_id: t.id, employee_code: `SC-B-${stamp}`, first_name: 'Hema', date_of_joining: new Date(), membership_id: who.hr.membershipId });
-        await tx.collection('employees').insert({
-          tenant_id: t.id,
-          employee_code: `SC-E-${stamp}`,
-          first_name: 'Esha',
-          date_of_joining: new Date(),
-          membership_id: who.staff.membershipId,
-          current_manager_employee_id: boss.id,
-        });
-      });
-      const ownerUserId = (await pool.platform((tx) => tx.collection('memberships').findOne({ id: t.ownerMembershipId }))) as { user_id: string } | undefined;
-      fake.activity.set(who.staff.userId, {
-        generatedAt: new Date().toISOString(),
-        unread: 99,
-        chats: [
-          chat('c-manager', 'direct', who.hr.userId, 'Hema HR', 2),
-          chat('c-super', 'group', ownerUserId?.user_id ?? 'owner', 'Owner', 1),
-          // Someone SampCrew does not know as an active login of this company: dropped, whatever SampConnect says.
-          chat('c-other', 'direct', who.otherStaff.userId, 'Omar Other', 5),
-          chat('c-ghost', 'direct', randomUUID(), 'Ghost', 7),
-          chat('c-muted', 'direct', who.hr.userId, 'Hema HR', 3, { muted: true }),
-        ],
-        calls: [{ callId: 'call-1', conversationId: 'c-manager', media: 'video', caller: { externalUserId: who.hr.userId, name: 'Hema HR' }, startedAt: at(0), group: false }],
-        meetings: [
-          {
-            meetingId: 'mt-1',
-            title: 'Quarterly review',
-            startsAt: at(-60),
-            endsAt: at(-90),
-            organizer: { externalUserId: who.hr.userId, name: 'Hema HR' },
-            response: 'pending',
-            status: 'scheduled',
-            changedAt: at(1),
-          },
-        ],
-      });
+
+  describe('the Console sees counts and errors, never messages', () => {
+    it('overview: health, totals, companies, history; only Console admins', async () => {
+      const o = ok(await api(app, tok.console).get('/platform/sam-connect'));
+      expect(o).toMatchObject({ configured: true, enabled: true, health: { ok: true } });
+      expect(o.companies.find((c: { tenantId: string }) => c.tenantId === t.id)).toMatchObject({ syncStatus: 'synced' });
+      expect(o.events.some((e: { kind: string }) => e.kind === 'plan')).toBe(true);
+      expect((await api(app, tok.owner).get('/platform/sam-connect')).status).toBe(401);
     });
 
-    it('the SampConnect button opens the workplace view; "Open full SampConnect" opens the whole app', async () => {
-      const before = fake.calls.length;
-      ok(await api(app, tok.staff).post('/sam-connect/launch').send({ view: 'embed' }));
-      ok(await api(app, tok.staff).post('/sam-connect/launch').send({ view: 'tab' }));
-      expect(fake.calls.slice(before).map((c) => c.mode)).toEqual(['workplace', 'full']);
-      expect(ok(await api(app, tok.staff).get('/sam-connect/status'))).toMatchObject({ fullApp: true });
+    it('Chat opens SampConnect as the Console admin (a guest) on the direct chat with the Super Workspace, audited', async () => {
+      const l = ok(await api(app, tok.console).post(`/platform/sam-connect/companies/${t.id}/chat`));
+      expect(l.origin).toBe(WEB);
+      expect(l.url).toMatch(/c=dm-/);
+      const audit = await pool.platform((tx) => tx.collection('audit_events').findOne({ action: 'platform.sam_connect_chat_opened', resource_id: t.id }));
+      expect(audit).toBeTruthy();
     });
 
-    it('shows only colleagues, checked against SampCrew: manager, Super Workspace; never another company or an unknown sender', async () => {
-      const a = ok(await api(app, tok.staff).get('/sam-connect/activity'));
-      expect(a.on).toBe(true);
-      expect(a.chats.map((c: { conversationId: string; sender: { relation: string } }) => [c.conversationId, c.sender.relation])).toEqual([
-        ['c-manager', 'manager'],
-        ['c-super', 'super'],
-      ]);
-      expect(a.unread).toBe(3);
-      expect(a.chats[0].preview).toBe('Text from Hema HR');
-      expect(a.calls).toEqual([expect.objectContaining({ callId: 'call-1', media: 'video', caller: { name: 'Hema HR', relation: 'manager' } })]);
-      expect(a.meetings).toHaveLength(1);
-      expect(JSON.stringify(a)).not.toContain('Omar');
-      expect(JSON.stringify(a)).not.toContain('Ghost');
-      // Console Admin has no way in.
-      expect((await api(app, tok.console).get('/sam-connect/activity')).status).toBe(401);
+    it('the global switch turns SampConnect off for everyone (connection kept) and on again', async () => {
+      ok(await api(app, tok.console).put('/platform/sam-connect/switch').send({ enabled: false }));
+      expect(ok(await api(app, tok.staff).get('/sam-connect/status')).state).toBe('OFF');
+      ok(await api(app, tok.console).put('/platform/sam-connect/switch').send({ enabled: true }));
+      expect(ok(await api(app, tok.staff).get('/sam-connect/status')).state).toBe('READY');
     });
+  });
 
-    it('my choices narrow it: no group notices and no previews, but my manager still gets through', async () => {
-      const v = ok(await api(app, tok.staff).put('/sam-connect/my-notices').send({ prefs: { group: false, direct: false, super: false, preview: false } }));
-      expect(v.effective).toMatchObject({ group: false, direct: false, manager: true, preview: false });
-      const a = ok(await api(app, tok.staff).get('/sam-connect/activity'));
-      expect(a.chats.map((c: { conversationId: string }) => c.conversationId)).toEqual(['c-manager']);
-      expect(a.chats[0].preview).toBeNull();
-      expect(fake.calls.at(-1)!.url).not.toContain('preview=1');
-      ok(await api(app, tok.staff).put('/sam-connect/my-notices').send({ prefs: { group: true, direct: true, super: true, preview: true } }));
-    });
-
-    it('the Super Workspace sets rules and what each level may use; SampConnect gets the switches', async () => {
-      const s = ok(await api(app, tok.owner).get('/sam-connect/company/settings'));
-      expect(s.allowed).toEqual({ chat: true, voiceCalls: true, videoCalls: true, meetings: true, fullApp: true });
-      expect((await api(app, tok.staff).get('/sam-connect/company/settings')).status).toBe(403);
-      ok(
-        await api(app, tok.owner)
-          .put('/sam-connect/company/settings')
-          .send({
-            company: { chat: true, voiceCalls: true, videoCalls: false, meetings: true, fullApp: true },
-            levels: { hr: s.company, employee: { ...s.company, fullApp: false } },
-            notify: { ...s.notify, preview: 'off', meetings: 'always' },
-          }),
-      );
-      await drain();
-      const org = fake.orgs.get(t.id)!;
-      expect(org.features).toMatchObject({ videoCalls: false, fullApp: true });
-      const esha = [...org.people.values()].find((p) => p.email === who.staff.email)!;
-      expect(esha.features).toMatchObject({ videoCalls: false, fullApp: false });
-      const hema = [...org.people.values()].find((p) => p.email === who.hr.email)!;
-      expect(hema.features).toMatchObject({ videoCalls: false, fullApp: true });
-      expect(ok(await api(app, tok.staff).get('/sam-connect/status'))).toMatchObject({ fullApp: false });
-      expect((await api(app, tok.staff).post('/sam-connect/launch').send({ view: 'tab' })).status).toBe(403);
-      ok(await api(app, tok.staff).post('/sam-connect/launch').send({ view: 'embed' }));
-      const a = ok(await api(app, tok.staff).get('/sam-connect/activity'));
-      expect(a.calls).toEqual([]);
-      expect(a.chats[0].preview).toBeNull();
-      // A rule set to "always" cannot be turned off by the person.
-      const mine = ok(await api(app, tok.staff).put('/sam-connect/my-notices').send({ prefs: { meetings: false } }));
-      expect(mine.effective.meetings).toBe(true);
-    });
-
-    it('Console decides what a company may use; the Super Workspace cannot go beyond it', async () => {
-      const c = ok(await api(app, tok.console).put(`/platform/sam-connect/companies/${t.id}`).send({ allowed: { chat: true, voiceCalls: true, videoCalls: true, meetings: false, fullApp: true } }));
-      expect(c.allowed.meetings).toBe(false);
-      await drain();
-      expect(fake.orgs.get(t.id)!.features).toMatchObject({ meetings: false });
-      expect(ok(await api(app, tok.staff).get('/sam-connect/activity')).meetings).toEqual([]);
-      expect(ok(await api(app, tok.owner).get('/sam-connect/company/settings')).allowed.meetings).toBe(false);
+  describe('SampCrew has no chat of its own', () => {
+    it('old chat and SampCrew Support routes are gone; their stored records are left untouched', async () => {
+      await pool.insert('chat_conversations', { tenant_id: t.id, kind: 'group', title: 'Old group', created_by_membership_id: who.staff.membershipId });
+      expect((await api(app, tok.staff).get('/communication/conversations')).status).toBe(404);
+      expect((await api(app, tok.owner).get('/support/conversations')).status).toBe(404);
+      expect((await api(app, tok.owner).post('/support/conversations').send({ subject: 'Hi', body: 'Hello' })).status).toBe(404);
+      expect((await api(app, tok.console).get('/platform/support/conversations')).status).toBe(404);
+      expect(await pool.count('chat_conversations', { tenant_id: t.id })).toBe(1);
     });
   });
 });

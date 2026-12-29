@@ -142,18 +142,6 @@ export const CONSOLE_HELP: HelpContent = {
       how: 'Search for a customer and open their workspace, or create a new workspace for a customer.',
       where: 'For Sampledge account managers and support. Opening a workspace shows account details only.',
     },
-    '/support': {
-      title: 'Support inbox',
-      what: 'Private conversations from each Super Workspace (Contact SampCrew Support). Only the Console Admin team and that company\'s Super Workspace can read them.',
-      how: 'Search by workspace, subject or message text, and filter by Unread, Waiting for reply, Replied or Resolved. Open one to reply.',
-      where: 'For Console Admins with support access (Super admin and Support roles). New messages arrive live and show in the menu badge.',
-    },
-    '/support/[id]': {
-      title: 'Support conversation',
-      what: 'One Super Workspace\'s conversation with the Console Admin team. Every message shows who sent it, their level and workspace.',
-      how: 'Reply as the team (your name is recorded), mark it unread for the team, or resolve it. A new message from the workspace reopens it.',
-      where: 'Your replies show Sent, Delivered and Read. The Super Workspace is notified of each reply.',
-    },
     '/tenants/[id]': {
       title: 'Workspace',
       what: 'One customer’s account: subscription, roles in use, support access and subscription history.',
@@ -259,7 +247,7 @@ export const CONSOLE_HELP: HelpContent = {
     '/sam-connect': {
       title: 'SampConnect',
       what: 'SampConnect is SampCrew\'s only communication. SampCrew makes each company\'s SampConnect organization and every Super, HR and Employee Workspace account. Here: whether it answers, progress, failures and history.',
-      how: 'Set it up in Platform services > SampConnect. Sync now retries a company, Switch off deactivates its accounts (never deletes them), People lists accounts. Conversations are never shown.',
+      how: 'Paste one connection code under Connection. Chat opens your chat with a company\'s Super Workspace. Sync now retries a company; Switch off deactivates its accounts (never deletes them). Conversations are never shown.',
       where: 'For Console admins; changing anything needs the integrations permission.',
     },
     '/integration-catalogue': {
@@ -301,6 +289,7 @@ export const CONSOLE_HELP: HelpContent = {
   },
 
   sections: {
+    Connection: { what: 'How SampCrew reaches SampConnect: one connection code from SampConnect Console > Connected apps > SampCrew > Connect. The key inside it is sealed and never shown again.', how: 'Paste the code and press Connect. Test connection checks it again; Paste a new connection code replaces it; the switch turns SampConnect off or on for every company (the connection stays saved).' },
     'Companies in SampConnect': { what: 'Each company\'s SampConnect organization and how many of its logins have an account, by level, with the last error.', how: 'Sync now tries again at once; a failed company is also retried on its own with growing gaps.' },
     'Email Studio for every company': { what: 'The switch for every company, the daily email limit, and whether companies may use their own branding and HTML.' },
     'What the Super Workspace may hand down': { what: 'The most a Super Workspace can give its HR and Employee Workspaces in Email Studio. It chooses within this.' },

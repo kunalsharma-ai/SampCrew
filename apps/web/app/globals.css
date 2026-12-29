@@ -346,31 +346,74 @@
   .ln-confetti { display: none; }
 }
 
-/* SampConnect launcher (23 December 2026): the floating button at the bottom right of every page. A slowly turning
-   colour ring, a soft breathing halo and a gentle bob, all transforms and opacity; still under prefers-reduced-motion.
-   Space is kept for it, so nothing at the bottom of a page (sticky save bars, the last card) sits under it. */
-.sc-fab { --sc-a: #7c3aed; --sc-b: #ec4899; --sc-c: #06b6d4; }
-.sc-fab-orb { background: linear-gradient(135deg, var(--sc-a), var(--sc-b) 55%, #f97316); animation: sc-bob 3.2s ease-in-out infinite; }
-.sc-fab-ring { background: conic-gradient(from 0deg, var(--sc-a), var(--sc-b), #f97316, var(--sc-c), var(--sc-a)); animation: sc-spin 4s linear infinite; }
-.sc-fab-halo { background: radial-gradient(closest-side, color-mix(in srgb, var(--sc-b) 55%, transparent), transparent); animation: sc-breathe 2.6s ease-in-out infinite; }
-.sc-fab-shine::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.45) 50%, transparent 70%); transform: translateX(-130%); animation: sc-shine 5s ease-in-out infinite 1.2s; }
-.sc-fab-ringing .sc-fab-orb { background: linear-gradient(135deg, #16a34a, #22c55e); animation: sc-shake 1s ease-in-out infinite; }
-.sc-fab-ringing .sc-fab-halo { background: radial-gradient(closest-side, rgb(34 197 94 / 0.6), transparent); animation-duration: 1s; }
-@keyframes sc-spin { to { transform: rotate(360deg); } }
-@keyframes sc-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
-@keyframes sc-breathe { 0%, 100% { transform: scale(0.85); opacity: 0.55; } 50% { transform: scale(1.25); opacity: 0.95; } }
-@keyframes sc-shine { 0%, 60% { transform: translateX(-130%); } 100% { transform: translateX(130%); } }
-@keyframes sc-shake { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(-12deg); } 30% { transform: rotate(10deg); } 45% { transform: rotate(-8deg); } 60% { transform: rotate(6deg); } }
-/* SampConnect workplace notices above the launcher: slide in, and a call's icon pulses while it rings. */
-.sc-notice { animation: sc-notice-in 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
-.sc-notice-ring { animation: sc-notice-pulse 1.2s ease-out infinite; }
-@keyframes sc-notice-in { from { opacity: 0; transform: translateY(12px) scale(0.96); } to { opacity: 1; transform: none; } }
-@keyframes sc-notice-pulse { 0% { box-shadow: 0 0 0 0 rgb(34 197 94 / 0.55); } 100% { box-shadow: 0 0 0 12px rgb(34 197 94 / 0); } }
-@media (prefers-reduced-motion: reduce) { .sc-notice, .sc-notice-ring { animation: none; } }
-@media (prefers-reduced-motion: reduce) { .sc-fab-orb, .sc-fab-ring, .sc-fab-halo, .sc-fab-shine::after { animation: none !important; } }
-/* Room for the launcher: below the last thing on the page, and beside sticky bars at the bottom of a page. */
-.sc-room .crew-main { padding-bottom: 6.5rem; }
-.sc-room .crew-main .sticky[class*='bottom-'] { margin-right: 4.75rem; }
-@media (min-width: 768px) { .sc-room .crew-main .sticky[class*='bottom-'] { margin-right: 13.5rem; } }
-/* The "still there?" notice takes the bottom of the screen for a moment: the launcher steps aside. */
-body:has([data-testid='idle-warning']) .sc-fab { opacity: 0; pointer-events: none; }
+/* SampConnect launcher, panel and cards (master prompt v2 section 7, 28 December 2026). Values from SampForce; logical
+   properties so right-to-left pages mirror. Motion only in short bursts (pop-in, ripples and sweep on load, a ripple
+   and a wave when the unread count goes up, a lift on hover), never a loop; none at all under reduced motion or
+   SampCrew's Focus motion setting. Only transform and opacity animate. */
+.scl-wrap { position: fixed; z-index: 45; inset-block-end: calc(72px + env(safe-area-inset-bottom)); inset-inline-end: 16px; animation: scl-pop 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+.scl { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 56px; width: 56px; border-radius: 9999px; color: #fff; isolation: isolate;
+  background: linear-gradient(135deg, var(--accent) 0%, hsl(262 83% 58%) 55%, var(--danger) 100%);
+  box-shadow: 0 10px 28px -8px hsl(262 83% 45% / 0.55), 0 2px 6px rgb(0 0 0 / 0.18); outline: none; transition: transform 0.25s ease; }
+.scl:focus-visible { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 45%, transparent), 0 10px 28px -8px hsl(262 83% 45% / 0.55); }
+.scl:hover { transform: translateY(-3px) scale(1.03); }
+.scl:hover .scl-icon { animation: scl-wave 0.8s ease-in-out 1; }
+.scl-icon { display: inline-flex; transform-origin: 50% 70%; animation: scl-wave 0.8s ease-in-out 1; }
+.scl-label { display: none; font-size: 14px; font-weight: 600; white-space: nowrap; line-height: 1; }
+.scl-sheen { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
+.scl-sheen::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.5) 50%, transparent 70%); transform: translateX(-130%); opacity: 0; animation: scl-sweep 1.1s ease-in-out 0.5s 2; }
+.scl-ripple { position: absolute; inset: 0; border-radius: inherit; z-index: -1; background: color-mix(in srgb, var(--accent) 55%, hsl(262 83% 58%)); opacity: 0; pointer-events: none; animation: scl-ripple 1.4s ease-out 2; }
+.scl-ripple-2 { animation-delay: 0.45s; }
+.scl-badge { position: absolute; top: -4px; inset-inline-end: -4px; display: inline-flex; align-items: center; justify-content: center; height: 24px; min-width: 24px; padding: 0 6px; border-radius: 9999px;
+  background: var(--danger); color: #fff; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px var(--bg); animation: scl-badge 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.4) both; }
+@media (min-width: 1024px) {
+  .scl-wrap { inset-block-end: 24px; inset-inline-end: 24px; }
+  .scl { width: auto; padding-inline: 16px 20px; }
+  .scl-label { display: inline; }
+}
+/* On phones the open panel has its own Close: the launcher steps aside. */
+@media (max-width: 639px) { .scl-wrap-open { visibility: hidden; } }
+body:has([data-testid='idle-warning']) .scl-wrap { visibility: hidden; }
+@keyframes scl-pop { from { opacity: 0; transform: translateY(18px) scale(0.6); } to { opacity: 1; transform: none; } }
+@keyframes scl-ripple { from { opacity: 0.45; transform: scale(1); } to { opacity: 0; transform: scale(1.7); } }
+@keyframes scl-sweep { 0% { opacity: 1; transform: translateX(-130%); } 100% { opacity: 1; transform: translateX(130%); } }
+@keyframes scl-wave { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-14deg); } 45% { transform: rotate(12deg); } 70% { transform: rotate(-8deg); } 85% { transform: rotate(5deg); } }
+@keyframes scl-badge { from { transform: scale(0.4); } to { transform: none; } }
+
+/* The panel: phones get the screen between the top bar and the bottom; it opens just above the launcher elsewhere. */
+.scp { position: fixed; z-index: 40; display: flex; flex-direction: column; overflow: hidden; background: var(--bg); border: 1px solid var(--border); box-shadow: 0 24px 60px -12px rgb(0 0 0 / 0.35);
+  inset-inline: 0; inset-block-start: 56px; inset-block-end: calc(56px + env(safe-area-inset-bottom)); width: 100%;
+  visibility: hidden; pointer-events: none; opacity: 0; transform: translateY(8px); transition: opacity 0.18s ease, transform 0.18s ease, visibility 0s linear 0.18s; }
+.scp-open { visibility: visible; pointer-events: auto; opacity: 1; transform: none; transition: opacity 0.18s ease, transform 0.18s ease, visibility 0s; }
+@media (min-width: 640px) {
+  .scp { inset-inline-start: auto; inset-inline-end: 12px; inset-block-start: 68px; inset-block-end: 140px; width: 416px; border-radius: 16px; }
+  .scp-wide { width: calc(100vw - 24px); }
+}
+@media (min-width: 1024px) {
+  .scp { inset-inline-end: 24px; inset-block-start: 80px; inset-block-end: 96px; width: 480px; }
+  .scp-wide { width: min(1280px, calc(100vw - 48px)); }
+}
+
+/* Cards for a colleague's message or call while the panel is closed: above the launcher. */
+.scn-stack { position: fixed; z-index: 44; inset-inline-end: 16px; inset-block-end: calc(140px + env(safe-area-inset-bottom)); display: grid; gap: 8px; width: min(360px, calc(100vw - 32px)); }
+@media (min-width: 1024px) { .scn-stack { inset-inline-end: 24px; inset-block-end: 96px; } }
+.scn-card { display: flex; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); box-shadow: 0 16px 40px -12px rgb(0 0 0 / 0.3); animation: scn-in 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+@keyframes scn-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .scl-wrap, .scl-icon, .scl-sheen::after, .scl-ripple, .scl-badge, .scn-card, .scl:hover .scl-icon { animation: none !important; }
+  .scl, .scp, .scp-open { transition: none !important; }
+  .scl:hover { transform: none; }
+}
+html[data-motion='focus'] :is(.scl-wrap, .scl-icon, .scl-ripple, .scl-badge, .scn-card), html[data-motion='focus'] .scl-sheen::after { animation: none !important; }
+html[data-motion='focus'] :is(.scl, .scp, .scp-open) { transition: none !important; }
+html[data-motion='focus'] .scl:hover { transform: none; }
+
+/* Room for the launcher: the end of every page scrolls clear of it, and sticky bars keep clear beside it. */
+.sc-chat-btn { display: none; }
+.sc-room .sc-chat-btn { display: inline-flex; }
+.sc-room .crew-main { padding-bottom: 144px; }
+.sc-room .crew-main .sticky[class*='bottom-'] { margin-inline-end: 80px; }
+@media (min-width: 1024px) {
+  .sc-room .crew-main { padding-bottom: 112px; }
+  .sc-room .crew-main .sticky[class*='bottom-'] { margin-inline-end: 200px; }
+}

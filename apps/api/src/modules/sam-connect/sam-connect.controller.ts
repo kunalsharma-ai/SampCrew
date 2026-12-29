@@ -1,9 +1,10 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { samConnectCompanyInput, samConnectEventsQuery, samConnectLaunchInput, samConnectMyNoticesInput, samConnectSettingsInput } from '@crew/contracts';
+import { samConnectAccessInput, samConnectCompanyInput, samConnectConnectionInput, samConnectEventsQuery, samConnectLaunchInput, samConnectSwitchInput } from '@crew/contracts';
 import { z } from 'zod';
 import { PlatformRealm, Public, RequirePermission } from '../../platform/authz/decorators';
 import { requestContext } from '../../platform/context/request-context';
+import { Errors } from '../../platform/http/errors';
 import { UuidPipe, ZodPipe } from '../../platform/http/zod';
 import { Doc } from '../../platform/openapi/openapi';
 import { SamConnectService } from './sam-connect.service';
@@ -28,63 +29,46 @@ export class SamConnectController {
   @HttpCode(200)
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @Doc({
-    summary: 'A one-minute, one-use address that opens SampConnect signed in as me (embed: inside SampCrew; tab: its own tab)',
+    summary: 'A one-minute, one-use address that opens SampConnect signed in as me (embed: the panel inside SampCrew; tab: the whole app). Returns { url, origin }.',
     body: samConnectLaunchInput,
   })
   launch(
     @Body(new ZodPipe(samConnectLaunchInput))
     body: z.infer<typeof samConnectLaunchInput>,
   ) {
-    return this.sam.launch(body.view, body.mode ?? (body.view === 'embed' ? 'workplace' : 'full'));
+    return this.sam.launch(body);
   }
 
-  @Get('activity')
-  @Throttle({ default: { limit: 60, ttl: 60_000 } })
-  @Doc({
-    summary:
-      'My SampConnect workplace notices: unread messages, ringing calls and meetings from colleagues only (checked against SampCrew), after the company rules and my choices. Nothing is stored.',
-  })
-  activity() {
-    return this.sam.activity();
-  }
-
-  @Get('my-notices')
-  @Doc({ summary: 'Which SampConnect notices SampCrew shows me (company rules and my choices)' })
-  myNotices() {
-    return this.sam.myNotices();
-  }
-
-  @Put('my-notices')
-  @Doc({
-    summary: 'Change my SampConnect notices in SampCrew (only where the company leaves the choice to me)',
-    body: samConnectMyNoticesInput,
-  })
-  saveMyNotices(
-    @Body(new ZodPipe(samConnectMyNoticesInput))
-    body: z.infer<typeof samConnectMyNoticesInput>,
-  ) {
-    return this.sam.saveMyNotices(body.prefs);
-  }
-
-  /** Super Workspace: what the company uses in SampConnect, per level, and which notices SampCrew shows. */
-  @Get('company/settings')
+  /** Super Workspace: SampConnect off or on for a person or a team. No connection options: those are the Console's. */
+  @Get('access')
   @RequirePermission('integrations:manage')
-  @Doc({ summary: 'SampConnect workplace switches (within what Console allows) and notice rules for this company' })
-  settings() {
-    return this.sam.settings(requestContext.tenantActor().tenantId);
+  @Doc({ summary: 'Every login of this company, its team, and whether SampConnect is switched off for it' })
+  access() {
+    return this.sam.access(requestContext.tenantActor().tenantId);
   }
 
-  @Put('company/settings')
+  @Put('access')
   @RequirePermission('integrations:manage')
-  @Doc({
-    summary: 'Save the SampConnect workplace switches and notice rules (anything Console does not allow stays off)',
-    body: samConnectSettingsInput,
-  })
-  saveSettings(
-    @Body(new ZodPipe(samConnectSettingsInput))
-    body: z.infer<typeof samConnectSettingsInput>,
+  @Doc({ summary: 'Switch SampConnect off or on for people or teams (accounts are deactivated, never deleted)', body: samConnectAccessInput })
+  setAccess(
+    @Body(new ZodPipe(samConnectAccessInput))
+    body: z.infer<typeof samConnectAccessInput>,
   ) {
-    return this.sam.saveSettings(requestContext.tenantActor().tenantId, body);
+    return this.sam.setAccess(requestContext.tenantActor().tenantId, body);
+  }
+
+  /** Connecting SampConnect is the Console Admin's alone (v2 rule 9): any workspace-level connect answers 403. */
+  @Post('connection')
+  @HttpCode(403)
+  @Doc({ summary: 'Refused: only the SampCrew Console connects SampConnect' })
+  connectRefused() {
+    throw Errors.forbiddenCode('SAMPCONNECT_CONSOLE_ONLY', 'Only the SampCrew Console can connect SampConnect.');
+  }
+
+  @Put('connection')
+  @Doc({ summary: 'Refused: only the SampCrew Console connects SampConnect' })
+  connectRefusedPut() {
+    throw Errors.forbiddenCode('SAMPCONNECT_CONSOLE_ONLY', 'Only the SampCrew Console can connect SampConnect.');
   }
 
   /** Super Workspace: where the company's accounts stand (Settings > Integrations > SampConnect). */
@@ -127,8 +111,21 @@ export class PublicSamConnectController {
 
   @Public()
   @Get('origin')
-  @Doc({ summary: "SampConnect's address when it is switched on, else null" })
+  @Doc({ summary: "SampConnect's web origin when it is switched on, else null (same as /public/sampconnect-frame)" })
   origin() {
+    return this.sam.publicOrigin();
+  }
+}
+
+/** SampConnect's web origin for the Web Portal's frame-src (v2 section 6.3). Fails closed: null. */
+@Controller('public')
+export class PublicSamConnectFrameController {
+  constructor(private readonly sam: SamConnectService) {}
+
+  @Public()
+  @Get('sampconnect-frame')
+  @Doc({ summary: "SampConnect's web origin (from SampConnect itself, cached up to 5 minutes), else null" })
+  frame() {
     return this.sam.publicOrigin();
   }
 }
@@ -192,6 +189,40 @@ export class PlatformSamConnectController {
   ) {
     if (body.allowed) await this.sam.consoleSetAllowed(id, body.allowed);
     return body.disabled === undefined ? this.sam.company(id) : this.sam.consoleSetDisabled(id, body.disabled);
+  }
+
+  @PlatformRealm('integrations:manage')
+  @Put('connection')
+  @Doc({
+    summary: 'Save the SampConnect connection code (scc1_..., sealed), switch SampConnect on and test it: SampCrew sends its own web address to SampConnect',
+    body: samConnectConnectionInput,
+  })
+  saveConnection(@Body(new ZodPipe(samConnectConnectionInput)) body: z.infer<typeof samConnectConnectionInput>) {
+    return this.sam.saveConnection(body.connectionCode);
+  }
+
+  @PlatformRealm('integrations:manage')
+  @Post('test')
+  @HttpCode(200)
+  @Doc({ summary: 'Test the saved SampConnect connection again (also sends SampCrew\'s web address)' })
+  test() {
+    return this.sam.testConnection();
+  }
+
+  @PlatformRealm('integrations:manage')
+  @Put('switch')
+  @Doc({ summary: 'Switch SampConnect on or off for the whole SampCrew (the connection stays saved)', body: samConnectSwitchInput })
+  setSwitch(@Body(new ZodPipe(samConnectSwitchInput)) body: z.infer<typeof samConnectSwitchInput>) {
+    return this.sam.setGlobal(body.enabled);
+  }
+
+  @PlatformRealm('integrations:manage')
+  @Post('companies/:id/chat')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Doc({ summary: "Open SampConnect as me (a guest) on the direct chat with this company's Super Workspace. Audited. Returns { url, origin }." })
+  chat(@Param('id', UuidPipe) id: string) {
+    return this.sam.consoleChat(id);
   }
 
   @PlatformRealm('integrations:manage')

@@ -29,5 +29,5 @@ export interface ClientDetail {
   }[];
   superWorkspaceAdmins: { workspaceId: string; name: string; email: string | null }[];
   money: { revenue: Record<string, string>; outstanding: Record<string, string>; mrr: Record<string, string> } | null;
-  support: { openConversations: number; openTickets: number };
+  support: { openTickets: number };
 }

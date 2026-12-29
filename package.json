@@ -66,7 +66,7 @@
     "e2e:notifications-login": "node e2e/notifications-login-flow.cjs",
     "e2e:home": "node e2e/home-flow.cjs",
     "e2e:communication": "node e2e/communication-flow.cjs",
-    "e2e:support-chat": "node e2e/support-chat-flow.cjs",
+    "e2e:sam-connect-v2": "node e2e/sam-connect-v2-flow.cjs",
     "e2e:help-centre": "node e2e/help-centre-flow.cjs",
     "e2e:help-knowledge": "node e2e/help-knowledge-flow.cjs",
     "e2e:page-loader": "node e2e/page-loader-flow.cjs",

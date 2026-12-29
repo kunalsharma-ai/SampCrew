@@ -16,52 +16,27 @@ export interface ConnectPersonInput {
   externalUserId: string;
   email: string;
   name: string;
+  /** true only when SampCrew itself proved the address (invitation or reset link, sign-in code, single sign-on). */
+  emailProved?: boolean;
   title?: string | null;
-  /** guest: only sees the conversations it is added to, never billed (the "SampCrew Support" agent). */
+  /** E.164, or left out. */
+  phone?: string;
+  /** admin: Super Workspace; member: HR and Employee Workspace; guest: Console admins (no seat, own chats only). */
   role: 'admin' | 'member' | 'guest';
   status: 'active' | 'deactivated' | 'removed';
-  /** Workplace switches for this person (SampConnect turns them into the person's feature rules). */
+  /** Guests: open a direct chat with these people (the company's Super Workspace). */
+  dmWith?: string[];
+  /** What Console allows this company (SampConnect turns them into feature rules). */
   features?: ConnectFeatures;
 }
 
-/** Workplace switches (SampConnect: PartnerWorkplaceFeatures). */
+/** Console's switches for a company (SampConnect: PartnerWorkplaceFeatures). */
 export interface ConnectFeatures {
   chat: boolean;
   voiceCalls: boolean;
   videoCalls: boolean;
   meetings: boolean;
   fullApp: boolean;
-}
-
-export interface ConnectSender {
-  externalUserId: string;
-  name: string;
-}
-
-/** SampConnect's workplace activity for one person: verified colleagues only (docs/sampcrew-partner.md there). */
-export interface ConnectWorkplaceActivity {
-  generatedAt: string;
-  unread: number;
-  chats: {
-    conversationId: string;
-    kind: 'direct' | 'group' | 'channel';
-    name: string | null;
-    unread: number;
-    muted: boolean;
-    mentioned: boolean;
-    last: { messageId: string; sender: ConnectSender; at: string; preview: string | null };
-  }[];
-  calls: { callId: string; conversationId: string; media: 'audio' | 'video'; caller: ConnectSender; startedAt: string; group: boolean }[];
-  meetings: {
-    meetingId: string;
-    title: string;
-    startsAt: string;
-    endsAt: string;
-    organizer: ConnectSender;
-    response: 'pending' | 'accepted' | 'tentative' | 'declined';
-    status: 'scheduled' | 'cancelled';
-    changedAt: string;
-  }[];
 }
 
 export interface ConnectPersonResult {
@@ -150,13 +125,18 @@ export class SamConnectClient {
     externalOrgId: string,
     body: {
       name: string;
-      owner: { externalUserId: string; email: string; name: string };
+      owner: { externalUserId: string; email: string; name: string; emailProved: boolean };
       issueModuleKey: boolean;
       status: 'active' | 'suspended';
       features?: ConnectFeatures;
     },
   ) {
     return this.call<ConnectOrgResult>('PUT', `/v1/partner/orgs/${encodeURIComponent(externalOrgId)}`, partnerKey, body);
+  }
+
+  /** Plan name and end dates: SampConnect runs reminder, grace and lock from them (v2 section 9). */
+  setPlan(partnerKey: string, externalOrgId: string, body: { planName: string; endsAt: string | null; graceEndsAt?: string | null }) {
+    return this.call<unknown>('PUT', `/v1/partner/orgs/${encodeURIComponent(externalOrgId)}/plan`, partnerKey, body, 10_000);
   }
 
   upsertPeople(partnerKey: string, externalOrgId: string, people: ConnectPersonInput[]) {
@@ -167,19 +147,30 @@ export class SamConnectClient {
     return this.call<{ ended: number }>('POST', `/v1/partner/orgs/${encodeURIComponent(externalOrgId)}/people/${encodeURIComponent(externalUserId)}/sign-out`, partnerKey);
   }
 
-  /** workplace: the organization only (no personal Network, games or social); full: the whole app. */
-  launch(moduleKey: string, externalUserId: string, view: 'embed' | 'tab', mode: 'workplace' | 'full', conversationId?: string) {
-    return this.call<ConnectLaunchTicket>('POST', '/v1/integration/launch', moduleKey, { user: { externalUserId }, view, mode, ...(conversationId ? { conversationId } : {}) }, 10_000);
-  }
-
-  activity(partnerKey: string, externalOrgId: string, externalUserId: string, preview: boolean) {
-    return this.call<ConnectWorkplaceActivity>(
-      'GET',
-      `/v1/partner/orgs/${encodeURIComponent(externalOrgId)}/people/${encodeURIComponent(externalUserId)}/workplace-activity${preview ? '?preview=1' : ''}`,
-      partnerKey,
-      undefined,
-      8_000,
-    );
+  /**
+   * A one-use launch address. embed: the panel inside SampCrew, `mode: communication` (only SampCrew's chats, messages,
+   * teams, calls, contacts, team status and meetings); tab: the whole app. An older SampConnect that answers 400 to
+   * `mode` is asked once more without it.
+   */
+  async launch(
+    moduleKey: string,
+    externalUserId: string,
+    opts: { view: 'embed' | 'tab'; conversationId?: string; withUser?: string; mode?: 'communication' | 'workplace' | 'full'; deviceName?: string },
+  ) {
+    const body = {
+      user: { externalUserId },
+      view: opts.view,
+      ...(opts.conversationId ? { conversationId: opts.conversationId } : opts.withUser ? { withUser: { externalUserId: opts.withUser } } : {}),
+      ...(opts.deviceName ? { deviceName: opts.deviceName } : {}),
+    };
+    const mode = opts.mode ?? (opts.view === 'embed' ? 'communication' : undefined);
+    if (!mode) return this.call<ConnectLaunchTicket>('POST', '/v1/integration/launch', moduleKey, body, 10_000);
+    try {
+      return await this.call<ConnectLaunchTicket>('POST', '/v1/integration/launch', moduleKey, { ...body, mode }, 10_000);
+    } catch (e) {
+      if (e instanceof ConnectHttpError && e.status === 400) return this.call<ConnectLaunchTicket>('POST', '/v1/integration/launch', moduleKey, body, 10_000);
+      throw e;
+    }
   }
 
   /** Makes (or finds) the one conversation for a reference, and adds members. Nobody is ever removed. */

@@ -482,8 +482,8 @@ export class PlatformIntegrationsService implements OnApplicationBootstrap {
     if (key === 'email' && settings.username && !secrets.password) throw Errors.validation([{ path: 'password', message: 'Enter the password or API key for this user name' }]);
     if (key === 'razorpay' && !secrets.keySecret) throw Errors.validation([{ path: 'keySecret', message: 'Paste the Razorpay key secret' }]);
     if (key === 'stripe' && !secrets.secretKey) throw Errors.validation([{ path: 'secretKey', message: 'Paste the Stripe secret key' }]);
-    if (key === 'sam_connect' && !secrets.partnerKey) throw Errors.validation([{ path: 'partnerKey', message: 'Paste the SampCrew key from SampConnect' }]);
-    if (key === 'sam_connect' && secrets.partnerKey && !secrets.partnerKey.startsWith('pk_sampcrew_')) throw Errors.validation([{ path: 'partnerKey', message: 'SampCrew keys start with pk_sampcrew_ (make one in SampConnect Console > Partner links > SampCrew link)' }]);
+    if (key === 'sam_connect' && !secrets.partnerKey) throw Errors.validation([{ path: 'connectionCode', message: 'Paste the connection code from SampConnect Console > Connected apps' }]);
+    if (key === 'sam_connect' && secrets.partnerKey && !secrets.partnerKey.startsWith('pk_')) throw Errors.validation([{ path: 'partnerKey', message: 'SampConnect keys start with pk_. Paste the connection code from SampConnect Console > Connected apps instead' }]);
     if (key === 'stripe' && secrets.secretKey && !/^(sk|rk)_(test|live)_/.test(secrets.secretKey)) throw Errors.validation([{ path: 'secretKey', message: 'Stripe secret keys start with sk_live_, sk_test_, rk_live_ or rk_test_' }]);
     if (key === 'backups') {
       if (settings.provider === 's3' && !secrets.secretAccessKey) throw Errors.validation([{ path: 'secretAccessKey', message: 'Paste the secret access key' }]);

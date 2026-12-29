@@ -231,7 +231,7 @@ describe('Console command center', () => {
     expect(log.body.items[0].after.workspaceDefaults.trialDays).toBe(21);
   });
 
-  it('account managers, company activity in the audit log, and the automatic support reply from Settings', async () => {
+  it('account managers and company activity in the audit log', async () => {
     const managers = await as('operations').get('/platform/clients/managers');
     expect(managers.status).toBe(200);
     expect(managers.body.map((m: { id: string }) => m.id)).toContain(ids.super_admin);
@@ -244,23 +244,10 @@ describe('Console command center', () => {
     expect(mine.body.items.every((r: { tenantId: string | null }) => r.tenantId === null)).toBe(true);
     const other = await as('super_admin').get('/platform/audit-log').query({ clientId: '00000000-0000-4000-8000-000000000000' });
     expect(other.body.items).toEqual([]);
-    // Settings > Client communication: the automatic reply (with support hours) is posted when a conversation starts.
-    const before = (await as('super_admin').get('/platform/settings')).body.communication;
-    await as('super_admin').patch('/platform/settings').send({ communication: { ...before, autoReply: 'Thanks, we will answer soon.', supportHours: 'Mon-Fri 9:00-18:00 IST' } });
-    try {
-      const owner = (await loginWithMfa(app, pool, tenant.ownerEmail)).accessToken;
-      const started = await api(app, owner).post('/support/conversations').send({ subject: 'Invoice question', category: 'billing', body: 'Where is our invoice?' });
-      expect(started.status).toBe(201);
-      const thread = await api(app, owner).get(`/support/conversations/${started.body.id}`);
-      const bodies = thread.body.messages.map((m: { body: string }) => m.body);
-      expect(bodies).toContain('Where is our invoice?');
-      expect(bodies.some((b: string) => b.includes('Thanks, we will answer soon.') && b.includes('Mon-Fri 9:00-18:00 IST'))).toBe(true);
-      // With scope all, the company's activity also holds what happened inside its Super Workspace.
-      const all = await as('super_admin').get('/platform/audit-log').query({ clientId, scope: 'all' });
-      expect(all.body.items.some((r: { tenantId: string | null; action: string }) => r.tenantId === tenant.id && r.action === 'support_chat.started')).toBe(true);
-    } finally {
-      await as('super_admin').patch('/platform/settings').send({ communication: before });
-    }
+    // With scope all, the company's activity also holds what happened inside its Super Workspace.
+    const all = await as('super_admin').get('/platform/audit-log').query({ clientId, scope: 'all' });
+    expect(all.status).toBe(200);
+    expect(all.body.items.some((r: { tenantId: string | null }) => r.tenantId === tenant.id)).toBe(true);
   });
 
   it('View as needs a client-approved grant, and Exit ends it', async () => {

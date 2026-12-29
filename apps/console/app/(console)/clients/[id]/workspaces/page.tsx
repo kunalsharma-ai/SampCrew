@@ -6,6 +6,7 @@ import { notFound } from 'next/navigation';
 import { LocalTime } from '@/components/local-time';
 import { load } from '@/lib/api';
 import { fmtMoneyMap } from '@/lib/format';
+import { SamConnectChatButton } from '../../../sam-connect/chat-button';
 import { AddWorkspaceButton, MoveWorkspaceButton } from '../client-controls';
 import { ClientHeader } from '../client-header';
 import { loadClient } from '../load-client';
@@ -54,7 +55,7 @@ export default async function ClientWorkspacesPage({ params }: { params: Promise
                   {caps.includes('users:read') && <Link href={`/tenants/${w.id}/users`} className="text-accent hover:underline">Users</Link>}
                   {caps.includes('billing:read') && <Link href={`/tenants/${w.id}/billing`} className="text-accent hover:underline">Billing</Link>}
                   <Link href={`/tenants/${w.id}/access`} className="text-accent hover:underline">Features &amp; permissions</Link>
-                  {caps.includes('support:chat') && <Link href={`/support?tenant=${w.id}&start=1`} className="text-accent hover:underline">Message this Super Workspace</Link>}
+                  {caps.includes('integrations:manage') && <SamConnectChatButton tenantId={w.id} label="Chat with this Super Workspace" />}
                   {caps.includes('support:request') && <Link href={`/tenants/${w.id}/view-as`} className="text-accent hover:underline">View as (support access)</Link>}
                 </div>
               </CardBody>
