@@ -1,7 +1,7 @@
 import { Badge, Card, CardBody, CardHeader, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { clock } from '@/lib/time';
 import type { WorkModeLabels } from '@/lib/types';
-import { HoursSplit, ModeBadge, modeLabel } from './parts';
+import { HoursSplit, ModeBadge, SignalBadge, modeLabel } from './parts';
 import { VerifyButton } from '@/app/(app)/attendance/work-mode/register/verify-dialog';
 
 export interface WorkModeDay {
@@ -12,13 +12,13 @@ export interface WorkModeDay {
     state: string | null; auto: string | null; guess: string | null; provisional: boolean; officeMinutes: number; remoteMinutes: number; unverifiedMinutes: number; workedMinutes: number;
     places: string[]; issues: string[]; explanation: string[]; override: { mode: string; reason: string; byName: string | null; source: string } | null; status: string;
   } | null;
-  punches: { id: string; at: string; direction: string; source: string; zone: string; place: string | null; verification: string | null; distanceM: number | null; location: { latitude: number; longitude: number; accuracyM: number | null } | null; locationRemoved: boolean }[];
-  checkpoints: { at: string; zone: string; place: string | null; verification: string; location: { latitude: number; longitude: number; accuracyM: number | null } | null }[];
+  punches: { id: string; at: string; direction: string; source: string; zone: string; place: string | null; verification: string | null; signal?: string | null; network?: string | null; networkPlace?: string | null; distanceM: number | null; location: { latitude: number; longitude: number; accuracyM: number | null } | null; locationRemoved: boolean }[];
+  checkpoints: { at: string; zone: string; place: string | null; verification: string; signal?: string | null; network?: string | null; location: { latitude: number; longitude: number; accuracyM: number | null } | null }[];
   changes: { at: string; from: string | null; to: string | null; by: string; byName: string | null; reason: string | null }[];
   canVerify: boolean;
 }
 const ZONE: Record<string, [string, 'accent' | 'success' | 'warning' | 'neutral']> = { office: ['Office', 'accent'], remote: ['Away from office', 'success'], unverified: ['Not verified', 'warning'], neutral: ['Correction', 'neutral'] };
-const VERIFY: Record<string, string> = { verified: 'Verified', denied: 'Location refused', unavailable: 'No location', poor_accuracy: 'Too vague', mock_location: 'Mock location', device: 'Device or kiosk' };
+const VERIFY: Record<string, string> = { verified: 'Verified', network: 'Office network', denied: 'Location refused', unavailable: 'No location', no_location: 'No location sent', poor_accuracy: 'Too vague', mock_location: 'Mock location', device: 'Device or kiosk' };
 const BY: Record<string, string> = { system: 'Automatic', hr: 'HR', correction: 'Approved correction' };
 
 /** The office / home / hybrid part of one day: the result, why, where each punch was, and every change. */
@@ -40,7 +40,7 @@ export function WorkModeDayPanel({ d }: { d: WorkModeDay }) {
         ) : <p className="text-sm text-fg-muted">This day has not been classified.</p>}
         {d.punches.length > 0 && (
           <Table>
-            <THead><TR><TH>Time</TH><TH>Type</TH><TH>Where</TH><TH>Check</TH><TH>Position</TH></TR></THead>
+            <THead><TR><TH>Time</TH><TH>Type</TH><TH>Where</TH><TH>Sign used</TH><TH>Check</TH><TH>Position</TH></TR></THead>
             <TBody>
               {[...d.punches.map((p) => ({ ...p, kind: p.direction === 'in' ? 'Check-in' : p.direction === 'out' ? 'Check-out' : 'Punch' })),
                 ...d.checkpoints.map((p, i) => ({ ...p, id: `cp-${i}`, kind: 'Location update', distanceM: null, locationRemoved: false }))]
@@ -50,7 +50,8 @@ export function WorkModeDayPanel({ d }: { d: WorkModeDay }) {
                     <TD className="tabular">{clock(p.at, tz)}</TD>
                     <TD>{p.kind}</TD>
                     <TD><Badge tone={ZONE[p.zone]?.[1] ?? 'neutral'}>{ZONE[p.zone]?.[0] ?? p.zone}</Badge>{p.place && <span className="ml-1 text-xs text-fg-muted">{p.place}</span>}</TD>
-                    <TD className="text-xs text-fg-muted">{p.verification ? VERIFY[p.verification] ?? p.verification : '-'}{p.distanceM !== null && p.zone !== 'office' ? ` · ${p.distanceM} m from the nearest office` : ''}</TD>
+                    <TD><SignalBadge signal={p.signal} place={p.place} />{!p.signal && <span className="text-xs text-fg-subtle">-</span>}</TD>
+                    <TD className="text-xs text-fg-muted">{p.verification ? VERIFY[p.verification] ?? p.verification : '-'}{p.network === 'office' && p.verification !== 'network' ? ' · on an office network' : p.network === 'other' ? ' · not an office network' : ''}{p.distanceM !== null && p.zone !== 'office' ? ` · ${p.distanceM} m from the nearest office` : ''}</TD>
                     <TD className="tabular text-xs text-fg-muted">{p.location ? `${p.location.latitude.toFixed(5)}, ${p.location.longitude.toFixed(5)}${p.location.accuracyM ? ` ±${p.location.accuracyM} m` : ''}` : p.locationRemoved ? 'Removed after the retention period' : '-'}</TD>
                   </TR>
                 ))}

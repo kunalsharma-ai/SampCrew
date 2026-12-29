@@ -1,6 +1,7 @@
 'use client';
+import { networkEntryError } from '@crew/contracts';
 import { Alert, Badge, Button, Card, CardHeader, Checkbox, Dialog, EmptyState, Field, GeoAddressFields, Input, Select, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
-import { Building2, LocateFixed, MapPin, Plus, Users } from 'lucide-react';
+import { Building2, LocateFixed, MapPin, Plus, Users, Wifi } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { SwitchRow } from '@/components/work-mode/switch-row';
 import { useEffect, useMemo, useState, useTransition } from 'react';
@@ -9,11 +10,13 @@ import { locateOnce } from '@/lib/locate';
 import { archiveSiteAction, createOfficeAction, saveOfficeAction, saveSiteAction, saveWorkAssignmentsAction } from '../work-mode-actions';
 import { assignmentsAction } from './assignments-action';
 
-export interface Office { id: string; name: string; kind: string; city: string | null; addressLine: string | null; timezone: string; latitude: number | null; longitude: number | null; radiusM: number | null; active: boolean; configured: boolean; people: number; extraPeople: number }
+export interface Office { id: string; name: string; kind: string; city: string | null; addressLine: string | null; timezone: string; latitude: number | null; longitude: number | null; radiusM: number | null; active: boolean; configured: boolean; people: number; extraPeople: number; networks?: string[] }
 export interface Site { id: string; name: string; kind: string; addressLine: string | null; latitude: number; longitude: number; radiusM: number; countsAs: 'office' | 'remote'; everyone: boolean; active: boolean; people: number }
 export interface PlacesData {
   canEdit: boolean;
-  settings: { maxAccuracyM: number; otherOffices: string; officeRequirement: string; enabled: boolean };
+  settings: { maxAccuracyM: number; otherOffices: string; officeRequirement: string; enabled: boolean; officeIps?: string[] };
+  /** The address this page was opened from (office network check). */
+  yourIp?: string | null;
   offices: Office[];
   sites: Site[];
   legalEntities: { id: string; name: string; timezone: string; countryCode: string }[];
@@ -65,7 +68,7 @@ export function OfficesView({ data }: { data: PlacesData }) {
                 <TR key={o.id} data-testid={`office-${o.id}`}>
                   <TD><div className="font-medium text-fg">{o.name}</div><div className="text-xs text-fg-subtle">{[o.addressLine, o.city].filter(Boolean).join(', ') || o.kind}</div></TD>
                   <TD className="tabular text-xs">{o.configured ? `${o.latitude!.toFixed(5)}, ${o.longitude!.toFixed(5)}` : <span className="text-fg-subtle">Not set</span>}</TD>
-                  <TD className="tabular">{o.radiusM ? `${o.radiusM} m` : '-'}</TD>
+                  <TD className="tabular">{o.radiusM ? `${o.radiusM} m` : '-'}{o.networks?.length ? <div className="flex items-center gap-1 text-xs text-fg-subtle" title={o.networks.join(', ')} data-testid="office-networks-count"><Wifi className="size-3" aria-hidden /> {o.networks.length} network{o.networks.length === 1 ? '' : 's'}</div> : null}</TD>
                   <TD className="tabular">{o.people}{o.extraPeople ? <span className="text-xs text-fg-subtle"> +{o.extraPeople} assigned</span> : null}</TD>
                   <TD>{o.active ? <Badge tone="success" dot>Used for attendance</Badge> : o.configured ? <Badge tone="neutral" dot>Off</Badge> : <Badge tone="warning" dot>No location</Badge>}</TD>
                   <TD className="whitespace-nowrap text-right">
@@ -102,7 +105,7 @@ export function OfficesView({ data }: { data: PlacesData }) {
           </Table>
         )}
       </Card>
-      {editing && <OfficeDialog office={editing === 'new' ? null : editing} entities={data.legalEntities} near={first} onClose={() => setEditing(null)} />}
+      {editing && <OfficeDialog office={editing === 'new' ? null : editing} entities={data.legalEntities} near={first} yourIp={data.yourIp ?? null} onClose={() => setEditing(null)} />}
       {site && <SiteDialog site={site === 'new' ? null : site} near={first} onClose={() => setSite(null)} />}
       {assign && <AssignDialog place={assign} onClose={() => setAssign(null)} />}
     </div>
@@ -141,7 +144,7 @@ function PlaceEditor({ lat, lon, radius, near, onChange }: { lat: number | null;
   );
 }
 
-function OfficeDialog({ office, entities, near, onClose }: { office: Office | null; entities: PlacesData['legalEntities']; near?: Office; onClose: () => void }) {
+function OfficeDialog({ office, entities, near, yourIp, onClose }: { office: Office | null; entities: PlacesData['legalEntities']; near?: Office; yourIp: string | null; onClose: () => void }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -152,13 +155,19 @@ function OfficeDialog({ office, entities, near, onClose }: { office: Office | nu
   const [address, setAddress] = useState(office?.addressLine ?? '');
   const [active, setActive] = useState(office ? office.active || !office.configured : true);
   const [v, setV] = useState({ lat: office?.latitude ?? null, lon: office?.longitude ?? null, radius: office?.radiusM ?? 200 });
+  // The office's own network addresses (29 December 2026): a check-in from one of them counts at this office when the
+  // device cannot read its location.
+  const [netText, setNetText] = useState((office?.networks ?? []).join('\n'));
+  const nets = netText.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean);
+  const netError = nets.map((x) => [x, networkEntryError(x)] as const).find(([, e]) => e);
   const nearAt = !office && near?.latitude != null && near.longitude != null ? { lat: near.latitude, lon: near.longitude } : null;
   const save = () => start(async () => {
     setError(null);
     if (v.lat === null || v.lon === null) { setError('Set the office position on the map or type it.'); return; }
+    if (netError) { setError(`Check the office network addresses: ${netError[0]}: ${netError[1]}`); return; }
     const r = office
-      ? await saveOfficeAction(office.id, { latitude: v.lat, longitude: v.lon, radiusM: v.radius, addressLine: address || null, active })
-      : await createOfficeAction({ name, legalEntityId: entity, city: place.city || null, region: place.state || null, latitude: v.lat, longitude: v.lon, radiusM: v.radius, addressLine: address || null });
+      ? await saveOfficeAction(office.id, { latitude: v.lat, longitude: v.lon, radiusM: v.radius, addressLine: address || null, active, networks: nets })
+      : await createOfficeAction({ name, legalEntityId: entity, city: place.city || null, region: place.state || null, latitude: v.lat, longitude: v.lon, radiusM: v.radius, addressLine: address || null, networks: nets });
     if (r.ok) { onClose(); router.refresh(); } else setError(r.message);
   });
   return (
@@ -177,6 +186,14 @@ function OfficeDialog({ office, entities, near, onClose }: { office: Office | nu
         )}
         <Field label="Address">{(f) => <Input {...f} value={address} onChange={(e) => setAddress(e.target.value)} maxLength={300} placeholder="Street, area" />}</Field>
         <PlaceEditor lat={v.lat} lon={v.lon} radius={v.radius} near={nearAt} onChange={setV} />
+        <Field label="Office network addresses" error={netError ? `${netError[0]}: ${netError[1]}` : undefined}
+          hint="Optional. The public addresses this office connects to the internet from, one per line (203.0.113.10, 203.0.113.0/24, 2001:db8:42::/48). A check-in from one of them counts at this office when the device cannot read its location. Never add the address your VPN connects from.">
+          {(f) => <textarea {...f} rows={3} value={netText} onChange={(e) => setNetText(e.target.value)} placeholder="203.0.113.0/24"
+            className="w-full rounded-md border border-border bg-surface px-3 py-2 font-mono text-[0.8125rem] text-fg focus:outline-none focus:ring-2 focus:ring-accent/40" data-testid="office-networks-input" />}
+        </Field>
+        {yourIp && !nets.includes(yourIp) && (
+          <p className="-mt-2 text-[0.8125rem] text-fg-muted">You are connecting from <code className="rounded bg-bg-subtle px-1 font-mono text-fg">{yourIp}</code>. If you are at this office now, <button type="button" className="font-medium text-accent hover:underline" onClick={() => setNetText([...nets, yourIp].join('\n'))} data-testid="office-add-your-ip">add it</button>.</p>
+        )}
         {office && <SwitchRow checked={active} onChange={setActive} label="Use this office for office / home attendance" />}
       </div>
     </Dialog>

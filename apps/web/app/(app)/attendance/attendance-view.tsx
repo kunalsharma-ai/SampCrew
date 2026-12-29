@@ -1,7 +1,7 @@
 'use client';
 import { ChannelBadge, PunchTime } from '@/components/attendance/channel-badge';
 import { Alert, Badge, Button, Card, CardBody, CardHeader, Dialog, EmptyState, Field, Input, Select, StatusPill, Table, TBody, TD, TH, THead, TR, Textarea } from '@crew/ui';
-import { CalendarCheck, ChevronLeft, ChevronRight, LogIn, LogOut, MapPin, Plus, Trash2 } from 'lucide-react';
+import { CalendarCheck, ChevronLeft, ChevronRight, LogIn, LogOut, MapPin, Plus, Trash2, Wifi } from 'lucide-react';
 import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
@@ -31,6 +31,7 @@ function WorkModeToday({ today: rendered }: { today: AttendanceToday }) {
               <Badge tone={p.direction === 'in' ? 'success' : p.direction === 'out' ? 'neutral' : 'info'}>
                 {p.direction === 'unknown' ? 'Punch' : p.direction === 'in' ? 'In' : 'Out'} {clock(p.at, tz)} · {p.device ?? SOURCE_LABEL[p.source] ?? p.source} <ChannelBadge channel={p.channel} iconOnly />
                 {p.workZone === 'office' ? ` · ${p.workPlace ?? 'office'}` : p.workZone === 'remote' ? ' · away' : p.workZone === 'unverified' ? ' · not verified' : ''}
+                {p.signal === 'network' && <span className="inline-flex items-center gap-0.5" title="Decided by the office network"> · <Wifi className="size-3" aria-hidden /> office network</span>}
               </Badge>
             </li>
           ))}

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { distanceMetres } from './attendance-engine';
 import { LOCATION_TRACKING, officeIpsInput } from './company-profile';
+import type { NetworkSignal } from './office-network';
 import { fmtHhmm, toLocal } from './zoned-time';
 
 /**
@@ -60,12 +61,13 @@ export const PUNCH_ZONES = ['office', 'remote', 'unverified', 'neutral'] as cons
 export type PunchZone = (typeof PUNCH_ZONES)[number];
 
 /** Why a reading is or is not trusted. */
-export const LOCATION_VERIFICATIONS = ['verified', 'device', 'no_location', 'denied', 'unavailable', 'poor_accuracy', 'mock_location', 'not_needed'] as const;
+export const LOCATION_VERIFICATIONS = ['verified', 'device', 'network', 'no_location', 'denied', 'unavailable', 'poor_accuracy', 'mock_location', 'not_needed'] as const;
 export type LocationVerification = (typeof LOCATION_VERIFICATIONS)[number];
 
 export const LOCATION_VERIFICATION_LABEL: Record<LocationVerification, string> = {
   verified: 'Verified',
   device: 'Verified by kiosk or device',
+  network: 'Verified by office network',
   no_location: 'No location sent',
   denied: 'Location permission refused',
   unavailable: 'Location not available',
@@ -135,6 +137,54 @@ export function resolveZone(
   const surelyOutside = ranked.every((x) => x.d - acc > x.p.radiusM);
   if (surelyOutside || acc <= opts.maxAccuracyM) return { zone: 'remote', verification: 'verified', place: null, distanceM, nearest: near };
   return { zone: 'unverified', verification: 'poor_accuracy', place: null, distanceM, nearest: near };
+}
+
+/**
+ * The office network check (29 December 2026, see office-network.ts) applied to a reading's zone:
+ *  - a verified location (or a kiosk / device) is kept as it is: it is more exact than a network;
+ *  - a missing, refused, timed out or too vague location is settled as office when the address is an office network
+ *    (the place is the office whose own network matched; the company-wide list names no office);
+ *  - another network never makes a reading "away", except when the company does not read locations at all
+ *    (location tracking "off") and no location came: then the network is the only sign there is;
+ *  - a mock location stays unverified, so HR still reviews it.
+ * The office named by a network follows the same "other offices" rule as a geofence: an office the person is not
+ * assigned to counts as away when only assigned offices count.
+ */
+export function combineWithNetwork(
+  zone: ZoneResult,
+  net: NetworkSignal | null,
+  opts: { networkOnly: boolean; countsAs?: (officeId: string) => 'office' | 'remote' },
+): ZoneResult {
+  if (!net || zone.zone !== 'unverified' || zone.verification === 'mock_location' || zone.verification === 'not_needed') return zone;
+  if (net.match === 'office') {
+    const countsAs = net.placeId && opts.countsAs ? opts.countsAs(net.placeId) : 'office';
+    const place = net.placeId ? { id: net.placeId, name: net.placeName ?? 'Office network', kind: 'office' as const } : null;
+    return { ...zone, zone: countsAs, verification: 'network', place };
+  }
+  if (opts.networkOnly && (zone.verification === 'no_location' || zone.verification === 'denied' || zone.verification === 'unavailable')) {
+    return { ...zone, zone: 'remote', verification: 'network', place: null };
+  }
+  return zone;
+}
+
+/** The sign a punch's place was decided by, for the badges in the register, the day detail and the phone app. */
+export const PUNCH_SIGNALS = ['location', 'location_network', 'network', 'device', 'none'] as const;
+export type PunchSignal = (typeof PUNCH_SIGNALS)[number];
+export const PUNCH_SIGNAL_LABEL: Record<PunchSignal, string> = {
+  location: 'Location',
+  location_network: 'Location + office network',
+  network: 'Office network',
+  device: 'Kiosk or device',
+  none: 'Not verified',
+};
+
+/** Which sign decided a punch: its verification, and whether its address was also an office network. */
+export function punchSignal(verification: string | null | undefined, networkMatch?: string | null): PunchSignal | null {
+  if (!verification || verification === 'not_needed') return null;
+  if (verification === 'device') return 'device';
+  if (verification === 'network') return 'network';
+  if (verification === 'verified') return networkMatch === 'office' ? 'location_network' : 'location';
+  return 'none';
 }
 
 /**
@@ -495,7 +545,10 @@ export const workModeSettingsInput = z.object({
   standardHours: z.number().min(1).max(24),
   /** How attendance reads the location (issue #86). Left out keeps the current choice. */
   locationTracking: z.enum(LOCATION_TRACKING).optional(),
-  /** Office network addresses; a check-in from any other network is remarked Work From Home. Left out keeps them. */
+  /**
+   * Office network addresses for every office (IPv4 / IPv6, or CIDR ranges). A live check-in from one of them counts as
+   * office when its location is missing or too vague (office-network.ts). Left out keeps them.
+   */
   officeIps: officeIpsInput.optional(),
 }).strict();
 export type WorkModeSettingsInput = z.infer<typeof workModeSettingsInput>;
@@ -521,6 +574,8 @@ export const officeGeofenceInput = z.object({
   addressLine: z.string().trim().max(300).nullable().optional(),
   /** Off: the location stays in the company but is not an office geofence for attendance. */
   active: z.boolean().default(true),
+  /** This office's own network addresses (office network check, 29 December 2026). Left out keeps them. */
+  networks: officeIpsInput.optional(),
 }).strict();
 
 export const newOfficeInput = z.object({
@@ -532,6 +587,7 @@ export const newOfficeInput = z.object({
   ...coord,
   radiusM: z.number().int().min(25).max(5000),
   addressLine: z.string().trim().max(300).nullable().optional(),
+  networks: officeIpsInput.optional(),
 }).strict();
 
 export const SITE_KINDS = ['client_site', 'project_office', 'coworking', 'other'] as const;

@@ -187,7 +187,7 @@ export interface AttendanceDay {
   outChannel?: PunchChannel | null;
   channels?: PunchChannel[];
 }
-export interface Punch { id: string; at: string; direction: 'in' | 'out' | 'unknown'; source: string; channel?: PunchChannel | null; geofence: string | null; device: string | null; viaCorrection: boolean; verifyMethod?: string | null; note?: string | null; flags?: string[]; workZone?: string | null; workPlace?: string | null; purpose?: 'work' | 'break' | null }
+export interface Punch { id: string; at: string; direction: 'in' | 'out' | 'unknown'; source: string; channel?: PunchChannel | null; geofence: string | null; device: string | null; viaCorrection: boolean; verifyMethod?: string | null; note?: string | null; flags?: string[]; workZone?: string | null; workPlace?: string | null; purpose?: 'work' | 'break' | null; signal?: string | null }
 export interface AttendanceToday {
   employeeId: string;
   date: string;
@@ -223,7 +223,7 @@ export interface WorkModeToday {
   issues: string[];
   explanation: string[];
   override: { mode: string; reason: string; byName: string | null; source: string } | null;
-  current: { zone: 'office' | 'remote' | 'unverified' | 'neutral'; place: string | null; at: string; verification: string | null } | null;
+  current: { zone: 'office' | 'remote' | 'unverified' | 'neutral'; place: string | null; at: string; verification: string | null; signal?: string | null } | null;
   requirement: 'none' | 'check_in' | 'check_in_out';
   offices: { name: string; kind: string; radiusM: number }[];
   maxAccuracyM?: number | null;

@@ -19,6 +19,7 @@ import {
   checkInReminder,
   deviceKindFromUserAgent,
   punchChannelOf,
+  punchSignal,
   type PunchChannel,
 } from '@crew/contracts';
 import { AuditService } from '../../platform/audit/audit.service';
@@ -256,7 +257,7 @@ export class AttendanceService implements OnModuleInit {
         }
       }
       // Where the punch was, for office / home classification (and an office the person must check in at).
-      const place = await this.workMode.punchPlace(tx, e, { latitude: input.latitude, longitude: input.longitude, accuracyM: input.accuracyM, locationStatus: input.locationStatus });
+      const place = await this.workMode.punchPlace(tx, e, { latitude: input.latitude, longitude: input.longitude, accuracyM: input.accuracyM, locationStatus: input.locationStatus, ip: ctx?.ip ?? null, live: true });
       return this.record(tx, e, {
         place,
         at,
@@ -392,7 +393,10 @@ export class AttendanceService implements OnModuleInit {
           }
         }
         // Where the punch was (office / home). A check-in that must be at an office is refused with the reason.
-        const place = await this.workMode.punchPlace(tx, e, { latitude: p.latitude, longitude: p.longitude, accuracyM: p.accuracyM, mockLocation: p.mockLocation, locationStatus: p.locationStatus });
+        // The office network check reads the address the batch came from, so only for a punch sent as it was made: a punch
+        // queued offline is sent later from wherever the phone is then (office-network.ts).
+        const live = !p.offline && Math.abs(now - at) <= LIVE_PUNCH_MS;
+        const place = await this.workMode.punchPlace(tx, e, { latitude: p.latitude, longitude: p.longitude, accuracyM: p.accuracyM, mockLocation: p.mockLocation, locationStatus: p.locationStatus, ip: ctx?.ip ?? null, live });
         if (p.purpose !== 'break') {
           try {
             this.workMode.requireOffice(place, direction);
@@ -432,7 +436,7 @@ export class AttendanceService implements OnModuleInit {
         results.push({
           sequence: p.sequence,
           status: 'accepted',
-          punch: { id: row.id, capturedAt: new Date(at), direction, geofence, distanceM: distance, flags, arrivedAfterLock: locked, workZone: place.enabled ? place.zone.zone : null, place: place.zone.place?.name ?? null },
+          punch: { id: row.id, capturedAt: new Date(at), direction, geofence, distanceM: distance, flags, arrivedAfterLock: locked, workZone: place.enabled ? place.zone.zone : null, place: place.zone.place?.name ?? null, verification: place.enabled ? place.zone.verification : null, signal: place.enabled ? punchSignal(place.zone.verification, place.network?.match) : null },
           ...(locked ? { message: 'Attendance for that day is locked for payroll. The punch is kept, and HR can apply it after unlocking.' } : {}),
         });
       }
@@ -518,7 +522,7 @@ export class AttendanceService implements OnModuleInit {
       await this.days.recompute(tx, e.id, prev, cur, now);
     }
     const ev = (await tx.collection('attendance_events').findOne({ id }))!;
-    const punch = { id: ev.id, capturedAt: ev.captured_at, direction: ev.direction, source: ev.source, geofence: ev.geofence_result ?? null, distanceM: ev.distance_m ?? null, workZone: ev.work_zone ?? null, place: ev.work_place_name ?? null, verification: ev.location_verification ?? null };
+    const punch = { id: ev.id, capturedAt: ev.captured_at, direction: ev.direction, source: ev.source, geofence: ev.geofence_result ?? null, distanceM: ev.distance_m ?? null, workZone: ev.work_zone ?? null, place: ev.work_place_name ?? null, verification: ev.location_verification ?? null, networkMatch: ev.network_match ?? null, signal: punchSignal(ev.location_verification, ev.network_match) };
     return { punch, duplicate: Boolean(existing), today: await this.dayRow(tx, e.id, today) };
   }
 
@@ -651,7 +655,7 @@ export class AttendanceService implements OnModuleInit {
         nextDirection: last && last.direction !== 'out' ? 'out' : 'in',
         // Working, on a break (the last punch was an out for a break) or not checked in.
         state: last && last.direction !== 'out' ? 'working' : last && last.purpose === 'break' ? 'on_break' : last ? 'checked_out' : 'not_started',
-        punches: await withSettled(tx, punches).then((list) => list.map((p) => ({ id: p.id, at: p.captured_at, direction: p.direction, source: p.source, channel: punchChannelOf(p.source, p.client_device), geofence: p.geofence_result, device: p.device_name, viaCorrection: Boolean(p.correction_id), note: p.note ?? null, flags: p.risk_flags, purpose: p.purpose, workZone: p.settled?.zone ?? p.work_zone ?? null, workPlace: p.settled ? p.settled.place : p.work_place_name ?? null, settled: Boolean(p.settled) }))),
+        punches: await withSettled(tx, punches).then((list) => list.map((p) => ({ id: p.id, at: p.captured_at, direction: p.direction, source: p.source, channel: punchChannelOf(p.source, p.client_device), geofence: p.geofence_result, device: p.device_name, viaCorrection: Boolean(p.correction_id), note: p.note ?? null, flags: p.risk_flags, purpose: p.purpose, workZone: p.settled?.zone ?? p.work_zone ?? null, workPlace: p.settled ? p.settled.place : p.work_place_name ?? null, settled: Boolean(p.settled), signal: p.settled ? 'location' : punchSignalOf(p) }))),
         day: await this.dayRow(tx, e.id, date),
         allowed: { web: policy.web_punch, mobile: policy.mobile_punch, qr: policy.qr_punch },
         geofence: { mode: policy.geofence_mode, configured: Boolean(e.fence), radiusM: e.fence?.radiusM ?? null },
@@ -783,7 +787,7 @@ export class AttendanceService implements OnModuleInit {
         employee: { id: e.id, name: e.name, code: e.code, timeZone: e.tz },
         day: (await this.dayRow(tx, e.id, date)) ?? null,
         window: { from: new Date(win.from).toISOString(), to: new Date(win.to).toISOString() },
-        punches: await withSettled(tx, punches).then((list) => list.map((p) => ({ id: p.id, at: p.captured_at, direction: p.direction, source: p.source, channel: punchChannelOf(p.source, p.client_device), geofence: p.geofence_result, device: p.device_name, verifyMethod: p.verify_method, viaCorrection: Boolean(p.correction_id), note: p.note, flags: p.risk_flags, workZone: p.settled?.zone ?? p.work_zone ?? null, workPlace: p.settled ? p.settled.place : p.work_place_name ?? null, settled: Boolean(p.settled) }))),
+        punches: await withSettled(tx, punches).then((list) => list.map((p) => ({ id: p.id, at: p.captured_at, direction: p.direction, source: p.source, channel: punchChannelOf(p.source, p.client_device), geofence: p.geofence_result, device: p.device_name, verifyMethod: p.verify_method, viaCorrection: Boolean(p.correction_id), note: p.note, flags: p.risk_flags, workZone: p.settled?.zone ?? p.work_zone ?? null, workPlace: p.settled ? p.settled.place : p.work_place_name ?? null, settled: Boolean(p.settled), signal: p.settled ? 'location' : punchSignalOf(p) }))),
         locked: await isLocked(tx, e.id, date),
       };
     });
@@ -1302,6 +1306,15 @@ async function remoteOn(tx: TenantTx, employeeIds: string[], date: string): Prom
  * Punches whose location could not be verified but that the person's own "Update my location" settled since: the
  * punch rows are append-only, so the settled zone is read from the reading (attendance_locations) beside each punch.
  */
+/** A phone punch sent within this long of being made counts as live for the office network check. */
+const LIVE_PUNCH_MS = 2 * 60_000;
+
+/** The sign a stored punch's place was decided by (location, office network, kiosk or device), for badges. */
+function punchSignalOf(p: { location_verification?: string | null; network_match?: string | null; work_zone?: string | null; source: string }) {
+  const verification = p.location_verification ?? (p.work_zone === 'office' && (p.source === 'device' || p.source === 'qr') ? 'device' : null);
+  return punchSignal(verification, p.network_match);
+}
+
 async function withSettled<T extends { id: string }>(tx: TenantTx, punches: T[]): Promise<(T & { settled: { zone: string; place: string | null } | null })[]> {
   if (!punches.length) return punches.map((p) => ({ ...p, settled: null }));
   const rows = await tx.collection('attendance_locations').find({ event_id: { $in: punches.map((p) => p.id) }, settled_zone: { $ne: null } }, { projection: { event_id: 1, settled_zone: 1, settled_place_name: 1 } });

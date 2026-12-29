@@ -9,7 +9,7 @@ import { punch as punchNow, useAttendanceToday } from '@/lib/attendance-live';
 import { locateOnce } from '@/lib/locate';
 import { clock } from '@/lib/time';
 import type { AttendanceToday, WorkModeStateKey } from '@/lib/types';
-import { DEFAULT_LABELS, HoursSplit } from './parts';
+import { DEFAULT_LABELS, HoursSplit, SignalBadge } from './parts';
 
 const THEME: Record<WorkModeStateKey | 'none', { ring: string; glow: string; icon: typeof Building2; chip: string }> = {
   office: { ring: 'from-accent/25 via-accent/5 to-transparent', glow: 'bg-accent', icon: Building2, chip: 'bg-accent text-accent-fg' },
@@ -57,7 +57,7 @@ export function WorkModeStatusCard({ today: rendered }: { today: AttendanceToday
     const parts: string[] = [];
     if (firstIn) parts.push(`Checked in at ${clock(firstIn.at, tz)}${wm.places[0] ? ` · ${wm.places[0]}` : ''}`);
     if (lastOut && !checkedIn) parts.push(`checked out at ${clock(lastOut.at, tz)}`);
-    if (wm.current && checkedIn) parts.push(`last reading ${ZONE_TEXT[wm.current.zone] ?? wm.current.zone}${wm.current.place ? ` (${wm.current.place})` : ''}`);
+    if (wm.current && checkedIn) parts.push(`last reading ${ZONE_TEXT[wm.current.zone] ?? wm.current.zone}${wm.current.place ? ` (${wm.current.place})` : ''}${wm.current.signal === 'network' ? ', from the office network' : ''}`);
     if (!parts.length) return wm.offices.length ? `Check in at ${wm.offices.map((o) => o.name).join(', ')} to count as ${labels.office}; anywhere else counts as ${labels.remote}.` : `Check in to start your day.`;
     return parts.join(', ');
   })();
@@ -69,9 +69,11 @@ export function WorkModeStatusCard({ today: rendered }: { today: AttendanceToday
     const p = r.punch!;
     const where = r.where ?? {};
     const unverified = p.workZone === 'unverified';
+    // Office network check (29 December 2026): the location could not be read, but the office network settled it.
+    const byNetwork = p.verification === 'network';
     setNotice({
       tone: unverified ? 'warning' : 'success',
-      text: `${p.direction === 'in' ? 'Checked in' : 'Checked out'}${p.workZone === 'office' ? ` at ${p.place ?? 'the office'}` : p.workZone === 'remote' ? ', away from the office' : ''}.${unverified ? ` ${unverifiedReason(where.locationStatus === 'ok' ? 'poor_accuracy' : where.locationStatus === 'denied' ? 'denied' : where.locationStatus ? 'unavailable' : 'no_location', { accuracyM: where.accuracyM ?? null, maxAccuracyM: wm.maxAccuracyM ?? null })} Until then today waits for HR; it is never assumed to be home.` : ''}`,
+      text: `${p.direction === 'in' ? 'Checked in' : 'Checked out'}${p.workZone === 'office' ? ` at ${p.place ?? 'the office'}` : p.workZone === 'remote' ? ', away from the office' : ''}.${byNetwork ? ' Your location could not be read, so the office network was used to confirm where you are.' : ''}${unverified ? ` ${unverifiedReason(where.locationStatus === 'ok' ? 'poor_accuracy' : where.locationStatus === 'denied' ? 'denied' : where.locationStatus ? 'unavailable' : 'no_location', { accuracyM: where.accuracyM ?? null, maxAccuracyM: wm.maxAccuracyM ?? null })} Until then today waits for HR; it is never assumed to be home.` : ''}`,
     });
     // The month's table below comes from the server: it catches up in the background.
     startRefresh(() => router.refresh());
@@ -82,13 +84,16 @@ export function WorkModeStatusCard({ today: rendered }: { today: AttendanceToday
   const update = () => start(async () => {
     setNotice(null);
     const where = await locateOnce(15_000, 50);
-    if (where.latitude === undefined || where.longitude === undefined) {
-      setNotice({ tone: 'danger', text: unverifiedReason(where.locationStatus === 'denied' ? 'denied' : 'unavailable') });
+    const located = where.latitude !== undefined && where.longitude !== undefined;
+    // Without a location the update is still sent: from an office network it settles the day (29 December 2026).
+    const r = await checkpointAction(where);
+    if (!r.ok) { setNotice({ tone: 'danger', text: located ? r.message : unverifiedReason(where.locationStatus === 'denied' ? 'denied' : 'unavailable') }); return; }
+    const { zone: z, settled, location } = r.data!;
+    if (!location) {
+      setNotice({ tone: 'success', text: `Your device could not read its location, but you are on ${z.place?.name ? `the ${z.place.name} network` : 'an office network'}, so you count as ${z.zone === 'office' ? labels.office : labels.remote}.${settled ? ` ${settled === 1 ? 'Your earlier reading' : `${settled} earlier readings`} now count${settled === 1 ? 's' : ''} here, so today no longer waits for verification.` : ''}` });
+      router.refresh();
       return;
     }
-    const r = await checkpointAction(where);
-    if (!r.ok) { setNotice({ tone: 'danger', text: r.message }); return; }
-    const { zone: z, settled, location } = r.data!;
     // Issue #183: the coordinates, the distance from the nearest office and the reading's accuracy are three separate
     // facts ("within about 1323 m" used to read like a distance from the office).
     const at = `${location.latitude.toFixed(6)}, ${location.longitude.toFixed(6)}`;
@@ -116,6 +121,7 @@ export function WorkModeStatusCard({ today: rendered }: { today: AttendanceToday
             <p className="text-xs font-medium uppercase tracking-wide text-fg-subtle">Today{wm.provisional ? ' · so far' : ''}{wm.override ? ' · corrected by HR' : ''}</p>
             <h2 id="wm-headline" className="mt-0.5 text-xl font-semibold tracking-tight text-fg sm:text-2xl">{headline}</h2>
             <p className="mt-1 text-[0.8125rem] text-fg-muted">{sub}</p>
+            {wm.current?.signal && <SignalBadge signal={wm.current.signal} place={wm.current.place} className="mt-1.5 inline-block" />}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 md:justify-end">

@@ -194,6 +194,22 @@ async function checkIn(p, state) {
     await sp.getByTestId('register-row').filter({ hasText: /Sunita/ }).first().getByText(/corrected/).waitFor({ timeout: 15000 }).catch((e) => fail(sp, e));
     ok('Super Workspace verifies the pending day as office with a reason; the register shows it corrected');
 
+    // Office network check (29 December 2026): the Super Workspace adds the network it is on as an office network; the
+    // supervisor, whose browser refuses the location, presses Update my location and is confirmed by the network.
+    await sp.goto(BASE + '/attendance/work-mode/settings');
+    await sp.getByTestId('office-networks').waitFor().catch((e) => fail(sp, e));
+    await sp.getByTestId('add-your-ip').click();
+    await save(sp, '09-office-networks');
+    await sp.getByTestId('save-work-mode-settings').click();
+    await see(sp, 'Saved. New and recalculated days use these rules.');
+    const savedIps = (await owner('GET', '/attendance/work-mode/settings')).settings.officeIps;
+    if (!savedIps.length) throw new Error('office network was not saved');
+    await sunita.goto(BASE + '/attendance');
+    await sunita.getByTestId('wm-update-location').click();
+    await sunita.getByText(/office network/).first().waitFor({ timeout: 20000 }).catch((e) => fail(sunita, e));
+    await save(sunita, '10-update-from-office-network');
+    ok(`Super Workspace adds office network ${savedIps.join(', ')}; Update my location without a location is confirmed by it`);
+
     await sp.getByTestId('report-export').click();
     const rd = sp.getByTestId('report-dialog');
     await rd.waitFor();

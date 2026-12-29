@@ -214,7 +214,7 @@ function CompanyStep({ setup, pending, onSave }: { setup: SetupState; pending: b
               <Field label="Registered from IP address" hint="Recorded when the company registered. It cannot be changed.">
                 {(p) => <Input {...p} value={reg.registrationIp ?? 'Recorded when you save this step'} readOnly aria-readonly data-locked="true" data-testid="registration-ip" className="cursor-not-allowed bg-bg-subtle font-mono text-fg-muted" />}
               </Field>
-              <Field label="Office network IP addresses" error={errors.officeIps} hint="Separate with commas. Ranges like 203.0.113.0/24 work. A check-in from any other network is marked Work From Home in reports.">
+              <Field label="Office network IP addresses" error={errors.officeIps} hint="Separate with commas. Ranges like 203.0.113.0/24 or 2001:db8:42::/48 work. A check-in from one of them counts as office when the location cannot be read. With location Off, a check-in from any other network counts as home.">
                 {(p) => <Input {...p} name="officeIpsText" value={ips} onChange={(e) => setIps(e.target.value)} placeholder="203.0.113.10, 198.51.100.0/24" className="font-mono" data-testid="office-ips" />}
               </Field>
             </div>

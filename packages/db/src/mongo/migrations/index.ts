@@ -59,6 +59,7 @@ import { m0670SamConnect } from './0670_sam_connect';
 import { m0680EmailStudio } from './0680_email_studio';
 import { m0690HelpKnowledgeCentre } from './0690_help_knowledge_centre';
 import { m0700SamConnectV2 } from './0700_sam_connect_v2';
+import { m0710OfficeNetwork } from './0710_office_network';
 
 /** Every MongoDB migration, in order. Append new ones; never edit or reorder one that has shipped. */
 export const MONGO_MIGRATIONS: MongoMigration[] = [
@@ -122,4 +123,5 @@ export const MONGO_MIGRATIONS: MongoMigration[] = [
   m0680EmailStudio,
   m0690HelpKnowledgeCentre,
   m0700SamConnectV2,
+  m0710OfficeNetwork,
 ];

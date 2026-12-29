@@ -104,6 +104,7 @@ export * from './console';
 export * from './delete-permissions';
 export * from './delete-centre';
 export * from './company-profile';
+export * from './office-network';
 export * from './employee-record';
 export * from './page-access';
 export * from './feedback-89';

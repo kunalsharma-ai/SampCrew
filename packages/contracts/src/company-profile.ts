@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { canonicalIp, networkEntryError, parseIp } from './office-network';
 
 /**
  * Feedback of 25 November 2026 (issue #86), the registered company:
@@ -20,37 +21,21 @@ export const LOCATION_TRACKING_LABELS: Record<LocationTracking, { label: string;
 /** How often real-time tracking sends a reading while the app is open and the person is checked in. */
 export const REAL_TIME_TRACKING_MINUTES = 15;
 
-/** An IPv4 or IPv6 address, or an IPv4 range in CIDR form (203.0.113.0/24). */
-const ipOrCidr = z.string().trim().max(45).refine((s) => isIp(s) || isCidr4(s), 'Use an IP address such as 203.0.113.10, or a range such as 203.0.113.0/24');
-export const officeIpsInput = z.array(ipOrCidr).max(50).refine((a) => new Set(a).size === a.length, 'Each address once');
+/**
+ * An IPv4 or IPv6 address, or a CIDR range of either (203.0.113.0/24, 2001:db8:42::/48). Ranges wider than /16 (IPv4)
+ * or /32 (IPv6) are refused: they would take in a whole internet provider. See office-network.ts.
+ */
+const ipOrCidr = z.string().trim().max(49).superRefine((s, ctx) => {
+  const why = networkEntryError(s);
+  if (why) ctx.addIssue({ code: 'custom', message: why });
+}).transform((s) => (s.includes('/') ? s : canonicalIp(s)));
+export const officeIpsInput = z.array(ipOrCidr).max(50).refine((a) => new Set(a.map((x) => x.toLowerCase())).size === a.length, 'Each address once');
 
 export function isIp(s: string): boolean {
-  const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(s);
-  if (v4) return v4.slice(1).every((n) => Number(n) <= 255);
-  return /^[0-9a-fA-F:]{2,45}$/.test(s) && s.includes(':') && (s.match(/::/g) ?? []).length <= 1;
+  return parseIp(s) !== null && !s.includes('/');
 }
-function isCidr4(s: string): boolean {
-  const [ip, bits] = s.split('/');
-  return !!ip && bits !== undefined && /^\d{1,2}$/.test(bits) && Number(bits) <= 32 && /^\d+\.\d+\.\d+\.\d+$/.test(ip) && isIp(ip);
-}
-const v4num = (ip: string) => ip.split('.').reduce((n, x) => n * 256 + Number(x), 0);
-/** Strips the IPv4-mapped IPv6 prefix (::ffff:1.2.3.4) Node reports for IPv4 clients on a dual-stack socket. */
-export const normaliseIp = (ip: string | null | undefined) => (ip ?? '').trim().replace(/^::ffff:(?=\d+\.\d+\.\d+\.\d+$)/i, '');
-
-/** Whether an address is one of the office networks (exact address, or inside an IPv4 CIDR range). */
-export function ipInOffice(ip: string | null | undefined, offices: readonly string[]): boolean {
-  const a = normaliseIp(ip);
-  if (!a || !offices.length) return false;
-  for (const o of offices) {
-    if (!o.includes('/')) { if (normaliseIp(o).toLowerCase() === a.toLowerCase()) return true; continue; }
-    const [net, bitsText] = o.split('/');
-    if (!/^\d+\.\d+\.\d+\.\d+$/.test(a) || !net) continue;
-    const bits = Number(bitsText);
-    const mask = bits === 0 ? 0 : (0xffffffff << (32 - bits)) >>> 0;
-    if (((v4num(a) & mask) >>> 0) === ((v4num(net) & mask) >>> 0)) return true;
-  }
-  return false;
-}
+/** An address written the standard way: the IPv4-mapped IPv6 form Node reports on a dual-stack socket becomes IPv4. */
+export const normaliseIp = (ip: string | null | undefined) => canonicalIp(ip);
 
 /** The registered company's fields that lock once they hold a value (setup company step and the main legal entity). */
 export const COMPANY_LOCKED_FIELDS = [

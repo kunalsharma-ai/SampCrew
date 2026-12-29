@@ -1692,6 +1692,7 @@ export const WEB_HELP: HelpContent = {
     'People': { what: 'The people behind the card you chose, only those you may see.', how: 'Open a name for that day in full.' },
     'Names': { what: 'What office, home and hybrid attendance are called everywhere in SampCrew and in reports.', how: 'Only the Super Workspace can rename them.' },
     'Classification': { what: 'The minimum office and away time for a hybrid day and how time between two places is counted.' },
+    'Office networks': { what: 'The public internet addresses your offices connect from (IPv4 or IPv6, single addresses or ranges).', how: 'Add your current address while you are at the office. A check-in from these networks counts as office when the location is missing or too vague. A verified location always wins, and another network never makes a day home on its own.' },
     'Office rule and corrections': { what: 'Whether check-ins must be at an office, and whether employees may ask to change where a day counts.' },
     'Privacy': { what: 'Locations are read only at check-in, check-out and location updates, and exact coordinates are removed after the retention period.' },
     'Attendance notices': { what: 'Which attendance notices you get in the bell: check-ins, changes, verification and missing check-outs.' },

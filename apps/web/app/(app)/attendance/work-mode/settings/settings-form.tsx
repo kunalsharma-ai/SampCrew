@@ -1,4 +1,5 @@
 'use client';
+import { networkEntryError } from '@crew/contracts';
 import { Alert, Button, Card, CardBody, CardHeader, Field, Input, Select } from '@crew/ui';
 import { useRouter } from 'next/navigation';
 import { SwitchRow } from '@/components/work-mode/switch-row';
@@ -7,10 +8,12 @@ import type { WorkModeLabels } from '@/lib/types';
 import { saveWorkModeSettingsAction } from '../../work-mode-actions';
 
 export interface SettingsView {
-  settings: { enabled: boolean; labels: WorkModeLabels; minOfficeMinutes: number; minRemoteMinutes: number; transition: 'split' | 'check_in' | 'check_out'; maxAccuracyM: number; otherOffices: string; officeRequirement: string; locationRetentionDays: number; employeeCanRequestCorrection: boolean; standardHours: number; classifyFrom: string };
+  settings: { enabled: boolean; labels: WorkModeLabels; minOfficeMinutes: number; minRemoteMinutes: number; transition: 'split' | 'check_in' | 'check_out'; maxAccuracyM: number; otherOffices: string; officeRequirement: string; locationRetentionDays: number; employeeCanRequestCorrection: boolean; standardHours: number; classifyFrom: string; officeIps?: string[]; locationTracking?: string };
   defaults: SettingsView['settings'];
   canConfigure: boolean;
   canRename: boolean;
+  /** The address this page was opened from, to add the office network with one click. */
+  yourIp?: string | null;
 }
 
 export function WorkModeSettingsForm({ view }: { view: SettingsView }) {
@@ -21,10 +24,15 @@ export function WorkModeSettingsForm({ view }: { view: SettingsView }) {
   const [f, setF] = useState(initial);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF({ ...f, [k]: v });
   const ro = !view.canConfigure;
+  const [ipsText, setIpsText] = useState((view.settings.officeIps ?? []).join('\n'));
+  const ipList = ipsText.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean);
+  const ipErrors = ipList.map((x) => [x, networkEntryError(x)] as const).filter(([, e]) => e);
   const save = () => start(async () => {
     setMsg(null);
+    if (ipErrors.length) { setMsg({ tone: 'danger', text: `Check the office network addresses: ${ipErrors[0]![0]}: ${ipErrors[0]![1]}` }); return; }
     const { labels, ...rest } = f;
-    const r = await saveWorkModeSettingsAction(view.canRename ? { ...rest, labels } : rest);
+    const body = { ...rest, officeIps: ipList };
+    const r = await saveWorkModeSettingsAction(view.canRename ? { ...body, labels } : body);
     setMsg(r.ok ? { tone: 'success', text: 'Saved. New and recalculated days use these rules.' } : { tone: 'danger', text: r.message });
     if (r.ok) router.refresh();
   });
@@ -61,6 +69,26 @@ export function WorkModeSettingsForm({ view }: { view: SettingsView }) {
           )}</Field>
           <Field label="Location accuracy needed (metres)" hint="Vaguer readings wait for verification unless clearly inside or outside.">{(p) => <Input {...p} type="number" min={10} max={5000} value={f.maxAccuracyM} disabled={ro} onChange={(e) => set('maxAccuracyM', Number(e.target.value))} />}</Field>
           <Field label="Standard working day (hours)">{(p) => <Input {...p} type="number" min={1} max={24} step={0.5} value={f.standardHours} disabled={ro} onChange={(e) => set('standardHours', Number(e.target.value))} />}</Field>
+        </CardBody>
+      </Card>
+      <Card data-testid="office-networks">
+        <CardHeader title="Office networks" description="The public internet addresses your offices connect from. A check-in from one of them counts as office when the device cannot read its location or reads it too roughly. A verified location always wins, and another network never makes a day home on its own (phones on mobile data, guest Wi-Fi and home routers all use other addresses)." />
+        <CardBody className="grid gap-4 sm:grid-cols-2">
+          <Field label="Addresses for every office" error={ipErrors[0] ? `${ipErrors[0][0]}: ${ipErrors[0][1]}` : undefined}
+            hint="One per line. Single addresses (203.0.113.10, 2001:db8::10) or ranges (203.0.113.0/24, 2001:db8:42::/48). An office's own addresses can be added on the Office locations page, so its punches name that office.">
+            {(p) => <textarea {...p} rows={4} value={ipsText} disabled={ro} onChange={(e) => setIpsText(e.target.value)} placeholder={'203.0.113.10\n2001:db8:42::/48'}
+              className="w-full rounded-md border border-border bg-surface px-3 py-2 font-mono text-[0.8125rem] text-fg focus:outline-none focus:ring-2 focus:ring-accent/40 disabled:opacity-60" data-testid="office-ips-input" />}
+          </Field>
+          <div className="grid content-start gap-2 text-[0.8125rem] text-fg-muted">
+            {view.yourIp && (
+              <p>You are connecting from <code className="rounded bg-bg-subtle px-1 font-mono text-fg" data-testid="your-ip">{view.yourIp}</code>.{' '}
+                {!ro && !ipList.includes(view.yourIp) && <Button size="sm" variant="ghost" onClick={() => setIpsText([...ipList, view.yourIp!].join('\n'))} data-testid="add-your-ip">Add this address</Button>}
+                {ipList.includes(view.yourIp) && <span className="text-success">It is on the list.</span>}
+              </p>
+            )}
+            <p>Add an address only while you are at the office. Do not add the address your VPN connects from, or people working from home on the VPN would count as office when their location is missing.</p>
+            {f.locationTracking === 'off' && <Alert tone="info">Your company does not read locations, so the network is the only sign: a check-in from another network counts as home.</Alert>}
+          </div>
         </CardBody>
       </Card>
       <Card>

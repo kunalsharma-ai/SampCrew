@@ -34,6 +34,10 @@ organisation-wide view with an 8-sheet Excel report. The work builds on the atte
 - **Existing days are left as they were.** Classification starts on the day the migration runs (`classify_from`).
   Switching it off and on again restarts from that day.
 
+- **Office network check (29 December 2026).** A live check-in from an office network counts as office when the location
+  is missing or too vague; another network never makes a day home on its own. See
+  [office-network-attendance.md](office-network-attendance.md).
+
 ## Privacy
 
 - The location is read only when the person presses Check in, Check out or Update my location. It is never tracked

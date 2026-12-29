@@ -23,6 +23,9 @@ export interface PunchResult {
   distanceM: number | null;
   workZone?: string | null;
   place?: string | null;
+  /** How the place was decided: location, office network, both, kiosk or device (29 December 2026). */
+  verification?: string | null;
+  signal?: string | null;
 }
 
 export interface PunchOutcome {
