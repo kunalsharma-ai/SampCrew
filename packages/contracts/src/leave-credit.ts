@@ -120,9 +120,53 @@ export type LeaveTypeDecisionInput = z.infer<typeof leaveTypeDecisionInput>;
 // Unpaid leave
 // ---------------------------------------------------------------------------------------------------------------
 
-export const LEAVE_UNPAID_REASONS = ['probation', 'not_assigned'] as const;
+export const LEAVE_UNPAID_REASONS = ['probation', 'not_assigned', 'lop'] as const;
 export type LeaveUnpaidReason = (typeof LEAVE_UNPAID_REASONS)[number];
 export const LEAVE_UNPAID_LABELS: Record<LeaveUnpaidReason, string> = {
   probation: 'Counts as unpaid leave: this leave type is not given during probation',
   not_assigned: 'Counts as unpaid leave: no quantity of this leave type is assigned',
+  lop: 'Unpaid leave (loss of pay): no leave quota is needed',
 };
+
+// ---------------------------------------------------------------------------------------------------------------
+// Unpaid leave (loss of pay): the common leave template (29 December 2026, Kunal)
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * One leave type per company that anyone it is switched on for can apply for without any leave quota. Every day of
+ * it is unpaid: it shows as LWP in attendance and comes off pay as loss of pay. Only the HR manager (HR Workspace)
+ * or SAMPLEDGE Console switches it on, for the whole company or for one HR Workspace's people.
+ */
+export const LOP_TEMPLATE = {
+  systemKey: 'lop',
+  code: 'LOP',
+  name: 'Unpaid Leave (Loss of Pay)',
+  color: '#dc2626',
+  description: 'Leave without pay. No leave quota is needed: every day taken is unpaid and is deducted from salary as loss of pay.',
+} as const;
+
+export const lopTemplateSwitchInput = z.object({
+  enabled: z.boolean(),
+  /** The HR Workspace whose people it is switched for; left out or null: the whole company. */
+  hrWorkspaceId: z.string().uuid().nullable().optional(),
+}).strict();
+export type LopTemplateSwitchInput = z.infer<typeof lopTemplateSwitchInput>;
+
+/** The common unpaid leave template as Leave Management and Console show it. */
+export interface LopTemplateView {
+  /** The leave type behind it; null until it is switched on the first time. */
+  leaveTypeId: string | null;
+  code: string;
+  name: string;
+  description: string;
+  enabledForAll: boolean;
+  hrWorkspaces: { id: string; name: string; enabled: boolean; canSwitch: boolean }[];
+  /** Whether the caller may switch it for the whole company. */
+  canSwitchAll: boolean;
+  /** Whether the caller may switch it anywhere (HR manager or Console; the Super Workspace sees it read-only). */
+  canSwitch: boolean;
+  /** Days of it applied for this year: approved and waiting. */
+  approvedDays: string;
+  pendingDays: string;
+  changedBy: { name: string | null; level: string | null; at: string | null };
+}

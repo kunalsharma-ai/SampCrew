@@ -15,7 +15,7 @@ const ICONS: Record<RequestCenterIcon, string> = {
 
 export interface RequestOptionsLite {
   categories: RequestCategory[];
-  leaveTypes: { id: string; name: string; code: string; color: string; available: string | null; allowHalfDay: boolean; kind: string; paid: boolean }[];
+  leaveTypes: { id: string; name: string; code: string; color: string; available: string | null; quotaFree?: boolean; allowHalfDay: boolean; kind: string; paid: boolean }[];
   me: { name: string; levelLabel: string };
   suggested: { membershipId: string; name: string; levelLabel: string; roleLabel?: string | null }[];
   defaults: { primaryApproverId: string | null; additionalApproverIds: string[] };

@@ -28,7 +28,7 @@ export function MyLeaveTypes({ types }: { types: LeaveMineType[] }) {
                 </dd></div>
                 <div><dt className="inline text-fg-subtle">Managed by: </dt><dd className="inline">{t.managedBy}</dd></div>
                 <div><dt className="inline text-fg-subtle">Created by: </dt><dd className="inline">{byLine(t.createdBy)}</dd></div>
-                <div><dt className="inline text-fg-subtle">Your quantity for {new Date().getFullYear()}: </dt><dd className="inline" data-testid="my-quantity">{t.notAssigned ? 'Not Assigned' : `${t.assigned} days, ${t.balance} left`}</dd></div>
+                <div><dt className="inline text-fg-subtle">Your quantity for {new Date().getFullYear()}: </dt><dd className="inline" data-testid="my-quantity">{t.quotaFree ? `No quota needed: every day is unpaid (loss of pay). ${t.used} days taken this year` : t.notAssigned ? 'Not Assigned' : `${t.assigned} days, ${t.balance} left`}</dd></div>
               </dl>
             </section>
           ))}

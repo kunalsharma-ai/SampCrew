@@ -81,6 +81,7 @@ export function TypesPanel({ types, options, isSuper, canCreate, canVisibility, 
                     <div className="flex items-center gap-2">
                       <span className="size-2.5 shrink-0 rounded-full" style={{ background: t.color }} aria-hidden />
                       <span className="font-medium">{t.name}</span> <Badge>{t.code}</Badge>
+                      {t.quotaFree && <Badge tone="info">Common template · no quota</Badge>}
                     </div>
                     {t.description && <div className="mt-0.5 max-w-md text-xs text-fg-muted">{t.description}</div>}
                     <div className="mt-0.5 text-xs text-fg-subtle">{t.paid ? 'Paid' : 'Unpaid'}{t.creditLabel ? ` · ${t.creditLabel} credited` : ''} · Managed by {owner(t)}</div>
@@ -99,9 +100,9 @@ export function TypesPanel({ types, options, isSuper, canCreate, canVisibility, 
                     <div className="flex flex-wrap justify-end gap-1">
                       <Button size="sm" variant="ghost" onClick={() => start(async () => { const r = await leaveTypeAction(t.id); if (r.ok) setHistory(r.data!); })}><History className="size-3.5" /> History</Button>
                       {t.canManage && <Button size="sm" variant="ghost" onClick={() => setForm(t)}>Edit</Button>}
-                      {isSuper && <Button size="sm" variant="ghost" onClick={() => setRules(t)}><SlidersHorizontal className="size-3.5" /> Rules</Button>}
+                      {isSuper && !t.quotaFree && <Button size="sm" variant="ghost" onClick={() => setRules(t)}><SlidersHorizontal className="size-3.5" /> Rules</Button>}
                       {t.canManage && <Button size="sm" variant="ghost" onClick={() => setStatus(t)}>{t.active ? 'Turn off' : 'Turn on'}</Button>}
-                      {isSuper && !t.used && (
+                      {isSuper && !t.used && !t.quotaFree && (
                         <Button data-delete-area="leave" data-delete={`leave type ${t.name}`} size="sm" variant="ghost" onClick={() => { if (confirm(`Remove ${t.name}? Nobody has applied for it yet.`)) run(() => deleteLeaveTypeAction(t.id), () => `${t.name} removed`); }}>Remove</Button>
                       )}
                     </div>

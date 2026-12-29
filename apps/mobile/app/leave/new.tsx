@@ -127,7 +127,7 @@ function NewLeaveBody() {
             label="Leave type"
             help="field.leaveType"
             value={typeId}
-            options={balances.map((b) => ({ value: b.leaveTypeId, label: b.tracked ? `${b.name} (${b.available})` : b.notAssigned ? `${b.name} (Not Assigned)` : b.name }))}
+            options={balances.map((b) => ({ value: b.leaveTypeId, label: b.tracked ? `${b.name} (${b.available})` : b.quotaFree ? `${b.name} (no quota, unpaid)` : b.notAssigned ? `${b.name} (Not Assigned)` : b.name }))}
             onChange={setTypeId}
           />
         )}
