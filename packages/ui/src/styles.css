@@ -812,19 +812,30 @@ input[data-calendar]::-webkit-calendar-picker-indicator {
 .sc-stage svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .sc-foot { font-size: .75rem; color: var(--ink-2); opacity: .8; }
 
-/* Small screens: a band above the form with the logo and the workspace name; the stage glows faintly behind it. */
+/* Phones and tablets: a band above the form. Everything stacks in one column and nothing sits on anything else: the
+ * logo, the greeting, the workspace name (sized to the screen, words wrap), the words and highlights, the level
+ * chips, then the animated picture in its own strip below them (never behind the words). */
 @media (max-width: 1023px) {
-  .sc-content { padding: 1.25rem 1.25rem 1.4rem; gap: .6rem; align-items: center; text-align: center; }
+  .sc-content { padding: 1.25rem 1.25rem 1rem; gap: .6rem; align-items: center; text-align: center; }
+  .sc-copy { display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 36rem; }
   .sc-logo { height: 38px; }
   .sc-eyebrow { font-size: .6875rem; justify-content: center; }
-  .sc-name { font-size: clamp(2rem, 9vw, 3rem); }
-  [data-scene="console"] .sc-name { font-size: clamp(1.6rem, 7vw, 2.5rem); }
+  .sc-name { font-size: clamp(1.75rem, 8.4vw, 3rem); overflow-wrap: anywhere; }
+  [data-scene="console"] .sc-name { font-size: clamp(1.5rem, 7vw, 2.5rem); }
   .sc-underline { margin: .6rem auto 0; width: 5rem; height: 4px; }
   .sc-title { font-size: 1rem; margin-top: .6rem; }
-  .sc-message, .sc-highlights, .sc-foot { display: none; }
-  .sc-stage { position: absolute; inset: 0; min-height: 0; opacity: .18; pointer-events: none; }
+  .sc-message { margin-top: .35rem; font-size: .875rem; line-height: 1.5; }
+  .sc-highlights { justify-content: center; margin-top: .7rem; gap: .4rem; }
+  .sc-highlights li { padding: .25rem .7rem; font-size: .75rem; }
+  .sc-foot { display: none; }
+  .sc-stage { flex: none; width: 100%; max-width: 36rem; height: clamp(8.5rem, 34vw, 15rem); min-height: 0; overflow: hidden; pointer-events: none; }
   .sc-choices { justify-content: center; margin-top: .7rem; }
   .sc-choices > span { display: none; }
+}
+/* Phones: the longer description waits for a wider screen, so the form still starts on the first screen. */
+@media (max-width: 639px) {
+  .sc-message { display: none; }
+  .sc-choices a { padding: .3rem .65rem; }
 }
 
 /* Light and dark: every world can be shown either way (auto keeps each workspace's own). */
@@ -954,6 +965,21 @@ input[data-calendar]::-webkit-calendar-picker-indicator {
   .sc-panel { align-items: flex-start; padding-top: 1rem; }
   .sc-card { padding: 1.1rem 1.15rem 1rem; border-radius: 22px; }
   .sc-card-trust { justify-content: center; }
+}
+/* Narrow phones: Help & Support, the light/dark buttons and Colours wrap onto two rows instead of running off the
+ * screen; the card's name and Secure chip share the row without squeezing each other. */
+@media (max-width: 479px) {
+  .sc-panel { padding-left: .875rem; padding-right: .875rem; }
+  .sc-theme { flex-wrap: wrap; justify-content: center; gap: .5rem .3rem; }
+  .sc-help { margin-right: 0; white-space: nowrap; height: 2.3rem; padding: 0 .7rem 0 .55rem; font-size: .75rem; gap: .3rem; }
+  .sc-theme-modes button { width: 1.75rem; height: 1.75rem; }
+  .sc-theme-open { white-space: nowrap; height: 2.3rem; padding: 0 .7rem 0 .55rem; font-size: .75rem; gap: .35rem; }
+  .sc-theme-pop { left: 0; right: 0; margin-inline: auto; width: min(17rem, calc(100vw - 2rem)); transform-origin: top center; }
+  .sc-card-head { flex-wrap: wrap; gap: .7rem; }
+  .sc-card-id { flex: 1 1 11rem; }
+  .sc-card-chip { margin-left: auto; }
+  .sc-card-name { font-size: 1.1rem; }
+  .sc-card-body h2 { font-size: 1.3rem; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
