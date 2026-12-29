@@ -223,6 +223,49 @@ const unread = async (p) => {
     await shot(pp, 'login-phone-web', { wait: 2200 });
     await phone.close();
 
+    // Phones from 320 to 430 wide, every level, light and dark: the picture has its own strip under the words (never
+    // behind them), nothing runs off the side, and Help & Support, the look buttons, Colours and the form stay on screen.
+    for (const width of [320, 360, 390, 430]) {
+      const ctx = await b.newContext({ viewport: { width, height: 800 }, isMobile: true, hasTouch: true });
+      const mp = await ctx.newPage();
+      watch(mp, `phone-${width}`);
+      for (const [space] of scenes) {
+        for (const mode of ['light', 'dark']) {
+          await mp.addInitScript((m) => window.localStorage.setItem('crew-signin-theme', JSON.stringify({ mode: m, palette: 'signature' })), mode);
+          await mp.goto(`${BASE}/login?space=${space}`);
+          await mp.locator(`[data-testid=sign-in-page][data-mode=${mode}]`).waitFor();
+          await mp.waitForTimeout(1600);
+          const where = `${space} ${mode} at ${width}px`;
+          const r = await mp.evaluate(() => {
+            const box = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
+            const hit = (a, z) => a.l < z.r && z.l < a.r && a.t < z.b && z.t < a.b;
+            const stage = box(document.querySelector('[data-testid=welcome-stage]'));
+            const words = ['.sc-top', '.sc-greet', '.sc-eyebrow', '.sc-name', '.sc-title', '.sc-highlights', '.sc-choices']
+              .map((s) => [s, document.querySelector(s)]).filter(([, e]) => e && e.getBoundingClientRect().height > 0);
+            const controls = ['[data-testid=sign-in-help]', '[data-testid=theme-mode-auto]', '[data-testid=theme-mode-light]', '[data-testid=theme-mode-dark]', '[data-testid=theme-palettes]', '[data-testid=sign-in-card]']
+              .map((s) => [s, document.querySelector(s)]).filter(([, e]) => e);
+            return {
+              overlaps: words.filter(([, e]) => hit(box(e), stage)).map(([s]) => s),
+              wordsOverlap: words.flatMap(([s, e], i) => words.slice(i + 1).filter(([, f]) => hit(box(e), box(f))).map(([t]) => `${s}/${t}`)),
+              offScreen: controls.filter(([, e]) => { const b = box(e); return b.l < -1 || b.r > innerWidth + 1; }).map(([s]) => s),
+              controlsOverlap: controls.flatMap(([s, e], i) => controls.slice(i + 1).filter(([, f]) => hit(box(e), box(f))).map(([t]) => `${s}/${t}`)),
+              pageWidth: document.documentElement.scrollWidth,
+              stageOpacity: Number(getComputedStyle(document.querySelector('[data-testid=welcome-stage]')).opacity),
+            };
+          });
+          expect(r.overlaps.length === 0, `${where}: ${r.overlaps.join(', ')} sit on the animated picture`);
+          expect(r.wordsOverlap.length === 0, `${where}: welcome words overlap each other (${r.wordsOverlap.join(', ')})`);
+          expect(r.offScreen.length === 0, `${where}: ${r.offScreen.join(', ')} run off the screen`);
+          expect(r.controlsOverlap.length === 0, `${where}: controls overlap (${r.controlsOverlap.join(', ')})`);
+          expect(r.pageWidth <= width, `${where}: the page is ${r.pageWidth}px wide, wider than the screen`);
+          expect(r.stageOpacity > 0.9, `${where}: the picture should be shown clearly in its own strip`);
+        }
+      }
+      if (width === 360) await shot(mp, 'login-phone-360', { wait: 400 });
+      await ctx.close();
+    }
+    ok('phones 320-430 wide, every level, light and dark: no overlaps, nothing off screen, all controls reachable');
+
     const still = await b.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
     const sp = await still.newPage();
     watch(sp, 'reduced-motion');
