@@ -194,6 +194,20 @@ async function checkIn(p, state) {
     await sp.getByTestId('register-row').filter({ hasText: /Sunita/ }).first().getByText(/corrected/).waitFor({ timeout: 15000 }).catch((e) => fail(sp, e));
     ok('Super Workspace verifies the pending day as office with a reason; the register shows it corrected');
 
+    await sp.getByTestId('report-export').click();
+    const rd = sp.getByTestId('report-dialog');
+    await rd.waitFor();
+    await save(sp, '08-export-report');
+    const [d] = await Promise.all([sp.waitForEvent('download', { timeout: 30000 }), rd.getByTestId('report-download').click()]);
+    const file = path.join(os.tmpdir(), `wm-${Date.now()}-${d.suggestedFilename()}`);
+    await d.saveAs(file);
+    const zip = unzipSync(new Uint8Array(fs.readFileSync(file)));
+    const book = strFromU8(zip['xl/workbook.xml']);
+    for (const name of ['Attendance Summary', 'Detailed Register', 'Employee Summary']) if (!book.includes(name)) throw new Error(`report has no "${name}" sheet`);
+    const sheet2 = strFromU8(zip['xl/worksheets/sheet2.xml']);
+    if (!/<pane [^>]*state="frozen"/.test(sheet2) || !/<autoFilter /.test(sheet2)) throw new Error('register sheet has no frozen header or filter');
+    ok(`report ${d.suggestedFilename()} has the summary, register and employee sheets, frozen headers and filters`);
+
     // Office network check (29 December 2026): the Super Workspace adds the network it is on as an office network; the
     // supervisor, whose browser refuses the location, presses Update my location and is confirmed by the network.
     await sp.goto(BASE + '/attendance/work-mode/settings');
@@ -209,20 +223,6 @@ async function checkIn(p, state) {
     await sunita.getByText(/office network/).first().waitFor({ timeout: 20000 }).catch((e) => fail(sunita, e));
     await save(sunita, '10-update-from-office-network');
     ok(`Super Workspace adds office network ${savedIps.join(', ')}; Update my location without a location is confirmed by it`);
-
-    await sp.getByTestId('report-export').click();
-    const rd = sp.getByTestId('report-dialog');
-    await rd.waitFor();
-    await save(sp, '08-export-report');
-    const [d] = await Promise.all([sp.waitForEvent('download', { timeout: 30000 }), rd.getByTestId('report-download').click()]);
-    const file = path.join(os.tmpdir(), `wm-${Date.now()}-${d.suggestedFilename()}`);
-    await d.saveAs(file);
-    const zip = unzipSync(new Uint8Array(fs.readFileSync(file)));
-    const book = strFromU8(zip['xl/workbook.xml']);
-    for (const name of ['Attendance Summary', 'Detailed Register', 'Employee Summary']) if (!book.includes(name)) throw new Error(`report has no "${name}" sheet`);
-    const sheet2 = strFromU8(zip['xl/worksheets/sheet2.xml']);
-    if (!/<pane [^>]*state="frozen"/.test(sheet2) || !/<autoFilter /.test(sheet2)) throw new Error('register sheet has no frozen header or filter');
-    ok(`report ${d.suggestedFilename()} has the summary, register and employee sheets, frozen headers and filters`);
 
     // 4. HR Workspace sees the dashboard; Employee Workspace does not.
     const hr = await signIn(b, 'hr.admin@demo.crew.local');
