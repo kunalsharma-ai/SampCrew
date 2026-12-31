@@ -27,6 +27,7 @@
 const path = require('node:path');
 const { chromium } = require('playwright');
 require('./delete-password.cjs');
+const { nextYearLeaveDay } = require('./leave-flow-day.cjs');
 const { MongoClient } = require(require.resolve('mongodb', { paths: [path.join(__dirname, '../apps/api')] }));
 
 const MONGODB_URL = process.env.MONGODB_URL ?? 'mongodb://localhost:27017/crew?replicaSet=rs0';
@@ -60,7 +61,8 @@ function leaveDay() {
   const d = new Date();
   d.setUTCDate(d.getUTCDate() + 3);
   while (![2, 3, 4].includes(d.getUTCDay())) d.setUTCDate(d.getUTCDate() + 1);
-  if (d.getUTCFullYear() !== new Date().getUTCFullYear()) throw new Error('Run this test before the last days of December (leave must fall in the current year)');
+  // Last days of December: a Tuesday to Thursday next January instead of refusing to run.
+  if (d.getUTCFullYear() !== new Date().getUTCFullYear()) return nextYearLeaveDay(2, [2, 3, 4]);
   return iso(d);
 }
 

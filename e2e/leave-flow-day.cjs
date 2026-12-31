@@ -20,4 +20,21 @@ function leaveFlowTuesday(now = new Date()) {
   return d.toISOString().slice(0, 10);
 }
 
-module.exports = { leaveFlowTuesday };
+/**
+ * For flows whose leave day would otherwise fall in the past at the very end of December: the slot-th working day of
+ * next January (counting only the given weekdays), never 1 January and never the leave flow's Tuesday, Wednesday and
+ * Thursday. Each flow uses its own slot so two flows never book the same day. Applying for next year's leave works
+ * before next year's quantities are set (the type then shows Not Assigned).
+ */
+function nextYearLeaveDay(slot, weekdays = [1, 2, 3, 4, 5], now = new Date()) {
+  const tue = Date.parse(`${leaveFlowTuesday(now)}T00:00:00Z`);
+  const taken = new Set([0, 1, 2].map((k) => new Date(tue + k * 86400000).toISOString().slice(0, 10)));
+  const d = new Date(Date.UTC(now.getUTCFullYear() + 1, 0, 2));
+  for (let left = slot; ; d.setUTCDate(d.getUTCDate() + 1)) {
+    const iso = d.toISOString().slice(0, 10);
+    if (!weekdays.includes(d.getUTCDay()) || taken.has(iso) || d.getTime() < now.getTime() + 2 * 86400000) continue;
+    if (left-- === 0) return iso;
+  }
+}
+
+module.exports = { leaveFlowTuesday, nextYearLeaveDay };
