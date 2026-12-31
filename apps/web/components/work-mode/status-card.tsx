@@ -1,5 +1,4 @@
 'use client';
-import { useDeviceTimeZone } from '@/lib/device-time';
 import { readingSentence, unverifiedReason } from '@crew/contracts';
 import { Alert, Button, cn } from '@crew/ui';
 import { Building2, Home, LocateFixed, LogIn, LogOut, MapPin, Repeat, ShieldCheck, ShieldQuestion, Sparkles } from 'lucide-react';
@@ -38,7 +37,7 @@ export function WorkModeStatusCard({ today: rendered }: { today: AttendanceToday
   const [notice, setNotice] = useState<{ tone: 'success' | 'warning' | 'danger' | 'info'; text: string } | null>(null);
   const wm = today.workMode!;
   const labels = wm.labels ?? DEFAULT_LABELS;
-  const tz = useDeviceTimeZone(today.timeZone);
+  const tz = today.timeZone;
   const next = today.nextDirection;
   const checkedIn = next === 'out';
   const state = (wm.state ?? (checkedIn ? null : null)) as WorkModeStateKey | null;
