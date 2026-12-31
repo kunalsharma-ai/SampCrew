@@ -4,6 +4,7 @@ import {
   ACCESS_LEVEL_LABEL,
   DAY_STATUS_LABEL,
   LOCATION_VERIFICATION_LABEL,
+  punchSignal,
   REPORT_SHEETS,
   REPORT_SHEET_LABEL,
   WORK_MODE_ISSUE_LABEL,
@@ -353,6 +354,9 @@ export class WorkforceService {
       checkInPlace: detail?.checkIn?.place ?? null, checkOutPlace: detail?.checkOut?.place ?? null,
       checkInZone: detail?.checkIn?.zone ?? null, checkOutZone: detail?.checkOut?.zone ?? null,
       checkInVerification: detail?.checkIn?.verification ?? null, checkOutVerification: detail?.checkOut?.verification ?? null,
+      // The sign each end was decided by: location, office network, both, kiosk or device (29 December 2026).
+      checkInSignal: detail?.checkIn ? punchSignal(detail.checkIn.verification, detail.checkIn.network) : null,
+      checkOutSignal: detail?.checkOut ? punchSignal(detail.checkOut.verification, detail.checkOut.network) : null,
       verified: mode === null ? null : mode !== 'pending_verification',
       workedMinutes: (d.worked_minutes as number) ?? 0,
       officeMinutes: (d.office_minutes as number) ?? 0,

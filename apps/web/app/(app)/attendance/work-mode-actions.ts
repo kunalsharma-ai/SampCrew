@@ -13,7 +13,8 @@ export async function checkpointAction(body: { latitude?: number; longitude?: nu
   const r = await act(() => api<{
     zone: { zone: string; place: { name: string } | null; verification: string; distanceM: number | null; nearest?: ZoneResult['nearest'] };
     settled: number;
-    location: { latitude: number; longitude: number; accuracyM: number | null; at: string };
+    /** Null when the device could not read its location and the office network settled the update. */
+    location: { latitude: number; longitude: number; accuracyM: number | null; at: string } | null;
   }>('/attendance/work-mode/checkpoint', { method: 'POST', body }));
   refresh();
   return r;
@@ -31,13 +32,13 @@ export async function saveWorkModeSettingsAction(body: Record<string, unknown>) 
   return r;
 }
 
-export async function saveOfficeAction(id: string, body: { latitude: number; longitude: number; radiusM: number; addressLine?: string | null; active: boolean }) {
+export async function saveOfficeAction(id: string, body: { latitude: number; longitude: number; radiusM: number; addressLine?: string | null; active: boolean; networks?: string[] }) {
   const r = await act(() => api(`/attendance/work-mode/offices/${id}`, { method: 'PUT', body }), 'Office location saved.');
   refresh('/attendance/offices');
   return r;
 }
 
-export async function createOfficeAction(body: { name: string; legalEntityId: string; city?: string | null; region?: string | null; latitude: number; longitude: number; radiusM: number; addressLine?: string | null }) {
+export async function createOfficeAction(body: { name: string; legalEntityId: string; city?: string | null; region?: string | null; latitude: number; longitude: number; radiusM: number; addressLine?: string | null; networks?: string[] }) {
   const r = await act(() => api('/attendance/work-mode/offices', { method: 'POST', body }), 'Office added.');
   refresh('/attendance/offices');
   return r;

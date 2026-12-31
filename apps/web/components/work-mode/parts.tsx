@@ -1,5 +1,6 @@
 import { Badge } from '@crew/ui';
-import { Building2, Home, Repeat, ShieldQuestion } from 'lucide-react';
+import { PUNCH_SIGNAL_LABEL, type PunchSignal } from '@crew/contracts';
+import { Building2, Fingerprint, Home, MapPin, Repeat, ShieldQuestion, Wifi } from 'lucide-react';
 import type { WorkModeLabels, WorkModeStateKey } from '@/lib/types';
 
 /** Office / home / hybrid attendance building blocks shared by the employee, dashboard and register pages. */
@@ -36,6 +37,33 @@ export function ModeBadge({ mode, labels, provisional, corrected }: { mode: stri
     <Badge tone={MODE_TONE[m] ?? 'neutral'}>
       <Icon className="size-3" aria-hidden /> {modeLabel(mode, labels)}{provisional ? ' (so far)' : ''}{corrected ? ' · corrected' : ''}
     </Badge>
+  );
+}
+
+const SIGNAL_TONE: Record<PunchSignal, 'accent' | 'success' | 'info' | 'neutral' | 'warning'> = {
+  location: 'neutral', location_network: 'neutral', network: 'info', device: 'neutral', none: 'warning',
+};
+
+/**
+ * The sign a check-in, check-out or location update was decided by (29 December 2026): the location, the office
+ * network, both, a kiosk or device, or nothing verified. Shown in the register, the day detail and the employee view.
+ */
+export function SignalBadge({ signal, place, className }: { signal: string | null | undefined; place?: string | null; className?: string }) {
+  if (!signal || !(signal in PUNCH_SIGNAL_LABEL)) return null;
+  const s = signal as PunchSignal;
+  const title = s === 'network' ? `Decided by the office network${place ? ` of ${place}` : ''}: the location was missing or too vague`
+    : s === 'location_network' ? 'Decided by the location; the address was also an office network'
+    : s === 'location' ? 'Decided by the location' : s === 'device' ? 'Recorded on a kiosk or attendance device' : 'Neither the location nor the network could verify it';
+  return (
+    <span className={className} title={title} data-testid="signal-badge" data-signal={s}>
+      <Badge tone={SIGNAL_TONE[s]}>
+        {(s === 'location' || s === 'location_network') && <MapPin className="size-3" aria-hidden />}
+        {(s === 'network' || s === 'location_network') && <Wifi className="size-3" aria-hidden />}
+        {s === 'device' && <Fingerprint className="size-3" aria-hidden />}
+        {s === 'none' && <ShieldQuestion className="size-3" aria-hidden />}
+        {PUNCH_SIGNAL_LABEL[s]}
+      </Badge>
+    </span>
   );
 }
 

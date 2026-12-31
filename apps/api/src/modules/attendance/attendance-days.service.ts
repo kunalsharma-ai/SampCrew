@@ -373,6 +373,8 @@ export class AttendanceDaysService {
       work_zone: (ev.work_zone as 'office' | 'remote' | 'unverified' | 'neutral' | null | undefined) ?? null,
       work_place_name: (ev.work_place_name as string | null | undefined) ?? null,
       location_verification: (ev.location_verification as string | null | undefined) ?? null,
+      // Office network check (29 December 2026): was the punch's address an office network.
+      network_match: (ev.network_match as 'office' | 'other' | null | undefined) ?? null,
     }));
   }
 

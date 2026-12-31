@@ -1413,10 +1413,15 @@ export const TABLES: Record<string, TableSpec> = {
       // Where the punch was for office / home classification, worked out when it was recorded (contracts resolveZone).
       // The coordinates themselves go to attendance_locations, which follows the company's retention period.
       work_zone: {"enum": ["office", "remote", "unverified", "neutral"], "type": "string"},
-      location_verification: {"enum": ["verified", "device", "no_location", "denied", "unavailable", "poor_accuracy", "mock_location", "not_needed"], "type": "string"},
+      location_verification: {"enum": ["verified", "device", "network", "no_location", "denied", "unavailable", "poor_accuracy", "mock_location", "not_needed"], "type": "string"},
       work_place_id: {"type": "uuid"},
       work_place_name: {"type": "string"},
       work_place_kind: {"enum": ["office", "site"], "type": "string"},
+      // Office network check (29 December 2026, contracts office-network.ts): whether the address of a live web or
+      // phone punch was one of the office networks (office) or not (other); null when there was nothing to compare.
+      // Verification "network" means the network settled a punch whose location was missing or too vague. Added by 0710.
+      network_match: {"enum": ["office", "other"], "type": "string"},
+      network_place_name: {"type": "string"},
     },
     unique: [
       {"cols": [{"col": "id"}], "name": "attendance_events_pkey", "primary": true},
@@ -1563,7 +1568,8 @@ export const TABLES: Record<string, TableSpec> = {
       location_retention_days: {"default": 90, "required": true, "type": "int"},
       // How attendance reads the location, chosen at company registration (contracts LOCATION_TRACKING, issue #86).
       location_tracking: {"default": "punch", "enum": ["off", "punch", "real_time"], "required": true, "type": "string"},
-      // Office network addresses (IPs or IPv4 CIDR ranges): a punch from another network is remarked Work From Home.
+      // Office network addresses (IPv4 / IPv6, or CIDR ranges) for every office (issue #86, IPv6 and the office network
+      // check of 29 December 2026): a live punch from one of them is an office sign; see contracts office-network.ts.
       office_ips: {"default": {"json": []}, "required": true, "type": "string[]"},
       max_accuracy_m: {"default": 150, "required": true, "type": "int"},
       min_office_minutes: {"default": 60, "required": true, "type": "int"},
@@ -1678,7 +1684,7 @@ export const TABLES: Record<string, TableSpec> = {
       purged_at: {"type": "timestamp"},
       source: {"enum": ["web", "mobile", "qr", "device"], "required": true, "type": "string"},
       tenant_id: {"required": true, "type": "uuid"},
-      verification: {"enum": ["verified", "device", "no_location", "denied", "unavailable", "poor_accuracy", "mock_location", "not_needed"], "required": true, "type": "string"},
+      verification: {"enum": ["verified", "device", "network", "no_location", "denied", "unavailable", "poor_accuracy", "mock_location", "not_needed"], "required": true, "type": "string"},
       zone: {"enum": ["office", "remote", "unverified", "neutral"], "required": true, "type": "string"},
       // A reading that could not be verified, settled by the person's own "Update my location" the same day
       // (1 December 2026): the zone and place it now counts as, and the update that settled it. The original
@@ -1688,6 +1694,9 @@ export const TABLES: Record<string, TableSpec> = {
       settled_place_name: {"type": "string"},
       settled_by_location_id: {"type": "uuid"},
       settled_at: {"type": "timestamp"},
+      // The office network check of the same reading (see attendance_events.network_match). Added by 0710.
+      network_match: {"enum": ["office", "other"], "type": "string"},
+      network_place_name: {"type": "string"},
     },
     unique: [
       {"cols": [{"col": "id"}], "name": "attendance_locations_pkey", "primary": true},
@@ -7261,6 +7270,9 @@ export const TABLES: Record<string, TableSpec> = {
       // Off: the location keeps its geofence but is not an office for office / home classification (2026-11-25).
       geofence_active: {"default": true, "required": true, "type": "bool"},
       geofence_radius_m: {"type": "int"},
+      // The office's own network addresses (IPv4 / IPv6, or CIDR ranges) for the attendance office network check
+      // (29 December 2026). A live punch from one of them is an office sign naming this office. Added by 0710.
+      network_ips: {"default": {"json": []}, "required": true, "type": "string[]"},
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
       kind: {"default": "office", "enum": ["office", "branch", "factory", "warehouse", "store", "hospital", "site", "remote_hub"], "required": true, "type": "string"},
       latitude: {"scale": 6, "type": "decimal"},

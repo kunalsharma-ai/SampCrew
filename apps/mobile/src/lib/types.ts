@@ -7,6 +7,11 @@ export interface Punch {
   geofence: string | null;
   flags?: string[];
   purpose?: 'work' | 'break' | null;
+  /** Where the punch counted (office / home classification). */
+  workZone?: string | null;
+  workPlace?: string | null;
+  /** The sign it was decided by: location, office network, both, kiosk or device (29 December 2026). */
+  signal?: string | null;
 }
 export interface Today {
   employeeId: string;
@@ -32,7 +37,7 @@ export interface Today {
     unverifiedMinutes: number;
     places: string[];
     explanation: string[];
-    current: { zone: string; place: string | null; at: string } | null;
+    current: { zone: string; place: string | null; at: string; signal?: string | null } | null;
     offices: { name: string }[];
     lastLocation?: { latitude: number; longitude: number; accuracyM: number | null; at: string; kind: 'update' | 'punch'; zone: string; place: string | null } | null;
     settledCount?: number;

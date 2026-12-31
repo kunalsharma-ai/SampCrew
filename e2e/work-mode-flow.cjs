@@ -208,6 +208,22 @@ async function checkIn(p, state) {
     if (!/<pane [^>]*state="frozen"/.test(sheet2) || !/<autoFilter /.test(sheet2)) throw new Error('register sheet has no frozen header or filter');
     ok(`report ${d.suggestedFilename()} has the summary, register and employee sheets, frozen headers and filters`);
 
+    // Office network check (29 December 2026): the Super Workspace adds the network it is on as an office network; the
+    // supervisor, whose browser refuses the location, presses Update my location and is confirmed by the network.
+    await sp.goto(BASE + '/attendance/work-mode/settings');
+    await sp.getByTestId('office-networks').waitFor().catch((e) => fail(sp, e));
+    await sp.getByTestId('add-your-ip').click();
+    await save(sp, '09-office-networks');
+    await sp.getByTestId('save-work-mode-settings').click();
+    await see(sp, 'Saved. New and recalculated days use these rules.');
+    const savedIps = (await owner('GET', '/attendance/work-mode/settings')).settings.officeIps;
+    if (!savedIps.length) throw new Error('office network was not saved');
+    await sunita.goto(BASE + '/attendance');
+    await sunita.getByTestId('wm-update-location').click();
+    await sunita.getByText(/office network/).first().waitFor({ timeout: 20000 }).catch((e) => fail(sunita, e));
+    await save(sunita, '10-update-from-office-network');
+    ok(`Super Workspace adds office network ${savedIps.join(', ')}; Update my location without a location is confirmed by it`);
+
     // 4. HR Workspace sees the dashboard; Employee Workspace does not.
     const hr = await signIn(b, 'hr.admin@demo.crew.local');
     await hr.goto(BASE + '/attendance/work-mode');

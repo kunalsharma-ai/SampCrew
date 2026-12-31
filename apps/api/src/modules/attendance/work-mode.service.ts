@@ -5,14 +5,20 @@ import {
   DEFAULT_WORK_MODE_LABELS,
   DEFAULT_WORK_MODE_SETTINGS,
   classifyWorkMode,
+  combineWithNetwork,
+  networkSignal,
+  punchSignal,
   resolveOwnUpdate,
   resolveZone,
+  canonicalIp,
   workModeLabel,
   zonedTime,
   type AttendanceNoticeKey,
   type LocationStatus,
   type ModeCheckpoint,
   type ModePunch,
+  type NetworkSignal,
+  type OfficeNetwork,
   type OfficeRequirement,
   type PunchZone,
   type WorkAssignmentInput,
@@ -58,7 +64,7 @@ export interface WorkModeSettings {
   updatedAt: Date | null;
   /** How attendance reads the location, chosen at company registration (issue #86). */
   locationTracking: LocationTracking;
-  /** Office network addresses: a punch from another network is remarked Work From Home. */
+  /** Office network addresses for every office (office-network.ts): a live punch from one of them is an office sign. */
   officeIps: string[];
 }
 
@@ -68,6 +74,8 @@ export interface PunchPlace {
   zone: ZoneResult;
   requirement: OfficeRequirement;
   fix: { lat: number; lon: number; accuracyM: number | null } | null;
+  /** What the punch's network address said (office network check, 29 December 2026); null when nothing was compared. */
+  network?: NetworkSignal | null;
 }
 
 const attrsOf = (e: EmployeeCtx) =>
@@ -174,7 +182,8 @@ export class WorkModeService implements OnModuleInit {
       const v = await this.access.viewer(tx);
       const s = await this.settings(tx);
       const canConfigure = await this.authz.require('attendance:configure', undefined, tx).then(() => true, () => false);
-      return { settings: s, defaults: DEFAULT_WORK_MODE_SETTINGS, canConfigure, canRename: canConfigure && v.level === 'super' };
+      // yourIp: the address this request came from, so HR can add the office network they are on with one click.
+      return { settings: s, defaults: DEFAULT_WORK_MODE_SETTINGS, canConfigure, canRename: canConfigure && v.level === 'super', yourIp: canonicalIp(requestContext.get()?.ip) || null };
     });
   }
 
@@ -258,13 +267,40 @@ export class WorkModeService implements OnModuleInit {
   }
 
   /** Where a live web or phone punch was. */
-  async punchPlace(tx: TenantTx, e: EmployeeCtx, fix: { latitude?: number; longitude?: number; accuracyM?: number; mockLocation?: boolean; locationStatus?: LocationStatus }): Promise<PunchPlace> {
+  async punchPlace(
+    tx: TenantTx, e: EmployeeCtx,
+    fix: { latitude?: number; longitude?: number; accuracyM?: number; mockLocation?: boolean; locationStatus?: LocationStatus; ip?: string | null; live?: boolean },
+  ): Promise<PunchPlace> {
     const s = await this.settings(tx);
     const has = fix.latitude !== undefined && fix.longitude !== undefined;
     const reading = has ? { lat: fix.latitude!, lon: fix.longitude!, accuracyM: fix.accuracyM ?? null, mock: fix.mockLocation === true } : null;
     if (!s.enabled) return { enabled: false, zone: { zone: 'unverified', verification: 'not_needed', place: null, distanceM: null }, requirement: 'none', fix: null };
-    const zone = resolveZone(reading, await this.placesFor(tx, e, s), { maxAccuracyM: s.maxAccuracyM, status: fix.locationStatus });
-    return { enabled: true, zone, requirement: await this.requirementFor(tx, e, s), fix: reading ? { lat: reading.lat, lon: reading.lon, accuracyM: reading.accuracyM } : null };
+    const places = await this.placesFor(tx, e, s);
+    const located = resolveZone(reading, places, { maxAccuracyM: s.maxAccuracyM, status: fix.locationStatus });
+    // The office network check (29 December 2026): only for a punch sent live, from the address it was sent from.
+    const network = networkSignal(fix.ip, await this.officeNetworks(tx, s), { live: fix.live !== false });
+    const zone = combineWithNetwork(located, network, { networkOnly: s.locationTracking === 'off' && !reading, countsAs: await this.officeCountsAs(tx, e, s) });
+    return { enabled: true, zone, requirement: await this.requirementFor(tx, e, s), fix: reading ? { lat: reading.lat, lon: reading.lon, accuracyM: reading.accuracyM } : null, network };
+  }
+
+  /**
+   * Every office network: each office's own addresses (Office locations page), then the company-wide list (Rules page).
+   * Archived offices and offices switched off for attendance are left out.
+   */
+  async officeNetworks(tx: TenantTx, s?: WorkModeSettings): Promise<OfficeNetwork[]> {
+    const settings = s ?? (await this.settings(tx));
+    const rows = await tx.memo('work_mode.office_networks', () => tx.collection('locations').find({ archived_at: null, 'network_ips.0': { $exists: true } }, { projection: { name: 1, network_ips: 1, geofence_active: 1 } }));
+    return [
+      ...rows.filter((l) => l.geofence_active !== false).map((l): OfficeNetwork => ({ placeId: l.id as string, placeName: l.name as string, entries: (l.network_ips as string[]) ?? [] })),
+      { placeId: null, placeName: null, entries: settings.officeIps },
+    ];
+  }
+
+  /** Whether an office counts as office for this person (their own and assigned offices, or any when the rule says so). */
+  private async officeCountsAs(tx: TenantTx, e: EmployeeCtx, s: WorkModeSettings) {
+    const a = await this.assignment(tx, e.id);
+    const own = new Set<string>([...(e.location_id ? [e.location_id] : []), ...((a?.office_ids as string[]) ?? [])]);
+    return (officeId: string): 'office' | 'remote' => (own.has(officeId) || s.otherOffices === 'office' ? 'office' : 'remote');
   }
 
   /** A kiosk or QR punch: at the kiosk's location. */
@@ -293,6 +329,8 @@ export class WorkModeService implements OnModuleInit {
       work_place_id: p.zone.place?.id ?? null,
       work_place_name: p.zone.place?.name ?? null,
       work_place_kind: p.zone.place?.kind ?? null,
+      network_match: p.network?.match ?? null,
+      network_place_name: p.network?.placeName ?? null,
     };
   }
 
@@ -307,6 +345,7 @@ export class WorkModeService implements OnModuleInit {
       latitude: p.fix?.lat ?? null, longitude: p.fix?.lon ?? null, accuracy_m: p.fix?.accuracyM ?? null,
       zone: p.zone.zone, verification: p.zone.verification, distance_m: p.zone.distanceM,
       place_id: p.zone.place?.id ?? null, place_name: p.zone.place?.name ?? null, place_kind: p.zone.place?.kind ?? null,
+      network_match: p.network?.match ?? null, network_place_name: p.network?.placeName ?? null,
     });
     if (p.zone.zone === 'unverified') await this.settleWithLastUpdate(tx, e, ev.captured_at);
     // Issue #102: a person's own punch is not notified back to them (a device or kiosk punch still is), so a punch the
@@ -391,7 +430,8 @@ export class WorkModeService implements OnModuleInit {
       const p = which === 'first' ? d.punches.find((x) => x.direction !== 'out') : [...d.punches].reverse().find((x) => x.direction === 'out');
       if (!p) return null;
       const z = zoneOfPunch(p);
-      return { at: p.captured_at, zone: z.zone, place: z.place, verification: p.location_verification ?? (z.zone === 'office' && (p.source === 'device' || p.source === 'qr') ? 'device' : null), source: p.source };
+      const verification = p.location_verification ?? (z.zone === 'office' && (p.source === 'device' || p.source === 'qr') ? 'device' : null);
+      return { at: p.captured_at, zone: z.zone, place: z.place, verification, source: p.source, network: p.network_match, signal: punchSignal(verification, p.network_match) };
     };
     const detail = { checkIn: ends('first'), checkOut: d.result.lastOut ? ends('last') : null, transitions: r.transitions.map((t) => ({ ...t, at: new Date(t.at).toISOString() })) };
     const previous = (stored?.work_mode as WorkModeState | null | undefined) ?? null;
@@ -472,8 +512,8 @@ export class WorkModeService implements OnModuleInit {
       explanation: (d?.work_mode_explanation as string[]) ?? [],
       override: d?.work_mode_override ?? null,
       current: useCheckpoint
-        ? { zone: lastCheckpoint.zone, place: lastCheckpoint.place_name ?? null, at: lastCheckpoint.captured_at, verification: lastCheckpoint.verification }
-        : last && lastZone ? { zone: lastZone.zone, place: lastZone.place, at: last.captured_at, verification: last.location_verification } : null,
+        ? { zone: lastCheckpoint.zone, place: lastCheckpoint.place_name ?? null, at: lastCheckpoint.captured_at, verification: lastCheckpoint.verification, signal: punchSignal(lastCheckpoint.verification, lastCheckpoint.network_match) }
+        : last && lastZone ? { zone: lastZone.zone, place: lastZone.place, at: last.captured_at, verification: last.location_verification, signal: punchSignal(last.location_verification, last.network_match) } : null,
       requirement: await this.requirementFor(tx, e, s),
       offices: (await this.placesFor(tx, e, s)).filter((p) => p.countsAs === 'office').map((p) => ({ name: p.name, kind: p.kind, radiusM: p.radiusM })),
       maxAccuracyM: s.maxAccuracyM,
@@ -506,6 +546,24 @@ export class WorkModeService implements OnModuleInit {
       if (!punches.length) throw Errors.conflict('not_checked_in', 'Check in first. A location update is for a day you have checked in.');
       const settings = await this.settings(tx);
       if (!settings.enabled) throw Errors.conflict('work_mode_off', 'Office and home attendance is switched off for your company.');
+      // Office network check (29 December 2026): an update sent from an office network settles the day as office even
+      // when the device could not read its location.
+      const network = networkSignal(requestContext.get()?.ip, await this.officeNetworks(tx, settings), { live: true });
+      if ((input.latitude === undefined || input.longitude === undefined) && network?.match === 'office') {
+        const zone = combineWithNetwork({ zone: 'unverified', verification: input.locationStatus === 'denied' ? 'denied' : 'unavailable', place: null, distanceM: null }, network, { networkOnly: false, countsAs: await this.officeCountsAs(tx, e, settings) });
+        const row = await tx.collection('attendance_locations').insert({
+          employee_id: e.id, event_id: null, kind: 'checkpoint', source: input.source ?? 'web', captured_at: new Date(now),
+          latitude: null, longitude: null, accuracy_m: null,
+          zone: zone.zone, verification: zone.verification, distance_m: null,
+          place_id: zone.place?.id ?? null, place_name: zone.place?.name ?? null, place_kind: zone.place?.kind ?? null,
+          network_match: network.match, network_place_name: network.placeName,
+        });
+        const settled = await this.settleDay(tx, e, win, row, zone);
+        await this.days.recompute(tx, e.id, date, date, now);
+        await this.audit.record(tx, { action: 'work_mode.location_updated', resourceType: 'employee', resourceId: e.id, metadata: { zone: zone.zone, place: zone.place?.name ?? null, verification: zone.verification, network: network.placeName ?? 'company list', settled } });
+        await this.signalDashboards(tx, e);
+        return { zone, settled, location: null, today: await this.todayBlock(tx, e, date, await this.days.punches(tx, e.id, win.from, win.to)) };
+      }
       if (input.latitude === undefined || input.longitude === undefined) {
         const why = input.locationStatus === 'denied'
           ? 'Your browser or phone refused to share your location. Allow location for SampCrew (the icon in the address bar, or your phone settings) and press Update my location again.'
@@ -516,12 +574,16 @@ export class WorkModeService implements OnModuleInit {
       // The person's own update (issue #183): a reading centred inside an office is taken as given, however vague; one
       // centred outside is only "away" when it is accurate enough or certainly outside, otherwise it stays unverified
       // instead of settling the day as Work From Home. A fake location never counts.
-      const zone = resolveOwnUpdate(fix, await this.placesFor(tx, e, settings), { maxAccuracyM: settings.maxAccuracyM, status: input.locationStatus });
+      const zone = combineWithNetwork(
+        resolveOwnUpdate(fix, await this.placesFor(tx, e, settings), { maxAccuracyM: settings.maxAccuracyM, status: input.locationStatus }),
+        network, { networkOnly: false, countsAs: await this.officeCountsAs(tx, e, settings) },
+      );
       const row = await tx.collection('attendance_locations').insert({
         employee_id: e.id, event_id: null, kind: 'checkpoint', source: input.source ?? 'web', captured_at: new Date(now),
         latitude: fix.lat, longitude: fix.lon, accuracy_m: fix.accuracyM,
         zone: zone.zone, verification: zone.verification, distance_m: zone.distanceM,
         place_id: zone.place?.id ?? null, place_name: zone.place?.name ?? null, place_kind: zone.place?.kind ?? null,
+        network_match: network?.match ?? null, network_place_name: network?.placeName ?? null,
       });
       let settled = 0;
       if (zone.zone === 'office' || zone.zone === 'remote') settled = await this.settleDay(tx, e, win, row, zone);
@@ -591,6 +653,8 @@ export class WorkModeService implements OnModuleInit {
         const l = byEvent.get(p.id);
         return {
           id: p.id, at: p.captured_at, direction: p.direction, source: p.source, zone: z.zone, place: z.place, verification: p.location_verification,
+          network: p.network_match, networkPlace: (l?.network_place_name as string | null | undefined) ?? null,
+          signal: punchSignal(p.location_verification ?? (z.zone === 'office' && (p.source === 'device' || p.source === 'qr') ? 'device' : null), p.network_match),
           distanceM: (l?.distance_m as number | null) ?? null,
           location: coords && l && l.latitude !== null && l.latitude !== undefined ? { latitude: num(l.latitude), longitude: num(l.longitude), accuracyM: num(l.accuracy_m) } : null,
           locationRemoved: Boolean(l?.purged_at),
@@ -614,6 +678,7 @@ export class WorkModeService implements OnModuleInit {
         punches,
         checkpoints: locs.filter((l) => l.kind === 'checkpoint').map((l) => ({
           at: l.captured_at, zone: l.zone, place: l.place_name ?? null, verification: l.verification,
+          network: (l.network_match as string | null | undefined) ?? null, signal: punchSignal(l.verification, l.network_match),
           location: coords && l.latitude !== null && l.latitude !== undefined ? { latitude: num(l.latitude), longitude: num(l.longitude), accuracyM: num(l.accuracy_m) } : null,
         })),
         changes: changes.map((c) => ({ at: c.created_at, from: c.from_mode ?? null, to: c.to_mode ?? null, by: c.by, byName: c.by_name ?? null, reason: c.reason ?? null })),
@@ -691,13 +756,16 @@ export class WorkModeService implements OnModuleInit {
       const s = await this.settings(tx);
       return {
         canEdit,
-        settings: { maxAccuracyM: s.maxAccuracyM, otherOffices: s.otherOffices, officeRequirement: s.officeRequirement, enabled: s.enabled },
+        settings: { maxAccuracyM: s.maxAccuracyM, otherOffices: s.otherOffices, officeRequirement: s.officeRequirement, enabled: s.enabled, officeIps: s.officeIps },
+        // The address this request came from, so HR can add the office network they are on with one click.
+        yourIp: canonicalIp(requestContext.get()?.ip) || null,
         offices: locations.map((l) => ({
           id: l.id, name: l.name, kind: l.kind, city: l.city ?? null, addressLine: l.address_line ?? null, timezone: l.timezone,
           latitude: num(l.latitude), longitude: num(l.longitude), radiusM: l.geofence_radius_m ?? null,
           active: l.geofence_active !== false && l.latitude !== null && l.latitude !== undefined && !!l.geofence_radius_m,
           configured: l.latitude !== null && l.latitude !== undefined && !!l.geofence_radius_m,
           people: home.get(l.id) ?? 0, extraPeople: extra.get(l.id) ?? 0,
+          networks: (l.network_ips as string[] | undefined) ?? [],
         })),
         sites: sites.map((x) => ({
           id: x.id, name: x.name, kind: x.kind, addressLine: x.address_line ?? null, latitude: num(x.latitude), longitude: num(x.longitude),
@@ -713,13 +781,18 @@ export class WorkModeService implements OnModuleInit {
       await this.requireConfigure(tx);
       const before = await tx.collection('locations').findOne({ id, archived_at: null });
       if (!before) throw Errors.notFound('Office');
-      const set = { latitude: input.latitude, longitude: input.longitude, geofence_radius_m: input.radiusM, geofence_active: input.active, ...(input.addressLine !== undefined ? { address_line: input.addressLine } : {}) };
+      const set = {
+        latitude: input.latitude, longitude: input.longitude, geofence_radius_m: input.radiusM, geofence_active: input.active,
+        ...(input.addressLine !== undefined ? { address_line: input.addressLine } : {}),
+        ...(input.networks !== undefined ? { network_ips: input.networks } : {}),
+      };
       await tx.collection('locations').updateOne({ id }, { $set: set });
       await this.audit.record(tx, {
         action: 'work_mode.office_updated', resourceType: 'location', resourceId: id,
         changes: {
           latitude: { from: num(before.latitude), to: input.latitude }, longitude: { from: num(before.longitude), to: input.longitude },
           radiusM: { from: before.geofence_radius_m ?? null, to: input.radiusM }, active: { from: before.geofence_active !== false, to: input.active },
+          ...(input.networks !== undefined ? { networks: { from: (before.network_ips as string[] | undefined) ?? [], to: input.networks } } : {}),
         },
       });
       return { ok: true };
@@ -737,7 +810,10 @@ export class WorkModeService implements OnModuleInit {
       name: input.name, legalEntityId: input.legalEntityId, kind: 'office', timezone: entity.timezone, countryCode: entity.country_code,
       city: input.city ?? undefined, region: input.region ?? undefined, addressLine: input.addressLine ?? undefined, latitude: input.latitude, longitude: input.longitude, geofenceRadiusM: input.radiusM,
     });
-    await this.db.tenant((tx) => this.audit.record(tx, { action: 'work_mode.office_created', resourceType: 'location', resourceId: row!.id as string, metadata: { name: input.name } }));
+    await this.db.tenant(async (tx) => {
+      if (input.networks?.length) await tx.collection('locations').updateOne({ id: row!.id as string }, { $set: { network_ips: input.networks } });
+      await this.audit.record(tx, { action: 'work_mode.office_created', resourceType: 'location', resourceId: row!.id as string, metadata: { name: input.name, networks: input.networks ?? [] } });
+    });
     return row;
   }
 

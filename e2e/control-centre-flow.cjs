@@ -158,8 +158,11 @@ async function saveRequestTypes(p) {
     await shot(owner, '04-dashboard-cards', true);
     current = priya;
     await priya.goto(BASE + '/?view=workforce');
-    await priya.getByTestId('workforce-home').waitFor();
-    const cards = priya.getByTestId('workforce-cards');
+    // While the page streams in, React can hold the dashboard twice for a moment (hidden copies being swapped in), so
+    // wait for the one on screen and look inside it.
+    const home = priya.getByTestId('workforce-home').filter({ visible: true }).first();
+    await home.waitFor();
+    const cards = home.getByTestId('workforce-cards');
     if (await cards.count()) {
       await cards.getByTestId('wf-present').getByText('In today').first().waitFor();
       assert((await cards.getByTestId('wf-absent').count()) === 0, 'the HR dashboard still shows Absent');
@@ -167,7 +170,7 @@ async function saveRequestTypes(p) {
     await shot(priya, '05-hr-dashboard-designed');
     current = neha;
     await neha.goto(BASE + '/');
-    await neha.getByTestId('employee-home').waitFor();
+    await neha.getByTestId('employee-home').filter({ visible: true }).first().waitFor();
     assert((await neha.getByTestId('activity-card').count()) === 0, "Neha's My Day still shows Recent activity");
     if (await neha.getByTestId('leave-card').count()) assert((await neha.locator('[data-dash-card=leave]').count()) === 1, 'the Leave card is not in the company colour');
     await shot(neha, '06-my-day-designed', true);

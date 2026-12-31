@@ -394,8 +394,8 @@ export class AttendanceOverviewService {
 
   /**
    * Where each day's check-in came from, for the report (issue #86): the network address and GPS reading of the first
-   * web or phone punch, and a Remark of Work From Home when the day was counted as home, or when a punch came from a
-   * network that is not one of the company's office addresses or from GPS outside every approved office.
+   * web or phone punch, and a Remark of Work From Home when the day was counted as home, when a punch was outside every
+   * approved office, or (only for a company that does not read locations) when a punch came from another network.
    */
   private async punchPlaces(tx: TenantTx, rows: AttendanceRecordRow[]): Promise<Map<string, { ip: string; gps: string; outGps: string; updateGps: string; map: string; remark: string }>> {
     const out = new Map<string, { ip: string; gps: string; outGps: string; updateGps: string; map: string; remark: string }>();
@@ -406,6 +406,7 @@ export class AttendanceOverviewService {
     const to = new Date(`${addDays(dates[dates.length - 1]!, 2)}T00:00:00Z`);
     const settings = await tx.collection('work_mode_settings').findOne({}, { projection: { office_ips: 1, location_tracking: 1 } });
     const officeIps = ((settings?.office_ips as string[] | undefined) ?? []);
+    const networkOnly = settings?.location_tracking === 'off';
     const tzOf = new Map(rows.map((r) => [r.employeeId, r.timeZone]));
     const [events, days] = await Promise.all([
       tx.collection('attendance_events').find({ employee_id: { $in: ids }, source: { $in: ['web', 'mobile'] }, captured_at: { $gte: from, $lt: to } }, { sort: { captured_at: 1 }, limit: 50_000, projection: { employee_id: 1, captured_at: 1, remote_ip: 1, latitude: 1, longitude: 1, work_zone: 1 } }),
@@ -433,7 +434,9 @@ export class AttendanceOverviewService {
       const list = byDay.get(key) ?? [];
       const first = list[0];
       const mode = modeOf.get(key) ?? null;
-      const offNetwork = officeIps.length > 0 && list.some((e) => e.remote_ip && !ipInOffice(e.remote_ip as string, officeIps));
+      // Office network check (29 December 2026): another network alone means home only for a company that does not read
+      // locations at all; otherwise the network is already part of the day's classification (office-network.ts).
+      const offNetwork = networkOnly && officeIps.length > 0 && list.some((e) => e.remote_ip && !ipInOffice(e.remote_ip as string, officeIps));
       const offSite = list.some((e) => e.work_zone === 'remote');
       const remark = mode === 'remote' || offNetwork || offSite ? 'Work From Home' : mode === 'hybrid' ? 'Hybrid' : mode === 'office' ? 'Work From Office' : '';
       const dayLocs = locByDay.get(key) ?? [];

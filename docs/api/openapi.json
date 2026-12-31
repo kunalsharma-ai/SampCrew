@@ -39754,7 +39754,7 @@
                     "type": "array",
                     "items": {
                       "type": "string",
-                      "maxLength": 45
+                      "maxLength": 49
                     }
                   }
                 },
@@ -63529,7 +63529,7 @@
                     "type": "array",
                     "items": {
                       "type": "string",
-                      "maxLength": 45
+                      "maxLength": 49
                     }
                   }
                 },
@@ -63705,6 +63705,14 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "networks": {
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 49
+                    }
                   }
                 },
                 "required": [
@@ -63796,6 +63804,14 @@
                   "active": {
                     "default": true,
                     "type": "boolean"
+                  },
+                  "networks": {
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 49
+                    }
                   }
                 },
                 "required": [

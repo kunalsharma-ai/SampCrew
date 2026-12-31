@@ -19,6 +19,7 @@
  */
 const { chromium } = require('playwright');
 require('./delete-password.cjs');
+const { nextYearLeaveDay } = require('./leave-flow-day.cjs');
 const BASE = process.env.WEB_URL ?? 'http://localhost:3000';
 const PASSWORD = process.env.CREW_DEMO_PASSWORD;
 if (!PASSWORD) throw new Error('Set CREW_DEMO_PASSWORD (source .env)');
@@ -70,7 +71,8 @@ function leaveDay() {
     if ([0, 6].includes(end.getUTCDay())) continue;
     if (left-- === 0) break;
   }
-  if (end.getTime() <= Date.now()) throw new Error('No working day left this year for a leave request; run after 1 January');
+  // 31 December (or a weekend just before it): no working day is left this year, so take one next January.
+  if (end.getTime() <= Date.now()) return nextYearLeaveDay(1);
   return end.toISOString().slice(0, 10);
 }
 

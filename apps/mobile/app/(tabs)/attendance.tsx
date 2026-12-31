@@ -7,7 +7,7 @@ import { useMobileApp } from '../../src/lib/mobile-app';
 import { useSession } from '../../src/lib/session';
 import { dayStatus, riskFlag, syncReason } from '../../src/lib/labels';
 import type { Today } from '../../src/lib/types';
-import { dashboardName, readingSentence, type ZoneResult } from '@crew/contracts';
+import { dashboardName, PUNCH_SIGNAL_LABEL, readingSentence, type PunchSignal, type ZoneResult } from '@crew/contracts';
 import { Badge, Button, Card, CardTitle, Empty, fmt, ListItem, Notice, Screen, Text, Tile, TileGrid, Title, useLoad, useReloadOnFocus } from '../../src/ui';
 import { Icon, IconRow, ModuleGate } from '../../src/ui/kit';
 import { View } from 'react-native';
@@ -15,6 +15,8 @@ import { ModuleNotices } from '../../src/ui/module-notices';
 import { AttendanceMonthCard } from '../../src/ui/attendance-calendar';
 
 const MODE_TONE = { office: 'violet', remote: 'teal', hybrid: 'amber', pending_verification: 'rose' } as const;
+/** Marks for the sign a punch was decided by (29 December 2026). */
+const signalIcon: Record<PunchSignal, string> = { location: '📍', location_network: '📍📶', network: '📶', device: '🖐', none: '❔' };
 const hours = (m: number) => `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`;
 
 export default function AttendanceScreen() {
@@ -49,6 +51,13 @@ function Attendance() {
     try {
       const { fix, status } = await currentLocation();
       if (!fix) {
+        // Without a location the update is still sent: on an office network it settles the day (29 December 2026).
+        const net = await api.post<{ zone: { zone: string; place: { name: string } | null }; settled: number }>('/attendance/work-mode/checkpoint', { source: 'mobile', locationStatus: status }).catch(() => null);
+        if (net) {
+          setResult({ tone: 'ok', text: `Your phone did not give a location, but it is on ${net.zone.place?.name ? `the ${net.zone.place.name} network` : 'an office network'}, so you count ${net.zone.zone === 'office' ? 'at the office' : 'away from the office'}.${net.settled ? ` ${net.settled} earlier reading${net.settled === 1 ? '' : 's'} now count${net.settled === 1 ? 's' : ''} here.` : ''}` });
+          await reload();
+          return;
+        }
         setResult({ tone: 'warn', text: 'Your phone did not give a location. Turn on location for SampCrew and press Update my location again.' });
         return;
       }
@@ -106,6 +115,9 @@ function Attendance() {
             <Tile testID="tile-remote" tone={MODE_TONE.remote} icon="home" value={hours(wm.remoteMinutes)} label={`${wm.labels.remote} hours`} hint={wm.unverifiedMinutes ? `${hours(wm.unverifiedMinutes)} not verified` : undefined} />
           </TileGrid>
           {(today?.punches.length ?? 0) > 0 && <Button title="Update my location" kind={wm.state === 'pending_verification' ? 'primary' : 'secondary'} onPress={() => void updateLocation()} busy={busy} testID="update-location" />}
+          {wm.current?.signal && wm.current.signal in PUNCH_SIGNAL_LABEL && (
+            <Text size={13} muted testID="work-mode-signal">{`${signalIcon[wm.current.signal as PunchSignal]} Last reading decided by: ${PUNCH_SIGNAL_LABEL[wm.current.signal as PunchSignal]}${wm.current.place ? ` · ${wm.current.place}` : ''}`}</Text>
+          )}
           {wm.lastLocation && (
             <Text size={13} testID="last-location">{`📍 ${wm.lastLocation.kind === 'update' ? 'Location updated' : 'Last reading'} ${fmt.time(wm.lastLocation.at, today?.timeZone)} · ${wm.lastLocation.latitude.toFixed(6)}, ${wm.lastLocation.longitude.toFixed(6)}${wm.lastLocation.place ? ` · ${wm.lastLocation.place}` : ''}`}</Text>
           )}
@@ -160,7 +172,10 @@ function Attendance() {
               <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                 <Text weight="600">{`${label} at ${fmt.time(pn.at, today.timeZone)}`}</Text>
                 <Text size={13} muted>
-                  {[pn.source === 'mobile' ? 'Mobile app' : pn.source === 'web' ? 'Web' : pn.source, pn.geofence === 'outside' ? 'outside workplace' : pn.geofence === 'inside' ? 'at workplace' : null, ...(pn.flags ?? []).map((f) => riskFlag[f] ?? f)]
+                  {[pn.source === 'mobile' ? 'Mobile app' : pn.source === 'web' ? 'Web' : pn.source, pn.geofence === 'outside' ? 'outside workplace' : pn.geofence === 'inside' ? 'at workplace' : null,
+                    pn.workZone === 'office' ? (pn.workPlace ?? 'office') : pn.workZone === 'remote' ? 'away from office' : pn.workZone === 'unverified' ? 'not verified' : null,
+                    pn.signal === 'network' || pn.signal === 'location_network' ? `${signalIcon[pn.signal]} ${PUNCH_SIGNAL_LABEL[pn.signal]}` : null,
+                    ...(pn.flags ?? []).map((f) => riskFlag[f] ?? f)]
                     .filter(Boolean)
                     .join(' · ')}
                 </Text>
