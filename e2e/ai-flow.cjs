@@ -103,7 +103,9 @@ function leaveDays() {
     const ahead = Math.round((near.getTime() - Date.now()) / 86_400_000);
     if (near.getUTCDay() === 1 && (ahead < 8 || ahead > 14)) return pair(near);
   }
-  throw new Error('No Monday and Tuesday left this year for the leave step; run this test after 1 January');
+  // The last days of December: no such Monday is left this year, so use the first pair clear of the demo's leave next
+  // January (applying works before next year's quantities are set).
+  return pair(d);
 }
 
 const until = async (what, fn, ms = 30000) => {
