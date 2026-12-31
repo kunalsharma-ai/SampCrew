@@ -114,6 +114,7 @@ jobs:
           pnpm e2e:candidate-crm
           pnpm e2e:career-enquiry
           pnpm e2e:notifications
+          pnpm e2e:page-access
       - name: Payroll outside India end-to-end flow
         # On a fresh demo workspace: the flow enrols the payroll lead's MFA and saves new UK statutory settings.
         run: |

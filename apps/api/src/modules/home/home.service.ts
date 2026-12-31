@@ -108,19 +108,22 @@ export class HomeService {
     const from = `${m}-01`;
     const to = monthEnd(m);
     const may = (feature: string, permission: string) => features.has(feature) && hasPermission(s, permission).allowed;
+    // A page switched off for this person (Page access, an Employee Workspace section, or a part switched off at any
+    // level) takes its card and its reminders off Home too, not only its menu tab: the module alone is not enough.
+    const mayPage = (part: string, permission: string) => may(part.split('.')[0]!, permission) && features.has(part);
 
     // Attendance first: it is the top of the page. Missing days are computed by the attendance module itself.
-    const attendance = may('attendance_basic', 'attendance:read') ? await this.attendance.employeeDays(undefined, from, to) : null;
+    const attendance = mayPage('attendance_basic.mine', 'attendance:read') ? await this.attendance.employeeDays(undefined, from, to) : null;
 
     const [rest, feed, taskCounts, inbox] = await Promise.all([
       this.db.tenant(async (tx) => {
-        const leaveRows = may('leave', 'leave:read')
+        const leaveRows = mayPage('leave.requests', 'leave:read')
           ? await tx.collection('leave_requests').find({ employee_id: e.id, status: { $in: ['pending', 'approved'] }, end_date: { $gte: addDays(today, -1) } }, { sort: { start_date: 1 }, limit: 50 })
           : null;
         const monthLeave = attendance ? await tx.collection('leave_requests').find({ employee_id: e.id, status: 'approved', end_date: { $gte: from }, start_date: { $lte: to } }) : [];
         const typeNames = await fieldById(tx, 'leave_types', [...(leaveRows ?? []), ...monthLeave].map((r) => r.leave_type_id));
         const corrections = attendance ? new Set(await tx.collection('attendance_corrections').distinct<string>('work_date', { employee_id: e.id, status: 'pending', work_date: { $gte: from, $lte: to } })) : new Set<string>();
-        const learning = may('learning', 'learning:read')
+        const learning = mayPage('learning.mine', 'learning:read')
           ? await tx.collection('course_assignments').find({ employee_id: e.id, status: { $ne: 'cancelled' } }, { sort: { due_on: 1 } })
           : null;
         const courses = learning ? await fieldById(tx, 'courses', learning.map((a) => a.course_id), 'title') : new Map<string, string>();
@@ -129,8 +132,8 @@ export class HomeService {
         const punches = await tx.collection('attendance_events').find({ employee_id: e.id, captured_at: { $gte: new Date(Date.now() - 7 * DAY) } }, { sort: { captured_at: -1 }, limit: 12, projection: { captured_at: 1, direction: 1, source: 1 } });
         return { leaveRows, monthLeave, typeNames, corrections, learning, courses, profileAsks, events, punches };
       }),
-      may('announcements', 'announcements:read') ? this.announcements.feed({}, 5) : Promise.resolve(null),
-      features.has('core_hr') ? this.tasks.counts() : Promise.resolve(null),
+      mayPage('announcements.read', 'announcements:read') ? this.announcements.feed({}, 5) : Promise.resolve(null),
+      features.has('core_hr.tasks') ? this.tasks.counts() : Promise.resolve(null),
       this.approvals.inbox(),
     ]);
     const ann = feed ? await this.withAuthors(feed as Doc[]) : null;

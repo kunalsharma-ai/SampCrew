@@ -104,6 +104,20 @@ describe('Role-based home dashboards', () => {
     expect(summary.body.categories.find((c: { category: string }) => c.category === 'learning').unread).toBe(1);
   });
 
+  it('drops a page unticked in Page access from Home: its card and its reminders go, the rest stays (31 December 2026)', async () => {
+    const before = await api(app, staffToken).get('/home/employee');
+    expect(before.body.learning).not.toBeNull();
+    const off = await api(app, owner).put(`/employees/${staffEmployee}/page-access`).send({ pages: ['attendance', 'leave', 'announcements', 'signature', 'communication'] });
+    expect(off.status, JSON.stringify(off.body)).toBe(200);
+    const home = await api(app, staffToken).get('/home/employee');
+    expect(home.body.learning).toBeNull();
+    expect(home.body.actions.map((a: { href: string }) => a.href)).not.toContain('/learning');
+    expect(home.body.leave).not.toBeNull();
+    // Ticking it again brings the card back.
+    await api(app, owner).put(`/employees/${staffEmployee}/page-access`).send({ pages: ['attendance', 'leave', 'announcements', 'signature', 'communication', 'learning'] });
+    expect((await api(app, staffToken).get('/home/employee')).body.learning).not.toBeNull();
+  });
+
   it('refuses the HR and Super Workspace homes to an employee', async () => {
     expect((await api(app, staffToken).get('/home/workforce')).status).toBe(403);
     expect((await api(app, staffToken).get('/home/workforce/trend')).status).toBe(403);

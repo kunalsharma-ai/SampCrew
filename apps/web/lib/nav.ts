@@ -1,5 +1,5 @@
-import { EMPLOYEE_SECTIONS, EMPTY_WORKSPACE_MENU, SUPER_MENU_HIDDEN, menuTabForPath, partForWebPath, sectionForPath, type EmployeeSection, type WorkspaceMenu } from '@crew/contracts';
-import type { Me } from './types';
+import { EMPLOYEE_SECTIONS, EMPTY_WORKSPACE_MENU, SUPER_MENU_HIDDEN, menuTabForPath, partForWebPath, sectionForPath, type EmployeeHome, type EmployeeSection, type WorkspaceMenu } from '@crew/contracts';
+import type { Me, MyCalendar } from './types';
 
 export interface NavItem {
   href: string;
@@ -361,7 +361,7 @@ export function quickActions(me: Me): QuickAction[] {
   if (has('performance:read', 'performance')) out.push({ key: 'goal', label: 'Set a goal', href: '/goals?create=goal', icon: 'target', keywords: 'okr objective' });
   if (has('expenses:submit', 'expenses')) out.push({ key: 'expense', label: 'Claim an expense', href: '/expenses', icon: 'receipt', keywords: 'reimbursement receipt' });
   if (has('helpdesk:use', 'helpdesk') && !me.permissions['helpdesk:manage']) out.push({ key: 'ask', label: 'Ask HR a question', href: '/helpdesk', icon: 'life-buoy', keywords: 'helpdesk case ticket' });
-  return out;
+  return out.filter((a) => pageOpen(me, a.href));
 }
 
 /** Palette-only shortcuts to common workflows. */
@@ -373,7 +373,7 @@ export function workflowActions(me: Me): QuickAction[] {
   if (has('attendance:approve', 'attendance_basic') && isAdminLevel(me)) out.push({ key: 'exceptions', label: 'Review attendance exceptions', href: '/attendance/team?status=missing_punch', icon: 'users-round', keywords: 'missing punch late absent' });
   if (has('insights:attrition', 'workforce_analytics')) out.push({ key: 'report', label: 'Open attrition report', href: '/insights/attrition', icon: 'trending-down', keywords: 'hr report analytics' });
   out.push({ key: 'theme', label: 'Open Theme Studio', href: '/settings/appearance', icon: 'palette', keywords: 'appearance theme dark light colour density' });
-  return out;
+  return out.filter((a) => pageOpen(me, a.href));
 }
 
 /**
@@ -493,6 +493,43 @@ export const employeeTab = (me: Pick<Me, 'sections' | 'menu'>, opts: { hidden?: 
   };
 };
 
+/**
+ * Whether a page is open to the person (31 December 2026, Kunal: "if any page is disabled then the employee should not
+ * see that option at all"). A page switched off anywhere (its feature part: Console, plan, Super Workspace, HR Workspace,
+ * or the person's own Page access) is closed; for an Employee Workspace, so is a page whose section is not theirs.
+ * Every link the apps show besides the menu (Home cards and reminders, quick actions, search) goes through this, so a
+ * person never sees an entry that opens a "switched off" page.
+ */
+export function pageOpen(me: Pick<Me, 'features' | 'sections' | 'levels'>, href: string): boolean {
+  const path = href.split(/[?#]/)[0] || '/';
+  const part = partForWebPath(path);
+  if (part && !me.features.includes(part.key)) return false;
+  if (isAdminLevel(me)) return true;
+  const sec: EmployeeSection | undefined = sectionForPath(path);
+  return !sec || Boolean(sec.basic) || sectionsOf(me).has(sec.key);
+}
+
+/** The person's Home with only what their pages allow: cards, reminders and activity links of closed pages go. */
+export function openHome(me: Pick<Me, 'features' | 'sections' | 'levels'>, home: EmployeeHome | null): EmployeeHome | null {
+  if (!home) return null;
+  const open = (href: string | null | undefined) => !href || pageOpen(me, href);
+  return {
+    ...home,
+    attendance: open('/attendance') ? home.attendance : null,
+    leave: open('/leave') ? home.leave : null,
+    learning: open('/learning') ? home.learning : null,
+    announcements: open('/announcements') ? home.announcements : null,
+    actions: home.actions.filter((a) => open(a.href)),
+    activity: home.activity.map((x) => (open(x.href) ? x : { ...x, href: null })),
+  };
+}
+
+/** The Home calendar without deadlines from closed pages (an appraisal when Appraisal is switched off ...). */
+export function openCalendar(me: Pick<Me, 'features' | 'sections' | 'levels'>, calendar: MyCalendar | null): MyCalendar | null {
+  if (!calendar) return null;
+  return { ...calendar, days: calendar.days.map((d) => ({ ...d, events: d.events.filter((e) => !e.href || pageOpen(me, e.href)) })) };
+}
+
 /** HR Workspace tabs the Super Workspace switched off in Menu management (issue #102). */
 const hrTabOff = (me: Pick<Me, 'menu'> | null | undefined) => {
   const off = new Set((me?.menu ?? EMPTY_WORKSPACE_MENU).hrOff);
@@ -590,7 +627,7 @@ export function homeViews(me: Me): { key: HomeViewKey; label: string }[] {
 }
 
 /** Super Workspace or HR Workspace (company-wide or for named HR Workspaces). */
-export const isAdminLevel = (me: Me) => Boolean(me.levels?.super || me.levels?.companyHr || me.levels?.hrWorkspaces?.length);
+export const isAdminLevel = (me: Pick<Me, 'levels'>) => Boolean(me.levels?.super || me.levels?.companyHr || me.levels?.hrWorkspaces?.length);
 
 export function visibleNav(me: Me): NavGroup[] {
   const employeeLevel = !isAdminLevel(me);
@@ -660,6 +697,10 @@ export function closedTab(me: Me, pathname: string): string | null {
   // to their own page), as before the menu rules: only pages their access would otherwise open are closed.
   // Super Workspace pages (SampCrew Support ...) say for themselves that they are for the Super Workspace.
   if (SUPER_ONLY_TABS.has(tab)) return null;
+  // A page switched off for the person (Page access, Feature management) says so itself ("Payslips is switched off.
+  // It is not given to you."), which is clearer than "not in your Employee Workspace".
+  const part = partForWebPath(pathname);
+  if (part && !me.features.includes(part.key) && me.features.includes(part.feature) && (me.featureBlocks as Record<string, string> | undefined)?.[part.key]) return null;
   const perm = TAB_PERMISSION.get(tab);
   if (perm && (!me.permissions[perm] || me.permissions[perm] === 'own')) return null;
   // Employee Workspace: only the tabs of their menu (sections, and tabs opened to every Employee Workspace).

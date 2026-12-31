@@ -14,7 +14,7 @@ import { RecentNotifications } from '@/components/notifications-widget';
 import { load, loadOptional } from '@/lib/api';
 import { cookies } from 'next/headers';
 import { ClientRedirect } from '@/components/client-redirect';
-import { WORKSPACE_CONTEXT_COOKIE, can, workspaceContextOf } from '@/lib/nav';
+import { WORKSPACE_CONTEXT_COOKIE, can, openCalendar, openHome, workspaceContextOf } from '@/lib/nav';
 import { inMyDay } from '@/lib/my-day';
 import type { AttendanceToday, LeaveBalance, Me, MyCalendar, MyRewards } from '@/lib/types';
 import { RequestCard } from '../requests/request-card';
@@ -40,11 +40,11 @@ export default async function MyDayPage() {
   const year = new Date(renderedAt + 330 * 60_000).toISOString().slice(0, 4);
   const [home, today, balances, rewards, requests, team, greetings, design, summary] = await Promise.all([
     me.employee ? loadOptional<EmployeeHome>('/home/employee') : null,
-    me.employee && has('attendance_basic') && can(me, 'attendance:punch') ? loadOptional<AttendanceToday>('/attendance/today') : null,
-    me.employee && has('leave') && can(me, 'leave:read') ? loadOptional<{ balances: LeaveBalance[] }>(`/leave/balances?year=${year}`).then((b) => b?.balances ?? null) : null,
-    me.employee && has('attendance_basic') ? loadOptional<MyRewards>('/workspace/rewards?history=0') : null,
+    me.employee && has('attendance_basic.mine') && can(me, 'attendance:punch') ? loadOptional<AttendanceToday>('/attendance/today') : null,
+    me.employee && has('leave.requests') && can(me, 'leave:read') ? loadOptional<{ balances: LeaveBalance[] }>(`/leave/balances?year=${year}`).then((b) => b?.balances ?? null) : null,
+    me.employee && has('attendance_basic.mine') ? loadOptional<MyRewards>('/workspace/rewards?history=0') : null,
     loadOptional<MyDayRequests>('/requests/my-day'),
-    me.employee && has('attendance_basic') ? loadOptional<TeamStatusView>('/team-status?mine=1') : null,
+    me.employee && has('attendance_basic.mine') ? loadOptional<TeamStatusView>('/team-status?mine=1') : null,
     loadOptional<HolidayGreetings>('/holiday-calendar/greetings'),
     loadOptional<DashboardDesignView>('/admin-centre/dashboard-design'),
     // HR My Day (30 November 2026): the same day as an Employee Workspace, plus the approvals waiting for the person.
@@ -53,7 +53,7 @@ export default async function MyDayPage() {
   ]);
   const [calendar, attendanceCalendar] = home ? await Promise.all([
     loadOptional<MyCalendar>(`/workspace/calendar?month=${home.month}`),
-    has('attendance_basic') ? loadOptional<AttendanceCalendarMonth>(`/attendance/calendar?month=${home.month}`) : null,
+    has('attendance_basic.mine') ? loadOptional<AttendanceCalendarMonth>(`/attendance/calendar?month=${home.month}`) : null,
   ]) : [null, null];
   return (
     <div data-testid="my-day-page" data-level="employee" data-context={context ?? ''}>
@@ -70,7 +70,7 @@ export default async function MyDayPage() {
             <span className="inline-flex items-center gap-1 text-[0.8125rem] font-semibold text-accent">Review <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" /></span>
           </Link>
         )}
-        {me.employee && <EmployeeHomeView home={home} today={today} balances={balances} rewards={rewards} calendar={calendar} attendanceCalendar={attendanceCalendar} renderedAt={renderedAt} firstName={dashboardName(me)} teamMoods={teamMoods(team, true)} teamName={team?.departments[0]?.name} design={design?.design ?? null} />}
+        {me.employee && <EmployeeHomeView home={openHome(me, home)} today={today} balances={balances} rewards={rewards} calendar={openCalendar(me, calendar)} attendanceCalendar={attendanceCalendar} renderedAt={renderedAt} firstName={dashboardName(me)} teamMoods={teamMoods(team, true)} teamName={team?.departments[0]?.name} design={design?.design ?? null} />}
         {requests && (
           <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
             <section aria-labelledby="my-requests" className="rounded-2xl border border-border bg-surface p-5 shadow-card" data-testid="my-day-requests">
