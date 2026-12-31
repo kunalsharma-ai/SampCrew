@@ -1,4 +1,5 @@
 'use client';
+import { useDeviceTimeZone } from '@/lib/device-time';
 import { CHECK_IN_REMINDER_SNOOZE_MINUTES, COMP_OFF_WINDOW_DAYS, minutesLabel, type CheckInReminder, type CompOffEligibleDay } from '@crew/contracts';
 import { Alert, Button, Dialog, Field, Select, Textarea } from '@crew/ui';
 import { AlarmClock, CalendarCheck } from 'lucide-react';
@@ -116,7 +117,8 @@ function CheckInDialog({ open, reminder, onClose }: { open: boolean; reminder: C
   );
 }
 
-function CompOffDialog({ open, days, timeZone, onApplied, onClose }: { open: boolean; days: CompOffEligibleDay[]; timeZone: string; onApplied: (date: string) => void; onClose: () => void }) {
+function CompOffDialog({ open, days, timeZone: workspaceZone, onApplied, onClose }: { open: boolean; days: CompOffEligibleDay[]; timeZone: string; onApplied: (date: string) => void; onClose: () => void }) {
+  const timeZone = useDeviceTimeZone(workspaceZone);
   const router = useRouter();
   const day = days[0]!;
   const [amount, setAmount] = useState<'1' | '0.5'>(day.suggestedDays);

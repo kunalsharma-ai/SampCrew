@@ -39,7 +39,6 @@ export function AttendanceMonthCard({ testID = 'attendance-calendar', title = 'M
   const s = data.summary;
   const pct = s.targetMinutes ? Math.min(100, Math.round((s.workedMinutes / s.targetMinutes) * 100)) : 0;
   const sel = open ? data.days.find((d) => d.date === open) ?? null : null;
-  const tz = data.employee.timeZone;
   const go = (by: number) => { setOpen(null); setMonth(shiftMonth(data.month, by)); };
 
   return (
@@ -98,7 +97,7 @@ export function AttendanceMonthCard({ testID = 'attendance-calendar', title = 'M
           })}
         </View>
       ))}
-      {sel && <DayDetail c={sel} tz={tz} testID={`${testID}-day`} />}
+      {sel && <DayDetail c={sel} testID={`${testID}-day`} />}
       <Row style={{ flexWrap: 'wrap', gap: 8 }}>
         {LEGEND.map((k) => (
           <Row key={k} style={{ gap: 4, alignItems: 'center' }}>
@@ -123,7 +122,7 @@ function Stat({ label, value, hint, tone }: { label: string; value: string; hint
   );
 }
 
-function DayDetail({ c, tz, testID }: { c: AttendanceCalendarCell; tz: string; testID: string }) {
+function DayDetail({ c, testID }: { c: AttendanceCalendarCell; testID: string }) {
   const t = useTheme();
   const info = ATTENDANCE_TONE_INFO[c.tone];
   const line = (k: string, v: string) => (
@@ -134,8 +133,8 @@ function DayDetail({ c, tz, testID }: { c: AttendanceCalendarCell; tz: string; t
       <Text weight="700">{`${c.off?.emoji ?? info.emoji} ${new Date(`${c.date}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })}`}</Text>
       <Text size={13} style={{ color: info.color }} weight="600">{c.off ? c.off.name : c.tone === 'leave' ? (c.leaveName ?? 'Leave') : info.label}</Text>
       {c.shift && line('Shift', `${c.shift.code} ${c.shift.start}–${c.shift.end}`)}
-      {c.firstIn && line('Check-in', `${fmt.time(c.firstIn, tz)}${c.lateMinutes ? ` · ${hm(c.lateMinutes)} late` : ''}`)}
-      {c.firstIn && line('Check-out', c.lastOut ? `${fmt.time(c.lastOut, tz)}${c.earlyLeaveMinutes ? ` · ${hm(c.earlyLeaveMinutes)} early` : ''}` : 'Still working')}
+      {c.firstIn && line('Check-in', `${fmt.time(c.firstIn)}${c.lateMinutes ? ` · ${hm(c.lateMinutes)} late` : ''}`)}
+      {c.firstIn && line('Check-out', c.lastOut ? `${fmt.time(c.lastOut)}${c.earlyLeaveMinutes ? ` · ${hm(c.earlyLeaveMinutes)} early` : ''}` : 'Still working')}
       {(c.workedMinutes > 0 || c.targetMinutes > 0) && line('Hours', `${hm(c.workedMinutes)} of ${hm(c.targetMinutes)}`)}
       {c.firstIn && line('Breaks', c.breakCount ? `${c.breakCount} · ${hm(c.breakMinutes)} (allowed ${hm(c.maxBreakMinutes)})` : 'None')}
       {c.location && (

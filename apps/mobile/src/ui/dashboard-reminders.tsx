@@ -100,7 +100,7 @@ function CheckInSheet({ reminder, style, timeZone, onDone, onLater }: { reminder
   );
 }
 
-function CompOffSheet({ day, more, style, timeZone, onDone, onLater }: { day: CompOffEligibleDay; more: number; style: object; timeZone?: string; onDone: (skip: boolean) => void; onLater: () => void }) {
+function CompOffSheet({ day, more, style, onDone, onLater }: { day: CompOffEligibleDay; more: number; style: object; timeZone?: string; onDone: (skip: boolean) => void; onLater: () => void }) {
   const { api } = useSession();
   const [amount, setAmount] = useState<'1' | '0.5'>(day.suggestedDays);
   const [reason, setReason] = useState('');
@@ -122,7 +122,7 @@ function CompOffSheet({ day, more, style, timeZone, onDone, onLater }: { day: Co
   return (
     <View testID="compoff-reminder" role="dialog" aria-modal accessibilityViewIsModal style={style}>
       <Text size={18} weight="700" accessibilityRole="header">Apply for comp-off</Text>
-      <Text muted size={14}>{`You checked in on ${fmt.date(day.workDate)}, ${what}${day.firstIn ? ` (in ${fmt.time(day.firstIn, timeZone)}, ${hm(day.workedMinutes)} worked)` : ''}. Your manager or HR approves it.`}</Text>
+      <Text muted size={14}>{`You checked in on ${fmt.date(day.workDate)}, ${what}${day.firstIn ? ` (in ${fmt.time(day.firstIn)}, ${hm(day.workedMinutes)} worked)` : ''}. Your manager or HR approves it.`}</Text>
       {error ? <Notice tone="danger">{error}</Notice> : null}
       <Choice label="Comp-off" value={amount} onChange={setAmount} options={[{ value: '1', label: '1 day' }, { value: '0.5', label: 'Half a day' }]} />
       <Field testID="compoff-reminder-reason" label="What you worked on" required value={reason} onChangeText={setReason} multiline maxLength={500} />

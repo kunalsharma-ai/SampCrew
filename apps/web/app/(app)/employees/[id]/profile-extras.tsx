@@ -1,4 +1,5 @@
 'use client';
+import { LocalTime } from '@/components/local-time';
 import { Alert, Avatar, Badge, Button, Card, CardBody, CardHeader, Dialog, Field, Input, Select } from '@crew/ui';
 import { Camera, Copy, Fingerprint, KeyRound, Lock, LogOut, Mail, Plus, RotateCcw, Trash2, Unlock, X } from 'lucide-react';
 import Link from '@/components/app-link';
@@ -150,7 +151,7 @@ export function LoginCard({ e }: { e: EmployeeProfile }) {
   );
 }
 
-const when = (v: string | null) => (v ? new Date(v).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'Never');
+const when = (v: string | null) => (v ? <LocalTime value={v} preset="dateTimeMedium" /> : 'Never');
 
 /**
  * Login control for workspace admins (users:manage). Passwords are stored only as hashes, so nobody can read

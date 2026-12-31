@@ -26,14 +26,14 @@ export function useNow(ms = 1000): number {
   return now;
 }
 
-/** The clock in the company's time zone, ticking each second. */
-const LiveClock = memo(function LiveClock({ timeZone, small }: { timeZone?: string; small?: boolean }) {
+/** The clock in the phone's own time zone, ticking each second. */
+const LiveClock = memo(function LiveClock({ small }: { small?: boolean }) {
   const now = useNow(1000);
   let time = '';
   let date = '';
   try {
-    time = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone }).format(now);
-    date = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long', timeZone }).format(now);
+    time = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(now);
+    date = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long' }).format(now);
   } catch {
     time = new Date(now).toLocaleTimeString();
   }
@@ -76,7 +76,7 @@ export type PunchResult = { tone: 'ok' | 'warn' | 'danger'; text: string } | nul
  * ringed by the shift's progress, the running timer, a smaller button for the break, and what the day holds so far:
  * checked in at, worked, breaks. Checking out asks once more, so a stray tap does not end the day.
  */
-export function PunchCard({ view, timeZone, shiftName, firstName, breaksOn, punchOn, busy, pressed, result, onPunch, waiting, testID = 'punch-card' }: {
+export function PunchCard({ view, shiftName, firstName, breaksOn, punchOn, busy, pressed, result, onPunch, waiting, testID = 'punch-card' }: {
   view: DayView;
   timeZone?: string;
   shiftName?: string | null;
@@ -137,7 +137,7 @@ export function PunchCard({ view, timeZone, shiftName, firstName, breaksOn, punc
       <View pointerEvents="none" style={{ position: 'absolute', left: -40, bottom: -70, width: 160, height: 160, borderRadius: 80, backgroundColor: 'rgba(255,255,255,0.05)' }} />
 
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
-        <LiveClock timeZone={timeZone} small={width < 400} />
+        <LiveClock small={width < 400} />
         <View style={{ alignItems: 'flex-end', gap: 8, flexShrink: 0, maxWidth: '48%' }}>
           <View testID={id('punch-state')} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
             <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: state === 'working' ? '#86efac' : state === 'on_break' ? '#fde68a' : state === 'checked_out' ? '#cbd5e1' : '#c4b5fd' }} />
@@ -207,7 +207,7 @@ export function PunchCard({ view, timeZone, shiftName, firstName, breaksOn, punc
       )}
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        <Stat icon="log-in-outline" label="In at" value={view.firstIn ? fmtTime(view.firstIn, timeZone) : '--:--'} testID={id('stat-in')} />
+        <Stat icon="log-in-outline" label="In at" value={view.firstIn ? fmtTime(view.firstIn) : '--:--'} testID={id('stat-in')} />
         <Stat icon="time-outline" label="Worked" value={mins(view.workedMinutes)} testID={id('stat-worked')} />
         <Stat icon="cafe-outline" label={view.breaks.length === 1 ? 'Break' : 'Breaks'} value={`${view.breaks.length} · ${mins(view.breakMinutes)}`} testID={id('stat-breaks')} />
       </View>
@@ -232,9 +232,10 @@ export function PunchCard({ view, timeZone, shiftName, firstName, breaksOn, punc
   );
 }
 
-function fmtTime(iso: string, timeZone?: string) {
+/** A punch time in the phone's own time zone (31 December 2026: times follow the device, not the workspace). */
+function fmtTime(iso: string) {
   try {
-    return new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', timeZone });
+    return new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
   } catch {
     return new Date(iso).toLocaleTimeString();
   }

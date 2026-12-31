@@ -14,6 +14,8 @@ import { punch as punchNow, useAttendanceToday } from '@/lib/attendance-live';
 import { BREAK_NOTE, startsBreak, tally } from '@/lib/attendance-day';
 import { DayTracker } from '@/components/attendance/day-tracker';
 import { hm } from '@/lib/time';
+import { formatInZone, useDeviceTimeZone } from '@/lib/device-time';
+import { LocalTime } from '@/components/local-time';
 import { serverNow, syncServerClock, useServerNow } from '@/lib/server-clock';
 import type { AttendanceToday, LeaveBalance, MyCalendar, MyRewards } from '@/lib/types';
 import { ActionCenter, Empty, MoodOrb, MoodStrip, Progress, relative, SectionError, shortDate, StatCard, type MoodCount } from './ui';
@@ -76,15 +78,17 @@ export function AttendanceHero({ today: rendered, renderedAt, firstName = '' }: 
   const now = useServerNow(rendered.serverTime ?? renderedAt, 1000);
   const pending = Boolean(saving);
   const [notice, setNotice] = useState<{ tone: Tone; text: string } | null>(null);
+  // Shift and greeting logic stay in the workspace's zone; the times shown follow the device (31 December 2026).
   const tz = today.timeZone;
+  const viewTz = useDeviceTimeZone(tz);
   const t = tally(today.punches, now);
   const expected = today.shift ? ((toMin(today.shift.end) - toMin(today.shift.start) + 1440) % 1440 || 1440) : 480;
   const remaining = Math.max(0, expected - t.worked);
   const pct = Math.min(100, Math.round((t.worked / expected) * 100));
-  const clock = (iso: string | null) => (iso ? new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: true }).format(new Date(iso)).toUpperCase() : '—');
-  const timeParts = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true }).formatToParts(new Date(now));
+  const clock = (iso: string | null) => (iso ? formatInZone(iso, viewTz, 'clock12') : '—');
+  const timeParts = new Intl.DateTimeFormat('en-US', { timeZone: viewTz, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true }).formatToParts(new Date(now));
   const part = (k: string) => timeParts.find((p) => p.type === k)?.value ?? '';
-  const dateLine = new Intl.DateTimeFormat('en-GB', { timeZone: tz, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(now));
+  const dateLine = new Intl.DateTimeFormat('en-GB', { timeZone: viewTz, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(now));
   const phase: Phase = t.open ? 'working' : t.onBreak ? 'on_break' : today.punches.length ? 'done' : 'not_in';
   const off = today.dayType !== 'working';
   const day = today.day;
@@ -180,7 +184,7 @@ export function AttendanceHero({ today: rendered, renderedAt, firstName = '' }: 
               <span className="ml-1 text-sm font-semibold text-white/95">{part('dayPeriod')}</span>
             </div>
             <div className="mt-1 text-[0.8125rem] font-medium text-white/90" data-testid="clock-date">{dateLine}</div>
-            <div className="text-[0.6875rem] text-white/90">{tz.replaceAll('_', ' ')}</div>
+            <div className="text-[0.6875rem] text-white/90">{viewTz.replaceAll('_', ' ')}</div>
           </div>
           </div>
         </div>
@@ -288,7 +292,8 @@ export function AttendanceCalendar({ home, events, title: cardTitle = 'Attendanc
   const pick = a.days.find((d) => d.date === selected);
   const title = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${home.month}-01T00:00:00Z`));
   const shift = (n: number) => { const [y, m] = home.month.split('-').map(Number) as [number, number]; const d = new Date(Date.UTC(y, m - 1 + n, 1)); return d.toISOString().slice(0, 7); };
-  const clock = (iso: string | null) => (iso ? new Intl.DateTimeFormat('en-GB', { timeZone: home.timeZone, hour: '2-digit', minute: '2-digit', hour12: true }).format(new Date(iso)) : '—');
+  const viewTz = useDeviceTimeZone(home.timeZone);
+  const clock = (iso: string | null) => (iso ? formatInZone(iso, viewTz, 'clock12') : '—');
   const used = useMemo(() => new Set(a.days.map(dayKey).filter(Boolean) as string[]), [a.days]);
   const isThisMonth = home.today.startsWith(home.month);
   return (
@@ -554,7 +559,8 @@ export function ActivityCard({ items, title = 'Recent activity' }: { items: Empl
             <li key={`${x.at}${i}`} className="relative">
               <span className={cn('absolute -left-[1.3rem] top-1 size-2.5 rounded-full ring-2 ring-surface', x.kind.startsWith('punch') ? 'bg-success' : 'bg-accent')} aria-hidden />
               {x.href ? <Link href={x.href} className="text-[0.8125rem] font-medium hover:underline">{x.title}</Link> : <span className="text-[0.8125rem] font-medium">{x.title}</span>}
-              <span className="block text-[0.6875rem] text-fg-subtle" suppressHydrationWarning>{new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true }).format(new Date(x.at))}</span>
+              {/* The device's own time (31 December 2026): formatting here ran on the server first, in UTC, and stayed GMT. */}
+              <LocalTime value={x.at} preset="dayTime" className="block text-[0.6875rem] text-fg-subtle" testId="activity-time" />
             </li>
           ))}
         </ol>

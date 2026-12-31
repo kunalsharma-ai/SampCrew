@@ -1,4 +1,5 @@
 'use client';
+import { LocalTime } from '@/components/local-time';
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { Smartphone } from 'lucide-react';
 import { useRunner } from '../../recruitment/use-runner';
@@ -17,7 +18,7 @@ export interface MobileDevice {
   revokedAt: string | null;
 }
 
-const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = (iso: string) => <LocalTime value={iso} preset="dayTime" />;
 const PLATFORM: Record<string, string> = { ios: 'iPhone or iPad', android: 'Android', web: 'Browser preview' };
 
 /** Phones signed in to the SampCrew app. Signing one out here ends its sign-in, stops its push and refuses its queued punches. */

@@ -1,4 +1,5 @@
 'use client';
+import { LocalTime } from '@/components/local-time';
 import { Alert, Badge, Button, Card, CardBody, CardHeader, EmptyState, Field, Input, StatusPill, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
@@ -62,7 +63,7 @@ export function DeviceDetailView({ device, mappings, employees, locations }: { d
         <CardBody className="grid gap-4">
           <div className="flex flex-wrap items-center gap-3">
             <StatusPill status={device.status} />
-            <span className="text-sm text-fg-muted">{DEVICE_STATUS_LABEL[device.status]}{device.lastSeenAt ? `, last contact ${new Date(device.lastSeenAt).toLocaleString()}` : ''}</span>
+            <span className="text-sm text-fg-muted">{DEVICE_STATUS_LABEL[device.status]}{device.lastSeenAt ? <>, last contact <LocalTime value={device.lastSeenAt} /></> : ''}</span>
           </div>
           {help && <p className="text-sm text-fg-muted">{help}</p>}
           {device.lastError && <Alert tone="danger" title="Last error">{device.lastError}{device.lastErrorAt ? ` (${new Date(device.lastErrorAt).toLocaleString()})` : ''}</Alert>}

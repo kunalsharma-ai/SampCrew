@@ -1,4 +1,5 @@
 'use client';
+import { useDeviceTimeZone } from '@/lib/device-time';
 import {
   ATTENDANCE_TONE_INFO,
   coordText,
@@ -53,7 +54,7 @@ export function AttendanceCalendar({ data, monthLink, title, description, testId
   const monthHref = monthLink ? (m: string) => monthLink.replace('{month}', m) : undefined;
   const dayHref = dayLink ? (d: string) => dayLink.replace('{date}', d) : undefined;
   const [open, setOpen] = useState<string | null>(null);
-  const tz = data.employee.timeZone;
+  const tz = useDeviceTimeZone(data.employee.timeZone);
   const first = new Date(`${data.month}-01T00:00:00Z`).getUTCDay();
   const lead = (first + 6) % 7; // weeks start on Monday
   const cells: (AttendanceCalendarCell | null)[] = [...Array.from({ length: lead }, () => null), ...data.days];

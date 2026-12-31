@@ -1,4 +1,5 @@
 import { PERMISSIONS, type ActivityLog } from '@crew/contracts';
+import { LocalTime } from '@/components/local-time';
 import { Badge, Card, CardHeader, EmptyState, PageHeader } from '@crew/ui';
 import { History } from 'lucide-react';
 import type { Metadata } from 'next';
@@ -36,8 +37,9 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   const member = sp.member && uuid.test(sp.member) ? sp.member : undefined;
   const [me, log] = await Promise.all([load<Me>('/me'), load<ActivityLog>(`/activity${member ? `?membershipId=${member}` : ''}`)]);
-  const fmt = (iso: string) => new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: me.tenant.timezone }).format(new Date(iso));
-  const time = (iso: string) => new Intl.DateTimeFormat('en-IN', { timeStyle: 'short', timeZone: me.tenant.timezone }).format(new Date(iso));
+  // Sign-in times show in the viewer's device zone (31 December 2026), the workspace's zone only until the page hydrates.
+  const fmt = (iso: string, testId?: string) => <LocalTime value={iso} preset="dateTimeMedium" fallbackTimeZone={me.tenant.timezone} testId={testId} />;
+  const time = (iso: string) => <LocalTime value={iso} preset="clock12" fallbackTimeZone={me.tenant.timezone} />;
   const access = log.self
     ? Object.entries(me.permissions).map(([key, scope]) => ({ key, def: PERMISSIONS.find((p) => p.key === key), scope })).filter((x) => x.def)
     : [];
@@ -68,9 +70,9 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
                   <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-5 py-3">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2 text-[0.875rem] font-semibold">
-                        Signed in {fmt(s.startedAt)}
+                        Signed in {fmt(s.startedAt, 'activity-signed-in')}
                         {s.current && <Badge tone="info">This session</Badge>}
-                        <Badge tone={s.status === 'active' ? 'success' : 'neutral'}>{s.status === 'active' ? 'Open' : s.status === 'expired' ? 'Expired' : `Signed out${s.endedAt ? ` ${time(s.endedAt)}` : ''}`}</Badge>
+                        <Badge tone={s.status === 'active' ? 'success' : 'neutral'}>{s.status === 'active' ? 'Open' : s.status === 'expired' ? 'Expired' : <>Signed out{s.endedAt ? <> {time(s.endedAt)}</> : null}</>}</Badge>
                       </div>
                       <div className="mt-0.5 text-[0.75rem] text-fg-muted">{device(s.client, s.userAgent)} · Last active {fmt(s.lastActiveAt)}</div>
                     </div>

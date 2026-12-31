@@ -11,10 +11,12 @@ import { addDays, dayLabel, hm, STATUS_LABEL, todayIn } from '@/lib/time';
 import type { AttendanceDay, Department, Location } from '@/lib/types';
 import { PunchTime } from '@/components/attendance/channel-badge';
 import { PersonTags } from '@/components/person-tags';
+import { LocalTime } from '@/components/local-time';
 
 export const metadata: Metadata = { title: 'Team attendance' };
 
-const time = (iso: string | null, tz = 'UTC') => (iso ? new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: tz }).format(new Date(iso)) : '—');
+/** A punch time in the viewer's device zone (the location's zone on the first render). */
+const time = (iso: string | null, tz = 'UTC') => (iso ? <LocalTime value={iso} preset="clock" fallbackTimeZone={tz} /> : '—');
 
 export default async function TeamAttendancePage({ searchParams }: { searchParams: Promise<{ date?: string; status?: string; departmentId?: string; locationId?: string; filter?: string }> }) {
   const sp = await searchParams;

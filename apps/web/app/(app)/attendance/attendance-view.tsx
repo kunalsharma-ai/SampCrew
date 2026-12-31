@@ -1,4 +1,5 @@
 'use client';
+import { useDeviceTimeZone } from '@/lib/device-time';
 import { ChannelBadge, PunchTime } from '@/components/attendance/channel-badge';
 import { Alert, Badge, Button, Card, CardBody, CardHeader, Dialog, EmptyState, Field, Input, Select, StatusPill, Table, TBody, TD, TH, THead, TR, Textarea } from '@crew/ui';
 import { CalendarCheck, ChevronLeft, ChevronRight, LogIn, LogOut, MapPin, Plus, Trash2, Wifi } from 'lucide-react';
@@ -20,7 +21,7 @@ export function TodayCard({ today }: { today: AttendanceToday }) {
 /** Office / home attendance on: the big status card, then today's punches with where each one was. */
 function WorkModeToday({ today: rendered }: { today: AttendanceToday }) {
   const today = useAttendanceToday(rendered).today ?? rendered;
-  const tz = today.timeZone;
+  const tz = useDeviceTimeZone(today.timeZone);
   return (
     <div className="grid gap-3">
       <WorkModeStatusCard today={today} />
@@ -49,7 +50,7 @@ function ClassicTodayCard({ today: rendered }: { today: AttendanceToday }) {
   const today = live ?? rendered;
   const pending = Boolean(saving);
   const [notice, setNotice] = useState<{ tone: 'success' | 'warning' | 'danger'; text: string } | null>(null);
-  const tz = today.timeZone;
+  const tz = useDeviceTimeZone(today.timeZone);
   const next = today.nextDirection;
   const offDay = today.dayType !== 'working';
   const punch = async () => {
@@ -125,7 +126,7 @@ const shiftMonth = (month: string, n: number) => {
 };
 
 export function MonthView({ data, month, own, canClaimFor }: { data: AttendanceMonth; month: string; own: boolean; canClaimFor: boolean }) {
-  const tz = data.employee.timeZone;
+  const tz = useDeviceTimeZone(data.employee.timeZone);
   const [correcting, setCorrecting] = useState<AttendanceDay | null>(null);
   const [claiming, setClaiming] = useState<AttendanceDay | null>(null);
   const pendingCorrection = new Set(data.corrections.filter((c) => c.status === 'pending').map((c) => c.workDate));

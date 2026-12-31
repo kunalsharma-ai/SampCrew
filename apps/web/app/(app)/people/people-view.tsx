@@ -1,4 +1,5 @@
 'use client';
+import { LocalTime } from '@/components/local-time';
 import type { WorkspaceLimits } from '@crew/contracts';
 import { WorkspaceLimitsCard } from '@/components/workspace-limits';
 import { useMfaRetry } from '@/components/mfa-step-up';
@@ -192,7 +193,7 @@ function MemberDialog({ member, onClose, onLink, hrWorkspaces, departments, enti
         <div className="flex flex-wrap items-center gap-2 text-[0.8125rem]">
           <StatusPill status={member.status} />
           {member.mfaEnabled ? <Badge tone="success"><ShieldCheck className="size-3" /> MFA on</Badge> : <Badge>MFA off</Badge>}
-          {member.lastLoginAt && <span className="text-fg-subtle">Last sign-in {new Date(member.lastLoginAt).toLocaleString()}</span>}
+          {member.lastLoginAt && <span className="text-fg-subtle">Last sign-in <LocalTime value={member.lastLoginAt} /></span>}
         </div>
 
         {canManage && (

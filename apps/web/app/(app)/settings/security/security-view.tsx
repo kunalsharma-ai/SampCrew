@@ -1,4 +1,5 @@
 'use client';
+import { LocalTime } from '@/components/local-time';
 import { Alert, Badge, Button, Card, CardBody, CardHeader, Field, PasswordInput, TwoStepSignIn } from '@crew/ui';
 import { Laptop, Smartphone } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -49,7 +50,7 @@ export function SecurityView({ mfaEnabled, sessionMfa, sessions }: { mfaEnabled:
               {s.client === 'mobile' ? <Smartphone className="size-4 text-fg-subtle" /> : <Laptop className="size-4 text-fg-subtle" />}
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[0.8125rem]">{s.userAgent?.slice(0, 90) ?? 'Unknown device'}</div>
-                <div className="text-xs text-fg-subtle">{s.ip ?? 'Unknown IP'} · since {new Date(s.createdAt).toLocaleString()}</div>
+                <div className="text-xs text-fg-subtle">{s.ip ?? 'Unknown IP'} · since <LocalTime value={s.createdAt} /></div>
               </div>
               {s.current ? <Badge tone="accent">This device</Badge> : <Button size="sm" variant="ghost" disabled={pending} onClick={() => start(async () => void (await revokeSessionAction(s.id)))}>Sign out</Button>}
             </li>

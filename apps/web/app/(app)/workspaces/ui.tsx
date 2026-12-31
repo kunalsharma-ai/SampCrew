@@ -1,4 +1,5 @@
 'use client';
+import { LocalTime } from '@/components/local-time';
 import type { EmployeeDefaultsView, FeatureBadge, FieldRuleRow, FieldState, LoginInfo, PersonSectionState } from '@crew/contracts';
 import { Alert, Badge, Button, Card, CardBody, cn, Switch } from '@crew/ui';
 import { CheckCircle2, ChevronDown, KeyRound, Lock, Mail, MinusCircle, PlusCircle, ShieldCheck, ShieldOff } from 'lucide-react';
@@ -196,7 +197,7 @@ export function LoginCard({ membershipId, login, name }: { membershipId: string 
         <Badge tone={loginTone(login.status)} dot>{loginLabel(login.status)}</Badge>
         {login.status !== 'none' && <Badge tone={login.mfaEnabled ? 'success' : 'neutral'}>{login.mfaEnabled ? 'Two-step sign-in on' : 'Two-step sign-in off'}</Badge>}
       </div>
-      {login.status !== 'none' && <p className="text-[0.75rem] text-fg-muted">Last sign-in: {login.lastLoginAt ? new Date(login.lastLoginAt).toLocaleString() : 'never'}</p>}
+      {login.status !== 'none' && <p className="text-[0.75rem] text-fg-muted">Last sign-in: {login.lastLoginAt ? <LocalTime value={login.lastLoginAt} /> : 'never'}</p>}
       <p className="flex items-center gap-1.5 text-[0.6875rem] text-fg-subtle"><KeyRound className="size-3" aria-hidden /> Passwords are stored encrypted and can never be shown, also not to you.</p>
       {membershipId && login.status === 'active' && (
         <Button size="sm" variant="secondary" loading={pending} data-testid="send-password-reset" onClick={() => start(async () => {

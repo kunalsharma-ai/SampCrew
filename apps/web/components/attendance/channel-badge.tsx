@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { isPhoneChannel, PUNCH_CHANNEL_LABEL, PUNCH_CHANNEL_SHORT, type PunchChannel } from '@crew/contracts';
 import { Fingerprint, Laptop, PenLine, QrCode, Smartphone, Upload } from 'lucide-react';
 
@@ -45,7 +46,7 @@ export function ChannelBadge({ channel, iconOnly, prefix, className = '' }: { ch
 }
 
 /** A time with the badge of how it was punched next to it ("09:31 [Mobile]"). */
-export function PunchTime({ time, channel }: { time: string; channel: PunchChannel | null | undefined }) {
+export function PunchTime({ time, channel }: { time: ReactNode; channel: PunchChannel | null | undefined }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
       <span className="tabular">{time}</span>

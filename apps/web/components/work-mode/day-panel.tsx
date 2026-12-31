@@ -1,5 +1,5 @@
 import { Badge, Card, CardBody, CardHeader, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
-import { clock } from '@/lib/time';
+import { LocalTime } from '@/components/local-time';
 import type { WorkModeLabels } from '@/lib/types';
 import { HoursSplit, ModeBadge, SignalBadge, modeLabel } from './parts';
 import { VerifyButton } from '@/app/(app)/attendance/work-mode/register/verify-dialog';
@@ -47,7 +47,7 @@ export function WorkModeDayPanel({ d }: { d: WorkModeDay }) {
                 .sort((a, b) => a.at.localeCompare(b.at))
                 .map((p) => (
                   <TR key={p.id}>
-                    <TD className="tabular">{clock(p.at, tz)}</TD>
+                    <TD className="tabular"><LocalTime value={p.at} preset="clock" fallbackTimeZone={tz} /></TD>
                     <TD>{p.kind}</TD>
                     <TD><Badge tone={ZONE[p.zone]?.[1] ?? 'neutral'}>{ZONE[p.zone]?.[0] ?? p.zone}</Badge>{p.place && <span className="ml-1 text-xs text-fg-muted">{p.place}</span>}</TD>
                     <TD><SignalBadge signal={p.signal} place={p.place} />{!p.signal && <span className="text-xs text-fg-subtle">-</span>}</TD>
@@ -64,7 +64,7 @@ export function WorkModeDayPanel({ d }: { d: WorkModeDay }) {
             <ol className="grid gap-2 border-l border-border pl-4 text-[0.8125rem]" data-testid="work-mode-history">
               {d.changes.map((x, i) => (
                 <li key={i} className="relative"><span aria-hidden className="absolute -left-[1.3rem] top-1.5 size-2 rounded-full bg-accent" />
-                  <span className="font-medium text-fg">{modeLabel(x.from, L)} → {modeLabel(x.to, L)}</span> <span className="text-fg-muted">· {BY[x.by] ?? x.by}{x.byName ? ` (${x.byName})` : ''} · {new Date(x.at).toLocaleString('en-GB', { timeZone: tz, dateStyle: 'medium', timeStyle: 'short' })}</span>
+                  <span className="font-medium text-fg">{modeLabel(x.from, L)} → {modeLabel(x.to, L)}</span> <span className="text-fg-muted">· {BY[x.by] ?? x.by}{x.byName ? ` (${x.byName})` : ''} · <LocalTime value={x.at} preset="dateTimeMedium" fallbackTimeZone={tz} /></span>
                   {x.reason && <div className="text-fg-subtle">{x.reason}</div>}
                 </li>
               ))}
