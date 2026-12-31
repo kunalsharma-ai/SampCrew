@@ -18,7 +18,7 @@ import { OrganizationHomeView } from '@/components/home/organization-home';
 import { HomeHeader, SectionSkeleton, StatSkeletonRow } from '@/components/home/ui';
 import { WorkforceHomeView } from '@/components/home/workforce-home';
 import { load, loadOptional } from '@/lib/api';
-import { HOME_VIEW_COOKIE, can, canSwitchWorkView, homeActions, quickActions, workflowActions } from '@/lib/nav';
+import { HOME_VIEW_COOKIE, can, canSwitchWorkView, homeActions, openCalendar, openHome, pageOpen, quickActions, workflowActions } from '@/lib/nav';
 import { SetupPrompt } from '@/components/home/setup-prompt';
 import { teamMoods } from '@/components/home/moods';
 import type { AttendanceToday, LeaveBalance, LeaveDashboard, Me, MyCalendar, MyRewards } from '@/lib/types';
@@ -192,18 +192,18 @@ async function MySection({ me, month, renderedAt }: { me: Me; month?: string; re
   const year = new Date(renderedAt + 330 * 60_000).toISOString().slice(0, 4);
   const [home, today, balances, rewards, team, design] = await Promise.all([
     loadOptional<EmployeeHome>(`/home/employee${m ? `?month=${m}` : ''}`),
-    has('attendance_basic') && can(me, 'attendance:punch') ? loadOptional<AttendanceToday>('/attendance/today') : null,
-    has('leave') && can(me, 'leave:read') ? loadOptional<{ balances: LeaveBalance[] }>(`/leave/balances?year=${year}`).then((b) => b?.balances ?? null) : null,
-    has('attendance_basic') ? loadOptional<MyRewards>('/workspace/rewards?history=0') : null,
-    has('attendance_basic') ? loadOptional<TeamStatusView>('/team-status?mine=1') : null,
+    has('attendance_basic.mine') && can(me, 'attendance:punch') ? loadOptional<AttendanceToday>('/attendance/today') : null,
+    has('leave.requests') && can(me, 'leave:read') ? loadOptional<{ balances: LeaveBalance[] }>(`/leave/balances?year=${year}`).then((b) => b?.balances ?? null) : null,
+    has('attendance_basic.mine') ? loadOptional<MyRewards>('/workspace/rewards?history=0') : null,
+    has('attendance_basic.mine') ? loadOptional<TeamStatusView>('/team-status?mine=1') : null,
     loadOptional<DashboardDesignView>('/admin-centre/dashboard-design'),
   ]);
   // Deadlines and holidays for the calendar, for the month the attendance calendar shows.
   const [calendar, attendanceCalendar] = home ? await Promise.all([
     loadOptional<MyCalendar>(`/workspace/calendar?month=${home.month}`),
-    has('attendance_basic') ? loadOptional<AttendanceCalendarMonth>(`/attendance/calendar?month=${home.month}`) : null,
+    has('attendance_basic.mine') ? loadOptional<AttendanceCalendarMonth>(`/attendance/calendar?month=${home.month}`) : null,
   ]) : [null, null];
-  return <EmployeeHomeView home={home} today={today} balances={balances} rewards={rewards} calendar={calendar} attendanceCalendar={attendanceCalendar} monthLink="/?view=me&month={month}" renderedAt={renderedAt} firstName={dashboardName(me)} teamMoods={teamMoods(team, true)} teamName={team?.departments[0]?.name} design={design?.design ?? null} />;
+  return <EmployeeHomeView home={openHome(me, home)} today={today} balances={balances} rewards={rewards} calendar={openCalendar(me, calendar)} attendanceCalendar={attendanceCalendar} monthLink="/?view=me&month={month}" renderedAt={renderedAt} firstName={dashboardName(me)} teamMoods={teamMoods(team, true)} teamName={team?.departments[0]?.name} design={design?.design ?? null} />;
 }
 
 /** The month of everyone the Super or HR Workspace looks after, on the attendance calendar (1 December 2026). */
@@ -231,8 +231,9 @@ async function setupSteps(me: Me) {
 
 /** The customisable widgets (notes, recently viewed, helpdesk ...), loaded after the level's Home. */
 async function MoreWidgets({ me, prefs, steps, firstName, welcome }: { me: Me; prefs: MemberPreferences | null; steps: Awaited<ReturnType<typeof setupSteps>>; firstName: string; welcome: boolean }) {
-  const hasAnnouncements = me.features.includes('announcements');
-  const hasHelpdesk = me.features.includes('helpdesk');
+  // A widget of a page switched off for the person (Page access ...) is not loaded, so it never shows.
+  const hasAnnouncements = me.features.includes('announcements') && pageOpen(me, '/announcements');
+  const hasHelpdesk = me.features.includes('helpdesk') && pageOpen(me, '/helpdesk');
   const [dashboard, news, helpdesk] = await Promise.all([
     loadOptional<Dashboard>('/dashboard'),
     hasAnnouncements && can(me, 'announcements:read') ? loadOptional<Announcement[]>('/announcements') : null,

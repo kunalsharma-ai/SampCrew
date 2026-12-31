@@ -63,7 +63,7 @@ export const FEATURE_PARTS = [
   { key: 'payroll.runs', feature: 'payroll', name: 'Payroll runs', audience: 'hr', web: ['/payroll'] },
   { key: 'payroll.salaries', feature: 'payroll', name: 'Salaries', audience: 'hr', web: ['/payroll/salaries'] },
   { key: 'payroll.settings', feature: 'payroll', name: 'Payroll settings', audience: 'admin', web: ['/settings/payroll'] },
-  { key: 'payroll.payslips', feature: 'payroll', name: 'Payslips', audience: 'employee', web: ['/payslips'] },
+  { key: 'payroll.payslips', feature: 'payroll', name: 'Payslips', audience: 'employee', web: ['/payslips', '/salary/payslips'] },
   { key: 'expenses.claims', feature: 'expenses', name: 'Expense claims', audience: 'employee', web: ['/expenses'] },
   // Recruitment
   { key: 'recruitment.jobs', feature: 'recruitment', name: 'Jobs', audience: 'hr', web: ['/recruitment'] },

@@ -94,6 +94,7 @@
     "e2e:access-sync": "node e2e/access-sync-flow.cjs",
     "e2e:feature-flow-board": "node e2e/feature-flow-board-flow.cjs",
     "e2e:permission-centre": "node e2e/permission-centre-flow.cjs",
+    "e2e:page-access": "node e2e/page-access-flow.cjs",
     "e2e:org-hierarchy": "node e2e/org-hierarchy-flow.cjs",
     "e2e:employee-filters": "node e2e/employee-filters-flow.cjs",
     "e2e:workspace-redesign": "node e2e/workspace-redesign-flow.cjs",
