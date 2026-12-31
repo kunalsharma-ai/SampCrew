@@ -1,5 +1,5 @@
 'use client';
-import { networkEntryError } from '@crew/contracts';
+import { networkEntryError, roughDistance } from '@crew/contracts';
 import { Alert, Badge, Button, Card, CardHeader, Checkbox, Dialog, EmptyState, Field, GeoAddressFields, Input, Select, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { Building2, LocateFixed, MapPin, Plus, Users, Wifi } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -9,6 +9,9 @@ import { GeoMap, type MapCircle } from '@/components/work-mode/geo-map';
 import { locateOnce } from '@/lib/locate';
 import { archiveSiteAction, createOfficeAction, saveOfficeAction, saveSiteAction, saveWorkAssignmentsAction } from '../work-mode-actions';
 import { assignmentsAction } from './assignments-action';
+
+/** Issue #216: "Use where I am now" places an office only from a reading this precise. */
+const OFFICE_PIN_MAX_ACCURACY_M = 500;
 
 export interface Office { id: string; name: string; kind: string; city: string | null; addressLine: string | null; timezone: string; latitude: number | null; longitude: number | null; radiusM: number | null; active: boolean; configured: boolean; people: number; extraPeople: number; networks?: string[] }
 export interface Site { id: string; name: string; kind: string; addressLine: string | null; latitude: number; longitude: number; radiusM: number; countsAs: 'office' | 'remote'; everyone: boolean; active: boolean; people: number }
@@ -135,6 +138,9 @@ function PlaceEditor({ lat, lon, radius, near, onChange }: { lat: number | null;
           const w = await locateOnce();
           setBusy(false);
           if (w.locationStatus !== 'ok') { setErr('Your browser did not share a location. Click the map or type the coordinates.'); return; }
+          // Issue #216: a rough reading (a desktop's internet-area guess can be 15 km wide) would put the office in the
+          // wrong place, and then nobody's real position at the office would match it.
+          if ((w.accuracyM ?? 0) > OFFICE_PIN_MAX_ACCURACY_M) { setErr(`Your browser only knew where you are to within ${roughDistance(w.accuracyM!)}, too rough to place the office. Click the office on the map or type its coordinates.`); return; }
           onChange({ lat: Number(w.latitude!.toFixed(6)), lon: Number(w.longitude!.toFixed(6)), radius });
         }}><LocateFixed className="size-4" /> Use where I am now</Button>
         <span>Click the map to move the pin.</span>

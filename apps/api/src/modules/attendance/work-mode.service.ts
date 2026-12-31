@@ -8,8 +8,7 @@ import {
   combineWithNetwork,
   networkSignal,
   punchSignal,
-  resolveOwnUpdate,
-  resolveZone,
+  resolveReading,
   canonicalIp,
   workModeLabel,
   zonedTime,
@@ -276,7 +275,8 @@ export class WorkModeService implements OnModuleInit {
     const reading = has ? { lat: fix.latitude!, lon: fix.longitude!, accuracyM: fix.accuracyM ?? null, mock: fix.mockLocation === true } : null;
     if (!s.enabled) return { enabled: false, zone: { zone: 'unverified', verification: 'not_needed', place: null, distanceM: null }, requirement: 'none', fix: null };
     const places = await this.placesFor(tx, e, s);
-    const located = resolveZone(reading, places, { maxAccuracyM: s.maxAccuracyM, status: fix.locationStatus });
+    // Issue #216: check-in and check-out use the same geofence rule as Update my location.
+    const located = resolveReading(reading, places, { maxAccuracyM: s.maxAccuracyM, status: fix.locationStatus });
     // The office network check (29 December 2026): only for a punch sent live, from the address it was sent from.
     const network = networkSignal(fix.ip, await this.officeNetworks(tx, s), { live: fix.live !== false });
     const zone = combineWithNetwork(located, network, { networkOnly: s.locationTracking === 'off' && !reading, countsAs: await this.officeCountsAs(tx, e, s) });
@@ -575,7 +575,7 @@ export class WorkModeService implements OnModuleInit {
       // centred outside is only "away" when it is accurate enough or certainly outside, otherwise it stays unverified
       // instead of settling the day as Work From Home. A fake location never counts.
       const zone = combineWithNetwork(
-        resolveOwnUpdate(fix, await this.placesFor(tx, e, settings), { maxAccuracyM: settings.maxAccuracyM, status: input.locationStatus }),
+        resolveReading(fix, await this.placesFor(tx, e, settings), { maxAccuracyM: settings.maxAccuracyM, status: input.locationStatus }),
         network, { networkOnly: false, countsAs: await this.officeCountsAs(tx, e, settings) },
       );
       const row = await tx.collection('attendance_locations').insert({
@@ -656,6 +656,8 @@ export class WorkModeService implements OnModuleInit {
           network: p.network_match, networkPlace: (l?.network_place_name as string | null | undefined) ?? null,
           signal: punchSignal(p.location_verification ?? (z.zone === 'office' && (p.source === 'device' || p.source === 'qr') ? 'device' : null), p.network_match),
           distanceM: (l?.distance_m as number | null) ?? null,
+          // Issue #216: how vague the reading was, shown to HR even where the coordinates themselves are hidden.
+          accuracyM: l && l.accuracy_m !== null && l.accuracy_m !== undefined && !l.purged_at ? num(l.accuracy_m) : null,
           location: coords && l && l.latitude !== null && l.latitude !== undefined ? { latitude: num(l.latitude), longitude: num(l.longitude), accuracyM: num(l.accuracy_m) } : null,
           locationRemoved: Boolean(l?.purged_at),
           // Settled by the person's own "Update my location" (1 December 2026).
@@ -679,6 +681,8 @@ export class WorkModeService implements OnModuleInit {
         checkpoints: locs.filter((l) => l.kind === 'checkpoint').map((l) => ({
           at: l.captured_at, zone: l.zone, place: l.place_name ?? null, verification: l.verification,
           network: (l.network_match as string | null | undefined) ?? null, signal: punchSignal(l.verification, l.network_match),
+          distanceM: (l.distance_m as number | null | undefined) ?? null,
+          accuracyM: l.accuracy_m !== null && l.accuracy_m !== undefined && !l.purged_at ? num(l.accuracy_m) : null,
           location: coords && l.latitude !== null && l.latitude !== undefined ? { latitude: num(l.latitude), longitude: num(l.longitude), accuracyM: num(l.accuracy_m) } : null,
         })),
         changes: changes.map((c) => ({ at: c.created_at, from: c.from_mode ?? null, to: c.to_mode ?? null, by: c.by, byName: c.by_name ?? null, reason: c.reason ?? null })),

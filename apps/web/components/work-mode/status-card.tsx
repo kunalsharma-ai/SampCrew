@@ -5,6 +5,7 @@ import { Alert, Button, cn } from '@crew/ui';
 import { Building2, Home, LocateFixed, LogIn, LogOut, MapPin, Repeat, ShieldCheck, ShieldQuestion, Sparkles } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
+import { isNetworkGuess, roughDistance } from '@crew/contracts';
 import { checkpointAction } from '@/app/(app)/attendance/work-mode-actions';
 import { punch as punchNow, useAttendanceToday } from '@/lib/attendance-live';
 import { locateOnce } from '@/lib/locate';
@@ -170,7 +171,9 @@ function LocationStrip({ loc, tz }: { loc: NonNullable<AttendanceToday['workMode
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-border bg-bg-subtle px-3 py-2 text-[0.8125rem]" data-testid="wm-last-location">
       <span className="inline-flex items-center gap-1.5 font-medium text-fg"><MapPin className="size-4 text-accent" aria-hidden />{loc.kind === 'update' ? 'Location updated' : 'Location at punch'} {clock(loc.at, tz)}</span>
       <span className="tabular text-fg">Lat {loc.latitude.toFixed(6)} · Long {loc.longitude.toFixed(6)}</span>
-      {loc.accuracyM !== null && <span className="text-fg-muted">within about {loc.accuracyM} m</span>}
+      {loc.accuracyM !== null && (isNetworkGuess(loc.accuracyM)
+        ? <span className="font-medium text-warning" data-testid="wm-network-guess">only a rough internet-area guess ({roughDistance(loc.accuracyM)} wide), not used</span>
+        : <span className="text-fg-muted">within {roughDistance(loc.accuracyM)}</span>)}
       {loc.place && <span className="text-fg-muted">{loc.place}</span>}
       <a className="font-medium text-accent hover:underline" href={`https://www.google.com/maps?q=${loc.latitude.toFixed(6)},${loc.longitude.toFixed(6)}`} target="_blank" rel="noreferrer">Open map</a>
     </div>

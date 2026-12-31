@@ -105,9 +105,24 @@ export interface ZoneResult {
 }
 
 /**
- * Where a reading was, given the places the person may use. Accuracy is used both ways: a reading certainly inside a
- * geofence (distance plus accuracy within the radius) or certainly outside every one (distance minus accuracy beyond
- * each radius) is decided even when vague; otherwise it must be no vaguer than maxAccuracyM.
+ * Issue #216: a reading vaguer than this is a guess from the internet connection, not a position (a desktop on a cable
+ * connection, or a laptop with Wi-Fi location off, reports the internet provider's area, often 5 to 50 km wide). Such
+ * a reading never decides anything, office or away, however it falls against the offices: it stays "Location too
+ * vague" and the office network check or HR settles the day. 5 km is also the largest "readings vaguer than" setting a
+ * company can choose, so no company rule is overridden.
+ */
+export const NETWORK_GUESS_ACCURACY_M = 5000;
+
+/** Whether a reading is only the internet connection's area (see NETWORK_GUESS_ACCURACY_M). */
+export function isNetworkGuess(accuracyM: number | null | undefined): boolean {
+  return typeof accuracyM === 'number' && accuracyM > NETWORK_GUESS_ACCURACY_M;
+}
+
+/**
+ * Where a reading was, given the places the person may use (the strict rule). Accuracy is used both ways: a reading
+ * certainly inside a geofence (distance plus accuracy within the radius) or certainly outside every one (distance minus
+ * accuracy beyond each radius) is decided even when vague; otherwise it must be no vaguer than maxAccuracyM. A reading
+ * vaguer than NETWORK_GUESS_ACCURACY_M is never decided (issue #216: a 15 km internet guess was being called away).
  */
 export function resolveZone(
   fix: { lat: number; lon: number; accuracyM?: number | null; mock?: boolean } | null,
@@ -128,6 +143,7 @@ export function resolveZone(
   const officeLike = ranked.filter((x) => x.p.countsAs === 'office');
   const closest = [...(officeLike.length ? officeLike : ranked)].sort((a, b) => a.d - b.d)[0];
   const near = closest ? { name: closest.p.name, kind: closest.p.kind, radiusM: closest.p.radiusM, distanceM: Math.round(closest.d) } : null;
+  if (isNetworkGuess(acc)) return { zone: 'unverified', verification: 'poor_accuracy', place: null, distanceM, nearest: near };
   const surelyInside = ranked.find((x) => x.d + acc <= x.p.radiusM);
   const insideWithin = acc <= opts.maxAccuracyM ? ranked.find((x) => x.d - Math.min(acc, x.p.radiusM) <= x.p.radiusM) : undefined;
   const hit = surelyInside ?? insideWithin;
@@ -188,19 +204,21 @@ export function punchSignal(verification: string | null | undefined, networkMatc
 }
 
 /**
- * The person's own "Update my location" (1 December 2026, issue #183). A reading whose centre is inside a geofence is
- * taken as the person says, however vague, so a laptop's rough reading at the office still settles the day. A reading
- * whose centre is outside is only called "away" when it is accurate enough (maxAccuracyM) or its whole accuracy circle
- * is outside every geofence. Otherwise it could be either: it stays unverified ("Location too vague") instead of
- * confidently calling the person away and settling the day's other readings as Work From Home.
+ * The one geofence rule for check-in, check-out and "Update my location" (issue #216; before, only the update used
+ * it and punches used the strict rule, so the same reading could be office on an update and not verified on a
+ * check-in). Issue #183, Kunal 1 December 2026: a reading whose centre is inside a geofence is taken as given even when
+ * rough, so a laptop's Wi-Fi reading at the office still settles the day. A reading whose centre is outside is only
+ * called "away" when it is accurate enough (maxAccuracyM) or its whole accuracy circle is outside every geofence.
+ * Otherwise it could be either: it stays unverified ("Location too vague") instead of confidently calling the person
+ * away. A reading vaguer than NETWORK_GUESS_ACCURACY_M decides nothing either way.
  */
-export function resolveOwnUpdate(
-  fix: { lat: number; lon: number; accuracyM?: number | null; mock?: boolean },
+export function resolveReading(
+  fix: { lat: number; lon: number; accuracyM?: number | null; mock?: boolean } | null,
   places: WorkPlace[],
   opts: { maxAccuracyM: number; status?: LocationStatus },
 ): ZoneResult {
   const strict = resolveZone(fix, places, opts);
-  if (strict.zone !== 'unverified' || strict.verification !== 'poor_accuracy') return strict;
+  if (!fix || strict.zone !== 'unverified' || strict.verification !== 'poor_accuracy' || isNetworkGuess(fix.accuracyM)) return strict;
   const centreInside = places
     .map((p) => ({ p, d: distanceMetres(p.lat, p.lon, fix.lat, fix.lon) }))
     .filter((x) => x.d <= x.p.radiusM)
@@ -210,6 +228,15 @@ export function resolveOwnUpdate(
     zone: centreInside.p.countsAs === 'office' ? 'office' : 'remote', verification: 'verified',
     place: { id: centreInside.p.id, name: centreInside.p.name, kind: centreInside.p.kind }, distanceM: Math.round(centreInside.d), nearest: strict.nearest ?? null,
   };
+}
+
+/** The person's own "Update my location" (issue #183): the same rule as a check-in or check-out since issue #216. */
+export function resolveOwnUpdate(
+  fix: { lat: number; lon: number; accuracyM?: number | null; mock?: boolean },
+  places: WorkPlace[],
+  opts: { maxAccuracyM: number; status?: LocationStatus },
+): ZoneResult {
+  return resolveReading(fix, places, opts);
 }
 
 /** "about 1.1 km" or "about 320 m". */
@@ -222,6 +249,8 @@ export function roughDistance(m: number): string {
  * two separate facts (the accuracy is how vague the device was, not how far the person was from the office).
  */
 export function readingSentence(zone: Pick<ZoneResult, 'nearest'>, accuracyM: number | null | undefined): string {
+  // Issue #216: an internet-area guess says nothing about the distance from an office (unverifiedReason explains it).
+  if (isNetworkGuess(accuracyM)) return '';
   const parts: string[] = [];
   const n = zone.nearest;
   if (n) parts.push(n.distanceM <= n.radiusM
@@ -332,7 +361,8 @@ export function unverifiedReason(verification: string | null | undefined, opts: 
     case 'denied': return 'Your browser or phone refused to share your location. Allow location for SampCrew (the icon in the address bar, or your phone settings) and press Update my location.';
     case 'unavailable': return 'Your device could not find its location in time. Turn on location services (Wi-Fi helps on a laptop) and press Update my location.';
     case 'no_location': return 'No location was sent with this check-in. Press Update my location to share it once.';
-    case 'poor_accuracy': return `Your device only knew your location roughly${opts.accuracyM ? ` (to within about ${opts.accuracyM >= 1000 ? `${(opts.accuracyM / 1000).toFixed(1)} km` : `${opts.accuracyM} m`})` : ''}${opts.maxAccuracyM ? `, and your company needs ${opts.maxAccuracyM} m or better` : ''}. Connect to Wi-Fi or use the phone app, then press Update my location.`;
+    case 'poor_accuracy': if (isNetworkGuess(opts.accuracyM)) return `Your device did not know where it is: it gave only the rough area of your internet connection (about ${((opts.accuracyM ?? 0) / 1000).toFixed(0)} km wide), so this is not counted as office or as home. This is common on a desktop on a cable connection or a laptop with Wi-Fi off. Turn Wi-Fi on (even while on a cable), or use the phone app, then press Update my location. If it keeps happening at the office, ask HR to add the office network.`;
+      return `Your device only knew your location roughly${opts.accuracyM ? ` (to within about ${opts.accuracyM >= 1000 ? `${(opts.accuracyM / 1000).toFixed(1)} km` : `${opts.accuracyM} m`})` : ''}${opts.maxAccuracyM ? `, and your company needs ${opts.maxAccuracyM} m or better` : ''}. Connect to Wi-Fi or use the phone app, then press Update my location.`;
     case 'mock_location': return 'A fake (mock) location app was detected, so the reading was not used.';
     default: return 'Your location could not be verified this time. Press Update my location to try again.';
   }
