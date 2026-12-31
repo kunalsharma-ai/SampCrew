@@ -1,9 +1,11 @@
 'use client';
-import { isNetworkGuess, readingSentence, roughDistance, unverifiedReason } from '@crew/contracts';
+import { useDeviceTimeZone } from '@/lib/device-time';
+import { readingSentence, unverifiedReason } from '@crew/contracts';
 import { Alert, Button, cn } from '@crew/ui';
 import { Building2, Home, LocateFixed, LogIn, LogOut, MapPin, Repeat, ShieldCheck, ShieldQuestion, Sparkles } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
+import { isNetworkGuess, roughDistance } from '@crew/contracts';
 import { checkpointAction } from '@/app/(app)/attendance/work-mode-actions';
 import { punch as punchNow, useAttendanceToday } from '@/lib/attendance-live';
 import { locateOnce } from '@/lib/locate';
@@ -36,7 +38,7 @@ export function WorkModeStatusCard({ today: rendered }: { today: AttendanceToday
   const [notice, setNotice] = useState<{ tone: 'success' | 'warning' | 'danger' | 'info'; text: string } | null>(null);
   const wm = today.workMode!;
   const labels = wm.labels ?? DEFAULT_LABELS;
-  const tz = today.timeZone;
+  const tz = useDeviceTimeZone(today.timeZone);
   const next = today.nextDirection;
   const checkedIn = next === 'out';
   const state = (wm.state ?? (checkedIn ? null : null)) as WorkModeStateKey | null;
