@@ -12,6 +12,7 @@ import type { Me } from '@/lib/types';
 import { TeamLive } from './team-live';
 import { departmentTheme } from './team-theme';
 import { RoleTags } from '@/components/role-tags';
+import { LocalTime } from '@/components/local-time';
 
 export const metadata: Metadata = { title: 'Team Status' };
 
@@ -33,7 +34,8 @@ function href(p: Params) {
   return `/team-status${s ? `?${s}` : ''}`;
 }
 
-const clockIn = (iso: string | null, tz: string) => (iso ? new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: tz }).toUpperCase() : null);
+/** A check-in or check-out time in the viewer's device zone (the workspace's on the first render). */
+const clockIn = (iso: string | null, tz: string) => (iso ? <LocalTime value={iso} preset="clock12" fallbackTimeZone={tz} /> : null);
 const mins = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m` : `${m}m`);
 
 /** A thin bar split by status, in the status colours. */

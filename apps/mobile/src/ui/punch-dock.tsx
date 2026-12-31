@@ -35,11 +35,11 @@ function useReducedMotion() {
   return reduced;
 }
 
-const Clock = memo(function Clock({ timeZone }: { timeZone?: string }) {
+const Clock = memo(function Clock() {
   const now = useNow(1000);
   let time = '';
   try {
-    time = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone }).format(now);
+    time = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(now);
   } catch {
     time = new Date(now).toLocaleTimeString();
   }
@@ -114,7 +114,7 @@ export function dockActions(state: DayView['state'], breaksOn: boolean): { day: 
   }
 }
 
-export function PunchDock({ view, timeZone, breaksOn, punchOn, busy, pressed, result, done, onPunch, waiting, testID = 'home-punch-card' }: {
+export function PunchDock({ view, breaksOn, punchOn, busy, pressed, result, done, onPunch, waiting, testID = 'home-punch-card' }: {
   view: DayView;
   timeZone?: string;
   breaksOn: boolean;
@@ -209,7 +209,7 @@ export function PunchDock({ view, timeZone, breaksOn, punchOn, busy, pressed, re
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 0 }}>
           <Icon name="time-outline" size={14} color="rgba(255,255,255,0.9)" />
-          <Clock timeZone={timeZone} />
+          <Clock />
         </View>
       </View>
 
@@ -236,7 +236,7 @@ export function PunchDock({ view, timeZone, breaksOn, punchOn, busy, pressed, re
           <View style={{ width: `${Math.round(view.progress * 100)}%`, height: '100%', borderRadius: 3, backgroundColor: '#fff' }} />
         </View>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-          <ScaledText testID={`${testID}-stat-in`} style={{ color: 'rgba(255,255,255,0.9)', fontSize: 12 }} numberOfLines={1}>{view.firstIn ? `In ${fmtTime(view.firstIn, timeZone)}` : 'Not in yet'}</ScaledText>
+          <ScaledText testID={`${testID}-stat-in`} style={{ color: 'rgba(255,255,255,0.9)', fontSize: 12 }} numberOfLines={1}>{view.firstIn ? `In ${fmtTime(view.firstIn)}` : 'Not in yet'}</ScaledText>
           <ScaledText style={{ color: 'rgba(255,255,255,0.9)', fontSize: 12 }} numberOfLines={1}>{`${mins(view.workedMinutes)} / ${view.shiftLabel.replace(' shift', '')}`}</ScaledText>
           <ScaledText style={{ color: 'rgba(255,255,255,0.9)', fontSize: 12 }} numberOfLines={1}>{`${view.breaks.length} break${view.breaks.length === 1 ? '' : 's'}`}</ScaledText>
         </View>
@@ -262,9 +262,10 @@ export function PunchDock({ view, timeZone, breaksOn, punchOn, busy, pressed, re
   );
 }
 
-function fmtTime(iso: string, timeZone?: string) {
+/** A punch time in the phone's own time zone (31 December 2026: times follow the device, not the workspace). */
+function fmtTime(iso: string) {
   try {
-    return new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', timeZone });
+    return new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
   } catch {
     return new Date(iso).toLocaleTimeString();
   }

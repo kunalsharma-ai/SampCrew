@@ -19,7 +19,7 @@ import { Avatar, Badge, Button, Card, CardTitle, DemoBanner, Empty, fmt, ListIte
 import { alpha } from '../../src/lib/theme';
 import { IconRow, MODULE_TONE, Section, SkeletonCard } from '../../src/ui/kit';
 
-/** The part of the day it is where the person is, for the greeting. */
+/** The part of the day it is where the person is (the phone's own zone unless one is given), for the greeting. */
 function partOfDay(timeZone: string | undefined): string {
   let h = new Date().getHours();
   try {
@@ -235,7 +235,7 @@ export default function Home() {
       {/* Check-in reminder and comp-off pop-ups (3 December 2026), for anyone with their own attendance. */}
       {isEmployee && <DashboardReminders attendance={has('attendance')} leave={has('leave')} timeZone={tz} onChanged={reload} />}
       <Greeting
-        hello={partOfDay(tz)}
+        hello={partOfDay(undefined)}
         name={firstName}
         fullName={me?.user.fullName ?? firstName}
         workspace={me?.tenant.name}

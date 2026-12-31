@@ -107,7 +107,7 @@ function Attendance() {
           </TileGrid>
           {(today?.punches.length ?? 0) > 0 && <Button title="Update my location" kind={wm.state === 'pending_verification' ? 'primary' : 'secondary'} onPress={() => void updateLocation()} busy={busy} testID="update-location" />}
           {wm.lastLocation && (
-            <Text size={13} testID="last-location">{`📍 ${wm.lastLocation.kind === 'update' ? 'Location updated' : 'Last reading'} ${fmt.time(wm.lastLocation.at, today?.timeZone)} · ${wm.lastLocation.latitude.toFixed(6)}, ${wm.lastLocation.longitude.toFixed(6)}${wm.lastLocation.place ? ` · ${wm.lastLocation.place}` : ''}`}</Text>
+            <Text size={13} testID="last-location">{`📍 ${wm.lastLocation.kind === 'update' ? 'Location updated' : 'Last reading'} ${fmt.time(wm.lastLocation.at)} · ${wm.lastLocation.latitude.toFixed(6)}, ${wm.lastLocation.longitude.toFixed(6)}${wm.lastLocation.place ? ` · ${wm.lastLocation.place}` : ''}`}</Text>
           )}
           <Text muted size={13}>Your location is read only when you punch or press Update my location, never in the background.</Text>
         </Card>
@@ -158,7 +158,7 @@ function Attendance() {
                 <Icon name={isBreak ? 'cafe' : pn.direction === 'in' ? 'log-in' : 'log-out'} size={16} color={isBreak ? '#c2410c' : pn.direction === 'in' ? '#047857' : '#334155'} />
               </View>
               <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                <Text weight="600">{`${label} at ${fmt.time(pn.at, today.timeZone)}`}</Text>
+                <Text weight="600">{`${label} at ${fmt.time(pn.at)}`}</Text>
                 <Text size={13} muted>
                   {[pn.source === 'mobile' ? 'Mobile app' : pn.source === 'web' ? 'Web' : pn.source, pn.geofence === 'outside' ? 'outside workplace' : pn.geofence === 'inside' ? 'at workplace' : null, ...(pn.flags ?? []).map((f) => riskFlag[f] ?? f)]
                     .filter(Boolean)

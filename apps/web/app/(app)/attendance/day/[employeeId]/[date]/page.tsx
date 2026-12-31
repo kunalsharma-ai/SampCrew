@@ -1,4 +1,5 @@
 import { ChannelBadge, PunchTime } from '@/components/attendance/channel-badge';
+import { LocalTime } from '@/components/local-time';
 import { Alert, Badge, Card, CardBody, CardHeader, EmptyState, PageHeader, StatusPill, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import type { Metadata } from 'next';
 import Link from '@/components/app-link';
@@ -29,7 +30,7 @@ export default async function DayPage({ params }: { params: Promise<{ employeeId
       <PageHeader
         eyebrow={<Link href={`/attendance?employeeId=${employeeId}&month=${date.slice(0, 7)}`} className="hover:underline">{d.employee.name} · {d.employee.code}</Link>}
         title={dayLabel(date)}
-        description={`Times in ${tz}. Punches between ${clock(d.window.from, tz)} and ${clock(d.window.to, tz)} (next day) count for this date.`}
+        description={`Times are shown in your device's time zone. Punches between ${clock(d.window.from, tz)} and ${clock(d.window.to, tz)} (next day, ${tz.replaceAll('_', ' ')} time) count for this date.`}
         actions={d.day ? <span className="flex flex-wrap items-center gap-2"><StatusPill status={d.day.status} /><DeleteRecordButton kind="attendance-day" id={`${employeeId}_${date}`} name={date} after="/attendance" /></span> : undefined}
       />
       <div className="grid gap-6">
@@ -41,7 +42,7 @@ export default async function DayPage({ params }: { params: Promise<{ employeeId
               <ol className="list-decimal space-y-1 pl-5 text-sm">{d.day.explanation.map((e, i) => <li key={i}>{e}</li>)}</ol>
               <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
                 {[
-                  ['First in', <PunchTime key="in" time={clock(d.day.firstIn, tz)} channel={d.day.inChannel} />], ['Last out', <PunchTime key="out" time={clock(d.day.lastOut, tz)} channel={d.day.outChannel} />], ['Worked', hm(d.day.workedMinutes)], ['Breaks', hm(d.day.breakMinutes)],
+                  ['First in', <PunchTime key="in" time={d.day.firstIn ? <LocalTime value={d.day.firstIn} preset="clock" fallbackTimeZone={tz} /> : '—'} channel={d.day.inChannel} />], ['Last out', <PunchTime key="out" time={d.day.lastOut ? <LocalTime value={d.day.lastOut} preset="clock" fallbackTimeZone={tz} /> : '—'} channel={d.day.outChannel} />], ['Worked', hm(d.day.workedMinutes)], ['Breaks', hm(d.day.breakMinutes)],
                   ['Late', d.day.lateMinutes ? `${d.day.lateMinutes} min` : '—'], ['Left early', d.day.earlyLeaveMinutes ? `${d.day.earlyLeaveMinutes} min` : '—'],
                   ['Overtime', hm(d.day.overtimeMinutes)], ['Overtime approved', hm(d.day.approvedOvertimeMinutes)],
                 ].map(([k, v]) => <div key={String(k)}><dt className="text-fg-subtle">{k}</dt><dd className="font-medium tabular">{v}</dd></div>)}
@@ -63,7 +64,7 @@ export default async function DayPage({ params }: { params: Promise<{ employeeId
               <TBody>
                 {d.punches.map((p) => (
                   <TR key={p.id}>
-                    <TD className="tabular">{clock(p.at, tz)}{p.at.slice(0, 10) !== date ? ' (next day)' : ''}</TD>
+                    <TD className="tabular"><LocalTime value={p.at} preset="clock" fallbackTimeZone={tz} />{p.at.slice(0, 10) !== date ? ' (next day)' : ''}</TD>
                     <TD>{p.direction === 'unknown' ? 'Not given' : p.direction === 'in' ? 'In' : 'Out'}</TD>
                     <TD><span className="inline-flex flex-wrap items-center gap-1.5"><ChannelBadge channel={p.channel} />{p.device ? `Device: ${p.device}` : SOURCE_LABEL[p.source] ?? p.source}</span></TD>
                     <TD className="text-fg-muted">{p.verifyMethod ?? '—'}</TD>

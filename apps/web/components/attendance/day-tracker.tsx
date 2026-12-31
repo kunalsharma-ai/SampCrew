@@ -1,4 +1,5 @@
 'use client';
+import { useDeviceTimeZone } from '@/lib/device-time';
 import { cn } from '@crew/ui';
 import { Coffee, PartyPopper, Timer, Trophy } from 'lucide-react';
 import { breakMinutes, breakSessions, breaksLabel, breaksSentence, mins, shiftLabel, shiftMinutes, tally } from '@/lib/attendance-day';
@@ -12,7 +13,7 @@ const clockOf = (iso: string, tz: string) => new Intl.DateTimeFormat('en-GB', { 
  * every dashboard (Employee, HR and Super Workspace) and on My Day; it follows punches the moment they are pressed.
  */
 export function DayTracker({ today, now, className }: { today: AttendanceToday; now: number; className?: string }) {
-  const tz = today.timeZone;
+  const tz = useDeviceTimeZone(today.timeZone);
   const t = tally(today.punches, now);
   const breaks = breakSessions(today.punches, now);
   const expected = shiftMinutes(today.shift);

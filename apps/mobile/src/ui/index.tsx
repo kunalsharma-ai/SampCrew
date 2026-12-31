@@ -616,7 +616,8 @@ export function DemoBanner({ show }: { show: boolean }) {
 
 export const fmt = {
   date: (iso: string) => new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }),
-  time: (iso: string, timeZone?: string) => new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', timeZone }),
+  /** A time in the phone's own time zone (31 December 2026): never the workspace's, which reads as GMT when unset. */
+  time: (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }),
   dateTime: (iso: string) => new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
   money,
   month: (ym: string) => new Date(`${ym}-01T00:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }),

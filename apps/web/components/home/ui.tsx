@@ -6,6 +6,7 @@ import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { useServerNow } from '@/lib/server-clock';
+import { useDeviceTimeZone } from '@/lib/device-time';
 import type { MoodCount } from './moods';
 
 export type { MoodCount } from './moods';
@@ -236,7 +237,7 @@ export function DailyBars({ days, label, height = 120, onPick }: {
 }
 
 /** Greeting for the time of day, the date and a clock that ticks (rendered from the server's time first). */
-export function HomeHeader({ name, level, workspace, timeZone, renderedAt, children, hero = false, stats, theme = 'hr', moods }: {
+export function HomeHeader({ name, level, workspace, timeZone: workspaceZone, renderedAt, children, hero = false, stats, theme = 'hr', moods }: {
   name: string; level: string; workspace: string; timeZone: string; renderedAt: number; children?: ReactNode;
   /** The Super and HR Workspace dashboards (30 November 2026): a hero banner with the live clock and today's numbers. */
   hero?: boolean;
@@ -247,6 +248,8 @@ export function HomeHeader({ name, level, workspace, timeZone, renderedAt, child
   moods?: MoodCount[];
 }) {
   const now = useServerNow(renderedAt, hero ? 1000 : 30_000);
+  // The clock and greeting follow the viewer's device zone (the workspace's on the first render).
+  const timeZone = useDeviceTimeZone(workspaceZone);
   const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', hourCycle: 'h23' }).format(new Date(now)));
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const date = new Intl.DateTimeFormat('en-GB', { timeZone, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(now));
@@ -287,7 +290,7 @@ export function HomeHeader({ name, level, workspace, timeZone, renderedAt, child
           <div className="flex flex-col items-stretch gap-3 lg:items-end">
             <div className="rounded-2xl bg-black/20 px-5 py-3 text-center ring-1 ring-white/25 backdrop-blur" data-testid="home-clock">
               <div className="font-bold tabular tracking-tight"><span className="text-3xl sm:text-4xl" suppressHydrationWarning>{time}</span><span className="ml-1 text-sm text-white/95" suppressHydrationWarning>{seconds}s</span></div>
-              <div className="text-[0.6875rem] text-white/90">{timeZone.replaceAll('_', ' ')}</div>
+              <div className="text-[0.6875rem] text-white/90" data-testid="home-clock-zone">{timeZone.replaceAll('_', ' ')}</div>
             </div>
             {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
           </div>

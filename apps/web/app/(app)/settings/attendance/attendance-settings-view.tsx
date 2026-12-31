@@ -1,4 +1,5 @@
 'use client';
+import { LocalTime } from '@/components/local-time';
 import { Alert, Badge, Button, Card, CardBody, CardHeader, Dialog, EmptyState, Field, Input, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { Copy, Plus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -260,7 +261,7 @@ function KiosksCard({ kiosks, locations, run }: Props & { run: Run }) {
               <TR key={k.id}>
                 <TD className="font-medium">{k.name}</TD>
                 <TD>{k.locationName}</TD>
-                <TD className="text-fg-muted">{k.lastSeenAt ? new Date(k.lastSeenAt).toLocaleString() : 'Never opened'}</TD>
+                <TD className="text-fg-muted">{k.lastSeenAt ? <LocalTime value={k.lastSeenAt} /> : 'Never opened'}</TD>
                 <TD>{k.revokedAt ? <Badge tone="neutral">Revoked</Badge> : <Badge tone="success">Active</Badge>}</TD>
                 <TD className="text-right">{!k.revokedAt && <Button size="sm" variant="ghost" onClick={() => confirm(`Revoke ${k.name}? Its screen stops showing codes.`) && run(() => revokeKioskAction(k.id))}>Revoke</Button>}<DeleteRecordButton kind="attendance-kiosk" id={k.id} name={k.name} iconOnly /></TD>
               </TR>

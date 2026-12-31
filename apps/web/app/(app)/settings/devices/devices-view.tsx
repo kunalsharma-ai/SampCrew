@@ -1,4 +1,5 @@
 'use client';
+import { LocalTime } from '@/components/local-time';
 import { DEVICE_INTEGRATIONS } from '@crew/contracts';
 import { Alert, Badge, Button, Card, CardBody, CardHeader, Dialog, EmptyState, StatusPill, Table, TBody, TD, TH, THead, TR } from '@crew/ui';
 import { Plus } from 'lucide-react';
@@ -76,7 +77,7 @@ export function DevicesView({ devices, locations, integrations }: { devices: Dev
                   </TD>
                   <TD>{d.locationName}</TD>
                   <TD><StatusPill status={d.status} />{d.status === 'paused' && <div className="mt-1 text-xs text-fg-muted">{d.pausedReason ?? 'Its integration is switched off'}</div>}</TD>
-                  <TD className="text-fg-muted">{d.lastSeenAt ? new Date(d.lastSeenAt).toLocaleString() : 'Never'}</TD>
+                  <TD className="text-fg-muted">{d.lastSeenAt ? <LocalTime value={d.lastSeenAt} /> : 'Never'}</TD>
                   <TD className="tabular-nums">{d.recordsAccepted}{d.recordsDuplicate ? <span className="text-xs text-fg-muted"> (+{d.recordsDuplicate} repeats)</span> : null}</TD>
                   <TD>{d.unmappedUsers ? <Badge tone="warning">{d.unmappedUsers}</Badge> : <span className="text-fg-muted">0</span>}</TD>
                 </TR>

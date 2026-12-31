@@ -38,7 +38,8 @@ export async function currentLocation(): Promise<{ fix: Fix; status: LocationSta
  * Check in, check out and breaks for any screen (Attendance and Home use the same): the pressed punch shows at once,
  * the location is read, the punch is sent (or kept on the phone when offline) and the result is said in words.
  */
-export function usePunch({ timeZone, reload }: { timeZone?: string; reload: () => unknown }) {
+/** `timeZone` is accepted for older callers; times shown follow the phone's own zone. */
+export function usePunch({ reload }: { timeZone?: string; reload: () => unknown }) {
   const { punch } = useSession();
   const [busy, setBusy] = useState(false);
   const [pressed, setPressed] = useState<{ kind: 'work' | 'break'; direction: 'in' | 'out' } | null>(null);
@@ -57,7 +58,7 @@ export function usePunch({ timeZone, reload }: { timeZone?: string; reload: () =
       // Saying what the punch is for lets SampCrew refuse a wrong order (a second check-in, ending a break never started).
       // Dated at the press, not after the location reading.
       const out = await punch({ direction, purpose: kind, locationStatus: status, ...(fix ?? {}) }, Date.now() - pressedAt);
-      const at = fmt.time(new Date().toISOString(), timeZone);
+      const at = fmt.time(new Date().toISOString());
       if (out.refused.length) {
         const r = out.refused[out.refused.length - 1]!;
         setResult({ tone: 'danger', text: `Not recorded: ${r.message}` });
@@ -83,7 +84,7 @@ export function usePunch({ timeZone, reload }: { timeZone?: string; reload: () =
       setPressed(null);
       setBusy(false);
     }
-  }, [busy, punch, reload, timeZone]);
+  }, [busy, punch, reload]);
 
   return { busy, pressed, result, run, setResult, done };
 }

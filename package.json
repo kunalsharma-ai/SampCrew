@@ -47,6 +47,7 @@
     "e2e:data-import": "node e2e/data-import-flow.cjs",
     "e2e:add-employee": "node e2e/add-employee-flow.cjs",
     "e2e:issues-207-208": "node e2e/issues-207-208-flow.cjs",
+    "e2e:local-time": "node e2e/local-time-flow.cjs",
     "e2e:offer-letters": "node e2e/offer-letters-flow.cjs",
     "e2e:my-salary": "node e2e/my-salary-flow.cjs",
     "e2e:documents": "node e2e/document-flow.cjs",
