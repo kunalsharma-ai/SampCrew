@@ -1,3 +1,5 @@
+import { isNetworkGuess } from '@crew/contracts';
+
 /**
  * The browser's location for a check-in, check-out or location update: read once when the person presses the button,
  * never tracked in the background. A refusal or a timeout comes back as a status, so the punch is still recorded and the
@@ -13,6 +15,10 @@ export interface PunchLocation { latitude?: number; longitude?: number; accuracy
  * `settleMs` has passed with any reading in hand, the best so far is used (1 December 2026: check-in used to wait the
  * full 12 seconds on laptops whose Wi-Fi reading never got under 100 m). When nothing comes by `timeoutMs`, a quick
  * low-accuracy reading is tried before giving up.
+ *
+ * Issue #216: every reading is fresh (maximumAge 0: a cached position from before the person came in is never used),
+ * and a reading that is only the internet connection's area (vaguer than 5 km, see NETWORK_GUESS_ACCURACY_M) does not
+ * end the wait at `settleMs`: the browser gets the full time to find Wi-Fi or GPS before that guess is sent.
  */
 export function locateOnce(timeoutMs = 8_000, goodEnoughM = 100, settleMs = 2_500): Promise<PunchLocation> {
   return new Promise((resolve) => {
@@ -35,25 +41,26 @@ export function locateOnce(timeoutMs = 8_000, goodEnoughM = 100, settleMs = 2_50
       if (best) return finish(fromPos(best));
       if (status === 'denied') return finish({ locationStatus: 'denied' });
       // No precise reading: ask once more for whatever the device knows quickly (network location).
-      geo.getCurrentPosition((p) => finish(fromPos(p)), (err) => finish({ locationStatus: err.code === err.PERMISSION_DENIED ? 'denied' : status }), { enableHighAccuracy: false, timeout: 5_000, maximumAge: 120_000 });
+      geo.getCurrentPosition((p) => finish(fromPos(p)), (err) => finish({ locationStatus: err.code === err.PERMISSION_DENIED ? 'denied' : status }), { enableHighAccuracy: false, timeout: 5_000, maximumAge: 0 });
     };
     const timer = setTimeout(() => fallback('timeout'), timeoutMs);
     const started = Date.now();
     // After settleMs, whatever reading is in hand is good enough.
+    const usable = (p: GeolocationPosition | null): p is GeolocationPosition => Boolean(p) && !isNetworkGuess(p!.coords.accuracy);
     settle = setTimeout(() => {
-      if (best) finish(fromPos(best));
+      if (usable(best)) finish(fromPos(best));
     }, settleMs);
     watch = geo.watchPosition(
       (p) => {
         if (!best || p.coords.accuracy < best.coords.accuracy) best = p;
-        if (p.coords.accuracy <= goodEnoughM || Date.now() - started >= settleMs) finish(fromPos(best));
+        if (best.coords.accuracy <= goodEnoughM || (Date.now() - started >= settleMs && usable(best))) finish(fromPos(best));
       },
       (err) => {
         if (err.code === err.PERMISSION_DENIED) return finish({ locationStatus: 'denied' });
         // Unavailable or timed out: keep waiting until our own time is up (a later reading may still come), unless it is the end.
         if (err.code === err.TIMEOUT) fallback('timeout');
       },
-      { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 30_000 },
+      { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 0 },
     );
   });
 }

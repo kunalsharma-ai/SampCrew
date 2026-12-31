@@ -11,9 +11,10 @@ const asFix = (pos: Location.LocationObject): Fix => ({ latitude: pos.coords.lat
 
 /**
  * The location for one punch, fast: a reading the phone already has from the last minute that is precise enough is
- * used at once; otherwise the GPS gets up to 6 seconds, and if it is still searching, the phone's last reading from
- * the last 5 minutes is used rather than none. A punch without a location is still recorded (the server decides
- * whether that is allowed, and HR verifies it). Never read in the background.
+ * used at once; otherwise the GPS gets up to 6 seconds, then a fresh Wi-Fi / mobile network reading up to 4 seconds.
+ * Issue #216: an old reading is used only when it is under a minute old (it used to be up to 5 minutes, so a reading
+ * taken on the way in could decide a check-in made at the office). A punch without a location is still recorded (the
+ * server decides whether that is allowed, and HR verifies it). Never read in the background.
  */
 export async function currentLocation(): Promise<{ fix: Fix; status: LocationStatus; note?: string }> {
   try {
@@ -21,12 +22,11 @@ export async function currentLocation(): Promise<{ fix: Fix; status: LocationSta
     if (perm.status !== 'granted') return { fix: null, status: 'denied', note: 'Location is off for SampCrew, so this punch has no location and waits for HR to verify where you worked.' };
     const recent = await Location.getLastKnownPositionAsync({ maxAge: 60_000, requiredAccuracy: 100 }).catch(() => null);
     if (recent) return { fix: asFix(recent), status: 'ok' };
-    const pos = await Promise.race([
-      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
-      new Promise<null>((r) => setTimeout(() => r(null), 6_000)),
-    ]);
+    const within = <T,>(p: Promise<T>, ms: number) => Promise.race([p.catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), ms))]);
+    const pos = await within(Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }), 6_000)
+      ?? await within(Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }), 4_000);
     if (pos) return { fix: asFix(pos), status: 'ok' };
-    const older = await Location.getLastKnownPositionAsync({ maxAge: 300_000 }).catch(() => null);
+    const older = await Location.getLastKnownPositionAsync({ maxAge: 60_000 }).catch(() => null);
     if (older) return { fix: asFix(older), status: 'ok' };
     return { fix: null, status: 'timeout', note: 'Could not get your location in time, so this punch waits for HR to verify where you worked.' };
   } catch {

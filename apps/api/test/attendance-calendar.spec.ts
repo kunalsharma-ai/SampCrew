@@ -155,12 +155,13 @@ describe('attendance calendar, weekly offs and location updates', () => {
   });
 
   it('Update my location captures the coordinates and settles a day waiting for verification at once', async () => {
-    // A laptop check-in whose reading is too vague: waiting for verification.
-    const p = await api(app, tokens.c1!).post('/attendance/punch').send({ clientEventId: 'cal-test-0001', ...PUNE, accuracyM: 4000 });
+    // A laptop check-in whose location could not be read in time: waiting for verification. (Issue #216: a vague
+    // reading centred on the office now counts the same on a check-in as on an update, so the check-in sends none.)
+    const p = await api(app, tokens.c1!).post('/attendance/punch').send({ clientEventId: 'cal-test-0001', locationStatus: 'timeout' });
     expect(p.status, JSON.stringify(p.body)).toBe(201);
     const before = ok(await api(app, tokens.c1!).get('/attendance/today'));
     expect(before.workMode.state).toBe('pending_verification');
-    // Pressing Update my location: the same vague reading is the person's own, so it is judged by where it is.
+    // Pressing Update my location: a vague reading centred on the office is judged by where it is (issue #183).
     const cp = ok(await api(app, tokens.c1!).post('/attendance/work-mode/checkpoint').send({ ...PUNE, accuracyM: 4000 }), 201);
     expect(cp.zone).toMatchObject({ zone: 'office', place: { name: 'Pune Office' } });
     expect(cp.settled).toBe(1);
