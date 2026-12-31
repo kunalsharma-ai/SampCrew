@@ -13,7 +13,11 @@ function leaveFlowTuesday(now = new Date()) {
     while (d.getUTCDay() !== 2) d.setUTCDate(d.getUTCDate() + 1);
     if (new Date(d.getTime() + 2 * 86400000).getUTCFullYear() === year) return d.toISOString().slice(0, 10);
   }
-  throw new Error('No Tuesday left this year with the Thursday after it (run the leave flow before 27 December)');
+  // 27 to 31 December: no such Tuesday is left this year, so take the first Tuesday of January at least two days away
+  // (never 1 January). The flow then runs on any day of the year instead of refusing to run.
+  const d = new Date(Date.UTC(year + 1, 0, 2));
+  while (d.getUTCDay() !== 2 || d.getTime() < now.getTime() + 2 * 86400000) d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
 }
 
 module.exports = { leaveFlowTuesday };
