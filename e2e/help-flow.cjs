@@ -133,7 +133,9 @@ async function web(b) {
   await p.mouse.move(1300, 850);
   await p.waitForTimeout(400);
   assert((await openBubble(p).count()) === 1, 'clicked bubble closed when the mouse left');
-  await p.mouse.click(1300, 850);
+  // Click on the page title, not a fixed corner: with the IBM Plex font the Employees toolbar's "Import from Excel"
+  // button sits at (1300, 850), and the click opened the import dialog.
+  await p.locator('h1').first().click();
   await p.waitForTimeout(100);
   assert((await openBubble(p).count()) === 0, 'clicked bubble did not close on a click elsewhere');
   ok('hover peeks, click keeps it open, a click elsewhere closes it');
