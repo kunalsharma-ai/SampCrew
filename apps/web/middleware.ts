@@ -93,10 +93,12 @@ async function gate(req: NextRequest) {
 /**
  * SampConnect.s web origin (from SampConnect itself, through the API), the one other site the portal shows inside its pages. Asked from the
  * API at most once a minute; while the API cannot be reached the last answer is kept (none at first: no frame).
+ * "Not connected yet" is asked again after 5 seconds, so once the Console connects SampConnect the portal shows it at
+ * once instead of blocking the frame for up to a minute (1 January 2027: e2e sam-connect-v2 hit that minute).
  */
 let samConnect: { origin: string | null; at: number } = { origin: null, at: 0 };
 async function samConnectOrigin(): Promise<string | null> {
-  if (Date.now() - samConnect.at < 60_000) return samConnect.origin;
+  if (Date.now() - samConnect.at < (samConnect.origin ? 60_000 : 5_000)) return samConnect.origin;
   samConnect = { ...samConnect, at: Date.now() };
   try {
     const res = await fetch(`${API_URL}/api/v1/public/sampconnect-frame`, { cache: 'no-store', signal: AbortSignal.timeout(2000) });
