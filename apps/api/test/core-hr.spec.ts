@@ -185,7 +185,7 @@ describe('core HR', () => {
       expect(type.body).toMatchObject({ code: 'CL', policy: { annualEntitlement: '6' } });
       unpaid = await leaveType(app, owner, { code: 'LWP', name: 'Unpaid', paid: false, category: 'unpaid', policy: { accrualMethod: 'none', annualEntitlement: '0' }, approval });
       const cal = (await api(app, hrAdmin).get('/leave/calendars')).body.find((c: { isDefault: boolean }) => c.isDefault);
-      const hol = await api(app, hrAdmin).post(`/leave/calendars/${cal.id}/holidays`).send({ date: weekday(3, 1, 3), name: 'Test holiday' });
+      const hol = await api(app, hrAdmin).post(`/leave/calendars/${cal.id}/holidays`).send({ date: plus(weekday(3, 1, 1), 2), name: 'Test holiday' });
       expect(hol.status).toBe(201);
       expect((await api(app, await token('operator')).post('/leave/types').send({ code: 'X', name: 'X' })).status).toBe(403);
     });
@@ -207,7 +207,7 @@ describe('core HR', () => {
       const res = await api(app, op).post('/leave/requests/preview').send({ leaveTypeId: cl, startDate: mon, endDate: plus(mon, 6), endHalf: 'full' });
       expect(res.status, JSON.stringify(res.body)).toBe(201);
       expect(res.body.days).toBe('4.00');
-      expect(res.body.holidaysInRange).toEqual([weekday(3, 1, 3)]);
+      expect(res.body.holidaysInRange).toEqual([plus(weekday(3, 1, 1), 2)]);
       const weekend = await api(app, op).post('/leave/requests/preview').send({ leaveTypeId: cl, startDate: plus(mon, 5), endDate: plus(mon, 6) });
       expect(weekend.body.error.code).toBe('no_working_days');
       const long = await api(app, op).post('/leave/requests/preview').send({ leaveTypeId: cl, startDate: mon, endDate: plus(mon, 7) });
