@@ -108,7 +108,9 @@ const shot = async (p, name) => {
       await p.getByTestId('brand-colour-header').locator('input[type=color]').fill('#7c3aed');
       const shown = await p.getByTestId('brand-colour-header').getByText('#7c3aed').waitFor({ timeout: 2000 }).then(() => true, () => false);
       if (shown) break;
-      if (i >= 4) throw new Error('the header colour picker did not take the colour');
+      // A freshly started web server can take over 10 seconds to hydrate this page the first time (reproduced locally on
+      // 1 January 2027: 4 tries failed, a second run passed first time), so allow about 30 seconds.
+      if (i >= 14) throw new Error('the header colour picker did not take the colour');
       console.log('  (header colour not taken yet, filling again)');
     }
     await p.getByTestId('brand-disclaimer').fill('Confidential: meant only for the person named.');
