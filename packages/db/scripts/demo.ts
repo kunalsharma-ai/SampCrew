@@ -401,13 +401,16 @@ async function seedCoreHr(
     });
   }
   const neha = employeeByEmail.get('operator2@demo.crew.local')!;
-  const day = `${year}-03-10`;
+  // Before 10 March there is no such day yet this year: use last year's (1 January 2027: the delete flows found no
+  // past leave for Neha).
+  const leaveYear = `${year}-03-10` < today ? year : year - 1;
+  const day = `${leaveYear}-03-10`;
   if (day < today) {
     const lr = await ws.insert('leave_requests', {
       employee_id: neha, leave_type_id: sl, start_date: day, end_date: day, days: '1', reason: 'Fever', status: 'approved', decided_at: new Date(),
       requested_by_membership_id: c.membershipByEmail.get('operator2@demo.crew.local'),
     });
-    await ws.insert('leave_ledger', { employee_id: neha, leave_type_id: sl, leave_year: year, kind: 'taken', quantity: '-1', effective_on: day, leave_request_id: lr });
+    await ws.insert('leave_ledger', { employee_id: neha, leave_type_id: sl, leave_year: leaveYear, kind: 'taken', quantity: '-1', effective_on: day, leave_request_id: lr });
   }
 }
 
