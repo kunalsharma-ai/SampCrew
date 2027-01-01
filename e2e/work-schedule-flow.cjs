@@ -176,7 +176,9 @@ async function typeDate(input, date) {
     const cl = (Array.isArray(types) ? types : types.items ?? []).find((t) => t.code === 'CL');
     if (!cl) throw new Error('demo casual leave (CL) missing');
     const prev = await empApi('POST', '/leave/requests/preview', { leaveTypeId: cl.id, startDate: holiday, endDate: plus(holiday, 2) });
-    if (Number(prev.days) !== 2) throw new Error(`leave from Monday (the holiday) to Wednesday counts ${prev.days} days, expected 2`);
+    // Holiday-list days that week (26 January, Republic Day, fell on the Tuesday in January 2027) are skipped too.
+    const listed = (Array.isArray(prev.holidaysInRange) ? prev.holidaysInRange : []).filter((d) => d !== holiday);
+    if (Number(prev.days) !== 2 - listed.length) throw new Error(`leave from Monday (the holiday) to Wednesday counts ${prev.days} days, expected ${2 - listed.length}${listed.length ? ` (${listed.join(', ')} also a holiday)` : ''}`);
     ok('the employee sees the same holiday and WFH days on Attendance and Leave, and leave skips the holiday');
 
     // 5. Only HR manages it; changing and removing.
