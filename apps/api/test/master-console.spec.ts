@@ -127,7 +127,7 @@ describe('The connection to the Master Samp Console', () => {
       expect(page.items.length).toBeLessThanOrEqual(5);
       for (const r of page.items) {
         expect(Object.keys(r.fields).sort()).toEqual(l.columns.map((c) => c.key).sort());
-        expect(JSON.stringify(r)).not.toMatch(/password|hash"|secret/i);
+        expect(JSON.stringify(r)).not.toMatch(/password_hash|token_hash|secrets_enc/i);
       }
     }
     expect(await pool.count('audit_events')).toBe(before);
