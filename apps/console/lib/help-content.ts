@@ -125,6 +125,11 @@ export const CONSOLE_HELP: HelpContent = {
       what: 'What each Console role may see and do, as a matrix.',
       how: 'Create a custom role or change a role’s permissions. Super Admin always has every permission. The API enforces the same rules.',
     },
+    '/website': {
+      title: 'Website & SEO',
+      what: 'Search and social settings of the public SampCrew website (titles, descriptions, redirects, sitemap, analytics, contact) and the enquiries its contact form receives.',
+      how: 'Change a section and press its Save. It goes live on the website within a minute and is recorded in the audit log.',
+    },
     '/settings': {
       title: 'Settings',
       what: 'Platform-wide defaults: new workspaces and users, client communication, Console security, notifications and branding.',
@@ -289,6 +294,7 @@ export const CONSOLE_HELP: HelpContent = {
   },
 
   sections: {
+    Pages: { what: 'Every page of the public website. Pick one to give it its own search title, description, keywords and social card; a dot marks a page with its own settings.' },
     Connection: { what: 'How SampCrew reaches SampConnect: one connection code from SampConnect Console > Connected apps > SampCrew > Connect. The key inside it is sealed and never shown again.', how: 'Paste the code and press Connect. Test connection checks it again; Paste a new connection code replaces it; the switch turns SampConnect off or on for every company (the connection stays saved).' },
     'Companies in SampConnect': { what: 'Each company\'s SampConnect organization and how many of its logins have an account, by level, with the last error.', how: 'Sync now tries again at once; a failed company is also retried on its own with growing gaps.' },
     'Email Studio for every company': { what: 'The switch for every company, the daily email limit, and whether companies may use their own branding and HTML.' },
