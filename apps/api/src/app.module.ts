@@ -153,6 +153,8 @@ import {
   OrganizationController,
 } from './modules/organization/organization.controller';
 import { OrganizationService } from './modules/organization/organization.service';
+import { MasterController } from './modules/master/master.controller';
+import { MasterService } from './modules/master/master.service';
 import { ConsoleController } from './modules/console/console.controller';
 import { CommandCenterService } from './modules/console/command-center.service';
 import { CompaniesService } from './modules/console/companies.service';
@@ -445,6 +447,7 @@ export const CONTROLLERS = [
   PlatformIntegrationsController,
   PlatformBillingController,
   ConsoleController,
+  MasterController,
 ];
 
 @Module({
@@ -503,6 +506,7 @@ export const CONTROLLERS = [
     RequestMetricsService,
     SystemStatusService,
     ViewAsService,
+    MasterService,
     PlatformIntegrationsService,
     HubAccessService,
     HubService,

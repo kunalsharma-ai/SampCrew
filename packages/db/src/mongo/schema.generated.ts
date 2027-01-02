@@ -11182,6 +11182,25 @@ export const TABLES: Record<string, TableSpec> = {
     ],
     checks: [],
   },
+  master_request_ids: {
+    // Signed requests from the Master Samp Console that were already answered, so that none is accepted twice. A row is
+    // only needed for about a minute (apps/api/src/modules/master). Added 2 January 2027.
+    access: "platform", grants: [],
+    columns: {
+      expires_at: {"required": true, "type": "timestamp"},
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      jti: {"required": true, "type": "string"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "master_request_ids_pkey", "primary": true},
+      {"cols": [{"col": "jti"}], "name": "master_request_ids_jti"},
+    ],
+    fks: [],
+    indexes: [
+      {"cols": [{"col": "expires_at"}], "name": "master_request_ids_expires"},
+    ],
+    checks: [],
+  },
   credit_notes: {
     // Refunds and credits against a client's invoices, issued from the Console (billing:refund). A refund returns
     // money (through the gateway the invoice was paid with, or recorded as a bank transfer); a credit is a balance

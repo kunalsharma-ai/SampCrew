@@ -124,6 +124,7 @@ const PUBLIC_CHECKED_IN_SERVICE: Record<string, string> = {
   LearningFilesController: 'signed, expiring links issued by a gated module (learning)',
   CertificateVerifyController: 'none (a certificate already issued by learning stays verifiable; random code, rate limited)',
   EmailLinksController: 'email_studio for the links inside sent emails: random per-email tokens (open, click, unsubscribe, uploaded pictures); the illustrations are the same public pictures for everyone',
+  MasterController: 'none (read-only lists for the Master Samp Console across every workspace; off unless MASTER_CONSOLE_KEYS is set, every request signed, MasterGuard)',
   BillingWebhooksController: 'none (payment confirmations from Razorpay and Stripe, signed with the webhook secret)',
 };
 
