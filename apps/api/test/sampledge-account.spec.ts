@@ -1,10 +1,12 @@
-import { generateKeyPairSync, randomUUID } from 'node:crypto';
+import { generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { signRequest } from '../src/modules/master/signing';
 import { currentTotp, generateMfaSecret } from '../src/platform/auth/mfa';
-import { encryptField, randomToken, sha256 } from '../src/platform/auth/crypto';
+import { decryptField, encryptField, randomToken, sha256 } from '../src/platform/auth/crypto';
+import { rotateFieldKeys } from '../src/platform/auth/field-key-rotation';
+import { MongoService as DatabaseService } from '../src/platform/database/mongo.service';
 import { loadConfig } from '../src/platform/config/config';
 import { addMember, adminPool, api, createApp, createTenant, login, PASSWORD, setIntegration, clearIntegration, type TestDb, type TestTenant } from './helpers';
 import { createOidcServer } from './oidc-server';
@@ -203,7 +205,7 @@ describe('Signing in with a Sampledge account', () => {
       expect(await pool.count('sampledge_links', { user_id: p.id })).toBe(0);
     }
     const p = await member(t);
-    await pool.insert('sso_connections', { tenant_id: t.id, protocol: 'oidc', issuer: 'https://idp.test', client_id: 'x', client_secret_enc: 'x', domains: ['people.test'], status: 'active', enforced: true, verified_at: new Date(), created_by_membership_id: t.ownerMembershipId });
+    await pool.insert('sso_connections', { tenant_id: t.id, protocol: 'oidc', issuer: 'https://idp.test', client_id: 'x', client_secret_enc: encryptField('x', loadConfig().fieldKeys), domains: ['people.test'], status: 'active', enforced: true, verified_at: new Date(), created_by_membership_id: t.ownerMembershipId });
     as(p.email);
     const r = await signIn();
     expect([r.status, r.body.error.message]).toEqual([403, expect.stringContaining('single sign-on')]);
@@ -322,6 +324,24 @@ describe('Signing in with a Sampledge account', () => {
     const plain = ask();
     expect((await start(plain)).outcome).toBe('started');
     expect((await pool.find('email_messages', { to_email: plain.email }))[0]!.text_body).toContain('/accept-invite?token=');
+  });
+
+  it('keeps working when the encryption key is changed', async () => {
+    const old = loadConfig().fieldKeys;
+    const ring = `${randomBytes(32).toString('base64')},${old}`;
+    const db = new DatabaseService(loadConfig());
+    try {
+      const run = await rotateFieldKeys(db, ring);
+      expect(run.find((r) => r.table === 'platform_settings')!.rewritten).toBe(1);
+      const row = (await pool.one('platform_settings', { key: 'sampledgeAccount' }))!;
+      expect(decryptField(row.secret_enc as string, ring.split(',')[0]!)).toBe(SECRET);
+      expect(JSON.stringify(row.value)).not.toContain('secretEnc');
+    } finally {
+      // Back to the key of the other tests.
+      await rotateFieldKeys(db, `${old},${ring.split(',')[0]}`);
+      await db.onModuleDestroy();
+    }
+    expect(await call('POST', '/oidc/test', 'oidc.write', {})).toMatchObject({ ok: true });
   });
 
   it('stops at once when it is switched off, and no secret was shown anywhere', async () => {

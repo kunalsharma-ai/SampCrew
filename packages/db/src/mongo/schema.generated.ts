@@ -11263,6 +11263,8 @@ export const TABLES: Record<string, TableSpec> = {
     columns: {
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
       key: {"required": true, "type": "string"},
+      // The secret that belongs to the section, encrypted: the client secret of the Sampledge account.
+      secret_enc: {"type": "string"},
       updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       updated_by_admin_id: {"type": "uuid"},
       value: {"default": {"json": {}}, "required": true, "type": "json"},

@@ -82,7 +82,12 @@ export class SampledgeService {
   // Settings, from the Master Console ---------------------------------------------------------------------------------
 
   private async saved(tx: PlatformTx): Promise<Saved | null> {
-    return (await tx.collection<{ value: Saved }>('platform_settings').findOne({ key: SETTING }))?.value ?? null;
+    const row = await tx.collection<{ value: Omit<Saved, 'secretEnc'>; secret_enc: string | null }>('platform_settings').findOne({ key: SETTING });
+    return row?.secret_enc ? { ...row.value, secretEnc: row.secret_enc } : null;
+  }
+  /** The secret has a column of its own, where the change of the encryption key finds it (field-key-rotation.ts). */
+  private async keep(tx: PlatformTx, { secretEnc: secret_enc, ...value }: Saved) {
+    await tx.collection('platform_settings').upsert({ key: SETTING }, { key: SETTING, value, secret_enc }, { $set: { value, secret_enc } });
   }
   private async live(tx: PlatformTx): Promise<Saved | null> {
     const s = await this.saved(tx);
@@ -124,7 +129,7 @@ export class SampledgeService {
         rev: randomUUID(), enabled: n.enabled, issuer: n.issuer, clientId: n.clientId, buttons: n.buttons,
         secretEnc: n.clientSecret ? encryptField(n.clientSecret, this.config.fieldKeys) : now!.secretEnc, lastTest: moved || n.clientSecret ? null : now!.lastTest,
       };
-      await tx.collection('platform_settings').upsert({ key: SETTING }, { key: SETTING, value: next }, { $set: { value: next } });
+      await this.keep(tx, next);
       const changes: Record<string, unknown> = Object.fromEntries((['enabled', 'issuer', 'clientId', 'buttons'] as const).filter((k) => JSON.stringify(now?.[k]) !== JSON.stringify(next[k])).map((k) => [k, { from: now?.[k] ?? null, to: next[k] }]));
       if (n.clientSecret) changes.clientSecret = 'replaced';
       await this.audit.record(tx, { tenantId: null, action: 'platform.settings_updated', resourceType: 'platform_settings', resourceId: null, changes: { sampledgeAccount: changes } });
@@ -151,7 +156,7 @@ export class SampledgeService {
     return this.db.platform(async (tx) => {
       const now = await this.saved(tx);
       // The test says nothing about settings saved while it ran.
-      if (now?.rev === s.rev) { const value = { ...now, lastTest: { at: new Date().toISOString(), ...result } }; await tx.collection('platform_settings').updateOne({ key: SETTING }, { $set: { value } }); }
+      if (now?.rev === s.rev) await this.keep(tx, { ...now, lastTest: { at: new Date().toISOString(), ...result } });
       return { ...result, status: await this.read(tx) };
     });
   }
