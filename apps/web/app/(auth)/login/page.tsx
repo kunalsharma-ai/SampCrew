@@ -1,19 +1,22 @@
-import { pickWelcomeScene, safeNextPath, WELCOME_COPY, WELCOME_SCENE_COOKIE } from '@crew/contracts';
-import { cookies } from 'next/headers';
+import { safeNextPath, UNIFIED_SIGN_IN_COPY } from '@crew/contracts';
 import type { Metadata } from 'next';
 import { sessionCookieProblem, ssoError } from '@/lib/session';
 import { SIGNED_OUT_REASONS } from '@/lib/signed-out';
 import { LoginForm } from './login-form';
 
-export const metadata: Metadata = { title: 'Sign in' };
+export const metadata: Metadata = {
+  title: { absolute: 'Sign in · SampCrew' },
+  description: 'The one SampCrew sign-in for every Super, HR and Employee Workspace. Sign in with your work email and SampCrew opens the workspace your company set up for you.',
+  alternates: { canonical: '/login' },
+  robots: { index: true, follow: false },
+};
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; expired?: string; workspace?: string; sso_error?: string; reason?: string; space?: string }> }) {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; expired?: string; workspace?: string; sso_error?: string; reason?: string }> }) {
   const sp = await searchParams;
   const next = safeNextPath(sp.next);
   const failure = sp.sso_error ? ((await ssoError()) ?? 'Single sign-on did not complete. Start again.') : null;
   // Why the portal signed this person out itself (suspended workspace, Web Portal switched off).
   const notice = sp.reason && sp.reason !== 'expired' ? (SIGNED_OUT_REASONS[sp.reason] ?? null) : null;
-  // The level this page welcomes (?space=, else the last one signed in to on this browser): its own heading.
-  const scene = pickWelcomeScene(sp.space, (await cookies()).get(WELCOME_SCENE_COOKIE)?.value);
-  return <LoginForm title={WELCOME_COPY[scene].formTitle} next={next} expired={sp.expired === '1'} workspace={sp.workspace} ssoFailure={failure} notice={notice} addressProblem={await sessionCookieProblem()} />;
+  // One sign-in page for every client workspace: the same heading for everyone (the level is known only after sign-in).
+  return <LoginForm title={UNIFIED_SIGN_IN_COPY.formTitle} next={next} expired={sp.expired === '1'} workspace={sp.workspace} ssoFailure={failure} notice={notice} addressProblem={await sessionCookieProblem()} />;
 }

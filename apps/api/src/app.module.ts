@@ -226,6 +226,8 @@ import { AnnouncementsService } from './modules/helpdesk/announcements.service';
 import { AnnouncementsController, HelpdeskController } from './modules/helpdesk/helpdesk.controller';
 import { HelpdeskService } from './modules/helpdesk/helpdesk.service';
 import { HelpController, PlatformHelpController, PublicHelpController } from './modules/help/help.controller';
+import { ConsoleWebsiteController, PublicWebsiteController } from './modules/website/website.controller';
+import { WebsiteService } from './modules/website/website.service';
 import { HelpContentService } from './modules/help/help-content.service';
 import { HelpAnalyticsService } from './modules/help/help-analytics.service';
 import { HelpConnectService } from './modules/help/help-connect.service';
@@ -412,6 +414,8 @@ export const CONTROLLERS = [
   HelpController,
   PlatformHelpController,
   PublicHelpController,
+  PublicWebsiteController,
+  ConsoleWebsiteController,
   CommFilesController,
   LmsController,
   CertificateVerifyController,
@@ -486,6 +490,7 @@ export const CONTROLLERS = [
     LiveService,
     ConsoleNotifyService,
     ConsoleSettingsService,
+    WebsiteService,
     ConsoleNotificationsService,
     ConsoleRolesService,
     CompaniesService,

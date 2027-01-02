@@ -60,6 +60,23 @@ export const WELCOME_COPY: Record<WelcomeScene, WelcomeSceneCopy> = {
   },
 };
 
+/**
+ * The Web Portal's one sign-in page (2 January 2027, Kunal: "all the workspaces should be logged through one URL").
+ * Super, HR and Employee Workspaces share /login; the page never names or asks for a level, and the address carries
+ * no level word. After the password the API's answer (/me levels) decides which workspace opens. Only the Console
+ * has its own address and its own welcome.
+ */
+export const UNIFIED_SIGN_IN_COPY: WelcomeSceneCopy = {
+  level: 'SampCrew Workspace',
+  title: 'One sign-in for every workspace',
+  message: 'Sign in with your work email. SampCrew recognises your account and opens the workspace your company set up for you.',
+  highlights: ['One address for everyone', 'Your workspace opens itself', 'Protected and audited'],
+  formTitle: 'Sign in to your workspace',
+};
+
+/** Address words that once pointed at a level's own sign-in; they now all lead to the one sign-in page. */
+export const LEGACY_SIGN_IN_PATH = /^\/(?:(?:super|hr|employee|manager|team|admin|workforce|staff)(?:[-_]?workspace)?[-_/]?)?(?:log-?in|sign-?in)\/?$/i;
+
 /** The levels a person can pick on the Web Portal and phone sign-in pages (the Console has its own page). */
 export const WORKSPACE_WELCOME_CHOICES: { scene: Exclude<WelcomeScene, 'console' | 'team'>; label: string }[] = [
   { scene: 'super', label: 'Super Workspace' },

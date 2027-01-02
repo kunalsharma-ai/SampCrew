@@ -1,5 +1,6 @@
-import { contentSecurityPolicy, cspNonce, refreshCoalescer, sessionCookieMaxAge, type RefreshedTokens } from '@crew/contracts';
+import { contentSecurityPolicy, cspNonce, findWebsiteRedirect, LEGACY_SIGN_IN_PATH, refreshCoalescer, sessionCookieMaxAge, type RefreshedTokens, type WebsiteRedirect } from '@crew/contracts';
 import { type NextRequest, NextResponse } from 'next/server';
+import { isIndexablePath, isSitePath, SITE_HOME_ROUTE } from './lib/site/routes';
 
 const ACCESS = 'crew_at';
 const REFRESH = 'crew_rt';
@@ -58,16 +59,64 @@ function movedTo(pathname: string, q: URLSearchParams): string | null {
  * Gate authenticated routes and refresh the access token shortly before it expires. Refreshing here (not in
  * server components) is what lets the new httpOnly cookies be written on the response.
  */
+/**
+ * The website's redirects, kept by the SampCrew team in the Console (Console > Website > Redirects). Asked from the API at
+ * most once a minute; while the API cannot be reached the last list is kept.
+ */
+let siteRedirects: { list: WebsiteRedirect[]; at: number } = { list: [], at: 0 };
+async function websiteRedirects(): Promise<WebsiteRedirect[]> {
+  if (Date.now() - siteRedirects.at < 60_000) return siteRedirects.list;
+  siteRedirects = { ...siteRedirects, at: Date.now() };
+  try {
+    const res = await fetch(`${API_URL}/api/v1/public/website`, { cache: 'no-store', signal: AbortSignal.timeout(2000) });
+    if (res.ok) {
+      const { redirects } = (await res.json()) as { redirects?: WebsiteRedirect[] };
+      siteRedirects = { list: Array.isArray(redirects) ? redirects.filter((r) => typeof r?.from === 'string' && typeof r?.to === 'string') : [], at: Date.now() };
+    }
+  } catch {
+    /* keep the last list */
+  }
+  return siteRedirects.list;
+}
+
+/**
+ * One sign-in address for every client workspace (2 January 2027, Kunal): old level-named sign-in addresses
+ * (/hr-login, /employee/sign-in, /super-workspace-login...) and the old ?space= level on /login all lead to plain
+ * /login. The other query values (next, expired, reason, workspace = company) are kept.
+ */
+function unifiedSignIn(req: NextRequest): NextResponse | null {
+  const { pathname, searchParams } = req.nextUrl;
+  const legacy = pathname !== '/login' && LEGACY_SIGN_IN_PATH.test(pathname);
+  if (!legacy && !(pathname === '/login' && searchParams.has('space'))) return null;
+  const to = new URL('/login', req.url);
+  for (const [k, v] of searchParams) if (k !== 'space') to.searchParams.append(k, v);
+  return NextResponse.redirect(to, 308);
+}
+
 async function gate(req: NextRequest) {
   const { pathname } = req.nextUrl;
   // Pages that moved: answered here with a plain redirect, because a redirect from inside a page under the app shell
   // starts rendering first and React reports an error in the browser.
   const moved = movedTo(pathname, req.nextUrl.searchParams);
   if (moved) return NextResponse.redirect(new URL(moved, req.url));
-  if (PUBLIC.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return NextResponse.next({ request: { headers: req.headers } });
+  const signIn = unifiedSignIn(req);
+  if (signIn) return signIn;
+  // The website's home has one address, "/": its internal route is never a second copy of it.
+  if (pathname === SITE_HOME_ROUTE) return NextResponse.redirect(new URL(`/${req.nextUrl.search}`, req.url), 308);
 
   const access = req.cookies.get(ACCESS)?.value;
   const refresh = req.cookies.get(REFRESH)?.value;
+  const visitor = !access && !refresh;
+  // Redirects the SampCrew team set for the website: for visitors (and crawlers) anywhere, for members on website pages.
+  if ((visitor || isSitePath(pathname)) && !pathname.startsWith('/api/')) {
+    const r = findWebsiteRedirect(await websiteRedirects(), pathname);
+    if (r) return NextResponse.redirect(new URL(r.to, req.url), r.permanent ? 301 : 302);
+  }
+  // "/" is the SampCrew website for visitors, and the member's own workspace home once signed in.
+  if (pathname === '/' && visitor) return NextResponse.rewrite(new URL(`${SITE_HOME_ROUTE}${req.nextUrl.search}`, req.url), { request: { headers: req.headers } });
+  if (isSitePath(pathname)) return NextResponse.next({ request: { headers: req.headers } });
+  if (PUBLIC.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return NextResponse.next({ request: { headers: req.headers } });
+
   // The server clock stream answers 401 itself (an EventSource cannot follow a sign-in page), and may also be opened
   // with an "authorization=Bearer <token>" cookie instead of the portal's session.
   if (pathname === '/api/v1/events' && !refresh && !access) return NextResponse.next({ request: { headers: req.headers } });
@@ -126,7 +175,9 @@ function permissionsPolicy(origin: string | null) {
 export async function middleware(req: NextRequest) {
   const nonce = cspNonce();
   const sam = await samConnectOrigin();
-  const csp = contentSecurityPolicy({ nonce, dev: process.env.NODE_ENV !== 'production', frameAncestors: "'self'", frameSrc: sam ? [sam] : [] });
+  const { pathname } = req.nextUrl;
+  const site = pathname === '/' || isSitePath(pathname);
+  const csp = contentSecurityPolicy({ nonce, dev: process.env.NODE_ENV !== 'production', frameAncestors: "'self'", frameSrc: sam ? [sam] : [], analytics: site });
   req.headers.set('x-nonce', nonce);
   req.headers.set('content-security-policy', csp);
   // The page that was asked for, so "no access" can send the person back to it after they verify with MFA.
@@ -134,6 +185,8 @@ export async function middleware(req: NextRequest) {
   const res = await gate(req);
   res.headers.set('content-security-policy', csp);
   res.headers.set('permissions-policy', permissionsPolicy(sam));
+  // Only the website and the one sign-in page may appear in search results; workspaces, files and exports never do.
+  if (!isIndexablePath(pathname)) res.headers.set('x-robots-tag', 'noindex, nofollow');
   return res;
 }
 

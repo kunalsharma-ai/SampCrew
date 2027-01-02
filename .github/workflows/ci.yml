@@ -527,6 +527,11 @@ jobs:
           node apps/api/dist/main.js > api.log 2>&1 &
           npx --yes wait-on@8.0.3 -t 60000 http-get://localhost:4000/api/v1/health/ready http-get://localhost:3000/login http-get://localhost:3001/login
           pnpm e2e:notifications-login
+      - name: Public website, one sign-in address and Console website SEO settings
+        # Every sitemap page's SEO basics, Super/HR/Employee accounts signing in at /login, the contact form and Console
+        # > Website & SEO reaching the live site (waits for the website's one-minute settings cache).
+        run: |
+          pnpm e2e:website
       - name: Platform integrations from the Console (local Claude API stub and SMTP server, no env changes)
         # The flow runs its own stand-ins on 4040 (Claude Messages API) and 4041 (SMTP). The API starts with no AI or
         # SMTP settings at all: everything is set up from Console > Integrations. Needs a console admin and owner without MFA.

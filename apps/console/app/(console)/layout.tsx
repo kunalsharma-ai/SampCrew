@@ -49,6 +49,7 @@ const NAV: (Omit<NavGroup, 'items'> & { items: (NavGroup['items'][number] & { ca
     { href: '/health', label: 'System health', icon: 'activity', cap: 'health:read' },
     { href: '/integrations', label: 'Platform services', icon: 'plug', cap: 'health:read' },
     { href: '/statutory-packs', label: 'Payroll country packs', icon: 'globe', cap: 'tenants:read' },
+    { href: '/website', label: 'Website & SEO', icon: 'globe', cap: 'tenants:read' },
     { href: '/settings', label: 'Settings', icon: 'settings', cap: 'tenants:read' },
     { href: '/help', label: 'Help & Support', icon: 'lifebuoy' },
   ] },

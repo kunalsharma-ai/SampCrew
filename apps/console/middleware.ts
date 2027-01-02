@@ -3,7 +3,7 @@ import { type NextRequest, NextResponse } from 'next/server';
 
 const ACCESS = 'crew_console_at';
 const REFRESH = 'crew_console_rt';
-const PUBLIC = ['/healthz', '/geo', '/help-media', '/login', '/setup', '/forgot-password', '/reset-password'];
+const PUBLIC = ['/robots.txt', '/healthz', '/geo', '/help-media', '/login', '/setup', '/forgot-password', '/reset-password'];
 const API_URL = process.env.CREW_API_URL ?? 'http://localhost:4000';
 const secure = process.env.SESSION_COOKIE_SECURE !== 'false';
 
@@ -67,6 +67,8 @@ export async function middleware(req: NextRequest) {
   req.headers.set('content-security-policy', csp);
   const res = await gate(req);
   res.headers.set('content-security-policy', csp);
+  // The Console is a restricted staff tool: never indexed, whatever a page's own metadata says.
+  res.headers.set('x-robots-tag', 'noindex, nofollow, noarchive');
   return res;
 }
 

@@ -84,11 +84,17 @@ async function context(b, extra = {}) {
   return ctx;
 }
 
-async function signIn(ctx, email, space) {
+/** Opens the one sign-in page with a remembered look (the crew_welcome cookie); the address never names a level. */
+async function openLogin(page, scene) {
+  if (scene) await page.context().addCookies([{ name: 'crew_welcome', value: scene, url: BASE }]);
+  await page.goto(`${BASE}/login`);
+}
+
+async function signIn(ctx, email) {
   const p = await ctx.newPage();
   watch(p, email);
   for (let attempt = 0; ; attempt++) {
-    await p.goto(`${BASE}/login${space ? `?space=${space}` : ''}`);
+    await p.goto(`${BASE}/login`);
     await p.fill('input[name=email]', email);
     await p.fill('input[name=password]', PASSWORD);
     await p.click('button[type=submit]');
@@ -125,31 +131,29 @@ const unread = async (p) => {
     const guest = await b.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1 });
     const lp = await guest.newPage();
     watch(lp, 'guest');
-    const scenes = [
-      ['super', 'Super Workspace', 'Sign in to your workspace'],
-      ['hr', 'HR Workspace', 'Sign in to your workspace'],
-      ['manager', 'Employee Workspace', 'Sign in to your workspace'],
-      ['employee', 'Employee Workspace', 'Sign in to your workspace'],
-    ];
+    // One sign-in page for every level (Kunal, 2 January 2027): the same words for everyone, the look only follows
+    // the level this browser last signed in to. The address never names a level.
+    const scenes = ['super', 'hr', 'team', 'employee'];
     const titles = new Set();
-    for (const [space, level, form] of scenes) {
-      await lp.goto(`${BASE}/login?space=${space}`);
+    for (const space of scenes) {
+      await openLogin(lp, space);
       // The form is usable straight away, while the welcome is still animating.
       await lp.fill('input[name=email]', 'someone@example.com', { timeout: 1500 });
       await lp.getByTestId('welcome-scene').waitFor();
-      expect((await lp.getByTestId('welcome-level').innerText()).toLowerCase() === level.toLowerCase(), `${space}: level should read ${level}`);
-      expect((await lp.getByTestId('login-title').innerText()) === form, `${space}: form title should be "${form}"`);
+      expect((await lp.getByTestId('welcome-level').innerText()).toLowerCase() === 'sampcrew workspace', `${space}: the sign-in should name no level`);
+      expect((await lp.getByTestId('login-title').innerText()) === 'Sign in to your workspace', `${space}: form title`);
       const scene = await lp.getByTestId('welcome-scene').getAttribute('data-scene');
-      expect(scene === (space === 'manager' ? 'team' : space), `${space}: wrong scene ${scene}`);
+      expect(scene === space, `${space}: wrong look ${scene}`);
+      expect((await lp.getByTestId('welcome-choice').count()) === 0, `${space}: no level chips on the one sign-in page`);
       titles.add(await lp.getByTestId('welcome-title').innerText());
       await shot(lp, `login-${space}`, { wait: 2600 });
     }
-    expect(titles.size === 4, 'every level has its own welcome words');
+    expect(titles.size === 1, 'every level sees the same sign-in words');
     // Nothing overlaps: the greeting, name and words never sit on the animated picture, on a laptop or a phone.
     for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }]) {
       await lp.setViewportSize(size);
-      for (const [space] of scenes) {
-        await lp.goto(`${BASE}/login?space=${space}`);
+      for (const space of scenes) {
+        await openLogin(lp, space);
         await lp.waitForTimeout(2600);
         const stage = await lp.getByTestId('welcome-stage').boundingBox();
         for (const id of ['welcome-greeting', 'welcome-level', 'welcome-title']) {
@@ -163,7 +167,7 @@ const unread = async (p) => {
     ok('the greeting, workspace name and words never overlap the animation');
 
     // Light or dark, and colour palettes: the choice is kept on this device.
-    await lp.goto(`${BASE}/login?space=hr`);
+    await openLogin(lp, 'hr');
     await lp.getByTestId('theme-mode-dark').click();
     await lp.getByTestId('theme-palettes').click();
     await lp.getByTestId('theme-palette-ocean').click();
@@ -176,7 +180,7 @@ const unread = async (p) => {
     ok('light/dark mode and colour palettes are remembered on this device');
 
     // Validation, the eye button and the tick or cross.
-    await lp.goto(`${BASE}/login?space=employee`);
+    await openLogin(lp, 'employee');
     await lp.fill('input[name=email]', 'owner@demo');
     await lp.locator('input[name=password]').focus();
     await lp.getByTestId('email-check').waitFor();
@@ -206,17 +210,19 @@ const unread = async (p) => {
     await lp.getByTestId('public-help-results').getByText('I forgot my password').click();
     await lp.getByTestId('public-help-article').waitFor();
     ok('Help & Support opens from the sign-in page before signing in, with features, search and articles');
-    // The level chips switch the welcome.
-    await lp.goto(`${BASE}/login?space=super`);
-    await lp.getByTestId('welcome-choice').filter({ hasText: 'HR Workspace' }).click();
-    await lp.waitForURL(/space=hr/);
-    await lp.getByTestId('welcome-scene').and(lp.locator('[data-scene=hr]')).waitFor();
-    ok('each Web Portal level has its own welcome and form title; the form is usable during the animation; chips switch level');
+    // Old level-specific addresses all land on the one sign-in page.
+    for (const old of ['/login?space=hr', '/login?space=super&next=%2Fleave', '/hr-login', '/employee-login', '/super-workspace/login', '/manager-login']) {
+      await lp.goto(`${BASE}${old}`);
+      const u = new URL(lp.url());
+      expect(u.pathname === '/login' && !u.searchParams.has('space'), `${old} should open /login, got ${lp.url()}`);
+      if (old.includes('next=')) expect(u.searchParams.get('next') === '/leave', `${old} keeps where to go after sign-in`);
+    }
+    ok('one sign-in page for every level: same words, no chips, old per-level addresses redirect to /login');
 
     const phone = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: SHOTS ? 3 : 1, isMobile: true, hasTouch: true });
     const pp = await phone.newPage();
     watch(pp, 'phone');
-    await pp.goto(`${BASE}/login?space=employee`);
+    await openLogin(pp, 'employee');
     await pp.getByTestId('welcome-scene').waitFor();
     const box = await pp.locator('input[name=email]').boundingBox();
     expect(box && box.y + box.height < 844, 'on a phone the sign-in form fits on the first screen');
@@ -229,10 +235,10 @@ const unread = async (p) => {
       const ctx = await b.newContext({ viewport: { width, height: 800 }, isMobile: true, hasTouch: true });
       const mp = await ctx.newPage();
       watch(mp, `phone-${width}`);
-      for (const [space] of scenes) {
+      for (const space of scenes) {
         for (const mode of ['light', 'dark']) {
           await mp.addInitScript((m) => window.localStorage.setItem('crew-signin-theme', JSON.stringify({ mode: m, palette: 'signature' })), mode);
-          await mp.goto(`${BASE}/login?space=${space}`);
+          await openLogin(mp, space);
           await mp.locator(`[data-testid=sign-in-page][data-mode=${mode}]`).waitFor();
           await mp.waitForTimeout(1600);
           const where = `${space} ${mode} at ${width}px`;
@@ -269,7 +275,7 @@ const unread = async (p) => {
     const still = await b.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
     const sp = await still.newPage();
     watch(sp, 'reduced-motion');
-    await sp.goto(`${BASE}/login?space=super`);
+    await openLogin(sp, 'super');
     const anim = await sp.locator('.sc-word').first().evaluate((el) => getComputedStyle(el).animationName);
     expect(anim === 'none', `with reduced motion the workspace name should not animate (got ${anim})`);
     const stage = await sp.locator('.scs-orbit').first().evaluate((el) => getComputedStyle(el).animationName);
