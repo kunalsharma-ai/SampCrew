@@ -155,6 +155,8 @@ describe('Changes from the Master Samp Console', () => {
     const id = randomUUID();
     const r = await ask(type, 'execute', row, params, p.version, id);
     if (r.outcome !== 'applied') { problems.push(`${type}: execute ${r.outcome} ${r.message}`); return null; }
+    // SampCrew tells SampConnect in the background right after such a change. That is no second change.
+    if (type.startsWith('sampconnect.') || type === 'settings.samconnect') await new Promise((done) => { setTimeout(done, 1500); });
     const after = await snapshot();
     const again = await ask(type, 'execute', row, params, p.version, id);
     if (JSON.stringify(again) !== JSON.stringify(r)) problems.push(`${type}: a repeat answered something else`);
@@ -330,8 +332,10 @@ describe('Changes from the Master Samp Console', () => {
     }
     await change('help-review.approve', { note: 'Good' }, tagged);
     await change('help-review.reject', { note: 'Say more' }, tagged);
+    // An earlier change here asks every admin of this client for a new password.
+    await pool.update('users', { email: t.ownerEmail }, { $set: { must_change_password: false } });
     const owner = (await login(app, t.ownerEmail)).accessToken;
-    const said = await api(app, owner).put('/help/articles/how-to-apply-leave/feedback').send({ helpful: false, comment: `Missing ${tag}` });
+    const said = await api(app, owner).put('/help/articles/enable-two-step/feedback').send({ helpful: false, comment: `Missing ${tag}` });
     expect(said.status, JSON.stringify(said.body)).toBe(200);
     await change('feedback.reviewed', {}, tagged);
     await change('feedback.open', {}, tagged);
