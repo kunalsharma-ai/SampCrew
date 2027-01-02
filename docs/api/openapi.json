@@ -98819,6 +98819,694 @@
         }
       }
     },
+    "/api/v1/public/website": {
+      "get": {
+        "tags": [
+          "PublicWebsite"
+        ],
+        "summary": "Website settings for the public SampCrew website: page SEO, redirects, analytics IDs, contact details and the Console address",
+        "operationId": "PublicWebsite_config",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/website/enquiries": {
+      "post": {
+        "tags": [
+          "PublicWebsite"
+        ],
+        "summary": "Send a contact form message from the website (stored for the SampCrew team)",
+        "operationId": "PublicWebsite_enquire",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 120
+                  },
+                  "email": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "format": "email",
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                  },
+                  "company": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 160
+                  },
+                  "phone": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  "companySize": {
+                    "type": "string",
+                    "enum": [
+                      "1-50",
+                      "51-200",
+                      "201-1000",
+                      "1001-5000",
+                      "5000+"
+                    ]
+                  },
+                  "topic": {
+                    "default": "demo",
+                    "type": "string",
+                    "enum": [
+                      "demo",
+                      "pricing",
+                      "partnership",
+                      "support",
+                      "other"
+                    ]
+                  },
+                  "message": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 3000
+                  },
+                  "page": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "utm": {
+                    "default": {},
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "enum": [
+                        "source",
+                        "medium",
+                        "campaign",
+                        "term",
+                        "content"
+                      ]
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 120
+                    }
+                  },
+                  "website": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 0
+                  },
+                  "consent": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": [
+                  "name",
+                  "email",
+                  "company",
+                  "consent"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/website": {
+      "get": {
+        "tags": [
+          "Platform: ConsoleWebsite"
+        ],
+        "summary": "Website settings (page SEO, image alt text, redirects, analytics, contact details, sitemap)",
+        "description": "SAMPLEDGE platform realm (console token, MFA required).",
+        "operationId": "ConsoleWebsite_get",
+        "security": [
+          {
+            "platformBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Platform: ConsoleWebsite"
+        ],
+        "summary": "Save one or more sections of the website settings (audited with before and after)",
+        "description": "SAMPLEDGE platform realm (console token, MFA required).",
+        "operationId": "ConsoleWebsite_save",
+        "security": [
+          {
+            "platformBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "seo": {
+                    "type": "object",
+                    "properties": {
+                      "siteName": {
+                        "default": "SampCrew",
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      "titleSuffix": {
+                        "default": "SampCrew",
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      "defaultDescription": {
+                        "default": "",
+                        "type": "string",
+                        "maxLength": 180
+                      },
+                      "defaultOgImage": {
+                        "default": "",
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "const": ""
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 500,
+                            "format": "uri"
+                          }
+                        ]
+                      },
+                      "pages": {
+                        "default": {},
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9-]*(?::[a-z0-9-]+)?$"
+                        },
+                        "additionalProperties": {
+                          "type": "object",
+                          "properties": {
+                            "title": {
+                              "default": "",
+                              "type": "string",
+                              "maxLength": 70
+                            },
+                            "description": {
+                              "default": "",
+                              "type": "string",
+                              "maxLength": 180
+                            },
+                            "keywords": {
+                              "default": "",
+                              "type": "string",
+                              "maxLength": 400
+                            },
+                            "canonical": {
+                              "default": "",
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "const": ""
+                                },
+                                {
+                                  "type": "string",
+                                  "maxLength": 500,
+                                  "format": "uri"
+                                }
+                              ]
+                            },
+                            "noindex": {
+                              "default": false,
+                              "type": "boolean"
+                            },
+                            "ogTitle": {
+                              "default": "",
+                              "type": "string",
+                              "maxLength": 90
+                            },
+                            "ogDescription": {
+                              "default": "",
+                              "type": "string",
+                              "maxLength": 200
+                            },
+                            "ogImage": {
+                              "default": "",
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "const": ""
+                                },
+                                {
+                                  "type": "string",
+                                  "maxLength": 500,
+                                  "format": "uri"
+                                }
+                              ]
+                            }
+                          },
+                          "additionalProperties": false
+                        }
+                      },
+                      "imageAlts": {
+                        "default": {},
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string",
+                          "pattern": "^[a-zA-Z][a-zA-Z0-9]*$"
+                        },
+                        "additionalProperties": {
+                          "type": "string",
+                          "maxLength": 200
+                        }
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "redirects": {
+                    "maxItems": 300,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "type": "string",
+                          "maxLength": 300,
+                          "pattern": "^\\/[A-Za-z0-9\\-._~/%?=&]*$"
+                        },
+                        "to": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 300,
+                              "pattern": "^\\/[A-Za-z0-9\\-._~/%?=&]*$"
+                            },
+                            {
+                              "type": "string",
+                              "maxLength": 500,
+                              "format": "uri"
+                            }
+                          ]
+                        },
+                        "permanent": {
+                          "default": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "from",
+                        "to"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "analytics": {
+                    "type": "object",
+                    "properties": {
+                      "ga4Id": {
+                        "default": "",
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "const": ""
+                          },
+                          {
+                            "type": "string",
+                            "pattern": "^G-[A-Z0-9]{4,16}$"
+                          }
+                        ]
+                      },
+                      "gtmId": {
+                        "default": "",
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "const": ""
+                          },
+                          {
+                            "type": "string",
+                            "pattern": "^GTM-[A-Z0-9]{4,12}$"
+                          }
+                        ]
+                      },
+                      "googleVerification": {
+                        "default": "",
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "const": ""
+                          },
+                          {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_-]{10,100}$"
+                          }
+                        ]
+                      },
+                      "bingVerification": {
+                        "default": "",
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "const": ""
+                          },
+                          {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_-]{10,100}$"
+                          }
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "contact": {
+                    "type": "object",
+                    "properties": {
+                      "email": {
+                        "default": "",
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "const": ""
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 200,
+                            "format": "email",
+                            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                          }
+                        ]
+                      },
+                      "phone": {
+                        "default": "",
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      "address": {
+                        "default": "",
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      "linkedin": {
+                        "default": "",
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "const": ""
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 500,
+                            "format": "uri"
+                          }
+                        ]
+                      },
+                      "x": {
+                        "default": "",
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "const": ""
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 500,
+                            "format": "uri"
+                          }
+                        ]
+                      },
+                      "youtube": {
+                        "default": "",
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "const": ""
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 500,
+                            "format": "uri"
+                          }
+                        ]
+                      },
+                      "instagram": {
+                        "default": "",
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "const": ""
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 500,
+                            "format": "uri"
+                          }
+                        ]
+                      },
+                      "facebook": {
+                        "default": "",
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "const": ""
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 500,
+                            "format": "uri"
+                          }
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "sitemap": {
+                    "type": "object",
+                    "properties": {
+                      "exclude": {
+                        "default": [],
+                        "maxItems": 200,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9-]*(?::[a-z0-9-]+)?$"
+                        }
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/website/enquiries": {
+      "get": {
+        "tags": [
+          "Platform: ConsoleWebsite"
+        ],
+        "summary": "Website enquiries from the contact form, newest first",
+        "description": "SAMPLEDGE platform realm (console token, MFA required).",
+        "operationId": "ConsoleWebsite_enquiries",
+        "security": [
+          {
+            "platformBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "new",
+                "contacted",
+                "qualified",
+                "closed",
+                "spam"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/website/enquiries/{id}": {
+      "patch": {
+        "tags": [
+          "Platform: ConsoleWebsite"
+        ],
+        "summary": "Set an enquiry’s status and note (audited)",
+        "description": "SAMPLEDGE platform realm (console token, MFA required).",
+        "operationId": "ConsoleWebsite_updateEnquiry",
+        "security": [
+          {
+            "platformBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "new",
+                      "contacted",
+                      "qualified",
+                      "closed",
+                      "spam"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "status"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/files/comm/{id}": {
       "get": {
         "tags": [

@@ -1,5 +1,5 @@
 'use client';
-import { SIGN_IN_PALETTES, WELCOME_CARD, WELCOME_COPY, WELCOME_HELLOS, sceneIsDark, timeGreeting, type SignInMode, type WelcomeScene as Scene } from '@crew/contracts';
+import { SIGN_IN_PALETTES, WELCOME_CARD, WELCOME_COPY, WELCOME_HELLOS, sceneIsDark, timeGreeting, type SignInMode, type WelcomeScene as Scene, type WelcomeSceneCopy } from '@crew/contracts';
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { cn } from '../cn';
 import { SignInStatusProvider, useSignInStatus } from './sign-in-feedback';
@@ -87,10 +87,13 @@ export function SignInFrame({
   heading = 'h1',
   footer,
   helpHref,
+  copy,
   children,
 }: {
   scene: Scene;
   choices?: Choice[];
+  /** Words for the welcome instead of the level's own (the Web Portal's one sign-in page for every workspace). */
+  copy?: WelcomeSceneCopy;
   /** The public Help & Support page, offered as a button above the card. */
   helpHref?: string;
   heading?: 'h1' | 'h2';
@@ -102,7 +105,7 @@ export function SignInFrame({
   const tone: 'dark' | 'light' = mode === 'auto' ? (sceneIsDark(scene) ? 'dark' : 'light') : mode;
   return (
     <div className="sc-shell grid min-h-dvh bg-bg lg:grid-cols-[1fr_540px]" data-scene={scene} data-mode={mode} data-tone={tone} data-palette={palette} style={paletteShellStyle(palette)} data-testid="sign-in-page">
-      <WelcomeScene scene={scene} choices={choices} heading={heading} tone={tone} style={paletteStyle(palette, tone)} className="min-h-0 lg:min-h-dvh" />
+      <WelcomeScene scene={scene} choices={choices} copy={copy} heading={heading} tone={tone} style={paletteStyle(palette, tone)} className="min-h-0 lg:min-h-dvh" />
       <main className="sc-panel">
         <span className="sc-panel-blob sc-panel-blob-1" aria-hidden />
         <span className="sc-panel-blob sc-panel-blob-2" aria-hidden />
@@ -134,8 +137,10 @@ export function WelcomeScene({
   heading: Heading = 'h1',
   tone,
   style,
+  copy: copyOverride,
 }: {
   scene: Scene;
+  copy?: WelcomeSceneCopy;
   /** The workspace name's element: h1 when the form beside it uses h2 (Web Portal), h2 when the form has the h1. */
   heading?: 'h1' | 'h2';
   /** Defaults to the official logo for a dark or light backdrop. */
@@ -147,7 +152,7 @@ export function WelcomeScene({
   tone?: 'dark' | 'light';
   style?: CSSProperties;
 }) {
-  const copy = WELCOME_COPY[scene];
+  const copy = copyOverride ?? WELCOME_COPY[scene];
   const t = tone ?? (sceneIsDark(scene) ? 'dark' : 'light');
   const greeting = useGreeting();
   // The full reveal plays once per browser session; coming back to the page (after signing out) is quicker.
@@ -176,7 +181,7 @@ export function WelcomeScene({
             <span className="sc-greet-text">{[...`${greeting}${staff ? ', SAMPLEDGE team' : ''}`].map((ch, i) => <span key={i} className="sc-ch" style={{ '--i': i } as CSSProperties}>{ch}</span>)}</span>
             <span className="sc-hello" aria-hidden><span className="sc-hello-track">{[...WELCOME_HELLOS, WELCOME_HELLOS[0]].map((h, i) => <span key={i}>{h}</span>)}</span></span>
           </p>
-          <p className="sc-eyebrow"><span className="sc-eyebrow-dot" aria-hidden />{staff ? 'Welcome to the' : 'Welcome to your'}</p>
+          <p className="sc-eyebrow"><span className="sc-eyebrow-dot" aria-hidden />{staff || copyOverride ? 'Welcome to the' : 'Welcome to your'}</p>
           <Heading className="sc-name" data-testid="welcome-level">
             {words.map((w, i) => (
               <Fragment key={w + i}>

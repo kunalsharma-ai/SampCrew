@@ -174,3 +174,17 @@ export async function exitViewAsAction(tenantId: string) {
   revalidatePath(`/tenants/${tenantId}`);
   return r;
 }
+
+// ---- website (public SampCrew website: SEO, redirects, analytics, enquiries) ------------------------------------------
+
+export async function saveWebsiteAction(body: Record<string, unknown>) {
+  const r = await act(() => api('/platform/website', { method: 'PUT', body }), 'Website settings saved.');
+  revalidatePath('/website');
+  return r;
+}
+
+export async function updateWebsiteEnquiryAction(id: string, body: { status: string; note?: string }) {
+  const r = await act(() => api(`/platform/website/enquiries/${encodeURIComponent(id)}`, { method: 'PATCH', body }), 'Enquiry updated.');
+  revalidatePath('/website');
+  return r;
+}

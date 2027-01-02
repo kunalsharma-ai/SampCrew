@@ -11151,6 +11151,37 @@ export const TABLES: Record<string, TableSpec> = {
     indexes: [],
     checks: [],
   },
+  website_enquiries: {
+    // Contact form messages from the public SampCrew website (2 January 2027), worked through by the SampCrew team in
+    // Console > Website > Enquiries. No company owns them. "page" and "utm" record where the visitor came from.
+    access: "platform", grants: [], touch: true,
+    columns: {
+      company: {"required": true, "type": "string"},
+      company_size: {"type": "string"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      email: {"required": true, "type": "string"},
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      message: {"default": "", "required": true, "type": "string"},
+      name: {"required": true, "type": "string"},
+      note: {"default": "", "required": true, "type": "string"},
+      page: {"default": "", "required": true, "type": "string"},
+      phone: {"default": "", "required": true, "type": "string"},
+      status: {"default": "new", "enum": ["new", "contacted", "qualified", "closed", "spam"], "required": true, "type": "string"},
+      topic: {"enum": ["demo", "pricing", "partnership", "support", "other"], "required": true, "type": "string"},
+      updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      utm: {"default": {"json": {}}, "required": true, "type": "json"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "website_enquiries_pkey", "primary": true},
+    ],
+    fks: [],
+    indexes: [
+      {"cols": [{"col": "created_at", "desc": true}], "name": "website_enquiries_created"},
+      {"cols": [{"col": "status"}, {"col": "created_at", "desc": true}], "name": "website_enquiries_status"},
+      {"cols": [{"col": "email"}, {"col": "created_at", "desc": true}], "name": "website_enquiries_email"},
+    ],
+    checks: [],
+  },
   credit_notes: {
     // Refunds and credits against a client's invoices, issued from the Console (billing:refund). A refund returns
     // money (through the gateway the invoice was paid with, or recorded as a bank transfer); a credit is a balance

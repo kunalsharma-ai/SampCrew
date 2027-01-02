@@ -12,16 +12,22 @@
 /** The only outside players a learning module may embed (see embedUrl in learning.ts). */
 export const LEARNING_EMBED_ORIGINS = ['https://www.youtube-nocookie.com', 'https://player.vimeo.com'] as const;
 
+/**
+ * Google Analytics 4 / Tag Manager hosts, allowed only on the public website's pages (never in the workspaces), and
+ * only used when the SampCrew team sets an ID in the Console. Their scripts load through the nonce ('strict-dynamic').
+ */
+export const WEBSITE_ANALYTICS_ORIGINS = ['https://www.googletagmanager.com', 'https://*.google-analytics.com', 'https://*.analytics.google.com'] as const;
+
 /** `frameSrc`: more addresses the page may show inside it (SampConnect's, from the API); anything not a plain origin is dropped. */
-export function contentSecurityPolicy(opts: { nonce: string; dev?: boolean; frameAncestors: "'self'" | "'none'"; frameSrc?: readonly string[] }): string {
+export function contentSecurityPolicy(opts: { nonce: string; dev?: boolean; frameAncestors: "'self'" | "'none'"; frameSrc?: readonly string[]; analytics?: boolean }): string {
   if (!/^[A-Za-z0-9+/=_-]{16,}$/.test(opts.nonce)) throw new Error('CSP nonce must be at least 16 base64 characters');
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${opts.nonce}' 'strict-dynamic'${opts.dev ? " 'unsafe-eval'" : ''}`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
+    `img-src 'self' data: blob:${opts.analytics ? ` ${WEBSITE_ANALYTICS_ORIGINS.join(' ')}` : ''}`,
     "font-src 'self' data:",
-    "connect-src 'self'",
+    `connect-src 'self'${opts.analytics ? ` ${WEBSITE_ANALYTICS_ORIGINS.join(' ')}` : ''}`,
     "media-src 'self' blob: https:",
     `frame-src 'self' ${[...LEARNING_EMBED_ORIGINS, ...(opts.frameSrc ?? []).filter((o) => /^https?:\/\/[A-Za-z0-9.:-]+$/.test(o))].join(' ')}`,
     `frame-ancestors ${opts.frameAncestors}`,
