@@ -15,17 +15,27 @@ type Item = Category['items'][number];
  * one by one; Expand / Collapse; Save Changes and Reset to Default; templates. Locked items (what a workspace cannot
  * work without) stay on. Nothing is saved until Save Changes.
  */
-export function PermissionsEditor({ view, canEdit, embedded = false, opens = {} }: {
+export function PermissionsEditor(props: EditorProps) {
+  // Saving loads the new permissions, which starts the switches afresh. The message is kept out here, or "Permissions
+  // saved" would be gone within half a second.
+  const [notice, setNotice] = useState<Notice>(null);
+  return <Switches key={props.view.updatedAt ?? 'never'} {...props} notice={notice} setNotice={setNotice} />;
+}
+
+type Notice = { tone: 'success' | 'danger' | 'info'; text: string } | null;
+
+interface EditorProps {
   view: WorkspacePermissionsView;
   canEdit: boolean;
   /** Inside the Permission centre (Workspaces): one workspace only, no level or HR Workspace picker. */
   embedded?: boolean;
   /** For each switch, the menu tabs it puts in front of the workspace ("Opens: Leave › Leave Management"). */
   opens?: Record<string, string[]>;
-}) {
+}
+
+function Switches({ view, canEdit, embedded = false, opens = {}, notice, setNotice }: EditorProps & { notice: Notice; setNotice: (n: Notice) => void }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [notice, setNotice] = useState<{ tone: 'success' | 'danger' | 'info'; text: string } | null>(null);
   const initial = useMemo(() => Object.fromEntries(view.categories.flatMap((c) => c.items.map((i) => [i.key, i.on]))), [view]);
   const [on, setOn] = useState<Record<string, boolean>>(initial);
   // The template last saved stays chosen after Save Changes (issue #173: the dropdown looked as if nothing happened).
