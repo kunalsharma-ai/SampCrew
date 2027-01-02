@@ -9,7 +9,6 @@ import { rememberBrowser, sampledgeFailed } from '@/lib/sampledge';
  */
 export async function GET(req: NextRequest) {
   const q = req.nextUrl.searchParams;
-  const origin = req.nextUrl.origin;
   const part = (name: string) => q.get(name) || undefined;
   try {
     const r = await api<{ authorizationUrl: string; binding: string }>('/auth/sampledge/start', { method: 'POST', body: { returnTo: part('return'), loginHint: part('login_hint'), button: part('provider'), invitation: part('invitation') }, auth: false });
@@ -17,6 +16,6 @@ export async function GET(req: NextRequest) {
     return NextResponse.redirect(r.authorizationUrl, { status: 303, headers: { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
   } catch (e) {
     if (!(e instanceof ApiError)) throw e;
-    return sampledgeFailed(origin, e.status === 404 && !part('invitation') ? 'Signing in with a Sampledge account is not available yet. Use your SampCrew password.' : e.status === 404 ? e.message : 'The Sampledge sign-in cannot be reached right now. Use your SampCrew password.');
+    return sampledgeFailed(e.status === 404 && !part('invitation') ? 'Signing in with a Sampledge account is not available yet. Use your SampCrew password.' : e.status === 404 ? e.message : 'The Sampledge sign-in cannot be reached right now. Use your SampCrew password.');
   }
 }

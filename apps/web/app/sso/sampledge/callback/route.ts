@@ -5,6 +5,6 @@ import { finishSampledge, sampledgeFailed } from '@/lib/sampledge';
 export async function GET(req: NextRequest) {
   const q = req.nextUrl.searchParams;
   const [code, state] = [q.get('code'), q.get('state')];
-  if (!code || !state) return sampledgeFailed(req.nextUrl.origin, 'The sign-in with your Sampledge account was not finished. Start again.');
-  return finishSampledge(req.nextUrl.origin, code, state);
+  if (!code || !state) return sampledgeFailed('The sign-in with your Sampledge account was not finished. Start again.');
+  return finishSampledge(code, state);
 }

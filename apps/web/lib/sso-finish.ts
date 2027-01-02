@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { ApiError, api } from '@/lib/api';
+import { goTo } from '@/lib/go-to';
 import { ACCESS_COOKIE, REFRESH_COOKIE, SSO_ERROR_COOKIE, setSession, type TokenPair } from '@/lib/session';
 
 type Result =
@@ -19,27 +20,26 @@ const SETTINGS = '/settings/single-sign-on';
  * their own text on the sign-in page. The API says whether the failed attempt was a test, because a SAML response
  * arrives as a cross-site POST, which carries no session cookie to tell.
  */
-export async function finishSso(origin: string, path: string, body: Record<string, string>) {
+export async function finishSso(path: string, body: Record<string, string>) {
   const jar = await cookies();
   const signedIn = Boolean(jar.get(ACCESS_COOKIE)?.value || jar.get(REFRESH_COOKIE)?.value);
-  const to = (p: string) => NextResponse.redirect(new URL(p, origin), { status: 303 });
   try {
     const r = await api<Result>(path, { method: 'POST', body, auth: false });
-    if (r.status === 'sso_test_passed') return to(`${SETTINGS}?tested=1`);
+    if (r.status === 'sso_test_passed') return goTo(`${SETTINGS}?tested=1`);
     if (r.status === 'mobile_handoff') return NextResponse.redirect(r.redirectTo, { status: 303 });
     await setSession(r);
-    return to('/');
+    return goTo('/');
   } catch (e) {
     if (!(e instanceof ApiError)) throw e;
     const purpose = (e.details as { purpose?: string } | undefined)?.purpose;
-    return ssoFailed(origin, e.message, purpose ? purpose === 'test' : signedIn);
+    return ssoFailed(e.message, purpose ? purpose === 'test' : signedIn);
   }
 }
 
-export async function ssoFailed(origin: string, message: string, toSettings: boolean) {
+export async function ssoFailed(message: string, toSettings: boolean) {
   const jar = await cookies();
   jar.set(SSO_ERROR_COOKIE, message.slice(0, 300), { httpOnly: true, secure: process.env.SESSION_COOKIE_SECURE !== 'false', sameSite: 'lax', path: '/', maxAge: 60 });
-  return NextResponse.redirect(new URL(toSettings ? `${SETTINGS}?failed=1` : '/login?sso_error=1', origin), { status: 303 });
+  return goTo(toSettings ? `${SETTINGS}?failed=1` : '/login?sso_error=1');
 }
 
 export async function isSignedIn() {

@@ -1,4 +1,5 @@
-import { type NextRequest, NextResponse } from 'next/server';
+import type { NextRequest } from 'next/server';
+import { goTo } from '@/lib/go-to';
 import { ACCESS_COOKIE, REFRESH_COOKIE } from '@/lib/session';
 import { SIGNED_OUT_REASONS } from '@/lib/signed-out';
 
@@ -10,7 +11,7 @@ import { SIGNED_OUT_REASONS } from '@/lib/signed-out';
 export function GET(req: NextRequest) {
   const asked = req.nextUrl.searchParams.get('reason') ?? '';
   const reason = asked in SIGNED_OUT_REASONS ? asked : 'blocked';
-  const out = NextResponse.redirect(new URL(reason === 'expired' ? '/login?expired=1' : `/login?reason=${reason}`, req.url));
+  const out = goTo(reason === 'expired' ? '/login?expired=1' : `/login?reason=${reason}`, 307);
   out.cookies.delete(ACCESS_COOKIE);
   out.cookies.delete(REFRESH_COOKIE);
   return out;
