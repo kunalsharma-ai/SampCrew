@@ -63,6 +63,10 @@ the running system; it is **not** an external penetration test, which is still n
 - ~~MongoDB driver, Next.js (and the postcss inside it), nodemailer, sanitize-html, vite, vitest, cross-spawn, ws,
   xmldom and smaller parts~~: updated on 2 January 2027 to versions without known holes that were at least two weeks
   old. Parts brought in by other packages are pinned under `overrides` in `pnpm-workspace.yaml`.
+- ~~Node.js 26 before 26.15.1 (CVE-2026-143945, critical, in JSON.parse), rclone before 1.76.1 and Percona Backup for
+  MongoDB before 2.17.1~~: updated on 2 January 2027. `pnpm audit` does not report these, so check the release notes of
+  the images in `infra/` too. The `redis:7`, `mongo:8.0`, `caddy:2` and `clamav:1.4` images carry no patch version:
+  `docker compose pull` on the server brings their security fixes.
 - **Build tooling advisories** still open on 2 January 2027, all in developer tooling that is not shipped:
   node-forge and zod inside the Expo CLI (node-forge 1.5.0 is younger than two weeks; zod needs a new major version
   that the Expo CLI does not accept), and glob and minimatch inside the NestJS and SWC command line tools (fixed only

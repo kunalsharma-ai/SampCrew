@@ -42,7 +42,7 @@ Not connected yet, and labelled as such in the product: S3-compatible object sto
 
 ## Getting started
 
-Requirements: Node.js 26.13 or later (the current Active LTS; the exact version CI and the Docker images use is in `.nvmrc`), pnpm 10, MongoDB 8.0 as a replica set or MongoDB Atlas (or Docker).
+Requirements: Node.js 26.15.1 or later (the current Active LTS; the exact version CI and the Docker images use is in `.nvmrc`), pnpm 10, MongoDB 8.0 as a replica set or MongoDB Atlas (or Docker).
 
 Node.js 25 and later no longer include Corepack, so install it once with `npm install --global corepack && corepack enable`; it then runs the pnpm version pinned in `package.json`.
 
