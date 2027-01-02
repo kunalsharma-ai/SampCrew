@@ -18,6 +18,16 @@ export async function loginAction(input: { email: string; password: string; code
   return { ok: true as const, data: { step: 'done' as 'done' | 'enrol' } };
 }
 
+/** Opened from the Master Samp Console: trades the one-use code for a normal session of the admin it was made for. */
+export async function fromMasterAction(code: string) {
+  const problem = await sessionCookieProblem();
+  if (problem) return { ok: false as const, code: 'insecure_address', message: problem };
+  const r = await act(() => api<TokenPair>('/platform/auth/from-master', { method: 'POST', body: { code }, auth: false }));
+  if (!r.ok) return r;
+  await setSession(r.data!);
+  return { ok: true as const };
+}
+
 /** First-run setup: creates the first Super admin with the setup code, then signs them in (no authenticator needed). */
 export async function firstAdminAction(input: { setupCode: string; fullName: string; email: string; password: string; remember?: boolean }) {
   const problem = await sessionCookieProblem();

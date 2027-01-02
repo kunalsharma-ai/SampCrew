@@ -34,7 +34,7 @@ export class PlatformFeaturesService {
       for (const c of input.changes) {
         const from = before.get(c.key) ?? 'active';
         if (from === c.state) continue;
-        const fields = { state: c.state, reason: input.reason ?? null, updated_by: (admin?.email as string | undefined) ?? by.adminId };
+        const fields = { state: c.state, reason: input.reason ?? null, updated_by: (admin?.email as string | undefined) ?? by.adminId ?? by.label };
         await tx.collection('platform_feature_states').upsert({ key: c.key }, { key: c.key, ...fields }, { $set: fields });
         diff.push({ key: c.key, from, to: c.state });
       }

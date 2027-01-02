@@ -23,6 +23,8 @@ export function configureApp(app: INestApplication) {
     /json/i.test(req.headers['content-type'] ?? '') ? readJsonUpTo(8 * 1024 * 1024)(req, res, next) : next());
   // Incoming webhooks and SampConnect actions are checked against their exact bytes.
   app.use('/api/v1/hub-in', readRawJson);
+  // The Master Samp Console signs the exact bytes of what it sends.
+  app.use('/api/v1/master/v1', readRawJson);
   app.use(helmet());
   app.enableCors({ origin: config.corsOrigins, credentials: false, allowedHeaders: ['authorization', 'content-type', 'idempotency-key', 'x-request-id', 'x-crew-client'] });
   const httpAdapter = app.getHttpAdapter().getInstance() as { set: (k: string, v: unknown) => void; get: (path: string, h: (req: unknown, res: { json: (b: unknown) => void }) => void) => void };

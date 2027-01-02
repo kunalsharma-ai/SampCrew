@@ -67,6 +67,19 @@ export class PlatformAuthService {
     });
   }
 
+  /**
+   * A normal session for an admin who was opened from the Master Samp Console (modules/master/launch.service.ts). They
+   * signed in there, in two steps, so nothing more is asked. The session has this admin's own role and ends like any other.
+   */
+  async openFromMaster(tx: Tx, adminId: string, openedBy: string) {
+    const admin = await tx.collection<AdminRow>('platform_admins').findOne({ id: adminId, status: 'active' });
+    if (!admin) return null;
+    await tx.collection('platform_admins').updateOne({ id: admin.id }, { $set: { last_login_at: new Date() } });
+    const pair = await this.issue(tx, admin, true, { remember: false, openedBy });
+    await this.audit.record(tx, { tenantId: null, action: 'platform.login', resourceType: 'platform_admin', resourceId: admin.id, metadata: { mfa: true, openedFrom: 'Master Console', openedBy } });
+    return pair;
+  }
+
   private async failed(id: string) {
     await this.db.platform(async (tx) => {
       // How many tries and how long a lockout lasts are Console > Settings > Security choices.
@@ -87,14 +100,14 @@ export class PlatformAuthService {
   }
 
   /** A Console session lasts one day from sign-in (Kunal, 30 November 2026); refreshing never moves the end. */
-  private async issue(tx: Tx, admin: Pick<AdminRow, 'id' | 'role'>, _mfa: boolean, opts: { remember?: boolean; until?: Date } = {}) {
+  private async issue(tx: Tx, admin: Pick<AdminRow, 'id' | 'role'>, _mfa: boolean, opts: { remember?: boolean; until?: Date; openedBy?: string | null } = {}) {
     const refreshToken = randomToken(32);
     const ctx = requestContext.get();
     const mfa = true;
     const remember = opts.remember !== false;
     const until = opts.until ?? new Date(Date.now() + SESSION_HOURS * 3_600_000);
     const s = await tx.collection<{ id: string }>('platform_sessions').insert({
-      admin_id: admin.id, refresh_token_hash: sha256(refreshToken), mfa_verified: mfa, remember,
+      admin_id: admin.id, refresh_token_hash: sha256(refreshToken), mfa_verified: mfa, remember, opened_by: opts.openedBy ?? null,
       ip: ctx?.ip ?? null, user_agent: ctx?.userAgent?.slice(0, 400) ?? null, expires_at: until,
     });
     const accessToken = await this.tokens.signPlatform({ sub: admin.id, role: admin.role, sid: s.id, mfa });
@@ -103,14 +116,14 @@ export class PlatformAuthService {
 
   async refresh(refreshToken: string) {
     return this.db.platform(async (tx) => {
-      const sessions = tx.collection<{ id: string; admin_id: string; mfa_verified: boolean; revoked_at: Date | null; expires_at: Date; remember?: boolean; rotated_at?: Date | null }>('platform_sessions');
+      const sessions = tx.collection<{ id: string; admin_id: string; mfa_verified: boolean; revoked_at: Date | null; expires_at: Date; remember?: boolean; rotated_at?: Date | null; opened_by?: string | null }>('platform_sessions');
       const s = await sessions.findOne({ refresh_token_hash: sha256(refreshToken) });
       if (!s || s.revoked_at || s.expires_at <= new Date()) throw Errors.unauthorized();
       const a = await tx.collection<AdminRow>('platform_admins').findOne({ id: s.admin_id });
       if (!a || a.status !== 'active') throw Errors.unauthorized();
       // Revoking only an unrevoked session makes a second use of the same token lose the race.
       if (!(await sessions.update({ id: s.id, revoked_at: null }, { $set: { revoked_at: new Date() } }, { limit: 1 }))) throw Errors.unauthorized();
-      return this.issue(tx, { id: s.admin_id, role: a.role }, true, { remember: s.remember, until: s.expires_at });
+      return this.issue(tx, { id: s.admin_id, role: a.role }, true, { remember: s.remember, until: s.expires_at, openedBy: s.opened_by });
     });
   }
 
@@ -122,8 +135,9 @@ export class PlatformAuthService {
   async me() {
     const a = requestContext.platformActor();
     const r = await this.db.platform((tx) => tx.collection<AdminRow>('platform_admins').findOne({ id: a.adminId }));
+    const session = await this.db.platform((tx) => tx.collection<{ opened_by: string | null }>('platform_sessions').findOne({ id: a.sessionId }, { projection: { opened_by: 1 } }));
     const roleName = r ? (await this.db.platform((tx) => tx.collection<{ name: string }>('platform_roles').findOne({ key: r.role })))?.name ?? r.role : null;
-    const row = r ? { id: r.id, email: r.email, fullName: r.full_name, role: r.role, roleName, permissions: [...a.permissions], mfaEnabled: r.two_step_login === true, twoStepLogin: r.two_step_login === true, mustChangePassword: r.must_change_password === true } : undefined;
+    const row = r ? { id: r.id, email: r.email, fullName: r.full_name, role: r.role, roleName, permissions: [...a.permissions], mfaEnabled: r.two_step_login === true, twoStepLogin: r.two_step_login === true, mustChangePassword: r.must_change_password === true && !session?.opened_by } : undefined;
     return { ...row, session: { mfa: a.mfa, id: a.sessionId } };
   }
 

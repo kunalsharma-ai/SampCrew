@@ -3900,6 +3900,8 @@ export const TABLES: Record<string, TableSpec> = {
     columns: {
       attachments: {"default": {"json": []}, "required": true, "type": "json"},
       attempts: {"default": 0, "required": true, "type": "int"},
+      // The one invitation to the admin of a new workspace (also shown in the Master Samp Console).
+      client_invitation: {"type": "bool"},
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       // Rich-text version (already made safe by the sender); the text body is always sent too.
       html_body: {"type": "string"},
@@ -8466,6 +8468,8 @@ export const TABLES: Record<string, TableSpec> = {
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
       ip: {"type": "string"},
       mfa_verified: {"default": false, "required": true, "type": "bool"},
+      // Opened from the Master Samp Console by this person, who signed in there (2 January 2027).
+      opened_by: {"type": "string"},
       refresh_token_hash: {"required": true, "type": "string"},
       // "Remember me" (30 November 2026): keep the cookies for the day even when the browser closes.
       remember: {"default": true, "required": true, "type": "bool"},
@@ -9785,6 +9789,9 @@ export const TABLES: Record<string, TableSpec> = {
       // During a trial of another plan: what to go back to if it is not bought.
       trial_return: {"type": "json"},
       trial_used_at: {"type": "timestamp"},
+      // What a trial started by the Master Samp Console includes, as it was agreed that day: { planId, features, limits }.
+      // It counts only while the trial of that plan runs. Added 2 January 2027.
+      trial_contents: {"type": "json"},
       seats: {"required": true, "type": "int"},
       status: {"enum": ["trialing", "active", "past_due", "cancelled", "suspended"], "required": true, "type": "string"},
       tenant_id: {"required": true, "type": "uuid"},
@@ -11179,6 +11186,51 @@ export const TABLES: Record<string, TableSpec> = {
       {"cols": [{"col": "created_at", "desc": true}], "name": "website_enquiries_created"},
       {"cols": [{"col": "status"}, {"col": "created_at", "desc": true}], "name": "website_enquiries_status"},
       {"cols": [{"col": "email"}, {"col": "created_at", "desc": true}], "name": "website_enquiries_email"},
+    ],
+    checks: [],
+  },
+  master_command_results: {
+    // What each change from the Master Samp Console did, by the command's id. Written in the transaction that makes the
+    // change, so a command that is sent again is answered from here and never made twice. Added 2 January 2027.
+    access: "platform", grants: [],
+    columns: {
+      command_id: {"required": true, "type": "string"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      // One run of the command, so that the later parts of the same run know their own entry.
+      nonce: {"required": true, "type": "string"},
+      result: {"type": "json"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "master_command_results_pkey", "primary": true},
+      {"cols": [{"col": "command_id"}], "name": "master_command_results_command_id"},
+    ],
+    fks: [],
+    indexes: [
+      {"cols": [{"col": "created_at"}], "name": "master_command_results_created"},
+    ],
+    checks: [],
+  },
+  master_launch_codes: {
+    // One-use codes that open the Console signed in, from the Master Samp Console. Only a hash is kept. Added 2 January 2027.
+    access: "platform", grants: [],
+    columns: {
+      admin_id: {"required": true, "type": "uuid"},
+      code_hash: {"required": true, "type": "string"},
+      expires_at: {"required": true, "type": "timestamp"},
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      // The name of the Master admin who opened it, for the audit log.
+      opened_by: {"required": true, "type": "string"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "master_launch_codes_pkey", "primary": true},
+      {"cols": [{"col": "code_hash"}], "name": "master_launch_codes_code_hash"},
+    ],
+    fks: [
+      {"cols": ["admin_id"], "onDelete": "cascade", "ref": "platform_admins", "refCols": ["id"]},
+    ],
+    indexes: [
+      {"cols": [{"col": "expires_at"}], "name": "master_launch_codes_expires"},
     ],
     checks: [],
   },

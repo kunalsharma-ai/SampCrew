@@ -162,7 +162,7 @@ export class FeatureFlowService {
     return this.db.platform(async (tx) => {
       const by = requestContext.platformActor();
       const admin = await tx.collection('platform_admins').findOne({ id: by.adminId }, { projection: { email: 1 } });
-      const who = (admin?.email as string | undefined) ?? by.adminId;
+      const who = (admin?.email as string | undefined) ?? by.adminId ?? by.label;
       const before = await tx.collection('platform_feature_labels').findOne({ key: input.key });
       const fields: Doc = { updated_by: who };
       if (input.name !== undefined) fields.name = input.name;

@@ -44,7 +44,7 @@ export interface ResolvedIntegration {
 }
 
 /** Email settings ready for nodemailer, as saved in the Console. */
-export interface EmailRuntime { transport: SMTPTransport.Options; from: string; hash: string }
+export interface EmailRuntime { transport: SMTPTransport.Options; from: string; replyTo?: string; hash: string }
 
 export interface TestResult { ok: boolean; detail: string; recorded: boolean }
 
@@ -171,7 +171,7 @@ export class PlatformIntegrationsService implements OnApplicationBootstrap {
   async email(): Promise<EmailRuntime | null> {
     const r = await this.resolve('email');
     if (!r.enabled) return null;
-    return { transport: smtpOptions(r.settings, r.secrets), from: r.settings.from as string, hash: r.hash };
+    return { transport: smtpOptions(r.settings, r.secrets), from: r.settings.from as string, replyTo: (r.settings.replyTo as string) || undefined, hash: r.hash };
   }
 
   async push(): Promise<{ enabled: boolean; accessToken: string | null }> {
@@ -278,6 +278,7 @@ export class PlatformIntegrationsService implements OnApplicationBootstrap {
   private async write(key: PlatformIntegrationKey, enabled: boolean, settings: Values, secrets: Secrets, opts: { label?: string; importedFrom?: string[]; onlyIfMissing?: boolean }): Promise<boolean> {
     const actor = requestContext.get()?.actor;
     const adminId = actor?.kind === 'platform_admin' ? actor.adminId : null;
+    opts = { ...opts, label: opts.label ?? actor?.label };
     if (!adminId && !opts.label) throw new Error('A setting saved outside the Console needs a label saying who saved it');
     const hash = hashOf(settings, secrets);
     const hints = Object.fromEntries(Object.entries(secrets).map(([k, v]) => [k, hint(v)]));
@@ -446,6 +447,11 @@ export class PlatformIntegrationsService implements OnApplicationBootstrap {
     // A secret field left out altogether keeps the one in effect, like an empty one.
     for (const k of PLATFORM_INTEGRATION_SECRETS[key]) if (!(k in input) && current.secrets[k]) secrets[k] = current.secrets[k]!;
     if (key === 'email' && !settings.username) delete settings.username;
+    if (key === 'email') {
+      // The Console's own form does not ask for it, so saving there keeps what the Master Console set.
+      settings.replyTo ??= current.settings.replyTo;
+      if (!settings.replyTo) delete settings.replyTo;
+    }
     if ((key === 'ai' || key === 'razorpay' || key === 'stripe' || key === 'company_data') && !settings.baseUrl) delete settings.baseUrl;
     if (key === 'stripe' && !settings.publishableKey) delete settings.publishableKey;
     if (key === 'backups') {

@@ -5,12 +5,11 @@ import { requestContext } from '../../platform/context/request-context';
 import { MongoService as DatabaseService } from '../../platform/database/mongo.service';
 import { Errors } from '../../platform/http/errors';
 import { createVerifier, MasterAuthError } from './signing';
-import { CONNECTION_SCOPE, LISTS, SCOPES, STATS_SCOPE } from './manifest';
+import { COMMANDS } from './commands';
+import { LISTS } from './lists';
+import { CONNECTION_SCOPE, EMAIL_READ, EMAIL_WRITE, LAUNCH_SCOPE, SCOPES, STATS_SCOPE, TRIAL_READ, TRIAL_START, TRIAL_WRITE } from './manifest';
 
 export const MASTER_APP_KEY = 'sampcrew';
-/** Not a Console admin: no row in platform_admins has this id, so nothing can be assigned to it or signed in with it. */
-const MASTER_ACTOR_ID = '00000000-0000-0000-0000-000000000000';
-
 /**
  * MASTER_CONSOLE_KEYS: "<key id>=<public key>", comma-separated (two while a key is being replaced). The public key is
  * the line between BEGIN and END of the key the Master Console shows. Nothing set means the API is off.
@@ -25,6 +24,21 @@ export function masterKeys(setting: string | undefined): Record<string, string> 
     out[id] = pem;
   }
   return out;
+}
+
+/** The one scope a route needs. For a change it is the scope of the command in the body. */
+function scopeOf(method: string, [route = '', ...rest]: string[], body: unknown): string | undefined {
+  const path = [route, ...rest].join('/');
+  if (method === 'POST') {
+    if (path === 'commands') return COMMANDS.find((c) => c.type === (body as { type?: unknown } | undefined)?.type)?.scope;
+    return ({ email: EMAIL_WRITE, 'email/test': EMAIL_WRITE, launch: LAUNCH_SCOPE, trial: TRIAL_WRITE, 'trial/start': TRIAL_START } as Record<string, string>)[path];
+  }
+  if (path === 'manifest' || path === 'health') return CONNECTION_SCOPE;
+  if (path === 'stats') return STATS_SCOPE;
+  if (path === 'email') return EMAIL_READ;
+  if (path === 'trial') return TRIAL_READ;
+  const list = LISTS.find((l) => l.resource === route);
+  return rest.length === 0 || (rest.length === 1 && list?.details) ? list?.scope : undefined;
 }
 
 /**
@@ -49,16 +63,16 @@ export class MasterGuard implements CanActivate {
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
     if (!this.verify) throw Errors.notFound('Route');
-    const req = ctx.switchToHttp().getRequest<Request>();
-    const claims = await this.verify({ authorization: req.headers.authorization, method: req.method, path: req.originalUrl, body: '' }).catch((e: unknown) => {
+    const req = ctx.switchToHttp().getRequest<Request & { rawBody?: Buffer }>();
+    const claims = await this.verify({ authorization: req.headers.authorization, method: req.method, path: req.originalUrl, body: req.rawBody?.length ? req.rawBody : '' }).catch((e: unknown) => {
       throw e instanceof MasterAuthError ? Errors.unauthorized(e.message) : e;
     });
-    const route = req.path.split('/').pop()!;
-    const needed = route === 'manifest' || route === 'health' ? CONNECTION_SCOPE : route === 'stats' ? STATS_SCOPE : LISTS.find((l) => l.resource === route)?.scope;
+    const needed = scopeOf(req.method, req.path.replace(/\/$/, '').split('/master/v1/')[1]?.split('/') ?? [], req.body);
     if (!needed) throw Errors.notFound('Route');
     if (claims.scope !== needed) throw Errors.forbidden('The request was signed for another scope');
     requestContext.setActor({
-      kind: 'platform_admin', adminId: MASTER_ACTOR_ID, role: 'master_console', permissions: SCOPES.find((s) => s.key === needed)?.permissions ?? [],
+      // No Console admin did this, so there is no id to store; the label says who it was.
+      kind: 'platform_admin', adminId: null as unknown as string, role: 'master_console', permissions: SCOPES.find((s) => s.key === needed)?.permissions ?? [],
       sessionId: `master:${claims.jti}`, mfa: true, label: `Master Console: ${claims.name}`,
     });
     return true;

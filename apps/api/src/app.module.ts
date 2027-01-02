@@ -153,7 +153,13 @@ import {
   OrganizationController,
 } from './modules/organization/organization.controller';
 import { OrganizationService } from './modules/organization/organization.service';
+import { ConsoleRoutes } from './modules/master/console-routes';
+import { MasterLaunchController } from './modules/master/launch.controller';
+import { MasterLaunchService } from './modules/master/launch.service';
+import { MasterConsoleService } from './modules/master/master-console.service';
 import { MasterController } from './modules/master/master.controller';
+import { MasterEmailService } from './modules/master/master-email.service';
+import { MasterTrialService } from './modules/master/master-trial.service';
 import { MasterService } from './modules/master/master.service';
 import { ConsoleController } from './modules/console/console.controller';
 import { CommandCenterService } from './modules/console/command-center.service';
@@ -447,6 +453,7 @@ export const CONTROLLERS = [
   PlatformIntegrationsController,
   PlatformBillingController,
   ConsoleController,
+  MasterLaunchController,
   MasterController,
 ];
 
@@ -506,6 +513,10 @@ export const CONTROLLERS = [
     RequestMetricsService,
     SystemStatusService,
     ViewAsService,
+    ConsoleRoutes,
+    MasterLaunchService,
+    MasterConsoleService,
+    MasterEmailService, MasterTrialService,
     MasterService,
     PlatformIntegrationsService,
     HubAccessService,
