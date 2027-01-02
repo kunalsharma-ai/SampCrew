@@ -48,16 +48,39 @@ Console as that account, with its own role. The code in the address works once, 
 no server logs it. Nothing opens for a disabled account. Signing in at the Console directly works as before.
 `CONSOLE_PUBLIC_URL` must be the Console's real address.
 
+## Plans, features and prices
+
+The Master Console changes the same plans as Console > Plans, through the same services (`GET` and `POST
+/master/v1/plan-catalogue`). There is one price: on the website, at sign-up and on the invoice.
+
+- **Prices** are for each user. SampCrew keeps the yearly price as an amount a month, so a yearly price must be twelve times
+  an amount with two decimals. Every currency needs both periods. A new price is for new clients and plan changes; a client
+  that pays already keeps its price until the renewal.
+- **Modules and limits** change at once for every client on the plan, and a module that is switched off is refused, not only
+  hidden. Planned modules, and modules switched off for everyone in Feature management, are not offered.
+- **A text in place of prices**, or no price, makes the plan "Price on request". The prices are kept.
+- **Switched off**: nobody can choose the plan, and its clients keep working. The plan that new workspaces start on, and the
+  last public plan, cannot be switched off. Plans are never deleted here.
+
+**SampCrew's own website** reads `GET /api/v1/public/plans` and keeps it for half a minute: the pricing page, the plan marks
+on the feature pages, and the trial named at sign-up. Nothing about plans is typed into a page. If the plans cannot be read,
+the page says so and offers contact.
+
+## One Sampledge account
+
+How clients sign in with one account for all applications: [sampledge-account.md](sampledge-account.md).
+
 ## Free trials from the website
 
 The Master Console starts a trial for a visitor who confirmed their email address. It is created by the same code as a
 client added in the Console, and the visitor gets the invitation. Days, plan, modules and limits are set in the Master
 Console and hold for trials started after that (`subscriptions.trial_contents`). Once the client pays, only the plan
 counts. SampCrew's own sign-up and the trials of its plans are unchanged. No trial starts while email is not set up or the
-invitation is switched off.
+invitation is switched off. When the visitor signed in with a Sampledge account, the workspace is connected to it at once and the
+email leads to the sign-in, without a second password.
 
 ## In the code
 
 `apps/api/src/modules/master`, and `apps/console/app/from-master`. Tests: `master-console.spec.ts`,
-`master-commands.spec.ts` and `master-setup.spec.ts` in `apps/api/test`. New tables: `master_request_ids` (used requests,
+`master-commands.spec.ts`, `master-setup.spec.ts` and `plan-catalogue.spec.ts` in `apps/api/test`. New tables: `master_request_ids` (used requests,
 about a minute), `master_command_results` (results of changes) and `master_launch_codes` (codes, about a minute).

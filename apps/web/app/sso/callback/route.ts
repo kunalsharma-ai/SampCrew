@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
   const code = url.searchParams.get('code');
   const state = url.searchParams.get('state');
   const providerError = url.searchParams.get('error');
-  if (providerError) return ssoFailed(url.origin, `The identity provider did not sign you in (${providerError.replace(/[^\w.-]/g, '').slice(0, 60)}).`, await isSignedIn());
-  if (!code || !state) return ssoFailed(url.origin, 'The identity provider did not send a sign-in code back. Start again.', await isSignedIn());
-  return finishSso(url.origin, '/auth/sso/callback', { code, state });
+  if (providerError) return ssoFailed(`The identity provider did not sign you in (${providerError.replace(/[^\w.-]/g, '').slice(0, 60)}).`, await isSignedIn());
+  if (!code || !state) return ssoFailed('The identity provider did not send a sign-in code back. Start again.', await isSignedIn());
+  return finishSso('/auth/sso/callback', { code, state });
 }

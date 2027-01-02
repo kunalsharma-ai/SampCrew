@@ -1,6 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import QRCode from 'qrcode';
+import { rememberBrowser } from '@/lib/sampledge';
 import { act, api } from '@/lib/api';
 import { setSession, type TokenPair } from '@/lib/session';
 
@@ -35,6 +36,20 @@ export async function mfaStepUpAction(code: string) {
 
 export async function changePasswordAction(currentPassword: string, newPassword: string) {
   return act(() => api('/me/password', { method: 'POST', body: { currentPassword, newPassword } }), 'Password changed. Other sessions were signed out.');
+}
+
+/** Gives the address of the Sampledge sign-in; the account that signs in there is connected to this one. */
+export async function connectSampledgeAccountAction(password: string) {
+  const r = await act(() => api<{ authorizationUrl: string; binding: string }>('/me/sampledge/connect', { method: 'POST', body: password ? { password } : {} }));
+  if (!r.ok) return r;
+  await rememberBrowser(r.data!.binding);
+  return { ok: true as const, url: r.data!.authorizationUrl };
+}
+
+export async function disconnectSampledgeAccountAction(password: string) {
+  const r = await act(() => api('/me/sampledge/disconnect', { method: 'POST', body: { password } }));
+  revalidatePath('/settings/security');
+  return r;
 }
 
 export async function revokeSessionAction(id: string) {

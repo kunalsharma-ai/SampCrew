@@ -5,6 +5,7 @@ import type { z } from 'zod';
 import { PlatformRealm, Public } from '../../platform/authz/decorators';
 import { UuidPipe, ZodPipe } from '../../platform/http/zod';
 import { Doc } from '../../platform/openapi/openapi';
+import { PlanCatalogueService } from '../platform-admin/plan-catalogue.service';
 import { WebsiteService } from './website.service';
 
 /**
@@ -29,6 +30,20 @@ export class PublicWebsiteController {
   @Doc({ summary: 'Send a contact form message from the website (stored for the SampCrew team)', body: websiteEnquiryInput })
   enquire(@Body(new ZodPipe(websiteEnquiryInput)) body: WebsiteEnquiryInput) {
     return this.website.submitEnquiry(body);
+  }
+}
+
+/** SampCrew's plans and prices for its own website, always as they are now. No sign-in; rate limited. */
+@Controller('public/plans')
+@Public()
+export class PublicPlansController {
+  constructor(private readonly catalogue: PlanCatalogueService) {}
+
+  @Get()
+  @Throttle({ default: { limit: 240, ttl: 60_000 } })
+  @Doc({ summary: 'The public plans with prices, features and limits, and the free trial of the sign-up' })
+  plans() {
+    return this.catalogue.forWebsite();
   }
 }
 

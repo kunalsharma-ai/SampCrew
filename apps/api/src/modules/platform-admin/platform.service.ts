@@ -33,6 +33,8 @@ export async function clientInvitationOn(tx: PlatformTx): Promise<boolean> {
 /** A free trial asked for on a website: checks and records that belong in the transaction that creates the client. */
 export interface TrialStart {
   source: string;
+  /** Set by `before` when the person came with a Sampledge account: they open this address instead of choosing a password. */
+  owner: { url: string; connect(tx: PlatformTx, userId: string): Promise<void> } | null;
   before(tx: PlatformTx): Promise<void>;
   after(tx: PlatformTx, made: { tenantId: string; companyId: string }): Promise<void>;
 }
@@ -234,6 +236,12 @@ export class PlatformService {
           // The password itself is never emailed: SAMPLEDGE hands it over.
           await this.notifications.queueEmail(tx, t.tenantId, input.ownerEmail, `${input.companyName} is ready on SampCrew`,
             `SAMPLEDGE set up the ${input.companyName} workspace on SampCrew with you as its owner.\n\nSign in at ${web}/login with this email and the temporary password SAMPLEDGE gave you. You will choose your own password the first time you sign in.`, 'workspace_ready', footer, invitation);
+        } else if (extra.trial?.owner) {
+          await extra.trial.owner.connect(tx, t.ownerUserId);
+          await tx.collection('memberships').updateOne({ id: t.ownerMembershipId }, { $set: { status: 'active', joined_at: new Date() } });
+          await this.outbox.publish(tx, t.tenantId, 'membership.activated', { membershipId: t.ownerMembershipId, userId: t.ownerUserId });
+          await this.notifications.queueEmail(tx, t.tenantId, input.ownerEmail, `${input.companyName} is ready on SampCrew`,
+            `Your ${input.trialDays}-day free trial of SampCrew is ready, with the workspace ${input.companyName} and you as its owner.\n\nOpen it with your Sampledge account, without another password: ${extra.trial.owner.url}`, 'workspace_ready', footer, invitation);
         } else {
           await tx.collection('invitations').insert({
             tenant_id: t.tenantId, membership_id: t.ownerMembershipId, email: input.ownerEmail, token_hash: sha256(token), expires_at: new Date(Date.now() + inviteDays * DAY),
@@ -334,15 +342,16 @@ export class PlatformService {
     });
   }
 
-  async setPrice(planKey: string, input: { currency: string; monthly: string; annualPerMonth: string }) {
-    return this.db.platform(async (tx) => {
+  async setPrice(planKey: string, input: { currency: string; monthly: string; annualPerMonth: string }, within?: PlatformTx) {
+    const change = async (tx: PlatformTx) => {
       const plan = await tx.collection<{ id: string }>('plans').findOne({ key: planKey });
       if (!plan) throw Errors.notFound('Plan');
       const price = { monthly_per_seat: input.monthly, annual_per_seat_month: input.annualPerMonth };
       await tx.collection('plan_prices').upsert({ plan_id: plan.id, currency: input.currency }, { plan_id: plan.id, currency: input.currency, ...price }, { $set: price });
       await this.audit.record(tx, { tenantId: null, action: 'platform.plan_price_changed', resourceType: 'plan', resourceId: planKey, changes: input });
       return { ok: true, note: 'New prices apply to new subscriptions and plan changes. Existing subscriptions keep their price until renewal.' };
-    });
+    };
+    return within ? change(within) : this.db.platform(change);
   }
 
   async health() {

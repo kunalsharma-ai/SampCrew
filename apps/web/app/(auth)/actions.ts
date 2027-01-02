@@ -1,6 +1,7 @@
 'use server';
 import { redirect } from 'next/navigation';
 import { act, api, type ActionResult } from '@/lib/api';
+import { browserBinding } from '@/lib/sampledge';
 import { sessionCookieProblem, setSession, type TokenPair } from '@/lib/session';
 
 type LoginStep = ({ status: 'ok' } & TokenPair) | { status: 'mfa_required'; mfaToken: string } | { status: 'select_tenant'; tenants: { id: string; name: string; slug: string }[]; selectToken: string } | { status: 'password_change_required'; changeToken: string };
@@ -39,6 +40,13 @@ export async function initialPasswordAction(input: { changeToken: string; newPas
 
 export async function selectTenantAction(input: { selectToken: string; tenantId: string }) {
   const r = await act(() => api<LoginStep>('/auth/select-tenant', { method: 'POST', body: input, auth: false }));
+  return r.ok ? finish(r.data!) : r;
+}
+
+/** Once: the SampCrew password proves that the account with this email is theirs. Then it is connected and sign-in goes on. */
+export async function connectSampledgeAction(input: { linkToken: string; password: string }) {
+  const binding = await browserBinding();
+  const r = await act(() => api<LoginStep>('/auth/sampledge/password', { method: 'POST', body: { ...input, binding }, auth: false }));
   return r.ok ? finish(r.data!) : r;
 }
 

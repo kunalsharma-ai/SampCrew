@@ -65,8 +65,13 @@ export class PlansService {
     });
   }
 
-  async create(input: PlanCreate) {
-    return this.db.platform(async (tx) => {
+  /** In the given transaction, or in one of its own. */
+  private within<T>(tx: Tx | undefined, fn: (tx: Tx) => Promise<T>): Promise<T> {
+    return tx ? fn(tx) : this.db.platform(fn);
+  }
+
+  async create(input: PlanCreate, within?: Tx) {
+    return this.within(within, async (tx) => {
       if (await tx.collection('plans').exists({ key: input.key })) throw Errors.conflict('plan_key_taken', `A plan with the key "${input.key}" already exists`);
       const source = input.copyFrom ? await this.plan(tx, input.copyFrom) : undefined;
       const last = await tx.collection<{ sort_order: number }>('plans').findOne({}, { sort: { sort_order: -1 } });
@@ -94,8 +99,8 @@ export class PlansService {
     });
   }
 
-  async update(key: string, input: PlanUpdate) {
-    return this.db.platform(async (tx) => {
+  async update(key: string, input: PlanUpdate, within?: Tx) {
+    return this.within(within, async (tx) => {
       const plan = await this.plan(tx, key);
       const cols: Record<keyof PlanUpdate, string> = { name: 'name', tagline: 'tagline', minimumSeats: 'minimum_seats', quoteOnly: 'quote_only', isPublic: 'is_public', sortOrder: 'sort_order' };
       const set: Record<string, unknown> = {};
@@ -114,8 +119,8 @@ export class PlansService {
    * Replaces the modules a plan includes and sets its limits. The foundation (Core HR) is always included.
    * Takes effect on the next request of every workspace on the plan.
    */
-  async setEntitlements(key: string, input: PlanEntitlementsUpdate) {
-    const result = await this.db.platform(async (tx) => {
+  async setEntitlements(key: string, input: PlanEntitlementsUpdate, within?: Tx) {
+    const result = await this.within(within, async (tx) => {
       const plan = await this.plan(tx, key);
       const unknown = input.features.filter((f) => !BOOLEAN_KEYS.has(f));
       if (unknown.length) throw Errors.badRequest('unknown_feature', `Unknown module: ${unknown.join(', ')}`);
@@ -166,12 +171,17 @@ export class PlansService {
       return { ok: true, added, removed, workspaces: affected, tenantIds: tenantsOn, overLimit };
     });
     // Every HR Workspace in those companies is checked against what the plan now gives.
-    for (const t of result.tenantIds) await this.access.recalculate(t);
+    if (!within) await this.recalculate(result.tenantIds);
     return { ok: result.ok, added: result.added, removed: result.removed, workspaces: result.workspaces, overLimit: result.overLimit };
   }
 
-  async setArchived(key: string, archived: boolean) {
-    return this.db.platform(async (tx) => {
+  /** After a transaction that changed what a plan includes was saved. */
+  async recalculate(tenantIds: string[]) {
+    for (const t of tenantIds) await this.access.recalculate(t);
+  }
+
+  async setArchived(key: string, archived: boolean, within?: Tx) {
+    return this.within(within, async (tx) => {
       const plan = await this.plan(tx, key);
       if (!archived && plan.retired_at) throw Errors.conflict('plan_retired', 'This plan is retired. Undo the retirement first.');
       await tx.collection('plans').updateOne({ id: plan.id }, { $set: { archived_at: archived ? new Date() : null } });
@@ -196,8 +206,8 @@ export class PlansService {
    * already on it keep it (and its price) until they move. The plan is archived too. Undo is possible, but only by a
    * role that manages plans, and it is audited.
    */
-  async setRetired(key: string, retired: boolean, reason?: string) {
-    return this.db.platform(async (tx) => {
+  async setRetired(key: string, retired: boolean, reason?: string, within?: Tx) {
+    return this.within(within, async (tx) => {
       const plan = await this.plan(tx, key);
       if (retired && ['starter', 'professional', 'business', 'enterprise'].includes(key) && !(await tx.collection('plans').exists({ key: { $ne: key }, archived_at: null, retired_at: null, is_public: true }))) {
         throw Errors.badRequest('last_plan', 'Keep at least one public plan open for new companies');

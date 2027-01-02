@@ -24,6 +24,8 @@ const schema = z.object({
    * the Console host from CREW_CONSOLE_ADDRESS is used over https, else http://localhost:3001.
    */
   CONSOLE_PUBLIC_URL: optional(z.string().url()),
+  /** The registration form of the Sampledge website, for people without access to SampCrew. */
+  SAMPLEDGE_REGISTER_URL: z.string().url().default('https://www.sampledge.com/register?product=sampcrew'),
   CREW_CONSOLE_ADDRESS: optional(z.string().max(253)),
   /** Set to true to stop background loops (outbox, email, daily HR jobs), e.g. in tests. */
   CREW_DISABLE_DISPATCHER: z.enum(['true', 'false']).default('false'),

@@ -189,7 +189,7 @@ describe('Phase 12 production readiness', () => {
     // reviewed and added here on purpose. Each one does its own check: a signed link, a one-time token, a device key,
     // a kiosk token, or it is a sign-in step, a health probe or a public careers or proposal page.
     const REVIEWED_PUBLIC = [
-      'GET /auth/invitations/:token', 'GET /auth/sso/saml/metadata', 'GET /files/:id', 'GET /files/comm/:id', 'GET /files/receipts/:id', 'GET /files/resumes/:id',
+      'GET /auth/invitations/:token', 'GET /auth/sampledge', 'GET /auth/sso/saml/metadata', 'GET /files/:id', 'GET /files/comm/:id', 'GET /files/receipts/:id', 'GET /files/resumes/:id',
       'GET /geo/countries', 'GET /geo/countries/:country/states', 'GET /geo/countries/:country/states/:state/cities', 'GET /geo/search',
       'GET /health/live', 'GET /health/ready', 'GET /iclock/cdata', 'GET /iclock/getrequest', 'GET /kiosk/qr',
       'GET /public/careers/:site', 'GET /public/careers/:site/jobs/:job', 'GET /public/proposals/:token', 'GET /public/proposals/:token/proposal.pdf', 'GET /public/sam-connect/origin', 'GET /public/sampconnect-frame', 'GET /public/website',
@@ -198,6 +198,10 @@ describe('Phase 12 production readiness', () => {
       // Notices for "Everyone" (System status on the public page) and pictures in help articles (images only, unguessable ids).
       'GET /public/help/notices', 'GET /public/help/media/:id',
       'POST /auth/initial-password', 'POST /auth/invitations/accept', 'POST /auth/login', 'POST /auth/password-reset/request', 'POST /auth/password-reset/check', 'POST /auth/password-reset/complete', 'POST /auth/mfa/verify', 'POST /auth/refresh', 'POST /auth/select-tenant', 'POST /auth/signup',
+      // One Sampledge account for every application: a state and a browser secret, used once; logout only with the identity server's signature.
+      'POST /auth/sampledge/start', 'POST /auth/sampledge/callback', 'POST /auth/sampledge/password', 'POST /auth/sampledge/backchannel-logout', 'POST /auth/select-tenant/options',
+      // Public plans and prices, as shown on the website.
+      'GET /public/plans',
       'POST /auth/sso/callback', 'POST /auth/sso/exchange', 'POST /auth/sso/saml/callback', 'POST /auth/sso/start',
       'POST /device-api/heartbeat', 'POST /device-api/punches', 'POST /iclock/cdata', 'POST /iclock/devicecmd', 'POST /platform/auth/login', 'POST /platform/auth/refresh', 'POST /platform/auth/password-reset/request', 'POST /platform/auth/password-reset/check', 'POST /platform/auth/password-reset/complete', 'GET /platform/setup', 'POST /platform/setup/first-admin',
       'POST /public/careers/:site/jobs/:job/apply', 'POST /public/proposals/:token/accept', 'POST /public/proposals/:token/decline', 'POST /public/website/enquiries',
@@ -219,6 +223,7 @@ describe('Phase 12 production readiness', () => {
       'GET /email-links/art/:name', 'GET /email-links/asset/:token', 'GET /email-links/o/:file', 'GET /email-links/c/:token/:i', 'GET /email-links/u/:token', 'POST /email-links/u/:token',
       // The Master Samp Console: 404 unless MASTER_CONSOLE_KEYS is set, then only requests signed with its key (MasterGuard, master-console.spec.ts).
       'GET /master/v1/manifest', 'GET /master/v1/health', 'GET /master/v1/stats', 'GET /master/v1/:list', 'GET /master/v1/:list/:id', 'POST /master/v1/commands', 'POST /master/v1/launch',
+      'GET /master/v1/oidc', 'POST /master/v1/oidc', 'POST /master/v1/oidc/test', 'POST /master/v1/identity/find', 'POST /master/v1/identity/state', 'GET /master/v1/plan-catalogue', 'POST /master/v1/plan-catalogue',
       'GET /master/v1/email', 'POST /master/v1/email', 'POST /master/v1/email/test', 'GET /master/v1/trial', 'POST /master/v1/trial', 'POST /master/v1/trial/start',
       // Trades a code from the route "launch" above for a Console session: random, once, 60 seconds (master-setup.spec.ts).
       'POST /platform/auth/from-master',

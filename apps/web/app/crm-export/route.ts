@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { passThrough } from '@/lib/crm-download';
+import { goTo } from '@/lib/go-to';
 import { accessToken } from '@/lib/session';
 
 const API_URL = process.env.CREW_API_URL ?? 'http://localhost:4000';
@@ -20,7 +21,7 @@ export async function POST(req: Request) {
     return new NextResponse('Choose what to export', { status: 400 });
   }
   const token = await accessToken();
-  if (!token) return NextResponse.redirect(new URL('/login?expired=1', req.url), 303);
+  if (!token) return goTo('/login?expired=1');
   const res = await fetch(`${API_URL}/api/v1/recruitment/crm/export`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-crew-client': 'web', authorization: `Bearer ${token}`, ...(req.headers.get('user-agent') ? { 'user-agent': req.headers.get('user-agent')!.slice(0, 500) } : {}) },

@@ -90,7 +90,7 @@
 .sx-brand { display: inline-flex; align-items: center; flex-shrink: 0; }
 .sx-brand img { height: 34px; width: auto; }
 .sx-nav { display: flex; align-items: center; gap: 0.2rem; margin-left: auto; }
-.sx-nav > a, .sx-nav > .sx-dd > button { position: relative; display: inline-flex; align-items: center; gap: 0.25rem; height: 2.4rem; padding: 0 0.8rem; border-radius: 999px; font-size: 0.92rem; font-weight: 500; color: #d6d9f2; background: none; border: 0; cursor: pointer; transition: color 0.25s, background-color 0.25s; }
+.sx-nav > a, .sx-nav > .sx-dd > button { position: relative; display: inline-flex; align-items: center; gap: 0.25rem; height: 2.4rem; padding: 0 0.8rem; border-radius: 999px; font-size: 0.92rem; font-weight: 500; white-space: nowrap; color: #d6d9f2; background: none; border: 0; cursor: pointer; transition: color 0.25s, background-color 0.25s; }
 .sx-nav > a:hover, .sx-nav > .sx-dd > button:hover, .sx-nav > a[aria-current='page'] { color: #fff; background: rgba(255, 255, 255, 0.07); }
 .sx-nav > a[aria-current='page']::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 14px; height: 2px; margin-left: -7px; border-radius: 2px; background: var(--brand); }
 .sx-dd { position: relative; }
@@ -110,11 +110,12 @@
 .sx-mobile-cta { display: grid; gap: 0.6rem; margin-top: 1.5rem; }
 .sx-mobile-cta .sx-btn { width: 100%; }
 .sx-mobile h2 { font-size: 0.75rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); margin: 1.5rem 0 0.25rem; }
-@media (max-width: 1080px) {
+@media (max-width: 1420px) { .sx-nav { gap: 0; } .sx-nav > a, .sx-nav > .sx-dd > button { padding: 0 0.55rem; font-size: 0.88rem; } .sx-header-in { gap: 0.75rem; } }
+@media (max-width: 1180px) {
   .sx-nav, .sx-head-cta { display: none; }
   .sx-burger { display: inline-flex; }
 }
-@media (min-width: 1081px) { .sx-mobile { display: none; } }
+@media (min-width: 1181px) { .sx-mobile { display: none; } }
 
 /* ---- sections ---- */
 .sx-section { position: relative; padding: clamp(5rem, 10vw, 8.5rem) 0; }
@@ -486,3 +487,25 @@
   .sx-typing { width: 22ch; border-right: 0; }
   .sx-progress { display: none; }
 }
+
+/* Pricing */
+.sx-currency { display: flex; justify-content: center; gap: 0.4rem; margin-bottom: 1.75rem; }
+.sx-currency a { padding: 0.4rem 1rem; border-radius: 999px; border: 1px solid var(--line-dark); font-size: 0.85rem; font-weight: 600; color: var(--muted-dark); background: #fff; }
+.sx-currency a[aria-current] { background: var(--text-dark); border-color: var(--text-dark); color: #fff; }
+.sx-plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15.5rem), 1fr)); gap: 1rem; align-items: stretch; }
+.sx-plan { display: flex; flex-direction: column; align-items: flex-start; gap: 0.6rem; overflow: hidden; }
+.sx-plan[data-highlighted] { border-color: rgba(190, 24, 93, 0.45); box-shadow: 0 30px 60px -34px rgba(190, 24, 93, 0.55); }
+.sx-plan .sx-btn { width: 100%; }
+.sx-plan .sx-ticks { margin-top: 0.75rem; gap: 0.6rem; font-size: 0.92rem; }
+.sx-plan-text { min-height: 4.2rem; }
+.sx-price { display: flex; flex-direction: column; margin: 0.4rem 0 0.6rem !important; flex: 0 0 auto; min-height: 5.6rem; }
+.sx-price b { font-size: 2.1rem; line-height: 1.15; letter-spacing: -0.04em; color: var(--text-dark); }
+.sx-price b.sx-price-text { font-size: 1.6rem; }
+.sx-price small { margin-top: 0.3rem; font-size: 0.82rem; }
+.sx-compare { overflow-x: auto; margin-top: 2rem; border: 1px solid var(--line-dark); border-radius: var(--r-md); background: #fff; }
+.sx-compare table { width: 100%; min-width: 42rem; border-collapse: collapse; font-size: 0.92rem; }
+.sx-compare th, .sx-compare td { padding: 0.75rem 1rem; border-bottom: 1px solid var(--line-dark); text-align: center; }
+.sx-compare th[scope='row'], .sx-compare th[scope='rowgroup'] { text-align: left; font-weight: 500; }
+.sx-compare-group th { background: var(--paper); font-weight: 650 !important; }
+.sx-compare svg { display: inline-block; width: 1.1rem; height: 1.1rem; color: #15803d; }
+.sx-compare svg.no { color: #a7a3b8; }

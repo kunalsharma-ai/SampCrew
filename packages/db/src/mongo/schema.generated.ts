@@ -8119,6 +8119,8 @@ export const TABLES: Record<string, TableSpec> = {
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       customised_at: {"type": "timestamp"},
       customised_by_admin_id: {"type": "uuid"},
+      // Shown more strongly on the websites. Selling points and the text instead of a price are written in the Master Console (2 January 2027).
+      highlighted: {"default": false, "type": "bool"},
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
       is_public: {"default": true, "required": true, "type": "bool"},
       key: {"required": true, "type": "string"},
@@ -8126,6 +8128,8 @@ export const TABLES: Record<string, TableSpec> = {
       name: {"required": true, "type": "string"},
       // Per limit: { policy: 'block' | 'overage', prices: { INR: '0.50' } } (see planBillingUpdate).
       overage: {"default": {"json": {}}, "type": "json"},
+      points: {"default": {"json": []}, "type": "string[]"},
+      price_text: {"type": "string"},
       quote_only: {"default": false, "required": true, "type": "bool"},
       // Retired: closed to new subscriptions and plan changes into it; clients already on it keep it unchanged.
       retired_at: {"type": "timestamp"},
@@ -9198,6 +9202,119 @@ export const TABLES: Record<string, TableSpec> = {
       "CHECK ((prefix ~ '^[a-z0-9]{10}$'::text))",
       "CHECK ((length(secret_hash) = 64))",
     ],
+  },
+  // One Sampledge account for every application (docs/ops/sampledge-account.md). Added 2 January 2027.
+  sampledge_links: {
+    // Which Sampledge account belongs to which person here. Never by email: an email can change.
+    access: "platform", grants: [],
+    columns: {
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      // The email of the Sampledge account when it was connected, only to show it.
+      email: {"type": "citext"},
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      issuer: {"required": true, "type": "string"},
+      sub: {"required": true, "type": "string"},
+      user_id: {"required": true, "type": "uuid"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "sampledge_links_pkey", "primary": true},
+      {"cols": [{"col": "issuer"}, {"col": "sub"}], "name": "sampledge_links_person"},
+      {"cols": [{"col": "user_id"}], "name": "sampledge_links_user"},
+    ],
+    fks: [
+      {"cols": ["user_id"], "onDelete": "cascade", "ref": "users", "refCols": ["id"]},
+    ],
+    indexes: [],
+    checks: [],
+  },
+  sampledge_logins: {
+    // Sign-ins with a Sampledge account: ten minutes to finish, once, in the browser that started. Kept 30 days as the
+    // list of recent sign-ins; the ID token only until the session starts.
+    access: "platform", grants: [],
+    columns: {
+      binding_hash: {"required": true, "type": "string"},
+      button: {"type": "string"},
+      client_id: {"required": true, "type": "string"},
+      code_verifier_enc: {"type": "string"},
+      created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
+      detail: {"type": "string"},
+      email: {"type": "citext"},
+      expires_at: {"required": true, "type": "timestamp"},
+      finished_at: {"type": "timestamp"},
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      id_token_enc: {"type": "string"},
+      invitation_id: {"type": "uuid"},
+      issuer: {"required": true, "type": "string"},
+      // Set while the person still has to enter their SampCrew password once.
+      link_hash: {"type": "string"},
+      nonce: {"required": true, "type": "string"},
+      purpose: {"enum": ["login", "link"], "required": true, "type": "string"},
+      result: {"enum": ["signed-in", "refused"], "type": "string"},
+      return_to: {"type": "string"},
+      session_id: {"type": "uuid"},
+      sid: {"type": "string"},
+      state_hash: {"required": true, "type": "string"},
+      sub: {"type": "string"},
+      used_at: {"type": "timestamp"},
+      user_id: {"type": "uuid"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "sampledge_logins_pkey", "primary": true},
+      {"cols": [{"col": "state_hash"}], "name": "sampledge_logins_state"},
+    ],
+    fks: [
+      {"cols": ["user_id"], "onDelete": "cascade", "ref": "users", "refCols": ["id"]},
+    ],
+    indexes: [
+      {"cols": [{"col": "finished_at", "desc": true}], "name": "sampledge_logins_recent"},
+      {"cols": [{"col": "created_at"}], "name": "sampledge_logins_created"},
+      {"cols": [{"col": "link_hash"}], "name": "sampledge_logins_link"},
+    ],
+    checks: [],
+  },
+  sampledge_people: {
+    // Who was suspended or reactivated everywhere, by the Master Samp Console. Kept also for people without an account here.
+    access: "platform", grants: [],
+    columns: {
+      active: {"required": true, "type": "bool"},
+      // Orders the messages: one older than this is ignored.
+      at: {"required": true, "type": "timestamp"},
+      id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
+      issuer: {"required": true, "type": "string"},
+      sub: {"required": true, "type": "string"},
+    },
+    unique: [
+      {"cols": [{"col": "id"}], "name": "sampledge_people_pkey", "primary": true},
+      {"cols": [{"col": "issuer"}, {"col": "sub"}], "name": "sampledge_people_person"},
+    ],
+    fks: [],
+    indexes: [],
+    checks: [],
+  },
+  sampledge_sessions: {
+    // Which sessions (by family, so a refresh keeps it) began with a Sampledge account, to end them together.
+    access: "platform", grants: [],
+    columns: {
+      expires_at: {"required": true, "type": "timestamp"},
+      family_id: {"required": true, "type": "uuid"},
+      id_token_enc: {"type": "string"},
+      issuer: {"required": true, "type": "string"},
+      sid: {"type": "string"},
+      sub: {"required": true, "type": "string"},
+      user_id: {"required": true, "type": "uuid"},
+    },
+    unique: [
+      {"cols": [{"col": "family_id"}], "name": "sampledge_sessions_pkey", "primary": true},
+    ],
+    fks: [
+      {"cols": ["user_id"], "onDelete": "cascade", "ref": "users", "refCols": ["id"]},
+    ],
+    indexes: [
+      {"cols": [{"col": "issuer"}, {"col": "sub"}], "name": "sampledge_sessions_person"},
+      {"cols": [{"col": "issuer"}, {"col": "sid"}], "name": "sampledge_sessions_sid"},
+      {"cols": [{"col": "expires_at"}], "name": "sampledge_sessions_expires"},
+    ],
+    checks: [],
   },
   sessions: {
     access: "platform", grants: [],
@@ -11146,6 +11263,8 @@ export const TABLES: Record<string, TableSpec> = {
     columns: {
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
       key: {"required": true, "type": "string"},
+      // The secret that belongs to the section, encrypted: the client secret of the Sampledge account.
+      secret_enc: {"type": "string"},
       updated_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       updated_by_admin_id: {"type": "uuid"},
       value: {"default": {"json": {}}, "required": true, "type": "json"},

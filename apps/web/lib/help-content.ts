@@ -1602,6 +1602,7 @@ export const WEB_HELP: HelpContent = {
   },
 
   sections: {
+    'Sampledge account': { what: 'One account that opens SampCrew and the other Samp applications. Your SampCrew password keeps working.', how: 'Enter your SampCrew password and press Connect, or Disconnect to go back to the password only.' },
     // Attendance calendar and weekly off (1 December 2026)
     'HR Workspaces': { what: 'Each HR Workspace with the weekly off its people follow: the company days or its own.', how: 'Press Change on one to give it its own days or send it back to the company.' },
     Changes: { what: 'Every weekly off change: who made it, for whom and from which date.', how: 'The newest change is first.' },

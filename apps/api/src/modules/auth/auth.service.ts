@@ -18,6 +18,8 @@ import { MongoService as DatabaseService, type PlatformTx } from '../../platform
 import { EntitlementsService } from '../../platform/entitlements/entitlements.service';
 import { OutboxService } from '../../platform/events/outbox.service';
 import { AppError, Errors, minutesLeft } from '../../platform/http/errors';
+import { activeMembershipsOf } from '../identity/memberships';
+import { type SampledgeResult, SampledgeService } from '../identity/sampledge.service';
 import { SsoService, type SsoResult } from '../identity/sso.service';
 import { displayName } from '../employees/employee-view';
 
@@ -57,6 +59,7 @@ export class AuthService {
     private readonly sso: SsoService,
     private readonly consoleSettings: ConsoleSettingsService,
     private readonly consoleNotify: ConsoleNotifyService,
+    private readonly sampledge: SampledgeService,
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -128,7 +131,7 @@ export class AuthService {
       await this.recordFailedLogin(user.id);
       throw Errors.unauthorized('That code is not valid. Check your authenticator app and try again.');
     }
-    return this.afterPrimaryAuth(user.id, step.tenantSlug, true, (step.client as Client) ?? 'web', step.remember);
+    return this.afterPrimaryAuth(user.id, step.tenantSlug, true, (step.client as Client) ?? 'web', step.remember, step.via);
   }
 
   async selectTenant(selectToken: string, tenantId: string): Promise<LoginResponse> {
@@ -138,8 +141,68 @@ export class AuthService {
     const memberships = await this.activeMemberships(step.sub);
     const m = memberships.find((x) => x.tenant_id === tenantId);
     if (!m) throw Errors.forbidden('You are not a member of that workspace');
-    const pair = await this.db.platform((tx) => this.issueSession(tx, { userId: step.sub, tenantId, membershipId: m.membership_id, mfa: step.mfa ?? false, client: (step.client as Client) ?? 'web', remember: step.remember }));
+    const pair = await this.db.platform((tx) => this.issueSession(tx, { userId: step.sub, tenantId, membershipId: m.membership_id, mfa: step.mfa ?? false, client: (step.client as Client) ?? 'web', remember: step.remember, via: step.via }));
     return { status: 'ok', ...pair };
+  }
+
+  /** The workspaces a sign-in step may choose from, for a page that only holds its token. */
+  async workspaces(selectToken: string) {
+    const step = await this.tokens.verifyStep(selectToken, 'select_tenant').catch(() => {
+      throw Errors.unauthorized('The sign-in step expired. Sign in again.');
+    });
+    const out: { id: string; name: string; slug: string }[] = [];
+    await this.db.platform(async (tx) => {
+      for (const m of await activeMembershipsOf(tx, step.sub)) if (!(await this.sso.passwordBlocked(tx, m.tenant_id, m.membership_id))) out.push({ id: m.tenant_id, name: m.name, slug: m.slug });
+    });
+    return { tenants: out };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Sampledge account (modules/identity/sampledge.service.ts decides who it is; the sign-in goes on here as always)
+  // ---------------------------------------------------------------------------
+  async sampledgeCallback(code: string, state: string, binding: string) {
+    return this.sampledgeResult(await this.sampledge.callback(code, state, binding));
+  }
+
+  /** The one time someone proves with their SampCrew password that the account with this email is theirs. */
+  async sampledgePassword(linkToken: string, password: string, binding: string) {
+    const waiting = await this.sampledge.waiting(linkToken, binding);
+    const user = await this.db.platform((tx) => tx.collection<UserRow>('users').findOne({ id: waiting.userId }));
+    if (user?.locked_until && user.locked_until > new Date()) throw Errors.lockedOut(user.locked_until);
+    if (!user || !(await verifyPassword(user.password_hash, password))) {
+      const lockedUntil = user ? await this.recordFailedLogin(user.id) : null;
+      throw Errors.badRequest('wrong_password', lockedUntil ? `That password is not correct. After too many wrong attempts sign-in is locked: try again after ${minutesLeft(lockedUntil)}.` : 'That password is not correct');
+    }
+    await this.db.platform((tx) => tx.collection('users').updateOne({ id: user.id }, { $set: { failed_login_count: 0, locked_until: null } }));
+    return this.sampledgeResult(await this.sampledge.confirm(linkToken));
+  }
+
+  private async sampledgeResult(r: SampledgeResult) {
+    if (r.kind === 'none') return { status: 'no_access' as const, registerUrl: r.registerUrl };
+    if (r.kind === 'linked') return { status: 'linked' as const, returnTo: r.returnTo };
+    if (r.kind === 'password') return { status: 'password_needed' as const, linkToken: r.linkToken, email: r.email, returnTo: r.returnTo };
+    const user = await this.db.platform((tx) => tx.collection<UserRow>('users').findOne({ id: r.userId }));
+    const step = user?.two_step_login === true && user.mfa_secret_enc
+      ? { status: 'mfa_required' as const, mfaToken: await this.tokens.signStep({ sub: r.userId, purpose: 'mfa', tenantSlug: r.joined?.slug, mfa: false, client: 'web', via: r.loginId }) }
+      : await this.afterPrimaryAuth(r.userId, r.joined?.slug, true, 'web', true, r.loginId);
+    return { ...step, returnTo: r.returnTo };
+  }
+
+  sampledgeAccount() {
+    return this.sampledge.mine(requestContext.tenantActor().userId);
+  }
+
+  /** Connects another Sampledge account from the profile. The password is asked for, as an open browser is no proof. */
+  async sampledgeConnect(password: string | undefined) {
+    const actor = requestContext.tenantActor();
+    if (actor.apiKey) throw Errors.forbidden('API keys cannot connect an account');
+    if ((await this.sampledge.mine(actor.userId)).hasPassword) await this.checkOwnPassword(password ?? '', { what: 'connection', failedAction: 'auth.sampledge_link_failed', nothing: 'Nothing was connected.' });
+    return this.sampledge.start({}, { userId: actor.userId, sessionId: actor.sessionId });
+  }
+
+  async sampledgeDisconnect(password: string) {
+    await this.checkOwnPassword(password, { what: 'disconnection', failedAction: 'auth.sampledge_unlink_failed', nothing: 'The Sampledge account is still connected.' });
+    await this.sampledge.unlink(requestContext.tenantActor().userId);
   }
 
   /**
@@ -161,9 +224,10 @@ export class AuthService {
     return this.afterPrimaryAuth(user.id, step.tenantSlug, step.mfa ?? false, (step.client as Client) ?? 'web', step.remember);
   }
 
-  private async afterPrimaryAuth(userId: string, tenantSlug: string | undefined, mfa: boolean, client: Client, remember = true): Promise<LoginResponse> {
+  private async afterPrimaryAuth(userId: string, tenantSlug: string | undefined, mfa: boolean, client: Client, remember = true, via?: string): Promise<LoginResponse> {
     const pending = await this.db.platform((tx) => tx.collection('users').findOne({ id: userId }, { projection: { must_change_password: 1 } }));
-    if (pending?.must_change_password) {
+    // Someone who came with a Sampledge account used no password, so a temporary one waits until it is used.
+    if (pending?.must_change_password && !via) {
       return { status: 'password_change_required', changeToken: await this.tokens.signStep({ sub: userId, purpose: 'password_change', tenantSlug, mfa, client, remember }) };
     }
     const all = await this.activeMemberships(userId);
@@ -183,10 +247,10 @@ export class AuthService {
       return {
         status: 'select_tenant',
         tenants: memberships.map((m) => ({ id: m.tenant_id, name: m.name, slug: m.slug })),
-        selectToken: await this.tokens.signStep({ sub: userId, purpose: 'select_tenant', mfa, client, remember }),
+        selectToken: await this.tokens.signStep({ sub: userId, purpose: 'select_tenant', mfa, client, remember, via }),
       };
     }
-    const pair = await this.db.platform((tx) => this.issueSession(tx, { userId, tenantId: chosen!.tenant_id, membershipId: chosen!.membership_id, mfa, client, remember }));
+    const pair = await this.db.platform((tx) => this.issueSession(tx, { userId, tenantId: chosen!.tenant_id, membershipId: chosen!.membership_id, mfa, client, remember, via }));
     return { status: 'ok', ...pair };
   }
 
@@ -241,8 +305,9 @@ export class AuthService {
   /** Creates a session row (refresh token stored as a hash) and returns a signed access token. */
   private async issueSession(
     tx: PlatformTx,
-    s: { userId: string; tenantId: string; membershipId: string; mfa: boolean; client: Client; familyId?: string; lastActiveAt?: Date | null; remember?: boolean; familyExpiresAt?: Date | null },
+    s: { userId: string; tenantId: string; membershipId: string; mfa: boolean; client: Client; familyId?: string; lastActiveAt?: Date | null; remember?: boolean; familyExpiresAt?: Date | null; /** A finished Sampledge sign-in, or the session this one continues. */ via?: string; continues?: string },
   ): Promise<TokenPair> {
+    await this.sampledge.assertNotSuspended(tx, s.userId);
     // SAMPLEDGE can switch the Web Portal or the mobile app off for a workspace (Console > Features & permissions > Apps).
     if (s.client === 'web' || s.client === 'mobile') {
       const apps = await tx.collection('tenant_access_controls').findOne({ tenant_id: s.tenantId });
@@ -272,10 +337,11 @@ export class AuthService {
       // the background never resets the automatic sign-out clock.
       last_active_at: s.lastActiveAt ?? new Date(),
     });
+    if (s.via || s.continues) await this.sampledge.began(tx, { familyId: session.family_id, userId: s.userId, expiresAt: familyExpiresAt }, { loginId: s.via, sessionId: s.continues });
     if (!s.familyId) {
       await tx.collection('users').updateOne({ id: s.userId }, { $set: { last_login_at: new Date() } });
       await tx.collection('memberships').updateOne({ id: s.membershipId, joined_at: null }, { $set: { joined_at: new Date() } });
-      await this.audit.record(tx, { tenantId: s.tenantId, action: 'auth.login', resourceType: 'session', resourceId: session!.id, metadata: { client: s.client, remember } });
+      await this.audit.record(tx, { tenantId: s.tenantId, action: 'auth.login', resourceType: 'session', resourceId: session!.id, metadata: { client: s.client, remember, ...(s.via ? { via: 'sampledge' } : {}) } });
     }
     const accessToken = await this.tokens.signAccess({ sub: s.userId, tid: s.tenantId, mid: s.membershipId, sid: session!.id, mfa });
     return { accessToken, refreshToken, expiresIn: this.tokens.accessTtl, sessionExpiresAt: familyExpiresAt.toISOString(), remember };
@@ -382,7 +448,7 @@ export class AuthService {
     const memberships = await this.activeMemberships(actor.userId);
     const target = memberships.find((m) => m.tenant_id === tenantId);
     if (!target) throw Errors.forbidden('You are not a member of that workspace');
-    return this.db.platform((tx) => this.issueSession(tx, { userId: actor.userId, tenantId, membershipId: target.membership_id, mfa: actor.mfa, client: 'web' }));
+    return this.db.platform((tx) => this.issueSession(tx, { userId: actor.userId, tenantId, membershipId: target.membership_id, mfa: actor.mfa, client: 'web', continues: actor.sessionId }));
   }
 
   // ---------------------------------------------------------------------------
@@ -571,7 +637,7 @@ export class AuthService {
       await tx.collection('users').updateOne({ id: actor.userId }, { $set: { mfa_enabled: true, two_step_login: true } });
       await tx.collection('sessions').updateOne({ id: actor.sessionId }, { $set: { revoked_at: new Date(), revoked_reason: 'mfa_upgraded' } });
       await this.audit.record(tx, { tenantId: actor.tenantId, action: 'auth.mfa_enabled', resourceType: 'user', resourceId: actor.userId });
-      return this.issueSession(tx, { userId: actor.userId, tenantId: actor.tenantId, membershipId: actor.membershipId, mfa: true, client: actor.client ?? 'web' });
+      return this.issueSession(tx, { userId: actor.userId, tenantId: actor.tenantId, membershipId: actor.membershipId, mfa: true, client: actor.client ?? 'web', continues: actor.sessionId });
     });
   }
 
@@ -605,7 +671,7 @@ export class AuthService {
       await tx.collection('users').updateOne({ id: actor.userId }, { $set: { failed_login_count: 0 } });
       await tx.collection('sessions').updateOne({ id: actor.sessionId }, { $set: { revoked_at: new Date(), revoked_reason: 'mfa_step_up' } });
       await this.audit.record(tx, { tenantId: actor.tenantId, action: 'auth.mfa_step_up', resourceType: 'user', resourceId: actor.userId });
-      return this.issueSession(tx, { userId: actor.userId, tenantId: actor.tenantId, membershipId: actor.membershipId, mfa: true, client: actor.client ?? 'web' });
+      return this.issueSession(tx, { userId: actor.userId, tenantId: actor.tenantId, membershipId: actor.membershipId, mfa: true, client: actor.client ?? 'web', continues: actor.sessionId });
     });
   }
 
@@ -697,15 +763,4 @@ export class AuthService {
     if (!inv) throw Errors.notFound('Invitation (it may have expired or already been used)');
     return inv;
   }
-}
-
-/** A user's active memberships in active workspaces, by workspace name (the workspace picker and switcher). */
-async function activeMembershipsOf(tx: PlatformTx, userId: string) {
-  const user = await tx.collection('users').findOne({ id: userId }, { projection: { status: 1 } });
-  const memberships = await tx.collection('memberships').find({ user_id: userId, status: 'active' });
-  const tenants = new Map((await tx.collection('tenants').find({ id: { $in: memberships.map((m) => m.tenant_id) }, status: 'active' })).map((t) => [t.id as string, t]));
-  return memberships
-    .filter((m) => tenants.has(m.tenant_id))
-    .map((m) => ({ membership_id: m.id as string, tenant_id: m.tenant_id as string, name: tenants.get(m.tenant_id)!.name as string, slug: tenants.get(m.tenant_id)!.slug as string, user_active: user?.status === 'active' }))
-    .sort((a, b) => a.name.localeCompare(b.name));
 }

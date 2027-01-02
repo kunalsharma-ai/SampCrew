@@ -145,3 +145,4 @@ export * from './field-settings';
 export * from './feature-flow';
 export * from './email-studio';
 export * from './website';
+export * from './plan-catalogue';

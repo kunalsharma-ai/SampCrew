@@ -17,7 +17,7 @@ const COUNTRIES = [
 
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 
-export function SignupForm() {
+export function SignupForm({ trial }: { trial: { plan: string; days: number } | null }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [fe, setFe] = useState<Record<string, string>>({});
@@ -48,7 +48,7 @@ export function SignupForm() {
     >
       <div className="mb-1">
         <h2 className="text-2xl font-semibold tracking-tight">Create your workspace</h2>
-        <p className="mt-1 text-sm text-fg-muted">14-day Professional trial. No card needed.</p>
+        <p className="mt-1 text-sm text-fg-muted">{trial ? `${trial.days}-day ${trial.plan} trial. ` : ''}No card needed.</p>
       </div>
       {error && <Alert tone="danger">{error}</Alert>}
       <Field label="Company name" error={fe.companyName} required>

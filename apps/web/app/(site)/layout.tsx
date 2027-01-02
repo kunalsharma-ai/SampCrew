@@ -74,6 +74,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
                 <li><Link href="/features">All features</Link></li>
                 <li><Link href="/ecosystem">Workspaces</Link></li>
                 <li><Link href="/solutions">Solutions</Link></li>
+                <li><Link href="/pricing">Pricing</Link></li>
                 <li><Link href="/why-sampcrew">Why SampCrew</Link></li>
                 <li><Link href="/security">Security</Link></li>
               </ul>

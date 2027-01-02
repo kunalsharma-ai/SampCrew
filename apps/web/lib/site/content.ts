@@ -1,9 +1,9 @@
-import { FEATURES, PLAN_TEMPLATES, type BooleanFeatureKey } from '@crew/contracts';
+import { FEATURES, type BooleanFeatureKey } from '@crew/contracts';
 import type { ArticleSlug, FeatureSlug } from './routes';
 
 /**
  * Words and pictures of the public SampCrew website. Everything here describes what SampCrew does today; anything
- * that depends on a plan says so (from the plan catalogue in @crew/contracts), and nothing is claimed that the product
+ * that depends on a plan says so (read live, lib/site/plans.ts), and nothing is claimed that the product
  * does not do. No invented statistics, customers, reviews or ratings.
  *
  * SEO rule (Kunal, 2 January 2027): every new page, section or article follows the same framework automatically:
@@ -95,12 +95,6 @@ export const LEVELS = [
   },
 ] as const;
 
-/** Plans that include a feature, from the launch plan catalogue (the Console can change plans per client). */
-export function planAvailability(keys: readonly BooleanFeatureKey[]): { from: string; plans: string[] } | null {
-  const plans = PLAN_TEMPLATES.filter((p) => keys.every((k) => p.features.includes(k))).map((p) => p.name);
-  return plans.length ? { from: plans[0]!, plans } : null;
-}
-
 export function featureNames(keys: readonly BooleanFeatureKey[]): string[] {
   return keys.map((k) => FEATURES.find((f) => f.key === k)?.name ?? k);
 }
@@ -121,6 +115,8 @@ export interface SiteFeature {
   sections: { heading: string; body: string }[];
   /** Feature switches in the plan catalogue that this page depends on. */
   featureKeys: BooleanFeatureKey[];
+  /** More switches whose plans this page lists, when it describes several. */
+  planKeys?: BooleanFeatureKey[];
   /** Honest notes: what is optional, partial or needs setup. */
   note?: string;
   shot: ShotKey;
@@ -175,9 +171,9 @@ export const SITE_FEATURES: SiteFeature[] = [
     ],
     sections: [
       { heading: 'Verified office attendance, without guesswork', body: 'Office attendance is confirmed when a check-in falls inside the office geofence or comes from a registered office network. Readings that are too imprecise decide nothing, which keeps classification fair for people who work from home.' },
-      { heading: 'Devices, kiosks and advanced rules', body: 'Kiosks and biometric devices can record attendance alongside the phone app. Advanced attendance features such as geofencing, kiosks and biometric devices are included from the Professional plan.' },
+      { heading: 'Devices, kiosks and advanced rules', body: 'Kiosks and biometric devices can record attendance alongside the phone app. Geofencing, kiosks and biometric devices are part of advanced attendance, which not every plan includes.' },
     ],
-    featureKeys: ['attendance_basic'], note: 'Geofencing, kiosks and biometric devices need the advanced attendance feature (Professional plan and above).', shot: 'attendance', levels: ['super', 'hr', 'employee'],
+    planKeys: ['attendance_basic', 'attendance_advanced'], featureKeys: ['attendance_basic'], note: 'Geofencing, kiosks and biometric devices need a plan with advanced attendance.', shot: 'attendance', levels: ['super', 'hr', 'employee'],
     faqs: [
       { q: 'How does SampCrew know if someone is in the office?', a: 'A check-in counts as office attendance when it is inside the office geofence or made from a registered office network address. HR can add several networks per location.' },
       { q: 'Does it work on phones?', a: 'Yes. Employees use the SampCrew phone app to check in, including offline punches that sync later.' },
@@ -229,9 +225,8 @@ export const SITE_FEATURES: SiteFeature[] = [
     ],
     sections: [
       { heading: 'One pipeline from enquiry to employee', body: 'A candidate who accepts an offer becomes an employee record with the details already captured, so onboarding starts on day one instead of with data entry.' },
-      { heading: 'Plans', body: 'Recruitment CRM and ATS are included from the Professional plan. Onboarding checklists and background verification are included in every plan.' },
     ],
-    featureKeys: ['recruitment', 'onboarding'], shot: 'recruitment', levels: ['super', 'hr'],
+    planKeys: ['recruitment', 'onboarding', 'background_verification'], featureKeys: ['recruitment', 'onboarding'], shot: 'recruitment', levels: ['super', 'hr'],
     faqs: [
       { q: 'Can applications come from our own website?', a: 'Yes. Career Enquiry connects to your company website so applications and CVs arrive in SampCrew without copying.' },
       { q: 'Can we use our own offer letter format?', a: 'Yes. Import your Word offer letter; SampCrew recognises the blanks, fills them and sends the letter as a PDF on your letterhead.' },
@@ -255,7 +250,7 @@ export const SITE_FEATURES: SiteFeature[] = [
       { title: 'Protected by step-up', text: 'Payroll screens ask for a second check before sensitive actions.' },
     ],
     sections: [
-      { heading: 'Where supported, and how it is sold', body: 'Payroll is included from the Business plan. Integrations with global payroll providers are planned and recorded as an Enterprise entitlement; they are not available in the product yet.' },
+      { heading: 'Where supported', body: 'Integrations with global payroll providers are planned; they are not available in the product yet.' },
       { heading: 'Transparent calculations', body: 'Each line on a payslip explains how it was worked out, such as the rate applied and the amount it was applied to, so questions are answered before they are asked.' },
     ],
     featureKeys: ['payroll'], note: 'Global payroll provider integrations are planned, not yet available.', shot: 'payroll', levels: ['super', 'hr', 'employee'],
@@ -282,7 +277,6 @@ export const SITE_FEATURES: SiteFeature[] = [
       { title: 'History', text: 'Every cycle, score and decision kept for later reviews.' },
     ],
     sections: [
-      { heading: 'Plans', body: 'Goals, performance reviews and feedback are included from the Business plan.' },
       { heading: 'Connected to the rest of HR', body: 'Because performance sits next to attendance, learning and payroll, rewards and development plans use the same data HR already trusts.' },
     ],
     featureKeys: ['performance'], shot: 'performance', levels: ['super', 'hr', 'employee'],
@@ -309,7 +303,6 @@ export const SITE_FEATURES: SiteFeature[] = [
       { title: 'My Learning', text: 'One simple place for employees to continue where they stopped.' },
     ],
     sections: [
-      { heading: 'Plans', body: 'Learning, courses and learning paths are included from the Business plan.' },
       { heading: 'Part of onboarding and growth', body: 'New joiners can be given a learning path on their first day, and review cycles can point to courses that help people grow.' },
     ],
     featureKeys: ['learning'], shot: 'learning', levels: ['super', 'hr', 'employee'],
@@ -336,7 +329,6 @@ export const SITE_FEATURES: SiteFeature[] = [
       { title: 'Compliance training', text: 'Pair assessments with HR policy acknowledgements.' },
     ],
     sections: [
-      { heading: 'Plans', body: 'Assessments are part of Learning, included from the Business plan.' },
       { heading: 'Training you can prove', body: 'Assessment results, completion dates and certificates are kept for each employee, so compliance training can be shown when it is asked for.' },
     ],
     featureKeys: ['learning'], shot: 'learning', levels: ['hr', 'employee'],
@@ -362,7 +354,6 @@ export const SITE_FEATURES: SiteFeature[] = [
       { title: 'Rewards', text: 'Recognition that can connect to reward rules.' },
     ],
     sections: [
-      { heading: 'Plans', body: 'Recognition, company values and surveys are included from the Business plan. Announcements are included in every plan.' },
       { heading: 'Engagement where work already happens', body: 'Recognition, announcements and surveys appear on the same home page people open to check in, so taking part needs no extra app.' },
     ],
     featureKeys: ['engagement'], shot: 'engagement', levels: ['super', 'hr', 'employee'],
@@ -382,14 +373,13 @@ export const SITE_FEATURES: SiteFeature[] = [
       { title: 'Workforce trends', text: 'Headcount, attendance and movement over time.' },
       { title: 'Reports and exports', text: 'Excel and CSV exports of the lists you filter.' },
       { title: 'Ask SampCrew IQ', text: 'An in-app assistant that answers questions from your data.' },
-      { title: 'Audit trail', text: 'A tamper-evident record of who changed what, exportable on higher plans.' },
+      { title: 'Audit trail', text: 'A tamper-evident record of who changed what, with an export where your plan includes it.' },
       { title: 'Team Status', text: 'Who is in, away or working from home today, by department.' },
     ],
     sections: [
-      { heading: 'Plans', body: 'Dashboards, reports and the SampCrew IQ assistant are in every plan. Workforce analytics with Ask Anything is included from the Business plan.' },
       { heading: 'Insight that respects access', body: 'Every report shows only the people the viewer is allowed to see, so the same report is safe for the Super Workspace and for an HR team with a narrower reach.' },
     ],
-    featureKeys: ['crew_iq'], shot: 'analytics', levels: ['super', 'hr'],
+    planKeys: ['workforce_analytics', 'crew_iq', 'audit_export'], featureKeys: ['crew_iq'], shot: 'analytics', levels: ['super', 'hr'],
     faqs: [{ q: 'Can we export reports to Excel?', a: 'Yes. Lists and reports can be exported to Excel or CSV, and exports are recorded in the audit trail.' }],
     related: ['workforce-planning', 'attendance-time-tracking', 'performance-management'],
   },
@@ -410,7 +400,6 @@ export const SITE_FEATURES: SiteFeature[] = [
       { title: 'Previews', text: 'Preview PDFs and images without downloading.' },
     ],
     sections: [
-      { heading: 'Plans', body: 'Documents are included in every plan, with storage that grows by plan.' },
       { heading: 'Proof when you need it', body: 'Verification status, approvals and policy acknowledgements are recorded with dates and people, ready for audits.' },
     ],
     featureKeys: ['documents'], shot: 'documents', levels: ['super', 'hr', 'employee'],
@@ -434,7 +423,6 @@ export const SITE_FEATURES: SiteFeature[] = [
       { title: 'Help & Support', text: 'Answers and guides before raising a question.' },
     ],
     sections: [
-      { heading: 'Plans', body: 'Employee and manager self-service is included in every plan.' },
       { heading: 'Only what is theirs', body: 'The Employee Workspace never shows HR or company administration. People who lead a team also see their team’s approvals and who is in today.' },
     ],
     featureKeys: ['self_service'], shot: 'employeeHome', levels: ['employee'],
@@ -458,7 +446,6 @@ export const SITE_FEATURES: SiteFeature[] = [
       { title: 'Mail setup', text: 'Send from your own SMTP, per email category.' },
     ],
     sections: [
-      { heading: 'Plans', body: 'Announcements, email signatures and Email Studio are included in every plan.' },
       { heading: 'One place to reach everyone', body: 'Because communication sits with the HR data, audiences follow departments, locations and HR Workspaces automatically as people join and move.' },
     ],
     featureKeys: ['announcements'], shot: 'announcements', levels: ['super', 'hr', 'employee'],
@@ -479,14 +466,13 @@ export const SITE_FEATURES: SiteFeature[] = [
       { title: 'Automation Studio', text: 'Rules that act on HR events.' },
       { title: 'Events and webhooks', text: 'Tell other systems when something happens.' },
       { title: 'Integration hub and API', text: 'Connect the tools you already use.' },
-      { title: 'SSO and SCIM', text: 'Single sign-on and user provisioning on Enterprise.' },
+      { title: 'SSO and SCIM', text: 'Single sign-on and user provisioning, where your plan includes them.' },
     ],
     sections: [
-      { heading: 'Plans', body: 'Approval chains are in every plan. The Workflow Automation Studio is included from Professional, advanced integrations and webhooks from Business, and single sign-on with SCIM on Enterprise.' },
       { heading: 'Automation with control', body: 'Every automated action is recorded in the audit trail, and deletes always ask for a password and the right permission.' },
     ],
-    featureKeys: ['automation'], shot: 'automation', levels: ['super', 'hr'],
-    faqs: [{ q: 'Can SampCrew connect to our other systems?', a: 'Yes. Use the API, events and webhooks, and the integration hub. Advanced integrations are included from the Business plan.' }],
+    planKeys: ['automation', 'integrations_advanced', 'sso'], featureKeys: ['automation'], shot: 'automation', levels: ['super', 'hr'],
+    faqs: [{ q: 'Can SampCrew connect to our other systems?', a: 'Yes. Use the API, events and webhooks, and the integration hub. The pricing page shows which plans include advanced integrations.' }],
     related: ['leave-holiday-management', 'organizational-communication', 'hr-analytics-reporting'],
   },
   {
@@ -506,10 +492,9 @@ export const SITE_FEATURES: SiteFeature[] = [
       { title: 'Workspace limits', text: 'Keep HR and Employee Workspaces within plan limits.' },
     ],
     sections: [
-      { heading: 'Plans', body: 'Workforce Universe is in every plan. Shift and roster management and staffing bids are included from Professional.' },
       { heading: 'Honest about scope', body: 'Workforce planning in SampCrew covers structure, headcount scenarios, skills and shifts. It does not replace a full financial planning tool.' },
     ],
-    featureKeys: ['workforce_universe'], shot: 'planning', levels: ['super', 'hr'],
+    planKeys: ['workforce_universe', 'shift_scheduling', 'staffing_bids'], featureKeys: ['workforce_universe'], shot: 'planning', levels: ['super', 'hr'],
     faqs: [{ q: 'Can we plan new roles before hiring?', a: 'Yes. Workforce Universe scenarios let you model planned role changes by department with a start month and monthly cost.' }],
     related: ['hr-analytics-reporting', 'employee-management', 'attendance-time-tracking'],
   },
@@ -664,7 +649,7 @@ export const FAQS: { q: string; a: string }[] = [
   { q: 'Can we choose which modules we use?', a: 'Yes. Modules depend on your plan, and within it the Super Workspace can switch features, pages, forms and fields on or off for each HR Workspace and person.' },
   { q: 'Is there a mobile app?', a: 'Yes. The SampCrew phone app supports check-in with offline punches, leave, requests, payslips, approvals and notifications.' },
   { q: 'How is attendance verified?', a: 'Office attendance is confirmed by the office geofence or a registered office network address. Work from home and hybrid rules are supported, and readings that are too imprecise do not decide anything.' },
-  { q: 'Does SampCrew support payroll?', a: 'Yes, from the Business plan: salary structures, India statutory deductions, configurable country packs, payslips and reward payouts. Global payroll provider integrations are planned and not available yet.' },
+  { q: 'Does SampCrew support payroll?', a: 'Yes, in every plan that includes Payroll: salary structures, India statutory deductions, configurable country packs, payslips and reward payouts. Global payroll provider integrations are planned and not available yet.' },
   { q: 'Can we import our existing data?', a: 'Yes. Employees and other records can be imported from Excel or CSV using templates, with a report of any rows that need fixing.' },
   { q: 'How is our data protected?', a: 'Each company’s data is isolated, sign-in supports optional two-step verification and single sign-on, accounts lock after repeated failed attempts, sessions expire, and every change is recorded in a tamper-evident audit trail.' },
   { q: 'Can emails come from our own domain?', a: 'Yes. The Super Workspace can connect your own SMTP server, with separate connections per email category, and customise email templates.' },
@@ -676,6 +661,7 @@ export const NAV = [
   { label: 'Features', href: '/features' },
   { label: 'Workspaces', href: '/ecosystem' },
   { label: 'Solutions', href: '/solutions' },
+  { label: 'Pricing', href: '/pricing' },
   { label: 'Why SampCrew', href: '/why-sampcrew' },
   { label: 'Resources', href: '/resources' },
 ] as const;

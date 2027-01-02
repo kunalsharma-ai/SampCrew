@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { emailDomain, samlSatisfiesMfa, type SsoConnectionInput, ssoSatisfiesMfa, UNLIMITED } from '@crew/contracts';
 import { type CacheProvider, type Profile, SAML, ValidateInResponseTo } from '@node-saml/node-saml';
 import { createHash, X509Certificate } from 'node:crypto';
-import { createLocalJWKSet, type JSONWebKeySet, jwtVerify } from 'jose';
+import { createLocalJWKSet, type JSONWebKeySet, type JWTPayload, jwtVerify } from 'jose';
 import { AuditService } from '../../platform/audit/audit.service';
 import { PlatformIntegrationsService } from '../../platform/integrations/platform-integrations.service';
 import { decryptField, encryptField, randomToken, sha256 } from '../../platform/auth/crypto';
@@ -14,7 +14,9 @@ import { OutboxService } from '../../platform/events/outbox.service';
 import { AppError, Errors } from '../../platform/http/errors';
 import { safeRequest } from '../integrations/safe-http';
 
-interface Discovery { issuer: string; authorization_endpoint: string; token_endpoint: string; jwks_uri: string; token_endpoint_auth_methods_supported?: string[] }
+export interface Discovery { issuer: string; authorization_endpoint: string; token_endpoint: string; jwks_uri: string; token_endpoint_auth_methods_supported?: string[]; end_session_endpoint?: string }
+/** An application registered with an OpenID Connect provider. */
+export interface OidcClient { issuer: string; clientId: string; secret: string; redirectUri: string }
 interface ConnectionRow {
   id: string; tenant_id: string; protocol: 'oidc' | 'saml'; issuer: string; client_id: string | null; client_secret_enc: string | null; domains: string[];
   status: string; enforced: boolean; jit_provisioning: boolean; saml_sso_url: string | null; saml_idp_cert: string | null;
@@ -119,9 +121,9 @@ export class SsoService {
     return this.config.INTEGRATIONS_ALLOW_PRIVATE_URLS === 'true';
   }
 
-  private async getJson<T>(url: string): Promise<T> {
+  private async getJson<T>(url: string, fresh = false): Promise<T> {
     const hit = this.cache.get(url);
-    if (hit && Date.now() - hit.at < CACHE_MS) return hit.value as T;
+    if (!fresh && hit && Date.now() - hit.at < CACHE_MS) return hit.value as T;
     let r;
     try {
       r = await safeRequest('GET', url, undefined, { accept: 'application/json' }, { allowPrivate: this.allowPrivate, maxBytes: 200_000 });
@@ -140,8 +142,8 @@ export class SsoService {
   }
 
   /** Reads the provider's discovery document and checks it describes the issuer that was entered. */
-  async discover(issuer: string): Promise<Discovery> {
-    const d = await this.getJson<Discovery>(`${issuer.replace(/\/$/, '')}/.well-known/openid-configuration`);
+  async discover(issuer: string, fresh = false): Promise<Discovery> {
+    const d = await this.getJson<Discovery>(`${issuer.replace(/\/$/, '')}/.well-known/openid-configuration`, fresh);
     if (!d.issuer || d.issuer !== issuer) {
       throw Errors.badRequest('idp_issuer_mismatch', `The provider says its issuer is "${d.issuer ?? 'missing'}", not "${issuer}". Use exactly the issuer it publishes.`);
     }
@@ -463,40 +465,61 @@ export class SsoService {
     return this.finish(c, st, fail, email, name, mfa);
   }
 
-  /** Completes an OpenID Connect sign-in: one use of the state, code exchange, ID token checks, then the member. */
-  async callback(code: string, state: string): Promise<SsoResult> {
-    const { st, c, fail } = await this.consume(state, 'oidc');
-    const d = await this.discover(c.issuer);
-    const secret = decryptField(c.client_secret_enc!, this.config.fieldKeys);
+  /** Sends a code to the provider's token endpoint. */
+  async token(client: OidcClient, d: Discovery, code: string, verifier: string) {
     const postCreds = !(d.token_endpoint_auth_methods_supported ?? ['client_secret_basic']).includes('client_secret_basic');
     const form = new URLSearchParams({
-      grant_type: 'authorization_code', code, redirect_uri: this.redirectUri, code_verifier: decryptField(st.code_verifier_enc!, this.config.fieldKeys),
-      ...(postCreds ? { client_id: c.client_id!, client_secret: secret } : {}),
+      grant_type: 'authorization_code', code, redirect_uri: client.redirectUri, code_verifier: verifier, ...(postCreds ? { client_id: client.clientId, client_secret: client.secret } : {}),
     }).toString();
     const headers: Record<string, string> = { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' };
-    if (!postCreds) headers.authorization = `Basic ${Buffer.from(`${encodeURIComponent(c.client_id!)}:${encodeURIComponent(secret)}`).toString('base64')}`;
+    if (!postCreds) headers.authorization = `Basic ${Buffer.from(`${encodeURIComponent(client.clientId)}:${encodeURIComponent(client.secret)}`).toString('base64')}`;
+    return safeRequest('POST', d.token_endpoint, form, headers, { allowPrivate: this.allowPrivate, maxBytes: 100_000 });
+  }
+
+  keys(d: Discovery, fresh = false) {
+    return this.getJson<JSONWebKeySet>(d.jwks_uri, fresh);
+  }
+
+  /** Checks a token the provider signed: signature, algorithm, issuer, audience and age. */
+  async verifyToken(d: Discovery, clientId: string, token: string, maxTokenAge: string): Promise<JWTPayload> {
+    const check = async (fresh: boolean) =>
+      (await jwtVerify(token, createLocalJWKSet(await this.keys(d, fresh)), { issuer: d.issuer, audience: clientId, algorithms: ['RS256', 'RS384', 'RS512', 'PS256', 'ES256', 'ES384'], maxTokenAge, clockTolerance: 60 })).payload;
+    // The provider may have changed its keys since they were read.
+    return check(false).catch((e: { code?: string }) => { if (e.code !== 'ERR_JWKS_NO_MATCHING_KEY') throw e; return check(true); });
+  }
+
+  /** Trades a code for the ID token and checks it. Every problem is returned in words, without any secret. */
+  async redeem(client: OidcClient, code: string, verifier: string, nonce: string): Promise<{ problem: string } | { claims: JWTPayload; idToken: string }> {
+    const d = await this.discover(client.issuer);
     let tokenRes;
     try {
-      tokenRes = await safeRequest('POST', d.token_endpoint, form, headers, { allowPrivate: this.allowPrivate, maxBytes: 100_000 });
+      tokenRes = await this.token(client, d, code, verifier);
     } catch (err) {
-      return fail(`the provider could not be reached (${(err as Error).message})`);
+      return { problem: `the provider could not be reached (${(err as Error).message})` };
     }
     let tokens: { id_token?: string; error?: string; error_description?: string };
     try {
       tokens = JSON.parse(tokenRes.body);
     } catch {
-      return fail(`the provider answered ${tokenRes.status} without JSON`);
+      return { problem: `the provider answered ${tokenRes.status} without JSON` };
     }
-    if (tokenRes.status !== 200 || !tokens.id_token) return fail(`the provider refused the code (${tokens.error ?? tokenRes.status}${tokens.error_description ? `: ${tokens.error_description.slice(0, 120)}` : ''})`);
-
-    let claims: Record<string, unknown>;
+    if (tokenRes.status !== 200 || !tokens.id_token) return { problem: `the provider refused the code (${tokens.error ?? tokenRes.status}${tokens.error_description ? `: ${tokens.error_description.slice(0, 120)}` : ''})` };
+    let claims: JWTPayload;
     try {
-      const jwks = createLocalJWKSet(await this.getJson<JSONWebKeySet>(d.jwks_uri));
-      ({ payload: claims } = await jwtVerify(tokens.id_token, jwks, { issuer: d.issuer, audience: c.client_id!, algorithms: ['RS256', 'RS384', 'RS512', 'PS256', 'ES256', 'ES384'], maxTokenAge: '10m', clockTolerance: 60 }));
+      claims = await this.verifyToken(d, client.clientId, tokens.id_token, '10m');
     } catch (err) {
-      return fail(`the ID token did not verify (${(err as Error).message})`);
+      return { problem: `the ID token did not verify (${(err as Error).message})` };
     }
-    if (claims.nonce !== st.nonce) return fail('the ID token is for a different sign-in (nonce)');
+    if (claims.nonce !== nonce) return { problem: 'the ID token is for a different sign-in (nonce)' };
+    return { claims, idToken: tokens.id_token };
+  }
+
+  /** Completes an OpenID Connect sign-in: one use of the state, code exchange, ID token checks, then the member. */
+  async callback(code: string, state: string): Promise<SsoResult> {
+    const { st, c, fail } = await this.consume(state, 'oidc');
+    const r = await this.redeem({ issuer: c.issuer, clientId: c.client_id!, secret: decryptField(c.client_secret_enc!, this.config.fieldKeys), redirectUri: this.redirectUri }, code, decryptField(st.code_verifier_enc!, this.config.fieldKeys), st.nonce);
+    if ('problem' in r) return fail(r.problem);
+    const { claims } = r;
     const email = typeof claims.email === 'string' ? claims.email.trim().toLowerCase() : '';
     if (!email) return fail('the provider did not send an email address (add the email scope or claim)');
     if (claims.email_verified !== true && claims.email_verified !== 'true') return fail('the provider did not confirm the email address is verified');

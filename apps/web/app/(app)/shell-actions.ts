@@ -4,9 +4,11 @@ import { act, api, ApiError } from '@/lib/api';
 import { clearSession, setSession, type TokenPair } from '@/lib/session';
 
 export async function logoutAction() {
+  // Someone who came with a Sampledge account signs out there too, or the next click would sign them straight in again.
+  const out = await api<{ url: string | null }>('/auth/sampledge/logout-url').catch(() => null);
   await api('/auth/logout', { method: 'POST' }).catch(() => undefined);
   await clearSession();
-  redirect('/login');
+  redirect(out?.url ?? '/login');
 }
 
 /** Automatic sign-out after inactivity (issue #89): ends the session on the server too, then says why on sign-in. */

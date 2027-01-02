@@ -1,14 +1,16 @@
 import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
-import { planAvailability, type SiteFeature } from '@/lib/site/content';
+import { type SiteFeature } from '@/lib/site/content';
+import { includedIn, websitePlans } from '@/lib/site/plans';
 import { siteUrl } from '@/lib/site/config';
 import { BrowserBar, Check, Icon, Reveal, ShotImg } from './parts';
 
-/** Which plans include a feature (launch catalogue), shown as a badge so nothing looks available when it is not. */
-export function PlanBadge({ f }: { f: SiteFeature }) {
-  const a = planAvailability(f.featureKeys);
+/** Which plans include a feature, as the plans are now, shown as a badge so nothing looks available when it is not. */
+export async function PlanBadge({ f }: { f: SiteFeature }) {
+  const plans = await websitePlans();
+  const a = includedIn(plans, f.featureKeys);
   if (!a) return null;
-  return a.plans.length === 4 ? <span className="sx-badge sx-badge-ok">Included in every plan</span> : <span className="sx-badge sx-badge-plan">Included from the {a.from} plan</span>;
+  return <span className={`sx-badge ${a.names.length === plans!.plans.length ? 'sx-badge-ok' : 'sx-badge-plan'}`}>{a.text}</span>;
 }
 
 /** One feature: heading, explanation, key capabilities, a real screenshot and a link to its own page. */

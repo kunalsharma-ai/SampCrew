@@ -4,14 +4,16 @@ import { Building2, ChevronRight } from 'lucide-react';
 import Link from '@/components/app-link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, useTransition } from 'react';
-import { initialPasswordAction, loginAction, selectTenantAction, ssoStartAction, verifyMfaAction } from '../actions';
+import type { SampledgeOffer, SampledgeStep } from '@/lib/sampledge';
+import { SampledgeButtons } from '../sampledge-buttons';
+import { connectSampledgeAction, initialPasswordAction, loginAction, selectTenantAction, ssoStartAction, verifyMfaAction } from '../actions';
 
-type Step = { kind: 'password' } | { kind: 'sso'; email: string; notice?: string } | { kind: 'mfa'; mfaToken: string } | { kind: 'newPassword'; changeToken: string } | { kind: 'tenant'; selectToken: string; tenants: { id: string; name: string; slug: string }[] };
+type Step = SampledgeStep | { kind: 'password' } | { kind: 'sso'; email: string; notice?: string } | { kind: 'newPassword'; changeToken: string };
 
-export function LoginForm({ title = 'Sign in to SampCrew', next, expired, workspace, ssoFailure, notice, addressProblem }: { title?: string; next: string; expired: boolean; workspace?: string; ssoFailure?: string | null; notice?: string | null; addressProblem?: string | null }) {
+export function LoginForm({ title = 'Sign in to SampCrew', next, expired, workspace, ssoFailure, notice, addressProblem, sampledge, sampledgeStep, sampledgeProblem }: { title?: string; next: string; expired: boolean; workspace?: string; ssoFailure?: string | null; notice?: string | null; addressProblem?: string | null; sampledge: SampledgeOffer; sampledgeStep?: SampledgeStep | null; sampledgeProblem?: string | null }) {
   const router = useRouter();
-  const [step, setStep] = useState<Step>(ssoFailure ? { kind: 'sso', email: '' } : { kind: 'password' });
-  const [error, setError] = useState<string | null>(ssoFailure ?? null);
+  const [step, setStep] = useState<Step>(sampledgeStep ?? (ssoFailure ? { kind: 'sso', email: '' } : { kind: 'password' }));
+  const [error, setError] = useState<string | null>(ssoFailure ?? sampledgeProblem ?? null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
   // A ref, not state: the answer is handled by the closure from the render that sent it, which a state update made
@@ -89,6 +91,44 @@ export function LoginForm({ title = 'Sign in to SampCrew', next, expired, worksp
         </Field>
         <Button type="submit" size="lg" loading={pending}>Continue</Button>
         <button type="button" className="text-[0.8125rem] text-fg-muted hover:text-fg" onClick={() => { setError(null); setStep({ kind: 'password' }); }}>Use a password instead</button>
+      </form>
+    );
+  }
+
+  if (step.kind === 'noAccess') {
+    return (
+      <div className="flex flex-col gap-5" data-testid="sampledge-no-access">
+        <div>
+          <h2 className="text-2xl font-semibold tracking-tight">You have no access to SampCrew yet</h2>
+          <p className="mt-1 text-sm text-fg-muted">Your Sampledge account works, but no company has given it a place in SampCrew. Start a free trial for your company, or ask your HR team for an invitation.</p>
+        </div>
+        <a href={step.registerUrl} className="inline-flex h-11 items-center justify-center rounded-md bg-accent px-4 text-sm font-medium text-accent-fg hover:opacity-90">Start a free trial</a>
+        <p className="text-[0.8125rem] text-fg-muted">Do you have a SampCrew account with another email? Sign in with its password and connect the two in Settings, Security.</p>
+        <button type="button" className="text-[0.8125rem] text-fg-muted hover:text-fg" onClick={() => setStep({ kind: 'password' })}>Use a SampCrew password</button>
+      </div>
+    );
+  }
+
+  if (step.kind === 'connect') {
+    return (
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const password = String(new FormData(e.currentTarget).get('password') ?? '');
+          submit(() => connectSampledgeAction({ linkToken: step.linkToken, password }));
+        }}
+        className="flex flex-col gap-5"
+      >
+        <div>
+          <h2 className="text-2xl font-semibold tracking-tight">Enter your SampCrew password once</h2>
+          <p className="mt-1 text-sm text-fg-muted">There is already a SampCrew account for <span className="font-medium text-fg">{step.email}</span>. Its password shows that it is yours. After that your Sampledge account opens it.</p>
+        </div>
+        {error && <Alert tone="danger">{error}</Alert>}
+        <Field label="SampCrew password" required>
+          {(p) => <PasswordInput {...p} name="password" autoComplete="current-password" required autoFocus />}
+        </Field>
+        <Button type="submit" size="lg" loading={pending}>Connect and sign in</Button>
+        <p className="text-[0.8125rem] text-fg-muted"><Link href="/forgot-password" className="font-medium text-accent hover:underline">Forgot password?</Link> Set a new one, then continue with your Sampledge account again.</p>
       </form>
     );
   }
@@ -214,8 +254,11 @@ export function LoginForm({ title = 'Sign in to SampCrew', next, expired, worksp
       {workspace && <input type="hidden" name="tenantSlug" value={workspace} />}
       <Button type="submit" size="lg" loading={pending}>Sign in</Button>
       <Button type="button" variant="secondary" size="lg" disabled={pending} onClick={() => { setError(null); setStep({ kind: 'sso', email: '' }); }}>Sign in with single sign-on</Button>
+      {sampledge.live && <SampledgeButtons offer={sampledge} next={next} />}
       <p className="text-center text-[0.8125rem] text-fg-muted">
-        New to SampCrew? <Link href="/signup" className="font-medium text-accent hover:underline">Create a workspace</Link>
+        New to SampCrew? {sampledge.live && sampledge.registerUrl
+          ? <a href={sampledge.registerUrl} className="font-medium text-accent hover:underline">Create an account</a>
+          : <Link href="/signup" className="font-medium text-accent hover:underline">Create a workspace</Link>}
       </p>
     </form>
   );

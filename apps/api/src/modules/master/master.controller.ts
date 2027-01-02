@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query, UseGuards } from '@nestjs/common';
+import { plansSaveSchema } from '@crew/contracts';
 import { z } from 'zod';
 import { Public } from '../../platform/authz/decorators';
 import { loadConfig } from '../../platform/config/config';
@@ -6,6 +7,8 @@ import { requestContext } from '../../platform/context/request-context';
 import { Errors } from '../../platform/http/errors';
 import { ZodPipe } from '../../platform/http/zod';
 import { Doc } from '../../platform/openapi/openapi';
+import { identityFindInput, identityStateInput, oidcSaveInput, SampledgeService } from '../identity/sampledge.service';
+import { PlanCatalogueService } from '../platform-admin/plan-catalogue.service';
 import { MasterLaunchService } from './launch.service';
 import { LISTS } from './lists';
 import { manifest } from './manifest';
@@ -36,12 +39,14 @@ export class MasterController {
     private readonly mail: MasterEmailService,
     private readonly launches: MasterLaunchService,
     private readonly trials: MasterTrialService,
+    private readonly people: SampledgeService,
+    private readonly catalogue: PlanCatalogueService,
   ) {}
 
   @Get('manifest')
   @Doc({ summary: 'Master Console: what this application offers. Needs a request signed by the Master Console' })
   manifest() {
-    return manifest(loadConfig().CREW_ENV);
+    return manifest(loadConfig());
   }
 
   @Get('health')
@@ -94,6 +99,53 @@ export class MasterController {
   @Doc({ summary: 'Master Console: start a free trial for a visitor of the website, once per id. Needs a signed request', body: trialStartInput })
   startTrial(@Body(new ZodPipe(trialStartInput)) body: z.infer<typeof trialStartInput>) {
     return this.trials.start(body);
+  }
+
+  @Get('plan-catalogue')
+  @Doc({ summary: 'Master Console: every plan with prices, modules, limits and texts. Needs a signed request' })
+  planCatalogue() {
+    return this.catalogue.status();
+  }
+
+  @Post('plan-catalogue')
+  @HttpCode(200)
+  @Doc({ summary: 'Master Console: add or change a plan, or the order of the plans. Needs a signed request', body: plansSaveSchema })
+  savePlans(@Body(new ZodPipe(plansSaveSchema)) body: z.infer<typeof plansSaveSchema>) {
+    return this.catalogue.save(body);
+  }
+
+  @Get('oidc')
+  @Doc({ summary: 'Master Console: the settings for signing in with a Sampledge account, without the secret. Needs a signed request' })
+  oidc() {
+    return this.people.status();
+  }
+
+  @Post('oidc')
+  @HttpCode(200)
+  @Doc({ summary: 'Master Console: save the settings for signing in with a Sampledge account. Needs a signed request', body: oidcSaveInput })
+  saveOidc(@Body(new ZodPipe(oidcSaveInput)) body: z.infer<typeof oidcSaveInput>) {
+    return this.people.save(body);
+  }
+
+  @Post('oidc/test')
+  @HttpCode(200)
+  @Doc({ summary: 'Master Console: check the saved settings against the identity server. Needs a signed request' })
+  testOidc() {
+    return this.people.test();
+  }
+
+  @Post('identity/find')
+  @HttpCode(200)
+  @Doc({ summary: 'Master Console: the workspaces of one person, by Sampledge account. Changes nothing. Needs a signed request', body: identityFindInput })
+  find(@Body(new ZodPipe(identityFindInput)) body: z.infer<typeof identityFindInput>) {
+    return this.people.find(body);
+  }
+
+  @Post('identity/state')
+  @HttpCode(200)
+  @Doc({ summary: 'Master Console: suspend or reactivate one person everywhere. Needs a signed request', body: identityStateInput })
+  state(@Body(new ZodPipe(identityStateInput)) body: z.infer<typeof identityStateInput>) {
+    return this.people.state(body);
   }
 
   @Post('launch')
