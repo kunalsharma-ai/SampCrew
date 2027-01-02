@@ -124,6 +124,7 @@ const PUBLIC_CHECKED_IN_SERVICE: Record<string, string> = {
   CertificateVerifyController: 'none (a certificate already issued by learning stays verifiable; random code, rate limited)',
   EmailLinksController: 'email_studio for the links inside sent emails: random per-email tokens (open, click, unsubscribe, uploaded pictures); the illustrations are the same public pictures for everyone',
   MasterController: 'none (read-only lists for the Master Samp Console across every workspace; off unless MASTER_CONSOLE_KEYS is set, every request signed, MasterGuard)',
+  MasterLaunchController: 'The Super Admin Console, opened from the Master Console with a one-use code of 60 seconds (MasterLaunchService.exchange); no workspace is involved',
   BillingWebhooksController: 'none (payment confirmations from Razorpay and Stripe, signed with the webhook secret)',
 };
 
