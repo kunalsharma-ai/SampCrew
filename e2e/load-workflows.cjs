@@ -208,8 +208,12 @@ async function main() {
     const booked = (d) => existing.some((r) => r.startDate <= d && d <= r.endDate);
     days[u] = [];
     for (const d of candidates.filter((x) => !booked(x))) {
-      const pv = await call('reads', 'POST', '/leave/requests/preview', tokens[u], { leaveTypeId: leaveType[u], startDate: d, endDate: d });
-      if (Number(pv.days) > 0) days[u].push(d);
+      // Setup, not load: a holiday answers 400 no_working_days (26 January, Republic Day, is in the window in January),
+      // so ask directly and skip it instead of counting it as a failed read.
+      const res = await fetch(`${API}/leave/requests/preview`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${tokens[u]}` }, body: JSON.stringify({ leaveTypeId: leaveType[u], startDate: d, endDate: d }) });
+      const pv = await res.json().catch(() => ({}));
+      if (!res.ok && pv?.error?.code !== 'no_working_days') throw new Error(`leave preview for ${u} on ${d}: ${res.status} ${JSON.stringify(pv).slice(0, 300)}`);
+      if (res.ok && Number(pv.days) > 0) days[u].push(d);
     }
     if (days[u].length < 4) throw new Error(`${u} has too few working days left this year to test leave`);
   }

@@ -105,10 +105,14 @@ const shot = async (p, name) => {
     // The colour picker can be filled before the page has hydrated; React then keeps its own (empty) value and the save
     // sends no colour. Fill until the page shows the picked colour.
     for (let i = 0; ; i++) {
-      await p.getByTestId('brand-colour-header').locator('input[type=color]').fill('#7c3aed');
+      // A fill before hydration leaves the input showing #7c3aed while React still holds no colour; filling the same value
+      // again is then no change to React, so step through another colour first (reproduced with a 6x slower CPU).
+      const picker = p.getByTestId('brand-colour-header').locator('input[type=color]');
+      if (i > 0) await picker.fill('#000000');
+      await picker.fill('#7c3aed');
       const shown = await p.getByTestId('brand-colour-header').getByText('#7c3aed').waitFor({ timeout: 2000 }).then(() => true, () => false);
       if (shown) break;
-      if (i >= 4) throw new Error('the header colour picker did not take the colour');
+      if (i >= 14) throw new Error('the header colour picker did not take the colour');
       console.log('  (header colour not taken yet, filling again)');
     }
     await p.getByTestId('brand-disclaimer').fill('Confidential: meant only for the person named.');

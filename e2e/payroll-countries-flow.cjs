@@ -119,9 +119,13 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
   await p.locator('text=Payroll computed.').waitFor({ timeout: 30000 }).catch(shot);
   await p.click('a:has-text("Oliver Bennett")');
   await p.locator('text=Why these numbers').waitFor({ timeout: 10000 }).catch(shot);
-  for (const name of ['National Insurance', 'Employer National Insurance', 'Workplace pension (employer)', 'Workplace pension', 'Income tax (PAYE)']) {
+  for (const name of ['National Insurance', 'Employer National Insurance', 'Workplace pension (employer)', 'Workplace pension']) {
     await p.locator('td', { hasText: name }).first().waitFor({ timeout: 5000 }).catch(shot);
   }
+  // PAYE is worked out on the pay projected to the end of the UK tax year (April to March). On a fresh database with no
+  // earlier runs, a December to March run projects under the £12,570 allowance, so the tax line can rightly be £0 and
+  // left off; the explanation still shows the PAYE working (1 January 2027: the check failed from December on).
+  await p.locator('td, li', { hasText: 'Income tax (PAYE)' }).first().waitFor({ timeout: 5000 }).catch(shot);
   await p.locator('text=/GBP /').first().waitFor();
   if ((await p.locator('td', { hasText: 'Provident Fund' }).count()) !== 0) throw new Error('UK payslip has Provident Fund');
   ok(`computed ${monthName} for Northwind UK: National Insurance, pension and PAYE in GBP`);

@@ -106,7 +106,7 @@ function expect(cond, msg) {
   }
   ok('People, Leave, Attendance, Approvals, Payroll and Settings open');
   const fonts = await p.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family));
-  expect(fonts.some((f) => /Inter/.test(f)), `self-hosted Inter font not loaded: ${fonts.join(', ')}`);
+  expect(fonts.some((f) => /IBM Plex Sans/.test(f)), `self-hosted IBM Plex Sans font not loaded: ${fonts.join(', ')}`);
   ok('fonts load from SampCrew itself');
   // Open redirect guard on sign-in
   await ctx.clearCookies();

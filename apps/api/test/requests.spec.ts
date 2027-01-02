@@ -25,6 +25,13 @@ describe('Requests: approvers and CC, workflows, changes, leave as a request', (
   };
   const year = new Date().getUTCFullYear() + 1;
   const day = (md: string) => `${year}-${md}`;
+  /** The first Tuesday on or after a date of that year, so a Tuesday-Thursday trip never lands on a weekend. */
+  const tuesdayFrom = (md: string, plusDays = 0) => {
+    const d = new Date(`${year}-${md}T00:00:00Z`);
+    while (d.getUTCDay() !== 2) d.setUTCDate(d.getUTCDate() + 1);
+    d.setUTCDate(d.getUTCDate() + plusDays);
+    return d.toISOString().slice(0, 10);
+  };
   const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
   /** The next working day (Monday to Friday) after today: "tomorrow" unless tomorrow is a weekend. */
   const tomorrow = (() => {
@@ -307,12 +314,12 @@ describe('Requests: approvers and CC, workflows, changes, leave as a request', (
   it('a rejected leave application books nothing, and changes requested on leave close it until it is corrected', async () => {
     const cl = await leaveTypeId('CL');
     const before = await balanceOf('CL', year);
-    const r = ok(await as('emp').post('/requests/leave').send({ leaveTypeId: cl, startDate: day('09-07'), endDate: day('09-08'), reason: 'Trip to Jaipur', primaryApproverId: people.mgr.membershipId }), 201);
+    const r = ok(await as('emp').post('/requests/leave').send({ leaveTypeId: cl, startDate: tuesdayFrom('09-07'), endDate: tuesdayFrom('09-07', 1), reason: 'Trip to Jaipur', primaryApproverId: people.mgr.membershipId }), 201);
     ok(await decide('mgr', r.id, 'changes', 'Take the 9th as well, the team is off.'));
     let v = ok(await as('emp').get(`/requests/${r.id}`));
     expect(v.leave.status).toBe('cancelled');
     expect((await balanceOf('CL', year)).pending).toBe(before.pending);
-    v = ok(await as('emp').post(`/requests/${r.id}/resubmit`).send({ reason: 'Trip to Jaipur', startDate: day('09-07'), endDate: day('09-09') }));
+    v = ok(await as('emp').post(`/requests/${r.id}/resubmit`).send({ reason: 'Trip to Jaipur', startDate: tuesdayFrom('09-07'), endDate: tuesdayFrom('09-07', 2) }));
     expect(v).toMatchObject({ status: 'pending', round: 2, leave: { status: 'pending', days: '3.00' } });
     ok(await decide('mgr', v.id, 'reject', 'Quarter close, not possible.'));
     v = ok(await as('emp').get(`/requests/${r.id}`));

@@ -415,8 +415,9 @@ async function rename(p, builtIn, name) {
     await skewed.goto(BASE + '/');
     await skewed.waitForTimeout(1500);
     const shown = (await skewed.getByTestId('home-header').innerText()).replace(/\s+/g, ' ');
-    const tz = (await asOwner('GET', '/me')).tenant?.timezone ?? 'Asia/Kolkata';
-    // The header's own format: 12-hour with minutes, in the workspace time zone.
+    // Since PR #214 the header shows the time in the device's own zone (the browser's), not the workspace's.
+    const tz = await skewed.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+    // The header's own format: 12-hour with minutes.
     const fmt = (t) => new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: true }).format(t).replace(/\s+/g, ' ');
     const near = [-1, 0, 1].map((m) => fmt(new Date(Date.now() + m * 60_000)));
     expect(near.some((t) => shown.includes(t)), `the home page does not show the server time (${near.join(' / ')}); it shows: ${shown}`);

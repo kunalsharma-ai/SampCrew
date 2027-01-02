@@ -442,6 +442,12 @@ describe('AI copilots, Automation Studio and insights', () => {
       const fortyMonthsAgo = joined.toISOString().slice(0, 10);
       await pool.update('employees', { id: people.asha!.employeeId }, { $set: { date_of_joining: fortyMonthsAgo } });
       await pool.update('employment_records', { employee_id: people.asha!.employeeId }, { $set: { effective_from: fortyMonthsAgo } });
+      // Nia: 34 months in, not yet three years (a fixed 2024-01-01 joining date turned three on 1 January 2027).
+      const nj = new Date();
+      nj.setUTCMonth(nj.getUTCMonth() - 34);
+      const thirtyFourMonthsAgo = nj.toISOString().slice(0, 10);
+      await pool.update('employees', { id: people.nia!.employeeId }, { $set: { date_of_joining: thirtyFourMonthsAgo } });
+      await pool.update('employment_records', { employee_id: people.nia!.employeeId }, { $set: { effective_from: thirtyFourMonthsAgo } });
       fails(await as('manager').get('/insights/attrition'), 403);
       fails(await as('asha').get(`/insights/attrition/${people.asha!.employeeId}`), 403);
       ok(await as('hr').post('/insights/attrition/recalculate'));

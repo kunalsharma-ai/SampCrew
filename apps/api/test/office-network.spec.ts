@@ -7,7 +7,6 @@ const PUNE = { latitude: 18.5204, longitude: 73.8567 };
 const HOME = { latitude: 18.58, longitude: 73.8567 };
 const PUNE_NET = '203.0.113.0/24';
 const COMPANY_NET = '2001:db8:42::/48';
-const istToday = () => new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
 
 /**
  * The office network check (29 December 2026): office public addresses (IPv4 / IPv6, ranges) saved company-wide and per
@@ -41,6 +40,9 @@ describe('office network attendance', () => {
     }
     await pool.tenant(t.id, async (tx) => {
       await app.get(WorkModeService).settings(tx);
+      // Classify from long ago: a run just after midnight checks in on a shift day that started yesterday, before a
+      // classify_from of "today" (the work-mode switch is new in each test workspace).
+      await tx.collection('work_mode_settings').updateOne({}, { $set: { classify_from: '2020-01-01' } });
     });
   });
   afterAll(async () => {
@@ -108,7 +110,8 @@ describe('office network attendance', () => {
   });
 
   it('the register shows the sign each check-in was decided by', async () => {
-    const date = istToday();
+    // The attendance day of the check-ins (just after midnight it is still yesterday's shift day), not the calendar date.
+    const date = (await api(app, tokens.amy!).get('/attendance/today')).body.date as string;
     const reg = await api(app, owner).get(`/attendance/work-mode/register?from=${date}&to=${date}`);
     expect(reg.status, JSON.stringify(reg.body)).toBe(200);
     const row = (key: string) => reg.body.rows.find((x: { employeeId: string }) => x.employeeId === ids[key]);

@@ -12,10 +12,31 @@ import { useSyncExternalStore } from 'react';
  * straight after hydration.
  */
 
+/**
+ * Old names some browsers still report for a zone (Chrome on an Indian device says "Asia/Calcutta"), mapped to the
+ * current IANA name people expect to read.
+ */
+const ZONE_ALIASES: Record<string, string> = {
+  'Asia/Calcutta': 'Asia/Kolkata',
+  'Asia/Katmandu': 'Asia/Kathmandu',
+  'Asia/Saigon': 'Asia/Ho_Chi_Minh',
+  'Asia/Rangoon': 'Asia/Yangon',
+  'Europe/Kiev': 'Europe/Kyiv',
+  'America/Buenos_Aires': 'America/Argentina/Buenos_Aires',
+  'Pacific/Truk': 'Pacific/Chuuk',
+  'Atlantic/Faeroe': 'Atlantic/Faroe',
+};
+
+/** The current IANA name for a zone (see ZONE_ALIASES). */
+export function canonicalZone(tz: string): string {
+  return ZONE_ALIASES[tz] ?? tz;
+}
+
 /** The device's IANA time zone, such as "Asia/Kolkata", or null when the browser does not say. */
 export function deviceTimeZone(): string | null {
   try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return tz ? canonicalZone(tz) : null;
   } catch {
     return null;
   }

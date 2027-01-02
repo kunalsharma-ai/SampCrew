@@ -19,3 +19,12 @@ describe('formatInZone', () => {
     expect(formatInZone('not a date', 'Asia/Kolkata')).toBe('');
   });
 });
+
+describe('deviceTimeZone (Chrome reports old zone names)', () => {
+  it('maps Asia/Calcutta to Asia/Kolkata and leaves current names alone', async () => {
+    const { canonicalZone } = await import('./device-time');
+    expect(canonicalZone('Asia/Calcutta')).toBe('Asia/Kolkata');
+    expect(canonicalZone('Europe/Kiev')).toBe('Europe/Kyiv');
+    expect(canonicalZone('America/New_York')).toBe('America/New_York');
+  });
+});

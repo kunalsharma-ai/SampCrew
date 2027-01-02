@@ -6,7 +6,6 @@ import { addMember, adminPool, api, createApp, createTenant, login, loginWithMfa
 /** The issue's office, and the reading the browser gave: the internet provider's area, accurate to about 15 km. */
 const OFFICE = { latitude: 28.6519, longitude: 77.1909 };
 const GUESS = { latitude: 28.635955, longitude: 77.142426, accuracyM: 15314 };
-const istToday = () => new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
 
 /**
  * Issue #216 (31 December 2026): an employee at the office was "Not verified" all day. A reading that is only an
@@ -40,6 +39,9 @@ describe('issue #216: office attendance with rough browser locations', () => {
     }
     await pool.tenant(t.id, async (tx) => {
       await app.get(WorkModeService).settings(tx);
+      // Classify from long ago: a run just after midnight checks in on a shift day that started yesterday, before a
+      // classify_from of "today" (the work-mode switch is new in each test workspace).
+      await tx.collection('work_mode_settings').updateOne({}, { $set: { classify_from: '2020-01-01' } });
     });
     const g = await api(app, owner).put(`/attendance/work-mode/offices/${office}`).send({ ...OFFICE, radiusM: 200, networks: ['203.0.113.0/24'] });
     expect(g.status, JSON.stringify(g.body)).toBe(200);
@@ -74,7 +76,8 @@ describe('issue #216: office attendance with rough browser locations', () => {
   });
 
   it('HR sees the same status as the employee, with the reading accuracy, and can correct the day', async () => {
-    const date = istToday();
+    // The attendance day of the check-ins (just after midnight it is still yesterday's shift day), not the calendar date.
+    const date = (await api(app, tokens.ana!).get('/attendance/today')).body.date as string;
     const reg = await api(app, owner).get(`/attendance/work-mode/register?from=${date}&to=${date}`);
     expect(reg.status, JSON.stringify(reg.body)).toBe(200);
     const row = (key: string) => reg.body.rows.find((x: { employeeId: string }) => x.employeeId === ids[key]);
