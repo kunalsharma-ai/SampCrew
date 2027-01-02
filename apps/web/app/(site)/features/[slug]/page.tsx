@@ -8,12 +8,10 @@ import { FEATURE_BY_SLUG, LEVELS, featureNames } from '@/lib/site/content';
 import { includedIn, websitePlans } from '@/lib/site/plans';
 import { siteUrl } from '@/lib/site/config';
 import { faqLd, pageMetadata, serviceLd, webPageLd } from '@/lib/site/seo';
-import { FEATURE_SLUGS, type FeatureSlug } from '@/lib/site/routes';
+import type { FeatureSlug } from '@/lib/site/routes';
 
-export function generateStaticParams() {
-  return FEATURE_SLUGS.map((slug) => ({ slug }));
-}
-export const dynamicParams = false;
+/** Shows which plans include the feature as they are now, so it is never built ahead. */
+export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const f = FEATURE_BY_SLUG[(await params).slug as FeatureSlug];

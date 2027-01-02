@@ -22,7 +22,8 @@ SampCrew remembers the account by the identity server's own ID for the person, n
 | The person | What happens |
 |---|---|
 | Is connected already | Signed in, with the two-step code if SampCrew asks for one |
-| Has a SampCrew account with the same verified email | Enters the SampCrew password once, then both are connected |
+| Has a SampCrew account with the same email, confirmed in both places | Connected and signed in, with a notice by email |
+| The same, but the email was never confirmed in SampCrew | Enters the SampCrew password once, then both are connected |
 | Has an invitation | Accepts it with the Sampledge account, without a new password |
 | Has no SampCrew account | Is told so, with the link to register. No account is made |
 

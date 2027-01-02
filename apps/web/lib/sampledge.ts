@@ -35,15 +35,18 @@ export async function browserBinding() {
   return (await cookies()).get(BINDING)?.value ?? '';
 }
 
+/** SampCrew's own address. Behind a proxy the request only knows the address inside the server. */
+const home = (origin: string) => process.env.WEB_PUBLIC_URL || origin;
+
 export async function sampledgeFailed(origin: string, message: string) {
   (await cookies()).set(SSO_ERROR_COOKIE, message.slice(0, 300), { ...options, maxAge: 60 });
-  return NextResponse.redirect(new URL('/login?sampledge=failed', origin), { status: 303 });
+  return NextResponse.redirect(new URL('/login?sampledge=failed', home(origin)), { status: 303 });
 }
 
 /** Goes on after the identity server sent the browser back: into SampCrew, or to the one step that is missing. */
 export async function finishSampledge(origin: string, code: string, state: string) {
   const jar = await cookies();
-  const to = (path: string) => NextResponse.redirect(new URL(path, origin), { status: 303 });
+  const to = (path: string) => NextResponse.redirect(new URL(path, home(origin)), { status: 303 });
   let r: Result;
   try {
     r = await api<Result>('/auth/sampledge/callback', { method: 'POST', body: { code, state, binding: await browserBinding() }, auth: false });

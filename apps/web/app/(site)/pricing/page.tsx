@@ -37,7 +37,10 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
   const wanted = (await searchParams).currency;
   const currency = plans?.currencies.find((c) => c === wanted) ?? plans?.currencies[0];
   const shown = plans?.plans ?? [];
-  const groups = [...new Set(shown[0]?.features.map((f) => f.group) ?? [])];
+  // A module that stands alone in its group needs no heading of its own.
+  const rows = shown[0]?.features.map((f, i) => ({ name: f.name, group: f.group, i })) ?? [];
+  const many = [...new Set(rows.map((f) => f.group))].filter((g) => g && rows.filter((f) => f.group === g).length > 1);
+  const groups = [...many.map((g) => ({ name: g!, rows: rows.filter((f) => f.group === g) })), { name: many.length ? 'More modules' : 'Modules', rows: rows.filter((f) => !many.includes(f.group)) }].filter((g) => g.rows.length);
   const start = (account.live && account.registerUrl) || '/contact';
   const offers = shown.filter((p) => !p.priceText).flatMap((p) => p.prices.filter((x) => x.every === 'month').map((x) => ({ '@type': 'Offer', name: p.name, url: absoluteUrl('/pricing'), priceSpecification: { '@type': 'UnitPriceSpecification', price: x.amount, priceCurrency: x.currency, unitText: `${plans!.per} per month` } })));
   return (
@@ -62,7 +65,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
                   <article key={p.key} className="sx-tile sx-plan" data-highlighted={p.highlighted || undefined} data-testid={`plan-${p.key}`}>
                     {p.highlighted && <span className="sx-badge">Recommended</span>}
                     <h2 className="sx-h3">{p.name}</h2>
-                    {p.text && <p>{p.text}</p>}
+                    {p.text && <p className="sx-plan-text">{p.text}</p>}
                     <Price p={p} plans={plans!} currency={currency} />
                     <Link href={p.priceText || !p.prices.length ? '/contact' : start} className={`sx-btn sx-btn-sm ${p.highlighted ? 'sx-btn-primary' : 'sx-btn-ghost'}`}>{p.priceText || !p.prices.length ? 'Contact us' : 'Get started'}</Link>
                     <ul className="sx-ticks">
@@ -80,10 +83,10 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
                     {shown[0]!.limits.map((l, i) => <tr key={l.name}><th scope="row">{l.name}</th>{shown.map((p) => <td key={p.key}>{number(p.limits[i]!.value)}</td>)}</tr>)}
                   </tbody>
                   {groups.map((g) => (
-                    <tbody key={g ?? ''}>
-                      {g && <tr className="sx-compare-group"><th scope="rowgroup" colSpan={shown.length + 1}>{g}</th></tr>}
-                      {shown[0]!.features.map((f, i) => f.group === g && (
-                        <tr key={f.name}><th scope="row">{f.name}</th>{shown.map((p) => <td key={p.key}>{p.features[i]!.included ? <Tick role="img" aria-label="Included" /> : <Minus role="img" aria-label="Not included" className="no" />}</td>)}</tr>
+                    <tbody key={g.name}>
+                      <tr className="sx-compare-group"><th scope="rowgroup" colSpan={shown.length + 1}>{g.name}</th></tr>
+                      {g.rows.map((f) => (
+                        <tr key={f.name}><th scope="row">{f.name}</th>{shown.map((p) => <td key={p.key}>{p.features[f.i]!.included ? <Tick role="img" aria-label="Included" /> : <Minus role="img" aria-label="Not included" className="no" />}</td>)}</tr>
                       ))}
                     </tbody>
                   ))}
