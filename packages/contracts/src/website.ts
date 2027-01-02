@@ -154,6 +154,7 @@ export const SITE_PAGES = [
   ...FEATURE_SLUGS.map((s) => ({ key: `feature:${s}`, path: `/features/${s}`, priority: 0.8, changeFrequency: 'monthly' as const })),
   { key: 'ecosystem', path: '/ecosystem', priority: 0.8, changeFrequency: 'monthly' },
   { key: 'solutions', path: '/solutions', priority: 0.8, changeFrequency: 'monthly' },
+  { key: 'pricing', path: '/pricing', priority: 0.9, changeFrequency: 'weekly' },
   { key: 'why', path: '/why-sampcrew', priority: 0.8, changeFrequency: 'monthly' },
   { key: 'security', path: '/security', priority: 0.7, changeFrequency: 'monthly' },
   { key: 'resources', path: '/resources', priority: 0.7, changeFrequency: 'weekly' },

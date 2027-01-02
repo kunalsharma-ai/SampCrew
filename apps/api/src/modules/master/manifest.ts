@@ -78,6 +78,7 @@ export const manifest = (config: Pick<AppConfig, 'CREW_ENV' | 'WEB_PUBLIC_URL' |
   email: { readScope: EMAIL_READ, writeScope: EMAIL_WRITE },
   launch: { scope: LAUNCH_SCOPE },
   trial: { readScope: TRIAL_READ, writeScope: TRIAL_WRITE, startScope: TRIAL_START },
+  plans: { readScope: 'plans.read', writeScope: 'plans.manage' },
   oidc: { readScope: OIDC_READ, writeScope: OIDC_WRITE },
   identity: { readScope: IDENTITY_READ, writeScope: IDENTITY_WRITE, ...sampledgeUrls(config) },
 });

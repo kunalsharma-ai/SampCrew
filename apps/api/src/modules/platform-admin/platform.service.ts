@@ -342,15 +342,16 @@ export class PlatformService {
     });
   }
 
-  async setPrice(planKey: string, input: { currency: string; monthly: string; annualPerMonth: string }) {
-    return this.db.platform(async (tx) => {
+  async setPrice(planKey: string, input: { currency: string; monthly: string; annualPerMonth: string }, within?: PlatformTx) {
+    const change = async (tx: PlatformTx) => {
       const plan = await tx.collection<{ id: string }>('plans').findOne({ key: planKey });
       if (!plan) throw Errors.notFound('Plan');
       const price = { monthly_per_seat: input.monthly, annual_per_seat_month: input.annualPerMonth };
       await tx.collection('plan_prices').upsert({ plan_id: plan.id, currency: input.currency }, { plan_id: plan.id, currency: input.currency, ...price }, { $set: price });
       await this.audit.record(tx, { tenantId: null, action: 'platform.plan_price_changed', resourceType: 'plan', resourceId: planKey, changes: input });
       return { ok: true, note: 'New prices apply to new subscriptions and plan changes. Existing subscriptions keep their price until renewal.' };
-    });
+    };
+    return within ? change(within) : this.db.platform(change);
   }
 
   async health() {

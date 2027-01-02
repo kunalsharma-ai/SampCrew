@@ -182,6 +182,7 @@ import { PlatformService } from './modules/platform-admin/platform.service';
 import { AccessControlsService } from './modules/platform-admin/access-controls.service';
 import { PlatformFeaturesService } from './modules/platform-admin/platform-features.service';
 import { PlansService } from './modules/platform-admin/plans.service';
+import { PlanCatalogueService } from './modules/platform-admin/plan-catalogue.service';
 import { StatutoryPacksService } from './modules/platform-admin/statutory-packs.service';
 import { TenantControlService } from './modules/platform-admin/tenant-control.service';
 import { RolesController } from './modules/roles/roles.controller';
@@ -234,7 +235,7 @@ import { AnnouncementsService } from './modules/helpdesk/announcements.service';
 import { AnnouncementsController, HelpdeskController } from './modules/helpdesk/helpdesk.controller';
 import { HelpdeskService } from './modules/helpdesk/helpdesk.service';
 import { HelpController, PlatformHelpController, PublicHelpController } from './modules/help/help.controller';
-import { ConsoleWebsiteController, PublicWebsiteController } from './modules/website/website.controller';
+import { ConsoleWebsiteController, PublicPlansController, PublicWebsiteController } from './modules/website/website.controller';
 import { WebsiteService } from './modules/website/website.service';
 import { HelpContentService } from './modules/help/help-content.service';
 import { HelpAnalyticsService } from './modules/help/help-analytics.service';
@@ -424,6 +425,7 @@ export const CONTROLLERS = [
   PlatformHelpController,
   PublicHelpController,
   PublicWebsiteController,
+  PublicPlansController,
   ConsoleWebsiteController,
   CommFilesController,
   LmsController,
@@ -495,6 +497,7 @@ export const CONTROLLERS = [
     AccessControlsService,
     PlatformFeaturesService,
     PlansService,
+    PlanCatalogueService,
     StatutoryPacksService,
     TenantControlService,
     NotificationService,

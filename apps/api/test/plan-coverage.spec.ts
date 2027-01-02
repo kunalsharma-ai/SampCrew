@@ -108,6 +108,7 @@ const PUBLIC_CHECKED_IN_SERVICE: Record<string, string> = {
   ProposalsPublicController: 'staffing_bids (ProposalsPublicService)',
   CareersPublicController: 'recruitment (CareersService)',
   CareerIntakeController: 'recruitment (CareerSyncService.receive), with the website key of the integration',
+  PublicPlansController: 'none: the public plans and prices of the SampCrew website, read-only (PlanCatalogueService.forWebsite; no workspace data)',
   PublicHelpController: 'none: platform Help & Support content with the public audience, read-only (HelpContentService.publicHome)',
   ResumeFilesController: 'signed, expiring links issued by a gated module',
   ReceiptFilesController: 'signed, expiring links issued by a gated module',

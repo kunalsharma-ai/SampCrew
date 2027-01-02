@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { PlanBadge } from '@/components/site/feature-row';
 import { BrowserBar, Check, Cta, Icon, JsonLd, PageHero, Reveal, ShotImg } from '@/components/site/parts';
-import { FEATURE_BY_SLUG, LEVELS, featureNames, planAvailability } from '@/lib/site/content';
+import { FEATURE_BY_SLUG, LEVELS, featureNames } from '@/lib/site/content';
+import { includedIn, websitePlans } from '@/lib/site/plans';
 import { siteUrl } from '@/lib/site/config';
 import { faqLd, pageMetadata, serviceLd, webPageLd } from '@/lib/site/seo';
 import { FEATURE_SLUGS, type FeatureSlug } from '@/lib/site/routes';
@@ -24,7 +25,8 @@ export default async function FeaturePage({ params }: { params: Promise<{ slug: 
   const f = FEATURE_BY_SLUG[(await params).slug as FeatureSlug];
   if (!f) notFound();
   const path = `/features/${f.slug}`;
-  const plans = planAvailability(f.featureKeys);
+  const all = await websitePlans();
+  const plans = (f.planKeys ?? f.featureKeys).flatMap((k) => { const a = includedIn(all, [k]); return a ? [{ name: featureNames([k])[0]!, text: a.text }] : []; });
   return (
     <>
       <JsonLd data={[webPageLd({ path, name: f.seoTitle, description: f.description }), serviceLd({ name: `SampCrew ${f.name}`, description: f.description, path, keyword: f.primaryKeyword }), faqLd(f.faqs)]} />
@@ -83,10 +85,11 @@ export default async function FeaturePage({ params }: { params: Promise<{ slug: 
             <ul className="sx-ticks" style={{ marginTop: '1rem' }}>
               {LEVELS.filter((l) => (f.levels as readonly string[]).includes(l.key)).map((l) => <li key={l.key}><Check /><div><strong>{l.name}</strong><p>{l.audience}</p></div></li>)}
             </ul>
-            {plans && (
+            {plans.length > 0 && (
               <>
                 <h2 className="sx-h3" style={{ fontSize: '1.15rem', marginTop: '1.75rem' }}>Plans</h2>
-                <p style={{ color: 'var(--muted-dark)', margin: '0.5rem 0 0', fontSize: '0.95rem' }}>{featureNames(f.featureKeys).join(', ')}: included in {plans.plans.join(', ')}. Plans are set per company by the SampCrew team.</p>
+                {plans.map((p) => <p key={p.name} style={{ color: 'var(--muted-dark)', margin: '0.5rem 0 0', fontSize: '0.95rem' }}>{p.name}: {p.text.charAt(0).toLowerCase() + p.text.slice(1)}.</p>)}
+                <p style={{ margin: '0.75rem 0 0' }}><Link href="/pricing" className="sx-link">Compare plans <ArrowRight aria-hidden /></Link></p>
               </>
             )}
           </Reveal>

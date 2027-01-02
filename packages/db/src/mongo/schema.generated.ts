@@ -8119,6 +8119,8 @@ export const TABLES: Record<string, TableSpec> = {
       created_at: {"default": {"fn": "now"}, "required": true, "type": "timestamp"},
       customised_at: {"type": "timestamp"},
       customised_by_admin_id: {"type": "uuid"},
+      // Shown more strongly on the websites. Selling points and the text instead of a price are written in the Master Console (2 January 2027).
+      highlighted: {"default": false, "type": "bool"},
       id: {"default": {"fn": "uuid"}, "required": true, "type": "uuid"},
       is_public: {"default": true, "required": true, "type": "bool"},
       key: {"required": true, "type": "string"},
@@ -8126,6 +8128,8 @@ export const TABLES: Record<string, TableSpec> = {
       name: {"required": true, "type": "string"},
       // Per limit: { policy: 'block' | 'overage', prices: { INR: '0.50' } } (see planBillingUpdate).
       overage: {"default": {"json": {}}, "type": "json"},
+      points: {"default": {"json": []}, "type": "string[]"},
+      price_text: {"type": "string"},
       quote_only: {"default": false, "required": true, "type": "bool"},
       // Retired: closed to new subscriptions and plan changes into it; clients already on it keep it unchanged.
       retired_at: {"type": "timestamp"},

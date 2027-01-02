@@ -190,7 +190,7 @@ export class AuthController {
   @Public()
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post('signup')
-  @Doc({ summary: 'Create a workspace (tenant) and its owner account; starts a 14-day Professional trial', body: signupRequest })
+  @Doc({ summary: 'Create a workspace (tenant) and its owner account; starts the trial and plan set in the Console', body: signupRequest })
   signup(@Body(new ZodPipe(signupRequest)) body: z.infer<typeof signupRequest>, @Req() req: Request) {
     return this.auth.signup(body, clientOf(req));
   }

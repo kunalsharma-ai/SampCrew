@@ -14,7 +14,7 @@ export const SITE_HOME_ROUTE = '/website';
 export { FEATURE_SLUGS, ARTICLE_SLUGS, SITE_PAGES, type FeatureSlug, type ArticleSlug, type SitePageKey } from '@crew/contracts';
 
 /** Path prefixes of the website (besides "/"), open without a session and indexable. */
-export const SITE_PUBLIC_PREFIXES = [SITE_HOME_ROUTE, '/platform', '/features', '/ecosystem', '/solutions', '/why-sampcrew', '/security', '/resources', '/faq', '/about', '/contact', '/privacy-policy', '/terms', '/sitemap.xml', '/robots.txt', '/site', '/manifest.webmanifest', '/opengraph-image'];
+export const SITE_PUBLIC_PREFIXES = [SITE_HOME_ROUTE, '/platform', '/features', '/ecosystem', '/solutions', '/pricing', '/why-sampcrew', '/security', '/resources', '/faq', '/about', '/contact', '/privacy-policy', '/terms', '/sitemap.xml', '/robots.txt', '/site', '/manifest.webmanifest', '/opengraph-image'];
 
 export function isSitePath(pathname: string): boolean {
   return SITE_PUBLIC_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
