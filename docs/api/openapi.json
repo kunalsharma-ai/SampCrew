@@ -124865,6 +124865,145 @@
           }
         }
       }
+    },
+    "/api/v1/master/v1/manifest": {
+      "get": {
+        "tags": [
+          "Master"
+        ],
+        "summary": "Master Console: what this application offers. Needs a request signed by the Master Console",
+        "operationId": "Master_manifest",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/master/v1/health": {
+      "get": {
+        "tags": [
+          "Master"
+        ],
+        "summary": "Master Console: database, database updates and background work. Needs a signed request",
+        "operationId": "Master_health",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/master/v1/stats": {
+      "get": {
+        "tags": [
+          "Master"
+        ],
+        "summary": "Master Console: counts of clients, users, subscriptions, help queries and enquiries. Needs a signed request",
+        "operationId": "Master_stats",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/master/v1/{list}": {
+      "get": {
+        "tags": [
+          "Master"
+        ],
+        "summary": "Master Console: one page of organisations, users, admins, plans, features, tickets, enquiries or audit. Needs a signed request",
+        "operationId": "Master_list",
+        "security": [],
+        "parameters": [
+          {
+            "name": "list",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "4XX": {
+            "description": "Error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

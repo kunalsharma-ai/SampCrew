@@ -217,6 +217,8 @@ describe('Phase 12 production readiness', () => {
       // Links inside sent emails (Email Studio): the illustrations, a company's uploaded branding picture by random token, the open pixel,
       // tracked clicks and the unsubscribe page. Each email has its own random token; unsubscribing never touches security emails.
       'GET /email-links/art/:name', 'GET /email-links/asset/:token', 'GET /email-links/o/:file', 'GET /email-links/c/:token/:i', 'GET /email-links/u/:token', 'POST /email-links/u/:token',
+      // The Master Samp Console: 404 unless MASTER_CONSOLE_KEYS is set, then only requests signed with its key (MasterGuard, master-console.spec.ts).
+      'GET /master/v1/manifest', 'GET /master/v1/health', 'GET /master/v1/stats', 'GET /master/v1/:list',
     ];
 
     it('only the reviewed routes are reachable without signing in', () => {
