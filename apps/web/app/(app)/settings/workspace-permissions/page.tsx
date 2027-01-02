@@ -28,7 +28,7 @@ export default async function WorkspacePermissionsPage({ searchParams }: { searc
         title="Workspace Permissions"
         description="Choose what each HR Workspace and the Employee Workspaces may do. A workspace never gets more than its parent allows: a module switched off above stays off here, whatever the switch says."
       />
-      <PermissionsEditor key={`${view.level}:${view.groupId}:${view.updatedAt ?? ''}`} view={view} canEdit={can(me, 'hierarchy:manage')} />
+      <PermissionsEditor key={`${view.level}:${view.groupId}`} view={view} canEdit={can(me, 'hierarchy:manage')} />
     </>
   );
 }

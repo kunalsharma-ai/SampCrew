@@ -120,7 +120,7 @@ async function Permissions({ canEdit }: { canEdit: boolean }) {
   return (
     <div className="space-y-3">
       <p className="text-[0.8125rem] text-fg-muted">What every Employee Workspace may do, and every HR Workspace person in My Day. Switches only take away. Press Save Changes to apply to everyone at once.</p>
-      <PermissionsEditor key={view.updatedAt ?? 'never'} view={view} canEdit={canEdit} embedded opens={tabsOfSwitches('employee')} />
+      <PermissionsEditor view={view} canEdit={canEdit} embedded opens={tabsOfSwitches('employee')} />
     </div>
   );
 }

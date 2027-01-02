@@ -122,7 +122,7 @@ async function Permissions({ id, name, canEdit }: { id: string; name: string; ca
   return (
     <div className="space-y-3">
       <p className="text-[0.8125rem] text-fg-muted">What the admins of {name} may do. A switch can only take away: a module that is not given stays off whatever its switches say. Press Save Changes to apply; everyone in {name} gets it at once.</p>
-      <PermissionsEditor key={`${view.groupId}:${view.updatedAt ?? ''}`} view={view} canEdit={canEdit} embedded opens={tabsOfSwitches('hr')} />
+      <PermissionsEditor key={view.groupId} view={view} canEdit={canEdit} embedded opens={tabsOfSwitches('hr')} />
     </div>
   );
 }
