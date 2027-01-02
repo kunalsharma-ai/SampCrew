@@ -206,6 +206,9 @@ describe('Phase 12 production readiness', () => {
       'POST /billing/webhooks/:provider',
       // Signed, expiring download links for verification, asset, custom field and learning files (like GET /files/:id).
       'GET /files/bgv/:id', 'GET /files/assets/:id', 'GET /files/fields/:id', 'GET /files/learning/:id',
+      // The public SampCrew website: its own settings, all shown in its pages (SEO, redirects, analytics ids, contact details), and its contact
+      // form, which only stores an enquiry (bot trap, consent required). Both rate limited.
+      'GET /public/website', 'POST /public/website/enquiries',
       // The company website sends career applications with the API key from Settings > Career Integration (hashed, checked per call).
       'POST /public/career-intake/:id/candidates',
       // Calls from other systems into a company's integration: each needs that connection's own key; SampConnect actions are also HMAC-signed.
