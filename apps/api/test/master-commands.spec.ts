@@ -22,6 +22,7 @@ describe('Changes from the Master Samp Console', () => {
   let app: INestApplication;
   let pool: TestDb;
   let t: TestTenant;
+  let settings: Awaited<ReturnType<TestDb['find']>> = [];
 
   const tag = randomUUID().slice(0, 6);
 
@@ -107,6 +108,7 @@ describe('Changes from the Master Samp Console', () => {
     process.env.CREW_DISABLE_DISPATCHER = 'true';
     app = await createApp();
     pool = adminPool();
+    settings = await pool.find('platform_settings', {});
     t = await createTenant(pool);
     const email = `${t.slug}@sampledge.test`;
     await pool.insert('platform_admins', { email, full_name: `Console ${tag}`, password_hash: await hashPassword(PASSWORD), role: 'super_admin' });
@@ -116,6 +118,9 @@ describe('Changes from the Master Samp Console', () => {
   });
   afterAll(async () => {
     await clearIntegration(app, 'email');
+    // The other tests read the same Console settings, such as the length of a trial.
+    await pool.delete('platform_settings', {});
+    for (const row of settings) await pool.insert('platform_settings', row);
     delete process.env.MASTER_CONSOLE_KEYS;
     await app?.close();
     await pool?.end();
