@@ -7,7 +7,7 @@ import { Errors } from '../../platform/http/errors';
 import { createVerifier, MasterAuthError } from './signing';
 import { COMMANDS } from './commands';
 import { LISTS } from './lists';
-import { CONNECTION_SCOPE, EMAIL_READ, EMAIL_WRITE, LAUNCH_SCOPE, SCOPES, STATS_SCOPE, TRIAL_READ, TRIAL_START, TRIAL_WRITE } from './manifest';
+import { CONNECTION_SCOPE, EMAIL_READ, EMAIL_WRITE, IDENTITY_READ, IDENTITY_WRITE, LAUNCH_SCOPE, OIDC_READ, OIDC_WRITE, SCOPES, STATS_SCOPE, TRIAL_READ, TRIAL_START, TRIAL_WRITE } from './manifest';
 
 export const MASTER_APP_KEY = 'sampcrew';
 /**
@@ -31,11 +31,12 @@ function scopeOf(method: string, [route = '', ...rest]: string[], body: unknown)
   const path = [route, ...rest].join('/');
   if (method === 'POST') {
     if (path === 'commands') return COMMANDS.find((c) => c.type === (body as { type?: unknown } | undefined)?.type)?.scope;
-    return ({ email: EMAIL_WRITE, 'email/test': EMAIL_WRITE, launch: LAUNCH_SCOPE, trial: TRIAL_WRITE, 'trial/start': TRIAL_START } as Record<string, string>)[path];
+    return ({ email: EMAIL_WRITE, 'email/test': EMAIL_WRITE, launch: LAUNCH_SCOPE, trial: TRIAL_WRITE, 'trial/start': TRIAL_START, oidc: OIDC_WRITE, 'oidc/test': OIDC_WRITE, 'identity/find': IDENTITY_READ, 'identity/state': IDENTITY_WRITE } as Record<string, string>)[path];
   }
   if (path === 'manifest' || path === 'health') return CONNECTION_SCOPE;
   if (path === 'stats') return STATS_SCOPE;
   if (path === 'email') return EMAIL_READ;
+  if (path === 'oidc') return OIDC_READ;
   if (path === 'trial') return TRIAL_READ;
   const list = LISTS.find((l) => l.resource === route);
   return rest.length === 0 || (rest.length === 1 && list?.details) ? list?.scope : undefined;

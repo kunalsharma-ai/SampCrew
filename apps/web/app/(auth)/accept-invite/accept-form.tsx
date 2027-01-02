@@ -1,9 +1,11 @@
 'use client';
 import { Alert, Button, Field, Input, PasswordInput } from '@crew/ui';
 import { useState, useTransition } from 'react';
+import type { SampledgeOffer } from '@/lib/sampledge';
+import { SampledgeButtons } from '../sampledge-buttons';
 import { acceptInviteAction } from '../actions';
 
-export function AcceptForm({ token, invite }: { token: string; invite: { email: string; tenantName: string; fullName: string; existingAccount: boolean } }) {
+export function AcceptForm({ token, invite, sampledge }: { token: string; sampledge: SampledgeOffer; invite: { email: string; tenantName: string; fullName: string; existingAccount: boolean } }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [fe, setFe] = useState<Record<string, string>>({});
@@ -26,6 +28,12 @@ export function AcceptForm({ token, invite }: { token: string; invite: { email: 
         <h2 className="text-2xl font-semibold tracking-tight">Join {invite.tenantName}</h2>
         <p className="mt-1 text-sm text-fg-muted">You were invited as <span className="font-medium text-fg">{invite.email}</span>.</p>
       </div>
+      {sampledge.live && (
+        <>
+          <SampledgeButtons offer={sampledge} invitation={token} />
+          <p className="text-center text-xs text-fg-subtle">or</p>
+        </>
+      )}
       {error && <Alert tone="danger">{error}</Alert>}
       <Field label="Full name" error={fe.fullName} required>{(p) => <Input {...p} name="fullName" defaultValue={invite.fullName} required />}</Field>
       <Field

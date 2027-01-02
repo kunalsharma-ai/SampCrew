@@ -265,6 +265,7 @@ import { ScimController } from './modules/identity/scim.controller';
 import { ScimService } from './modules/identity/scim.service';
 import { ScimGroupsService } from './modules/identity/scim-groups.service';
 import { SsoService } from './modules/identity/sso.service';
+import { SampledgeService } from './modules/identity/sampledge.service';
 import { PrivacyController, RetentionController } from './modules/privacy/privacy.controller';
 import { PrivacyService } from './modules/privacy/privacy.service';
 import { ApiKeysService } from './modules/integrations/api-keys.service';
@@ -657,6 +658,7 @@ export const CONTROLLERS = [
     WorkflowRunnerService,
     ApiKeysService,
     SsoService,
+    SampledgeService,
     ScimService,
     ScimGroupsService,
     PrivacyService,

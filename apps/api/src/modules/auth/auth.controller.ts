@@ -22,13 +22,23 @@ import {
   passwordResetsQuery,
 } from '@crew/contracts';
 import type { Request } from 'express';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { AllowWithoutMfa, Public, AllowWhenLocked, RequirePermission } from '../../platform/authz/decorators';
+import { requestContext } from '../../platform/context/request-context';
 import { UuidPipe, ZodPipe } from '../../platform/http/zod';
 import { Doc } from '../../platform/openapi/openapi';
+import { SampledgeService } from '../identity/sampledge.service';
 import { SsoService } from '../identity/sso.service';
 import { AuthService } from './auth.service';
 import { PasswordResetService } from './password-reset.service';
+
+const secretToken = z.string().min(20).max(200);
+const sampledgeStart = z.object({ returnTo: z.string().max(2000).optional(), loginHint: z.string().max(254).optional(), button: z.string().max(64).optional(), invitation: secretToken.optional() }).strict();
+const sampledgeCallback = z.object({ code: z.string().min(1).max(4000), state: secretToken, binding: secretToken }).strict();
+const sampledgePassword = z.object({ linkToken: secretToken, password: z.string().min(1).max(200), binding: secretToken }).strict();
+const sampledgeConnect = z.object({ password: z.string().min(1).max(200).optional() }).strict();
+const workspacesInput = z.object({ selectToken: z.string().min(20).max(4000) }).strict();
+const logoutToken = z.object({ logout_token: z.string().min(20).max(20_000) });
 
 const clientOf = (req: Request) => {
   const c = req.headers['x-crew-client'];
@@ -42,7 +52,69 @@ export class AuthController {
     private readonly auth: AuthService,
     private readonly sso: SsoService,
     private readonly resets: PasswordResetService,
+    private readonly sampledge: SampledgeService,
   ) {}
+
+  @Public()
+  @Get('sampledge')
+  @Doc({ summary: 'Whether the sign-in page offers "Continue with Sampledge account", and where a new person registers' })
+  sampledgeOffer() {
+    return this.sampledge.offer();
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Post('sampledge/start')
+  @HttpCode(200)
+  @Doc({ summary: 'Start signing in with a Sampledge account: the address to send the browser to, and a secret to keep in that browser', body: sampledgeStart })
+  sampledgeStart(@Body(new ZodPipe(sampledgeStart)) body: z.infer<typeof sampledgeStart>) {
+    return this.sampledge.start(body);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Post('sampledge/callback')
+  @HttpCode(200)
+  @Doc({ summary: 'Finish signing in with a Sampledge account, in the browser that started it. May ask for the two-step code, a workspace, or once for the SampCrew password', body: sampledgeCallback })
+  sampledgeCallback(@Body(new ZodPipe(sampledgeCallback)) body: z.infer<typeof sampledgeCallback>) {
+    return this.auth.sampledgeCallback(body.code, body.state, body.binding);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('sampledge/password')
+  @HttpCode(200)
+  @Doc({ summary: 'Connect an existing account to the Sampledge account with its SampCrew password, once, and go on signing in', body: sampledgePassword })
+  sampledgePassword(@Body(new ZodPipe(sampledgePassword)) body: z.infer<typeof sampledgePassword>) {
+    return this.auth.sampledgePassword(body.linkToken, body.password, body.binding);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 600, ttl: 60_000 } })
+  @Post('sampledge/backchannel-logout')
+  @HttpCode(200)
+  @Header('cache-control', 'no-store')
+  @Doc({ summary: 'The Sampledge identity server says that a session ended there: a signed token, accepted once (OpenID Connect Back-Channel Logout)', body: logoutToken })
+  async sampledgeLogout(@Body(new ZodPipe(logoutToken)) body: z.infer<typeof logoutToken>) {
+    await this.sampledge.backchannelLogout(body.logout_token);
+    return {};
+  }
+
+  @Get('sampledge/logout-url')
+  @AllowWithoutMfa()
+  @Doc({ summary: 'Where to go after signing out, to sign out of the Sampledge account as well. Null when this session did not begin with one' })
+  sampledgeLogoutUrl() {
+    return this.sampledge.logoutUrl(requestContext.tenantActor().sessionId);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Post('select-tenant/options')
+  @HttpCode(200)
+  @Doc({ summary: 'The workspaces a sign-in may choose from', body: workspacesInput })
+  workspaces(@Body(new ZodPipe(workspacesInput)) body: z.infer<typeof workspacesInput>) {
+    return this.auth.workspaces(body.selectToken);
+  }
 
   @Public()
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
@@ -226,6 +298,31 @@ export class MeController {
   @Doc({ summary: 'Active sessions for this account in this workspace' })
   sessions() {
     return this.auth.sessions();
+  }
+
+  @Get('sampledge')
+  @AllowWithoutMfa()
+  @Doc({ summary: 'The Sampledge account connected to yours, if any' })
+  sampledge() {
+    return this.auth.sampledgeAccount();
+  }
+
+  @Post('sampledge/connect')
+  @AllowWithoutMfa()
+  @HttpCode(200)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Doc({ summary: 'Connect a Sampledge account to yours, with your password: the address to send the browser to', body: sampledgeConnect })
+  sampledgeConnect(@Body(new ZodPipe(sampledgeConnect)) body: z.infer<typeof sampledgeConnect>) {
+    return this.auth.sampledgeConnect(body.password);
+  }
+
+  @Post('sampledge/disconnect')
+  @AllowWithoutMfa()
+  @HttpCode(204)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Doc({ summary: 'Disconnect the Sampledge account, with your SampCrew password. Refused while you have none', body: deleteConfirmationInput })
+  async sampledgeDisconnect(@Body(new ZodPipe(deleteConfirmationInput)) body: z.infer<typeof deleteConfirmationInput>) {
+    await this.auth.sampledgeDisconnect(body.password);
   }
 
   @Get('sign-ins')

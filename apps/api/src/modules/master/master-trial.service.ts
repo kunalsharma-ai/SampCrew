@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { AuditService } from '../../platform/audit/audit.service';
 import { MongoService as DatabaseService, type PlatformTx } from '../../platform/database/mongo.service';
 import { PlatformIntegrationsService } from '../../platform/integrations/platform-integrations.service';
+import { SampledgeService } from '../identity/sampledge.service';
 import { ConsoleSettingsService } from '../console/console-settings.service';
 import { clientInvitationOn, PlatformService } from '../platform-admin/platform.service';
 
@@ -16,6 +17,10 @@ export const trialSaveInput = z.object({
 export const trialStartInput = z.object({
   id: z.string().min(8).max(150), company: z.string().trim().min(2).max(120), name: z.string().trim().min(1).max(120), email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
   phone: z.string().trim().max(40).nullable(), country: z.string().regex(/^[A-Z]{2}$/).nullable(), source: z.string().max(120),
+  /** The registration form, by field key. What SampCrew has a place for goes into the client's profile. */
+  answers: z.record(z.string().max(40), z.union([z.string().max(2000), z.boolean(), z.array(z.string().max(80)).max(100)])).refine((a) => Object.keys(a).length <= 100, 'Too many answers').default({}),
+  /** The Sampledge account of the person, with a confirmed email. */
+  identity: z.object({ issuer: z.string().min(1).max(300), sub: z.string().min(1).max(255) }).strict().optional(),
 }).strict();
 
 /** Only what differs from the plan is kept, so a trial follows its plan until someone decides otherwise. */
@@ -35,6 +40,23 @@ const PLACES: Record<string, [currency: string, timezone: string]> = {
 };
 const place = (country: string) => PLACES[country] ?? ['USD', (new Intl.Locale('und', { region: country }) as unknown as { getTimeZones?: () => string[] }).getTimeZones?.()?.[0] ?? 'UTC'];
 
+const INDUSTRIES: Record<string, string> = { technology: 'it_services', 'financial-services': 'financial_services', healthcare: 'healthcare', education: 'education', 'retail-and-consumer-goods': 'retail', manufacturing: 'manufacturing' };
+const SIZES: Record<string, string> = { '1-10': '1-10', '11-50': '11-50', '51-200': '51-200', '201-500': '201-500', '501-1000': '501-1000', '1001+': '1000+' };
+/** The answers that have a place in the client's profile. The rest stays in the Master Console. */
+function profileOf(v: z.infer<typeof trialStartInput>) {
+  const text = (k: string, max: number) => { const a = v.answers[k]; return typeof a === 'string' && a.trim() ? a.trim().slice(0, max) : undefined; };
+  const website = text('website', 2000);
+  const industry = text('industry', 80);
+  const size = SIZES[text('companySize', 80) ?? ''];
+  const [city, state] = [text('city', 80), text('state', 80)];
+  return {
+    email: v.email, ...(v.phone ? { phone: v.phone } : {}),
+    ...(website && website.length <= 200 && /^https?:\/\//.test(website) ? { website } : {}), ...(industry ? { industry: INDUSTRIES[industry] ?? 'other' } : {}), ...(size ? { company_size: size } : {}),
+    ...(city || state ? { address: { ...(city ? { city } : {}), ...(state ? { state } : {}), ...(v.country ? { country: v.country } : {}) } } : {}),
+    primary_contact: { name: v.name, email: v.email, phone: v.phone ?? undefined, title: text('designation', 120) },
+  };
+}
+
 class Exists extends Error {}
 class Blocked extends Error {}
 class Changed extends Error {}
@@ -53,6 +75,7 @@ export class MasterTrialService {
     private readonly settings: ConsoleSettingsService,
     private readonly clients: PlatformService,
     private readonly audit: AuditService,
+    private readonly people: SampledgeService,
   ) {}
 
   async status() {
@@ -140,21 +163,28 @@ export class MasterTrialService {
       const offered = await this.db.platform((tx) => this.read(tx, mail));
       if (!offered.plan) return { outcome: 'refused', message: offered.status.blocked! };
       let started: Started | null = null;
+      const people = this.people;
+      const read = (tx: PlatformTx) => this.read(tx, mail);
       try {
         await this.clients.createTenant({
           companyName: v.company, slug: slugOf(v.company, attempt > 0), ownerEmail: v.email, ownerName: v.name, planKey: offered.status.plan ?? '', seats: SEATS,
           countryCode: country, currency, timezone, trialDays: offered.status.days, ownerAccess: 'invite',
         }, {
-          company: { email: v.email, ...(v.phone ? { phone: v.phone } : {}), primary_contact: { name: v.name, email: v.email, phone: v.phone ?? undefined } },
+          company: profileOf(v),
           trial: {
             source: v.source,
-            before: async (tx) => {
+            owner: null,
+            async before(tx) {
               const before = await tx.collection<{ result: Started }>('master_command_results').findOne({ command_id: ledgerId });
               if (before) throw new Already(before.result);
               if (await tx.collection('users').exists({ email: v.email })) throw new Exists();
-              const { status } = await this.read(tx, mail);
+              const { status } = await read(tx);
               if (status.blocked) throw new Blocked(status.blocked);
               if (status.version !== offered.status.version) throw new Changed();
+              const how = v.identity ? await people.forTrial(tx, v.identity) : 'invite';
+              if (how === 'exists') throw new Exists();
+              if (how === 'suspended') throw new Blocked('This person is suspended.');
+              this.owner = how === 'connect' ? { url: people.startUrl, connect: (t, userId) => people.connectOwner(t, v.identity!, userId) } : null;
             },
             after: async (tx, { tenantId, companyId }) => {
               const contents = {

@@ -1,4 +1,6 @@
 import { BOOLEAN_FEATURES, isPlannedFeature } from '@crew/contracts';
+import type { AppConfig } from '../../platform/config/config';
+import { sampledgeUrls } from '../identity/sampledge.service';
 import { COMMANDS } from './commands';
 import { LISTS } from './lists';
 
@@ -8,6 +10,10 @@ export const STATS_SCOPE = 'stats.read';
 export const LAUNCH_SCOPE = 'console.open';
 export const EMAIL_READ = 'email.read';
 export const EMAIL_WRITE = 'email.write';
+export const OIDC_READ = 'oidc.read';
+export const OIDC_WRITE = 'oidc.write';
+export const IDENTITY_READ = 'identity.read';
+export const IDENTITY_WRITE = 'identity.write';
 export const TRIAL_READ = 'trial.read';
 export const TRIAL_WRITE = 'trial.write';
 export const TRIAL_START = 'trial.start';
@@ -49,15 +55,19 @@ export const SCOPES: { key: string; label: string; area: string; access: 'read' 
   { key: 'settings.manage', label: 'Change settings, country rules, website and email templates', area: 'settings', access: 'write', permissions: [...SETTINGS, 'statutory:manage'] },
   { key: EMAIL_READ, label: 'See email settings', area: 'settings', access: 'read', permissions: [] },
   { key: EMAIL_WRITE, label: 'Change email settings and send tests', area: 'settings', access: 'write', permissions: ['integrations:manage'] },
+  { key: OIDC_READ, label: 'See the settings for signing in with a Sampledge account', area: 'settings', access: 'read', permissions: [] },
+  { key: OIDC_WRITE, label: 'Change the settings for signing in with a Sampledge account', area: 'settings', access: 'write', permissions: [] },
+  { key: IDENTITY_READ, label: 'See whether a person has an account', area: 'users', access: 'read', permissions: [] },
+  { key: IDENTITY_WRITE, label: 'Suspend or reactivate a person everywhere', area: 'users', access: 'write', permissions: [] },
   { key: 'audit.read', label: 'See the Console audit log', area: 'audit', access: 'read', permissions: ['audit:read'] },
   { key: STATS_SCOPE, label: 'See counts, reports, alerts, system health and the email log', area: 'stats', access: 'read', permissions: ['tenants:read', 'billing:read', 'reports:read', 'health:read'] },
 ];
 
 const ENVIRONMENT: Record<string, string> = { local: 'development' };
 
-export const manifest = (env: string) => ({
+export const manifest = (config: Pick<AppConfig, 'CREW_ENV' | 'WEB_PUBLIC_URL' | 'API_PUBLIC_URL'>) => ({
   contract: 1,
-  application: { key: 'sampcrew', name: 'SampCrew', version: process.env.CREW_VERSION || 'local', environment: ENVIRONMENT[env] ?? env },
+  application: { key: 'sampcrew', name: 'SampCrew', version: process.env.CREW_VERSION || 'local', environment: ENVIRONMENT[config.CREW_ENV] ?? config.CREW_ENV },
   modules: BOOLEAN_FEATURES.filter((f) => !isPlannedFeature(f.key)).map((f) => ({ key: f.key, label: f.name })),
   scopes: SCOPES.map(({ key, label, area, access }) => ({ key, label, area, access })),
   resources: LISTS.map(({ resource, label, group, scope, columns, description, parent, details }) => ({ resource, label, group, scope, columns, description, parent, details: !!details })),
@@ -68,6 +78,8 @@ export const manifest = (env: string) => ({
   email: { readScope: EMAIL_READ, writeScope: EMAIL_WRITE },
   launch: { scope: LAUNCH_SCOPE },
   trial: { readScope: TRIAL_READ, writeScope: TRIAL_WRITE, startScope: TRIAL_START },
+  oidc: { readScope: OIDC_READ, writeScope: OIDC_WRITE },
+  identity: { readScope: IDENTITY_READ, writeScope: IDENTITY_WRITE, ...sampledgeUrls(config) },
 });
 
 /** The record's field that fills an input: on an edit form the one with the same key, unless another or none ("-") is named. */
