@@ -95,6 +95,13 @@ export async function loadEntitlements(tx: TenantTx, membershipId?: string, clie
   // A trial can be limited to some of the plan's modules.
   const trialOnly = sub.status === 'trialing' && Array.isArray(plan.trial_features) && plan.trial_features.length ? new Set<string>(plan.trial_features as string[]) : null;
   if (trialOnly) for (const k of [...features]) if (!CORE.has(k) && !trialOnly.has(k)) features.delete(k);
+  // A trial started by the Master Samp Console has its own contents, which may also go beyond the plan.
+  const contents = sub.trial_contents as { planId: string; features: string[]; limits: Record<string, number> } | null | undefined;
+  if (sub.status === 'trialing' && contents?.planId === sub.plan_id) {
+    for (const k of [...features]) if (!CORE.has(k)) features.delete(k);
+    for (const k of contents!.features) features.add(k);
+    Object.assign(limits, contents!.limits);
+  }
   // Add-ons bought on top of the plan: a module, or more of a limit.
   const addons = await tx.collection('subscription_addons').find({ status: 'active' });
   if (addons.length) {

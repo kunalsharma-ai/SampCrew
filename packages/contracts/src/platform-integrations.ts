@@ -53,6 +53,8 @@ export const emailIntegrationInput = z.object({
   password: optionalSecret,
   /** The From line, e.g. SampCrew <no-reply@yourcompany.com>. */
   from: z.string().trim().min(3).max(200).regex(/^(?:[^<>@]*<[^<>@\s]+@[^<>@\s]+\.[^<>@\s]+>|[^<>@\s]+@[^<>@\s]+\.[^<>@\s]+)$/, 'Enter an address, or a name and address like SampCrew <no-reply@yourcompany.com>'),
+  /** Where replies go, when not the From address. Left out: the saved one stays. Empty: none. */
+  replyTo: z.union([z.literal(''), z.email().max(200)]).optional(),
 }).strict();
 
 export const pushIntegrationInput = z.object({

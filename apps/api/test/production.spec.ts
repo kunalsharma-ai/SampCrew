@@ -218,7 +218,10 @@ describe('Phase 12 production readiness', () => {
       // tracked clicks and the unsubscribe page. Each email has its own random token; unsubscribing never touches security emails.
       'GET /email-links/art/:name', 'GET /email-links/asset/:token', 'GET /email-links/o/:file', 'GET /email-links/c/:token/:i', 'GET /email-links/u/:token', 'POST /email-links/u/:token',
       // The Master Samp Console: 404 unless MASTER_CONSOLE_KEYS is set, then only requests signed with its key (MasterGuard, master-console.spec.ts).
-      'GET /master/v1/manifest', 'GET /master/v1/health', 'GET /master/v1/stats', 'GET /master/v1/:list',
+      'GET /master/v1/manifest', 'GET /master/v1/health', 'GET /master/v1/stats', 'GET /master/v1/:list', 'GET /master/v1/:list/:id', 'POST /master/v1/commands', 'POST /master/v1/launch',
+      'GET /master/v1/email', 'POST /master/v1/email', 'POST /master/v1/email/test', 'GET /master/v1/trial', 'POST /master/v1/trial', 'POST /master/v1/trial/start',
+      // Trades a code from the route "launch" above for a Console session: random, once, 60 seconds (master-setup.spec.ts).
+      'POST /platform/auth/from-master',
     ];
 
     it('only the reviewed routes are reachable without signing in', () => {

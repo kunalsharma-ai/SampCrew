@@ -24,6 +24,19 @@ import { ConsoleNotifyService } from '../../platform/notify/console-notify.servi
  * to touch only platform-level data (tenants, subscriptions, plans, health), never tenant HR data. Viewing a
  * tenant's workspace requires an approved support access grant (see supportView).
  */
+/** Whether a new client gets its invitation by itself. On unless it was switched off in the Master Samp Console. */
+export async function clientInvitationOn(tx: PlatformTx): Promise<boolean> {
+  const row = await tx.collection<{ value: { enabled?: boolean } }>('platform_settings').findOne({ key: 'clientInvitation' });
+  return row?.value?.enabled !== false;
+}
+
+/** A free trial asked for on a website: checks and records that belong in the transaction that creates the client. */
+export interface TrialStart {
+  source: string;
+  before(tx: PlatformTx): Promise<void>;
+  after(tx: PlatformTx, made: { tenantId: string; companyId: string }): Promise<void>;
+}
+
 @Injectable()
 export class PlatformService {
   constructor(
@@ -188,12 +201,16 @@ export class PlatformService {
    * is not connected the invitation link is returned to the console so SAMPLEDGE can hand it over; without it the
    * owner would have no way to set a password at all.
    */
-  async createTenant(input: z.infer<typeof platformCreateTenantRequest>, extra: { companyId?: string | null; company?: Record<string, unknown> } = {}) {
+  async createTenant(input: z.infer<typeof platformCreateTenantRequest>, extra: { companyId?: string | null; company?: Record<string, unknown>; trial?: TrialStart } = {}) {
     const token = randomToken(32);
     const temporary = input.ownerAccess === 'password' && input.ownerPassword ? await hashPassword(input.ownerPassword) : null;
-    const mailReady = await this.mailer.isConfigured();
+    const serverReady = await this.mailer.isConfigured();
     const web = this.config.WEB_PUBLIC_URL;
     return this.db.platform(async (tx) => {
+      const automatic = await clientInvitationOn(tx);
+      const mailReady = serverReady && automatic;
+      await extra.trial?.before(tx);
+      const invitation = { client_invitation: true, ...(automatic ? {} : { status: 'skipped', last_error: 'The invitation to new clients is switched off' }) };
       try {
         const t = await mongo.provisionTenantMongo(tx, {
           name: input.companyName,
@@ -202,41 +219,42 @@ export class PlatformService {
           currency: input.currency,
           timezone: input.timezone,
           owner: { email: input.ownerEmail, fullName: input.ownerName, passwordHash: temporary, mustChangePassword: true },
-          plan: { key: input.planKey, seats: input.seats, billingCycle: 'annual', trialDays: input.trialDays },
+          plan: { key: input.planKey, seats: input.seats, billingCycle: extra.trial ? 'monthly' : 'annual', trialDays: input.trialDays },
           companyId: extra.companyId ?? null,
           company: extra.company,
         });
         const inviteDays = (await this.settings.read(tx)).userDefaults.inviteExpiryDays;
-        const footer = 'SampCrew by SAMPLEDGE. You received this because SAMPLEDGE set up a SampCrew workspace for your company.';
+        const footer = `SampCrew by SAMPLEDGE. You received this because ${extra.trial ? 'you asked for a free trial of SampCrew' : 'SAMPLEDGE set up a SampCrew workspace for your company'}.`;
         let ownerInviteUrl: string | undefined;
         if (t.existingUser) {
           // An existing account keeps its own password; nobody else can set it.
           await this.notifications.queueEmail(tx, t.tenantId, input.ownerEmail, `${input.companyName} is ready on SampCrew`,
-            `SAMPLEDGE set up the ${input.companyName} workspace on SampCrew with you as its owner.\n\nSign in at ${web}/login with your existing SampCrew password and choose ${input.companyName}.`, 'workspace_ready', footer);
+            `SAMPLEDGE set up the ${input.companyName} workspace on SampCrew with you as its owner.\n\nSign in at ${web}/login with your existing SampCrew password and choose ${input.companyName}.`, 'workspace_ready', footer, invitation);
         } else if (temporary) {
           // The password itself is never emailed: SAMPLEDGE hands it over.
           await this.notifications.queueEmail(tx, t.tenantId, input.ownerEmail, `${input.companyName} is ready on SampCrew`,
-            `SAMPLEDGE set up the ${input.companyName} workspace on SampCrew with you as its owner.\n\nSign in at ${web}/login with this email and the temporary password SAMPLEDGE gave you. You will choose your own password the first time you sign in.`, 'workspace_ready', footer);
+            `SAMPLEDGE set up the ${input.companyName} workspace on SampCrew with you as its owner.\n\nSign in at ${web}/login with this email and the temporary password SAMPLEDGE gave you. You will choose your own password the first time you sign in.`, 'workspace_ready', footer, invitation);
         } else {
           await tx.collection('invitations').insert({
             tenant_id: t.tenantId, membership_id: t.ownerMembershipId, email: input.ownerEmail, token_hash: sha256(token), expires_at: new Date(Date.now() + inviteDays * DAY),
           });
           const url = `${web}/accept-invite?token=${token}`;
           await this.notifications.queueEmail(tx, t.tenantId, input.ownerEmail, `Set your password for ${input.companyName} on SampCrew`,
-            `SAMPLEDGE set up the ${input.companyName} workspace on SampCrew with you as its owner.\n\nSet your password and sign in: ${url}\n\nThe link expires in ${inviteDays} days.`, 'invitation', footer);
+            `${extra.trial ? `Your ${input.trialDays}-day free trial of SampCrew is ready, with the workspace ${input.companyName} and you as its owner.` : `SAMPLEDGE set up the ${input.companyName} workspace on SampCrew with you as its owner.`}\n\nSet your password and sign in: ${url}\n\nThe link expires in ${inviteDays} days.`, 'invitation', footer, invitation);
           // Shown to the console when the email cannot go out (no SMTP yet) or outside production.
           if (!mailReady || !this.config.isProductionLike) ownerInviteUrl = url;
         }
-        await this.audit.record(tx, { tenantId: t.tenantId, action: 'tenant.created', resourceType: 'tenant', resourceId: t.tenantId, metadata: { via: 'platform_console', plan: input.planKey } });
+        await this.audit.record(tx, { tenantId: t.tenantId, action: 'tenant.created', resourceType: 'tenant', resourceId: t.tenantId, metadata: { via: extra.trial ? 'website_trial' : 'platform_console', plan: input.planKey, ...(extra.trial ? { source: extra.trial.source, trialDays: input.trialDays } : {}) } });
         await this.audit.record(tx, {
           tenantId: null, action: 'platform.tenant_created', resourceType: 'tenant', resourceId: t.tenantId,
-          metadata: { slug: input.slug, plan: input.planKey, ownerAccess: t.existingUser ? 'existing_account' : temporary ? 'temporary_password' : 'invitation' },
+          metadata: { slug: input.slug, plan: input.planKey, ownerAccess: t.existingUser ? 'existing_account' : temporary ? 'temporary_password' : 'invitation', ...(extra.trial ? { trialFrom: extra.trial.source } : {}) },
         });
         await this.outbox.publish(tx, t.tenantId, 'tenant.created', { tenantId: t.tenantId });
         await this.consoleNotify.emit(tx, extra.companyId
           ? { category: 'workspaces', kind: 'workspace.created', title: `New Super Workspace: ${input.companyName}`, body: `Added to an existing company by ${requestContext.platformActor().label.replace(/^SAMPLEDGE /, '')}`, href: '/clients/:company/workspaces', tenantId: t.tenantId, entityType: 'tenant', entityId: t.tenantId }
-          : { category: 'clients', kind: 'company.created', title: `New company: ${input.companyName}`, body: `Created in the Console on the ${input.planKey} plan`, href: '/clients/:company', tenantId: t.tenantId, entityType: 'tenant', entityId: t.tenantId });
+          : { category: 'clients', kind: 'company.created', title: `New company: ${input.companyName}`, body: extra.trial ? `Free trial of ${input.trialDays} days, started from ${extra.trial.source}` : `Created in the Console on the ${input.planKey} plan`, href: '/clients/:company', tenantId: t.tenantId, entityType: 'tenant', entityId: t.tenantId });
         const companyId = (await tx.collection<{ company_id: string }>('tenants').findOne({ id: t.tenantId }, { projection: { company_id: 1 } }))?.company_id ?? null;
+        await extra.trial?.after(tx, { tenantId: t.tenantId, companyId: companyId! });
         return {
           tenantId: t.tenantId,
           companyId,

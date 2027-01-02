@@ -260,8 +260,8 @@ export class NotificationService {
     return path ? `${base}${path.startsWith('/') ? path : `/${path}`}` : base;
   }
 
-  async queueEmail(tx: AnyTx, tenantId: string | null, to: string, subject: string, text: string, template: string, footer?: string) {
+  async queueEmail(tx: AnyTx, tenantId: string | null, to: string, subject: string, text: string, template: string, footer?: string, more: Record<string, unknown> = {}) {
     const foot = footer ?? 'SampCrew by SAMPLEDGE. You received this because you have an account in a SampCrew workspace.';
-    await tx.collection('email_messages').insert({ tenant_id: tenantId, to_email: to, subject, text_body: `${text}\n\n--\n${foot}`, template });
+    await tx.collection('email_messages').insert({ tenant_id: tenantId, to_email: to, subject, text_body: `${text}\n\n--\n${foot}`, template, ...more });
   }
 }

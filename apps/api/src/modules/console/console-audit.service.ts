@@ -241,7 +241,7 @@ export class ConsoleAuditService {
       const typed = typeof d.metadata?.email === 'string' ? (pii ? d.metadata.email : maskEmail(d.metadata.email)) : null;
       return {
         at: d.created_at.toISOString(), adminId: a ? d.resource_id : null, admin: a?.full_name ?? (typed ? `Unknown address ${typed}` : null), ok: d.action === 'platform.login', ip: d.ip ?? null, device: deviceOf(d.user_agent),
-        detail: d.action === 'platform.login' ? (d.metadata?.mfa ? 'Signed in with two-step verification' : 'Signed in, two-step verification not set up yet') : d.action === 'platform.admin_locked' ? 'Locked after too many attempts' : `Wrong password or code${d.metadata?.attempt ? ` (attempt ${String(d.metadata.attempt)})` : ''}`,
+        detail: d.action === 'platform.login' ? (d.metadata?.openedBy ? `Opened from the Master Console by ${String(d.metadata.openedBy)}` : d.metadata?.mfa ? 'Signed in with two-step verification' : 'Signed in, two-step verification not set up yet') : d.action === 'platform.admin_locked' ? 'Locked after too many attempts' : `Wrong password or code${d.metadata?.attempt ? ` (attempt ${String(d.metadata.attempt)})` : ''}`,
       };
     });
   }

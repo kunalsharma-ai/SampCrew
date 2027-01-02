@@ -21,6 +21,8 @@ function hasLabel(err: unknown, label: string): boolean {
   return typeof (err as { hasErrorLabel?: unknown })?.hasErrorLabel === 'function' && (err as { hasErrorLabel(l: string): boolean }).hasErrorLabel(label);
 }
 
+const WRITES = new Set(['insert', 'update', 'delete', 'findAndModify', 'bulkWrite']);
+
 /** A commit whose outcome is unknown (e.g. a network blip) is safe to repeat. */
 async function commitWithRetry(session: ClientSession): Promise<void> {
   for (let attempt = 1; ; attempt++) {
@@ -340,11 +342,13 @@ export class MongoService implements OnModuleDestroy {
         try {
           // A fresh handle per attempt, so work deferred by an aborted attempt is not replayed.
           const tx = make(session, db);
+          const writes = timing?.writes ?? 0;
           const result = await fn(tx);
           const hook = accessSync;
           const recycled = tx instanceof TenantTx ? await tx.writeRecycled() : 0;
           const synced = hook && tx.accessWrites.length && !tx.skipAccessSync && !(tx instanceof UserTx) ? await hook.beforeCommit(tx as unknown as TenantTx | PlatformTx) : [];
           await tx.flush();
+          await requestContext.get()?.beforeCommit?.(tx, (timing?.writes ?? 0) > writes);
           await commitWithRetry(session);
           if (recycled) {
             const batch = requestContext.get()?.deleteBatch;
@@ -394,7 +398,10 @@ export class MongoService implements OnModuleDestroy {
       client.on('commandStarted', (ev) => {
         const key = sessionKeyOf((ev.command as { lsid?: unknown }).lsid);
         const t = key ? this.sessionTiming.get(key) : undefined;
-        if (t) t.commands++;
+        if (t) {
+          t.commands++;
+          if (WRITES.has(ev.commandName)) t.writes = (t.writes ?? 0) + 1;
+        }
       });
       try {
         await client.connect();

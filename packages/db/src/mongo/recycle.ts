@@ -26,7 +26,7 @@ export const RESTORE_WINDOW_DAYS = 30;
 /** Tables never copied: the bin itself, the audit trail and delivery queues (restoring them would resend or rewrite history). */
 export const RECYCLE_SKIP: ReadonlySet<string> = new Set([
   'deleted_items', 'delete_batches', 'audit_events', 'outbox_events', 'webhook_deliveries', 'access_sync_events', 'access_edit_revisions',
-  'sessions', 'platform_sessions',
+  'sessions', 'platform_sessions', 'master_request_ids', 'master_launch_codes',
 ]);
 
 export interface RecycleSink {

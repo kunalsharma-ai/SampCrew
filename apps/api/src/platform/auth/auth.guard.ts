@@ -284,12 +284,13 @@ export class AuthGuard implements CanActivate {
       const role = String(admin.role);
       const roleRow = await tx.collection<{ permissions: string[]; archived_at: Date | null }>('platform_roles').findOne({ key: role });
       const permissions = roleRow ? (roleRow.archived_at ? [] : roleRow.permissions ?? []) : PLATFORM_ROLE_CAPABILITIES[role] ?? [];
-      return { ok: !session!.revoked_at && session!.expires_at > new Date() && admin.status === 'active', email: admin.email as string, mustChangePassword: admin.must_change_password === true, role, permissions };
+      return { ok: !session!.revoked_at && session!.expires_at > new Date() && admin.status === 'active', email: admin.email as string, mustChangePassword: admin.must_change_password === true && !session!.opened_by, role, permissions };
     });
     if (!row?.ok) throw Errors.unauthorized('Your console session is no longer valid.');
     requestContext.setActor({ kind: 'platform_admin', adminId: claims.sub, role: row.role, permissions: row.permissions, sessionId: claims.sid, mfa: claims.mfa, label: `SAMPLEDGE ${row.email}` });
     // The authenticator is retired (Kunal, 30 November 2026): the Console needs only email and password.
-    // A temporary password (set by another admin or the recovery command) is replaced before anything else.
+    // A temporary password (set by another admin or the recovery command) is replaced before anything else. Someone who
+    // came from the Master Console used no password, so it stays pending until they sign in here with it.
     if (row.mustChangePassword && !allowWithoutMfa && !allowPendingPassword) throw Errors.passwordChangeRequired();
     if (capability && !row.permissions.includes(capability)) {
       // Refused Console actions go into the audit log (status "denied"), so Security can show who tried what.

@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import type { ClientSession } from 'mongodb';
 
 export interface TenantActor {
   kind: 'user';
@@ -54,12 +55,19 @@ export interface RequestContext {
   actor?: TenantActor | PlatformActor;
   /** Database work done for this request (Server-Timing header and the slow request log). */
   timing?: DbTiming;
+  /**
+   * Runs as the last step of every transaction of this request, before it commits; throwing undoes that transaction.
+   * A change from the Master Console saves its result here, and a preview of one stops here (modules/master).
+   */
+  beforeCommit?: (tx: { session: ClientSession; auditActions: string[] }, wrote: boolean) => Promise<void>;
 }
 
 /** How many transactions and database commands a request ran, and how long its transactions took in total. */
 export interface DbTiming {
   transactions: number;
   commands: number;
+  /** Commands that wrote something. */
+  writes?: number;
   ms: number;
 }
 

@@ -65,7 +65,7 @@ function redacted(m: { template?: string | null }): Record<string, unknown> {
 @Injectable()
 export class MailerService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger('Mailer');
-  private built?: { hash: string; transport: Transporter; from: string };
+  private built?: { hash: string; transport: Transporter; from: string; replyTo?: string };
   private timer?: NodeJS.Timeout;
   private running = false;
 
@@ -149,12 +149,12 @@ export class MailerService implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   /** The SMTP transport for the settings in effect, rebuilt only when they change. */
-  private async transport(): Promise<{ transport: Transporter; from: string } | null> {
+  private async transport(): Promise<{ transport: Transporter; from: string; replyTo?: string } | null> {
     const e = await this.integrations.email();
     if (!e) return null;
     if (this.built?.hash !== e.hash) {
       this.built?.transport.close();
-      this.built = { hash: e.hash, transport: createTransport(e.transport), from: e.from };
+      this.built = { hash: e.hash, transport: createTransport(e.transport), from: e.from, replyTo: e.replyTo };
     }
     return this.built;
   }
@@ -292,7 +292,7 @@ export class MailerService implements OnApplicationBootstrap, OnModuleDestroy {
         }
         try {
           // An email can name its own reply address (an employee's approved-request email) and people in CC.
-          const replyTo = m.reply_to ?? (studio.kind === 'render' ? studio.replyTo : null) ?? ((company?.smtp.reply_to as string | undefined) || null);
+          const replyTo = m.reply_to ?? (studio.kind === 'render' ? studio.replyTo : null) ?? ((company ? (company.smtp.reply_to as string | undefined) : platform?.replyTo) || null);
           await via.transport.sendMail({ ...mail, from: withName(via.from, studio.kind === 'render' ? studio.fromName : null), ...(replyTo ? { replyTo } : {}) });
           await update(m.id, { status: 'sent', sent_at: new Date(), last_error: null, sent_via: company ? 'company' : 'sampcrew', sent_from: via.from, ...redacted(m) }, { attempts: 1 });
           if (company) await this.recordSend(m, company.smtp, true).catch(() => undefined);
