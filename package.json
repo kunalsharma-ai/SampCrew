@@ -125,7 +125,7 @@
   },
   "devDependencies": {
     "@types/node": "26.6.5",
-    "@xmldom/xmldom": "0.8.10",
+    "@xmldom/xmldom": "0.8.15",
     "axe-core": "4.14.0",
     "otplib": "12.0.1",
     "playwright": "1.63.0",
