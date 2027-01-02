@@ -26,7 +26,7 @@ tracked copies).
 | `migrate` | `tools` | none | One-shot job before every API start: migrations, catalogue sync, first Super Admin |
 | `backup` | `tools` | none | Encrypted database and uploaded-file archives every `BACKUP_INTERVAL_HOURS`, copied off-site with the point-in-time backups (Console > Integrations > Off-site backups) |
 | `mongo` | `mongo:8.0` | internal | Self-hosted database: a replica set with authentication (docs/ops/mongodb.md) |
-| `pbm` | `percona/percona-backup-mongodb:2.17.0` | none | Point-in-time backups of the database: restore to any second of the last 14 days |
+| `pbm` | `percona/percona-backup-mongodb:2.17.1` | none | Point-in-time backups of the database: restore to any second of the last 14 days |
 | `redis` | `redis:7-alpine` | internal | Rate-limit counters shared by API servers (nothing persistent) |
 
 The database and Redis sit on an internal network the proxy cannot reach. All images run as non-root users and read

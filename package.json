@@ -5,7 +5,7 @@
   "description": "CREW by SAMPLEDGE: one intelligent platform for your entire workforce",
   "packageManager": "pnpm@10.28.0",
   "engines": {
-    "node": ">=26.13"
+    "node": ">=26.15.1"
   },
   "scripts": {
     "build:packages": "pnpm --filter @crew/contracts --filter @crew/db --filter @crew/ui run build",
@@ -125,7 +125,7 @@
   },
   "devDependencies": {
     "@types/node": "26.6.5",
-    "@xmldom/xmldom": "0.8.10",
+    "@xmldom/xmldom": "0.8.15",
     "axe-core": "4.14.0",
     "otplib": "12.0.1",
     "playwright": "1.63.0",

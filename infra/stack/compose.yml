@@ -63,7 +63,7 @@ services:
   # can be put back to any second of the last PBM_KEEP_DAYS days with scripts/pitr-restore.sh. Its files are in the
   # "pbm" volume, which the backup service copies off-site. See scripts/pbm-start.sh.
   pbm:
-    image: ${PBM_IMAGE:-percona/percona-backup-mongodb:2.17.0}
+    image: ${PBM_IMAGE:-percona/percona-backup-mongodb:2.17.1}
     restart: unless-stopped
     logging: *logging
     # Starts as root only to hand the volume to PBM's user (see the script), then runs as that user.

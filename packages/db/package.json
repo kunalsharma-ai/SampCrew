@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "@crew/contracts": "workspace:*",
-    "mongodb": "7.7.0"
+    "mongodb": "7.10.1"
   },
   "devDependencies": {
     "@node-rs/argon2": "2.2.2",

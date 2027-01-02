@@ -52,6 +52,7 @@
   "devDependencies": {
     "@types/react": "19.2.18",
     "typescript": "5.9.3",
-    "vitest": "3.2.7"
+    "vite": "7.3.8",
+    "vitest": "4.1.12"
   }
 }
